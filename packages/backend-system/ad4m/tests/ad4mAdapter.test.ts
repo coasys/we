@@ -396,9 +396,39 @@ describe('adapter.lower — scope → parent (Tier-2 adapter-rewrite)', () => {
       ['Book', rel('x://book_sections', 'Section')],
       ['Part', rel('x://part_sections', 'Section')],
     );
-    expect(() => disagree.lower(scoped())).toThrow(/cannot resolve scope/);
+    expect(() => disagree.lower(scoped())).toThrow(/ambiguous/);
     // A named anchor still decides, whatever else declares the name.
     expect(disagree.lower(scoped({ anchor: 'Part' }))).toMatchObject({ parent: { predicate: 'x://part_sections' } });
+  });
+
+  it('refuses a scope naming no anchor where a forward and a reverse relation share the predicate', () => {
+    // `Folder.items` writes `x://holds`; `Note.items` reads the same link from the other end. Asked
+    // which Notes are in `r1`'s items, one reading looks at r1's outgoing links and the other at its
+    // incoming ones.
+    const rel = (reverse: boolean) => ({
+      name: 'items',
+      predicate: 'x://holds',
+      type: 'uri' as const,
+      isCollection: true,
+      required: false,
+      writable: !reverse,
+      relatedEntity: 'Note',
+      ...(reverse ? { reverse: true, reverseOf: 'folder' } : {}),
+    });
+    const both = createAd4mQueryAdapter(() => [
+      { name: 'Folder', targetClass: 'x://Folder', properties: [rel(false)] },
+      { name: 'Note', targetClass: 'x://Note', properties: [rel(true)] },
+    ]);
+    const ir: QueryIR = { irVersion: 1, entity: 'Note', scope: { via: 'items', anchorId: 'r1' } };
+    expect(() => both.lower(ir)).toThrow(/ambiguous.*opposite ends/);
+    // One direction alone reads that direction.
+    const forward = createAd4mQueryAdapter(() => [
+      { name: 'Folder', targetClass: 'x://Folder', properties: [rel(false)] },
+      { name: 'Binder', targetClass: 'x://Binder', properties: [rel(false)] },
+    ]);
+    expect(forward.lower(ir)).toMatchObject({ parent: { id: 'r1', predicate: 'x://holds' } });
+    const backward = createAd4mQueryAdapter(() => [{ name: 'Note', targetClass: 'x://Note', properties: [rel(true)] }]);
+    expect(backward.lower(ir)).toMatchObject({ parent: { ids: ['r1'], predicate: 'x://holds', direction: 'in' } });
   });
 
   it('throws (surfaced, not silent) when the relation is not in the manifest', () => {

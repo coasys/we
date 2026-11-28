@@ -294,7 +294,8 @@ export function manifestToEntries(manifest: EntityManifest, opts: CompileManifes
     writes, so with no predicate of its own it takes the forward's: minted under its own name it
     would read a predicate nothing writes, and come back empty. Where both ends name the other as
     `reverseOf`, neither is the forward, so both take the one minted for the end whose
-    `Entity.relation` sorts first, and still agree.
+    `Entity.relation` sorts first, and still agree. `validateManifest` refuses that pair, since
+    neither end can then be written; this only keeps a manifest compiled unvalidated from splitting.
   */
   const relationPredicate = (entityName: string, relName: string, spec: RelationSchema): string => {
     if (spec.containment) return CONTAINMENT_PREDICATE;

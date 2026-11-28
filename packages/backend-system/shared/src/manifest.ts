@@ -1021,6 +1021,26 @@ export function validateManifest(
           path: `${base}.reverseOf`,
           message: `"${rel.reverseOf}" is not a relation on "${rel.target}"`,
         });
+        continue;
+      }
+      /*
+        Two relations each naming the other as `reverseOf`: neither is the forward one, so neither owns
+        the link and nothing can be written through either. Reported once, on the end that sorts first.
+      */
+      const own = `${entityName}.${relName}`;
+      const other = `${rel.target}.${rel.reverseOf}`;
+      if (
+        rel.reverseOf &&
+        manifest.entities[rel.target].relations[rel.reverseOf].reverseOf === relName &&
+        own <= other
+      ) {
+        errors.push({
+          path: `${base}.reverseOf`,
+          message:
+            own === other
+              ? `"${own}" names itself as reverseOf, so nothing owns its link`
+              : `"${own}" and "${other}" each name the other as reverseOf, so neither owns the link and nothing can be written through either — drop reverseOf from the one that holds it`,
+        });
       }
     }
   }
