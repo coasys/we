@@ -49,6 +49,7 @@ import { type Ad4mLifecycleOptions, createAd4mAgentSession, createAd4mDatasetLif
 import { compileManifest, manifestToEntries } from './manifestCompiler';
 import { createAd4mModelAdmin } from './modelAdminAdapter';
 import { createAd4mShapeStore } from './nativeShapes';
+import { installParameterNames } from './parameterNames';
 import { installParentByRelation } from './parentByRelation';
 import { buildEntityClasses, buildEntityManifest, getForeignShacl } from './perspectiveHelpers';
 import { createAd4mReferencePort } from './referencePort';
@@ -218,6 +219,9 @@ export function createAd4mBackendPorts(
   // And a `where` naming `author` beside a property, sent in the form the executor answers rather
   // than the one it times out on. See `sideBySideAuthor.ts`.
   installSideBySideAuthor(Ad4mModel);
+  // And a property stored under a predicate holding the word `value`, written so the executor does
+  // not substitute into the predicate. See `parameterNames.ts`.
+  installParameterNames(Ad4mModel);
   // And a create under an id the caller chose, refused when that id is already held. See
   // `callerIds.ts`.
   installCallerIds(Ad4mModel);
