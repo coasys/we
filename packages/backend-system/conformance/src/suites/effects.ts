@@ -98,7 +98,7 @@ const SUITE_CASES: EffectCase[] = [
           as: 'item',
           steps: [
             { create: { as: 'made', entity: 'Item', fields: { kind: 'note' } } },
-            { link: { entity: 'Item', id, relation: 'children', target: { $: 'made.id' } } },
+            { link: { entity: 'Item', id, relation: 'contents', target: { $: 'made.id' } } },
           ],
         },
       },
@@ -113,7 +113,7 @@ const SUITE_CASES: EffectCase[] = [
         create: {
           entity: 'Text',
           fields: { text: 'x' },
-          parent: { id, relation: 'children', entity: 'Item' },
+          parent: { id, relation: 'contents', entity: 'Item' },
         },
       },
     ]),
@@ -144,17 +144,17 @@ const SUITE_CASES: EffectCase[] = [
   {
     id: 'effects.unlink',
     note: 'an unlink removes from a relation, and is destructive',
-    operation: op([{ unlink: { entity: 'Item', id, relation: 'children', target: { $: 'card' } } }]),
+    operation: op([{ unlink: { entity: 'Item', id, relation: 'contents', target: { $: 'card' } } }]),
   },
   {
     id: 'effects.set-relation',
     note: 'a setRelation adds and removes, and is destructive',
-    operation: op([{ setRelation: { entity: 'Item', id, relation: 'children', targets: [] } }]),
+    operation: op([{ setRelation: { entity: 'Item', id, relation: 'contents', targets: [] } }]),
   },
   {
     id: 'effects.set-relation-keep',
     note: 'a setRelation that keeps what it leaves out only adds, and is not destructive',
-    operation: op([{ setRelation: { entity: 'Item', id, relation: 'children', targets: [], keep: true } }]),
+    operation: op([{ setRelation: { entity: 'Item', id, relation: 'contents', targets: [], keep: true } }]),
   },
   {
     id: 'effects.relation-by-expression',
@@ -181,7 +181,7 @@ const SUITE_CASES: EffectCase[] = [
           entity: kind,
           oneOf: [{ category: 'blockable' }],
           fields: { $: 'fields' },
-          parent: { id: { $: 'post.id' }, relation: 'children', entity: 'Item' },
+          parent: { id: { $: 'post.id' }, relation: 'contents', entity: 'Item' },
         },
       },
     ]),

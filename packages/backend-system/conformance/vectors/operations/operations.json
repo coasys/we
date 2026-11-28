@@ -26,14 +26,14 @@
         }
       },
       "relations": {
-        "children": {
+        "cites": {
+          "target": "Item",
+          "cardinality": "many"
+        },
+        "contents": {
           "target": "Item",
           "cardinality": "many",
           "ordered": true
-        },
-        "mentions": {
-          "target": "Item",
-          "cardinality": "many"
         }
       }
     },
@@ -191,7 +191,7 @@
                         "id": {
                           "$": "board.id"
                         },
-                        "relation": "children",
+                        "relation": "contents",
                         "target": {
                           "$": "column.id"
                         }
@@ -230,7 +230,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -247,7 +247,7 @@
             "id": "urn:uuid:30198dab-4163-8c59-abb3-e132517aa975",
             "kind": "board",
             "title": "Plan",
-            "children": [
+            "contents": [
               "urn:uuid:01b39ce5-8a65-8ff1-8585-d297b052740d",
               "urn:uuid:b5aaccfb-347d-82b8-844c-ed58404febc5"
             ]
@@ -316,7 +316,7 @@
                         "id": {
                           "$": "board.id"
                         },
-                        "relation": "children",
+                        "relation": "contents",
                         "target": {
                           "$": "column.id"
                         }
@@ -355,7 +355,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -372,7 +372,7 @@
             "id": "urn:uuid:30198dab-4163-8c59-abb3-e132517aa975",
             "kind": "board",
             "title": "Plan",
-            "children": [
+            "contents": [
               "urn:uuid:b5aaccfb-347d-82b8-844c-ed58404febc5",
               "urn:uuid:01b39ce5-8a65-8ff1-8585-d297b052740d"
             ]
@@ -456,7 +456,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -543,7 +543,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -641,7 +641,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -725,7 +725,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -786,7 +786,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -827,7 +827,7 @@
                   "id": {
                     "$": "parent"
                   },
-                  "relation": "children",
+                  "relation": "contents",
                   "target": {
                     "$": "child"
                   },
@@ -854,7 +854,7 @@
             "kind": "board"
           },
           "relations": {
-            "children": ["urn:example:child"]
+            "contents": ["urn:example:child"]
           }
         }
       ],
@@ -870,7 +870,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -888,7 +888,7 @@
           {
             "id": "urn:example:parent",
             "kind": "board",
-            "children": ["urn:example:child"]
+            "contents": ["urn:example:child"]
           }
         ]
       }
@@ -900,7 +900,7 @@
         "version": "1",
         "operations": {
           "orderKept": {
-            "description": "Puts the children named first, keeping the rest after them in the order they held.",
+            "description": "Puts the items named first, keeping the rest after them in the order they held.",
             "params": {
               "parent": {
                 "type": "string",
@@ -918,7 +918,7 @@
                   "id": {
                     "$": "parent"
                   },
-                  "relation": "children",
+                  "relation": "contents",
                   "targets": {
                     "$": "ids"
                   },
@@ -963,7 +963,7 @@
             "title": "holder"
           },
           "relations": {
-            "children": ["urn:example:k1", "urn:example:k2", "urn:example:k3"]
+            "contents": ["urn:example:k1", "urn:example:k2", "urn:example:k3"]
           }
         }
       ],
@@ -979,7 +979,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -991,7 +991,7 @@
             "id": "urn:example:holder",
             "kind": "board",
             "title": "holder",
-            "children": ["urn:example:k3", "urn:example:k1", "urn:example:k2"]
+            "contents": ["urn:example:k3", "urn:example:k1", "urn:example:k2"]
           },
           {
             "id": "urn:example:k1",
@@ -1066,7 +1066,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -1152,7 +1152,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -1197,7 +1197,7 @@
                   "entity": "Item",
                   "scope": {
                     "anchor": "Item",
-                    "via": "children",
+                    "via": "contents",
                     "anchorId": {
                       "$": "root"
                     },
@@ -1233,7 +1233,7 @@
             "title": "a1"
           },
           "relations": {
-            "children": ["urn:example:a1x"]
+            "contents": ["urn:example:a1x"]
           }
         },
         {
@@ -1244,7 +1244,7 @@
             "title": "a"
           },
           "relations": {
-            "children": ["urn:example:a1"]
+            "contents": ["urn:example:a1"]
           }
         },
         {
@@ -1263,7 +1263,7 @@
             "title": "root"
           },
           "relations": {
-            "children": ["urn:example:a", "urn:example:b"]
+            "contents": ["urn:example:a", "urn:example:b"]
           }
         }
       ],
@@ -1301,7 +1301,7 @@
                   "entity": "Item",
                   "scope": {
                     "anchor": "Item",
-                    "via": "children",
+                    "via": "contents",
                     "anchorId": {
                       "$": "root"
                     },
@@ -1337,7 +1337,7 @@
             "title": "a1"
           },
           "relations": {
-            "children": ["urn:example:a1x"]
+            "contents": ["urn:example:a1x"]
           }
         },
         {
@@ -1348,7 +1348,7 @@
             "title": "a"
           },
           "relations": {
-            "children": ["urn:example:a1"]
+            "contents": ["urn:example:a1"]
           }
         },
         {
@@ -1367,7 +1367,7 @@
             "title": "root"
           },
           "relations": {
-            "children": ["urn:example:a", "urn:example:b"]
+            "contents": ["urn:example:a", "urn:example:b"]
           }
         }
       ],
@@ -1496,7 +1496,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         },
         {
           "entity": "Label",
@@ -1557,7 +1557,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -1704,7 +1704,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -1770,7 +1770,7 @@
                         "id": {
                           "$": "board.id"
                         },
-                        "relation": "children",
+                        "relation": "contents",
                         "target": {
                           "$": "column.id"
                         }
@@ -1818,7 +1818,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -1893,7 +1893,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         },
         {
           "entity": "Card",
@@ -1967,7 +1967,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         },
         {
           "entity": "Policy",
@@ -2023,7 +2023,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "children",
+                  "relation": "contents",
                   "target": {
                     "$": "first"
                   }
@@ -2035,7 +2035,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "children",
+                  "relation": "contents",
                   "target": {
                     "$": "second"
                   }
@@ -2047,7 +2047,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "children",
+                  "relation": "contents",
                   "target": {
                     "$": "third"
                   }
@@ -2059,7 +2059,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "children",
+                  "relation": "contents",
                   "target": {
                     "$": "fourth"
                   }
@@ -2071,7 +2071,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "mentions",
+                  "relation": "cites",
                   "target": {
                     "$": "first"
                   }
@@ -2083,7 +2083,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "mentions",
+                  "relation": "cites",
                   "target": {
                     "$": "second"
                   }
@@ -2095,7 +2095,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "mentions",
+                  "relation": "cites",
                   "target": {
                     "$": "third"
                   }
@@ -2107,7 +2107,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "mentions",
+                  "relation": "cites",
                   "target": {
                     "$": "fourth"
                   }
@@ -2170,7 +2170,7 @@
         {
           "entity": "Item",
           "fields": ["kind"],
-          "relations": ["children", "mentions"]
+          "relations": ["contents", "cites"]
         }
       ],
       "outcome": {
@@ -2197,8 +2197,8 @@
           {
             "id": "urn:example:holder",
             "kind": "board",
-            "children": ["urn:example:alpha", "urn:example:Zed", "urn:example:Yew", "urn:example:Xi"],
-            "mentions": ["urn:example:Xi", "urn:example:Yew", "urn:example:Zed", "urn:example:alpha"]
+            "contents": ["urn:example:alpha", "urn:example:Zed", "urn:example:Yew", "urn:example:Xi"],
+            "cites": ["urn:example:Xi", "urn:example:Yew", "urn:example:Zed", "urn:example:alpha"]
           }
         ]
       }
@@ -2533,7 +2533,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         },
         {
           "entity": "Status",
@@ -2614,7 +2614,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         },
         {
           "entity": "Status",
@@ -2778,7 +2778,7 @@
         "version": "1",
         "operations": {
           "orderKept": {
-            "description": "Puts the children named first, keeping the rest after them in the order they held.",
+            "description": "Puts the items named first, keeping the rest after them in the order they held.",
             "params": {
               "parent": {
                 "type": "string",
@@ -2796,7 +2796,7 @@
                   "id": {
                     "$": "parent"
                   },
-                  "relation": "children",
+                  "relation": "contents",
                   "targets": {
                     "$": "ids"
                   },
@@ -2841,7 +2841,7 @@
             "title": "holder"
           },
           "relations": {
-            "children": ["urn:example:k1", "urn:example:k2"]
+            "contents": ["urn:example:k1", "urn:example:k2"]
           }
         }
       ],
@@ -2857,7 +2857,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -2869,7 +2869,7 @@
             "id": "urn:example:holder",
             "kind": "board",
             "title": "holder",
-            "children": ["urn:example:k3", "urn:example:k1", "urn:example:k2"]
+            "contents": ["urn:example:k3", "urn:example:k1", "urn:example:k2"]
           },
           {
             "id": "urn:example:k1",
@@ -2932,7 +2932,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -2999,7 +2999,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3048,7 +3048,7 @@
                   "id": {
                     "$": "holder"
                   },
-                  "relation": "children",
+                  "relation": "contents",
                   "target": {
                     "$": "target"
                   },
@@ -3090,7 +3090,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3155,7 +3155,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3203,7 +3203,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3248,7 +3248,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3304,7 +3304,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         },
         {
           "entity": "Status",
@@ -3379,7 +3379,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         },
         {
           "entity": "Status",
@@ -3455,7 +3455,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3521,7 +3521,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3737,7 +3737,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3806,7 +3806,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3854,7 +3854,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {
@@ -3920,7 +3920,7 @@
         {
           "entity": "Item",
           "fields": ["kind", "title", "slug"],
-          "relations": ["children"]
+          "relations": ["contents"]
         }
       ],
       "outcome": {

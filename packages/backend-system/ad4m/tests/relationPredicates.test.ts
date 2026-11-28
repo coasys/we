@@ -6,6 +6,7 @@ import { CONTAINMENT_PREDICATE } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
 import { AD4M_CONTAINMENT_PREDICATE } from '../src/containment';
+import { manifestToEntries } from '../src/manifestCompiler';
 import { installParentByRelation } from '../src/parentByRelation';
 import {
   parentPredicate,
@@ -13,6 +14,7 @@ import {
   registerDeclaredRelations,
   relationOfPredicate,
 } from '../src/relationPredicates';
+import { toShaclFlow } from '../src/workflowPort';
 
 describe('a relation by name', () => {
   it('resolves one WeNode declares to the same predicate on every record', () => {
@@ -56,6 +58,43 @@ describe('a relation by name', () => {
     ]);
     expect(() => predicateOfRelation('children')).toThrow(/name the entity/);
     expect(predicateOfRelation('children', 'Binder')).toBe('we://module/test/binder');
+  });
+
+  it("holds a declared reverse relation as read backwards, as WE's own are", () => {
+    registerDeclaredRelations(
+      manifestToEntries(
+        {
+          version: '1',
+          entities: {
+            Topic: {
+              properties: {},
+              relations: {
+                subtopics: { target: 'Topic', cardinality: 'many' },
+                parentTopic: { target: 'Topic', cardinality: 'one', reverseOf: 'subtopics' },
+              },
+            },
+          },
+        },
+        { moduleId: 'topics' },
+      ),
+    );
+    expect(predicateOfRelation('subtopics', 'Topic')).toBe('we://module/topics/subtopics');
+    expect(() => predicateOfRelation('parentTopic', 'Topic')).toThrow(/read backwards/);
+    expect(() => parentPredicate({ id: 't1', relation: 'parentTopic', entity: 'Topic' })).toThrow(/read backwards/);
+
+    // A flow guard follows the forward link from the run's subject, and refuses the reverse one
+    // rather than following the forward link the wrong way round.
+    const guarded = (relation: string) =>
+      toShaclFlow({
+        name: 'Topics',
+        entities: ['Topic'],
+        states: [{ name: 'open', requires: [{ kind: 'evidence', entity: 'Topic', via: { relation } }] }],
+        transitions: [],
+      });
+    expect(guarded('subtopics').states.find((s) => s.name === 'open')?.requires).toEqual([
+      { className: 'Topic', linkedTo: { via: 'we://module/topics/subtopics', to: 'base' } },
+    ]);
+    expect(() => guarded('parentTopic')).toThrow(/read backwards/);
   });
 
   it('reads a predicate back to its name', () => {
