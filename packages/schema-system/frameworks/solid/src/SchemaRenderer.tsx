@@ -795,8 +795,10 @@ export function RenderSchema(
   return untrack(() => {
     const enclosing = props.scope ?? useContext(PassScopeContext)?.current;
     const scope = enclosing && enclosing.stores === props.stores ? enclosing : undefined;
-    const defs = props.node?.$defs ?? scope?.defs;
-    const node = props.node ? expandInPass(props.node, defs) : null;
+    // Read once: a host may pass a getter that builds the node (a live copy of the template).
+    const given = props.node;
+    const defs = given?.$defs ?? scope?.defs;
+    const node = given ? expandInPass(given, defs) : null;
     const holder: { current?: PassScope } = {};
     const publish = (effective: Record<string, unknown>) => {
       const values: Record<string, unknown> = {};
@@ -804,18 +806,26 @@ export function RenderSchema(
       holder.current = { stores: props.stores, defs, values };
       props.onScope?.(holder.current);
     };
+    /*
+      Untracked again inside: a provider builds its children in a memo of its own, so the `untrack`
+      above does not reach them. Tracked there, every signal the root reads while it is set up — the
+      address, for a field synced to it — would throw the whole pass away and draw it again when it
+      changed.
+    */
     return (
       <PassScopeContext.Provider value={holder}>
-        {RenderNode({
-          node,
-          stores: props.stores,
-          registry: props.registry,
-          context: withScope(props.context ?? {}, scope),
-          publishScope: publish,
-          get children() {
-            return props.children;
-          },
-        })}
+        {untrack(() =>
+          RenderNode({
+            node,
+            stores: props.stores,
+            registry: props.registry,
+            context: withScope(props.context ?? {}, scope),
+            publishScope: publish,
+            get children() {
+              return props.children;
+            },
+          }),
+        )}
       </PassScopeContext.Provider>
     );
   });
