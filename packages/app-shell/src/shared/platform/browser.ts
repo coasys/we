@@ -7,6 +7,7 @@
 import { canvasImageCodec } from '@we/entities';
 import { applyThemeVars } from '@we/schema-shared';
 
+import { originOf } from '../originOf';
 import type { PlatformDocument, PlatformEvents, PlatformPort, PlatformStorage } from './port';
 
 /**
@@ -53,17 +54,6 @@ function browserStorage(pick: () => Storage): PlatformStorage {
 
 type PostToFrame = (message: unknown, targetOrigin: string) => void;
 
-/** The origin a frame's address is at, or null for one that is not a URL with an origin of its own. */
-function originOf(src: string | null): string | null {
-  if (!src) return null;
-  try {
-    const { origin } = new URL(src, window.location.href);
-    return origin && origin !== 'null' ? origin : null;
-  } catch {
-    return null;
-  }
-}
-
 function browserDocument(): PlatformDocument {
   const root = () => document.documentElement;
   const iconLink = () => document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
@@ -107,7 +97,7 @@ function browserDocument(): PlatformDocument {
       // `we-iframe` draws its frame in its shadow root and posts through its own `postMessage`.
       let sent = 0;
       for (const frame of document.querySelectorAll<HTMLElement & { postMessage?: PostToFrame }>('we-iframe')) {
-        const origin = originOf(frame.getAttribute('src'));
+        const origin = originOf(frame.getAttribute('src'), window.location.href);
         if (!origin || !origins.includes(origin) || typeof frame.postMessage !== 'function') continue;
         frame.postMessage(message, origin);
         sent++;
