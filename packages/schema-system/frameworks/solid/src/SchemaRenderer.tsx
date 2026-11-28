@@ -794,8 +794,10 @@ export function RenderSchema(
   return untrack(() => {
     const enclosing = props.scope ?? useContext(PassScopeContext)?.current;
     const scope = enclosing && enclosing.stores === props.stores ? enclosing : undefined;
-    const defs = props.node?.$defs ?? scope?.defs;
-    const node = props.node ? expandInPass(props.node, defs) : null;
+    // Read once: a host may pass a getter that builds the node (a live copy of the template).
+    const given = props.node;
+    const defs = given?.$defs ?? scope?.defs;
+    const node = given ? expandInPass(given, defs) : null;
     const holder: { current?: PassScope } = {};
     const publish = (effective: Record<string, unknown>) => {
       const values: Record<string, unknown> = {};
