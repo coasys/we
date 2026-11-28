@@ -56,6 +56,7 @@ import { toAd4mPredicate } from './containment';
 import type { EntityManifestEntry } from './manifestTypes';
 import { nameRecordTypes, namingLive } from './recordTypes';
 import { linksEndingAt, withUndeclaredReverse } from './undeclaredReverse';
+import { type MemberReader, withUntypedProjectionWheres } from './untypedProjectionWheres';
 
 /**
  * Where a record's reverse relations are read from when its own class does not declare them — see
@@ -143,9 +144,20 @@ export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
     },
     reverseHolders,
   );
-  rendererEntities.set(Model, adapted);
-  return adapted;
+  // A projection's `where` over an untyped relation, which the executor drops, answered here. See
+  // `untypedProjectionWheres.ts`.
+  const name = (Model as unknown as { className?: string }).className;
+  const answered = name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted;
+  rendererEntities.set(Model, answered);
+  return answered;
 }
+
+/** Where a projection's members are asked again — see `untypedProjectionWheres.ts`. */
+const untypedWhereDeps = {
+  // Every class registered on this backend is an Ad4mModel subclass, whose `findAll` this is.
+  entity: (name: string, dataset: DatasetHandle) =>
+    getEntityForDataset(name, dataset) as unknown as MemberReader | undefined,
+};
 
 /**
  * Several model classes as one handle, which the executor answers as one query: `findAllOf` for a
@@ -467,6 +479,12 @@ function equalityOnly(filter: Filter): boolean {
  * `not`, `contains`, a relation quantifier or `OR`/`AND`/`NOT` is dropped without an error, so the
  * projection lists or counts every member. The query is refused instead; delete this once the
  * executor compiles a projection's `where` with the grammar a top-level one has, or refuses it.
+ *
+ * This is not every `where` the executor drops. Over a relation with no target class (`thread`,
+ * `responses`, `children`) it drops equality too, since it resolves the keys through the target
+ * class (coasys/ad4m#1417). That one is not refused here, because the feed's reply counts are such
+ * projections: `untypedProjectionWheres.ts` answers it on the renderer's one-class reads. A read over
+ * several classes, or one made through a model's statics directly, still gets every member.
  */
 function projectionWheres(ir: Pick<QueryIR, 'include' | 'aggregate'>, path: string): string[] {
   const found: string[] = [];

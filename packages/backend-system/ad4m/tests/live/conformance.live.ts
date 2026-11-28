@@ -54,8 +54,8 @@ describeBackendConformance('AD4M', {
   timing: { settle: 10_000, quiet: 2_000 },
   knownGaps: {
     ...QUERY_VECTOR_GAPS,
-    'queries.reply-total-leaves-calls-out':
-      "a count's `where` resolves property names through the relation's target class, and an untyped relation has none, so `kind` is skipped and every response is counted (build_projection_where_patterns; coasys/ad4m#1417)",
+    // `queries.reply-total-leaves-calls-out` passes through the adapter's own answer to a count's
+    // `where` over an untyped relation; `untypedProjectionWhere.live.ts` holds the executor's gap.
     'queries.newest-in-a-channel':
       "a projection's `order` honours only `id`/`base` and drops any other key, so `createdAt` is ignored and the member returned is whichever SPARQL yields first (build_projection_order_clause; coasys/ad4m#1417)",
     'queries.newest-reply-under-a-post':
