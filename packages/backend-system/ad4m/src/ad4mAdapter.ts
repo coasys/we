@@ -342,15 +342,27 @@ function resolveScopeToParent(
   /*
     A scope naming no anchor entity reads the relation called `via` that holds the query's entity,
     as the query spec says: every entity declaring a `via` whose target is this one is asked, and
-    they must agree on its predicate. Two that disagree leave the scope ambiguous, and it is refused
-    rather than answered along whichever was found first.
+    they must agree on its predicate and on its direction. Two that disagree leave the scope
+    ambiguous, and it is refused rather than answered along whichever was found first: a forward
+    relation and a reverse one sharing a predicate read the same link from opposite ends.
   */
   const targeting = () => {
     if (typeof entity !== 'string') return undefined;
     const found = models.flatMap((m) =>
-      m.properties.filter((p) => p.name === scope.via && p.relatedEntity === entity && p.predicate),
+      m.properties
+        .filter((p) => p.name === scope.via && p.relatedEntity === entity && p.predicate)
+        .map((p) => ({ holder: m.name, p })),
     );
-    return new Set(found.map((p) => p.predicate)).size === 1 ? found[0] : undefined;
+    const readings = new Set(found.map(({ p }) => `${p.predicate} ${p.reverse === true ? 'in' : 'out'}`));
+    if (readings.size > 1) {
+      const directions = new Set(found.map(({ p }) => p.reverse === true));
+      throw new Error(
+        `ad4mQueryAdapter: scope { via: "${scope.via}" } with no anchor is ambiguous — ` +
+          `${found.map(({ holder, p }) => `${holder}.${scope.via}${p.reverse ? ' (read backwards)' : ''}`).join(', ')} ` +
+          `${directions.size > 1 ? 'read the link from opposite ends' : 'are stored differently'}; name the anchor`,
+      );
+    }
+    return found[0]?.p;
   };
   const prop =
     scope.direction === 'in' && typeof entity === 'string'
