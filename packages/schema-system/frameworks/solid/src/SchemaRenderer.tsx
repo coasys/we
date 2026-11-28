@@ -803,18 +803,26 @@ export function RenderSchema(
       holder.current = { stores: props.stores, defs, values };
       props.onScope?.(holder.current);
     };
+    /*
+      Untracked again inside: a provider builds its children in a memo of its own, so the `untrack`
+      above does not reach them. Tracked there, every signal the root reads while it is set up — the
+      address, for a field synced to it — would throw the whole pass away and draw it again when it
+      changed.
+    */
     return (
       <PassScopeContext.Provider value={holder}>
-        {RenderNode({
-          node,
-          stores: props.stores,
-          registry: props.registry,
-          context: withScope(props.context ?? {}, scope),
-          publishScope: publish,
-          get children() {
-            return props.children;
-          },
-        })}
+        {untrack(() =>
+          RenderNode({
+            node,
+            stores: props.stores,
+            registry: props.registry,
+            context: withScope(props.context ?? {}, scope),
+            publishScope: publish,
+            get children() {
+              return props.children;
+            },
+          }),
+        )}
       </PassScopeContext.Provider>
     );
   });
