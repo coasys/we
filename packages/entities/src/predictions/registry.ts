@@ -183,7 +183,8 @@ export function createPredictions(): Predictions {
 }
 
 const BOUND_KEY = Symbol.for('we.entities.boundPredictions');
-type Bound = { current: Predictions | null };
+/** What is bound now, and every binding still alive, the newest last. */
+type Bound = { current: Predictions | null; stack?: Predictions[] };
 // On the global object, as the entity registry is: the stand-ins and whoever binds them may be two
 // copies of this package in one page.
 const bound: Bound = ((globalThis as unknown as Record<symbol, Bound>)[BOUND_KEY] ??= { current: null });
@@ -198,7 +199,12 @@ export function boundPredictions(): Predictions | null {
 
 /**
  * Bind `predictions` to the entity stand-ins, for as long as the composition that made them lasts.
- * Returns the unbinding, which puts back whatever was bound before.
+ * Returns the unbinding, which takes this binding away and leaves the newest one still alive bound.
+ *
+ * A stack rather than "put back the previous one": compositions do not end in the order they began.
+ * Bind A, bind B, end A, end B — restoring the previous binding at B's end bound A again, an instance
+ * whose composition had already gone. Unbinding removes its own entry wherever it is, so ending A
+ * leaves B bound, and ending B then leaves nothing.
  *
  * The stand-ins are the page's, as the entity registry they resolve through is: whichever backend
  * connected last registered the classes they forward to. So they draw one composition's predictions
@@ -206,9 +212,16 @@ export function boundPredictions(): Predictions | null {
  * runner, the renderer's bindings, a speculative run's reads) is handed its composition's instance.
  */
 export function bindPredictions(predictions: Predictions): () => void {
-  const previous = bound.current;
+  const stack = (bound.stack ??= []);
+  stack.push(predictions);
   bound.current = predictions;
+  let alive = true;
   return () => {
-    if (bound.current === predictions) bound.current = previous;
+    // Once: a second call must not take away another binding of the same instance.
+    if (!alive) return;
+    alive = false;
+    const at = stack.lastIndexOf(predictions);
+    if (at >= 0) stack.splice(at, 1);
+    bound.current = stack[stack.length - 1] ?? null;
   };
 }
