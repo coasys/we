@@ -15,6 +15,10 @@
  * inverted: it passes while the gap is open and fails the day the gap closes, which is the reminder
  * to delete the entry. A gap is never a skip — a skipped case says nothing when the behaviour moves.
  *
+ * A gap that is only about the order something reads back in goes in `knownOrderGaps` (declared
+ * operations only): the case runs once with its lists compared as sets, which must pass, and once
+ * whole, inverted.
+ *
  * A case a backend fails only some of the time cannot run inverted — it would flake the other way —
  * so it goes in `knownIntermittent` instead, and is retried on a fresh subject. That still catches a
  * backend that gets it wrong every time; what it cannot do is say when the gap closes, so the reason
@@ -107,6 +111,13 @@ export interface ConformanceHarness {
   knownGaps?: Partial<Record<ConformanceCase, string>>;
   /** Cases this backend fails some of the time, each with what is wrong. See the module comment. */
   knownIntermittent?: Partial<Record<ConformanceCase, string>>;
+  /**
+   * Operation cases whose only known gap is the ORDER something reads back in, each with what is
+   * wrong. Such a case runs twice: once with every list compared as a set of entries, which must
+   * pass, and once whole, inverted. Listing it in `knownGaps` instead would invert the whole case,
+   * and any other way the backend got it wrong would be hidden behind the order.
+   */
+  knownOrderGaps?: Partial<Record<OperationConformanceCase, string>>;
 }
 
 /**
@@ -906,7 +917,9 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           where: { id: [viaUpdate.id, viaSave.id] },
           include: { location: true },
         });
-        // Keyed by id: the query names no `order`, so the rows may come back in any order.
+        // Keyed by id: the query names no `order`, so the rows may come back in any order. The count
+        // is checked too, since keying would hide a record answered twice.
+        expect(events).toHaveLength(2);
         expect(Object.fromEntries(events.map((row) => [row.id, (row.location as Row | undefined)?.id]))).toEqual({
           [viaUpdate.id]: there.id,
           [viaSave.id]: there.id,
@@ -915,6 +928,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           where: { id: [postA.id, postB.id] },
           include: { children: true },
         });
+        expect(posts).toHaveLength(2);
         expect(Object.fromEntries(posts.map((row) => [row.id, (row.children as Row[]).map((r) => r.id)]))).toEqual({
           [postA.id]: [b.id, c.id],
           [postB.id]: [e.id, f.id],

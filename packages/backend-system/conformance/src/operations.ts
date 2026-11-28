@@ -1260,6 +1260,30 @@ export function vectorContext(): Omit<OperationVectorFile, 'cases'> {
 
 export const OPERATION_VECTORS_FILE = new URL('../vectors/operations/operations.json', import.meta.url);
 
+/** `value` with every key sorted, so two equal values stringify alike whatever order they were built in. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, entry: unknown) =>
+    entry && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => compareCodePoints(a, b)))
+      : entry,
+  );
+}
+
+/**
+ * `value` with every list, at any depth, put in one fixed order: what a case compares when only the
+ * order something reads back in is a known gap. Entries are kept, duplicates included, so a missing
+ * or repeated member still shows.
+ */
+export function inAnyOrder<T>(value: T): T {
+  if (Array.isArray(value))
+    return value
+      .map((entry: unknown) => inAnyOrder(entry))
+      .sort((a, b) => compareCodePoints(canonical(a), canonical(b))) as T;
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, inAnyOrder(entry)])) as T;
+  return value;
+}
+
 /** The recorded vectors, as committed. */
 export function readOperationVectors(): OperationVectorFile {
   return JSON.parse(readFileSync(OPERATION_VECTORS_FILE, 'utf8')) as OperationVectorFile;
@@ -1291,6 +1315,7 @@ export function describeOperations(name: string, harness: ConformanceHarness, ti
       const listed = [...Object.keys(harness.knownGaps ?? {}), ...Object.keys(harness.knownIntermittent ?? {})];
       const known = new Set<string>(OPERATION_CONFORMANCE_CASES);
       expect(listed.filter((id) => id.startsWith('operations.') && !known.has(id))).toEqual([]);
+      expect(Object.keys(harness.knownOrderGaps ?? {}).filter((id) => !known.has(id))).toEqual([]);
     });
 
     for (const c of OPERATION_CASES) {
@@ -1304,7 +1329,22 @@ export function describeOperations(name: string, harness: ConformanceHarness, ti
       };
       const gap = harness.knownGaps?.[id];
       const intermittent = harness.knownIntermittent?.[id];
-      if (gap) it.fails(`${c.note} [known gap: ${gap}]`, body, timeout);
+      const orderGap = harness.knownOrderGaps?.[id];
+      if (orderGap) {
+        // Everything but the order must still hold; the order alone runs inverted.
+        it(
+          `${c.note}, compared in any order`,
+          async () => {
+            const vector = recorded.get(c.id);
+            expect(vector, `no vector recorded for ${c.id}`).toBeDefined();
+            expect(vectorOf(c, { outcome: vector!.outcome, records: vector!.records })).toEqual(vector);
+            const produced = await runVector(subject, file, vector!);
+            expect(inAnyOrder(produced)).toEqual(inAnyOrder({ outcome: vector!.outcome, records: vector!.records }));
+          },
+          timeout,
+        );
+        it.fails(`${c.note}, in order [known gap: ${orderGap}]`, body, timeout);
+      } else if (gap) it.fails(`${c.note} [known gap: ${gap}]`, body, timeout);
       // As in the main suite: retried, and each retry runs the hooks again on a fresh subject.
       else if (intermittent) it(`${c.note} [intermittent: ${intermittent}]`, { timeout, retry: 4 }, body);
       else it(c.note, body, timeout);

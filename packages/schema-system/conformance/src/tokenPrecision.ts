@@ -41,8 +41,9 @@ export const TOKEN_DECIMALS = 4;
  */
 export function roundTokenNumber(text: string | number): string {
   let s = typeof text === 'number' ? String(text) : text.trim();
-  // Exponent form (`4.85216e-05`) is written out first, to more places than the rounding reads.
-  if (/e/i.test(s)) s = Number(s).toFixed(TOKEN_DECIMALS + 4);
+  // Exponent form (`4.85216e-05`) is written out first, exactly, so it rounds as its plain
+  // spelling does.
+  if (/e/i.test(s)) s = expandExponent(s);
   const negative = s.startsWith('-');
   const [int = '0', frac = ''] = s.replace(/^[-+]/, '').split('.');
   const digits = frac.padEnd(TOKEN_DECIMALS + 1, '0');
@@ -52,6 +53,23 @@ export function roundTokenNumber(text: string | number): string {
   const unit = 10n ** BigInt(TOKEN_DECIMALS);
   const kept = (scaled % unit).toString().padStart(TOKEN_DECIMALS, '0').replace(/0+$/, '');
   return `${negative ? '-' : ''}${scaled / unit}${kept ? `.${kept}` : ''}`;
+}
+
+/**
+ * A number in exponent form written out in plain decimals, on the text: `4.9996e-05` →
+ * `0.000049996`. Moving the point by padding with zeros keeps every digit, where a trip through
+ * `toFixed` rounds first — `Number('4.9996e-05').toFixed(8)` is `0.00005000`, which then rounds to
+ * `0.0001` while the plain spelling rounds to `0`.
+ */
+function expandExponent(s: string): string {
+  const [mantissa = '', exponent = '0'] = s.split(/e/i);
+  const sign = mantissa.startsWith('-') ? '-' : '';
+  const [int = '', frac = ''] = mantissa.replace(/^[-+]/, '').split('.');
+  const digits = int + frac;
+  const point = int.length + Number(exponent);
+  if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`;
+  if (point >= digits.length) return `${sign}${digits}${'0'.repeat(point - digits.length)}`;
+  return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
 }
 
 /** Every number inside a computed colour, length or number value, at the recorded precision. */
