@@ -902,7 +902,9 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           where: { id: [viaUpdate.id, viaSave.id] },
           include: { location: true },
         });
-        // Keyed by id: the query names no `order`, so the rows may come back in any order.
+        // Keyed by id: the query names no `order`, so the rows may come back in any order. The count
+        // is checked too, since keying would hide a record answered twice.
+        expect(events).toHaveLength(2);
         expect(Object.fromEntries(events.map((row) => [row.id, (row.location as Row | undefined)?.id]))).toEqual({
           [viaUpdate.id]: there.id,
           [viaSave.id]: there.id,
@@ -911,6 +913,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           where: { id: [postA.id, postB.id] },
           include: { children: true },
         });
+        expect(posts).toHaveLength(2);
         expect(Object.fromEntries(posts.map((row) => [row.id, (row.children as Row[]).map((r) => r.id)]))).toEqual({
           [postA.id]: [b.id, c.id],
           [postB.id]: [e.id, f.id],
