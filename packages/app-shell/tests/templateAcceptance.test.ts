@@ -225,6 +225,15 @@ describe('a template declaring a module this deployment does not have', () => {
     expect(acceptTemplate(needing(['polls']), { origin: 'a space' }).schema).not.toBeNull();
   });
 
+  it('is accepted when it lists the module as one it does without', () => {
+    const optional = {
+      type: 'Column',
+      meta: { ...meta, name: 'Cards', requires: { modules: ['call'], optionalModules: ['flux'] } },
+      children: [{ type: 'we-text', children: [{ $: 'modules.flux.active' }] }],
+    };
+    expect(acceptTemplate(optional, { origin: 'the marketplace', hasModule: has }).schema).not.toBeNull();
+  });
+
   it('is accepted when it only names the module without declaring it', () => {
     const naming = wellFormed([{ type: 'we-text', children: [{ $: 'modules.polls.open' }] }]);
     expect(acceptTemplate(naming, { origin: 'the marketplace', hasModule: has }).schema).not.toBeNull();

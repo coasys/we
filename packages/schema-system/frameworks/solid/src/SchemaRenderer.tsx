@@ -1597,11 +1597,16 @@ function RenderNode(
       if (typeof value !== 'string' || !isRelativePath(value) || !navigation) return value;
       const currentPath = read(navigation.currentPath);
       if (typeof currentPath !== 'string') return value;
+      // Before the host's router has spoken, the host's own address — a binding, not a store read.
+      const hostAddress = currentPath
+        ? undefined
+        : (stores.$routeParams as RouteParamsBinding | undefined)?.address?.();
       return resolveHref(value, {
         currentPath,
         segments: strings(read(navigation.segments)),
         templateSegments: strings(read(navigation.templateSegments)),
         ...(typeof depth === 'number' && { depth }),
+        ...(hostAddress && { hostAddress }),
       });
     });
   }

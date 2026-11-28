@@ -202,6 +202,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     }
   });
 
+  it('tells an app registered at a relative address, at the origin of the page that loads it', async () => {
+    const host = { backend: 'ad4m', framework: 'solid' };
+    moduleRegistry.register(
+      {
+        manifest: { id: 'flux', name: 'flux', icon: 'app-window' },
+        contributes: { embed: { url: '../flux/app/dist', allow: '' } },
+      },
+      host,
+    );
+    try {
+      const { h, navigation } = await build();
+      // The frame's src resolves against the page, so it is at the page's own origin.
+      h.platform.setFrames(['http://we.test']);
+      await navigation.members.navigateToSpace('ds-b');
+      await flush();
+      expect(h.platform.asked.posted).toEqual([
+        { message: { type: 'NAVIGATE_PERSPECTIVE', communityId: 'ds-b' }, origin: 'http://we.test' },
+      ]);
+    } finally {
+      moduleRegistry.unregister('flux');
+    }
+  });
+
   it('tells a module which dataset went, by the uri it holds for it', async () => {
     const { h } = await build();
     await h.ports.lifecycle.publish('ds-a');

@@ -47,6 +47,7 @@ import {
   type SpaceSyncOptions,
   syncSpaceToParent,
   withFields,
+  withSpaceAddress,
 } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
 import { copyText } from '../../utils';
@@ -461,9 +462,18 @@ export function createSpaceList(deps: SpaceListDeps) {
       candidates
         .filter((ds) => !isSystemDataset(ds.name))
         .map((ds) => {
-          const row = Space.findOne(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } }).catch(
-            () => null,
-          );
+          const find = (where: ReturnType<typeof spaceSelfWhere>) =>
+            Space.findOne(ds.handle, { where, include: { location: true } }).catch(() => null);
+          /*
+            A shared space whose record has no address is found by its local id, which only the
+            creator's dataset can answer, and is given the address (`withSpaceAddress`): the app
+            stopped between publishing it and writing it there.
+          */
+          const row = find(spaceSelfWhere(ds)).then(async (space) => {
+            if (space || !ds.sharedId) return space;
+            const own = await find({ uuid: ds.id });
+            return own ? withSpaceAddress(ds, own) : null;
+          });
           // Each row as it lands, not when the slowest space has answered: a space opened in the
           // meantime takes its collection from this read rather than reading its record again.
           shareListedSpace(ds.handle, row);
@@ -534,9 +544,16 @@ export function createSpaceList(deps: SpaceListDeps) {
   const domains = new Map<string, string>();
 
   async function spaceRecordId(ds: AppDataset): Promise<string | null> {
+    const find = (where: ReturnType<typeof spaceSelfWhere>) => Space.findOne(ds.handle, { where }).catch(() => null);
+    /*
+      The creator's own record, found by its local id where its address was never written, names the
+      space too — and has to, since the write giving it the address asks for this domain, and would
+      otherwise wait out the arrival waits below for a record that is already here.
+    */
     const space =
       untrack(mySpaces).find((s) => isSpaceSelf(s, ds)) ??
-      (await Space.findOne(ds.handle, { where: spaceSelfWhere(ds) }).catch(() => null));
+      (await find(spaceSelfWhere(ds))) ??
+      (ds.sharedId ? await find({ uuid: ds.id }).then((own) => (own ? withSpaceAddress(ds, own) : null)) : null);
     // Not kept when there is none: a member who joined may not have the space's record yet.
     if (!space) return null;
     domains.set(ds.id, space.id);

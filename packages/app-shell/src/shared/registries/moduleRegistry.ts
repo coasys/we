@@ -51,6 +51,7 @@ import {
 } from '@we/module-shared';
 import {
   collectComponentTypes,
+  declaredModules,
   EDIT_SURFACE_ATTR,
   OWNER_ATTR,
   OWNER_NAME_ATTR,
@@ -785,7 +786,7 @@ export const moduleRegistry = {
 
   /**
    * The modules a schema needs in order to render — the ones it declares in `meta.requires.modules`,
-   * plus the ones providing the components it mounts.
+   * plus the ones providing the components it mounts, less any it lists in `optionalModules`.
    *
    * Both, because each misses what the other sees: a declaration catches every `modules.<id>.*`
    * expression and `$part`, which no walk of component types can; the walk catches a component a
@@ -794,12 +795,14 @@ export const moduleRegistry = {
    */
   requiredBy(schema: SchemaNode | TemplateSchema): string[] {
     const providers = this.componentProviders();
+    const declared = declaredModules(schema);
     const required = new Set<string>();
     for (const name of collectComponentTypes(schema)) {
       const moduleId = providers.get(name);
-      if (moduleId) required.add(moduleId);
+      // A module the template says it does without is not needed, whatever it mounts from it.
+      if (moduleId && !declared.optional.includes(moduleId)) required.add(moduleId);
     }
-    for (const id of (schema as TemplateSchema).meta?.requires?.modules ?? []) required.add(id);
+    for (const id of declared.required) required.add(id);
     return [...required];
   },
 

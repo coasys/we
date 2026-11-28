@@ -50,7 +50,7 @@ import {
   rolesView,
   type RoleView,
 } from '../../spaceRoles';
-import { isSpaceSelf, spaceSelfWhere } from '../../spaceSync';
+import { isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
 import { deriveSlug } from '../../utils';
 import type { SpaceStore } from '../SpaceStore';
@@ -501,8 +501,18 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
   */
   const governedElsewhere = new Map<string, { at: number; space: Promise<GovernedSpace | null> }>();
 
-  /** A dataset this agent already knows is a space: the space on screen, or one it holds a record of. */
+  /**
+   * A dataset this agent already knows is a space: the space on screen, or one it holds a record of.
+   *
+   * Never the global discovery space or the marketplace. Both are joined datasets like any other, so
+   * with one open it reads as the space on screen, and a listing written there (`listInGlobal`,
+   * `syncSpaceToParent`) was refused as still arriving whenever its record was not there yet. They
+   * are directories, not a community this agent belongs to; their records are judged by their own
+   * `Space` where one is read, and otherwise not judged, as for any dataset not known to be a space.
+   */
   function knownSpace(ds: { id: string; sharedId?: string }): boolean {
+    const directories = [untrack(datasetStore.globalDataset), untrack(datasetStore.marketplaceDataset)];
+    if (directories.some((directory) => directory?.id === ds.id)) return false;
     if (ds.id === datasetStore.currentDataset()?.id && datasetStore.isWeSpace()) return true;
     return untrack(mySpaces).some((space) => isSpaceSelf(space, ds));
   }
@@ -528,7 +538,8 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
         return [];
       }) as Promise<Space[]>;
     let selves = await read(spaceSelfWhere(ds));
-    if (!selves.length && ds.sharedId) selves = await read({ uuid: ds.id });
+    // Found by its local id, the creator's record lacks its address: it is given it (`withSpaceAddress`).
+    if (!selves.length && ds.sharedId) selves = (await read({ uuid: ds.id })).map((s) => withSpaceAddress(ds, s));
     const [self] = selves;
     if (!self) {
       if (knownSpace(ds)) throw new SpaceArriving();

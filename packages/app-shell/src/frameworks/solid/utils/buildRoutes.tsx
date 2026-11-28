@@ -43,6 +43,20 @@ function routeContext(baseDepth: number): Record<string, unknown> {
   return surface ? { surface, $nav: { baseDepth } } : { $nav: { baseDepth } };
 }
 
+/**
+ * The address's segments, as the bag the routes render against names them.
+ *
+ * Every caller hands this a template's bag, never the raw stores, and in a bag the address is the
+ * navigation profile's: `navigation.segments`. Under `routeStore` it is absent, so reading it there
+ * threw as soon as a template had a keepAlive route, and the section never drew. A tagged accessor
+ * is called; a plain list (a test's fake) is read as it is.
+ */
+function addressSegments(stores: Stores): readonly string[] {
+  const segments = (stores.navigation as { segments?: unknown } | undefined)?.segments;
+  const value = typeof segments === 'function' ? (segments as () => unknown)() : segments;
+  return Array.isArray(value) ? (value as string[]) : [];
+}
+
 export type ParentStackItem = { node: RouteSchema; fullPath: string; baseDepth: number };
 
 export function buildRoutes(
@@ -111,7 +125,7 @@ export function buildRoutes(
                     // Active when the URL segment at childDepth-1 matches this route's path segment
                     const segmentIndex = childDepth - 1;
                     const routeSegment = kaRoute.path.replace(/^\//, '');
-                    const isActive = () => stores.routeStore.segments()[segmentIndex] === routeSegment;
+                    const isActive = () => addressSegments(stores)[segmentIndex] === routeSegment;
                     return (
                       <div
                         style={{

@@ -187,6 +187,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
   });
 
+  it('gives the creator’s record its address when a write finds it by its local id, and judges the write', async () => {
+    const built = await build();
+    const { h } = built;
+    await enter(built, 'ds-p');
+    // Shared, but the app stopped before the address was written onto the record.
+    const handle = (await h.datasets.get('ds-x')).handle;
+    const shared = { ...(await h.datasets.get('ds-x')), sharedUri: 'inmemory://scratch', sharedId: 'scratch' };
+    h.datasets.track(shared);
+    await Space.create(handle, { uuid: 'ds-x', name: 'Scratch' });
+
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    await flush();
+    expect((await Space.findAll(handle, { where: { url: 'scratch' } })).map((space) => space.uuid)).toEqual(['ds-x']);
+  });
+
   it('refuses a write to a dataset known to be a space whose own record has not arrived, as still arriving', async () => {
     const built = await build();
     const { h } = built;
@@ -233,6 +248,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await expect(Space.update(ds.handle, record.id, { url: ds.sharedId })).resolves.toBeTruthy();
     expect(h.toasts.said).toEqual([]);
   });
+
+  it.each(['global', 'marketplace'] as const)(
+    'does not hold a listing written into the %s directory as arriving while it is open',
+    async (which) => {
+      const built = await build();
+      const { h } = built;
+      // Open, so it reads as the space on screen, and holding no record of its own here yet.
+      h.datasets.setDirectory(which, 'ds-x');
+      h.datasets.show('ds-x');
+      const handle = (await h.datasets.get('ds-x')).handle;
+      await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+      expect(h.toasts.said).toEqual([]);
+    },
+  );
 
   it('does not judge a write to a dataset not known to be a space when its record is not there', async () => {
     const built = await build();

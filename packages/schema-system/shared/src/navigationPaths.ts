@@ -99,6 +99,12 @@ export interface LinkRoute {
   templateSegments: readonly string[];
   /** How many segments the route the node is drawn in spans; absent outside every route. */
   depth?: number;
+  /**
+   * The host's own address and its template's root depth, read only while `currentPath` is empty —
+   * before the host's router has told the navigation profile where it is. Without it such a link
+   * resolves from `/`.
+   */
+  hostAddress?: { path: string; root: number };
 }
 
 /**
@@ -106,9 +112,15 @@ export interface LinkRoute {
  * fed from the navigation profile rather than from a host's router.
  *
  * The template's root is what the host mounts it under: the segments on screen less the template's
- * own. A node outside every route resolves from that root, as template chrome does.
+ * own. A node outside every route resolves from that root, as template chrome does. Until the
+ * profile has heard the address (`currentPath` empty), the link resolves from the host's own
+ * (`hostAddress`), as a press would be — not from `/`.
  */
 export function resolveHref(to: string, route: LinkRoute): string {
+  if (!route.currentPath && route.hostAddress?.path) {
+    const { path, root } = route.hostAddress;
+    return resolvePath(to, path, { depth: route.depth ?? root, root });
+  }
   const root = Math.max(0, route.segments.length - route.templateSegments.length);
   return resolvePath(to, route.currentPath || '/', { depth: route.depth ?? root, root });
 }

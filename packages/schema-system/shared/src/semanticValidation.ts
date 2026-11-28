@@ -3143,7 +3143,9 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
  * Present, the declaration is a promise a host relies on before drawing anything, so:
  *
  * - every module the template names (`modules.<id>`, a part of its, a panel placing it) must be in
- *   `modules`, or a host that lacks it would find out only by drawing absences;
+ *   `modules` or `optionalModules`, or a host that lacks it would find out only by drawing absences.
+ *   Either list says the template knows it names the module; only `modules` says it cannot do
+ *   without it, which is what an install and turning the module off are judged by;
  * - with `profiles` written, the template declares itself portable: every profile whose namespace it
  *   names must be listed, a listed id must be a profile, and every WE-host-only use is a warning
  *   rather than advice, since a portable template that leans on WE's stores is not one.
@@ -3158,17 +3160,21 @@ function checkRequires(
 ): void {
   const requires = (schema as { meta?: { requires?: unknown } } | null)?.meta?.requires;
   if (!requires || typeof requires !== 'object') return;
-  const { profiles: listedProfiles, modules: listedModules } = requires as { profiles?: unknown; modules?: unknown };
+  const {
+    profiles: listedProfiles,
+    modules: listedModules,
+    optionalModules: listedOptional,
+  } = requires as { profiles?: unknown; modules?: unknown; optionalModules?: unknown };
   const strings = (value: unknown) =>
     new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
-  const modules = strings(listedModules);
+  const modules = new Set([...strings(listedModules), ...strings(listedOptional)]);
   const named = catalogsNamedBy(schema);
 
   for (const [id, via] of named.modules)
     if (!modules.has(id))
       errors.push({
         path: 'meta.requires.modules',
-        message: `Names the "${id}" module (${via}), which meta.requires.modules does not list. A host reads the list before drawing; add "${id}" to it.`,
+        message: `Names the "${id}" module (${via}), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add "${id}" to modules if the template cannot work without it, or to optionalModules if it does without.`,
         severity: 'error',
       });
 

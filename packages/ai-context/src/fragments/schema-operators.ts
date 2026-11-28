@@ -80,9 +80,13 @@ The ROOT node carries two more, and both are required:
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the shell pins over the content. A root node without meta is refused.
 
-- meta.requires: { profiles?, modules? } — what the template needs of a host. modules lists every
-  module it names (modules.<id>.…, a module's $part, a panel placing one); once requires is written,
-  leaving one out is an error, and installing it where a listed module is absent is refused.
+- meta.requires: { profiles?, modules?, optionalModules? } — what the template needs of a host.
+  Every module it names (modules.<id>.…, a module's $part, a panel placing one) goes in one of the two
+  module lists; once requires is written, a module in neither is an error. modules is for what it
+  cannot work without: installing it where one is absent is refused, and that module cannot be
+  turned off while the template is on screen. optionalModules is for a module it uses where present
+  and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
+  install or keeps the module on.
   profiles lists, by id, the capability profiles whose members it names (navigation, view-state,
   layout, presence, identity, space-settings, appearance). Writing profiles declares the template
   portable — it runs on any host with those profiles and modules — so a profile it names and does not

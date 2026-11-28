@@ -156,6 +156,37 @@ export function isSpaceSelf(space: Pick<Space, 'uuid' | 'url'>, ds: { id: string
   return ds.sharedId ? space.url === ds.sharedId : space.uuid === ds.id;
 }
 
+/** The datasets, by handle, whose creator record has been given its address in this session. */
+const addressed = new WeakSet<object>();
+
+/**
+ * The creator's own record, found by its local id in a shared dataset, with the address it lacks.
+ *
+ * Sharing publishes a space and then writes its address onto its record. An app stopped between the
+ * two leaves a shared space whose record never matches it by address, and nothing else writes that
+ * address — so every joiner, who matches by address, finds the space known and its record never
+ * arriving, and every write there is refused as still arriving, for good. The creator's dataset is
+ * the one place the record can still be found, by `uuid`, so the read that finds it there writes the
+ * address, once.
+ *
+ * Not awaited: the write is judged by the space's policy, which may be read by the very read that
+ * found the record, and waiting for it there would wait on itself. The record is answered with the
+ * address already on it, so what holds it matches the dataset from now on. A failed write is tried
+ * again on the next read.
+ */
+export function withSpaceAddress(ds: { id: string; sharedId?: string; handle: DatasetProxy }, self: Space): Space {
+  if (!ds.sharedId || self.url || self.uuid !== ds.id) return self;
+  const key = ds.handle as object;
+  if (!addressed.has(key)) {
+    addressed.add(key);
+    void Space.update(ds.handle, self.id, { url: ds.sharedId }).catch((error: unknown) => {
+      addressed.delete(key);
+      console.warn('SpaceStore: could not write a shared space’s address onto its record', error);
+    });
+  }
+  return withFields(self, { url: ds.sharedId });
+}
+
 /** `space` with `fields` written over it, as a new object of the same class — so a signal holding it notifies. */
 export function withFields(space: Space, fields: Partial<Space>): Space {
   return withOwnFields(space, fields);

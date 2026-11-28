@@ -289,6 +289,11 @@ export const VALIDATE_CASES: ValidateCase[] = [
     requiring({ modules: ['call'] }, [text({ $: 'modules.call.active' })]),
   ),
   C(
+    'validate.requires.optional-module-listed',
+    'a module the template names and lists in optionalModules is valid: it does without the module where absent',
+    requiring({ modules: [], optionalModules: ['flux'] }, [text({ $: 'modules.flux.active' })]),
+  ),
+  C(
     'validate.requires.profile-unlisted',
     'with profiles written, a profile namespace the template names and does not list is an error',
     requiring({ profiles: [] }, [text({ $: 'navigation.params.tab' })]),
@@ -319,7 +324,7 @@ export const VALIDATE_CASES: ValidateCase[] = [
   ),
   C(
     'validate.requires.unknown-key',
-    'meta.requires holds profiles and modules only; another key is an error, not something a host may skip',
+    'meta.requires holds profiles, modules and optionalModules only; another key is an error, not something a host may skip',
     requiring({ profiles: [], engines: ['forest'] }, [text('x')]),
   ),
 ];

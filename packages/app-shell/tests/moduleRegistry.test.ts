@@ -843,6 +843,28 @@ describe('what a template needs', () => {
     expect(moduleRegistry.requiredBy(schema).sort()).toEqual(['call', 'globe']);
   });
 
+  it('leaves out a module the template does without, even one whose component it mounts', () => {
+    moduleRegistry.register(
+      mod('globe', {
+        manifest: { id: 'globe', name: 'Globe', requires: { frameworks: ['solid'] } },
+        contributes: { components: { CesiumGlobe: () => null } },
+      }),
+      host,
+    );
+    moduleRegistry.register(mod('call'), host);
+    const schema = {
+      type: 'Column',
+      meta: {
+        name: 'x',
+        description: '',
+        icon: '',
+        requires: { modules: ['call'], optionalModules: ['globe', 'flux'] },
+      },
+      children: [{ type: 'CesiumGlobe' }],
+    } as never;
+    expect(moduleRegistry.requiredBy(schema)).toEqual(['call']);
+  });
+
   it('catalogues contributed views', () => {
     moduleRegistry.register(
       mod('polls', {

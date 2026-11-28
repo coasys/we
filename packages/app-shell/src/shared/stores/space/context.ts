@@ -34,6 +34,7 @@ export type SpaceDatasets = Pick<
   | 'personalDataset'
   | 'testDataset'
   | 'globalDataset'
+  | 'marketplaceDataset'
   | 'globalSpaceId'
   | 'marketplaceId'
   | 'systemDatasetUuids'

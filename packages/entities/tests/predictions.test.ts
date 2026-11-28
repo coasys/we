@@ -242,4 +242,31 @@ describe('predictions per composition', () => {
     bound.clear();
     other.clear();
   });
+
+  it('leaves the newest live binding bound when bindings end out of order', () => {
+    const a = createPredictions();
+    const b = createPredictions();
+    const unbindA = bindPredictions(a);
+    const unbindB = bindPredictions(b);
+    expect(boundPredictions()).toBe(b);
+    // A's composition ends first: B is still the one living.
+    unbindA();
+    expect(boundPredictions()).toBe(b);
+    // Then B's: nothing is left, and A, already gone, is never bound again.
+    unbindB();
+    expect(boundPredictions()).toBeNull();
+  });
+
+  it('goes back to the binding beneath when the newest ends first, and unbinds once', () => {
+    const a = createPredictions();
+    const b = createPredictions();
+    const unbindA = bindPredictions(a);
+    const unbindB = bindPredictions(b);
+    unbindB();
+    expect(boundPredictions()).toBe(a);
+    unbindB();
+    expect(boundPredictions()).toBe(a);
+    unbindA();
+    expect(boundPredictions()).toBeNull();
+  });
 });

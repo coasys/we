@@ -14,6 +14,7 @@ import { callParamToWrite } from '../../callOnScreen';
 import { datasetAddressedBy } from '../../datasetIdentity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
+import { addressHref, originOf } from '../../originOf';
 import { pageOfPart } from '../../partPage';
 import { resolveRecordRef } from '../../recordNavigation';
 import { provideModuleHostServices } from '../../registries/moduleHostServices';
@@ -46,16 +47,6 @@ export interface SpaceNavigationDeps extends SpaceContext {
   modules: Pick<SpaceModules, 'usesSectionsFor' | 'installedModules'> & {
     members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews'>;
   };
-}
-
-/** The origin an embed's declared address is at, or null for one that has none. */
-function originOf(url: string): string | null {
-  try {
-    const { origin } = new URL(url);
-    return origin && origin !== 'null' ? origin : null;
-  } catch {
-    return null;
-  }
 }
 
 export function createSpaceNavigation(deps: SpaceNavigationDeps) {
@@ -404,7 +395,9 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     const origins = moduleRegistry
       .embeds()
       .filter((embed) => installed.has(embed.id))
-      .map((embed) => originOf(embed.url))
+      // Resolved against the page, as the frame's `src` is: an app registered at a relative address
+      // is served from this origin, and without a base it parsed as nothing and heard nothing.
+      .map((embed) => originOf(embed.url, addressHref(platform.location())))
       .filter((origin): origin is string => origin !== null);
     if (origins.length) platform.document.postToFrames({ type: 'NAVIGATE_PERSPECTIVE', communityId }, origins);
   }

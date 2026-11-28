@@ -48,8 +48,11 @@ export const cardsView: TemplateSchema = {
       the host walks the component types a schema mounts, and an expression naming a store is
       invisible to that walk. A deployment shipping neither module sees the reason instead of a blank
       button, and `spaceStore.missingModules` can say which.
+
+      Flux is optional: its list fills a disclosure in a Flux space and stays empty anywhere else,
+      so Cards installs where there is no Flux and never stops anybody turning Flux off.
     */
-    requires: { modules: ['call', 'flux', 'transcribe'] },
+    requires: { modules: ['call', 'transcribe'], optionalModules: ['flux'] },
   },
   $localState: {
     createPostOpen: { type: 'boolean', initial: false },

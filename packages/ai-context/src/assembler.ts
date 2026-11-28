@@ -375,8 +375,9 @@ function formatModules(modules: ModuleCatalogEntry[]): string {
     'parts a template places with `{ "type": "$part", "props": { "id": "<id>.<part>" } }`, panels a',
     'template places or supplies through `meta.panels` (`{ "module": "<id>", "dock": "<panel>" }`), and',
     'functions expressions call like the host functions above. A template that reaches a module by name',
-    'declares it: `meta.requires.modules: ["<id>"]`. Reading `{ "$": "modules.<id>" }` bare is how a template',
-    'depends on a module that may not be installed.',
+    'declares it: `meta.requires.modules: ["<id>"]`, or `meta.requires.optionalModules: ["<id>"]` when it does',
+    'without the module where it is absent. Reading `{ "$": "modules.<id>" }` bare is how a template asks',
+    'whether a module it uses optionally is installed.',
   ];
 
   for (const mod of modules) {
