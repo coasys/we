@@ -176,7 +176,7 @@ describe('the template store across a switch of space', () => {
     templateReads.set('A', { promise: Promise.resolve([]), release: () => {} });
     await store.preloadSpaceTemplates(dataset('A') as never);
 
-    h.setCurrent(dataset('A'));
+    setCurrent(dataset('A'));
     // What following the space shows is up at once, as before.
     const followed = store.currentTemplate.id;
     expect(followed).toBeTruthy();
