@@ -33,6 +33,28 @@ describe('token precision', () => {
     expect(roundTokenNumber('12.')).toBe('12');
   });
 
+  it('reads a number in exponent form as its plain spelling', () => {
+    // Rounding the exponent form through a float first rounded 4.9996e-05 up to 0.0001.
+    const pairs: [string, string][] = [
+      ['4.9996e-05', '0.000049996'],
+      ['-4.9996e-05', '-0.000049996'],
+      ['4.99995e-5', '0.0000499995'],
+      ['5e-5', '0.00005'],
+      ['-5E-5', '-0.00005'],
+      ['1.23456e2', '123.456'],
+      ['-2.5e+3', '-2500'],
+      ['.5e1', '5'],
+      ['9.99995e-1', '0.999995'],
+    ];
+    for (const [exponent, plain] of pairs) expect(roundTokenNumber(exponent), exponent).toBe(roundTokenNumber(plain));
+    expect(roundTokenNumber('4.9996e-05')).toBe('0');
+    expect(roundTokenNumber('-4.9996e-05')).toBe('0');
+    expect(roundTokenNumber('4.99995e-5')).toBe('0');
+    expect(roundTokenNumber('5e-5')).toBe('0.0001');
+    expect(roundTokenNumber('-5E-5')).toBe('-0.0001');
+    expect(roundTokenNumber('1.23456e2')).toBe('123.456');
+  });
+
   it('rounds the numbers and leaves the words', () => {
     expect(normaliseTokenNumbers('color(display-p3 0.123456 1 0)')).toBe('color(display-p3 0.1235 1 0)');
     expect(normaliseTokenNumbers('oklch(0.5 0.1 288 / 50%)')).toBe('oklch(0.5 0.1 288 / 50%)');

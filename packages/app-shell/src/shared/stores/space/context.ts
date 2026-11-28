@@ -13,6 +13,7 @@ import type { FirstScreen } from '../../firstScreen';
 import type { Operations } from '../../invokeOperation';
 import { operationFailureMessage } from '../../operationFailure';
 import type { PlatformPort } from '../../platform/port';
+import { withOwnFields } from '../../recordCopy';
 import type { Toasts } from '../../toasts';
 import type { AppDataset, DatasetStore } from '../DatasetStore';
 import type { SessionStore } from '../SessionStore';
@@ -128,7 +129,5 @@ export function withRow<T extends { id: string }>(rows: readonly T[], written: P
   const id = written?.id;
   if (!id) return [...rows];
   if (!rows.some((r) => r.id === id)) return [...rows, written as T];
-  return rows.map((r) =>
-    r.id === id ? (Object.assign(Object.create(Object.getPrototypeOf(r) as object | null), r, written) as T) : r,
-  );
+  return rows.map((r) => (r.id === id ? withOwnFields(r, written) : r));
 }
