@@ -1068,13 +1068,24 @@ export function TemplateStoreProvider(props: ParentProps) {
         else choosing.start(perspective.id);
       }
       /*
-        Settled only once the space's own record is here. The cache says the templates were read,
-        not that the record naming one of them has arrived: a join warms the cache before switching
-        to the space, often before its record has synced, and settling then let the section guard
-        rewrite a link into the space's own template before that template was known.
+        What following the space shows is up at once; this agent's own choice for the space still has
+        the last word, as on the path below. The cache holds the space's templates, not this agent's
+        override, and a reload at a space's address or a switch from the sidebar both arrive warm —
+        so without this read a template somebody chose for a space was dropped on every arrival.
+        Quiet: a warm arrival has never said which template a space is seen with, and every switch
+        from the sidebar is one.
+
+        Settled only once that is answered and the space's own record is here. The cache says the
+        templates were read, not that the record naming one of them has arrived: a join warms the
+        cache before switching to the space, often before its record has synced, and settling then
+        let the section guard rewrite a link into the space's own template before that template was
+        known. The same holds for the stand-in shown while the override is read.
       */
-      if (cachedSpace) setTemplateResolvedFor(perspective.id);
-      else spaceRecord.wait(perspective.id);
+      void chooseSpaceTemplate(perspective, undefined, { shownEarly: true, quiet: true }).finally(() => {
+        if (lastSpacePerspectiveUuid !== perspective.id) return;
+        if (resolveSpaceFromPerspective(perspective)) setTemplateResolvedFor(perspective.id);
+        else spaceRecord.wait(perspective.id);
+      });
     } else {
       /*
         The app's display policy decides this space's template whenever the agent follows the space,
@@ -1196,7 +1207,7 @@ export function TemplateStoreProvider(props: ParentProps) {
   async function chooseSpaceTemplate(
     perspective: AppDataset,
     fallback?: string,
-    options: { shownEarly?: boolean } = {},
+    options: { shownEarly?: boolean; quiet?: boolean } = {},
   ): Promise<void> {
     const still = chooseLatestFor(perspective.id).begin();
 
@@ -1241,7 +1252,7 @@ export function TemplateStoreProvider(props: ParentProps) {
     // Only worth saying when the agent prefers their own template generally and has expressed no
     // choice for this space — an explicit override, either way, is not a surprise worth a toast.
     const settings = datasetStore.agentSettings();
-    if (settings && !settings.useSpaceTemplate && templateOverride === FOLLOW_SPACE) {
+    if (!options.quiet && settings && !settings.useSpaceTemplate && templateOverride === FOLLOW_SPACE) {
       toastService.info(`Viewing with this space's template. Open its settings to use your own.`, 7000);
     }
   }
