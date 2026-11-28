@@ -6,6 +6,7 @@
  */
 import { render } from '@solidjs/testing-library';
 import type { SchemaNode } from '@we/schema-shared';
+import { createSignal } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { RenderSchema } from '../src/SchemaRenderer';
@@ -129,5 +130,46 @@ describe('$localState syncParam (URL tier)', () => {
     expect(probe.textContent).toBe('posts');
     probe.click();
     expect(probe.textContent).toBe('users');
+  });
+});
+
+describe('$localState syncParam and the address changing', () => {
+  /*
+    A pass's root reads the address while it is set up, to seed a synced field. That read must not
+    be what the pass is drawn under: a pass that followed it would be thrown away and drawn again —
+    every component in it remounted — whenever any parameter of the address changed.
+  */
+  it('a change to the address does not remount a pass whose root syncs a field', () => {
+    const [params, setParams] = createSignal<Record<string, string>>({ type: 'spaces' });
+    const binding = {
+      get: (name: string) => params()[name],
+      set: (name: string, value: string | null) =>
+        setParams((p) => {
+          const next = { ...p };
+          if (value === null) delete next[name];
+          else next[name] = value;
+          return next;
+        }),
+    };
+    let mounts = 0;
+    const Counted = () => {
+      mounts += 1;
+      return <span data-testid="counted" />;
+    };
+    const { container } = render(() => (
+      <RenderSchema
+        node={{ ...node({ syncParam: 'type' }), children: [{ type: 'Counted' }, ...(node({}).children ?? [])] }}
+        stores={{ $routeParams: binding }}
+        registry={{ ...registry, Counted: Counted as never }}
+      />
+    ));
+    expect(mounts).toBe(1);
+    const counted = container.querySelector('[data-testid="counted"]');
+
+    setParams((p) => ({ ...p, foo: '1' }));
+    setParams((p) => ({ ...p, type: 'users' }));
+
+    expect(mounts).toBe(1);
+    expect(container.querySelector('[data-testid="counted"]')).toBe(counted);
   });
 });

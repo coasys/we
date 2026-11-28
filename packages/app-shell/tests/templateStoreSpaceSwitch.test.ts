@@ -202,4 +202,24 @@ describe.each(hosts)('the template store across a switch of space, under %s', (_
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(store.currentTemplate.id).toBe(builtInTwo);
   });
+  it("puts this agent's own choice for a space up when its templates were read before arriving", async () => {
+    const [spaceDefault] = shellTemplateIds();
+    setNamed(spaceDefault);
+    // Warm, as a reload at a space's address and a switch from the sidebar both leave it.
+    templateReads.set('A', { promise: Promise.resolve([]), release: () => {} });
+    await store.preloadSpaceTemplates(dataset('A') as never);
+
+    setCurrent(dataset('A'));
+    // What following the space shows is up at once, as before.
+    const followed = store.currentTemplate.id;
+    expect(followed).toBeTruthy();
+    const ownChoice = shellTemplateIds().find((id) => id !== followed)!;
+    // And the agent's choice for this space is read, and has the last word.
+    await vi.waitFor(() => expect(reads.filter((r) => r.space === 'A')).toHaveLength(1));
+    // Not settled on the stand-in, so nothing reads its sections as this space's yet.
+    expect(store.spaceTemplatePending()).toBe(true);
+    reads.find((r) => r.space === 'A')!.read.release([{ templateId: ownChoice }]);
+    await vi.waitFor(() => expect(store.currentTemplate.id).toBe(ownChoice));
+    await vi.waitFor(() => expect(store.spaceTemplatePending()).toBe(false));
+  });
 });
