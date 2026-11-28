@@ -10,6 +10,8 @@
 import type { NewRecord, SchemaPort } from '@we/backend-shared';
 import { type DatasetProxy, type FileData, LocationBlock, Space } from '@we/entities';
 
+import { withOwnFields } from './recordCopy';
+
 export interface LocationData {
   latitude: number;
   longitude: number;
@@ -156,5 +158,5 @@ export function isSpaceSelf(space: Pick<Space, 'uuid' | 'url'>, ds: { id: string
 
 /** `space` with `fields` written over it, as a new object of the same class — so a signal holding it notifies. */
 export function withFields(space: Space, fields: Partial<Space>): Space {
-  return Object.assign(Object.create(Object.getPrototypeOf(space) as object | null), space, fields) as Space;
+  return withOwnFields(space, fields);
 }
