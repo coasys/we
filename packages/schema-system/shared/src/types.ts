@@ -655,6 +655,13 @@ export type LocalStateField = {
 export interface RouteParamsBinding {
   get(name: string): string | undefined;
   set(name: string, value: string | null, options?: { push?: boolean }): void;
+  /**
+   * Where the host is — its own address's path, and how many of its segments the template is
+   * mounted under — for the renderer to resolve a link from while `navigation.currentPath` is still
+   * empty, before the host's router has told the navigation profile the address. Optional: a host
+   * without one resolves such a link from `/`.
+   */
+  address?(): { path: string; root: number };
 }
 
 /** A single entry in $queries — a reactive subscription hoisted to the node root. */

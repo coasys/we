@@ -128,7 +128,10 @@ and three members of the [navigation profile](../profiles/members.md#navigation)
 `segments` and `templateSegments`. The template's root is the segments on screen less the template's
 own; a node outside every route resolves from that root. Nothing of the host's router is asked, so a
 host that provides the navigation profile draws a template's links as WE does. A renderer with no
-navigation profile draws the `href` as written.
+navigation profile draws the `href` as written. While `currentPath` is empty — the host's router has
+not told the profile where it is yet — a host MAY give the renderer its own address and template
+root (`$routeParams.address()`), and the link resolves from those, as a press would; without them it
+resolves from `/`.
 
 A validator SHOULD warn about `.` inside a route (a control that goes to the page it is on), and
 about more `..` than the route is deep.

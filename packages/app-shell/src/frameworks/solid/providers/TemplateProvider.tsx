@@ -32,6 +32,7 @@ interface RecordModel {
 /** An entity's registered class by name; the registry answers untyped, but every class implements these. */
 const recordModel = (entity: string) => getEntity(entity) as unknown as RecordModel;
 
+import { templateRootDepth } from '@shared/stores/RouteStore';
 import type { Stores } from '@shared/stores/storeBag';
 import { chromeComponentRegistry, componentRegistry as registry } from '@solid/registries/componentRegistry';
 import { Route, Router } from '@solidjs/router';
@@ -68,6 +69,7 @@ import { TemplateLayout } from '../layouts/TemplateLayout';
 import { appFrame, declareAppEdges, declareAppFrame, taskWorkflowLive } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { buildRoutes } from '../utils/buildRoutes';
+import { usePlatform } from './PlatformProvider';
 
 export default function TemplateProvider() {
   // Stores
@@ -88,6 +90,7 @@ export default function TemplateProvider() {
   /** What the editor edits — the app is an edit surface only while it is the target. */
   const editTarget = useStore('editTarget');
   const routeStore = useStore('routeStore');
+  const platform = usePlatform();
   const shellStore = useStore('shellStore');
   const chatStore = useStore('chatStore');
   const presenceStore = useStore('presenceStore');
@@ -492,6 +495,11 @@ export default function TemplateProvider() {
       get: (name: string) => routeStore.params()[name],
       set: (name: string, value: string | null, options?: { push?: boolean }) =>
         routeStore.setParam(name, value, options),
+      // Where the window is, for a link drawn before the router has told the route store.
+      address: () => {
+        const path = platform.location().pathname;
+        return { path, root: templateRootDepth(path) };
+      },
     },
     // Template-facing vocabulary (templates read `$me.did`), as opposed to the renderer-facing
     // bindings below: the renderer never reads `$me` itself, it resolves like any `$store` path.
