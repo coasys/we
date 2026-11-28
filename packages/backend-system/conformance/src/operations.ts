@@ -89,7 +89,7 @@ export const CORE_VECTOR_POLICY: VectorPolicy = {
 
 /**
  * The entities the format's cases run over: a few neutral ones, so a host passes them without
- * adopting WE's domain. An item is anything that holds others (`children`, ordered; `mentions`, a
+ * adopting WE's domain. An item is anything that holds others (`contents`, ordered; `cites`, a
  * set); a card is a second record type to collide with; a label is one only a curator makes; a
  * status is keyed by its slug. The access-control entities are the format's, with WE's fields.
  */
@@ -98,8 +98,8 @@ export const FORMAT_ENTITIES: Record<string, VectorEntity> = {
   Item: {
     properties: { kind: { type: 'string' }, slug: { type: 'string' }, title: { type: 'string' } },
     relations: {
-      children: { target: 'Item', cardinality: 'many', ordered: true },
-      mentions: { target: 'Item', cardinality: 'many' },
+      contents: { target: 'Item', cardinality: 'many', ordered: true },
+      cites: { target: 'Item', cardinality: 'many' },
     },
   },
   Label: { properties: { name: { type: 'string', required: true } }, relations: {} },
@@ -252,11 +252,11 @@ export type ObservedRecord = Record<string, unknown> & { id: string };
 const ITEMS: Observation = {
   entity: 'Item',
   fields: ['kind', 'title', 'slug'],
-  relations: ['children'],
+  relations: ['contents'],
 };
 
 const link = (of: string, target: string) => ({
-  link: { entity: 'Item', id: { $: of }, relation: 'children', target: { $: target } },
+  link: { entity: 'Item', id: { $: of }, relation: 'contents', target: { $: target } },
 });
 
 const OPERATIONS: Record<string, OperationDefinition> = {
@@ -336,7 +336,7 @@ const OPERATIONS: Record<string, OperationDefinition> = {
         link: {
           entity: 'Item',
           id: { $: 'parent' },
-          relation: 'children',
+          relation: 'contents',
           target: { $: 'child' },
           strict: true,
         },
@@ -359,7 +359,7 @@ const OPERATIONS: Record<string, OperationDefinition> = {
         find: {
           as: 'found',
           entity: 'Item',
-          scope: { anchor: 'Item', via: 'children', anchorId: { $: 'root' }, levels: [10, 10] },
+          scope: { anchor: 'Item', via: 'contents', anchorId: { $: 'root' }, levels: [10, 10] },
           order: { title: 'asc' },
         },
       },
@@ -374,7 +374,7 @@ const OPERATIONS: Record<string, OperationDefinition> = {
         find: {
           as: 'found',
           entity: 'Item',
-          scope: { anchor: 'Item', via: 'children', anchorId: { $: 'root' }, transitive: true },
+          scope: { anchor: 'Item', via: 'contents', anchorId: { $: 'root' }, transitive: true },
           order: { title: 'asc' },
         },
       },
@@ -403,14 +403,14 @@ const OPERATIONS: Record<string, OperationDefinition> = {
     ],
   },
   orderKept: {
-    description: 'Puts the children named first, keeping the rest after them in the order they held.',
+    description: 'Puts the items named first, keeping the rest after them in the order they held.',
     params: { parent: { type: 'string', required: true }, ids: { type: 'list', required: true } },
     steps: [
       {
         setRelation: {
           entity: 'Item',
           id: { $: 'parent' },
-          relation: 'children',
+          relation: 'contents',
           targets: { $: 'ids' },
           keep: true,
         },
@@ -521,7 +521,7 @@ const OPERATIONS: Record<string, OperationDefinition> = {
         unlink: {
           entity: 'Item',
           id: { $: 'holder' },
-          relation: 'children',
+          relation: 'contents',
           target: { $: 'target' },
           strict: true,
         },
@@ -652,10 +652,10 @@ const OPERATIONS: Record<string, OperationDefinition> = {
     },
     steps: [
       ...(['first', 'second', 'third', 'fourth'] as const).map((target) => ({
-        link: { entity: 'Item', id: { $: 'holder' }, relation: 'children', target: { $: target } },
+        link: { entity: 'Item', id: { $: 'holder' }, relation: 'contents', target: { $: target } },
       })),
       ...(['first', 'second', 'third', 'fourth'] as const).map((target) => ({
-        link: { entity: 'Item', id: { $: 'holder' }, relation: 'mentions', target: { $: target } },
+        link: { entity: 'Item', id: { $: 'holder' }, relation: 'cites', target: { $: target } },
       })),
     ],
   },
@@ -686,20 +686,20 @@ const TREE: SeedRecord[] = [
     entity: 'Item',
     id: 'urn:example:a1',
     fields: { kind: 'folder', title: 'a1' },
-    relations: { children: ['urn:example:a1x'] },
+    relations: { contents: ['urn:example:a1x'] },
   },
   {
     entity: 'Item',
     id: 'urn:example:a',
     fields: { kind: 'folder', title: 'a' },
-    relations: { children: ['urn:example:a1'] },
+    relations: { contents: ['urn:example:a1'] },
   },
   { entity: 'Item', id: 'urn:example:b', fields: { kind: 'folder', title: 'b' } },
   {
     entity: 'Item',
     id: 'urn:example:root',
     fields: { kind: 'folder', title: 'root' },
-    relations: { children: ['urn:example:a', 'urn:example:b'] },
+    relations: { contents: ['urn:example:a', 'urn:example:b'] },
   },
 ];
 
@@ -781,7 +781,7 @@ const CASES: OperationCase[] = [
         entity: 'Item',
         id: 'urn:example:parent',
         fields: { kind: 'board' },
-        relations: { children: ['urn:example:child'] },
+        relations: { contents: ['urn:example:child'] },
       },
     ],
     operation: 'adopt',
@@ -802,7 +802,7 @@ const CASES: OperationCase[] = [
         entity: 'Item',
         id: 'urn:example:holder',
         fields: { kind: 'board', title: 'holder' },
-        relations: { children: ['urn:example:k1', 'urn:example:k2', 'urn:example:k3'] },
+        relations: { contents: ['urn:example:k1', 'urn:example:k2', 'urn:example:k3'] },
       },
     ],
     operation: 'orderKept',
@@ -980,7 +980,7 @@ const CASES: OperationCase[] = [
     },
     invocationId: '00000000-0000-4000-8000-000000000040',
     invokedAt: AT,
-    observe: [{ entity: 'Item', fields: ['kind'], relations: ['children', 'mentions'] }],
+    observe: [{ entity: 'Item', fields: ['kind'], relations: ['contents', 'cites'] }],
   },
   /*
     Identity: the id a keyed create derives is the entity's and the slug's, the same from any
@@ -1089,7 +1089,7 @@ const CASES: OperationCase[] = [
         entity: 'Item',
         id: 'urn:example:holder',
         fields: { kind: 'board', title: 'holder' },
-        relations: { children: ['urn:example:k1', 'urn:example:k2'] },
+        relations: { contents: ['urn:example:k1', 'urn:example:k2'] },
       },
     ],
     operation: 'orderKept',

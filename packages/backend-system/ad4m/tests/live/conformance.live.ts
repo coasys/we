@@ -66,7 +66,7 @@ describeBackendConformance('AD4M', {
   knownOrderGaps: {
     'operations.find-scope-levels':
       'a `levels` walk answers breadth-first, sorting each depth by `order` on its own, so a grandchild comes after every child whatever its title (ad4m-issue:levels-walk-order)',
-    // Four links onto `children` in one transaction, written in the reverse of code-point order.
+    // Four links onto `contents` in one transaction, written in the reverse of code-point order.
     // `link` writes no order entry, so they read back by link timestamp; links made in one
     // transaction share a millisecond, and a tie falls to the store's order. Not once read back in
     // the order written, over 20 local runs. Delete this once a pin includes coasys/ad4m#1936.

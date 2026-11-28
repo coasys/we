@@ -6,10 +6,10 @@
 import { readFileSync } from 'node:fs';
 
 import type { OperationDefinition } from '@we/backend-shared';
-import { CORE_OPERATIONS } from '@we/entities/manifest';
+import { CORE_MANIFEST, CORE_OPERATIONS } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
 
-import { OPERATION_VECTOR_SUITES, readOperationVectors } from '../src/operations';
+import { FORMAT_ENTITIES, OPERATION_VECTOR_SUITES, readOperationVectors } from '../src/operations';
 import { type EffectCase, permissionOf, recordEffects, summaryOf } from '../src/suites/effects';
 import { derivedId, type IdCase, recordIds, segmentsOf } from '../src/suites/ids';
 import { fromNQuads, OPERATIONS_CONTEXT_PATH, recordRdf, summaryNQuads, toNQuads } from '../src/suites/rdf';
@@ -150,4 +150,17 @@ describe('every operation reads back as itself', () => {
         if (Object.keys(vector.calls).length) await read(vector.calls);
       }
     }, 120_000);
+});
+
+describe("the format's neutral entities", () => {
+  it('name no relation the way WE does, so declaring them leaves a relation named alone unambiguous', () => {
+    // A backend may resolve a relation by its name alone, across every entity it has been given, and
+    // the cases' entities are declared into the same backend WE's are. A shared name would make it
+    // ambiguous there for whatever runs after the cases.
+    const core = new Set(
+      Object.values(CORE_MANIFEST.entities).flatMap((schema) => Object.keys(schema.relations ?? {})),
+    );
+    const neutral = Object.values(FORMAT_ENTITIES).flatMap((schema) => Object.keys(schema.relations));
+    expect(neutral.filter((name) => core.has(name))).toEqual([]);
+  });
 });

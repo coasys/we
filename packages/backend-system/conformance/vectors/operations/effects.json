@@ -43,7 +43,7 @@
                   "link": {
                     "entity": "Item",
                     "id": { "$": "id" },
-                    "relation": "children",
+                    "relation": "contents",
                     "target": { "$": "made.id" }
                   }
                 }
@@ -53,7 +53,7 @@
         ]
       },
       "summary": {
-        "entities": { "Item": ["add:children", "create"] },
+        "entities": { "Item": ["add:contents", "create"] },
         "categories": {},
         "bulk": true,
         "destructive": false
@@ -77,13 +77,13 @@
             "create": {
               "entity": "Text",
               "fields": { "text": "x" },
-              "parent": { "id": { "$": "id" }, "relation": "children", "entity": "Item" }
+              "parent": { "id": { "$": "id" }, "relation": "contents", "entity": "Item" }
             }
           }
         ]
       },
       "summary": {
-        "entities": { "*": ["add:reactions"], "Item": ["add:children"], "Reaction": ["create"], "Text": ["create"] },
+        "entities": { "*": ["add:reactions"], "Item": ["add:contents"], "Reaction": ["create"], "Text": ["create"] },
         "categories": {},
         "bulk": false,
         "destructive": false
@@ -141,10 +141,10 @@
       "operation": {
         "description": "A case.",
         "steps": [
-          { "unlink": { "entity": "Item", "id": { "$": "id" }, "relation": "children", "target": { "$": "card" } } }
+          { "unlink": { "entity": "Item", "id": { "$": "id" }, "relation": "contents", "target": { "$": "card" } } }
         ]
       },
-      "summary": { "entities": { "Item": ["remove:children"] }, "categories": {}, "bulk": false, "destructive": true },
+      "summary": { "entities": { "Item": ["remove:contents"] }, "categories": {}, "bulk": false, "destructive": true },
       "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
     },
     {
@@ -152,10 +152,10 @@
       "note": "a setRelation adds and removes, and is destructive",
       "operation": {
         "description": "A case.",
-        "steps": [{ "setRelation": { "entity": "Item", "id": { "$": "id" }, "relation": "children", "targets": [] } }]
+        "steps": [{ "setRelation": { "entity": "Item", "id": { "$": "id" }, "relation": "contents", "targets": [] } }]
       },
       "summary": {
-        "entities": { "Item": ["add:children", "remove:children"] },
+        "entities": { "Item": ["add:contents", "remove:contents"] },
         "categories": {},
         "bulk": false,
         "destructive": true
@@ -172,14 +172,14 @@
             "setRelation": {
               "entity": "Item",
               "id": { "$": "id" },
-              "relation": "children",
+              "relation": "contents",
               "targets": [],
               "keep": true
             }
           }
         ]
       },
-      "summary": { "entities": { "Item": ["add:children"] }, "categories": {}, "bulk": false, "destructive": false },
+      "summary": { "entities": { "Item": ["add:contents"] }, "categories": {}, "bulk": false, "destructive": false },
       "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
@@ -247,13 +247,13 @@
               "entity": { "$": "kind" },
               "oneOf": [{ "category": "blockable" }],
               "fields": { "$": "fields" },
-              "parent": { "id": { "$": "post.id" }, "relation": "children", "entity": "Item" }
+              "parent": { "id": { "$": "post.id" }, "relation": "contents", "entity": "Item" }
             }
           }
         ]
       },
       "summary": {
-        "entities": { "Item": ["add:children", "create"] },
+        "entities": { "Item": ["add:contents", "create"] },
         "categories": { "blockable": ["create"] },
         "bulk": false,
         "destructive": false
