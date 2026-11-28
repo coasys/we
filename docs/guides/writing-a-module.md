@@ -361,7 +361,9 @@ in your chrome; another module contributes a slot to it). A bare `{ $: 'modules.
 is the one permitted reference to another module by name: it asks whether it is installed.
 
 A **template** that reaches your module by name says so — `meta.requires.modules: ['polls']` — so a
-deployment without it sees the reason instead of a blank panel.
+deployment without it sees the reason instead of a blank panel. One that uses your module where it
+is present and does without it elsewhere lists it in `meta.requires.optionalModules` instead, which
+neither refuses an install without it nor keeps it switched on.
 
 ## Testing
 

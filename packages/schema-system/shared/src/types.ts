@@ -322,15 +322,21 @@ export type TemplateMeta = {
    * template that leans on one says so, and a deployment omitting the module sees the reason instead
    * of a blank panel. Reported through `spaceStore.missingModules`, and checked by the validator
    * against the deployment's module list. Once `requires` is written, every module the template names
-   * must be in it — the validator errs on one left out — and an install refuses a template whose list
-   * names a module the deployment does not have.
+   * must be in `modules` or `optionalModules` — the validator errs on one in neither — and an install
+   * refuses a template whose `modules` names a module the deployment does not have.
+   *
+   * `optionalModules` names the modules it uses where they are present and does without where they
+   * are not (Cards' Flux conversation list). Listing one satisfies the validator and nothing more: it
+   * never refuses an install, never counts towards `missingModules`, and never stops a person turning
+   * the module off. Only `modules` does those, so a module belongs there only when the template cannot
+   * work without it.
    *
    * `profiles` names the capability profiles it reaches, by id (`navigation`, `view-state`), and
    * writing it is what declares the template portable: it runs on any host providing those profiles
    * and modules. The validator errs on a profile namespace the template names but does not list, and
    * warns on every WE-host-only member it uses. Absent, the template is written for WE's host.
    */
-  requires?: { profiles?: string[]; modules?: string[] };
+  requires?: { profiles?: string[]; modules?: string[]; optionalModules?: string[] };
   stores?: string[] | StoreDeclaration;
   components?: string[];
 };

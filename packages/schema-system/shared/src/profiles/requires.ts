@@ -74,3 +74,22 @@ export function catalogsNamedBy(schema: unknown): NamedCatalogs {
 
   return { profiles, modules };
 }
+
+/**
+ * The modules a template declares in `meta.requires`, split by what each list promises.
+ *
+ * `required` is `modules`: the template cannot work without them, so an install where one is absent
+ * is refused and the module cannot be turned off while the template is on screen. `optional` is
+ * `optionalModules`, less any also in `modules`: named, and done without where absent. A host that
+ * judges an install or a switch reads `required` and nothing else.
+ */
+export function declaredModules(schema: unknown): { required: string[]; optional: string[] } {
+  const requires = (schema as { meta?: { requires?: { modules?: unknown; optionalModules?: unknown } } } | null)?.meta
+    ?.requires;
+  const ids = (value: unknown) => [
+    ...new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []),
+  ];
+  const required = ids(requires?.modules);
+  const optional = ids(requires?.optionalModules).filter((id) => !required.includes(id));
+  return { required, optional };
+}

@@ -75,23 +75,24 @@ A template MAY declare in `meta.requires` what it needs of a host beyond the cor
 and operations:
 
 ```json
-"requires": { "profiles": ["navigation", "view-state"], "modules": ["call"] }
+"requires": { "profiles": ["navigation", "view-state"], "modules": ["call"], "optionalModules": ["flux"] }
 ```
 
-| Key        | Value                                                                                                                      |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `profiles` | The [capability profiles](../profiles/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`). |
-| `modules`  | The modules whose store (`modules.<id>.<member>`), parts (`$part`) or panels (`meta.panels` naming `module`) it names.     |
+| Key               | Value                                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`        | The [capability profiles](../profiles/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                        |
+| `modules`         | The modules whose store (`modules.<id>.<member>`), parts (`$part`) or panels (`meta.panels` naming `module`) it names and cannot work without.    |
+| `optionalModules` | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works. |
 
-`requires` holds these two keys only; any other is an error, since a host cannot tell an extension it
-may skip from one the template cannot work without.
+`requires` holds these three keys only; any other is an error, since a host cannot tell an extension
+it may skip from one the template cannot work without. A module in both lists is required.
 
 **Absent, nothing is promised.** A template with no `requires` is written for one host (in WE, WE's
 own), may name whatever that host offers, and is checked as before.
 
 **Written, it is a promise a host reads before drawing.** A validator MUST then report as an error:
 
-- a module the template names that `modules` does not list;
+- a module the template names that neither `modules` nor `optionalModules` lists;
 - when `profiles` is written, a profile whose namespace the template names that `profiles` does not
   list, and an id in `profiles` that is not a profile.
 
@@ -107,9 +108,15 @@ A host that lacks a module a template's `modules` lists:
 - at **install** (a person adding the template, alone or in a bundle), MUST refuse it and say which
   module is missing, in words, or offer the module where it has a way to add one;
 - when **drawing** a template already installed, MUST still draw it, and MUST tell the person which
-  module is missing rather than leave its parts blank.
+  module is missing rather than leave its parts blank;
+- MUST NOT let the module be turned off while the template is on screen, where the host lets a
+  person turn modules off.
 
-A validator that knows the deployment's modules reports a listed module it lacks.
+A module in `optionalModules` does none of this. A host MUST install the template without it, MUST
+NOT report it as missing, and MUST NOT keep it on for the template's sake. Listing a module there
+only tells a validator the template names it knowingly.
+
+A validator that knows the deployment's modules reports a module in `modules` that it lacks.
 
 > **Why declare.** A host can walk the component types a template mounts, but a module named inside
 > an expression or a part is invisible to that walk, and a profile member reads as no value on a host

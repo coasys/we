@@ -407,9 +407,13 @@ The ROOT node carries two more, and both are required:
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the shell pins over the content. A root node without meta is refused.
 
-- meta.requires: { profiles?, modules? } — what the template needs of a host. modules lists every
-  module it names (modules.<id>.…, a module's $part, a panel placing one); once requires is written,
-  leaving one out is an error, and installing it where a listed module is absent is refused.
+- meta.requires: { profiles?, modules?, optionalModules? } — what the template needs of a host.
+  Every module it names (modules.<id>.…, a module's $part, a panel placing one) goes in one of the two
+  module lists; once requires is written, a module in neither is an error. modules is for what it
+  cannot work without: installing it where one is absent is refused, and that module cannot be
+  turned off while the template is on screen. optionalModules is for a module it uses where present
+  and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
+  install or keeps the module on.
   profiles lists, by id, the capability profiles whose members it names (navigation, view-state,
   layout, presence, identity, space-settings, appearance). Writing profiles declares the template
   portable — it runs on any host with those profiles and modules — so a profile it names and does not
@@ -4005,8 +4009,9 @@ The modules this deployment ships. A module publishes a store at `modules.<id>` 
 parts a template places with `{ "type": "$part", "props": { "id": "<id>.<part>" } }`, panels a
 template places or supplies through `meta.panels` (`{ "module": "<id>", "dock": "<panel>" }`), and
 functions expressions call like the host functions above. A template that reaches a module by name
-declares it: `meta.requires.modules: ["<id>"]`. Reading `{ "$": "modules.<id>" }` bare is how a template
-depends on a module that may not be installed.
+declares it: `meta.requires.modules: ["<id>"]`, or `meta.requires.optionalModules: ["<id>"]` when it does
+without the module where it is absent. Reading `{ "$": "modules.<id>" }` bare is how a template asks
+whether a module it uses optionally is installed.
 
 ### Calls (`call`)
 Audio, video and screen share with the people in a space.

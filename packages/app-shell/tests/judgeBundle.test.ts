@@ -252,4 +252,17 @@ describe('modules a template reaches by name', () => {
       }).sort(),
     ).toEqual(['call', 'globe', 'transcribe']);
   });
+
+  it('leaves out a module the template does without, so installing it turns nothing on for it', () => {
+    expect(
+      modulesNamedBy({
+        type: 'Column',
+        meta: { requires: { modules: ['call'], optionalModules: ['flux'] } },
+        children: [
+          { type: 'we-text', props: { hidden: { $: '!modules.call.active' } } },
+          { type: 'we-text', props: { hidden: { $: '!modules.flux' } } },
+        ],
+      }),
+    ).toEqual(['call']);
+  });
 });

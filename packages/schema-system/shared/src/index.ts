@@ -63,6 +63,7 @@ export type {
 export {
   CAPABILITY_PROFILES,
   catalogsNamedBy,
+  declaredModules,
   describeHostOnly,
   HOST_ONLY_EQUIVALENTS,
   hostOnlyUses,
