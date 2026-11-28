@@ -249,6 +249,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(h.toasts.said).toEqual([]);
   });
 
+  it.each(['global', 'marketplace'] as const)(
+    'does not hold a listing written into the %s directory as arriving while it is open',
+    async (which) => {
+      const built = await build();
+      const { h } = built;
+      // Open, so it reads as the space on screen, and holding no record of its own here yet.
+      h.datasets.setDirectory(which, 'ds-x');
+      h.datasets.show('ds-x');
+      const handle = (await h.datasets.get('ds-x')).handle;
+      await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+      expect(h.toasts.said).toEqual([]);
+    },
+  );
+
   it('does not judge a write to a dataset not known to be a space when its record is not there', async () => {
     const built = await build();
     const { h } = built;

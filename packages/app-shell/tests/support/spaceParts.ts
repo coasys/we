@@ -43,6 +43,8 @@ export interface SpaceHarness {
     get: (id: string) => Promise<AppDataset>;
     switched: string[];
     setRoot: (id: string | null) => void;
+    /** Make one the global discovery space or the marketplace, as the seed's address would. */
+    setDirectory: (which: 'global' | 'marketplace', id: string | null) => void;
   };
   setBootState: (state: BootState) => void;
   setAgentSettings: (settings: Partial<AgentSettings> | null) => void;
@@ -72,6 +74,10 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
   const [settings, setSettings] = reactivity.signal<AgentSettings | null>(null);
   const removed = new Set<(id: string) => void>();
   const switched: string[] = [];
+  const directories: { global: AppDataset | null; marketplace: AppDataset | null } = {
+    global: null,
+    marketplace: null,
+  };
 
   const datasetStore: SpaceDatasets = {
     currentDataset: current,
@@ -83,7 +89,8 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
     rootDataset: root,
     personalDataset: () => null,
     testDataset: () => null,
-    globalDataset: () => null,
+    globalDataset: () => directories.global,
+    marketplaceDataset: () => directories.marketplace,
     globalSpaceId: () => null,
     marketplaceId: () => null,
     systemDatasetUuids: () =>
@@ -160,6 +167,9 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
       get: async (id) => (await ports.lifecycle.get(id)) as AppDataset,
       switched,
       setRoot: (id) => setRootDataset(id ? (reactivity.untrack(list).find((d) => d.id === id) ?? null) : null),
+      setDirectory: (which, id) => {
+        directories[which] = id ? (reactivity.untrack(list).find((d) => d.id === id) ?? null) : null;
+      },
     },
     setBootState,
     setAgentSettings: (fields) => setSettings(fields as AgentSettings | null),
