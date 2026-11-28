@@ -1276,6 +1276,56 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'Signal', fields: ['signalTypeId', 'value'], relations: [] },
     ],
   },
+  /*
+    The two that find a reaction the invoker already gave: by its type and its author, under the
+    record. On AD4M that read is the one that timed out while giving a first reaction (which finds
+    nothing) answered at once, so these are the cases that catch it.
+  */
+  {
+    id: 'core-upsert-signal-changes',
+    note: 'core.upsertSignal on a reaction the invoker gave already changes its value in place, keeping its id',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post' },
+        relations: { signals: ['urn:example:liked'] },
+      },
+      { entity: 'Signal', id: 'urn:example:liked', fields: { signalTypeId: 'urn:example:like', value: 1 } },
+    ],
+    operation: 'upsertSignal',
+    args: { node: 'urn:example:post', signalType: 'urn:example:like', value: 3 },
+    invocationId: '00000000-0000-4000-8000-000000000062',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['signals'] },
+      { entity: 'Signal', fields: ['signalTypeId', 'value'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-withdraw-signal',
+    note: 'core.withdrawSignal removes the invoker’s reaction of that type on the record, and leaves one of another type',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post' },
+        relations: { signals: ['urn:example:liked', 'urn:example:starred'] },
+      },
+      { entity: 'Signal', id: 'urn:example:liked', fields: { signalTypeId: 'urn:example:like', value: 1 } },
+      { entity: 'Signal', id: 'urn:example:starred', fields: { signalTypeId: 'urn:example:star', value: 4 } },
+    ],
+    operation: 'withdrawSignal',
+    args: { node: 'urn:example:post', signalType: 'urn:example:like' },
+    invocationId: '00000000-0000-4000-8000-000000000063',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['signals'] },
+      { entity: 'Signal', fields: ['signalTypeId', 'value'], relations: [] },
+    ],
+  },
   {
     id: 'core-respond-replaces',
     note: 'core.respond removes the answer the invoker gave before, on this record only, and makes the new one',

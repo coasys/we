@@ -65,6 +65,7 @@ import {
   ROOT_MODELS,
   SPACE_MODELS,
 } from './sdnaEntities';
+import { installSideBySideAuthor } from './sideBySideAuthor';
 import { installStagedRecords } from './stagedRecords';
 import { installToOneValues } from './toOneValues';
 import { runAd4mTransaction } from './transactions';
@@ -214,6 +215,9 @@ export function createAd4mBackendPorts(
   // And a parent named by the relation it joins, which is how the contract names one — translated to
   // the predicate AD4M stores it under before any model sees it. See `parentByRelation.ts`.
   installParentByRelation(Ad4mModel);
+  // And a `where` naming `author` beside a property, sent in the form the executor answers rather
+  // than the one it times out on. See `sideBySideAuthor.ts`.
+  installSideBySideAuthor(Ad4mModel);
   // And a create under an id the caller chose, refused when that id is already held. See
   // `callerIds.ts`.
   installCallerIds(Ad4mModel);

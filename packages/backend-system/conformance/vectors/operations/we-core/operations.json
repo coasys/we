@@ -1188,6 +1188,326 @@
       }
     },
     {
+      "id": "core-upsert-signal-changes",
+      "note": "core.upsertSignal on a reaction the invoker gave already changes its value in place, keeping its id",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "upsertSignal": {
+            "description": "Give the invoker’s reaction of one type on a record, or change it: one per person per type, edited in place, any duplicates removed.",
+            "params": {
+              "node": {
+                "type": "string",
+                "required": true,
+                "description": "The record reacted to."
+              },
+              "signalType": {
+                "type": "string",
+                "required": true,
+                "description": "The SignalType’s id."
+              },
+              "value": {
+                "type": "number",
+                "required": true,
+                "description": "What the reaction says. Zero is a value like any other; withdrawing is withdrawSignal."
+              }
+            },
+            "serial": {
+              "$": "'signal ' + node + ' ' + signalType"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "mine",
+                  "entity": "Signal",
+                  "scope": {
+                    "anchor": "WeNode",
+                    "via": "signals",
+                    "anchorId": {
+                      "$": "node"
+                    }
+                  },
+                  "where": {
+                    "signalTypeId": {
+                      "$": "signalType"
+                    },
+                    "author": {
+                      "$": "invoker"
+                    }
+                  },
+                  "order": {
+                    "createdAt": "asc"
+                  }
+                }
+              },
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Signal",
+                  "fields": {
+                    "signalTypeId": {
+                      "$": "signalType"
+                    },
+                    "value": {
+                      "$": "value"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "node"
+                    },
+                    "relation": "signals"
+                  }
+                },
+                "when": {
+                  "$": "count(mine) == 0"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Signal",
+                  "id": {
+                    "$": "first(mine)"
+                  },
+                  "fields": {
+                    "value": {
+                      "$": "value"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "count(mine) > 0"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "slice(mine, 1)"
+                  },
+                  "as": "extra",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Signal",
+                        "id": {
+                          "$": "extra"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "count(mine) ? first(mine).id : made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post"
+          },
+          "relations": {
+            "signals": ["urn:example:liked"]
+          }
+        },
+        {
+          "entity": "Signal",
+          "id": "urn:example:liked",
+          "fields": {
+            "signalTypeId": "urn:example:like",
+            "value": 1
+          }
+        }
+      ],
+      "operation": "upsertSignal",
+      "args": {
+        "node": "urn:example:post",
+        "signalType": "urn:example:like",
+        "value": 3
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000062",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["signals"]
+        },
+        {
+          "entity": "Signal",
+          "fields": ["signalTypeId", "value"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:example:liked"
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "signals": ["urn:example:liked"]
+          }
+        ],
+        "Signal": [
+          {
+            "id": "urn:example:liked",
+            "signalTypeId": "urn:example:like",
+            "value": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-withdraw-signal",
+      "note": "core.withdrawSignal removes the invoker’s reaction of that type on the record, and leaves one of another type",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "withdrawSignal": {
+            "description": "Take back the invoker’s reaction of one type on a record — every copy of it, so a doubled one does not survive the withdrawal.",
+            "params": {
+              "node": {
+                "type": "string",
+                "required": true,
+                "description": "The record reacted to."
+              },
+              "signalType": {
+                "type": "string",
+                "required": true,
+                "description": "The SignalType’s id."
+              }
+            },
+            "serial": {
+              "$": "'signal ' + node + ' ' + signalType"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "mine",
+                  "entity": "Signal",
+                  "scope": {
+                    "anchor": "WeNode",
+                    "via": "signals",
+                    "anchorId": {
+                      "$": "node"
+                    }
+                  },
+                  "where": {
+                    "signalTypeId": {
+                      "$": "signalType"
+                    },
+                    "author": {
+                      "$": "invoker"
+                    }
+                  },
+                  "order": {
+                    "createdAt": "asc"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "mine"
+                  },
+                  "as": "signal",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Signal",
+                        "id": {
+                          "$": "signal"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post"
+          },
+          "relations": {
+            "signals": ["urn:example:liked", "urn:example:starred"]
+          }
+        },
+        {
+          "entity": "Signal",
+          "id": "urn:example:liked",
+          "fields": {
+            "signalTypeId": "urn:example:like",
+            "value": 1
+          }
+        },
+        {
+          "entity": "Signal",
+          "id": "urn:example:starred",
+          "fields": {
+            "signalTypeId": "urn:example:star",
+            "value": 4
+          }
+        }
+      ],
+      "operation": "withdrawSignal",
+      "args": {
+        "node": "urn:example:post",
+        "signalType": "urn:example:like"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000063",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["signals"]
+        },
+        {
+          "entity": "Signal",
+          "fields": ["signalTypeId", "value"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "signals": ["urn:example:starred"]
+          }
+        ],
+        "Signal": [
+          {
+            "id": "urn:example:starred",
+            "signalTypeId": "urn:example:star",
+            "value": 4
+          }
+        ]
+      }
+    },
+    {
       "id": "core-respond-replaces",
       "note": "core.respond removes the answer the invoker gave before, on this record only, and makes the new one",
       "manifest": {
