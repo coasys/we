@@ -50,7 +50,7 @@ import {
   rolesView,
   type RoleView,
 } from '../../spaceRoles';
-import { isSpaceSelf, spaceSelfWhere } from '../../spaceSync';
+import { isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
 import { deriveSlug } from '../../utils';
 import type { SpaceStore } from '../SpaceStore';
@@ -528,7 +528,8 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
         return [];
       }) as Promise<Space[]>;
     let selves = await read(spaceSelfWhere(ds));
-    if (!selves.length && ds.sharedId) selves = await read({ uuid: ds.id });
+    // Found by its local id, the creator's record lacks its address: it is given it (`withSpaceAddress`).
+    if (!selves.length && ds.sharedId) selves = (await read({ uuid: ds.id })).map((s) => withSpaceAddress(ds, s));
     const [self] = selves;
     if (!self) {
       if (knownSpace(ds)) throw new SpaceArriving();

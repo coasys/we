@@ -187,6 +187,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
   });
 
+  it('gives the creator’s record its address when a write finds it by its local id, and judges the write', async () => {
+    const built = await build();
+    const { h } = built;
+    await enter(built, 'ds-p');
+    // Shared, but the app stopped before the address was written onto the record.
+    const handle = (await h.datasets.get('ds-x')).handle;
+    const shared = { ...(await h.datasets.get('ds-x')), sharedUri: 'inmemory://scratch', sharedId: 'scratch' };
+    h.datasets.track(shared);
+    await Space.create(handle, { uuid: 'ds-x', name: 'Scratch' });
+
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    await flush();
+    expect((await Space.findAll(handle, { where: { url: 'scratch' } })).map((space) => space.uuid)).toEqual(['ds-x']);
+  });
+
   it('refuses a write to a dataset known to be a space whose own record has not arrived, as still arriving', async () => {
     const built = await build();
     const { h } = built;

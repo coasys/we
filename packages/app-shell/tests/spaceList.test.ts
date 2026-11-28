@@ -5,7 +5,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { Role, RoleGrant, Space } from '@we/entities';
+import { getEntity, Role, RoleGrant, Space } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_ROLE } from '../src/shared/spaceRoles';
@@ -130,6 +130,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(spaces.listRow(ds(), NO_DETAILS)).toMatchObject({ sharing: '', kind: 'shared' });
     const [stored] = await Space.findAll(ds().handle, {});
     expect(stored.url).toBe(ds().sharedId);
+  });
+
+  it('gives a shared space’s record its address on the next read, when the app stopped before writing it', async () => {
+    // Published, but stopped before the address was written onto the record: it matches nobody by it.
+    const h = await spaceHarness(makePort(), [{ id: 'ds-s', name: 'Orchard', sharedUri: 'inmemory://orchard' }]);
+    const handle = (await h.datasets.get('ds-s')).handle;
+    await Space.create(handle, { uuid: 'ds-s', name: 'The Orchard' });
+    const spaces = build(h);
+
+    await spaces.members.loadSpaces();
+    // Held as the shared space it is, and its record now says where it lives.
+    expect(spaces.members.mySpaces().map((space) => [space.uuid, space.url])).toEqual([['ds-s', 'orchard']]);
+    await flush();
+    expect((await Space.findAll(handle, { where: { url: 'orchard' } })).map((space) => space.uuid)).toEqual(['ds-s']);
+
+    // Once: a later read finds it by its address and writes nothing.
+    const update = vi.spyOn(getEntity('Space') as unknown as { update: (...a: unknown[]) => unknown }, 'update');
+    await build(h).members.loadSpaces();
+    expect(update).not.toHaveBeenCalled();
+    update.mockRestore();
   });
 
   it('makes two presses on one join into one join, and goes to the space', async () => {
