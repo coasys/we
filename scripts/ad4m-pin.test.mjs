@@ -16,6 +16,7 @@ import {
   lockfileSnapshots,
   PACKAGES,
   parsePin,
+  pinCommit,
   PinError,
   snapshotUrl,
   withIntegrity,
@@ -37,6 +38,26 @@ describe('what the pin reads as', () => {
 
   it('a snapshot, by its full commit', () => {
     assert.deepEqual(parsePin(snapshots(SHA)), { kind: 'snapshot', commit: SHA });
+  });
+
+  it('a local tarball, whatever connect is pinned to', () => {
+    // A `file:` override is a spike pin: the tarball came from some ad4m checkout and
+    // carries no commit, so there is nothing to cross-check connect's pin against —
+    // the reader answers for the SDK alone and the executor question falls to
+    // AD4M_EXECUTOR or the seed's executorPath, exactly as for a hand build.
+    for (const connect of [snapshotUrl(PACKAGES[1], SHA), '0.13.1-staging.2', 'file:.local/connect.tgz']) {
+      assert.deepEqual(parsePin({ [PACKAGES[0]]: 'file:.local/ad4m.tgz', [PACKAGES[1]]: connect }), {
+        kind: 'local',
+        path: 'file:.local/ad4m.tgz',
+      });
+    }
+  });
+
+  it('a local pin names no commit — the executor answer names the two knobs instead', async () => {
+    await assert.rejects(
+      () => pinCommit({ kind: 'local', path: 'file:.local/ad4m.tgz' }),
+      (e) => e instanceof PinError && /AD4M_EXECUTOR/.test(e.message) && /executorPath/.test(e.message),
+    );
   });
 });
 

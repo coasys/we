@@ -27,6 +27,7 @@ import {
 } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
+import { createAd4mAcornLifecycle } from './acornLifecycleAdapter';
 import { createAd4mDataBindings } from './ad4mAdapter';
 import { createAd4mEphemeralPort } from './ad4mEphemeralAdapter';
 import {
@@ -281,6 +282,10 @@ export function createAd4mBackendPorts(
     identity: createAd4mIdentityPort(backendClient, options.custody),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
+    // Mounting a language on a dataset and speaking to it — present only where a
+    // connection says a session exists for the calls to ride; absent there and the
+    // call sites degrade exactly as for any other optional port.
+    ...(options.connection ? { acornLifecycle: createAd4mAcornLifecycle(backendClient) } : {}),
     ephemeral,
     dataBindings: (deps: DataBindingDeps) =>
       createAd4mDataBindings({
