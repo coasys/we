@@ -7,8 +7,10 @@
  * `bag.$sources` — which is where the host puts the source registry, so `hostSourceBag()` goes
  * in under that key exactly as TemplateProvider installs it.
  */
+import type { EvaluationEnv } from '@we/expressions';
+
 import { hostSourceBag } from '../../../app-shell/src/shared/sources/index.ts';
-import { buildEnvironment, type EvaluationEnv } from '../../shared/src/index.ts';
+import { buildEnvironment } from '../../shared/src/index.ts';
 import { decodeValue, type EncodedValue } from './encode';
 
 /** A named environment's encoded parts — what `envFor` decodes into the stores bag + context. */

@@ -1,6 +1,6 @@
+import { NAMESPACE } from '@we/expressions';
 import { describe, expect, it } from 'vitest';
 
-import { NAMESPACE } from '../../shared/src/index.ts';
 import { decodeValue, encodeValue } from '../src/encode';
 
 describe('encode/decode markers', () => {

@@ -1,7 +1,7 @@
 /**
  * The expander contract — the graph system's primary extension point.
  *
- * "Show the whole perspective", "map these query results", "open this collection's children", "zoom a
+ * "Show the whole dataset", "map these query results", "open this collection's children", "zoom a
  * model out into its properties", "explore spaces and neighbourhoods" are not five features. They are
  * one: a lazily-explored frontier, where each *kind* of node knows what is adjacent to it. An
  * expander answers that question for the kinds it claims, and the core does the rest — dedup,
@@ -101,8 +101,39 @@ export interface ExpanderContext {
    * Optional because it is a *capability*, not a requirement: a host with no change notification
    * (a fixture, a static export) simply omits it and the graph stays as loaded. Nothing calls this
    * directly — the engine derives what to watch from the reads its seeds performed.
+   *
+   * ## The new answer, when the host has it
+   *
+   * A host whose notification carries the read's new rows passes them to `onChange`, and the engine
+   * answers that same read from them on the refresh the change sets off rather than asking again. A
+   * live query has usually just re-run the read to find out that it changed, so asking again ran the
+   * whole canvas twice for every write — on a large one, seconds of reads each time.
+   *
+   * Pass rows only when they are exactly what `query` would return for this request: the whole
+   * answer, in the shape `query` gives it. A host that cannot say so — a partial page, an answer
+   * `query` assembles some other way — calls `onChange()` with none, and the read is asked again.
    */
-  watch?(request: WatchQuery, onChange: () => void): () => void;
+  watch?(request: WatchQuery, onChange: (rows?: readonly Record<string, unknown>[]) => void): () => void;
+  /**
+   * Read, and keep watching what was read: `query` and `watch` for one request, in one.
+   *
+   * A graph reads its seeds and then opens a watch on each read, and a live query's first act is
+   * to run its read. So opening a graph asked every read twice: once to draw it, and again a moment
+   * later as each watch opened, which on a large canvas is seconds of the backend's time while the
+   * person is looking at it. A host that can answer the read from the subscription's first result
+   * asks once.
+   *
+   * `rows` is exactly what `query` would return. `onChange` is as for `watch`, from the read on:
+   * a change that lands after the read is reported, however soon. `stop` ends the watch and is
+   * safe to call before `rows` settles.
+   *
+   * Optional, beside `watch` rather than instead of it: the engine calls it only for a read that is
+   * about to need a watch, and keeps `query` for one that has a watch already.
+   */
+  watchRead?(
+    request: WatchQuery,
+    onChange: (rows?: readonly Record<string, unknown>[]) => void,
+  ): { rows: Promise<readonly Record<string, unknown>[]>; stop: () => void };
   /** Structured, non-fatal reporting. An expander that cannot answer says so; it does not throw. */
   warn(message: string): void;
   /**
@@ -134,8 +165,15 @@ export interface ExpanderQuery {
   limit?: number;
   offset?: number;
   include?: Record<string, unknown>;
-  /** Drill down from an anchor instance through one of its relations. */
-  scope?: { anchor: string; via: string; anchorId: string; direction?: 'in' | 'out' };
+  /**
+   * Drill down from an anchor instance through one of its relations — or from several at once.
+   *
+   * A list asks the same question of every anchor in one read, the way the query IR's `scope` does
+   * (`boundedTraversal.multiAnchor`): a level of a tree is one round trip rather than one per parent.
+   * `direction: 'in'` reads `result --via--> anchor`, so `via` is then the *result's* relation —
+   * "what points at these through `replyTo`".
+   */
+  scope?: { anchor: string; via: string; anchorId: string | string[]; direction?: 'in' | 'out' };
   signal?: AbortSignal;
 }
 
@@ -148,6 +186,34 @@ export interface ExpanderQuery {
 export type WatchQuery = Omit<ExpanderQuery, 'signal'>;
 
 /**
+ * Whether the record holding a declared link is the tree's *child* — the one direction rule.
+ *
+ * A link is read from its forward declaration (a reverse is never followed; see
+ * {@link EntityShape.relations}):
+ *
+ * - a forward to-one: the record holding the field is the child, and the value its parent — a
+ *   reply's `replyTo` names the message it hangs under;
+ * - a forward to-many: the holder is the parent, and each value a child.
+ *
+ * Here rather than in each consumer because three of them must agree: the canvas seed draws the
+ * edge by it, a tree drop writes the field by it, and a named spine decides which two classes it
+ * joins by it. A drop working it out differently from the seed writes a link the tree then draws
+ * the other way round.
+ */
+export function heldByChild(relation: { cardinality: 'one' | 'many' }): boolean {
+  return relation.cardinality === 'one';
+}
+
+/** The two ends of one held link — `holder` names `value` through `relation` — as the tree reads them. */
+export function treeEnds(
+  relation: { cardinality: 'one' | 'many' },
+  holder: string,
+  value: string,
+): { parent: string; child: string } {
+  return heldByChild(relation) ? { parent: value, child: holder } : { parent: holder, child: value };
+}
+
+/**
  * An entity type as the engine sees it — the neutral projection of whatever the backend calls a
  * schema. Enough to build a generic node from an instance nobody wrote code for.
  */
@@ -155,8 +221,14 @@ export interface EntityShape {
   name: string;
   /** Scalar fields, in declaration order. */
   properties: { name: string; type: 'string' | 'number' | 'boolean' | 'uri'; required?: boolean }[];
-  /** Typed relations — the edges of a schema-derived graph. */
-  relations: { name: string; target: string; cardinality: 'one' | 'many' }[];
+  /**
+   * Typed relations — the edges of a schema-derived graph.
+   *
+   * `reverse` marks a `belongsTo`/`reverseOf` relation: the link is owned by the *target* side and
+   * this property reads it back. A graph draws a link from its forward declaration only, so a reverse
+   * is never followed — see {@link heldByChild} for which end of a forward link is the parent.
+   */
+  relations: { name: string; target: string; cardinality: 'one' | 'many'; reverse?: boolean }[];
   /**
    * The property that names an instance — what a node is captioned with.
    *
@@ -173,6 +245,13 @@ export interface EntityShape {
    * only after {@link nameProperty} and the conventional names, where it is better than nothing.
    */
   identityProperty?: string;
+  /**
+   * The host's own bookkeeping — reactions, model runs, placements, the space itself — rather than
+   * anything a community's DNA declares. A seed following the models' relations skips a class marked
+   * so: the link is real, but following it fills the tree with furniture. WE marks its plumbing the
+   * same way the interpretation candidates do — one list, `WE_PLUMBING_CLASSES` in the app shell.
+   */
+  bookkeeping?: boolean;
   /** Human description of the type, where the backend has one. Shown in legends and tooltips. */
   description?: string;
 }

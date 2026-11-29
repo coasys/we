@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseExpression } from '@we/expressions';
+
 import { designSystemKeys } from '../../../design-system/utils/src/index.ts';
-import { parseExpression } from '../../shared/src/index.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
