@@ -635,14 +635,14 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       category: 'behaviour',
       description:
         "Double-click a node to emit onNodeDoubleClick, with the record it stands for resolved onto the payload. Writes nothing — what opening a node means is the template's decision. Pairs with canvas-double-click, which handles the same gesture on empty canvas; list both and exactly one fires. Do NOT list it alongside expand-on-double-click, which claims the same gesture to do something else.",
-      example: `"behaviours": ["node-double-click", "canvas-double-click", "pan-zoom", "select"]`,
+      example: `"behaviours": ["node-double-click", "canvas-double-click", "select", "pan-zoom"]`,
     },
     {
       id: 'canvas-double-click',
       category: 'behaviour',
       description:
         "Double-click empty canvas to emit onCanvasDoubleClick with the world point. Writes nothing — what gets made there is the template's decision. List it BEFORE pan-zoom, which is the background fallback. Claims only the background, so it composes with expand-on-double-click: a double-click on a node opens it, one beside a node creates.",
-      example: `"behaviours": ["canvas-double-click", "pan-zoom", "select", { "type": "drag-node", "options": { "pin": true } }]`,
+      example: `"behaviours": ["canvas-double-click", "select", { "type": "drag-node", "options": { "pin": true } }, "pan-zoom"]`,
     },
     {
       id: 'expand-on-double-click',
