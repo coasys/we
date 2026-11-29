@@ -150,7 +150,13 @@ export type Refusal =
   /** The policy is frozen, and this is an edit to it. */
   | { reason: 'frozen'; action: string }
   /** The policy was written in a newer format than this code reads, so nothing here may write. */
-  | { reason: 'newer-format'; action: string; format: number };
+  | { reason: 'newer-format'; action: string; format: number }
+  /**
+   * The space's rules could not be read, so nothing may write until they can. `arriving` when the
+   * read succeeded and the space's own record is not there yet: a space this agent knows, still
+   * syncing, rather than a read that failed.
+   */
+  | { reason: 'unreadable'; action: string; arriving?: true };
 
 /** A refusal as an error, so a write that is not allowed rejects with one. */
 export class PolicyRefusal extends Error {
@@ -174,6 +180,10 @@ export function describeRefusal(refusal: Refusal): string {
       return "This space's rules are frozen: nobody can change them.";
     case 'newer-format':
       return "This space's rules were written by a newer version of the app. Update it to make changes here.";
+    case 'unreadable':
+      return refusal.arriving
+        ? 'This space is still arriving. Try again in a moment.'
+        : "This space's rules could not be loaded, so changes are paused. Try again in a moment.";
   }
 }
 
@@ -333,16 +343,8 @@ export function policyWarnings(policy: Policy): string[] {
  * said, and dropping a permission only ever allows less.
  */
 export function readPolicy(document: unknown): Policy | null {
-  let value = document;
-  if (typeof value === 'string') {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return null;
-    }
-  }
-  if (!value || typeof value !== 'object') return null;
-  const raw = value as { format?: unknown; permissions?: unknown; frozen?: unknown };
+  if (!document || typeof document !== 'object') return null;
+  const raw = document as { format?: unknown; permissions?: unknown; frozen?: unknown };
   if (typeof raw.format !== 'number' || !Array.isArray(raw.permissions)) return null;
   const permissions = raw.permissions.filter(
     (p): p is Permission =>

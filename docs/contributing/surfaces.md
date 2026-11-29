@@ -136,7 +136,7 @@ express, and two of the built-ins (`channels`, `timeline`) exist to find out how
 
 A whole space interface as a JSON node tree: chrome, arrangement, route table. `meta.role` absent
 means shell. Mark where sections go with `{ path: '$views' }` rather than hardcoding routes, and
-read `spaceStore.viewNav` rather than writing a nav strip from a literal array — the two lists drift
+read `navigation.viewNav` rather than writing a nav strip from a literal array — the two lists drift
 otherwise, and have.
 
 - **Lives in** `packages/templates/showcase/src/` (or `templates/default/` for the built-in space experience)
@@ -169,7 +169,7 @@ never knows fragments exist — what ships is JSON indistinguishable from JSON w
 is what lets a template outlive the kit it was built from.
 
 Portable means **it may not name a store.** `kit.test.ts` reads the source to enforce this. A
-fragment naming `spaceStore.members` resolves to nothing on a deployment without that store —
+fragment naming `identity.memberDids` resolves to nothing on a deployment without that store —
 silently — and `package.json` cannot say so.
 
 - **Lives in** `packages/schema-system/kit/src/`
@@ -259,11 +259,11 @@ comprehensions — is closed and is not a contribution surface; what grows is th
 written, so removing one is breaking. Pure and total only: wrong-typed input answers with the empty
 value of its kind, never a throw. Three real uses before adding one, as for a component.
 
-- **Lives in** `packages/schema-system/shared/src/expressions/functions.ts`
+- **Lives in** `packages/schema-system/expressions/src/functions.ts`
 - **Conventions** [schema-system/CONVENTIONS.md](../../packages/schema-system/CONVENTIONS.md) — "Adding a function to the expression library"
 - **Copy** `plural` in `functions.ts`
 - **Register** `defineFunction({ name, category, params, doc, example, impl })` — the registry is the declaration; the validator, the evaluator and the generated context all read it
-- **Verify** `pnpm --filter @we/schema-shared test`, then `generate-context` (the library table in the schema reference comes from the registry)
+- **Verify** `pnpm --filter @we/expressions test`, then `generate-context` (the library table in the schema reference comes from the registry)
 
 A function this deployment alone needs is a **host source** instead — registered in
 `packages/app-shell/src/shared/sources/index.ts`, catalogued under "Host functions" in the generated
@@ -272,15 +272,15 @@ context, and known to the validator from there.
 ### Stores
 
 State and actions the app shell holds — and, because every member is reachable from a template via
-an expression (`{ $: 'spaceStore.members' }`) or `$invoke`, **schema-facing public API**. Name members for template authors rather than for
+an expression (`{ $: 'identity.memberDids' }`) or `$invoke`, **schema-facing public API**. Name members for template authors rather than for
 the code that calls them, and treat a removal as breaking.
 
 This surface has the strictest registration on the page, and both halves fail the build rather than
 failing quietly, which is deliberate: a store member is vocabulary, and undeclared vocabulary is
 either invisible or dangerous.
 
-- **Lives in** `packages/app-shell/src/frameworks/solid/stores/`
-- **Conventions** [app-shell/CONVENTIONS.md](../../packages/app-shell/CONVENTIONS.md) — the provider nesting order is load-bearing: a store may read stores above it, never below
+- **Lives in** `packages/app-shell/src/shared/stores/`, written against `@we/reactivity`'s port; a store doing several jobs composes parts from a subdirectory (`space/`, `shell/`, `records/`)
+- **Conventions** [app-shell/CONVENTIONS.md](../../packages/app-shell/CONVENTIONS.md) — the composition order in `BootController` is load-bearing: a store may read stores built before it, never after
 - **Register** classify it in [`templateSurface.ts`](../../packages/app-shell/src/shared/registries/templateSurface.ts) — an unclassified member fails `templateSurface.test.ts` — **and** describe it in `packages/ai-context/src/fragments/stores.ts`, where a stale entry fails `generate-context`
 - **Verify** `pnpm --filter @we/app-shell test`, then `generate-context`
 

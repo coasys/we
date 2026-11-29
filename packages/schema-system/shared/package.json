@@ -4,16 +4,18 @@
   "description": "Framework-agnostic schema types, validators, and prop resolvers for WE",
   "type": "module",
   "scripts": {
-    "build:steps": "tsup",
+    "build:steps": "tsx src/cli/generate-profile-spec.ts && tsup",
     "build": "we-build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "coverage": "vitest run --coverage",
+    "generate:profiles": "tsx src/cli/generate-profile-spec.ts",
     "validate": "tsx src/cli/we-validate-schemas.ts ../../app-shell/src/shared/schemas/ ../../templates/shell/src/ ../../templates/default/src/ ../../templates/views/src/ ../../templates/showcase/src/ ../../module-system/",
     "surface-audit": "tsx src/cli/surface-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
     "role-audit": "tsx src/cli/role-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system --code ../../editor/src ../../graph-system ../../app-shell/src ../../design-system ../../module-system",
     "tooltip-audit": "tsx src/cli/tooltip-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
     "query-audit": "tsx src/cli/query-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
+    "absent-audit": "tsx src/cli/absent-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../bundles",
     "size-audit": "tsx src/cli/size-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system"
   },
   "bin": {
@@ -28,7 +30,9 @@
   },
   "dependencies": {
     "@we/backend-shared": "workspace:*",
+    "@we/expressions": "workspace:*",
     "@we/design-utils": "workspace:*",
+    "@we/reactivity": "workspace:*",
     "@we/themes": "workspace:*",
     "@we/tokens": "workspace:*",
     "zod": "^4.6.7"
@@ -42,5 +46,8 @@
     "tsx": "^4.23.15",
     "vitest": "^5.0.5"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "we": {
+    "neutral": true
+  }
 }
