@@ -16,11 +16,12 @@
  */
 import type { Stores } from '@shared/stores/storeBag';
 import { componentRegistry } from '@solid/registries/componentRegistry';
-import { Navigate, Route } from '@solidjs/router';
-import type { RouteSchema } from '@we/schema-shared';
+import { Navigate, Route, useParams, useSearchParams } from '@solidjs/router';
+import type { RouteSchema, SchemaNode } from '@we/schema-shared';
 import { type ComponentRegistry, RenderSchema } from '@we/schema-solid';
+import { RECORD_ROUTE_PATH } from '@we/template-views';
 import type { JSX, ParentProps } from 'solid-js';
-import { createContext, For, useContext } from 'solid-js';
+import { createContext, createMemo, For, Show, untrack, useContext } from 'solid-js';
 
 /**
  * The surface a route's schema measures itself against — the box its template is drawn in.
@@ -56,6 +57,28 @@ function addressSegments(stores: Stores): readonly string[] {
   const value = typeof segments === 'function' ? (segments as () => unknown)() : segments;
   return Array.isArray(value) ? (value as string[]) : [];
 }
+
+/**
+ * A route the host adds beside a template's own, which may say what makes it a different page.
+ *
+ * `pageIdentity` names the query parameters that say which record the page is of — the record page's
+ * `id`. When one of them changes, or a path parameter does, the page is drawn afresh rather than
+ * handed the new address: the router keeps a route's component while only its parameters change, so
+ * without this a page went on holding the last record's state — a draft typed into one call's box was
+ * still there on the next call's page, and sending it posted into the wrong call. Any other parameter
+ * changing is the same page, and its state stays.
+ *
+ * The host's alone. A template's routes do not carry it: which of a template's parameters name what
+ * its page is of is the template's to say, and nothing in the format says it yet.
+ */
+export type HostRoute = RouteSchema & { pageIdentity?: readonly string[] };
+
+/** The host's page for one record, drawn with `body`: at the record address, and a page per record. */
+export const recordRoute = (body: SchemaNode): HostRoute => ({
+  ...body,
+  path: RECORD_ROUTE_PATH,
+  pageIdentity: ['id'],
+});
 
 export type ParentStackItem = { node: RouteSchema; fullPath: string; baseDepth: number };
 
@@ -169,7 +192,7 @@ export function buildRoutes(
     }
 
     // Normal leaf route
-    const component = () => {
+    const draw = () => {
       const leaf = RenderSchema({ node: route, stores, registry, context: routeContext(baseDepth) });
       return parentStack.reduceRight<JSX.Element>((child, meta) => {
         return RenderSchema({
@@ -180,6 +203,25 @@ export function buildRoutes(
           children: child,
         });
       }, leaf);
+    };
+    const identity = (route as HostRoute).pageIdentity;
+    if (!identity?.length) return <Route path={route.path} component={draw} />;
+
+    // A page of one record: drawn afresh for the next — see `HostRoute`.
+    const component = () => {
+      const params = useParams();
+      const [search] = useSearchParams();
+      const page = createMemo(() => JSON.stringify([{ ...params }, identity.map((name) => search[name] ?? '')]));
+      /*
+        The child takes the key, though it does not read it: `Show` calls a child afresh for each new
+        value only when the child takes an argument. One taking none is treated as content and drawn
+        once, so the last record's page would stay.
+      */
+      return (
+        <Show when={page()} keyed>
+          {(_page) => untrack(draw)}
+        </Show>
+      );
     };
     return <Route path={route.path} component={component} />;
   });
