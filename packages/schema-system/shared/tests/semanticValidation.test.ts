@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { ContextData } from '../src/contextTypes';
 import type { ValidationContext } from '../src/semanticValidation';
-import { buildValidationContext, validateSchema, validateSemantic } from '../src/semanticValidation';
+import {
+  buildValidationContext,
+  validateSchema,
+  validateSemantic,
+  withHostOnlyReport,
+} from '../src/semanticValidation';
 
 // ── Test helpers ───────────────────────────────────────────────────
 
@@ -80,15 +85,18 @@ function makeContext(overrides?: Partial<ContextData>): ContextData {
         actions: ['login'],
       },
       {
-        name: 'routeStore',
+        name: 'navigation',
         state: { currentPath: { type: 'string' } },
         actions: ['navigate'],
+        homes: { currentPath: 'routeStore', navigate: 'routeStore' },
       },
+      { name: 'routeStore', state: {}, actions: [] },
       {
         name: 'themeStore',
         state: { themes: { type: 'array' }, currentTheme: { type: 'string' } },
         actions: ['setThemes', 'setCurrentTheme'],
       },
+      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: [] },
     ],
     ...overrides,
   };
@@ -137,8 +145,10 @@ describe('buildValidationContext', () => {
     expect(adamMembers.has('loading')).toBe(true);
     expect(adamMembers.has('login')).toBe(true);
 
-    const routeMembers = c.storeMembers.get('routeStore')!;
-    expect(routeMembers.has('navigate')).toBe(true);
+    const navigation = c.storeMembers.get('navigation')!;
+    expect(navigation.has('navigate')).toBe(true);
+    expect(c.storeMembers.get('routeStore')!.has('navigate')).toBe(false);
+    expect(c.movedMembers.get('routeStore.navigate')).toBe('navigation.navigate');
   });
 
   it('builds model names', () => {
@@ -183,7 +193,7 @@ describe('foreign elements a seed allows', () => {
         props: {
           value: 3,
           max: 5,
-          'on:sl-change': { $invoke: 'routeStore.navigate', args: [{ $: 'event.target.value' }] },
+          'on:sl-change': { $invoke: 'navigation.navigate', args: [{ $: 'event.target.value' }] },
         },
       },
       withRating(),
@@ -297,7 +307,7 @@ describe('unknown prop', () => {
 
   it('event handlers are always valid', () => {
     const result = validateSemantic(
-      { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate' } } },
+      { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate' } } },
       ctx(),
     );
     const propErrors = result.errors.filter((e) => e.message.includes('Unknown prop'));
@@ -413,7 +423,7 @@ describe('unknown store member', () => {
 
 describe('the retired spelling', () => {
   it('refuses the old token by name, saying what it is now', () => {
-    const old = { ['$' + 'action']: 'routeStore.navigate', args: ['/'] };
+    const old = { ['$' + 'action']: 'navigation.navigate', args: ['/'] };
     const result = validateSemantic({ type: 'we-button', props: { onClick: old } }, ctx());
     expect(result.errors).toContainEqual(
       expect.objectContaining({ severity: 'error', message: expect.stringContaining('is now $invoke') }),
@@ -424,7 +434,7 @@ describe('the retired spelling', () => {
 describe('an action called with nothing', () => {
   const needs = () =>
     ctx({
-      storeEntries: [{ name: 'routeStore', state: {}, actions: ['navigate', 'back'], needsArgs: ['navigate'] }],
+      storeEntries: [{ name: 'navigation', state: {}, actions: ['navigate', 'back'], needsArgs: ['navigate'] }],
     });
   const warned = (token: Record<string, unknown>) =>
     validateSemantic({ type: 'we-button', props: { onClick: token } }, needs()).errors.some(
@@ -432,13 +442,13 @@ describe('an action called with nothing', () => {
     );
 
   it('warns when an action that needs arguments is given none, or an empty list', () => {
-    expect(warned({ $invoke: 'routeStore.navigate' })).toBe(true);
-    expect(warned({ $invoke: 'routeStore.navigate', args: [] })).toBe(true);
+    expect(warned({ $invoke: 'navigation.navigate' })).toBe(true);
+    expect(warned({ $invoke: 'navigation.navigate', args: [] })).toBe(true);
   });
 
   it('says nothing when the arguments are written, or the action needs none', () => {
-    expect(warned({ $invoke: 'routeStore.navigate', args: ['/home'] })).toBe(false);
-    expect(warned({ $invoke: 'routeStore.back' })).toBe(false);
+    expect(warned({ $invoke: 'navigation.navigate', args: ['/home'] })).toBe(false);
+    expect(warned({ $invoke: 'navigation.back' })).toBe(false);
   });
 });
 
@@ -459,7 +469,7 @@ describe('unknown action', () => {
 
   it('passes for known action', () => {
     const result = validateSemantic(
-      { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate' } } },
+      { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate' } } },
       ctx(),
     );
     const actionErrors = result.errors.filter((e) => e.message.includes('Unknown'));
@@ -470,7 +480,7 @@ describe('unknown action', () => {
 describe('event/arg inside $invoke args', () => {
   const nested = (args: unknown[]) =>
     validateSemantic(
-      { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate', args } } },
+      { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate', args } } },
       ctx(),
     ).errors.filter((e) => e.severity === 'error' && e.message.includes('nested inside another token'));
 
@@ -497,7 +507,7 @@ describe('event/arg inside $invoke args', () => {
 
   it('rejects the old string spelling of a reference in args', () => {
     const errors = validateSemantic(
-      { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate', args: ['$event.detail'] } } },
+      { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate', args: ['$event.detail'] } } },
       ctx(),
     ).errors.filter((e) => e.message.includes('old string spelling'));
     expect(errors).toHaveLength(1);
@@ -815,7 +825,7 @@ describe('nested detection', () => {
       {
         type: 'we-button',
         props: {
-          onClick: { $if: { condition: { $: 'unknownStore.value' }, then: { $invoke: 'routeStore.navigate' } } },
+          onClick: { $if: { condition: { $: 'unknownStore.value' }, then: { $invoke: 'navigation.navigate' } } },
         },
       },
       ctx(),
@@ -878,6 +888,29 @@ describe('composed validation', () => {
     expect(result.errors.length).toBeGreaterThan(0);
   });
 
+  it('judges the format version before expanding shared shapes', () => {
+    // Each shape uses the next twice: expanded, this is 2^40 nodes. A template in a format this
+    // build does not read must be refused on its version without the expansion ever running.
+    const depth = 40;
+    const $defs: Record<string, unknown> = { [`d${depth}`]: { type: 'Text' } };
+    for (let i = depth - 1; i >= 1; i--) {
+      const use = { type: '$ref', props: { def: `d${i + 1}` } };
+      $defs[`d${i}`] = { type: 'Column', children: [use, use] };
+    }
+    const template = {
+      schemaVersion: 2,
+      meta: { name: 'Test', description: 'test', icon: 'test' },
+      type: 'Column',
+      $defs,
+      children: [{ type: '$ref', props: { def: 'd1' } }],
+    };
+    const result = validateSchema(template, ctx());
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual([
+      { path: 'schemaVersion', message: expect.stringContaining('template format 2'), severity: 'error' },
+    ]);
+  });
+
   it('returns combined errors when structural passes', () => {
     const result = validateSchema(
       {
@@ -888,6 +921,31 @@ describe('composed validation', () => {
     );
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.message.includes('Unknown component'))).toBe(true);
+  });
+});
+
+describe('$resetLocal', () => {
+  it('takes "$scope" and refuses a field name', () => {
+    const node = (value: string) => ({
+      type: 'Column',
+      $localState: { email: { type: 'string', initial: '' } },
+      children: [{ type: 'we-button', props: { onClick: { $resetLocal: value } } }],
+    });
+    expect(validateSemantic(node('$scope'), ctx()).errors.filter((e) => e.message.includes('$resetLocal'))).toEqual([]);
+    const refused = validateSemantic(node('email'), ctx()).errors.filter((e) => e.path.endsWith('.$resetLocal'));
+    expect(refused).toEqual([
+      {
+        path: expect.stringContaining('onClick'),
+        message: expect.stringContaining('takes only "$scope"'),
+        severity: 'error',
+      },
+    ]);
+    const structural = validateSchema(
+      { schemaVersion: 1, meta: { name: 'T', description: 'd', icon: 'i' }, ...node('email') },
+      ctx(),
+    );
+    expect(structural.valid).toBe(false);
+    expect(structural.errors.map((e) => e.message).join('\n')).toContain('takes only "$scope"');
   });
 });
 
@@ -1046,7 +1104,7 @@ describe('a role named in its TypeScript spelling', () => {
  */
 describe('$if in a handler position', () => {
   const errorsFor = (props: Record<string, unknown>) => validateSemantic({ type: 'we-button', props }, ctx()).errors;
-  const guard = { $if: { condition: { $: 'local.ready' }, then: { $invoke: 'routeStore.navigate', args: ['/'] } } };
+  const guard = { $if: { condition: { $: 'local.ready' }, then: { $invoke: 'navigation.navigate', args: ['/'] } } };
 
   it('is allowed on a delegated DOM event', () => {
     expect(errorsFor({ onClick: guard })).toEqual([]);
@@ -1059,5 +1117,82 @@ describe('$if in a handler position', () => {
   it('is still refused in a value position, which is what the rule is for', () => {
     const errors = errorsFor({ loading: guard });
     expect(errors.some((e) => e.message.includes('Use a ternary instead'))).toBe(true);
+  });
+});
+
+describe('WE-host-only store members', () => {
+  const template = (children: unknown[], meta: Record<string, unknown> = {}) => ({
+    type: 'Column',
+    schemaVersion: 1,
+    meta: { name: 'T', description: '', icon: 'x', ...meta },
+    children,
+  });
+  const notes = (schema: unknown, context = withHostOnlyReport(ctx())) =>
+    validateSemantic(schema, context).errors.filter((e) => e.severity === 'info');
+
+  it('says nothing unless asked', () => {
+    const schema = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
+    expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'info')).toEqual([]);
+  });
+
+  it('says nothing about a member written under its profile namespace', () => {
+    const schema = template([
+      { type: 'we-text', children: [{ $: 'navigation.currentPath' }] },
+      { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } } },
+    ]);
+    expect(notes(schema)).toEqual([]);
+  });
+
+  it('reports the rest once for the schema, counted, naming a neutral equivalent where there is one', () => {
+    const schema = template([
+      { type: 'we-text', children: [{ $: 'sessionStore.bootState' }] },
+      { type: 'we-text', children: [{ $: "sessionStore.bootState == 'ready' ? count(spaceStore.taskStates) : 0" }] },
+    ]);
+    const found = notes(schema);
+    expect(found).toHaveLength(1);
+    expect(found[0].path).toBe('');
+    expect(found[0].message).toContain('3 uses of 2 store members');
+    expect(found[0].message).toContain("spaceStore.taskStates → a $query of 'TaskState'");
+    expect(found[0].message).toContain('sessionStore.bootState ×2');
+  });
+
+  it('refuses a profile member named under the store that holds it, naming the namespace', () => {
+    const schema = template([
+      { type: 'we-text', children: [{ $: 'routeStore.currentPath' }] },
+      { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate', args: ['~/'] } } },
+    ]);
+    const errors = validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error');
+    expect(errors.map((e) => e.message)).toEqual([
+      expect.stringContaining(
+        'routeStore.currentPath is not reachable under its store: it is a profile member, written navigation.currentPath',
+      ),
+      expect.stringContaining(
+        'routeStore.navigate is not reachable under its store: it is a profile member, written navigation.navigate',
+      ),
+    ]);
+  });
+
+  it('leaves a store a schema declares for itself alone, whatever the host keeps under the name', () => {
+    const schema = template([{ type: 'we-text', children: [{ $: 'routeStore.currentPath' }] }], {
+      stores: { routeStore: { state: ['currentPath'] } },
+    });
+    expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error')).toEqual([]);
+  });
+
+  it('is advice: the schema stays valid', () => {
+    const schema = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
+    expect(validateSemantic(schema, withHostOnlyReport(ctx())).valid).toBe(true);
+  });
+
+  it('leaves out stores a schema declares for itself, names that are not stores, and records', () => {
+    const schema = template(
+      [
+        { type: 'we-text', children: [{ $: 'testStore.value' }] },
+        { type: 'we-text', children: [{ $: 'local.name' }] },
+        { type: 'we-button', props: { onClick: { $invoke: 'record.create', args: ['TaskBlock', {}] } } },
+      ],
+      { stores: { testStore: { state: ['value'] } } },
+    );
+    expect(notes(schema)).toEqual([]);
   });
 });

@@ -56,7 +56,31 @@ export type {
   ModuleCatalogEntry,
   ForeignElementEntry,
   SourceEntry,
+  OperationEntry,
 } from './contextTypes';
+
+// What a host provides a template beyond records, queries and operations — see `profiles/profiles.ts`.
+export {
+  CAPABILITY_PROFILES,
+  catalogsNamedBy,
+  declaredModules,
+  describeHostOnly,
+  HOST_ONLY_EQUIVALENTS,
+  hostOnlyUses,
+  NEUTRAL_NAMESPACES,
+  PROFILE_MEMBERS,
+  PROFILE_NAMESPACES,
+  profileMemberNamed,
+  profileOf,
+} from './profiles';
+export type {
+  CapabilityProfile,
+  HostOnlyUse,
+  NamedCatalogs,
+  ProfileArg,
+  ProfileEvent,
+  ProfileMember,
+} from './profiles';
 
 export {
   asHostChrome,
@@ -64,6 +88,8 @@ export {
   validateSchema,
   validateSemantic,
   withEntities,
+  withHostOnlyReport,
+  withOperations,
   controlShapedBoxes,
 } from './semanticValidation';
 export type { ValidationContext } from './semanticValidation';
@@ -78,17 +104,15 @@ export {
   scopeIsAnchored,
   resolveQueryProp,
   splitProps,
-  markReactive,
-  REACTIVE_ACCESSOR,
   deepUnwrap,
   noMemo,
   setLocalWarningSink,
 } from './propResolvers';
 export type { LocalFieldMeta, LocalMetaMap } from './propResolvers';
-export { DEFERRED_ARG, isDeferredArg, setExpressionWarningSink } from './propResolvers/expression';
-export * from './expressions';
+export { buildEnvironment, DEFERRED_ARG, isDeferredArg, setExpressionWarningSink } from './propResolvers/expression';
+export * from '@we/expressions';
 export { hasToken } from './predicates';
-export { isTemplateElement, refusedProp, TEMPLATE_HTML_ELEMENTS } from './templateElements';
+export { isTemplateElement, isUndefinedWeElement, refusedProp, TEMPLATE_HTML_ELEMENTS } from './templateElements';
 export {
   captureGesture,
   claimGesture,
@@ -97,12 +121,26 @@ export {
   hasGesture,
   installGestureTracking,
   newGestureOwner,
+  REFUSED,
   registerGestureOwner,
   runAsOwner,
   runWithGesture,
 } from './gesture';
 export type { GestureOwner, GestureToken } from './gesture';
-export { isPropsSchemaNode, isSchemaChild, replaceNodeInTree } from './treeUtils';
+export {
+  CHILD_POSITIONS,
+  type ChildPosition,
+  type ChildPositionKind,
+  childrenOf,
+  forEachChild,
+  NODE_PROPS,
+  nodePropsOf,
+  isSchemaChild,
+  mapChildren,
+  positionName,
+  RENDERED_POSITIONS,
+  replaceNodeInTree,
+} from './treeUtils';
 export {
   type CompactOptions,
   compactDefinitions,
@@ -116,6 +154,7 @@ export {
   REF_TYPE,
   type RefProps,
   splitUse,
+  unresolvedRef,
   useCountOf,
 } from './definitions';
 export {
@@ -167,7 +206,10 @@ export {
   type BundleBrand,
   BUNDLE_FORMAT,
   BUNDLE_FORMAT_VERSION,
+  BUNDLE_FORMAT_VERSIONS,
   type BundleDisplay,
+  bundleFormatVersionFor,
+  type BundleFormatVersion,
   bundlePieceId,
   type BundleProblem,
   type BundleRecordType,
@@ -177,7 +219,24 @@ export {
   readBundle,
   svgProblem,
 } from './bundle';
-export { isRelativePath, type PathBase, resolvePath } from './navigationPaths';
+export {
+  readTemplate,
+  TEMPLATE_SCHEMA_VERSION,
+  TEMPLATE_SCHEMA_VERSIONS,
+  templateVersionProblem,
+} from './templateFormat';
+export { isRelativePath, type LinkRoute, type PathBase, resolveHref, resolvePath } from './navigationPaths';
+export {
+  decodeLocalParam,
+  encodeLocalParam,
+  localParamText,
+  localPersistKey,
+  localSyncSpec,
+  type LocalSyncSpec,
+  localWriteMirror,
+  type LocalWriteMirror,
+  resolveLocalInitial,
+} from './localStateSync';
 export { isTemplatePage } from './routeMatching';
 export {
   applyStarterRecords,
