@@ -81,11 +81,11 @@ importers:
   apps/coasys:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2b3fd1083b3442fd41844c263a145a3ae319f122
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2b3fd1083b3442fd41844c263a145a3ae319f122
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@86d97d83d9bbf86b3fe52bd19bda473eb0b5e643
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@86d97d83d9bbf86b3fe52bd19bda473eb0b5e643
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2b3fd1083b3442fd41844c263a145a3ae319f122
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2b3fd1083b3442fd41844c263a145a3ae319f122
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@86d97d83d9bbf86b3fe52bd19bda473eb0b5e643
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@86d97d83d9bbf86b3fe52bd19bda473eb0b5e643
       '@we/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
