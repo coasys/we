@@ -60,6 +60,15 @@ describeBackendConformance('AD4M', {
       "a projection's `order` honours only `id`/`base` and drops any other key, so `createdAt` is ignored and the member returned is whichever SPARQL yields first (build_projection_order_clause; coasys/ad4m#1417)",
     'queries.newest-reply-under-a-post':
       "a projection's `order` honours only `id`/`base` and drops any other key, so `createdAt` is ignored and the member returned is whichever SPARQL yields first (build_projection_order_clause; coasys/ad4m#1417)",
+    // Not WE's: the live executor cannot store a file-format field. Without its bootstrap languages it
+    // has no file-storage language ("Language not found"); with the one CI installs, that language's
+    // own script throws on the write ("Runtime error in language … ERR_INVALID_ARG_TYPE … Received
+    // undefined"). A node with its bootstrap languages stores the picture. Delete these once the live
+    // executor writes a file-format field.
+    'operations.core-set-space-image':
+      'the live executor cannot write a file-format field (Space.avatar): no file-storage language, or one whose script throws on the write',
+    'operations.core-clear-space-image':
+      'the live executor cannot write the picture the case starts from (Space.coverImage): no file-storage language, or one whose script throws on the write',
   },
   // Each of these still runs with its lists compared as sets, and must pass that way; only the
   // order is inverted.
@@ -77,13 +86,6 @@ describeBackendConformance('AD4M', {
     // to-do column's id every time (0 of 20 local runs right). Delete this with the entry above.
     'operations.forEach-keys':
       'a link onto an ordered relation writes no order entry, so two columns linked in one transaction read back in store order, not the order written (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
-    // Not AD4M's: the live executor starts with no bootstrap languages, so it has no file-storage
-    // language, and a file-format field cannot be written. A node with its bootstrap languages
-    // stores the picture. Delete these once the live executor installs the file-storage language.
-    'operations.core-set-space-image':
-      'the live executor has no bootstrap languages, so a file-format field (Space.avatar) has no file-storage language to write through ("Language not found")',
-    'operations.core-clear-space-image':
-      'the live executor has no bootstrap languages, so the picture the case starts from (Space.coverImage) cannot be written ("Language not found")',
   },
   knownIntermittent: {
     // Seen in 3 of 10 runs, only ever on the first post in a fresh perspective: the first two

@@ -188,6 +188,8 @@ const SOLID_TESTS = [
   'tests/templateNavigation.test.tsx',
   // The same, through the space-tier bag: keepAlive routes reading the address as a template names it.
   'tests/keepAliveRoutes.test.tsx',
+  // The same pieces, with the routes on one side of a condition: which page comes back.
+  'tests/routesBehindCondition.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
