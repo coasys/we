@@ -13,18 +13,23 @@
  */
 import { cleanup, render } from '@solidjs/testing-library';
 import type { AgentConversationsPort } from '@we/backend-shared';
+import { solidReactivity } from '@we/reactivity-solid';
 import { For } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { coasysApp } from '../../templates/cartridges/src/coasys/app';
 import { PanelHost, PanelSlot } from '../src/frameworks/solid/components/PanelHost';
-import { ChatStoreProvider } from '../src/frameworks/solid/stores/ChatStore';
-import type { ShellStore } from '../src/frameworks/solid/stores/ShellStore';
-import { ShellStoreProvider, useShellStore } from '../src/frameworks/solid/stores/ShellStore';
+import { shellHost } from '../src/frameworks/solid/stores/hostState';
+import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { activePanels } from '../src/shared/panelScope';
+import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, SPACE_TIER } from '../src/shared/registries/templateSurface';
+import { createChatStore } from '../src/shared/stores/ChatStore';
+import type { ShellStore } from '../src/shared/stores/ShellStore';
+import { createShellStore } from '../src/shared/stores/ShellStore';
+import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
 
 let agentChatMounts = 0;
 
@@ -47,17 +52,14 @@ const conversations = {
   follow: vi.fn(() => () => {}),
 };
 
-vi.mock('../src/frameworks/solid/stores/SessionStore', () => ({
-  useSessionStore: () => ({
+/** What the components read from the registry, as the host composes it. */
+const stores = {
+  sessionStore: {
     backendPorts: () => ({ agents: { conversations: conversations as unknown as AgentConversationsPort } }),
-  }),
-}));
-vi.mock('../src/frameworks/solid/stores/DatasetStore', () => ({
-  useDatasetStore: () => ({ datasets: () => [] }),
-}));
-vi.mock('../src/frameworks/solid/stores/SpaceStore', () => ({
-  useSpaceStore: () => ({ mySpaces: () => [] }),
-}));
+  },
+  datasetStore: { datasets: () => [] },
+  spaceStore: { mySpaces: () => [] },
+} as unknown as Partial<StoreRegistry>;
 
 let release: (() => void)[] = [];
 
@@ -85,25 +87,26 @@ afterEach(() => {
 function mount() {
   let store!: ShellStore;
   /** The space tier's bag — what a synced template's calls go through. */
-  let bag!: { shellStore: ShellStore };
-  const Grab = () => {
-    store = useShellStore();
+  let bag!: { viewState: Pick<ShellStore, 'openPanel'> };
+  const { container } = render(() => {
+    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
     store.provideAgentDid(() => 'did:test:me');
-    bag = buildTemplateBag({ shellStore: store } as never, { grants: SPACE_TIER });
+    bag = buildTemplateBag({ shellStore: store } as never, { grants: SPACE_TIER }) as never;
     // `TemplatePanelBody` renders with the interface's own grants — this bag, in the test.
     release.push(provideTemplateBag(bag as never));
-    return null;
-  };
-  const { container } = render(() => (
-    <ShellStoreProvider>
-      <Grab />
-      <ChatStoreProvider>
+    const chatStore = createChatStore({
+      reactivity: solidReactivity,
+      platform: createBrowserPlatform(),
+      shellStore: store,
+    });
+    return (
+      <StoreRegistryContext.Provider value={{ ...stores, shellStore: store, chatStore }}>
         {/* Every open instance's body, the way a frame's own PanelSlot draws it. */}
         <For each={store.panelInstances()}>{(instance) => <PanelSlot id={instance.id} />}</For>
         <PanelHost />
-      </ChatStoreProvider>
-    </ShellStoreProvider>
-  ));
+      </StoreRegistryContext.Provider>
+    );
+  });
   return { store, bag, container };
 }
 
@@ -114,7 +117,7 @@ describe("a template's openPanel aimed at the app's chat panels", () => {
     const { store, bag, container } = mount();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const id = bag.shellStore.openPanel('chat-global', { prefill: 'x' });
+    const id = bag.viewState.openPanel('chat-global', { prefill: 'x' });
 
     expect(id).toBe('');
     expect(store.panelInstances()).toHaveLength(0);
@@ -128,8 +131,8 @@ describe("a template's openPanel aimed at the app's chat panels", () => {
     const { store, bag, container } = mount();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const id = bag.shellStore.openPanel('chat-space', {
-      perspectiveUuid: 'a1a2a3a4-b1b2-c3c4-d5d6-e7e8e9f0a1b2',
+    const id = bag.viewState.openPanel('chat-space', {
+      datasetId: 'a1a2a3a4-b1b2-c3c4-d5d6-e7e8e9f0a1b2',
       prefill: 'x',
     });
 
@@ -157,7 +160,7 @@ describe("a template's openPanel aimed at the app's chat panels", () => {
       ),
       'a-synced-space-template',
     );
-    expect(bag.shellStore.openPanel('inspector', {})).not.toBe('');
+    expect(bag.viewState.openPanel('inspector', {})).not.toBe('');
     expect(store.panelInstances()).toHaveLength(1);
 
     // And the host's own path in — `chatStore.openChat`'s, unmarked — still opens the chat.
