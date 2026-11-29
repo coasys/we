@@ -99,10 +99,10 @@ describe('the acorn fixture, rendered', () => {
     expect(spaces[0].defaultTemplateId).toBe('acorn');
     // The declared default: the sections the space turns on, first of which is where a member
     // lands — the outcomes list. The same list the template package catalogues, in the same order.
-    const enabled = JSON.parse(spaces[0].enabledViews as string) as string[];
+    const enabled = spaces[0].enabledViews as string[];
     expect(enabled).toEqual(Object.keys(ACORN_VIEWS));
     expect(enabled[0]).toBe('acorn-outcomes');
-    const modules = JSON.parse(spaces[0].enabledModules as string) as string[];
+    const modules = spaces[0].enabledModules as string[];
     expect(modules).toEqual(['acorn']);
   });
 

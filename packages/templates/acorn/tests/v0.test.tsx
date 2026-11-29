@@ -134,7 +134,10 @@ describe('the acorn outcomes view, v0', () => {
       />
     ));
     try {
-      await waitFor(() => expect(container.querySelectorAll('we-input').length).toBeGreaterThan(0));
+      // The create box draws before the rows answer, so wait for the rows themselves.
+      for (const content of FIXTURE_OUTCOMES) {
+        await waitFor(() => expect(container.textContent).toContain(content));
+      }
       const buttons = [...container.querySelectorAll('we-button')].map((b) => b.textContent ?? '');
       expect(buttons.some((label) => label.includes('Add outcome'))).toBe(true);
       expect(buttons.some((label) => label.includes('Delete'))).toBe(true);
