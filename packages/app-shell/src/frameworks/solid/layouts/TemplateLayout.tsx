@@ -5,7 +5,7 @@
  * on the Router so it has access to useNavigate()/useLocation() from SolidJS Router.
  *
  * Responsibilities:
- * - Wire navigate + location into routeStore (same pattern as RouteStoreProvider)
+ * - Wire navigate + location into routeStore (as the overlay's ShellRouterRoot does for its own)
  * - Render the content viewport (offset from shell sidebar, AI panel)
  * - Render the active template (visibility-hidden when an app is active)
  * - Render the shell overlay (profile, settings, etc.) above the template
@@ -16,29 +16,31 @@
  * app mid-use. They're rendered by PersistentAppFrames instead, mounted once
  * alongside the shell chrome in TemplateProvider, outside the keyed Router.
  *
- * The shell overlay uses ShellRouteStoreProvider + <MemoryRouter> so shell schema
+ * The shell overlay uses its own route store + <MemoryRouter> so shell schema
  * $routes outlets work with a real router context, without touching the browser URL.
  */
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { firstScreenDrawn } from '@shared/firstScreen';
 import { overlaySurfaceStyle } from '@shared/overlaySurface';
 import { activePanels as panelsFor } from '@shared/panelScope';
-import { appFrame } from '@shared/registries/appFrame';
 import { registerHostChromeReserve } from '@shared/registries/dockRegistry';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provideTemplateSurface } from '@shared/registries/templateBag';
 import { holdTemplatePanels, setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, CHROME_TIER } from '@shared/registries/templateSurface';
+import { buildTemplateBag, CHROME_TIER, PROFILE_HOMES } from '@shared/registries/templateSurface';
 import { isValidThemeKey } from '@shared/registries/themeRegistry';
+import { createShellRouteStore } from '@shared/stores/ShellRouteStore';
+import type { Stores } from '@shared/stores/storeBag';
+import { THEME_SCOPE_ATTRIBUTE } from '@shared/stores/ThemeStore';
 import { TemplateBoundary } from '@solid/components/TemplateBoundary';
 import { firstScreen } from '@solid/firstScreen';
+import { ShellRouterRoot } from '@solid/layouts/ShellRouterRoot';
 import { chromeComponentRegistry, componentRegistry as registry } from '@solid/registries/componentRegistry';
-import { ShellRouterRoot, ShellRouteStoreProvider, useShellRouteStore } from '@solid/stores/ShellRouteStore';
-import { THEME_SCOPE_ATTRIBUTE } from '@solid/stores/ThemeStore';
-import type { Stores } from '@solid/types';
+import { publishTemplateScope } from '@solid/registries/templateScope';
 import { MemoryRouter, Route, useLocation, useNavigate } from '@solidjs/router';
 import { Column } from '@we/components/solid';
 import { panelResizing } from '@we/editor/runtime';
+import { solidReactivity } from '@we/reactivity-solid';
 import type { SchemaNode } from '@we/schema-shared';
 import {
   applyThemeVars,
@@ -55,6 +57,7 @@ import { createSurface, RenderSchema } from '@we/schema-solid';
 import type { ParentProps } from 'solid-js';
 import { createEffect, createMemo, onCleanup, Show, untrack } from 'solid-js';
 
+import { appFrame } from '../stores/hostState';
 import { buildRoutes, RouteSurface } from '../utils/buildRoutes';
 import { createLiveSchema } from '../utils/liveSchema';
 import { resolveShellView, type ShellViewEntry } from './shellViews';
@@ -104,7 +107,7 @@ export function computeBottomOffset(stores: Stores): string {
 }
 
 // ---------------------------------------------------------------------------
-// Shell overlay inner — rendered inside ShellRouteStoreProvider + MemoryRouter
+// Shell overlay inner — its own route store, and the MemoryRouter that store mirrors
 // ---------------------------------------------------------------------------
 
 function ShellOverlayInner(props: {
@@ -114,7 +117,8 @@ function ShellOverlayInner(props: {
   chromeStores: Stores;
   view: ShellViewEntry;
 }) {
-  const shellRouteStore = useShellRouteStore();
+  // The overlay's own router state, for this overlay's life: another view is another overlay.
+  const shellRouteStore = createShellRouteStore({ reactivity: solidReactivity });
   // The overlay is its own surface: it is a sibling of the template's box, not inside it, so a
   // settings page adapts to the overlay's width rather than to whatever the space behind it is.
   const overlaySurface = createSurface();
@@ -133,15 +137,23 @@ function ShellOverlayInner(props: {
 
     Substituting the raw store here would hand the schema untagged accessors, and `walkPath` calls
     only tagged ones — so `currentPath`, `segments` and `params` would all read as absent, silently.
-    That is not cosmetic: `/spaces/:uuid` in Settings filters the spaces list on
-    `routeStore.segments.1`, so an untagged read empties the filter and the page draws nothing at
+    That is not cosmetic: `/spaces/space` in Settings filters the spaces list on
+    `navigation.params.id`, so an untagged read empties the filter and the page draws nothing at
     all. The bag also drops `setCurrentPath`/`setNavigateFunction`, which are ShellRouterRoot's to
     call and no schema's.
+
+    The address is the navigation profile's, which also holds the spaces, so the namespace is built
+    again over the host's stores with this router in the route store's place: the overlay's
+    `navigation.params` is its own address, and `navigation.mySpaces` the same list as anywhere.
   */
-  const shellRouteBag = buildTemplateBag({ routeStore: shellRouteStore }, { grants: CHROME_TIER }).routeStore;
+  const navigationStores = untrack(() =>
+    Object.fromEntries(Object.keys(PROFILE_HOMES.navigation).map((store) => [store, props.stores[store]])),
+  );
+  const shellBag = buildTemplateBag({ ...navigationStores, routeStore: shellRouteStore }, { grants: CHROME_TIER });
   const shellStores: Stores = {
     ...untrack(() => props.chromeStores),
-    routeStore: shellRouteBag,
+    navigation: shellBag.navigation,
+    routeStore: shellBag.routeStore,
     ...(storeEntries as Partial<Stores>),
   };
   /*
@@ -168,7 +180,7 @@ function ShellOverlayInner(props: {
   return (
     <MemoryRouter
       root={(props) => (
-        <ShellRouterRoot>
+        <ShellRouterRoot store={shellRouteStore}>
           {/*
             This surface is the one host site that adds a box: the other three attach to an element
             that was already there and already sized. It sits between the overlay's box and the
@@ -553,6 +565,8 @@ export function TemplateLayout(
                   because its links cross spaces.
                 */
                     context={{ surface: templateSurface.surface, $nav: { baseDepth: SPACE_ROUTE_DEPTH } }}
+                    // For the template's panels, which are docked outside this tree.
+                    onScope={publishTemplateScope}
                     children={props.children}
                   />
                 </RouteSurface.Provider>
@@ -604,11 +618,7 @@ export function TemplateLayout(
                   {/* Keyed: the overlay is built for one view, so another view is a new overlay rather than
                       the last one's schema and stores under a new name. */}
                   <Show when={view()} keyed>
-                    {(entry) => (
-                      <ShellRouteStoreProvider>
-                        <ShellOverlayInner stores={stores} chromeStores={props.chromeStores} view={entry} />
-                      </ShellRouteStoreProvider>
-                    )}
+                    {(entry) => <ShellOverlayInner stores={stores} chromeStores={props.chromeStores} view={entry} />}
                   </Show>
                 </TemplateBoundary>
               </Column>

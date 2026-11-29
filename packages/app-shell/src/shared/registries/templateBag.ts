@@ -22,8 +22,7 @@
  * A module-scoped lender rather than a context, for the same reason `hostDockStores` is one: the
  * consumer is reached through the slot registry, which is not a descendant of anything.
  */
-import type { Stores } from '@solid/types';
-import type { SurfaceState } from '@we/schema-solid';
+import type { Stores } from '@shared/stores/storeBag';
 
 let lent: Stores | null = null;
 
@@ -53,6 +52,11 @@ export function templateBag(): Stores | null {
   had before `buildRoutes` carried it. Lent here rather than through a context for the reason above:
   the consumer is reached through the slot registry, which is not a descendant of anything.
 */
+/*
+  The surface is the renderer's, and opaque here: the shared half lends it on to the routes without
+  reading it, as \`RouteSurface\` does, so it names no framework's type.
+*/
+type SurfaceState = unknown;
 let lentSurface: SurfaceState | null = null;
 
 /** Publish the template's surface. Returns the take-back, which the layout calls on unmount. */

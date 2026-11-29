@@ -29,16 +29,27 @@
  * already draws nothing for it, so it is admitted and reported, with the elements named. A template
  * carrying one is either confused or hostile, and either way the person installing it should hear.
  *
+ * A template that **declares** a module in `meta.requires.modules` that this deployment does not have
+ * is refused when `hasModule` is passed — at an install, where somebody is choosing. It said it cannot
+ * work without the module, so installing it would only add a template that draws absences; the
+ * refusal names the module, in words. A module it lists in `optionalModules` instead, or names
+ * without declaring, is still admitted, and the install reports it.
+ *
  * Semantic validation (does this component exist, does it take this prop) is deliberately *not*
  * run here. It is the expensive half, it runs on every space switch if it runs at all, and its
  * failure mode is mild — an unknown component renders nothing rather than taking the tree down.
  * The editor runs it where it belongs, against the template being written.
  */
 import type { TemplateSchema } from '@we/schema-shared';
-import { isTemplateElement, validateStructure } from '@we/schema-shared';
+import { declaredModules, isTemplateElement, readTemplate, validateStructure } from '@we/schema-shared';
 
 import type { CapabilityGroup, SurfaceReference } from './registries/templateSurface';
-import { CAPABILITY_GROUPS, inspectTemplateSurface, SPACE_TIER } from './registries/templateSurface';
+import {
+  CAPABILITY_GROUPS,
+  type InspectOptions,
+  inspectTemplateSurface,
+  SPACE_TIER,
+} from './registries/templateSurface';
 
 export interface TemplateAcceptance {
   /** The template, if it may be used at all. Null means refused — do not add it to the list. */
@@ -65,6 +76,24 @@ export interface AcceptTemplateOptions {
   origin: string;
   /** The tier it will render at. Defaults to `SPACE_TIER` — the safe answer for anything synced. */
   grants?: readonly CapabilityGroup[];
+  /** Operations it may invoke that are not registered yet — see `InspectOptions.operation`. */
+  operation?: InspectOptions['operation'];
+  /**
+   * Whether this deployment has a module. Passed where a template is being installed: a template
+   * whose `meta.requires.modules` names one it lacks is refused, with the module named. One it lists
+   * in `optionalModules` is not.
+   */
+  hasModule?: (id: string) => boolean;
+}
+
+/**
+ * The modules a template requires (`meta.requires.modules`) that `hasModule` says are not here.
+ *
+ * Its `optionalModules` are never among them: a template that does without a module where it is
+ * absent installs there, which is the point of saying so.
+ */
+export function missingRequiredModules(schema: unknown, hasModule: (id: string) => boolean): string[] {
+  return declaredModules(schema).required.filter((id) => !hasModule(id));
 }
 
 /**
@@ -90,9 +119,28 @@ export function acceptTemplate(decoded: unknown, options: AcceptTemplateOptions)
     };
   }
 
-  const { blocked, groups } = inspectTemplateSurface(decoded, options.grants ?? SPACE_TIER);
+  const missing = options.hasModule ? missingRequiredModules(decoded, options.hasModule) : [];
+  if (missing.length) {
+    const name = (decoded as TemplateSchema).meta?.name;
+    const modules = missing.map((id) => `"${id}"`).join(', ');
+    return {
+      schema: null,
+      refusals: [
+        `Template from ${options.origin} needs what this deployment does not have`,
+        `${name ? `"${name}"` : 'It'} needs the ${modules} module${missing.length === 1 ? '' : 's'}, which this deployment does not have`,
+      ],
+      blocked: [],
+      groups: [],
+      refusedElements: [],
+    };
+  }
+
+  const { blocked, groups } = inspectTemplateSurface(decoded, options.grants ?? SPACE_TIER, {
+    operation: options.operation,
+  });
   return {
-    schema: decoded as TemplateSchema,
+    // Read as its format: one stored before the version was required is format 1.
+    schema: readTemplate(decoded as TemplateSchema),
     refusals: [],
     blocked,
     groups,

@@ -33,7 +33,7 @@
  * and the width somebody drags it to is kept per agent and per template (`shellStore.laneWidth`),
  * from the template's `minWidth` up to as wide as the row allows: what is beside it always keeps
  * `LANE_LEAVES_PX`. A `maxWidth` caps it lower, for a lane that should not grow at all. And a lane can be folded away
- * (`shellStore.toggleLane`): its sections stay mounted and hidden, so a feed keeps its place.
+ * (`layout.toggleLane`): its sections stay mounted and hidden, so a feed keeps its place.
  *
  * Folding slides. The lane's own width goes to nothing while what is in it keeps its width, held to
  * the lane's inner edge and cut off at the outer one, so the column moves out past the edge rather
@@ -53,13 +53,15 @@
  * section shows its own; `shellStore.customisingLayout` shows them all.
  */
 import { NARROW_VIEWPORT_PX } from '@shared/dockGeometry';
-import { declareLaneFrame, HOME_SECTION_ATTR, registerHomeLane } from '@shared/registries/homeLanes';
+import { type LaneSection } from '@shared/dockGeometry';
+import { HOME_SECTION_ATTR, registerHomeLane } from '@shared/registries/homeLanes';
 import { Row } from '@we/components/solid';
 import { parseBorder, tokenVar } from '@we/design-utils';
 import type { PanelFrame } from '@we/schema-shared';
 import { type Accessor, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
-import { type LaneSection, useShellStore } from '../stores/ShellStore';
+import { declareLaneFrame } from '../stores/hostState';
+import { useStore } from '../stores/useStore';
 import { LaneDivider } from './LaneDivider';
 import { PanelGroup, panelTitle, sectionKey } from './PanelGroup';
 
@@ -188,7 +190,7 @@ export function PanelLane(props: {
   borderLeft?: string;
   borderRight?: string;
 }) {
-  const shellStore = useShellStore();
+  const shellStore = useStore('shellStore');
   const lane = () => props.lane ?? '';
   const direction = () => props.direction ?? 'column';
   const narrow = createNarrow();
@@ -536,7 +538,7 @@ const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.l
  * several fills the room its place gives it.
  */
 function HomeSeat(props: { members: string[]; direction: 'column' | 'row'; grow?: number }) {
-  const shellStore = useShellStore();
+  const shellStore = useStore('shellStore');
   const front = () => shellStore.seatFront(props.members) ?? props.members[0];
   // A share being dragged, else the reader's, else the declaration's; a seat of several fills its room.
   const grow = () =>
@@ -562,7 +564,7 @@ function HomeSeat(props: { members: string[]; direction: 'column' | 'row'; grow?
 
 /** Where a section was, while it is away: says so, and offers the way back. */
 function Placeholder(props: { dockId: string }) {
-  const shellStore = useShellStore();
+  const shellStore = useStore('shellStore');
   const title = () => panelTitle(props.dockId, shellStore.panelDeclaration(props.dockId));
   return (
     <Row

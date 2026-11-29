@@ -1397,7 +1397,7 @@ const PHONE = "surface.tier == 'base'";
  * `/ai`, the page somebody was on last time). `/` is both the list and Profile, so choosing Profile
  * is what says the page is wanted rather than the list.
  */
-const PAGE_OPEN = "(local.settingsPage || routeStore.currentPath != '/')";
+const PAGE_OPEN = "(local.settingsPage || navigation.currentPath != '/')";
 
 /** On a phone, with a page open — the list is put away. */
 const SETTINGS_PHONE_PAGE = `${PHONE} && ${PAGE_OPEN}`;
@@ -1426,7 +1426,7 @@ const phonePageHeader: SchemaNode = {
           // Opened on a page directly, nothing in the list opened it: the first entry, which is Profile.
           { $setLocal: 'settingsFrom', value: { $: "local.settingsFrom == '' ? '/' : local.settingsFrom" } },
           { $setLocal: 'settingsPage', value: false },
-          { $invoke: 'routeStore.navigate', args: ['/'] },
+          { $invoke: 'navigation.navigate', args: ['/'] },
         ],
       },
       children: [
@@ -1445,9 +1445,9 @@ const phonePageHeader: SchemaNode = {
  */
 function navItem(label: string, icon: string, path: string): SchemaNode {
   // Matched on the first path segment, not the whole path, so a page with sub-routes keeps its nav
-  // entry lit — `/spaces/<uuid>` is still Spaces & data. Exact equality left the nav with nothing
+  // entry lit — `/spaces/space` is still Spaces & data. Exact equality left the nav with nothing
   // selected there, which reads as having navigated out of settings altogether.
-  const selected = path === '/' ? "routeStore.currentPath == '/'" : `routeStore.segments[0] == '${path.slice(1)}'`;
+  const selected = path === '/' ? "navigation.currentPath == '/'" : `navigation.segments[0] == '${path.slice(1)}'`;
   return {
     type: 'we-button',
     props: {
@@ -1468,7 +1468,7 @@ function navItem(label: string, icon: string, path: string): SchemaNode {
       onClick: [
         { $setLocal: 'settingsFrom', value: path },
         { $setLocal: 'settingsPage', value: true },
-        { $invoke: 'routeStore.navigate', args: [path] },
+        { $invoke: 'navigation.navigate', args: [path] },
       ],
     },
     children: [
@@ -1605,6 +1605,7 @@ function page(children: SchemaNode[]): SchemaNode {
  * again. Splitting first means that content arrives into a frame rather than being moved twice.
  */
 export const settingsTemplate: TemplateSchema = {
+  schemaVersion: 1,
   meta: { name: 'Settings', description: 'Account settings', icon: 'gear' },
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'chrome', ax: 'center' },
@@ -1662,7 +1663,7 @@ export const settingsTemplate: TemplateSchema = {
     },
     // Settings for one space, keyed by the row that was clicked rather than by where the agent is
     // standing — see `spaceSettingsPage`.
-    { path: '/spaces/:uuid', ...page([spaceSettingsPage]) },
+    { path: '/spaces/space', ...page([spaceSettingsPage]) },
     { path: '/modules', ...page([modulesSection]) },
     { path: '/camera', ...page([deviceSection]) },
     { path: '/ai', ...page([runtimeError, aiSection]) },

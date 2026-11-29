@@ -385,7 +385,7 @@ function ctaCard(card: (typeof CTA_CARDS)[0], imageLeft: boolean) {
           variant: 'outline',
           // gradient: true,
           // size: 'sm',
-          onClick: { $invoke: 'shellStore.scrollToId', args: [card.id] },
+          onClick: { $invoke: 'viewState.scrollToId', args: [card.id] },
         },
       },
     ],
@@ -764,8 +764,10 @@ const weAboutPage: SchemaNode = {
           props: { wrap: true, ax: 'center', gap: '400', mb: '900' },
           children: FLIP_CARDS.map((card) => ({
             type: 'FlipCard',
-            props: { width: '340px', height: '310px', wobbleDegree: 20 },
-            slots: {
+            props: {
+              width: '340px',
+              height: '310px',
+              wobbleDegree: 20,
               front: {
                 type: 'Card',
                 props: {
@@ -1580,6 +1582,7 @@ const brandAboutPage: SchemaNode = {
 };
 
 export const landingPageTemplate: TemplateSchema = {
+  schemaVersion: 1,
   meta: { name: 'About WE', description: 'What WE is and why it exists', icon: 'info' },
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'chrome' },

@@ -19,7 +19,7 @@
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { chromeCovered, COVER_ATTR, installWindowCover } from '../src/shared/windowCover';
+import { chromeCovered, COVER_ATTR, installWindowCover } from '../src/frameworks/solid/windowCover';
 
 /** jsdom lays nothing out, so nothing would count as drawn; every element is, here. */
 const realRects = HTMLElement.prototype.getClientRects;
