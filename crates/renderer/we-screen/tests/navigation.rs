@@ -9,7 +9,7 @@ use serde_json::{json, Value as Json};
 use we_expr::Value;
 use we_screen::{
     js_json_stringify, local_persist_key, local_write_mirror, plain_value, resolve_local_initial,
-    MemoryHistory, MemoryPrefs, NavigateOptions, Navigator, PrefStore, ScreenSchema,
+    MemoryHistory, MemoryPrefs, NavigateOptions, Navigator, PathBase, PrefStore, ScreenSchema,
 };
 
 const VECTOR: &str = concat!(
@@ -87,6 +87,20 @@ fn run_step(
                 args["value"].as_str(),
                 args["push"].as_bool().unwrap_or(false),
             );
+        }
+        // A link drawn at a node: where it leads, resolved as a press would go, without going.
+        // `base.depth` is the route the node is drawn in; absent, the template's root.
+        "link" => {
+            let to = args["to"].as_str().expect("link.to");
+            let root = nav.template_base();
+            let base = match args["base"]["depth"].as_u64() {
+                Some(depth) => PathBase {
+                    depth: depth as usize,
+                    root: root.root,
+                },
+                None => root,
+            };
+            *resolved = Some(Value::from(nav.resolve(to, base)));
         }
         "back" => {
             nav.back();
