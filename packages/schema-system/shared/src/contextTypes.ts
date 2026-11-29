@@ -90,6 +90,18 @@ export interface StoreEntry {
    * validator can say so before anybody presses the button.
    */
   needsArgs?: string[];
+  /**
+   * A capability profile's namespace rather than a store: the store that holds each member in this
+   * host, by member. A member listed here is reachable only under the namespace, so the validator can
+   * tell a template naming it under the store where it is written now.
+   */
+  homes?: Record<string, string>;
+  /**
+   * The capability group each member is granted under (`session`, `content`, `runtime-admin`), by
+   * member. Absent on a profile namespace. What the schema CLI sorts a template's WE-host-only uses
+   * by, so the report says which kinds of host state a template leans on.
+   */
+  groups?: Record<string, string>;
 }
 
 /** A token category (e.g. space, color, size) */
@@ -178,6 +190,35 @@ export interface ContextData {
    * {@link ForeignElementEntry}. Absent or empty when the seed names none.
    */
   foreignElements?: ForeignElementEntry[];
+  /**
+   * The declared operations this build registers — WE's own and its bundled modules' — which a
+   * template invokes as `ops.<namespace>.<name>`. See {@link OperationEntry}. Absent when the context
+   * was built without them, in which case `ops.*` is admitted unchecked.
+   */
+  operations?: OperationEntry[];
+}
+
+/**
+ * A declared operation, as a template author sees it: what it is called, what it takes, and what it
+ * may write. Derived from the definition by the generator, so it says nothing the definition does not.
+ */
+export interface OperationEntry {
+  /** Qualified — `core.createPost`. Invoked as `ops.core.createPost`. */
+  name: string;
+  description: string;
+  params: Record<string, { type: string; required?: boolean; description?: string }>;
+  /** Whether it answers with a value, which `onSuccess` reads as `result`. */
+  returns: boolean;
+  /**
+   * What it may write: verbs per entity, verbs per category its `oneOf` names (`blockable`: any
+   * block type), whether in bulk, whether destructive.
+   */
+  effects: {
+    entities: Record<string, string[]>;
+    categories: Record<string, string[]>;
+    bulk: boolean;
+    destructive: boolean;
+  };
 }
 
 /**

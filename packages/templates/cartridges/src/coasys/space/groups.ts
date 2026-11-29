@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { emptyNote } from '@we/template-kit';
+import { emptyNote, MEMBERS } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
@@ -154,7 +154,7 @@ const channelsPage = groupPage({
       lead: glyph('hash'),
       title: 'General',
       detail: detail('Everyone in the space'),
-      onClick: { $invoke: 'routeStore.navigate', args: [{ $: channelPath('spaceStore.root') }] },
+      onClick: { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceStore.root') }] },
     }),
     {
       type: '$each',
@@ -167,7 +167,7 @@ const channelsPage = groupPage({
             type: 'we-timestamp',
             props: { value: { $: 'channel.createdAt' }, dateStyle: 'medium', color: 'text-muted', fontSize: '100' },
           },
-          onClick: { $invoke: 'routeStore.navigate', args: [{ $: channelPath('channel.id') }] },
+          onClick: { $invoke: 'navigation.navigate', args: [{ $: channelPath('channel.id') }] },
         }),
       ],
     },
@@ -208,7 +208,7 @@ const callsPage = groupPage({
               then: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: [liveDot, 'Live'] },
             },
           },
-          onClick: { $invoke: 'routeStore.navigate', args: [{ $: callPath('call.id') }] },
+          onClick: { $invoke: 'navigation.navigate', args: [{ $: callPath('call.id') }] },
           action: exportTranscriptButton('call.id', 'sm', "call.title ? call.title : 'Call'"),
         }),
       ],
@@ -221,11 +221,11 @@ const peoplePage = groupPage({
   path: '/people',
   title: 'People',
   icon: 'users',
-  empty: { when: '!count(spaceStore.members)', note: 'Nobody here yet.' },
+  empty: { when: `!count(${MEMBERS})`, note: 'Nobody here yet.' },
   cards: [
     {
       type: '$each',
-      props: { items: { $: 'spaceStore.members' }, as: 'person' },
+      props: { items: { $: MEMBERS }, as: 'person' },
       children: [
         tile({
           lead: {
@@ -239,7 +239,7 @@ const peoplePage = groupPage({
           },
           title: { $: 'person.name' },
           detail: detail({ $: "person.handle ? '@' + person.handle : ''" }),
-          onClick: { $invoke: 'routeStore.navigate', args: [{ $: personPath('person.did') }] },
+          onClick: { $invoke: 'navigation.navigate', args: [{ $: personPath('person.did') }] },
         }),
       ],
     },
