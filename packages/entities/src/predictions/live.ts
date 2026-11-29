@@ -150,8 +150,12 @@ export function withPredictedPages<T>(
     ];
   };
 
+  const first = live.first.then((page) => snapshotOf({ status: 'ready', data: page, initial: true }).data ?? page);
+  // Disposing before the first answer rejects it, and the caller may never read it — as in liveQuery.
+  first.catch(() => undefined);
+
   return {
-    first: live.first.then((page) => snapshotOf({ status: 'ready', data: page, initial: true }).data ?? page),
+    first,
     getSnapshot: () => snapshotOf(raw()),
     subscribe: (fn) => {
       if (disposed) return () => undefined;
