@@ -18,8 +18,8 @@
 export interface StoredRoute {
   sourceAnchor?: string;
   targetAnchor?: string;
-  /** The bends, as stored — a JSON array, or absent. */
-  points?: string;
+  /** The bends, as stored — a list, or absent. Whatever the last writer wrote, so it is checked. */
+  points?: unknown;
 }
 
 /**
@@ -30,14 +30,14 @@ export interface StoredRoute {
  */
 export type RouteWrite =
   | { action: 'none' }
-  | { action: 'create'; fields: Record<string, string> }
-  | { action: 'replace'; fields: Record<string, string> }
-  | { action: 'update'; fields: Record<string, string> }
+  | { action: 'create'; fields: Record<string, unknown> }
+  | { action: 'replace'; fields: Record<string, unknown> }
+  | { action: 'update'; fields: Record<string, unknown> }
   | { action: 'delete' };
 
 /** Whether a stored `points` value actually holds a bend, as opposed to being absent or empty. */
-function bent(points: string | undefined): points is string {
-  return typeof points === 'string' && points !== '' && points !== '[]';
+function bent(points: unknown): points is unknown[] {
+  return Array.isArray(points) && points.length > 0;
 }
 
 /**
@@ -68,4 +68,23 @@ export function routeWrite(existing: StoredRoute | undefined, end: 'source' | 't
     action: 'replace',
     fields: { ...(other ? { [otherField]: other } : {}), ...(bent(points) ? { points } : {}) },
   };
+}
+
+/**
+ * What writing a route's whole list of points comes to, for the route already stored for the
+ * connection on this canvas (or none).
+ *
+ * The whole list rather than the point that moved, because a route is one shape: written per point,
+ * two people bending the same line would each overwrite half of the other's and what came out would
+ * be neither of theirs. Last-write-wins on a shape is a shape somebody chose; last-write-wins on
+ * each point is a shape nobody did.
+ *
+ * An empty list is a straightened route, and a route with nothing left to say — no points and no
+ * anchors — is deleted, so the way back leaves nothing behind. A straightened route still pinned at
+ * an end keeps the record and clears its bends.
+ */
+export function rerouteWrite(existing: StoredRoute | undefined, points: readonly unknown[]): RouteWrite {
+  if (!existing) return points.length ? { action: 'create', fields: { points } } : { action: 'none' };
+  if (!points.length && !existing.sourceAnchor && !existing.targetAnchor) return { action: 'delete' };
+  return { action: 'update', fields: { points: points.length ? points : '' } };
 }

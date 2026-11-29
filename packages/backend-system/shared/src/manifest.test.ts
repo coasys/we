@@ -27,7 +27,7 @@ const library: EntityManifest = {
     },
     Author: {
       properties: { name: { type: 'string', required: true } },
-      relations: { books: { target: 'Book', cardinality: 'many', reverseOf: 'author' } },
+      relations: { books: { target: 'Book', cardinality: 'many' } },
     },
     Tag: {
       properties: { label: { type: 'string', required: true } },
@@ -62,6 +62,26 @@ describe('EntityManifest', () => {
         path: 'entities.Book.relations.author.target',
         message: 'unknown target entity "Ghost"',
       });
+    }
+  });
+
+  it('rejects two relations that each name the other as reverseOf, since neither owns the link', () => {
+    const bad: EntityManifest = {
+      version: '1',
+      entities: {
+        Book: { properties: {}, relations: { author: { target: 'Author', cardinality: 'one', reverseOf: 'books' } } },
+        Author: { properties: {}, relations: { books: { target: 'Book', cardinality: 'many', reverseOf: 'author' } } },
+      },
+    };
+    const result = validateManifest(bad);
+    expect(result.valid).toBe(false);
+    if (!result.valid) {
+      expect(result.errors).toEqual([
+        {
+          path: 'entities.Author.relations.books.reverseOf',
+          message: expect.stringContaining('"Author.books" and "Book.author" each name the other as reverseOf'),
+        },
+      ]);
     }
   });
 
