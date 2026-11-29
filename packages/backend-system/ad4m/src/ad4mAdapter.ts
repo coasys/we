@@ -41,6 +41,7 @@ import type {
   DatasetHandle,
   EntityClass as RendererEntityClass,
   EphemeralPort,
+  Filter,
   QueryAdapter,
   QueryIR,
   QueryOptions,
@@ -55,6 +56,7 @@ import { toAd4mPredicate } from './containment';
 import type { EntityManifestEntry } from './manifestTypes';
 import { nameRecordTypes, namingLive } from './recordTypes';
 import { linksEndingAt, withUndeclaredReverse } from './undeclaredReverse';
+import { type MemberReader, withUntypedProjectionWheres } from './untypedProjectionWheres';
 
 /**
  * Where a record's reverse relations are read from when its own class does not declare them — see
@@ -142,9 +144,20 @@ export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
     },
     reverseHolders,
   );
-  rendererEntities.set(Model, adapted);
-  return adapted;
+  // A projection's `where` over an untyped relation, which the executor drops, answered here. See
+  // `untypedProjectionWheres.ts`.
+  const name = (Model as unknown as { className?: string }).className;
+  const answered = name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted;
+  rendererEntities.set(Model, answered);
+  return answered;
 }
+
+/** Where a projection's members are asked again — see `untypedProjectionWheres.ts`. */
+const untypedWhereDeps = {
+  // Every class registered on this backend is an Ad4mModel subclass, whose `findAll` this is.
+  entity: (name: string, dataset: DatasetHandle) =>
+    getEntityForDataset(name, dataset) as unknown as MemberReader | undefined,
+};
 
 /**
  * Several model classes as one handle, which the executor answers as one query: `findAllOf` for a
@@ -338,10 +351,37 @@ function resolveScopeToParent(
     anchor, which keeps a tree read through one relation (`children` from both ends) as it was. A
     name both declare therefore means the result's, whatever predicate the anchor gives it.
   */
+  /*
+    A scope naming no anchor entity reads the relation called `via` that holds the query's entity,
+    as the query spec says: every entity declaring a `via` whose target is this one is asked, and
+    they must agree on its predicate and on its direction. Two that disagree leave the scope
+    ambiguous, and it is refused rather than answered along whichever was found first: a forward
+    relation and a reverse one sharing a predicate read the same link from opposite ends.
+  */
+  const targeting = () => {
+    if (typeof entity !== 'string') return undefined;
+    const found = models.flatMap((m) =>
+      m.properties
+        .filter((p) => p.name === scope.via && p.relatedEntity === entity && p.predicate)
+        .map((p) => ({ holder: m.name, p })),
+    );
+    const readings = new Set(found.map(({ p }) => `${p.predicate} ${p.reverse === true ? 'in' : 'out'}`));
+    if (readings.size > 1) {
+      const directions = new Set(found.map(({ p }) => p.reverse === true));
+      throw new Error(
+        `ad4mQueryAdapter: scope { via: "${scope.via}" } with no anchor is ambiguous — ` +
+          `${found.map(({ holder, p }) => `${holder}.${scope.via}${p.reverse ? ' (read backwards)' : ''}`).join(', ')} ` +
+          `${directions.size > 1 ? 'read the link from opposite ends' : 'are stored differently'}; name the anchor`,
+      );
+    }
+    return found[0]?.p;
+  };
   const prop =
     scope.direction === 'in' && typeof entity === 'string'
       ? (relationOn(entity) ?? relationOn(scope.anchor))
-      : relationOn(scope.anchor);
+      : scope.anchor
+        ? relationOn(scope.anchor)
+        : targeting();
   if (!prop?.predicate) {
     throw new Error(
       `ad4mQueryAdapter: cannot resolve scope { anchor: "${scope.anchor}", via: "${scope.via}" } — ` +
@@ -404,6 +444,62 @@ function selectAsProperties(query: Record<string, unknown>): Record<string, unkn
 }
 
 /**
+ * Where a projection (a `$`-key reading `from` a relation) asks for a field list, at any depth.
+ *
+ * The model takes no field list on a projection, so `selectAsProperties` leaves it as it is and the
+ * records come back with every field: a select silently dropped, which the query is refused for
+ * rather than answered without.
+ */
+function projectionSelects(include: QueryIR['include'], path: string): string[] {
+  const found: string[] = [];
+  for (const [key, spec] of Object.entries(include ?? {})) {
+    if (spec === true) continue;
+    if (spec.over && spec.select) found.push(`${path}.${key}.select`);
+    found.push(...projectionSelects(spec.include, `${path}.${key}.include`));
+  }
+  return found;
+}
+
+/**
+ * Whether a projection's or a count's `where` is one the executor compiles: equality on fields, one
+ * value or a list of them, ANDed by naming several fields once each.
+ */
+function equalityOnly(filter: Filter): boolean {
+  if ('field' in filter) return filter.op === 'eq' || filter.op === 'in';
+  if (!('and' in filter)) return false;
+  const fields = filter.and.map((part) => ('field' in part ? part.field : undefined));
+  return filter.and.every(equalityOnly) && new Set(fields).size === fields.length;
+}
+
+/**
+ * Where a projection's or a count's `where` asks for more than equality, at any depth.
+ *
+ * Workaround for ad4m-issue:projection-where-operators. The executor compiles a projection's
+ * `where` (the list form and `count: true` alike) from bare values, lists and `eq` only. A range,
+ * `not`, `contains`, a relation quantifier or `OR`/`AND`/`NOT` is dropped without an error, so the
+ * projection lists or counts every member. The query is refused instead; delete this once the
+ * executor compiles a projection's `where` with the grammar a top-level one has, or refuses it.
+ *
+ * This is not every `where` the executor drops. Over a relation with no target class (`thread`,
+ * `responses`, `children`) it drops equality too, since it resolves the keys through the target
+ * class (coasys/ad4m#1417). That one is not refused here, because the feed's reply counts are such
+ * projections: `untypedProjectionWheres.ts` answers it on the renderer's one-class reads. A read over
+ * several classes, or one made through a model's statics directly, still gets every member.
+ */
+function projectionWheres(ir: Pick<QueryIR, 'include' | 'aggregate'>, path: string): string[] {
+  const found: string[] = [];
+  (ir.aggregate ?? []).forEach((aggregate, i) => {
+    if (aggregate.filter && !equalityOnly(aggregate.filter)) found.push(`${path}aggregate.${i}.filter`);
+  });
+  for (const [key, spec] of Object.entries(ir.include ?? {})) {
+    if (spec === true) continue;
+    if (spec.over && spec.filter && !equalityOnly(spec.filter)) found.push(`${path}include.${key}.filter`);
+    found.push(...projectionWheres(spec, `${path}include.${key}.`));
+  }
+  return found;
+}
+
+/**
  * Build the AD4M {@link QueryAdapter}. A factory (not a singleton) because `lower` needs the current
  * perspective's model manifest to resolve a `scope` drill-down — so `getEntities` returns the SHACL model
  * entries (including synced ones, e.g. Flux's) at call time.
@@ -440,6 +536,22 @@ export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[])
             note: 'AD4M returns correct rows but silently ignores a projection/relation-path sort without a limit',
           });
         }
+      }
+      for (const path of projectionSelects(ir.include, 'include')) {
+        gaps.push({
+          feature: 'projection:select',
+          path,
+          disposition: 'unsupported',
+          note: "a projection's records cannot be narrowed to a field list; sent, the select would be dropped",
+        });
+      }
+      for (const path of projectionWheres(ir, '')) {
+        gaps.push({
+          feature: 'projection:where',
+          path,
+          disposition: 'unsupported',
+          note: "a projection's or a count's `where` compiles equality only; sent, a range, `not`, `contains` or a combinator would be dropped",
+        });
       }
       return { runnable: base.runnable && !gaps.some((g) => g.disposition === 'unsupported'), gaps };
     },

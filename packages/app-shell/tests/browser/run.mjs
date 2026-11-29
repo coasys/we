@@ -317,6 +317,14 @@ async function main() {
           await page.click(sel, { timeout: 3000 });
           await page.waitForTimeout(120);
         },
+        /** Choose a file in a file input, as the picker's answer does: the input's `change` is the browser's. */
+        upload: async (sel, { name, mimeType, base64 }) => {
+          await page
+            .locator(sel)
+            .first()
+            .setInputFiles({ name, mimeType, buffer: Buffer.from(base64, 'base64') }, { timeout: 3000 });
+          await page.waitForTimeout(200);
+        },
         // Replace what a field holds, as typing would: a form's state follows its input events.
         type: async (sel, text) => {
           await page.locator(sel).first().fill(text, { timeout: 3000 });
@@ -454,6 +462,7 @@ async function main() {
                 resize: () => h.resizeMount(...rest),
                 addRow: () => h.addRow(...rest),
                 addProfile: () => h.addProfile(...rest),
+                act: () => h.act(...rest),
                 // Nothing at all, for the same number of frames — the baseline every other figure
                 // is read against. See `idleFrames` for why it has to match the shape of what it is
                 // compared with rather than being a single frame.

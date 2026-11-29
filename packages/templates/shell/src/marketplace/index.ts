@@ -18,7 +18,7 @@ const tabs = [
 const tabBar = {
   type: 'we-tabs',
   props: {
-    selectedKey: { $: 'routeStore.segments[0]' },
+    selectedKey: { $: 'navigation.segments[0]' },
     gap: '300',
   },
   children: tabs.map((tab) => ({
@@ -26,7 +26,7 @@ const tabBar = {
     props: {
       key: tab.key,
       label: tab.label,
-      onClick: { $invoke: 'routeStore.navigate', args: [tab.path] },
+      onClick: { $invoke: 'navigation.navigate', args: [tab.path] },
     },
   })),
 };
@@ -73,6 +73,7 @@ const marketplaceBrowser = {
 };
 
 export const marketplaceTemplate: TemplateSchema = {
+  schemaVersion: 1,
   meta: { name: 'Module Marketplace', description: 'Browse and install community modules', icon: 'storefront' },
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'chrome' },

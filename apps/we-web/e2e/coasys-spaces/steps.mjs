@@ -69,8 +69,9 @@ export async function rowCount(page, label) {
  */
 export async function enableTargets(page, names, perspective) {
   const Space = getEntityForDataset('Space', perspective);
-  const stored = async () => String((await Space.findAll(perspective))[0]?.interpretationTargets ?? '');
-  const has = (name) => (t) => JSON.parse(t || '[]').includes(name);
+  // A list of model names, read as the value it is stored as.
+  const stored = async () => (await Space.findAll(perspective))[0]?.interpretationTargets ?? [];
+  const has = (name) => (targets) => Array.isArray(targets) && targets.includes(name);
   await openSpaceSettings(page, 'Features');
   await page.getByText('What new calls look for').waitFor({ timeout: 30_000 });
   for (const name of names) {
@@ -82,8 +83,9 @@ export async function enableTargets(page, names, perspective) {
     const drawn = page.locator('we-switch').filter({ has: toggle });
     if (!(await toggle.isChecked())) await drawn.click();
     // Each switch writes the whole list. The store publishes the merged list before that write
-    // (SpaceStore.tsx `setInterpretationTarget`), and this waits until the stored row has caught up:
-    // the check below reads storage, which shows a class only once its write has landed.
+    // (`setInterpretationTarget` in the space store's extraction part), and this waits until the
+    // stored row has caught up: the check below reads storage, which shows a class only once its
+    // write has landed.
     await until(stored, has(name), { timeout: 30_000, what: `${name} in the space's interpretation targets` });
   }
   const all = await stored();
