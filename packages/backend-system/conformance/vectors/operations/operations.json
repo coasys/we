@@ -1,0 +1,3943 @@
+{
+  "version": 2,
+  "entities": {
+    "Card": {
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "relations": {}
+    },
+    "Item": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "relations": {
+        "cites": {
+          "target": "Item",
+          "cardinality": "many"
+        },
+        "contents": {
+          "target": "Item",
+          "cardinality": "many",
+          "ordered": true
+        }
+      }
+    },
+    "Label": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "relations": {}
+    },
+    "Policy": {
+      "properties": {
+        "document": {
+          "type": "json",
+          "required": true
+        }
+      },
+      "relations": {}
+    },
+    "Role": {
+      "properties": {
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "name": {
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        "slug": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "relations": {}
+    },
+    "RoleGrant": {
+      "properties": {
+        "agent": {
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        "revokedAt": {
+          "type": "string",
+          "default": ""
+        },
+        "role": {
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      },
+      "relations": {}
+    },
+    "Status": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "required": true
+        },
+        "slug": {
+          "type": "string"
+        }
+      },
+      "relations": {}
+    }
+  },
+  "protectedEntities": ["Policy", "Role", "RoleGrant"],
+  "policy": {
+    "rules": {
+      "format": 1,
+      "frozen": true,
+      "permissions": [
+        {
+          "action": "*",
+          "by": ["anyone"]
+        },
+        {
+          "action": "Item.delete",
+          "by": ["author"]
+        },
+        {
+          "action": "Label.create",
+          "by": [
+            {
+              "role": "curator"
+            }
+          ]
+        }
+      ]
+    },
+    "invoker": {
+      "member": true,
+      "roles": []
+    }
+  },
+  "cases": [
+    {
+      "id": "create-and-link",
+      "note": "creates a board and its columns, and links each column under it",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makeBoard": {
+            "description": "A board and a column under it for each column given.",
+            "params": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "columns": {
+                "type": "list",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "board",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "board",
+                    "title": {
+                      "$": "title"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "columns"
+                  },
+                  "as": "col",
+                  "steps": [
+                    {
+                      "create": {
+                        "as": "column",
+                        "entity": "Item",
+                        "fields": {
+                          "kind": "column",
+                          "title": {
+                            "$": "col.title"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "link": {
+                        "entity": "Item",
+                        "id": {
+                          "$": "board.id"
+                        },
+                        "relation": "contents",
+                        "target": {
+                          "$": "column.id"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "board.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "makeBoard",
+      "args": {
+        "title": "Plan",
+        "columns": [
+          {
+            "key": "todo",
+            "title": "To do"
+          },
+          {
+            "key": "done",
+            "title": "Done"
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000001",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:30198dab-4163-8c59-abb3-e132517aa975"
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:uuid:01b39ce5-8a65-8ff1-8585-d297b052740d",
+            "kind": "column",
+            "title": "To do"
+          },
+          {
+            "id": "urn:uuid:30198dab-4163-8c59-abb3-e132517aa975",
+            "kind": "board",
+            "title": "Plan",
+            "contents": [
+              "urn:uuid:01b39ce5-8a65-8ff1-8585-d297b052740d",
+              "urn:uuid:b5aaccfb-347d-82b8-844c-ed58404febc5"
+            ]
+          },
+          {
+            "id": "urn:uuid:b5aaccfb-347d-82b8-844c-ed58404febc5",
+            "kind": "column",
+            "title": "Done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "forEach-keys",
+      "note": "the same invocation with the columns reordered: every record gets the id it got in create-and-link",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makeBoard": {
+            "description": "A board and a column under it for each column given.",
+            "params": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "columns": {
+                "type": "list",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "board",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "board",
+                    "title": {
+                      "$": "title"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "columns"
+                  },
+                  "as": "col",
+                  "steps": [
+                    {
+                      "create": {
+                        "as": "column",
+                        "entity": "Item",
+                        "fields": {
+                          "kind": "column",
+                          "title": {
+                            "$": "col.title"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "link": {
+                        "entity": "Item",
+                        "id": {
+                          "$": "board.id"
+                        },
+                        "relation": "contents",
+                        "target": {
+                          "$": "column.id"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "board.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "makeBoard",
+      "args": {
+        "title": "Plan",
+        "columns": [
+          {
+            "key": "done",
+            "title": "Done"
+          },
+          {
+            "key": "todo",
+            "title": "To do"
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000001",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:30198dab-4163-8c59-abb3-e132517aa975"
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:uuid:01b39ce5-8a65-8ff1-8585-d297b052740d",
+            "kind": "column",
+            "title": "To do"
+          },
+          {
+            "id": "urn:uuid:30198dab-4163-8c59-abb3-e132517aa975",
+            "kind": "board",
+            "title": "Plan",
+            "contents": [
+              "urn:uuid:b5aaccfb-347d-82b8-844c-ed58404febc5",
+              "urn:uuid:01b39ce5-8a65-8ff1-8585-d297b052740d"
+            ]
+          },
+          {
+            "id": "urn:uuid:b5aaccfb-347d-82b8-844c-ed58404febc5",
+            "kind": "column",
+            "title": "Done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "upsert-existing",
+      "note": "a find that matches skips the guarded create, and the operation returns what it found",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "ensureTag": {
+            "description": "The tag with this slug, made when there is none.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "found",
+                  "entity": "Item",
+                  "where": {
+                    "kind": "tag",
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              },
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "tag",
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "count(found) == 0"
+                }
+              }
+            ],
+            "returns": {
+              "$": "count(found) ? first(found).id : made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-garden",
+          "fields": {
+            "kind": "tag",
+            "slug": "garden"
+          }
+        }
+      ],
+      "operation": "ensureTag",
+      "args": {
+        "slug": "garden"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000002",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": "urn:example:tag-garden"
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:tag-garden",
+            "kind": "tag",
+            "slug": "garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "upsert-missing",
+      "note": "a find that matches nothing lets the guarded create run, and the operation returns what it made",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "ensureTag": {
+            "description": "The tag with this slug, made when there is none.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "found",
+                  "entity": "Item",
+                  "where": {
+                    "kind": "tag",
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              },
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "tag",
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "count(found) == 0"
+                }
+              }
+            ],
+            "returns": {
+              "$": "count(found) ? first(found).id : made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-garden",
+          "fields": {
+            "kind": "tag",
+            "slug": "garden"
+          }
+        }
+      ],
+      "operation": "ensureTag",
+      "args": {
+        "slug": "weeds"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000003",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:79c3dbb7-8895-8731-92f8-e8cf8cb63ec9"
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:tag-garden",
+            "kind": "tag",
+            "slug": "garden"
+          },
+          {
+            "id": "urn:uuid:79c3dbb7-8895-8731-92f8-e8cf8cb63ec9",
+            "kind": "tag",
+            "slug": "weeds"
+          }
+        ]
+      }
+    },
+    {
+      "id": "found-carries-id",
+      "note": "a found record carries its id: a step reads it by name, and a forEach over found records keys by it",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "touchTags": {
+            "description": "Marks every tag as seen, one at a time, and answers with the tags it found.",
+            "steps": [
+              {
+                "find": {
+                  "as": "tags",
+                  "entity": "Item",
+                  "where": {
+                    "kind": "tag"
+                  },
+                  "order": {
+                    "slug": "asc"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "tags"
+                  },
+                  "as": "tag",
+                  "steps": [
+                    {
+                      "update": {
+                        "entity": "Item",
+                        "id": {
+                          "$": "tag.id"
+                        },
+                        "fields": {
+                          "title": "seen"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "tags.map(t, t.id)"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-garden",
+          "fields": {
+            "kind": "tag",
+            "slug": "garden"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-weeds",
+          "fields": {
+            "kind": "tag",
+            "slug": "weeds"
+          }
+        }
+      ],
+      "operation": "touchTags",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000024",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": ["urn:example:tag-garden", "urn:example:tag-weeds"]
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:tag-garden",
+            "kind": "tag",
+            "title": "seen",
+            "slug": "garden"
+          },
+          {
+            "id": "urn:example:tag-weeds",
+            "kind": "tag",
+            "title": "seen",
+            "slug": "weeds"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rollback-on-check",
+      "note": "a failed check fails the operation with its named error, and the record made before it does not land",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "guarded": {
+            "description": "Makes a note, checks, and makes another — so a failed check must take the first back.",
+            "params": {
+              "n": {
+                "type": "number",
+                "required": true
+              }
+            },
+            "errors": {
+              "tooBig": "The number is too big."
+            },
+            "steps": [
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "before"
+                  }
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "n < 10"
+                  },
+                  "error": "tooBig"
+                }
+              },
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "after"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "guarded",
+      "args": {
+        "n": 12
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000004",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "tooBig"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "second-write",
+      "note": "a write to a record created earlier in the same operation lands on it",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "writeTwice": {
+            "description": "Makes a note and retitles it in the same operation.",
+            "steps": [
+              {
+                "create": {
+                  "as": "note",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "first"
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "note.id"
+                  },
+                  "fields": {
+                    "title": "second"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "note.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "writeTwice",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000005",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:9dd3f374-cb9a-8ed4-b31a-d42615aa6736"
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:uuid:9dd3f374-cb9a-8ed4-b31a-d42615aa6736",
+            "kind": "note",
+            "title": "second"
+          }
+        ]
+      }
+    },
+    {
+      "id": "strict-link",
+      "note": "a strict link to a record already linked fails as alreadyLinked and changes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "adopt": {
+            "description": "Puts a record under another, strictly: refused when it is there already.",
+            "params": {
+              "parent": {
+                "type": "string",
+                "required": true
+              },
+              "child": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "parent"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "child"
+                  },
+                  "strict": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:child",
+          "fields": {
+            "kind": "card"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:parent",
+          "fields": {
+            "kind": "board"
+          },
+          "relations": {
+            "contents": ["urn:example:child"]
+          }
+        }
+      ],
+      "operation": "adopt",
+      "args": {
+        "parent": "urn:example:parent",
+        "child": "urn:example:child"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000006",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "alreadyLinked"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:child",
+            "kind": "card"
+          },
+          {
+            "id": "urn:example:parent",
+            "kind": "board",
+            "contents": ["urn:example:child"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "set-relation-keep",
+      "note": "a setRelation that keeps puts the named members first and every other member after them, in the order they held",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "orderKept": {
+            "description": "Puts the items named first, keeping the rest after them in the order they held.",
+            "params": {
+              "parent": {
+                "type": "string",
+                "required": true
+              },
+              "ids": {
+                "type": "list",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "setRelation": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "parent"
+                  },
+                  "relation": "contents",
+                  "targets": {
+                    "$": "ids"
+                  },
+                  "keep": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:k1",
+          "fields": {
+            "kind": "card",
+            "title": "k1"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:k2",
+          "fields": {
+            "kind": "card",
+            "title": "k2"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:k3",
+          "fields": {
+            "kind": "card",
+            "title": "k3"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:holder",
+          "fields": {
+            "kind": "board",
+            "title": "holder"
+          },
+          "relations": {
+            "contents": ["urn:example:k1", "urn:example:k2", "urn:example:k3"]
+          }
+        }
+      ],
+      "operation": "orderKept",
+      "args": {
+        "parent": "urn:example:holder",
+        "ids": ["urn:example:k3"]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000090",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:holder",
+            "kind": "board",
+            "title": "holder",
+            "contents": ["urn:example:k3", "urn:example:k1", "urn:example:k2"]
+          },
+          {
+            "id": "urn:example:k1",
+            "kind": "card",
+            "title": "k1"
+          },
+          {
+            "id": "urn:example:k2",
+            "kind": "card",
+            "title": "k2"
+          },
+          {
+            "id": "urn:example:k3",
+            "kind": "card",
+            "title": "k3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "expect-holds",
+      "note": "an expect find that reads the same at the end lets the operation land",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "expecting": {
+            "description": "Reads the notes, expecting them to stay as read, and makes a tag.",
+            "steps": [
+              {
+                "find": {
+                  "as": "notes",
+                  "entity": "Item",
+                  "where": {
+                    "kind": "note"
+                  },
+                  "expect": true
+                }
+              },
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "tag",
+                    "slug": "seen"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "count(notes)"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:note",
+          "fields": {
+            "kind": "note",
+            "title": "mine"
+          }
+        }
+      ],
+      "operation": "expecting",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000030",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": 1
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:note",
+            "kind": "note",
+            "title": "mine"
+          },
+          {
+            "id": "urn:uuid:d18d7389-a539-8907-9a36-53bbc0e7a7fb",
+            "kind": "tag",
+            "slug": "seen"
+          }
+        ]
+      }
+    },
+    {
+      "id": "expect-changed",
+      "note": "a note committed by another writer after the expect find read fails the operation as expectChanged, and its tag does not land",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "expecting": {
+            "description": "Reads the notes, expecting them to stay as read, and makes a tag.",
+            "steps": [
+              {
+                "find": {
+                  "as": "notes",
+                  "entity": "Item",
+                  "where": {
+                    "kind": "note"
+                  },
+                  "expect": true
+                }
+              },
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "tag",
+                    "slug": "seen"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "count(notes)"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:note",
+          "fields": {
+            "kind": "note",
+            "title": "mine"
+          }
+        }
+      ],
+      "operation": "expecting",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000031",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "concurrent": [
+        {
+          "entity": "Item",
+          "id": "urn:example:their-note",
+          "fields": {
+            "kind": "note",
+            "title": "theirs"
+          }
+        }
+      ],
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "expectChanged"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:note",
+            "kind": "note",
+            "title": "mine"
+          },
+          {
+            "id": "urn:example:their-note",
+            "kind": "note",
+            "title": "theirs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "find-scope-levels",
+      "note": "a find walking two levels down a relation reaches the children and grandchildren, and stops there",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "walkTwoDeep": {
+            "description": "The titles of what is under a record, two levels down.",
+            "params": {
+              "root": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "found",
+                  "entity": "Item",
+                  "scope": {
+                    "anchor": "Item",
+                    "via": "contents",
+                    "anchorId": {
+                      "$": "root"
+                    },
+                    "levels": [10, 10]
+                  },
+                  "order": {
+                    "title": "asc"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "found.map(r, r.title)"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a1x",
+          "fields": {
+            "kind": "folder",
+            "title": "a1x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a1",
+          "fields": {
+            "kind": "folder",
+            "title": "a1"
+          },
+          "relations": {
+            "contents": ["urn:example:a1x"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "kind": "folder",
+            "title": "a"
+          },
+          "relations": {
+            "contents": ["urn:example:a1"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {
+            "kind": "folder",
+            "title": "b"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "folder",
+            "title": "root"
+          },
+          "relations": {
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        }
+      ],
+      "operation": "walkTwoDeep",
+      "args": {
+        "root": "urn:example:root"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000032",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [],
+      "outcome": {
+        "result": ["a", "a1", "b"]
+      },
+      "records": {}
+    },
+    {
+      "id": "find-scope-transitive",
+      "note": "a transitive find reaches everything under the record, however deep",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "walkAll": {
+            "description": "The titles of everything under a record, however deep.",
+            "params": {
+              "root": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "found",
+                  "entity": "Item",
+                  "scope": {
+                    "anchor": "Item",
+                    "via": "contents",
+                    "anchorId": {
+                      "$": "root"
+                    },
+                    "transitive": true
+                  },
+                  "order": {
+                    "title": "asc"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "found.map(r, r.title)"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a1x",
+          "fields": {
+            "kind": "folder",
+            "title": "a1x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a1",
+          "fields": {
+            "kind": "folder",
+            "title": "a1"
+          },
+          "relations": {
+            "contents": ["urn:example:a1x"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "kind": "folder",
+            "title": "a"
+          },
+          "relations": {
+            "contents": ["urn:example:a1"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {
+            "kind": "folder",
+            "title": "b"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "folder",
+            "title": "root"
+          },
+          "relations": {
+            "contents": ["urn:example:a", "urn:example:b"]
+          }
+        }
+      ],
+      "operation": "walkAll",
+      "args": {
+        "root": "urn:example:root"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000033",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [],
+      "outcome": {
+        "result": ["a", "a1", "a1x", "b"]
+      },
+      "records": {}
+    },
+    {
+      "id": "not-absent",
+      "note": "NOT over a comparison matches a record with no value for the field, as well as one with another value",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "otherTags": {
+            "description": "The tags whose slug is not garden, a tag with no slug among them.",
+            "steps": [
+              {
+                "find": {
+                  "as": "found",
+                  "entity": "Item",
+                  "where": {
+                    "kind": "tag",
+                    "NOT": {
+                      "slug": "garden"
+                    }
+                  },
+                  "order": {
+                    "title": "asc"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "found.map(r, r.title)"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-garden",
+          "fields": {
+            "kind": "tag",
+            "slug": "garden",
+            "title": "Garden"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-weeds",
+          "fields": {
+            "kind": "tag",
+            "slug": "weeds",
+            "title": "Weeds"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-bare",
+          "fields": {
+            "kind": "tag",
+            "title": "Bare"
+          }
+        }
+      ],
+      "operation": "otherTags",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000034",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [],
+      "outcome": {
+        "result": ["Bare", "Weeds"]
+      },
+      "records": {}
+    },
+    {
+      "id": "refused-write",
+      "note": "a write the policy refuses fails the operation as refused, and the note made before it does not land",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "noteThenTag": {
+            "description": "Makes a note and then a label, which the policy lets only a curator make.",
+            "steps": [
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "before"
+                  }
+                }
+              },
+              {
+                "create": {
+                  "entity": "Label",
+                  "fields": {
+                    "name": "garden"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "noteThenTag",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000035",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        },
+        {
+          "entity": "Label",
+          "fields": ["name"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "refused"
+        }
+      },
+      "records": {
+        "Item": [],
+        "Label": []
+      }
+    },
+    {
+      "id": "author-deletes-own",
+      "note": "a record the operation made is its invoker’s, so a policy letting only the author delete lets the operation delete it",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makeAndDrop": {
+            "description": "Makes a note and deletes it, which only its author may.",
+            "steps": [
+              {
+                "create": {
+                  "as": "note",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "brief"
+                  }
+                }
+              },
+              {
+                "delete": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "note.id"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "makeAndDrop",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000036",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "call-derived-id",
+      "note": "a record made inside a call takes its id from the call’s path, and its author is the invoker",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "noteThroughCall": {
+            "description": "A note made by calling the operation that makes one.",
+            "params": {
+              "title": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "call": {
+                  "as": "made",
+                  "operation": "conformance.note",
+                  "args": {
+                    "title": {
+                      "$": "title"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "made"
+            }
+          },
+          "note": {
+            "description": "A note with this title.",
+            "params": {
+              "title": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": {
+                      "$": "title"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "noteThroughCall",
+      "args": {
+        "title": "called"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000037",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "author"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:6b0250bf-94b9-8038-b68e-b8ea60fbd28e"
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:uuid:6b0250bf-94b9-8038-b68e-b8ea60fbd28e",
+            "kind": "note",
+            "title": "called",
+            "author": "did:example:invoker"
+          }
+        ]
+      }
+    },
+    {
+      "id": "when-false-create",
+      "note": "a create whose when is false writes nothing, and the name it would have bound reads as no value",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "maybeNote": {
+            "description": "A note when asked for one, and whether it was made.",
+            "params": {
+              "make": {
+                "type": "boolean",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "maybe"
+                  }
+                },
+                "when": {
+                  "$": "make"
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id ?? 'absent'"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "maybeNote",
+      "args": {
+        "make": false
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000038",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": "absent"
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "forEach-replay",
+      "note": "create-and-link replayed onto a dataset holding its done column: the replay names the same id for that key, is refused as recordExists, and adds nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makeBoard": {
+            "description": "A board and a column under it for each column given.",
+            "params": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "columns": {
+                "type": "list",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "board",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "board",
+                    "title": {
+                      "$": "title"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "columns"
+                  },
+                  "as": "col",
+                  "steps": [
+                    {
+                      "create": {
+                        "as": "column",
+                        "entity": "Item",
+                        "fields": {
+                          "kind": "column",
+                          "title": {
+                            "$": "col.title"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "link": {
+                        "entity": "Item",
+                        "id": {
+                          "$": "board.id"
+                        },
+                        "relation": "contents",
+                        "target": {
+                          "$": "column.id"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "board.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:uuid:b5aaccfb-347d-82b8-844c-ed58404febc5",
+          "fields": {
+            "kind": "column",
+            "title": "Done"
+          }
+        }
+      ],
+      "operation": "makeBoard",
+      "args": {
+        "title": "Plan",
+        "columns": [
+          {
+            "key": "todo",
+            "title": "To do"
+          },
+          {
+            "key": "done",
+            "title": "Done"
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000001",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "recordExists"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:uuid:b5aaccfb-347d-82b8-844c-ed58404febc5",
+            "kind": "column",
+            "title": "Done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "create-onto-held-id",
+      "note": "a create whose derived id a record of another entity already holds is refused as recordExists",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "note": {
+            "description": "A note with this title.",
+            "params": {
+              "title": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": {
+                      "$": "title"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Card",
+          "id": "urn:uuid:30198dab-4163-8c59-abb3-e132517aa975",
+          "fields": {
+            "title": "Squatter",
+            "status": "todo"
+          }
+        }
+      ],
+      "operation": "note",
+      "args": {
+        "title": "late"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000001",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        },
+        {
+          "entity": "Card",
+          "fields": ["title"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "recordExists"
+        }
+      },
+      "records": {
+        "Item": [],
+        "Card": [
+          {
+            "id": "urn:uuid:30198dab-4163-8c59-abb3-e132517aa975",
+            "title": "Squatter"
+          }
+        ]
+      }
+    },
+    {
+      "id": "protected-entity",
+      "note": "a write to an access-control entity, chosen at run time, fails as static protectedEntity, and the note made before it does not land",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "writeChosen": {
+            "description": "Makes a note, then a record of the entity it is given, from a list naming a protected one.",
+            "params": {
+              "entity": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "before"
+                  }
+                }
+              },
+              {
+                "create": {
+                  "entity": {
+                    "$": "entity"
+                  },
+                  "oneOf": ["Item", "Policy"],
+                  "fields": {}
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "writeChosen",
+      "args": {
+        "entity": "Policy"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000039",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        },
+        {
+          "entity": "Policy",
+          "fields": [],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "protectedEntity"
+        }
+      },
+      "records": {
+        "Item": [],
+        "Policy": []
+      }
+    },
+    {
+      "id": "relation-order",
+      "note": "an ordered relation reads back in the order written, an unordered one compares as a set, and records list by id in code-point order",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "linkFour": {
+            "description": "Links four records under a holder, in the order given, through an ordered and an unordered relation.",
+            "params": {
+              "holder": {
+                "type": "string",
+                "required": true
+              },
+              "first": {
+                "type": "string",
+                "required": true
+              },
+              "second": {
+                "type": "string",
+                "required": true
+              },
+              "third": {
+                "type": "string",
+                "required": true
+              },
+              "fourth": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "first"
+                  }
+                }
+              },
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "second"
+                  }
+                }
+              },
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "third"
+                  }
+                }
+              },
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "fourth"
+                  }
+                }
+              },
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "cites",
+                  "target": {
+                    "$": "first"
+                  }
+                }
+              },
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "cites",
+                  "target": {
+                    "$": "second"
+                  }
+                }
+              },
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "cites",
+                  "target": {
+                    "$": "third"
+                  }
+                }
+              },
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "cites",
+                  "target": {
+                    "$": "fourth"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:holder",
+          "fields": {
+            "kind": "board"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:alpha",
+          "fields": {
+            "kind": "card"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:Zed",
+          "fields": {
+            "kind": "card"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:Yew",
+          "fields": {
+            "kind": "card"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:Xi",
+          "fields": {
+            "kind": "card"
+          }
+        }
+      ],
+      "operation": "linkFour",
+      "args": {
+        "holder": "urn:example:holder",
+        "first": "urn:example:alpha",
+        "second": "urn:example:Zed",
+        "third": "urn:example:Yew",
+        "fourth": "urn:example:Xi"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000040",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind"],
+          "relations": ["contents", "cites"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:Xi",
+            "kind": "card"
+          },
+          {
+            "id": "urn:example:Yew",
+            "kind": "card"
+          },
+          {
+            "id": "urn:example:Zed",
+            "kind": "card"
+          },
+          {
+            "id": "urn:example:alpha",
+            "kind": "card"
+          },
+          {
+            "id": "urn:example:holder",
+            "kind": "board",
+            "contents": ["urn:example:alpha", "urn:example:Zed", "urn:example:Yew", "urn:example:Xi"],
+            "cites": ["urn:example:Xi", "urn:example:Yew", "urn:example:Zed", "urn:example:alpha"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "identity-id",
+      "note": "a create keyed by identity derives its id from the entity and the slug, not the invocation",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "nameState": {
+            "description": "A status, keyed by its slug.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Status",
+                  "identity": ["slug"],
+                  "fields": {
+                    "name": {
+                      "$": "slug"
+                    },
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "nameState",
+      "args": {
+        "slug": "blocked"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000041",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Status",
+          "fields": ["name", "slug"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:58c743a0-87d5-868d-8fb2-ee4ec5c99052"
+      },
+      "records": {
+        "Status": [
+          {
+            "id": "urn:uuid:58c743a0-87d5-868d-8fb2-ee4ec5c99052",
+            "name": "blocked",
+            "slug": "blocked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "identity-id-other-invocation",
+      "note": "another invocation naming the same identity derives the same id as identity-id",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "nameState": {
+            "description": "A status, keyed by its slug.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Status",
+                  "identity": ["slug"],
+                  "fields": {
+                    "name": {
+                      "$": "slug"
+                    },
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "nameState",
+      "args": {
+        "slug": "blocked"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000042",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Status",
+          "fields": ["name", "slug"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:58c743a0-87d5-868d-8fb2-ee4ec5c99052"
+      },
+      "records": {
+        "Status": [
+          {
+            "id": "urn:uuid:58c743a0-87d5-868d-8fb2-ee4ec5c99052",
+            "name": "blocked",
+            "slug": "blocked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "identity-id-in-space",
+      "note": "in a dataset with an identity domain (a space), the same identity derives another id, within that domain",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "nameState": {
+            "description": "A status, keyed by its slug.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Status",
+                  "identity": ["slug"],
+                  "fields": {
+                    "name": {
+                      "$": "slug"
+                    },
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "nameState",
+      "args": {
+        "slug": "blocked"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000041",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "domain": "urn:example:space-a",
+      "observe": [
+        {
+          "entity": "Status",
+          "fields": ["name", "slug"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:63f20861-2fbe-8ffd-9932-be3304db8eed"
+      },
+      "records": {
+        "Status": [
+          {
+            "id": "urn:uuid:63f20861-2fbe-8ffd-9932-be3304db8eed",
+            "name": "blocked",
+            "slug": "blocked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "identity-space-not-ready",
+      "note": "in a dataset naming itself by a record not held yet, an identity create is refused as spaceNotReady, never derived without the domain",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "nameState": {
+            "description": "A status, keyed by its slug.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": "Status",
+                  "identity": ["slug"],
+                  "fields": {
+                    "name": {
+                      "$": "slug"
+                    },
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "nameState",
+      "args": {
+        "slug": "blocked"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000091",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "domain": {
+        "arriving": true
+      },
+      "observe": [
+        {
+          "entity": "Status",
+          "fields": ["name", "slug"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "spaceNotReady"
+        }
+      },
+      "records": {
+        "Status": []
+      }
+    },
+    {
+      "id": "identity-twice",
+      "note": "a second create of the same identity is refused as recordExists, and nothing the operation made lands",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "nameStateTwice": {
+            "description": "The same status named twice in one operation, and a note before it.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "before"
+                  }
+                }
+              },
+              {
+                "create": {
+                  "entity": "Status",
+                  "identity": ["slug"],
+                  "fields": {
+                    "name": "One",
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              },
+              {
+                "create": {
+                  "entity": "Status",
+                  "identity": ["slug"],
+                  "fields": {
+                    "name": "Two",
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "nameStateTwice",
+      "args": {
+        "slug": "blocked"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000043",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        },
+        {
+          "entity": "Status",
+          "fields": ["name", "slug"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "recordExists"
+        }
+      },
+      "records": {
+        "Item": [],
+        "Status": []
+      }
+    },
+    {
+      "id": "identity-not-invocation",
+      "note": "a record keyed by identity and one keyed by the invocation get different ids, the first the one identity-id derives",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "nameStateBesideNote": {
+            "description": "A status keyed by its slug and a note keyed by the invocation, answering both ids.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "state",
+                  "entity": "Status",
+                  "identity": ["slug"],
+                  "fields": {
+                    "name": {
+                      "$": "slug"
+                    },
+                    "slug": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              },
+              {
+                "create": {
+                  "as": "note",
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": {
+                      "$": "slug"
+                    }
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "[state.id, note.id]"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "nameStateBesideNote",
+      "args": {
+        "slug": "blocked"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000044",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        },
+        {
+          "entity": "Status",
+          "fields": ["slug"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": ["urn:uuid:58c743a0-87d5-868d-8fb2-ee4ec5c99052", "urn:uuid:91a23257-f20e-8662-944b-a36c0f505eb0"]
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:uuid:91a23257-f20e-8662-944b-a36c0f505eb0",
+            "kind": "note",
+            "title": "blocked"
+          }
+        ],
+        "Status": [
+          {
+            "id": "urn:uuid:58c743a0-87d5-868d-8fb2-ee4ec5c99052",
+            "slug": "blocked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "delete-own-mine",
+      "note": "a delete of the invoker’s own record deletes it",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "takeBack": {
+            "description": "Deletes a record, only if the invoker made it.",
+            "params": {
+              "id": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "delete": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "id"
+                  },
+                  "own": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:mine",
+          "fields": {
+            "kind": "note",
+            "title": "mine"
+          }
+        }
+      ],
+      "operation": "takeBack",
+      "args": {
+        "id": "urn:example:mine"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000045",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "author"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "delete-own-not-mine",
+      "note": "a delete of one’s own record, invoked by somebody who did not make it, fails as notOwn and deletes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "takeBack": {
+            "description": "Deletes a record, only if the invoker made it.",
+            "params": {
+              "id": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "delete": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "id"
+                  },
+                  "own": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:theirs",
+          "fields": {
+            "kind": "note",
+            "title": "theirs"
+          }
+        }
+      ],
+      "operation": "takeBack",
+      "args": {
+        "id": "urn:example:theirs"
+      },
+      "invoker": "did:example:visitor",
+      "invocationId": "00000000-0000-4000-8000-000000000046",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "author"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notOwn"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:theirs",
+            "kind": "note",
+            "title": "theirs",
+            "author": "did:example:invoker"
+          }
+        ]
+      }
+    },
+    {
+      "id": "set-relation-keep-adds",
+      "note": "a setRelation that keeps adds a member it names that the relation did not hold, and removes none",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "orderKept": {
+            "description": "Puts the items named first, keeping the rest after them in the order they held.",
+            "params": {
+              "parent": {
+                "type": "string",
+                "required": true
+              },
+              "ids": {
+                "type": "list",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "setRelation": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "parent"
+                  },
+                  "relation": "contents",
+                  "targets": {
+                    "$": "ids"
+                  },
+                  "keep": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:k1",
+          "fields": {
+            "kind": "card",
+            "title": "k1"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:k2",
+          "fields": {
+            "kind": "card",
+            "title": "k2"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:k3",
+          "fields": {
+            "kind": "card",
+            "title": "k3"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:holder",
+          "fields": {
+            "kind": "board",
+            "title": "holder"
+          },
+          "relations": {
+            "contents": ["urn:example:k1", "urn:example:k2"]
+          }
+        }
+      ],
+      "operation": "orderKept",
+      "args": {
+        "parent": "urn:example:holder",
+        "ids": ["urn:example:k3", "urn:example:k1"]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000047",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:holder",
+            "kind": "board",
+            "title": "holder",
+            "contents": ["urn:example:k3", "urn:example:k1", "urn:example:k2"]
+          },
+          {
+            "id": "urn:example:k1",
+            "kind": "card",
+            "title": "k1"
+          },
+          {
+            "id": "urn:example:k2",
+            "kind": "card",
+            "title": "k2"
+          },
+          {
+            "id": "urn:example:k3",
+            "kind": "card",
+            "title": "k3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update-missing",
+      "note": "an update naming a record that is not there fails as notFound",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "retitle": {
+            "description": "Retitles one note.",
+            "params": {
+              "id": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "id"
+                  },
+                  "fields": {
+                    "title": "retitled"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "retitle",
+      "args": {
+        "id": "urn:example:gone"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000048",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notFound"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "find-one-ambiguous",
+      "note": "a find with one that matches two records fails as ambiguous",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "theTag": {
+            "description": "The one tag there is, or a failure.",
+            "steps": [
+              {
+                "find": {
+                  "as": "tag",
+                  "entity": "Item",
+                  "where": {
+                    "kind": "tag"
+                  },
+                  "one": true
+                }
+              }
+            ],
+            "returns": {
+              "$": "tag.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-garden",
+          "fields": {
+            "kind": "tag",
+            "slug": "garden"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-weeds",
+          "fields": {
+            "kind": "tag",
+            "slug": "weeds"
+          }
+        }
+      ],
+      "operation": "theTag",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000049",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "ambiguous"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:tag-garden",
+            "kind": "tag",
+            "slug": "garden"
+          },
+          {
+            "id": "urn:example:tag-weeds",
+            "kind": "tag",
+            "slug": "weeds"
+          }
+        ]
+      }
+    },
+    {
+      "id": "strict-unlink",
+      "note": "a strict unlink of a record that is not a member fails as notLinked and changes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "unlinkStrictly": {
+            "description": "Takes a record out of a holder, asserting it was in it.",
+            "params": {
+              "holder": {
+                "type": "string",
+                "required": true
+              },
+              "target": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "unlink": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "holder"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "target"
+                  },
+                  "strict": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:parent",
+          "fields": {
+            "kind": "board",
+            "title": "parent"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:stranger",
+          "fields": {
+            "kind": "note",
+            "title": "stranger"
+          }
+        }
+      ],
+      "operation": "unlinkStrictly",
+      "args": {
+        "holder": "urn:example:parent",
+        "target": "urn:example:stranger"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000050",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notLinked"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:parent",
+            "kind": "board",
+            "title": "parent"
+          },
+          {
+            "id": "urn:example:stranger",
+            "kind": "note",
+            "title": "stranger"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bad-args",
+      "note": "args missing a required param fail as badArgs before anything runs",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "retitle": {
+            "description": "Retitles one note.",
+            "params": {
+              "id": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "id"
+                  },
+                  "fields": {
+                    "title": "retitled"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "retitle",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000051",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "badArgs"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "unbound-name",
+      "note": "an expression reading a name nothing binds fails as unboundName",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "readsNobody": {
+            "description": "Titles a note from a name nothing binds.",
+            "steps": [
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": {
+                      "$": "nobody"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "readsNobody",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000052",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "unboundName"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "unknown-entity",
+      "note": "a create of an entity the dataset has no type for fails as unknownEntity",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makesNowhere": {
+            "description": "Creates a record of an entity the dataset has no type for.",
+            "steps": [
+              {
+                "create": {
+                  "entity": "Nowhere",
+                  "fields": {
+                    "title": "x"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "makesNowhere",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000053",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "unknownEntity"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "outside-one-of",
+      "note": "a chosen entity its oneOf does not admit fails as outsideOneOf, and nothing lands",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makesChosen": {
+            "description": "Creates a record of the entity the caller names, among items only.",
+            "params": {
+              "kind": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "entity": {
+                    "$": "kind"
+                  },
+                  "oneOf": ["Item"],
+                  "fields": {
+                    "$": "{ kind: \"note\" }"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "makesChosen",
+      "args": {
+        "kind": "Status"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000054",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        },
+        {
+          "entity": "Status",
+          "fields": ["name", "slug"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "outsideOneOf"
+        }
+      },
+      "records": {
+        "Item": [],
+        "Status": []
+      }
+    },
+    {
+      "id": "not-granted",
+      "note": "a chosen entity the host refuses this caller fails as notGranted, and nothing lands",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makesAny": {
+            "description": "Creates a record of whatever entity the caller names, with the fields given.",
+            "params": {
+              "kind": {
+                "type": "string",
+                "required": true
+              },
+              "fields": {
+                "type": "object",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "entity": {
+                    "$": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "category": "any"
+                    }
+                  ],
+                  "fields": {
+                    "$": "fields"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "makesAny",
+      "args": {
+        "kind": "Status",
+        "fields": {
+          "name": "Blocked",
+          "slug": "blocked"
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000055",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "deniedChosen": ["Status"],
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        },
+        {
+          "entity": "Status",
+          "fields": ["name", "slug"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "notGranted"
+        }
+      },
+      "records": {
+        "Item": [],
+        "Status": []
+      }
+    },
+    {
+      "id": "forEach-no-key",
+      "note": "a forEach item with no id, no key and no key expression fails as forEachKey, and nothing lands",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "notesFor": {
+            "description": "A note per item given.",
+            "params": {
+              "items": {
+                "type": "json",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "forEach": {
+                  "in": {
+                    "$": "items"
+                  },
+                  "as": "item",
+                  "steps": [
+                    {
+                      "create": {
+                        "entity": "Item",
+                        "fields": {
+                          "kind": "note",
+                          "title": {
+                            "$": "item.title"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "notesFor",
+      "args": {
+        "items": [
+          {
+            "title": "one"
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000056",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "forEachKey"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "not-a-list",
+      "note": "a forEach over something that is not a list fails as notAList",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "notesFor": {
+            "description": "A note per item given.",
+            "params": {
+              "items": {
+                "type": "json",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "forEach": {
+                  "in": {
+                    "$": "items"
+                  },
+                  "as": "item",
+                  "steps": [
+                    {
+                      "create": {
+                        "entity": "Item",
+                        "fields": {
+                          "kind": "note",
+                          "title": {
+                            "$": "item.title"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "notesFor",
+      "args": {
+        "items": "one"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000057",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "notAList"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "call-depth",
+      "note": "calls nested seventeen deep fail as callDepth, and the record at the bottom does not land",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "deep0": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep1"
+                }
+              }
+            ]
+          },
+          "deep1": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep2"
+                }
+              }
+            ]
+          },
+          "deep2": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep3"
+                }
+              }
+            ]
+          },
+          "deep3": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep4"
+                }
+              }
+            ]
+          },
+          "deep4": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep5"
+                }
+              }
+            ]
+          },
+          "deep5": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep6"
+                }
+              }
+            ]
+          },
+          "deep6": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep7"
+                }
+              }
+            ]
+          },
+          "deep7": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep8"
+                }
+              }
+            ]
+          },
+          "deep8": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep9"
+                }
+              }
+            ]
+          },
+          "deep9": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep10"
+                }
+              }
+            ]
+          },
+          "deep10": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep11"
+                }
+              }
+            ]
+          },
+          "deep11": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep12"
+                }
+              }
+            ]
+          },
+          "deep12": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep13"
+                }
+              }
+            ]
+          },
+          "deep13": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep14"
+                }
+              }
+            ]
+          },
+          "deep14": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep15"
+                }
+              }
+            ]
+          },
+          "deep15": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep16"
+                }
+              }
+            ]
+          },
+          "deep16": {
+            "description": "One call of a chain seventeen deep.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.deep17"
+                }
+              }
+            ]
+          },
+          "deep17": {
+            "description": "The bottom of a chain of calls seventeen deep.",
+            "steps": [
+              {
+                "create": {
+                  "entity": "Item",
+                  "fields": {
+                    "kind": "note",
+                    "title": "bottom"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "deep0",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000058",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "callDepth"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "malformed-limit",
+      "note": "a limit that is not a whole number fails as malformed",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "firstTags": {
+            "description": "The first tags, as many as asked for.",
+            "params": {
+              "n": {
+                "type": "number",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "tags",
+                  "entity": "Item",
+                  "where": {
+                    "kind": "tag"
+                  },
+                  "limit": {
+                    "$": "n"
+                  }
+                }
+              }
+            ],
+            "returns": {
+              "$": "count(tags)"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-garden",
+          "fields": {
+            "kind": "tag",
+            "slug": "garden"
+          }
+        }
+      ],
+      "operation": "firstTags",
+      "args": {
+        "n": 1.5
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000059",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "malformed"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:tag-garden",
+            "kind": "tag",
+            "slug": "garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-operation",
+      "note": "a call to an operation nobody registered fails as unknownOperation",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "callsNowhere": {
+            "description": "Calls an operation nobody registered.",
+            "steps": [
+              {
+                "call": {
+                  "operation": "conformance.nowhere"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "callsNowhere",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000060",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "unknownOperation"
+        }
+      },
+      "records": {
+        "Item": []
+      }
+    },
+    {
+      "id": "version-mismatch",
+      "note": "an invocation for a version of the namespace other than the registered one fails as versionMismatch",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "retitle": {
+            "description": "Retitles one note.",
+            "params": {
+              "id": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "id"
+                  },
+                  "fields": {
+                    "title": "retitled"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:tag-garden",
+          "fields": {
+            "kind": "tag",
+            "slug": "garden"
+          }
+        }
+      ],
+      "operation": "retitle",
+      "args": {
+        "id": "urn:example:tag-garden"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000061",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "version": "2",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "versionMismatch"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:tag-garden",
+            "kind": "tag",
+            "slug": "garden"
+          }
+        ]
+      }
+    }
+  ]
+}

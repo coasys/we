@@ -591,7 +591,7 @@ export class GraphEngine {
         coloured from the number it had before the round trip, so the fill and the order disagree for
         the second it takes to land.
       */
-      nodes: [...this.store.nodes()].map((node) => this.overlaid(node)),
+      nodes: [...this.store.nodes()],
       edges: [...this.store.edges()].map((edge) => ({ source: edge.source, target: edge.target })),
     };
 
@@ -905,6 +905,17 @@ export class GraphEngine {
     /** This load has been replaced, so whatever it found is about a graph nobody is looking at. */
     const superseded = () => generation !== this.loadGeneration;
 
+    /*
+      Watches this load opened as it read, through `watchRead`, not yet handed to `syncWatchers`.
+      They belong to this load until it finishes: kept if its reads are wanted, stopped otherwise —
+      and all stopped if it is replaced, since its reads are no longer anybody's.
+    */
+    const opened = new Map<string, () => void>();
+    const release = () => {
+      for (const stop of opened.values()) stop();
+      opened.clear();
+    };
+
     const recording: ExpanderContext = {
       ...this.context,
       query: (request) => {
@@ -919,12 +930,23 @@ export class GraphEngine {
           return Promise.resolve([...answered]);
         }
         const asked = this.watchDeliveries.get(key) ?? 0;
-        return this.context.query(request).then((rows) => {
+        const keep = (rows: readonly Record<string, unknown>[]) => {
           if (this.watching() && !superseded() && (this.watchDeliveries.get(key) ?? 0) === asked) {
             this.watchedRows.set(key, rows);
           }
-          return rows;
-        });
+          return [...rows];
+        };
+        /*
+          A read that is about to need a watch is read through it. Otherwise the watch `syncWatchers`
+          opens after the load runs the same read again on the backend, a moment after this one — on
+          a large canvas, the whole canvas read twice every time it is opened.
+        */
+        if (this.context.watchRead && this.watching() && !this.watchers.has(key) && !opened.has(key)) {
+          const { rows, stop } = this.context.watchRead(target, this.onWatchedChange(key));
+          opened.set(key, stop);
+          return rows.then(keep);
+        }
+        return this.context.query(request).then(keep);
       },
     };
 
@@ -944,7 +966,10 @@ export class GraphEngine {
                   if (!superseded()) this.warn(`seed "${seed.source}" failed: ${describe(error)}`);
                   return undefined;
                 });
-        if (superseded()) return null;
+        if (superseded()) {
+          release();
+          return null;
+        }
         if (!fragment) {
           if (!('literal' in seed) && !this.registry.seed(seed.source)) {
             this.warn(`no seed source registered as "${seed.source}"`);
@@ -968,10 +993,15 @@ export class GraphEngine {
       Registering a superseded load's reads would tear down the live graph's subscriptions and put
       back the old graph's — `syncWatchers` reconciles against exactly the set it is handed.
     */
-    if (superseded()) return null;
+    if (superseded()) {
+      release();
+      return null;
+    }
     this.fetchedSeeds = fetched;
     this.lastSeedReads = read;
-    this.syncWatchers(read);
+    this.syncWatchers(read, opened);
+    // What `syncWatchers` did not take — a graph that stopped following while it loaded.
+    release();
     return { nodes, edges };
   }
 
@@ -1054,7 +1084,7 @@ export class GraphEngine {
    * different type every time somebody uses it. Watches nothing when the host cannot report changes,
    * or when the template asked for a graph that does not move.
    */
-  private syncWatchers(read: ReadonlyMap<string, WatchTarget>): void {
+  private syncWatchers(read: ReadonlyMap<string, WatchTarget>, opened: Map<string, () => void> = new Map()): void {
     const wanted = this.watching() ? read : new Map<string, WatchTarget>();
 
     for (const [key, stop] of this.watchers) {
@@ -1068,17 +1098,26 @@ export class GraphEngine {
 
     for (const [key, target] of wanted) {
       if (this.watchers.has(key)) continue;
-      this.watchers.set(
-        key,
-        this.context.watch!(target, (rows) => {
-          // A watch that brings no rows leaves this read to be asked again.
-          this.watchDeliveries.set(key, (this.watchDeliveries.get(key) ?? 0) + 1);
-          if (rows) this.watchedRows.set(key, rows);
-          else this.watchedRows.delete(key);
-          this.onDataChanged();
-        }),
-      );
+      // Opened by the read itself (`watchRead`): already following, from the moment it read.
+      const adopted = opened.get(key);
+      if (adopted) {
+        opened.delete(key);
+        this.watchers.set(key, adopted);
+        continue;
+      }
+      this.watchers.set(key, this.context.watch!(target, this.onWatchedChange(key)));
     }
+  }
+
+  /** What a watch on `key` does when it reports, whichever call opened it. */
+  private onWatchedChange(key: string) {
+    return (rows?: readonly Record<string, unknown>[]) => {
+      // A watch that brings no rows leaves this read to be asked again.
+      this.watchDeliveries.set(key, (this.watchDeliveries.get(key) ?? 0) + 1);
+      if (rows) this.watchedRows.set(key, rows);
+      else this.watchedRows.delete(key);
+      this.onDataChanged();
+    };
   }
 
   /**
@@ -1885,19 +1924,7 @@ export class GraphEngine {
 
     const { width, height } = this.viewport.get();
     const result = this.layout.init({
-      /*
-        Overlaid, which is the layout being treated as downstream of an optimistic edit like
-        everything else is.
-
-        `overlaid` calls itself "a node as everything downstream should see it", and the layout was
-        the one consumer not getting it. That was invisible while the overlay only carried a card's
-        colour and shape — nothing about those moves a node — and load-bearing the moment it carries
-        a coordinate: `manual` reads `x`/`y` off node data, so a position written and drawn before
-        the round trip has no way to reach the screen without this. It also quietly fixes a smaller
-        case that was always wrong, since `manual` sizes its tray slots from `canvasWidth`: a card
-        optimistically resized was parked around by its old size until the write came back.
-      */
-      nodes: [...this.store.nodes()].map((node) => this.overlaid(node)),
+      nodes: [...this.store.nodes()],
       edges: [...this.store.edges()],
       previous: this.warmStart(),
       containment: this.containment(),
@@ -2373,58 +2400,9 @@ export class GraphEngine {
    * and a 28px type node one smaller than it looks.
    */
   /**
-   * Fields drawn over a node's own, by node id — see {@link setDataOverlay}.
+   * Fields drawn over a connection's own, by edge id.
    *
-   * Deliberately beside the store rather than merged into it. The overlay stands for a write that
-   * has not come back yet, and the host works out that it has come back by comparing the patch
-   * against the node's *seeded* data — so merging would make every patch look confirmed the instant
-   * it was applied, and the card would flick back to the old value.
-   */
-  private overlay: ReadonlyMap<string, Record<string, GraphValue>> = new Map();
-
-  /**
-   * Lay fields over nodes without touching what the seeds returned.
-   *
-   * This is what makes an optimistic edit *whole*. Drawing one is not enough: a card is picked by
-   * the spatial index and its edges are routed to its border, and both are resolved from the same
-   * style rules the drawing is. Overlay only the drawing and a resized card is picked at its old
-   * size and has arrows pointing at where it used to end — a graph that disagrees with itself until
-   * something else forces a re-read.
-   *
-   * Re-indexes and re-routes, since both are derived from it, and bumps the version so a renderer
-   * watching for changes redraws.
-   */
-  setDataOverlay(overlay: ReadonlyMap<string, Record<string, GraphValue>>): void {
-    this.overlay = overlay;
-    /*
-      Laid out again where position *is* the data, and only there.
-
-      `manual` reads a node's coordinate off its own fields, so an overlay carrying one has moved the
-      layout's input and nothing will draw it until the layout is asked again. Every other layout
-      derives positions from the graph's shape instead, and re-running one on an overlay change would
-      reheat a force simulation every frame somebody drags a colour slider — so `derivesPositions` is
-      the question, which is the same flag that already decides whether pinning means anything here.
-    */
-    if (this.layout?.derivesPositions === false) this.relayout();
-    else {
-      this.reindex();
-      this.routeEdges();
-    }
-    // `graph` rather than `positions`: a node's size, colour and shape can all have changed, and
-    // those are read off the node projection rather than off the placements.
-    this.notify('graph');
-  }
-
-  /** Whether anything is currently laid over the graph — so a renderer can skip clearing nothing. */
-  hasDataOverlay(): boolean {
-    return this.overlay.size > 0;
-  }
-
-  /**
-   * The same, for edges — fields drawn over a connection's own, by edge id.
-   *
-   * Its own map rather than a second use of the node one: they are keyed in different namespaces and
-   * a collision would be silent. Routing is all it can affect, which is why this re-routes and does
+   * Routing is all it can affect, which is why this re-routes and does
    * not re-index — an edge is not in the spatial index; `hitTestEdge` measures the geometry.
    *
    * Two jobs, and they are the same job at different moments. While somebody drags an anchor around
@@ -2536,18 +2514,6 @@ export class GraphEngine {
     ];
   }
 
-  /** The fields laid over this node, if any. Read by a renderer so it draws from the same values. */
-  overlayFor(id: string): Record<string, GraphValue> | undefined {
-    return this.overlay.get(id);
-  }
-
-  /** A node as everything downstream should see it: its own fields, with the overlay in front. */
-  private overlaid(node: GraphNode): GraphNode {
-    const patch = this.overlay.get(node.id);
-    if (!patch) return node;
-    return { ...node, data: { ...node.data, ...patch } };
-  }
-
   /**
    * How a node is drawn — and, mid-rearrangement, how far between two answers it is.
    *
@@ -2560,10 +2526,9 @@ export class GraphEngine {
    *
    * One resolution per node per frame, blended mid-travel with how the card was drawn when the travel
    * started. Deliberately uncached: the rules are a handful of comparisons, and a cache keyed by node would
-   * have to be invalidated by every overlay, metric and marker that can change what a card looks like.
+   * have to be invalidated by every metric and marker that can change what a card looks like.
    */
-  private resolvedVisual(rawNode: GraphNode, metrics: ReadonlyMap<string, ReadonlyMap<string, number>>) {
-    const node = this.overlaid(rawNode);
+  private resolvedVisual(node: GraphNode, metrics: ReadonlyMap<string, ReadonlyMap<string, number>>) {
     return this.travel.visual(node.id, nodeVisual(node, resolveStyle(node, this.spec.nodeStyle, metrics), metrics));
   }
 
@@ -3356,7 +3321,7 @@ export class GraphEngine {
     const spec = this.spec.layout ?? { type: 'force' };
     const layout = places.length ? this.registry.layout(spec.type, spec.options) : undefined;
     if (!layout) return places.map(() => null);
-    const nodes = [...this.store.nodes()].map((node) => this.overlaid(node));
+    const nodes = [...this.store.nodes()];
     const edges = [...this.store.edges()];
     const containment = this.containment();
     const { width, height } = this.viewport.get();

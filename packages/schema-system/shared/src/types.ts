@@ -165,7 +165,7 @@ export type TemplatePanel = {
    * Whether to open the panel as well as place it. Absent means yes.
    *
    * For a panel the template supplies (`node`), `false` starts it closed: it opens when the template
-   * calls `shellStore.openTemplatePanel(id)` — an inspector, opened when something is chosen.
+   * calls `viewState.openTemplatePanel(id)` — an inspector, opened when something is chosen.
    *
    * Opening a module's panel means invoking the action its launcher declares, and that action is not
    * always "open a panel": the call module's is `goToCall`, which **joins a call** when there is not
@@ -321,9 +321,22 @@ export type TemplateMeta = {
    * expression naming a module store and a part naming a module are invisible to that walk. So a
    * template that leans on one says so, and a deployment omitting the module sees the reason instead
    * of a blank panel. Reported through `spaceStore.missingModules`, and checked by the validator
-   * against the deployment's module list.
+   * against the deployment's module list. Once `requires` is written, every module the template names
+   * must be in `modules` or `optionalModules` — the validator errs on one in neither — and an install
+   * refuses a template whose `modules` names a module the deployment does not have.
+   *
+   * `optionalModules` names the modules it uses where they are present and does without where they
+   * are not (Cards' Flux conversation list). Listing one satisfies the validator and nothing more: it
+   * never refuses an install, never counts towards `missingModules`, and never stops a person turning
+   * the module off. Only `modules` does those, so a module belongs there only when the template cannot
+   * work without it.
+   *
+   * `profiles` names the capability profiles it reaches, by id (`navigation`, `view-state`), and
+   * writing it is what declares the template portable: it runs on any host providing those profiles
+   * and modules. The validator errs on a profile namespace the template names but does not list, and
+   * warns on every WE-host-only member it uses. Absent, the template is written for WE's host.
    */
-  requires?: { modules?: string[] };
+  requires?: { profiles?: string[]; modules?: string[]; optionalModules?: string[] };
   stores?: string[] | StoreDeclaration;
   components?: string[];
 };
@@ -331,7 +344,12 @@ export type TemplateSchema = SchemaNode & {
   id?: string;
   author?: string;
   templateVersion?: number;
-  schemaVersion?: number;
+  /**
+   * The template format this is written in — `TEMPLATE_SCHEMA_VERSION` for anything written now.
+   * Checked before anything else when a template is read, and supplied as 1 for one stored without
+   * it. See `templateFormat.ts`.
+   */
+  schemaVersion: number;
   meta: TemplateMeta;
   _fromSpace?: boolean;
   /**
@@ -419,7 +437,8 @@ export type SchemaNode = {
   slots?: Record<string, SchemaNode>; // Named slots for components that support them
   slot?: string; // The name of the slot this node should be rendered into
   routes?: RouteSchema[]; // Routes for routing components
-  children?: (SchemaNode | string | OperatorToken)[]; // Child nodes, text strings, or operator tokens ($concat, $store, etc.)
+  /** Child nodes, text, and expressions drawn as their value. No other token: a child has no event and no owner for a query. */
+  children?: (SchemaNode | string | ExpressionToken)[];
   theme?: ThemeOverrides; // Scoped theme overrides — applied as CSS custom properties on a display:contents wrapper
   styles?: Record<string, string | number>; // Raw CSS escape hatch — applied as inline styles on the node wrapper element
   $localState?: Record<string, LocalStateField>; // Scoped local state — creates signals on mount, discarded on unmount
@@ -577,7 +596,7 @@ export type QueryToken = {
      * Changing it re-asks the query, which is what tears the subscription down when a call ends.
      */
     subscribe?: SchemaProp;
-    /** Store path to the dataset handle (e.g. '$currentDataset', 'testStore.perspective'). */
+    /** Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). */
     dataset?: string;
     /**
      * Run only while this expression is truthy. Until then the result is empty and `<name>Loaded`
@@ -636,6 +655,13 @@ export type LocalStateField = {
 export interface RouteParamsBinding {
   get(name: string): string | undefined;
   set(name: string, value: string | null, options?: { push?: boolean }): void;
+  /**
+   * Where the host is — its own address's path, and how many of its segments the template is
+   * mounted under — for the renderer to resolve a link from while `navigation.currentPath` is still
+   * empty, before the host's router has told the navigation profile the address. Optional: a host
+   * without one resolves such a link from `/`.
+   */
+  address?(): { path: string; root: number };
 }
 
 /** A single entry in $queries — a reactive subscription hoisted to the node root. */
@@ -657,7 +683,8 @@ export type ValidationRule = RequiredRule | MinLengthRule | MaxLengthRule | MinR
 export type SetLocalToken =
   { $setLocal: string; value: unknown } | { $setLocal: string; merge: Record<string, unknown> };
 export type TouchToken = { $touch: string };
-export type ResetLocalToken = { $resetLocal: string };
+/** Reset the nearest enclosing `$localState` scope. `'$scope'` is the only value this format defines. */
+export type ResetLocalToken = { $resetLocal: '$scope' };
 export type ToggleLocalToken = { $toggleLocal: string };
 /** Add/remove one value in an array-typed field — per-row state whose rows come from data. */
 export type ToggleLocalInToken = { $toggleLocalIn: string; value: unknown };

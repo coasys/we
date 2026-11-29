@@ -65,6 +65,17 @@ version. The one in force is worked out by `policyInForce`:
 A policy carries a `format`. One written in a newer format than this code reads refuses every write
 in the space, with a message asking the person to update, rather than being guessed at.
 
+A policy that cannot be read refuses every write in the space too (`unreadable`), rather than reading
+as `open`: no versions means `open`, so a failed read must not count as none. The space store marks
+the policy loaded only once its versions are in. Until then the write check reads them for each write,
+and the write goes through as soon as a read succeeds.
+
+The same holds for what the policy is judged with. A space whose roles or grants cannot be read
+refuses the write as `unreadable`, since no roles would leave the space with no admins and its
+creator's word. So does a dataset known to be a space (the one on screen, or one the agent holds a
+`Space` record of) whose own `Space` record cannot be read. Any other dataset whose record cannot be
+read cannot be told from one that is not a space, and its write is not judged.
+
 ## Where it is enforced
 
 `@we/entities` holds one **write check**, which the host registers (`registerEntityWriteCheck`). Every
@@ -92,6 +103,33 @@ through the record, which is an edit.) For the same reason, setting a relation's
 - **Templates.** `spaceStore.policy` is the policy in force, with each permission as a sentence.
   `can({ policy: spaceStore.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
+
+## Operations and the write check
+
+A declared operation (see "Declaring an operation" in `packages/entities/CONVENTIONS.md`) is many
+writes made as one, and **each of its writes is judged by the write check on its own**, as if the
+invoker had made it alone. The runner in `@we/entities` adds no permission of its own and skips none:
+it makes every write through the backend's own write path, so the check is asked exactly where it is
+asked for a store's write. An operation can therefore do nothing its invoker could not do one write at
+a time. What it adds is reach (one press, many writes), and that is what its capability group, worked
+out from what it writes, is for.
+
+- **A refused write fails the whole operation.** The refusal reaches the caller as an `OperationError`
+  of class `precondition` and code `refused`, carrying the check's reason as its message and the
+  `Refusal` itself as `refusal`, and none of the operation's writes land, the ones before the refused
+  write included. Rules that cannot be read refuse an operation's writes as they refuse any other
+  (`unreadable`).
+- **Operations may not write `Policy`, `Role` or `RoleGrant`.** Refused when the manifest is validated
+  (`validateOperations`) and again when the operation runs, whatever the policy says. Changing the rules
+  or handing out roles stays an act somebody makes on its own, where it can be seen for what it is,
+  and never a step inside something else. Reading them is allowed, so a `check` may ask what the
+  policy says.
+- **A second write to a record made earlier in the same operation** must be judged against the record
+  as the operation has staged it, with its real author, on every backend. That is a rule each backend
+  keeps in its write path, not something the runner passes in: a caller-supplied "record as it stands"
+  would be a way round the policy. It holds for any transaction, not only an operation's — see
+  `EntityWrite.record` in `@we/entities` — and the conformance suite's `stagedChecks` cases hold
+  every backend to it.
 
 ## Presets
 

@@ -25,8 +25,7 @@ import { manifestEntries, trace, unionByFanOut } from '@we/backend-shared';
 import { BlockRenderer } from '@we/block-solid';
 import { Column, Row } from '@we/components/solid';
 import { CORE_MANIFEST } from '@we/entities/manifest';
-import { placementPosition, placementStyle } from '@we/graph-expanders';
-import type { GraphNode, GraphValue, WatchQuery } from '@we/graph-protocol';
+import type { GraphNode, WatchQuery } from '@we/graph-protocol';
 import { parseAddress } from '@we/graph-protocol';
 import { GraphView, type GraphViewProps } from '@we/graph-solid';
 import type { RenderProps } from '@we/schema-solid';
@@ -37,26 +36,14 @@ import { createStore, reconcile } from 'solid-js/store';
 
 import { toEntityShape } from '../../../shared/graphEntityShape';
 import { type GraphScope, inboundAsWhere } from '../../../shared/graphScope';
-import { followRead, idsOf, readKey, wholeAnswer } from '../../../shared/graphWatch';
-import {
-  actAs,
-  actingAs,
-  pretendPeople,
-  pretendPeopleAvailable,
-  pretendSettings,
-  setPretendCount,
-} from '../../../shared/pretendPeople';
+import { followRead, idsOf, readKey, readThroughWatch, wholeAnswer } from '../../../shared/graphWatch';
+import { withPredictedReads } from '../../../shared/predictedBindings';
+import { pretendPeopleAvailable } from '../../../shared/pretendPeople';
 import { chromeBag } from '../../../shared/registries/templateBag';
 import { CANVAS_RECORD_CARD, type CanvasCard, canvasCard } from '../../../shared/shapes/canvasCard';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
-import { useDatasetStore } from '../stores/DatasetStore';
-import { useProfileStore } from '../stores/ProfileStore';
-import { useRecordStore } from '../stores/RecordStore';
-import { useSessionStore } from '../stores/SessionStore';
-import { useShapeStore } from '../stores/ShapeStore';
-import { useShellStore } from '../stores/ShellStore';
-import { useSpaceStore } from '../stores/SpaceStore';
-import { useWorkflowStore } from '../stores/WorkflowStore';
+import { actAs, actingAs, pretendPeople, pretendSettings, setPretendCount } from '../stores/hostState';
+import { useStore } from '../stores/useStore';
 import { nodeControls } from './graphControls';
 import { liveSurfaceMarks, liveSurfaceRegion, registerLiveCanvas } from './LiveView';
 import { ReactionBadge } from './ReactionBadge';
@@ -117,7 +104,7 @@ function BlockCard(props: { node: GraphNode }) {
  * because a card is clipped: the end of a long note is exactly what does not show.
  */
 function WorkflowBadges(props: { node: GraphNode }) {
-  const workflowStore = useWorkflowStore();
+  const workflowStore = useStore('workflowStore');
   const workflows = createMemo(() => {
     const id = parseAddress(props.node.id)?.id;
     return (id && workflowStore.recordWorkflows()[id]) || [];
@@ -173,7 +160,7 @@ function PropertyCard(props: { node: GraphNode }) {
 
 /** A composed document drawn in full, or `fallback` for a record that has none. */
 function DocumentCard(props: { node: GraphNode; fallback: JSX.Element }) {
-  const datasetStore = useDatasetStore();
+  const datasetStore = useStore('datasetStore');
 
   const editorState = createMemo(() => {
     const raw = props.node.data?.editorState;
@@ -209,8 +196,8 @@ const NO_COMPONENTS: RenderProps['registry'] = {};
  * state dragged on a board repaints one span on the card rather than remounting it.
  */
 function RecordCard(props: { node: GraphNode }) {
-  const recordStore = useRecordStore();
-  const spaceStore = useSpaceStore();
+  const recordStore = useStore('recordStore');
+  const spaceStore = useStore('spaceStore');
 
   // A state's colour is the community's where it chose one, else the fill its semantic implies — the
   // board's column headings and the workshop's key read the same table.
@@ -265,11 +252,11 @@ function RecordCard(props: { node: GraphNode }) {
 }
 
 export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
-  const datasetStore = useDatasetStore();
-  const recordStore = useRecordStore();
-  const shellStore = useShellStore();
-  const sessionStore = useSessionStore();
-  const profileStore = useProfileStore();
+  const datasetStore = useStore('datasetStore');
+  const shellStore = useStore('shellStore');
+  const operations = useStore('operations');
+  const sessionStore = useStore('sessionStore');
+  const profileStore = useStore('profileStore');
 
   /**
    * The neutral read surface, built the same way the template renderer builds its own.
@@ -280,15 +267,18 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
    * from the session store either way.
    */
   const bindings = createMemo(() =>
-    sessionStore.backendPorts()?.dataBindings({
-      currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-      currentDatasetEntities: () => datasetStore.currentDatasetEntities(),
-      profiles: profileStore.profiles,
-      // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
-      profileFor: profileStore.profileFor,
-      fetchProfile: profileStore.fetchProfile,
-      ephemeral: sessionStore.ephemeralPort,
-    }),
+    withPredictedReads(
+      sessionStore.backendPorts()?.dataBindings({
+        currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+        currentDatasetEntities: () => datasetStore.currentDatasetEntities(),
+        profiles: profileStore.profiles,
+        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
+        profileFor: profileStore.profileFor,
+        fetchProfile: profileStore.fetchProfile,
+        ephemeral: sessionStore.ephemeralPort,
+      }),
+      operations.predictions,
+    ),
   );
 
   /**
@@ -305,7 +295,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
    *
    * Core first, so a foreign schema that happens to share a name cannot shadow WE's own.
    */
-  const shapeStore = useShapeStore();
+  const shapeStore = useStore('shapeStore');
   const manifest = createMemo(() => {
     const core = manifestEntries(CORE_MANIFEST);
     const known = new Set(core.map((entry) => entry.name));
@@ -330,7 +320,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
     const bound = bindings();
     if (!bound) return undefined;
     // Dataset-scoped resolution first: a foreign shape only exists as a class synthesised for the
-    // perspective it came from, so a name-only lookup would miss exactly the models a knowledge map
+    // dataset it came from, so a name-only lookup would miss exactly the models a knowledge map
     // is most likely to be built on.
     const handle =
       dataset && dataset !== datasetStore.currentDataset()?.id
@@ -568,42 +558,6 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
     obscured: () => shellStore.coveredInset(),
 
     /**
-     * What the board has just written and not yet seen come back.
-     *
-     * Named through `placementStyle`, the board seed's own mapping, so an optimistic field and a
-     * seeded one are the same field — two copies of that naming would drift, and the copy that fell
-     * behind would write a key nothing reads, leaving the card unchanged until the round trip landed
-     * with no sign of why.
-     */
-    pendingData: () => {
-      const pending = recordStore.pendingCardStyle();
-      const out: Record<string, Record<string, GraphValue>> = {};
-      // Style and coordinate both: an undone move is a placement write like any other, and the
-      // `manual` layout reads a card's position off the same data bag its colour comes from.
-      for (const [nodeId, patch] of Object.entries(pending)) {
-        out[nodeId] = { ...placementStyle(patch), ...placementPosition(patch) };
-      }
-      return out;
-    },
-
-    /*
-      The graph has caught up on these, so the store can stop standing in for them.
-
-      Reported from the drawn node rather than judged here, and the difference is visible: a read
-      landing is not the same moment as a card being redrawn from it — there is the rest of a seed
-      in between — so clearing where the rows arrive put the old value back for that whole window.
-    */
-    confirmPending: (recordIds) => recordStore.confirmPending(recordIds),
-
-    /*
-      Connections the store has written and not yet seen come back — a line just drawn, one just deleted,
-      an end just moved — and the graph's report of what it is drawing from its own data, which is how the
-      store knows when to stop. The same round trip as `pendingData` and `confirmPending`, for lines.
-    */
-    pendingConnections: () => recordStore.pendingConnections(),
-    observeConnections: (connections) => recordStore.observeConnections(connections),
-
-    /**
      * Tell the graph when the answer to one of its reads changes here.
      *
      * The same live path `$query` uses — the live query `EntityClass.query(...)` opens — which is why a
@@ -673,6 +627,60 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
           console.warn(`[graph] cannot watch ${entities}:`, error);
         },
       });
+    },
+
+    /**
+     * Read through the watch that will follow the read: one live query, whose first result is the
+     * read's answer.
+     *
+     * The graph used to read with `findAll` and then open `watch` on the same question, and a live
+     * query's first act is to run its question. So every read of a graph being opened reached the
+     * backend twice, a few seconds apart on a large canvas: seconds of the backend's time spent on
+     * an answer the graph already had, with anything else asked meanwhile waiting behind it.
+     *
+     * Only where the live query's first page is exactly what `query` returns: a read straight from
+     * one model (`readPath`), and a page that is the whole answer (`wholeAnswer`). A page that is
+     * only part of one is completed with `findAll`. Other reads go through `query` and `watch` as
+     * before.
+     */
+    watchRead(request, onChange) {
+      const model = modelFor(request.entity, request.dataset);
+      const handle = datasetStore.currentDataset()?.handle;
+      const options = queryOptions(request);
+      if (!model || !handle || !options || readPath(request) !== 'model') {
+        // Watch first, then read: the watch's first answer is compared with this read, so a write
+        // landing between the two is reported rather than missed.
+        const stop = host!.watch!(request, onChange);
+        return { rows: host!.query({ ...request }), stop };
+      }
+
+      const key = readKey(request.entity, request.dataset, options);
+      // The first answer *is* this read, so there is nothing earlier to compare it with.
+      lastReads.delete(key);
+      trace('graph', 'watch', { entity: request.entity, parent: (options as { parent?: { id?: string } }).parent?.id });
+      const { rows, stop } = readThroughWatch(model.query(handle, options), {
+        limit: request.limit,
+        complete: () => model.findAll(handle, options),
+        onRead: (answer, through) => {
+          lastReads.set(key, idsOf(answer));
+          trace('graph', 'read', {
+            entity: request.entity,
+            rows: answer.length,
+            parent: (options as { parent?: { id?: string } }).parent?.id,
+            where: request.where,
+            limit: request.limit,
+            through,
+          });
+        },
+        seen: () => lastReads.get(key),
+        onChange: (page) =>
+          onChange(wholeAnswer(page, request.limit) as readonly Record<string, unknown>[] | undefined),
+        onError: (error) => {
+          const entities = Array.isArray(request.entity) ? request.entity.join(', ') : request.entity;
+          console.warn(`[graph] cannot watch ${entities}:`, error);
+        },
+      });
+      return { rows: rows as Promise<readonly Record<string, unknown>[]>, stop };
     },
 
     /*

@@ -1,24 +1,25 @@
 /**
- * Who is on what: the vocabulary, the read, the writes and the overlay between them.
+ * Who is on what: the vocabulary, the read and the writes.
  *
  * The rules worth holding are the ones a template cannot be trusted to keep — nobody answers for
  * anybody else, an agent gives one answer per record, a toggle cannot undo itself — and the ones
  * that fail silently when they break: a renamed kind that stops being found, a duplicate that
  * shows a face twice, a tick that vanishes for a second after the click.
  */
-import { type EntityClass, registerEntity, unregisterEntity } from '@we/entities';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import { getEntity } from '@we/entities';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { involvementOptimism } from '../src/shared/involvementOptimism';
 import {
-  createInvolvementActions,
   type InvolvementTypeView,
   parseAppliesTo,
+  relationId,
   resolveInvolvementTypes,
 } from '../src/shared/involvements';
-import { applyPendingInvolvements, involvement } from '../src/shared/sources/involvement';
+import { involvement } from '../src/shared/sources/involvement';
 import { involvementMenu } from '../src/shared/sources/involvementMenu';
 import { SEEDED_INVOLVEMENT_TYPES } from './seededVocabulary';
+import { testOperations } from './support/operations';
 
 const ME = 'did:key:me';
 const ANA = 'did:key:ana';
@@ -48,12 +49,6 @@ describe('the vocabulary', () => {
     expect(kinds.find((k) => k.slug === 'going')?.reflexive).toBe(true);
   });
 
-  it('collapses two records with one slug to the first, since to everybody holding it they are one kind', () => {
-    const first = kind({ slug: 'assignee', name: 'Owner' });
-    const kinds = resolveInvolvementTypes([first, kind({ slug: 'assignee', name: 'Doer' })]);
-    expect(kinds.filter((k) => k.slug === 'assignee')).toEqual([first]);
-  });
-
   it('orders by what each kind means, in the order written among kinds meaning the same', () => {
     const shepherd = kind({ slug: 'shepherd', semantic: 'reviewing' });
     const kinds = resolveInvolvementTypes([...SEEDED_INVOLVEMENT_TYPES, shepherd]);
@@ -71,7 +66,7 @@ describe('who is on each record', () => {
   const types = SEEDED_INVOLVEMENT_TYPES;
   const rows = [
     { id: 'i1', node: 't1', agent: ANA, kind: 'assignee' },
-    { id: 'i2', node: ['t1'], agent: ME, kind: 'reviewer' },
+    { id: 'i2', node: 't1', agent: ME, kind: 'reviewer' },
     { id: 'i3', node: { id: 'e1' }, agent: ME, kind: 'going' },
     { id: 'i4', node: 'e1', agent: ANA, kind: 'not-going' },
   ];
@@ -116,158 +111,71 @@ describe('who is on each record', () => {
   });
 });
 
-describe('a write shown before it lands', () => {
-  it('adds a held pair nobody has seen yet, and removes every copy of one taken off', () => {
-    const observed = [
-      { node: 't1', agent: ANA, kind: 'assignee' },
-      { node: 't1', agent: ANA, kind: 'assignee' },
-    ];
-    const pending = [
-      { node: 't1', agent: ANA, kind: 'assignee', on: false },
-      { node: 't1', agent: ME, kind: 'reviewer', on: true },
-    ];
-    expect(applyPendingInvolvements(observed, pending)).toEqual([{ node: 't1', agent: ME, kind: 'reviewer' }]);
-  });
-
-  beforeEach(() => involvementOptimism.reset());
-
-  it('stays up across a draw that has not caught up, and goes once the data moves', () => {
-    involvementOptimism.ports.hold('t1', ME, 'assignee', true);
-    involvementOptimism.ports.done('t1', ME, 'assignee');
-    involvementOptimism.settle(() => false);
-    involvementOptimism.settle(() => false);
-    expect(involvementOptimism.overlay()).toHaveLength(1);
-    involvementOptimism.settle(() => true);
-    expect(involvementOptimism.overlay()).toHaveLength(0);
-  });
-
-  it('goes when somebody else overtakes it, rather than waiting for data that will never agree', () => {
-    // Held as off, seen as on at the first draw; then the pair moves — but not to what was written.
-    involvementOptimism.ports.hold('t1', ANA, 'assignee', false);
-    involvementOptimism.ports.done('t1', ANA, 'assignee');
-    involvementOptimism.settle(() => true);
-    expect(involvementOptimism.overlay()).toHaveLength(1);
-    // A peer's own write landing counts as an answer later than ours.
-    involvementOptimism.ports.hold('t1', ME, 'reviewer', true);
-    involvementOptimism.ports.done('t1', ME, 'reviewer');
-    involvementOptimism.settle((_node, agent) => agent === ANA);
-    involvementOptimism.settle((_node, agent) => agent === ANA);
-    involvementOptimism.settle(() => false);
-    expect(involvementOptimism.overlay().map((h) => h.agent)).toEqual([ME]);
-  });
-
-  it('takes no answer from a surface whose query has not answered yet', () => {
-    /*
-      The inspector mounting mid-write read an empty list and released a hold on the card: an off
-      hold read as agreed with, and the card drew the stale row for the rest of the round trip.
-    */
-    const held = [{ node: 't1', agent: ME, kind: 'assignee' }];
-    involvementOptimism.ports.hold('t1', ME, 'assignee', false);
-    involvementOptimism.ports.done('t1', ME, 'assignee');
-    involvementOptimism.settleFromRows(held);
-    involvementOptimism.settleFromRows([]);
-    involvementOptimism.settleFromRows(undefined);
-    expect(involvementOptimism.overlay()).toHaveLength(1);
-    // The removal coming back is what releases it.
-    involvementOptimism.settleFromRows([{ node: 't2', agent: ME, kind: 'assignee' }]);
-    expect(involvementOptimism.overlay()).toHaveLength(0);
-  });
-
-  it('stands through on, off and on again until the last write returns', () => {
-    /*
-      The first press's echo arriving while the third is on screen read as the data having moved,
-      and the card blinked back to the first answer before the later writes caught it up.
-    */
-    const hold = (on: boolean) => involvementOptimism.ports.hold('t1', ME, 'reviewer', on);
-    const done = () => involvementOptimism.ports.done('t1', ME, 'reviewer');
-    const rows = (present: boolean) =>
-      present ? [{ node: 't1', agent: ME, kind: 'reviewer' }] : [{ node: 't9', agent: ME, kind: 'assignee' }];
-    hold(true);
-    involvementOptimism.settleFromRows(rows(false));
-    hold(false);
-    hold(true);
-    done(); // the on landed
-    involvementOptimism.settleFromRows(rows(true));
-    done(); // the off landed
-    involvementOptimism.settleFromRows(rows(false));
-    expect(involvementOptimism.overlay()).toEqual([expect.objectContaining({ kind: 'reviewer', on: true })]);
-    done(); // the last on landed, and the rows say so
-    involvementOptimism.settleFromRows(rows(true));
-    expect(involvementOptimism.overlay()).toHaveLength(0);
-  });
-
-  it('keeps a later press when an earlier write fails', () => {
-    involvementOptimism.ports.hold('t1', ME, 'reviewer', true);
-    involvementOptimism.ports.hold('t1', ME, 'reviewer', false);
-    involvementOptimism.ports.release('t1', ME, 'reviewer');
-    expect(involvementOptimism.overlay()).toEqual([expect.objectContaining({ on: false })]);
-  });
-
-  it('is withdrawn when the write is refused', () => {
-    involvementOptimism.ports.hold('t1', ME, 'assignee', true);
-    involvementOptimism.ports.release('t1', ME, 'assignee');
-    expect(involvementOptimism.overlay()).toHaveLength(0);
-  });
-});
-
 describe('the writes', () => {
+  /*
+    Against the in-memory backend, with the space's kinds as records: the writes are declared
+    operations, and what they find is the vocabulary the space actually holds.
+  */
   interface Row {
     id: string;
     agent: string;
     kind: string;
-    node: string;
-    delete: (batch?: string) => Promise<void>;
+    node: unknown;
   }
-  let table: Row[];
-  let notices: string[];
-  let serial = 0;
-
-  const Fake = {
-    findAll: async (_dataset: unknown, query?: { where?: { agent?: string } }) =>
-      table.filter((row) => !query?.where?.agent || row.agent === query.where.agent),
-    create: async (_dataset: unknown, fields: { agent: string; kind: string; node: string[] }) => {
-      const row: Row = {
-        id: `i${++serial}`,
-        agent: fields.agent,
-        kind: fields.kind,
-        node: fields.node[0],
-        delete: async () => {
-          table = table.filter((r) => r !== row);
-        },
-      };
-      table.push(row);
-      return row;
-    },
+  type Model = {
+    findAll(d: unknown, q?: Record<string, unknown>): Promise<Row[]>;
+    create(d: unknown, data: Record<string, unknown>): Promise<Row>;
   };
+  const Involvement = () => getEntity('Involvement') as unknown as Model;
+  let dataset: unknown;
+  let notices: string[];
 
   const types = SEEDED_INVOLVEMENT_TYPES;
-  const actions = () =>
-    createInvolvementActions({
-      dataset: () => ({}),
-      me: () => ME,
-      types: () => types,
-      notify: (message) => notices.push(message),
-    });
-
-  beforeEach(() => {
-    table = [];
-    notices = [];
-    registerEntity('Involvement', Fake as unknown as EntityClass);
+  // As a template invokes them: through the host, which queues them by their serial key and says a
+  // declared error in its own words.
+  const options = () => ({ dataset, invoker: ME, notify: (message: string) => notices.push(message) });
+  const actions = () => ({
+    setInvolvement: (node: string, agent: string, kind: string, on: boolean) =>
+      testOperations.invoke('core.setInvolvement', { node, agent, kind, on }, options()).catch(() => undefined),
+    respond: (node: string, kind: string) =>
+      testOperations.invoke('core.respond', { node, kind }, options()).catch(() => undefined),
   });
-  afterEach(() => unregisterEntity('Involvement'));
+  const table = async () =>
+    (await Involvement().findAll(dataset, { order: { createdAt: 'asc' } })).map((r) => ({
+      agent: r.agent,
+      kind: r.kind,
+      node: relationId(r.node),
+    }));
+
+  beforeEach(async () => {
+    notices = [];
+    const ports = createInMemoryBackendPorts(
+      { selfId: () => ME },
+      { agent: { id: ME, unlocked: true }, datasets: [{ id: 'ds-involved', name: 'Involved' }] },
+    );
+    dataset = (await ports.lifecycle.get('ds-involved'))!.handle;
+    const InvolvementType = getEntity('InvolvementType') as unknown as Model;
+    for (const kind of types)
+      await InvolvementType.create(dataset, {
+        name: kind.name,
+        slug: kind.slug,
+        semantic: kind.semantic,
+        reflexive: kind.reflexive,
+      });
+  });
 
   it('assigns somebody else, and cannot assign them twice by pressing twice', async () => {
     await actions().setInvolvement('t1', ANA, 'assignee', true);
     await actions().setInvolvement('t1', ANA, 'assignee', true);
-    expect(table.map((r) => [r.agent, r.kind, r.node])).toEqual([[ANA, 'assignee', 't1']]);
+    expect(await table()).toEqual([{ agent: ANA, kind: 'assignee', node: 't1' }]);
   });
 
   it('takes every copy off, so a duplicate does not outlive the person removing it', async () => {
-    await Fake.create({}, { agent: ANA, kind: 'assignee', node: ['t1'] });
-    await Fake.create({}, { agent: ANA, kind: 'assignee', node: ['t1'] });
-    await Fake.create({}, { agent: ANA, kind: 'assignee', node: ['t2'] });
+    await Involvement().create(dataset, { agent: ANA, kind: 'assignee', node: 't1' });
+    await Involvement().create(dataset, { agent: ANA, kind: 'assignee', node: 't1' });
+    await Involvement().create(dataset, { agent: ANA, kind: 'assignee', node: 't2' });
     await actions().setInvolvement('t1', ANA, 'assignee', false);
-    expect(table.map((r) => r.node)).toEqual(['t2']);
+    expect((await table()).map((r) => r.node)).toEqual(['t2']);
   });
 
   it('writes quick presses in order, so the last one is what is stored', async () => {
@@ -278,52 +186,69 @@ describe('the writes', () => {
       a.setInvolvement('t1', ME, 'reviewer', false),
       a.setInvolvement('t1', ME, 'reviewer', true),
     ]);
-    expect(table.map((r) => [r.agent, r.kind])).toEqual([[ME, 'reviewer']]);
+    expect((await table()).map((r) => [r.agent, r.kind])).toEqual([[ME, 'reviewer']]);
     await Promise.all([
       a.setInvolvement('t1', ME, 'reviewer', false),
       a.setInvolvement('t1', ME, 'reviewer', true),
       a.setInvolvement('t1', ME, 'reviewer', false),
     ]);
-    expect(table).toEqual([]);
+    expect(await table()).toEqual([]);
   });
 
   it('refuses to answer for somebody else', async () => {
     await actions().setInvolvement('e1', ANA, 'going', true);
-    expect(table).toEqual([]);
-    expect(notices).toHaveLength(1);
+    expect(await table()).toEqual([]);
+    expect(notices).toEqual(['Only the person it is about can give that answer.']);
   });
 
   it('gives an agent one answer per record, replacing the last', async () => {
     await actions().respond('e1', 'maybe');
     await actions().respond('e1', 'going');
-    expect(table.map((r) => r.kind)).toEqual(['going']);
+    expect((await table()).map((r) => r.kind)).toEqual(['going']);
     await actions().respond('e1', '');
-    expect(table).toEqual([]);
+    expect(await table()).toEqual([]);
+  });
+
+  it('routes an answer given through setInvolvement to the same one-answer rule', async () => {
+    await actions().respond('e1', 'maybe');
+    await actions().setInvolvement('e1', ME, 'going', true);
+    expect((await table()).map((r) => r.kind)).toEqual(['going']);
+    await actions().setInvolvement('e1', ME, 'going', false);
+    expect(await table()).toEqual([]);
   });
 
   it('leaves what an answer is not about alone', async () => {
     await actions().setInvolvement('e1', ME, 'reviewer', true);
     await actions().respond('e1', 'going');
     await actions().respond('e1', 'not-going');
-    expect(table.map((r) => r.kind).sort()).toEqual(['not-going', 'reviewer']);
+    await actions().respond('e2', 'going');
+    expect((await table()).map((r) => `${r.node}:${r.kind}`).sort()).toEqual([
+      'e1:not-going',
+      'e1:reviewer',
+      'e2:going',
+    ]);
   });
 
   it('refuses an assignment given as an answer, and a kind the space does not have', async () => {
     await actions().respond('e1', 'assignee');
     await actions().setInvolvement('t1', ANA, 'shepherd', true);
-    expect(table).toEqual([]);
-    expect(notices).toHaveLength(2);
+    expect(await table()).toEqual([]);
+    expect(notices).toEqual([
+      'That is not an answer anybody can give to this.',
+      'That is not a kind of involvement this space has.',
+    ]);
   });
 });
 
 describe('the people on a card, as faces and as a picker', () => {
   const types = SEEDED_INVOLVEMENT_TYPES;
-  const members = [
+  const profiles = [
     { did: 'did:key:zed', name: 'Zed' },
     { did: ANA, name: 'Ana', avatar: 'ana.png' },
     { did: ME, name: 'Me' },
     { did: 'did:key:bo', name: 'Bo' },
   ];
+  const members = profiles.map((p) => p.did);
   const rows = [
     { node: 't1', agent: 'did:key:zed', kind: 'assignee' },
     { node: 't1', agent: ANA, kind: 'reviewer' },
@@ -346,7 +271,7 @@ describe('the people on a card, as faces and as a picker', () => {
   });
 
   it('offers the kinds anybody may give on this entity, holders ticked and first, then the viewer, then by name', () => {
-    const entries = involvementMenu({ node: 't1', entity: 'TaskBlock', rows, types, members, me: ME }) as {
+    const entries = involvementMenu({ node: 't1', entity: 'TaskBlock', rows, types, members, profiles, me: ME }) as {
       type?: string;
       id: string;
       label: string;
@@ -372,13 +297,14 @@ describe('the people on a card, as faces and as a picker', () => {
       rows: [...rows, { node: 't2', agent: ME, kind: 'assignee' }],
       types,
       members,
+      profiles,
       me: ME,
     }) as { id: string; collapsed?: boolean }[];
     expect(entries.map((e) => e.id)).toEqual(['assignee', 'reviewer']);
   });
 
   it('never offers an answer somebody gives about themselves, or a kind meant for another entity', () => {
-    const entries = involvementMenu({ node: 'e1', entity: 'EventBlock', rows, types, members, me: ME });
+    const entries = involvementMenu({ node: 'e1', entity: 'EventBlock', rows, types, members, profiles, me: ME });
     expect(entries).toEqual([]);
   });
 
@@ -388,8 +314,8 @@ describe('the people on a card, as faces and as a picker', () => {
       entity: 'TaskBlock',
       rows,
       types,
-      members: members.filter((m) => m.did !== 'did:key:zed'),
-      profiles: [{ did: 'did:key:zed', name: 'Zed (left)' }],
+      members: members.filter((did) => did !== 'did:key:zed'),
+      profiles: [...profiles.filter((p) => p.did !== 'did:key:zed'), { did: 'did:key:zed', name: 'Zed (left)' }],
       me: ME,
     }) as { items?: { label: string; checked: boolean }[] }[];
     expect(entries[1].items![0]).toMatchObject({ label: 'Zed (left)', checked: true });
@@ -398,14 +324,15 @@ describe('the people on a card, as faces and as a picker', () => {
 
 describe('the person a conversation named', () => {
   const types = SEEDED_INVOLVEMENT_TYPES;
-  const members = [
+  const profiles = [
     { did: 'did:key:jw', name: 'James Weir' },
     { did: 'did:key:jb', name: 'James Brown' },
     { did: ANA, name: 'Ana Ruiz' },
     { did: ME, name: 'Me' },
   ];
+  const members = profiles.map((p) => p.did);
   const menu = (said: string, rows: { node: string; agent: string; kind: string }[] = []) =>
-    involvementMenu({ node: 't1', entity: 'TaskBlock', rows, types, members, me: ME, said }) as {
+    involvementMenu({ node: 't1', entity: 'TaskBlock', rows, types, members, profiles, me: ME, said }) as {
       id: string;
       label: string;
     }[];
