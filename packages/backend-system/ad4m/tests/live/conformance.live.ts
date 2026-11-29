@@ -60,6 +60,15 @@ describeBackendConformance('AD4M', {
       "a projection's `order` honours only `id`/`base` and drops any other key, so `createdAt` is ignored and the member returned is whichever SPARQL yields first (build_projection_order_clause; coasys/ad4m#1417)",
     'queries.newest-reply-under-a-post':
       "a projection's `order` honours only `id`/`base` and drops any other key, so `createdAt` is ignored and the member returned is whichever SPARQL yields first (build_projection_order_clause; coasys/ad4m#1417)",
+    // Not WE's: the live executor cannot store a file-format field. Without its bootstrap languages it
+    // has no file-storage language ("Language not found"); with the one CI installs, that language's
+    // own script throws on the write ("Runtime error in language … ERR_INVALID_ARG_TYPE … Received
+    // undefined"). A node with its bootstrap languages stores the picture. Delete these once the live
+    // executor writes a file-format field.
+    'operations.core-set-space-image':
+      'the live executor cannot write a file-format field (Space.avatar): no file-storage language, or one whose script throws on the write',
+    'operations.core-clear-space-image':
+      'the live executor cannot write the picture the case starts from (Space.coverImage): no file-storage language, or one whose script throws on the write',
   },
   // Each of these still runs with its lists compared as sets, and must pass that way; only the
   // order is inverted.

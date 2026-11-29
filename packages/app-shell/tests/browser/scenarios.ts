@@ -25,6 +25,7 @@ import {
   foldingSectionLabel,
   profilePage,
   signalDisplay,
+  spaceImageChange,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
@@ -1608,6 +1609,59 @@ const codeInTemplate = (): Scenario => {
 };
 
 /**
+ * A space's picture, set from its header as the Default template sets it: an `EditableImage` whose
+ * `onImageChange` is the kit's `spaceImageChange` — the host makes the chosen file into what the
+ * record stores, then the space's operation writes it. Drawn through the bag a space template is
+ * given, with the gesture gate enforcing, so the press that saves the crop is what has to pay for
+ * both steps. Each step, as it is reached, is written where the case can read it.
+ */
+const spacePicture = (): Scenario => {
+  const reached = (step: string, detail: unknown) => {
+    const into = ((globalThis as Record<string, unknown>).__spacePicture ??= []) as unknown[];
+    into.push({ step, detail });
+  };
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', p: '400' },
+      children: [
+        {
+          type: 'EditableImage',
+          props: {
+            src: { $: 'spaceSettings.currentSpace.avatar' },
+            alt: 'Profile picture',
+            fit: 'cover',
+            width: '120px',
+            height: '120px',
+            placeholderIcon: 'users-three',
+            onImageChange: spaceImageChange('avatar'),
+          },
+        },
+      ],
+    },
+    tables: {},
+    bag: 'space',
+    stores: {
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        currentSpace: { id: 'space-1', name: 'The Allotment', avatar: '' },
+        prepareSpaceImage: (field: string, file: File) => {
+          reached('prepare', { field, isFile: file instanceof File });
+          return Promise.resolve({ data_base64: 'iVBORw0KGgo=', name: 'space-image', file_type: 'image/png' });
+        },
+      },
+      ops: {
+        run: (name: string, params?: Record<string, unknown>) => {
+          reached('run', { name, space: params?.space, field: params?.field, image: params?.image });
+          return Promise.resolve();
+        },
+      },
+    },
+  };
+};
+
+/**
  * A template reading the page through what a handler hands it (coasys/we#282).
  *
  * The page holds a secret in storage and a cookie, as a signed-in app holds its session token. One
@@ -2196,10 +2250,10 @@ const coasysBar = (): Scenario => {
       children: [
         viewBar(
           [
-            { label: 'Social DNA', onClick: { $invoke: 'routeStore.navigate', args: ['/dna'] } },
+            { label: 'Social DNA', onClick: { $invoke: 'navigation.navigate', args: ['/dna'] } },
             {
               label: 'Signal types',
-              onClick: { $invoke: 'routeStore.navigate', args: ['/dna?dna=model%7CSignalType'] },
+              onClick: { $invoke: 'navigation.navigate', args: ['/dna?dna=model%7CSignalType'] },
             },
             { label: 'Like' },
           ],
@@ -2233,7 +2287,7 @@ const coasysCallBar = (live = true): Scenario => {
       props: { width: '900px', bg: 'page' },
       children: [
         viewBar(
-          [{ label: 'Calls', onClick: { $invoke: 'routeStore.navigate', args: ['/calls'] } }, { label: 'Standup' }],
+          [{ label: 'Calls', onClick: { $invoke: 'navigation.navigate', args: ['/calls'] } }, { label: 'Standup' }],
           'phone',
           callBarAside("'call-1'"),
         ),
@@ -3159,6 +3213,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'bundle:already-installed': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true }),
   'ds:slider-marks': sliderMarks,
   'security:self-firing-events': selfFiringEvents,
+  'space:picture': spacePicture,
   'security:code-in-template': codeInTemplate,
   'security:page-through-event': pageThroughEvent,
   'canvas:tree-strip': treeStripOverCanvas,

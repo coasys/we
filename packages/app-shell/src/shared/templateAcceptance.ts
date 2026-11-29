@@ -29,13 +29,19 @@
  * already draws nothing for it, so it is admitted and reported, with the elements named. A template
  * carrying one is either confused or hostile, and either way the person installing it should hear.
  *
+ * A template that **declares** a module in `meta.requires.modules` that this deployment does not have
+ * is refused when `hasModule` is passed — at an install, where somebody is choosing. It said it cannot
+ * work without the module, so installing it would only add a template that draws absences; the
+ * refusal names the module, in words. A module it lists in `optionalModules` instead, or names
+ * without declaring, is still admitted, and the install reports it.
+ *
  * Semantic validation (does this component exist, does it take this prop) is deliberately *not*
  * run here. It is the expensive half, it runs on every space switch if it runs at all, and its
  * failure mode is mild — an unknown component renders nothing rather than taking the tree down.
  * The editor runs it where it belongs, against the template being written.
  */
 import type { TemplateSchema } from '@we/schema-shared';
-import { isTemplateElement, readTemplate, validateStructure } from '@we/schema-shared';
+import { declaredModules, isTemplateElement, readTemplate, validateStructure } from '@we/schema-shared';
 
 import type { CapabilityGroup, SurfaceReference } from './registries/templateSurface';
 import {
@@ -72,6 +78,22 @@ export interface AcceptTemplateOptions {
   grants?: readonly CapabilityGroup[];
   /** Operations it may invoke that are not registered yet — see `InspectOptions.operation`. */
   operation?: InspectOptions['operation'];
+  /**
+   * Whether this deployment has a module. Passed where a template is being installed: a template
+   * whose `meta.requires.modules` names one it lacks is refused, with the module named. One it lists
+   * in `optionalModules` is not.
+   */
+  hasModule?: (id: string) => boolean;
+}
+
+/**
+ * The modules a template requires (`meta.requires.modules`) that `hasModule` says are not here.
+ *
+ * Its `optionalModules` are never among them: a template that does without a module where it is
+ * absent installs there, which is the point of saying so.
+ */
+export function missingRequiredModules(schema: unknown, hasModule: (id: string) => boolean): string[] {
+  return declaredModules(schema).required.filter((id) => !hasModule(id));
 }
 
 /**
@@ -91,6 +113,22 @@ export function acceptTemplate(decoded: unknown, options: AcceptTemplateOptions)
     return {
       schema: null,
       refusals: [`Template from ${options.origin} is not a valid schema`, ...detail],
+      blocked: [],
+      groups: [],
+      refusedElements: [],
+    };
+  }
+
+  const missing = options.hasModule ? missingRequiredModules(decoded, options.hasModule) : [];
+  if (missing.length) {
+    const name = (decoded as TemplateSchema).meta?.name;
+    const modules = missing.map((id) => `"${id}"`).join(', ');
+    return {
+      schema: null,
+      refusals: [
+        `Template from ${options.origin} needs what this deployment does not have`,
+        `${name ? `"${name}"` : 'It'} needs the ${modules} module${missing.length === 1 ? '' : 's'}, which this deployment does not have`,
+      ],
       blocked: [],
       groups: [],
       refusedElements: [],

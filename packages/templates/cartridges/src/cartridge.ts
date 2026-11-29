@@ -160,7 +160,10 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
     id: shellId,
     meta: {
       ...cartridge.shell.meta,
-      requires: { modules: [...new Set([...(cartridge.shell.meta.requires?.modules ?? []), ...cartridge.modules])] },
+      requires: {
+        ...cartridge.shell.meta.requires,
+        modules: [...new Set([...(cartridge.shell.meta.requires?.modules ?? []), ...cartridge.modules])],
+      },
     },
   };
   const theme = { ...cartridge.theme, id: piece(cartridge.theme.id) };

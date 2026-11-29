@@ -7,22 +7,17 @@ import { createInMemoryBackendPorts, type InMemoryDatasetSeed } from '@we/backen
 import type { DatasetRef } from '@we/backend-shared';
 import type { AgentSettings } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
-import { createTestReactivity } from '@we/reactivity/testing';
-import { solidReactivity } from '@we/reactivity-solid';
 
+import { createTestPlatform, type TestPlatform } from '../../src/shared/platform/testPlatform';
 import { provideSeed } from '../../src/shared/seedRegistry';
 import type { AppDataset } from '../../src/shared/stores/DatasetStore';
 import type { BootState } from '../../src/shared/stores/SessionStore';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets } from '../../src/shared/stores/space/context';
 import type { ToastButton } from '../../src/shared/toasts';
+import { testOperations } from './operations';
 
 // The deployment the parts read their defaults from: none beyond what the code has.
 provideSeed({ name: 'test', modules: [] } as never);
-
-export const reactivityPorts: [string, () => ReactivityPort][] = [
-  ['Solid', () => solidReactivity],
-  ['the test port', createTestReactivity],
-];
 
 export const ME = 'did:key:z6MkSpaceParts';
 
@@ -33,6 +28,8 @@ export const flush = async () => {
 
 export interface SpaceHarness {
   reactivity: ReactivityPort;
+  /** The window the parts run in. */
+  platform: TestPlatform;
   ctx: SpaceContext;
   ports: ReturnType<typeof createInMemoryBackendPorts>;
   /** Every toast said, in order, as `tone: message`, with the button when one was offered. */
@@ -46,9 +43,16 @@ export interface SpaceHarness {
     get: (id: string) => Promise<AppDataset>;
     switched: string[];
     setRoot: (id: string | null) => void;
+    /** Make one the global discovery space or the marketplace, as the seed's address would. */
+    setDirectory: (which: 'global' | 'marketplace', id: string | null) => void;
   };
   setBootState: (state: BootState) => void;
   setAgentSettings: (settings: Partial<AgentSettings> | null) => void;
+  /**
+   * Write as somebody else for the length of `write`: the backend records them as the author, while
+   * the session — who the write check judges — stays this agent.
+   */
+  as: <T>(did: string, write: () => Promise<T>) => Promise<T>;
 }
 
 /**
@@ -56,8 +60,9 @@ export interface SpaceHarness {
  * Build each part inside `reactivity.root`, as a composition root builds the store.
  */
 export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDatasetSeed[]): Promise<SpaceHarness> {
+  let self = ME;
   const ports = createInMemoryBackendPorts(
-    { selfId: () => ME },
+    { selfId: () => self },
     { agent: { id: ME, unlocked: true }, datasets: seeds },
   );
   const refs = await ports.lifecycle.list();
@@ -69,6 +74,10 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
   const [settings, setSettings] = reactivity.signal<AgentSettings | null>(null);
   const removed = new Set<(id: string) => void>();
   const switched: string[] = [];
+  const directories: { global: AppDataset | null; marketplace: AppDataset | null } = {
+    global: null,
+    marketplace: null,
+  };
 
   const datasetStore: SpaceDatasets = {
     currentDataset: current,
@@ -80,7 +89,8 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
     rootDataset: root,
     personalDataset: () => null,
     testDataset: () => null,
-    globalDataset: () => null,
+    globalDataset: () => directories.global,
+    marketplaceDataset: () => directories.marketplace,
     globalSpaceId: () => null,
     marketplaceId: () => null,
     systemDatasetUuids: () =>
@@ -128,8 +138,11 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
     return toasts.said.length;
   };
 
+  const platform = createTestPlatform();
   const ctx = createSpaceContext({
+    operations: testOperations,
     reactivity,
+    platform,
     toasts: { info: say('info'), success: say('success'), warning: say('warning'), error: say('error') },
     firstScreen: { open: () => true, whenOpen: () => Promise.resolve() },
     sessionStore: {
@@ -144,6 +157,7 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
 
   return {
     reactivity,
+    platform,
     ctx,
     ports,
     toasts,
@@ -153,8 +167,19 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
       get: async (id) => (await ports.lifecycle.get(id)) as AppDataset,
       switched,
       setRoot: (id) => setRootDataset(id ? (reactivity.untrack(list).find((d) => d.id === id) ?? null) : null),
+      setDirectory: (which, id) => {
+        directories[which] = id ? (reactivity.untrack(list).find((d) => d.id === id) ?? null) : null;
+      },
     },
     setBootState,
     setAgentSettings: (fields) => setSettings(fields as AgentSettings | null),
+    as: async (did, write) => {
+      self = did;
+      try {
+        return await write();
+      } finally {
+        self = ME;
+      }
+    },
   };
 }

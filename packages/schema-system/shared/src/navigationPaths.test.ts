@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { isRelativePath, resolvePath } from './navigationPaths';
+import { isRelativePath, resolveHref, resolvePath } from './navigationPaths';
 
 const ON_BOARD = '/space/abc/board?id=ad4m://obj/x';
 const IN_ROUTE = { depth: 3, root: 2 };
@@ -70,5 +70,27 @@ describe('a base the address does not reach', () => {
   it('is clamped to the address, so an outer page still resolves', () => {
     expect(resolvePath('./x', '/space/abc', IN_ROUTE)).toBe('/space/abc/x');
     expect(resolvePath('./x', '/', { depth: 0, root: 0 })).toBe('/x');
+  });
+});
+
+describe('a link drawn before the navigation profile has heard the address', () => {
+  const unheard = { currentPath: '', segments: [], templateSegments: [] };
+
+  it('resolves from the host’s own address, as a press on it would', () => {
+    const hostAddress = { path: '/space/abc/board', root: 2 };
+    expect(resolveHref('./cards', { ...unheard, depth: 3, hostAddress })).toBe('/space/abc/board/cards');
+    expect(resolveHref('../wall', { ...unheard, depth: 3, hostAddress })).toBe('/space/abc/wall');
+    // From the template's chrome, outside every route: from the template's root.
+    expect(resolveHref('./board', { ...unheard, hostAddress })).toBe('/space/abc/board');
+    expect(resolveHref('~/', { ...unheard, depth: 3, hostAddress })).toBe('/space/abc');
+  });
+
+  it('resolves from / where the host gives no address', () => {
+    expect(resolveHref('./board', unheard)).toBe('/board');
+  });
+
+  it('reads the profile once it has heard, whatever the host says', () => {
+    const heard = { currentPath: '/space/xyz', segments: ['space', 'xyz'], templateSegments: [] };
+    expect(resolveHref('./board', { ...heard, hostAddress: { path: '/space/abc', root: 2 } })).toBe('/space/xyz/board');
   });
 });

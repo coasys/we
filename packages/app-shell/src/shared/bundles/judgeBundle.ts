@@ -17,6 +17,7 @@ import { effectSummary, getOperation, validateOperations } from '@we/entities';
 import {
   type Bundle,
   bundleThemes,
+  declaredModules,
   type SchemaNode,
   TEMPLATE_SCHEMA_VERSION,
   type TemplateSchema,
@@ -81,7 +82,10 @@ export interface BundleJudgement {
   modulesNotInBuild: string[];
 }
 
-/** Every module a template reaches by name — a part it places, a store it reads, one it says it needs. */
+/**
+ * Every module a template needs by name — a part it places, a store it reads, one it says it needs —
+ * less the ones it lists in `optionalModules`.
+ */
 export function modulesNamedBy(schema: unknown): string[] {
   const found = new Set<string>();
   const visit = (value: unknown) => {
@@ -100,8 +104,10 @@ export function modulesNamedBy(schema: unknown): string[] {
     for (const entry of Object.values(record)) visit(entry);
   };
   visit(schema);
-  const requires = (schema as TemplateSchema | undefined)?.meta?.requires?.modules ?? [];
-  for (const id of requires) found.add(id);
+  const declared = declaredModules(schema);
+  for (const id of declared.required) found.add(id);
+  // Named, but done without where absent: nothing to turn on for it, and nothing missing without it.
+  for (const id of declared.optional) found.delete(id);
   return [...found];
 }
 
@@ -129,6 +135,7 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       origin: `the bundle "${bundle.name}"`,
       grants,
       operation: ownSurface,
+      hasModule: (id) => deps.hasModule(id),
     });
     if (!accepted.schema) {
       refusals.push(
