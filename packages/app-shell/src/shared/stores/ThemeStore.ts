@@ -1230,7 +1230,13 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
 
   function setDefaultTheme(themeId: string): Promise<boolean> {
     storage.setItem(THEME_KEY, themeId);
-    setCurrentThemeId(themeId);
+    /*
+      Worn at once only outside a space, as the effect applying the agent's default is. In one, the
+      space's resolution says which theme applies, and the new default reaches it as an input:
+      worn here as well, it covered the space's theme, and the resolution, its own answer unchanged,
+      never put that back. Entering an app from inside a space did exactly this.
+    */
+    if (!(appearance() && datasetStore.currentDataset())) setCurrentThemeId(themeId);
     return datasetStore.updateAgentSettings({ defaultThemeId: themeId });
   }
 

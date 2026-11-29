@@ -310,6 +310,27 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
       expect(store.currentThemeId()).toBe('retro');
     });
 
+    /*
+      Entering an app makes its theme the agent's default from wherever they are, a space included.
+      Choosing a default there put it over the space's theme at once, and the space's resolution,
+      its own answer unchanged, never put the space's back until the next reload.
+    */
+    it('keeps the space’s theme when the agent chooses a new default while in it', async () => {
+      const { store } = await mount({ space: true, spaceTheme: 'retro' });
+      expect(await store.setDefaultTheme('cyberpunk')).toBe(true);
+      await flush();
+      expect(store.currentThemeId()).toBe('retro');
+    });
+
+    it('wears a default chosen in a space that follows the agent’s own', async () => {
+      const { store, appearance } = await mount({ space: true, spaceTheme: 'retro' });
+      await appearance.setOverride('space', 'theme', AGENT_DEFAULT);
+      await flush();
+      expect(await store.setDefaultTheme('cyberpunk')).toBe(true);
+      await flush();
+      expect(store.currentThemeId()).toBe('cyberpunk');
+    });
+
     it('lets a template on screen bring its theme, unless it is the space’s own pair', async () => {
       const { store, setOnScreen } = await mount({ space: true, spaceTheme: 'retro', spaceTemplate: 'cards' });
       setOnScreen({ id: 'cards', meta: { themeId: 'cyberpunk' } });
