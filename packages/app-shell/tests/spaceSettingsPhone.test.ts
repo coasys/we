@@ -30,7 +30,7 @@ function value(prop: unknown, state: State): unknown {
     datasetStore: { currentDataset: { id: 'space-1' } },
     // The panel asks whether a space is open by the name a template reads it under.
     currentDataset: { id: 'space-1' },
-    space: { uuid: 'space-1', isWeSpace: true, canAdminister: true },
+    space: { id: 'space-1', isWeSpace: true, canAdminister: true },
   };
   const env = { root: (name: string) => ({ bound: name in roots, value: roots[name] }), call: () => undefined };
   try {

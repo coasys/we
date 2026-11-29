@@ -2111,7 +2111,7 @@ const spaceSettingsPanelScenario = (scale?: number): Scenario => {
       shellStore: { narrowWindow: windowWidth < 640, spaceSettingsTab: 'about', spaceSettingsFocus: '' },
       datasetStore: { currentDataset: { id: 'space-1' } },
       spaceStore: {
-        spaceList: [{ uuid: 'space-1', name: 'Club Business', kind: 'shared', isWeSpace: true, canAdminister: false }],
+        spaceList: [{ id: 'space-1', name: 'Club Business', kind: 'shared', isWeSpace: true, canAdminister: false }],
       },
       templateStore: { brand: { name: 'WE' } },
       sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
