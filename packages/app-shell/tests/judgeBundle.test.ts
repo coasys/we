@@ -3,6 +3,7 @@
  */
 import { judgeBundle, modulesNamedBy } from '@shared/bundles/judgeBundle';
 import { describeCapabilities } from '@shared/templateAcceptance';
+import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Bundle } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
@@ -54,10 +55,12 @@ const bundle = (): Bundle =>
       {
         id: 'map',
         type: 'Column',
-        meta: { ...meta('Map', 'view'), requires: { modules: ['globe'] } },
+        meta: meta('Map', 'view'),
         children: [
+          // Named, not declared: a module this build lacks is reported, and its parts draw empty.
+          { type: 'we-text', children: [{ $: 'modules.globe.drawsSpace' }] },
           { type: 'we-button', props: { onClick: { $invoke: 'runtimeStore.trustAgent', args: ['did:x'] } } },
-          { type: 'we-text', children: [{ $: 'spaceStore.members' }] },
+          { type: 'we-text', children: [{ $: 'identity.memberDids' }] },
         ],
       },
     ],
@@ -71,7 +74,11 @@ const deps = {
   hasModule: (id: string) => id === 'call' || id === 'polls',
   moduleInstalled: (id: string) => id === 'call',
   moduleName: (id: string) => ({ call: 'Calls', polls: 'Polls' })[id] ?? id,
-  knownEntities: ['WeNode', 'Space', 'LocationBlock'],
+  vocabulary: {
+    WeNode: CORE_MANIFEST.entities.WeNode,
+    Space: CORE_MANIFEST.entities.Space,
+    LocationBlock: CORE_MANIFEST.entities.LocationBlock,
+  },
 };
 
 describe('judging a bundle', () => {
@@ -86,7 +93,46 @@ describe('judging a bundle', () => {
       pages: [],
       themes: ['Moss'],
       recordTypes: ['Species'],
+      operations: [],
       workflows: [],
+    });
+  });
+
+  describe('its operations', () => {
+    const name = (text: unknown) => ({ create: { entity: 'Species', fields: { name: text } } });
+    const withOps = (operations: Record<string, unknown>) =>
+      ({ ...bundle(), formatVersion: 2, operations }) as unknown as Bundle;
+
+    it('are listed under the bundle’s id, and their writes count towards what it can do', () => {
+      const result = judgeBundle(
+        withOps({
+          spot: { description: 'Name a species.', params: { text: { type: 'string' } }, steps: [name({ $: 'text' })] },
+          twice: {
+            description: 'Name two.',
+            steps: [{ call: { operation: 'field-guide.spot', args: { text: 'a' } } }, name('b')],
+          },
+          rename: {
+            description: 'Rename this space.',
+            steps: [{ update: { entity: 'Space', id: 's', fields: { name: 'x' } } }],
+          },
+        }),
+        deps,
+      );
+      expect(result.refusals).toEqual([]);
+      expect(result.adds.operations).toEqual(['field-guide.spot', 'field-guide.twice', 'field-guide.rename']);
+      expect(result.groups).toContain('content');
+      expect(result.groups).toContain('space-settings');
+    });
+
+    it('refuse the bundle when they do not validate', () => {
+      const result = judgeBundle(
+        withOps({ spot: { description: 'Bad.', steps: [name({ $: 'me.did' }), { call: { operation: 'other.x' } }] } }),
+        deps,
+      );
+      expect(result.refusals).toEqual([
+        'Its operations are not valid — operations.spot.steps.0.create.fields.name: "me" is not bound here — an operation reads its params, invoker, invokedAt and what earlier steps named',
+        'Its operations are not valid — operations.spot.steps.1.call.operation: no operation "other.x" is known',
+      ]);
     });
   });
 
@@ -173,6 +219,17 @@ describe('judging a bundle', () => {
     expect(judged.modulesNotInBuild).toEqual(['globe']);
   });
 
+  it('refuses a template that declares a module this build does not have, naming it', () => {
+    const { app: _app, templates, ...rest } = bundle();
+    const declaring = templates!.map((t) =>
+      t.id === 'map' ? { ...t, meta: { ...t.meta, requires: { modules: ['globe'] } } } : t,
+    );
+    const result = judgeBundle({ ...rest, templates: declaring } as unknown as Bundle, deps);
+    expect(result.refusals).toEqual([
+      '"Map" is not a template this app can draw — "Map" needs the "globe" module, which this deployment does not have',
+    ]);
+  });
+
   it('keeps what it found as groups and module ids, for a later version to be compared against', () => {
     expect(describeCapabilities(judged.groups)).toEqual(judged.capabilities);
     // Every module it needs — calls, already on, as well as the two above — since one turned off later
@@ -212,5 +269,18 @@ describe('modules a template reaches by name', () => {
         ],
       }).sort(),
     ).toEqual(['call', 'globe', 'transcribe']);
+  });
+
+  it('leaves out a module the template does without, so installing it turns nothing on for it', () => {
+    expect(
+      modulesNamedBy({
+        type: 'Column',
+        meta: { requires: { modules: ['call'], optionalModules: ['flux'] } },
+        children: [
+          { type: 'we-text', props: { hidden: { $: '!modules.call.active' } } },
+          { type: 'we-text', props: { hidden: { $: '!modules.flux' } } },
+        ],
+      }),
+    ).toEqual(['call']);
   });
 });

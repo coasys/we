@@ -18,7 +18,6 @@ import '@we/primitives';
 import '@we/block-solid/styles';
 
 import { edgeOfSnap, NARROW_WINDOW_PX } from '@shared/dockGeometry';
-import { appFrame, declareAppFrame } from '@shared/registries/appFrame';
 import {
   dockFrame,
   dockRegistry,
@@ -27,16 +26,18 @@ import {
 } from '@shared/registries/dockRegistry';
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, CHROME_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
+import { buildTemplateBag, CHROME_TIER, PROFILE_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
 import { hostSourceBag } from '@shared/sources';
-import { chromeCovered, COVER_ATTR, installWindowCover } from '@shared/windowCover';
+import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
 import { EdgeLanes } from '@solid/components/EdgeLanes';
 import { PanelHost } from '@solid/components/PanelHost';
 import PanelLane from '@solid/components/PanelLane';
 import { MissingMarker, PresentPart } from '@solid/components/PartFrame';
 import { injectDSInteropStyles } from '@solid/dsInterop';
 import { componentRegistry } from '@solid/registries/componentRegistry';
-import { ShellStoreProvider, useShellStore } from '@solid/stores/ShellStore';
+import { appFrame, declareAppFrame, shellHost } from '@solid/stores/hostState';
+import { StoreRegistryContext, useStore } from '@solid/stores/useStore';
+import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCover';
 import { createInMemoryBackend } from '@we/backend-inmemory';
 import { BlockHostProvider } from '@we/block-solid';
 import type { ToastLook } from '@we/components/solid';
@@ -54,6 +55,7 @@ import {
   SuppliedPanelNote,
   ThemePanel,
 } from '@we/editor';
+import { solidReactivity } from '@we/reactivity-solid';
 import {
   EDIT_SURFACE_ATTR,
   installGestureTracking,
@@ -69,12 +71,14 @@ import { applyThemeVars, clearThemeVars, setDisplayPreferences, setThemeLive } f
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
 import { THEME_PRESETS } from '@we/themes/presets';
-import { createComponent, createEffect, createSignal, onCleanup } from 'solid-js';
+import { createComponent, createEffect, createSignal, type JSX, onCleanup } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
 
 import { CHAT_COVERS } from '../../../templates/cartridges/src/coasys/space/paths.ts';
+import { createBrowserPlatform } from '../../src/shared/platform/browser';
 import { installLayoutCounter, profile } from './instrument';
+import { operationsHold, operationsInvoke, operationsLand, operationsProbe } from './operationsProbe';
 import { type Scenario, scenarios } from './scenarios';
 
 installLayoutCounter();
@@ -112,6 +116,28 @@ function defaultStores(): Record<string, unknown> {
     routeStore: { params: {}, currentPath: '/', segments: [], templateSegments: [] },
     recordStore: { displays: {} },
   };
+}
+
+/**
+ * A scenario's stores as a template names them, for a scenario drawn without a bag: each profile
+ * namespace over the members a scenario keeps in their stores, as the host does. Only the naming the
+ * bag does — nothing is filtered, tagged or copied, so a fake store's plain values still read and a
+ * scenario that changes one is followed. (The stores themselves are left whole; keeping a profile
+ * member from its store's name is the bag's job, which the `space` scenarios run.)
+ */
+function underTemplateNames(stores: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...stores };
+  for (const [namespace, homes] of Object.entries(PROFILE_HOMES)) {
+    const members: Record<string, unknown> = {};
+    for (const [store, names] of Object.entries(homes)) {
+      const source = stores[store] as Record<string, unknown> | undefined;
+      if (!source || typeof source !== 'object') continue;
+      for (const name of names)
+        if (name in source) Object.defineProperty(members, name, { enumerable: true, get: () => source[name] });
+    }
+    out[namespace] = members;
+  }
+  return out;
 }
 
 let disposeMount: (() => void) | undefined;
@@ -177,7 +203,10 @@ function mount(name: string, width: number, scale?: number): void {
     fetch: () => {},
   };
   // A scenario about the trust boundary renders against what a space template is actually handed.
-  const bag = scenario.bag === 'space' ? buildTemplateBag(stores, { grants: SPACE_TIER, gesture: 'enforce' }) : stores;
+  const bag =
+    scenario.bag === 'space'
+      ? buildTemplateBag(stores, { grants: SPACE_TIER, gesture: 'enforce' })
+      : underTemplateNames(stores);
   /*
     The block host, as the app gives one (`TemplateProvider`): who a mention names, from the same
     profiles the scenario seeds. Without it a mention's hover card has nobody to show.
@@ -1141,7 +1170,25 @@ const [probeOpen, setProbeOpen] = createSignal<Record<string, boolean>>({});
 function dockProbeOpen(id: string): void {
   setProbeOpen((open) => ({ ...open, [id]: true }));
 }
-let dockProbeShell: ReturnType<typeof useShellStore> | undefined;
+/**
+ * A shell store, composed as the host composes it, with what `render` builds reading it through
+ * `useStore` as the app's components do.
+ */
+function withShellStore(build: (shellStore: ShellStore) => JSX.Element): JSX.Element {
+  const shellStore = createShellStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    host: shellHost,
+  });
+  return createComponent(StoreRegistryContext.Provider, {
+    value: { shellStore },
+    get children() {
+      return createComponent(() => build(shellStore), {});
+    },
+  });
+}
+
+let dockProbeShell: ShellStore | undefined;
 function dockProbe(panels: DockProbePanel[]): void {
   // A clean arrangement: what an earlier probe left stored (a stowed lane, a dragged card) is not this one's.
   for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
@@ -1197,8 +1244,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     unregisterHostDockStore('probe');
     dockProbeShell = undefined;
   });
-  const Chrome = () => {
-    const shellStore = useShellStore();
+  const Chrome = (shellStore: ShellStore) => {
     dockProbeShell = shellStore;
     // Wrapped as the app wraps chrome's stores, so an expression reads a member's value, not its accessor.
     const bag = buildTemplateBag({ shellStore } as never, { grants: CHROME_TIER }) as never;
@@ -1246,15 +1292,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     insert(lane, () => laneChildren);
     return [space, lane, ...frames, createComponent(EdgeLanes, {}), createComponent(PanelHost, {})];
   };
-  const dispose = render(
-    () =>
-      createComponent(ShellStoreProvider, {
-        get children() {
-          return createComponent(Chrome, {});
-        },
-      }),
-    root,
-  );
+  const dispose = render(() => withShellStore(Chrome), root);
   probeDisposers.unshift(dispose);
 }
 
@@ -1369,7 +1407,7 @@ function dockProbeBoxes(): Record<
  * The window's width is the case's to set first (`setViewport` — `narrowWindow` reads
  * `window.innerWidth`, not the mount). Disposed by `editorProbeDispose`.
  */
-let coverProbeShell: ReturnType<typeof useShellStore> | undefined;
+let coverProbeShell: ShellStore | undefined;
 function coverProbe(dock = false): void {
   for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
   const address = window.location.pathname;
@@ -1418,7 +1456,7 @@ function coverProbe(dock = false): void {
   const root = document.createElement('div');
   document.body.append(root);
   const Chrome = () => {
-    const shellStore = useShellStore();
+    const shellStore = useStore('shellStore');
     coverProbeShell = shellStore;
     const bag = buildTemplateBag({ shellStore } as never, { grants: SPACE_TIER }) as never;
     // Panel frames draw with the chrome's bag (`PanelFrame`) and a template panel's body with the
@@ -1499,7 +1537,7 @@ function coverProbe(dock = false): void {
                           props: {
                             label: 'Back',
                             onClick: [
-                              { $invoke: 'shellStore.setLaneCollapsed', args: ['tree', false] },
+                              { $invoke: 'layout.setLaneCollapsed', args: ['tree', false] },
                               { $invoke: 'shellStore.focusInLane', args: ['tree'] },
                             ],
                           },
@@ -1538,15 +1576,7 @@ function coverProbe(dock = false): void {
       );
     return [app, createComponent(EdgeLanes, {}), createComponent(PanelHost, {})];
   };
-  const dispose = render(
-    () =>
-      createComponent(ShellStoreProvider, {
-        get children() {
-          return createComponent(Chrome, {});
-        },
-      }),
-    root,
-  );
+  const dispose = render(() => withShellStore(() => createComponent(Chrome, {})), root);
   probeDisposers.unshift(dispose);
   probeDisposers.push(() => {
     root.remove();
@@ -1705,15 +1735,11 @@ function laneRoomProbe(): void {
   };
   const dispose = render(
     () =>
-      createComponent(ShellStoreProvider, {
-        get children() {
-          return [
-            createComponent(PanelLane, { lane: 'room-a', width: '280px', minWidth: '220px', resize: 'end' }),
-            view(),
-            createComponent(PanelLane, { lane: 'room-b', width: '300px', minWidth: '220px', resize: 'start' }),
-          ];
-        },
-      }),
+      withShellStore(() => [
+        createComponent(PanelLane, { lane: 'room-a', width: '280px', minWidth: '220px', resize: 'end' }),
+        view(),
+        createComponent(PanelLane, { lane: 'room-b', width: '300px', minWidth: '220px', resize: 'start' }),
+      ]),
     root,
   );
   probeDisposers.push(() => {
@@ -1823,6 +1849,11 @@ function toastProbe(message: string, actionLabel = '', look?: ToastLook): string
 
 (window as unknown as Record<string, unknown>).__harness = {
   toastProbe,
+  // Declared operations invoked as the host invokes them, with the real run held — see `operationsProbe`.
+  operationsProbe,
+  operationsInvoke,
+  operationsLand,
+  operationsHold,
   dockProbe,
   laneRoomProbe,
   dockProbeAct,

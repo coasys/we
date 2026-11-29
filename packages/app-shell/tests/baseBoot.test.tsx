@@ -141,6 +141,7 @@ describe('deploymentBase', () => {
     recordTypes: [],
     workflows: [],
     starters: [],
+    operations: {},
     ...over,
   });
   const app = { id: 'b--app', type: 'Column', meta: { name: 'App', role: 'app' } } as never;

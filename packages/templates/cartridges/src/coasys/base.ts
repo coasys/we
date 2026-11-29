@@ -633,6 +633,7 @@ const stage = (condition: string, then: SchemaNode): SchemaNode => ({
 });
 
 export const coasysBase: TemplateSchema & { id: string } = {
+  schemaVersion: 1,
   id: 'coasys-base',
   type: 'Column',
   meta: {

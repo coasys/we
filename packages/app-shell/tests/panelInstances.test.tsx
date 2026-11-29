@@ -4,18 +4,22 @@
  * store, a template's lane and the panel host.
  */
 import { cleanup, render } from '@solidjs/testing-library';
+import { solidReactivity } from '@we/reactivity-solid';
 import { runWithGesture } from '@we/schema-shared';
 import { createEffect, createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PanelHost } from '../src/frameworks/solid/components/PanelHost';
 import PanelLane from '../src/frameworks/solid/components/PanelLane';
-import type { ShellStore } from '../src/frameworks/solid/stores/ShellStore';
-import { ShellStoreProvider, useShellStore } from '../src/frameworks/solid/stores/ShellStore';
-import { APP_PANEL_SCOPE, panelInstances, publishPanelInstances } from '../src/shared/registries/panelInstances';
+import { panelInstances, publishPanelInstances, shellHost } from '../src/frameworks/solid/stores/hostState';
+import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { APP_PANEL_SCOPE } from '../src/shared/panelScope';
+import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { provideChromeBag, provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
+import type { ShellStore } from '../src/shared/stores/ShellStore';
+import { createShellStore } from '../src/shared/stores/ShellStore';
 
 let release: (() => void)[] = [];
 
@@ -45,20 +49,18 @@ afterEach(() => {
 
 function mount() {
   let store!: ShellStore;
-  const Grab = () => {
-    store = useShellStore();
+  const { container } = render(() => {
+    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
     // The store keeps instances under a DID — as SessionStore provides it in the app.
     store.provideAgentDid(() => 'did:test:me');
     release.push(provideChromeBag(buildTemplateBag({ shellStore: store } as never, { grants: CHROME_TIER }) as never));
-    return null;
-  };
-  const { container } = render(() => (
-    <ShellStoreProvider>
-      <Grab />
-      <PanelLane lane="side" width="320px" />
-      <PanelHost />
-    </ShellStoreProvider>
-  ));
+    return (
+      <StoreRegistryContext.Provider value={{ shellStore: store }}>
+        <PanelLane lane="side" width="320px" />
+        <PanelHost />
+      </StoreRegistryContext.Provider>
+    );
+  });
   const shown = () =>
     [...container.querySelectorAll('.inspecting')]
       .filter((el) => !el.closest('[style*="display: none"]'))
@@ -181,7 +183,7 @@ describe('an instance kept under the app', () => {
 
     const bound = store.openPanel(
       'inspector',
-      { perspectiveUuid: 'uuid-a', name: 'Ada' },
+      { datasetId: 'uuid-a', name: 'Ada' },
       { key: 'uuid-a', scope: APP_PANEL_SCOPE },
     );
     const global = store.openPanel('inspector', { name: 'Bo' }, { key: 'global', scope: APP_PANEL_SCOPE });
@@ -214,8 +216,8 @@ describe('a logout that does not reload', () => {
     const [who, setWho] = createSignal('did:test:me');
     store.provideAgentDid(who);
 
-    // An app-scope chat open under one agent — the sort whose inputs name a perspective.
-    store.openPanel('inspector', { name: 'Ada', perspectiveUuid: 'uuid-a' }, { scope: APP_PANEL_SCOPE });
+    // An app-scope chat open under one agent — the sort whose inputs name a dataset.
+    store.openPanel('inspector', { name: 'Ada', datasetId: 'uuid-a' }, { scope: APP_PANEL_SCOPE });
     expect(store.panelInstances()).toHaveLength(1);
 
     // Out and in as somebody else, no reload: her panels are not there for him.

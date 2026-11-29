@@ -26,7 +26,7 @@ function value(prop: unknown, state: State): unknown {
   const roots: Record<string, unknown> = {
     surface: { tier: state.tier },
     local: { settingsPage: state.settingsPage },
-    routeStore: { currentPath: state.path, segments: state.path.split('/').filter(Boolean) },
+    navigation: { currentPath: state.path, segments: state.path.split('/').filter(Boolean) },
     // Every entry offered, so every one is checked.
     runtimeStore: { canManageAi: true, canManageApps: true },
     sessionStore: { devFeatures: true },
@@ -37,7 +37,7 @@ function value(prop: unknown, state: State): unknown {
 }
 
 /** Whether a button takes the person to a settings page. */
-const navigates = (n: Node) => handlers(props(n).onClick).some((h) => h.$invoke === 'routeStore.navigate');
+const navigates = (n: Node) => handlers(props(n).onClick).some((h) => h.$invoke === 'navigation.navigate');
 
 /** The words a node draws, joined. */
 function words(node: unknown, state: State): string {
@@ -84,7 +84,7 @@ function press(button: Node, state: State): State {
   const next = { ...state };
   for (const h of handlers(props(button).onClick)) {
     if (h.$setLocal === 'settingsPage') next.settingsPage = h.value as boolean;
-    if (h.$invoke === 'routeStore.navigate') next.path = (h.args as string[])[0];
+    if (h.$invoke === 'navigation.navigate') next.path = (h.args as string[])[0];
   }
   return next;
 }

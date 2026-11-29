@@ -15,7 +15,6 @@ import {
   type BaseStoreOptions,
   createBaseStore,
 } from '../src/frameworks/solid/stores/BaseStore';
-import { START_NOW_HERE_KEY } from '../src/frameworks/solid/stores/IdentityStore';
 import type {
   BaseConnection,
   BaseExecutorState,
@@ -23,6 +22,7 @@ import type {
   BaseIdentitySource,
   BaseIdentityStep,
 } from '../src/shared/platform/baseHost';
+import { START_NOW_HERE_KEY } from '../src/shared/stores/IdentityStore';
 
 const DID = 'did:scid:coasys:1:QmTestIdentity';
 const flush = async () => {

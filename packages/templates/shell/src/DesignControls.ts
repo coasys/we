@@ -41,8 +41,9 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
 import { field, pickerPopover, pickerRow, templateChoice, themeChoice } from '@we/template-kit';
 
-/** Rows whose name contains what is typed in the picker's search box. */
-const matching = (items: SchemaProp) => expr`filter(${items}, { name: { contains: local.pickerSearch } })`;
+/** Rows whose name contains what is typed in the picker's search box, and every row while it is empty. */
+const matching = (items: SchemaProp) =>
+  expr`filter(${items}, local.pickerSearch ? { name: { contains: local.pickerSearch } } : {})`;
 
 /**
  * The flags that hold each picker open, declared together on the rail by `chromeRail`.
@@ -245,7 +246,7 @@ const templateRows = matching({ $: 'group.items' });
  * The same three things a template row does, aimed at the app: choose it, edit it where it is drawn,
  * or fork it. WE's own app is built in, so it is forked rather than edited, as a built-in template is.
  */
-const appRows = expr`filter(templateStore.appTemplateOptions, { label: { contains: local.pickerSearch } })`;
+const appRows = expr`filter(templateStore.appTemplateOptions, local.pickerSearch ? { label: { contains: local.pickerSearch } } : {})`;
 
 function appsSection(): SchemaNode {
   return section('App — around every space', appRows, {
@@ -290,7 +291,7 @@ function layoutsSection(): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: 'count(shellStore.layoutNames) || shellStore.layoutDirty' },
+      condition: { $: 'count(shellStore.layoutNames) || layout.layoutDirty' },
       then: {
         type: 'Column',
         props: { gap: '100' },
@@ -348,7 +349,7 @@ function layoutsSection(): SchemaNode {
           {
             type: '$if',
             props: {
-              condition: { $: 'shellStore.layoutDirty' },
+              condition: { $: 'layout.layoutDirty' },
               then: {
                 type: 'we-button',
                 props: {
@@ -439,7 +440,7 @@ export function templatePicker(): SchemaNode {
             appsSection(),
             {
               type: '$each',
-              props: { items: { $: 'templateStore.switcherGroups' }, as: 'group' },
+              props: { items: { $: 'appearance.switcherGroups' }, as: 'group' },
               children: [
                 section({ $: 'group.label' }, templateRows, {
                   type: '$each',
@@ -531,9 +532,9 @@ export function themePicker(): SchemaNode {
           type: 'Column',
           props: { gap: '100' },
           children: [
-            themeSection('Space themes', 'themeStore.spaceThemes'),
-            themeSection('My themes', 'themeStore.installedThemes'),
-            themeSection('Built-in', 'themeStore.builtInThemes'),
+            themeSection('Space themes', 'appearance.spaceThemes'),
+            themeSection('My themes', 'appearance.installedThemes'),
+            themeSection('Built-in', 'appearance.builtInThemes'),
             /*
               Last, and under its own heading, because it is not a theme.
 
@@ -670,8 +671,8 @@ export const themeNameDialog: SchemaNode = nameDialog({
       */
       {
         $if: {
-          condition: { $: 'result && datasetStore.currentDataset' },
-          then: { $invoke: 'spaceStore.applyTheme', args: [{ $: 'themeStore.currentThemeId' }] },
+          condition: { $: 'result && currentDataset' },
+          then: { $invoke: 'appearance.applyTheme', args: [{ $: 'appearance.currentThemeId' }] },
         },
       },
       { $if: { condition: { $: 'result' }, then: { $invoke: 'editorStore.enterThemeEditing' } } },

@@ -10,16 +10,20 @@
  * back when it closes. A desktop window keeps the two side by side.
  */
 import { cleanup, render } from '@solidjs/testing-library';
+import { solidReactivity } from '@we/reactivity-solid';
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PanelHost } from '../src/frameworks/solid/components/PanelHost';
 import PanelLane from '../src/frameworks/solid/components/PanelLane';
-import { ShellStoreProvider, useShellStore } from '../src/frameworks/solid/stores/ShellStore';
+import { shellHost } from '../src/frameworks/solid/stores/hostState';
+import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { dockRegistry, registerHostDockStore, unregisterHostDockStore } from '../src/shared/registries/dockRegistry';
 import { provideChromeBag, provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
+import { createShellStore, type ShellStore } from '../src/shared/stores/ShellStore';
 
 /** The space's settings: the host's panel, opened by the gear and closed from its own header. */
 const [settingsOpen, setSettingsOpen] = createSignal(false);
@@ -96,26 +100,28 @@ afterEach(() => {
 
 /** The space's row, with its lanes as the Coasys space lays them out. */
 function mountSpace() {
-  let store: ReturnType<typeof useShellStore>;
+  let store!: ShellStore;
   const Grab = () => {
-    store = useShellStore();
     release.push(provideChromeBag(buildTemplateBag({ shellStore: store } as never, { grants: CHROME_TIER }) as never));
     return null;
   };
   let view!: HTMLElement;
-  const { container } = render(() => (
-    <ShellStoreProvider>
-      <Grab />
-      <div style={{ display: 'flex', width: '100%' }}>
-        <PanelLane lane="tree" width="280px" minWidth="220px" resize="end" />
-        <div ref={(el: HTMLElement) => (view = el)} style={{ flex: '1', 'min-width': '0' }} />
-        <PanelLane lane="inspector" width="340px" minWidth="280px" resize="start" foldEmpty />
-      </div>
-      <PanelHost />
-    </ShellStoreProvider>
-  ));
+  const { container } = render(() => {
+    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+    return (
+      <StoreRegistryContext.Provider value={{ shellStore: store }}>
+        <Grab />
+        <div style={{ display: 'flex', width: '100%' }}>
+          <PanelLane lane="tree" width="280px" minWidth="220px" resize="end" />
+          <div ref={(el: HTMLElement) => (view = el)} style={{ flex: '1', 'min-width': '0' }} />
+          <PanelLane lane="inspector" width="340px" minWidth="280px" resize="start" foldEmpty />
+        </div>
+        <PanelHost />
+      </StoreRegistryContext.Provider>
+    );
+  });
   const lanes = [...container.querySelectorAll<HTMLElement>('[data-we-panel-lane]')];
-  return { tree: lanes[0], panel: lanes[1], view, store: store! };
+  return { tree: lanes[0], panel: lanes[1], view, store };
 }
 
 describe("a space's own panel at phone width", () => {

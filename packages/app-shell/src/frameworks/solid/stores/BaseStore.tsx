@@ -36,11 +36,11 @@ import type {
   BaseHost,
   BaseIdentityStep,
 } from '@shared/platform/baseHost';
+import { START_NOW_HERE_KEY } from '@shared/stores/IdentityStore';
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 import { type Accessor, batch, createMemo, createSignal, getOwner, onCleanup } from 'solid-js';
 
 import { credential, NEW_PASSWORD_MIN_LENGTH } from '../credential';
-import { START_NOW_HERE_KEY } from './IdentityStore';
 
 export interface BaseStore {
   /**

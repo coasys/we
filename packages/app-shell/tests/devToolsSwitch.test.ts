@@ -72,7 +72,7 @@ describe('Settings → Developer', () => {
       // One handler or several: a nav entry also marks a page as chosen, for a phone's list.
       const actions = (Array.isArray(onClick) ? onClick : [onClick]) as (Node | undefined)[];
       return actions.some(
-        (action) => action?.$invoke === 'routeStore.navigate' && (action.args as unknown[])?.[0] === '/developer',
+        (action) => action?.$invoke === 'navigation.navigate' && (action.args as unknown[])?.[0] === '/developer',
       );
     });
     expect(navToDeveloper).toBeDefined();
