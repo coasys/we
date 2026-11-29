@@ -7,9 +7,9 @@
  * Pure and framework-agnostic. Operates on plain rows plus a relation map (target + cardinality +
  * foreign key) — the minimal shape any in-memory dataset can provide.
  */
-import type { Aggregation, Filter, IncludeMap, Op, QueryIR, Scalar, Scope, SortKey } from './queryIR';
-import { rangeCompare } from './rangeCompare';
+import type { Aggregation, Filter, IncludeMap, QueryIR, Scope, SortKey } from './queryIR';
 import { RECORD_TYPE_KEY } from './recordContract';
+import { filterMatches } from './whereMatch';
 
 export type Row = Record<string, unknown> & { id: string | number };
 
@@ -31,59 +31,6 @@ export interface InMemoryRelation {
 export interface InMemoryDataset {
   tables: Record<string, Row[]>;
   relations?: Record<string, Record<string, InMemoryRelation>>;
-}
-
-// ─── operators ──────────────────────────────────────────────────────────────────
-
-/** No value: never written, or cleared — a cleared property is removed, not stored as `''`. */
-const isAbsent = (value: unknown) => value == null;
-
-/**
- * A field's value as the text operators search it: text as written, a number, boolean or list as it
- * prints. A record has no text to search; printed, it would be `[object Object]`, which `contains`
- * would find "object" in.
- */
-function searchText(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean' || Array.isArray(value)) return String(value);
-  return '';
-}
-
-function compareOp(actual: unknown, op: Op, value: Scalar | Scalar[], caseSensitive?: boolean): boolean {
-  switch (op) {
-    case 'eq':
-      return actual === value;
-    // A record that never had the field does not match an inequality, any more than an equality —
-    // the production backend's answer, where `!=` over an unbound value excludes the row, as SQL's
-    // three-valued logic excludes NULL. This engine used to answer the other way, so a `not` passed
-    // every test here and came back short in production. `exists: false` is how to ask for absence.
-    case 'ne':
-      return !isAbsent(actual) && actual !== value;
-    case 'lt':
-    case 'lte':
-    case 'gt':
-    case 'gte':
-      return rangeCompare(actual, op, value);
-    case 'in':
-      return Array.isArray(value) && value.includes(actual as Scalar);
-    case 'nin':
-      return !isAbsent(actual) && Array.isArray(value) && !value.includes(actual as Scalar);
-    case 'exists':
-      return value === false ? actual == null : actual != null;
-    case 'contains':
-    case 'startsWith':
-    case 'endsWith': {
-      let a = searchText(actual);
-      let v = String(value ?? '');
-      if (!caseSensitive) {
-        a = a.toLowerCase();
-        v = v.toLowerCase();
-      }
-      return op === 'contains' ? a.includes(v) : op === 'startsWith' ? a.startsWith(v) : a.endsWith(v);
-    }
-    default:
-      return false;
-  }
 }
 
 // ─── relations ──────────────────────────────────────────────────────────────────
@@ -142,18 +89,18 @@ function inDeclaredOrder(rows: Row[], order: unknown): Row[] {
 // ─── filter ─────────────────────────────────────────────────────────────────────
 
 function matchesFilter(row: Row, filter: Filter, entity: string, data: InMemoryDataset): boolean {
-  if ('and' in filter) return filter.and.every((f) => matchesFilter(row, f, entity, data));
-  if ('or' in filter) return filter.or.some((f) => matchesFilter(row, f, entity, data));
-  if ('not' in filter) return !matchesFilter(row, filter.not, entity, data);
-  if ('rel' in filter) {
-    const resolved = relatedRows(row, entity, filter.rel, data);
-    if (!resolved) return false;
-    const matched = filter.where
-      ? resolved.rows.filter((r) => matchesFilter(r, filter.where!, resolved.rel.target, data))
-      : resolved.rows;
-    return filter.op === 'none' ? matched.length === 0 : matched.length > 0;
-  }
-  return compareOp(row[filter.field], filter.op, filter.value, filter.caseSensitive);
+  return filterMatches(
+    filter,
+    (field) => row[field],
+    (rel, op, where) => {
+      const resolved = relatedRows(row, entity, rel, data);
+      if (!resolved) return false;
+      const matched = where
+        ? resolved.rows.filter((r) => matchesFilter(r, where, resolved.rel.target, data))
+        : resolved.rows;
+      return op === 'none' ? matched.length === 0 : matched.length > 0;
+    },
+  );
 }
 
 // ─── sort ───────────────────────────────────────────────────────────────────────
@@ -193,9 +140,8 @@ function applySort(rows: Row[], sort: SortKey[], entity: string, data: InMemoryD
 function computeAggregate(row: Row, entity: string, agg: Aggregation, data: InMemoryDataset): number {
   const resolved = relatedRows(row, entity, agg.over, data);
   if (!resolved) return 0;
-  const set = agg.filter
-    ? resolved.rows.filter((r) => matchesFilter(r, agg.filter!, resolved.rel.target, data))
-    : resolved.rows;
+  const members = agg.transitive ? reachable(resolved.rows, resolved.rel.target, agg.over, data) : resolved.rows;
+  const set = agg.filter ? members.filter((r) => matchesFilter(r, agg.filter!, resolved.rel.target, data)) : members;
   if (agg.fn === 'count') return set.length;
   const values = set.map((r) => Number(r[agg.field!])).filter((n) => !Number.isNaN(n));
   if (values.length === 0) return 0;
@@ -211,6 +157,28 @@ function computeAggregate(row: Row, entity: string, agg: Aggregation, data: InMe
     default:
       return 0;
   }
+}
+
+/**
+ * Everything reached from `first` along `relation` at any depth, `first` included: what a transitive
+ * count counts. A record reached two ways counts once, and the visited set is what stops a cycle.
+ * Answering with the first step alone would be a plausible wrong number.
+ */
+function reachable(first: Row[], entity: string, relation: string, data: InMemoryDataset): Row[] {
+  const seen = new Set<string | number>();
+  const out: Row[] = [];
+  let frontier = first;
+  while (frontier.length) {
+    const next: Row[] = [];
+    for (const r of frontier) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      out.push(r);
+      next.push(...(relatedRows(r, entity, relation, data)?.rows ?? []));
+    }
+    frontier = next;
+  }
+  return out;
 }
 
 /**
@@ -317,8 +285,8 @@ function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryData
 
   if (scope.limitPerAnchor === undefined) return kept;
 
-  // Per-anchor, in the order the rows already carry — the caller's `sort` has not run yet here, so
-  // this mirrors the backend contract rather than promising a "top" N of its own.
+  // Per-anchor, in the order the rows already carry: the query's order when it has one, since
+  // `executeQueryIR` sorts before a bounded walk, and otherwise whichever order they are stored in.
   const takenPerAnchor = new Map<string, number>();
   return kept.filter((r) => {
     const key = scope.direction === 'in' ? idOf(r) : parentOf(r);
@@ -358,6 +326,7 @@ function hydrate(row: Row, entity: string, include: IncludeMap, data: InMemoryDa
         rows = rows.slice(offset, offset + spec.page.limit);
       }
       if (spec.include) rows = rows.map((r) => hydrate(r, classOf(r), spec.include!, data));
+      if (spec.select) rows = rows.map((r) => selected(r, spec.select!, spec.aggregate, spec.include));
     }
     const asObject = resolved.rel.cardinality === 'one' || (spec !== true && spec.first === true);
     out[key] = asObject ? (rows[0] ?? null) : rows;
@@ -372,7 +341,13 @@ export function executeQueryIR(query: QueryIR, data: InMemoryDataset): Row[] {
   const entity = query.entity;
   let rows = (data.tables[entity] ?? []).slice();
 
-  if (query.scope) rows = scopeRows(rows, entity, query.scope, data);
+  if (query.scope) {
+    // A bounded walk keeps the first records of the order where it must drop some, so the order is
+    // applied before the walk chooses; the sort below then orders what was kept.
+    const bounded = query.scope.levels !== undefined || query.scope.limitPerAnchor !== undefined;
+    if (bounded && query.sort) rows = applySort(rows, query.sort, entity, data);
+    rows = scopeRows(rows, entity, query.scope, data);
+  }
   if (query.filter) rows = rows.filter((r) => matchesFilter(r, query.filter!, entity, data));
 
   for (const agg of query.aggregate ?? []) {
@@ -391,19 +366,24 @@ export function executeQueryIR(query: QueryIR, data: InMemoryDataset): Row[] {
   // Scalar projection: keep only `id`, the selected props, and derived fields (aggregate aliases +
   // included relations, which `select` never strips). Cursor paging (`page.after`) is intentionally
   // not handled here — a stable cursor is adapter-specific and can't be minted in JS.
-  if (query.select) {
-    const keep = new Set<string>([
-      'id',
-      ...query.select,
-      ...(query.aggregate ?? []).map((a) => a.as),
-      ...Object.keys(query.include ?? {}),
-    ]);
-    rows = rows.map((r) => {
-      const out = {} as Row;
-      for (const k of Object.keys(r)) if (keep.has(k)) out[k] = r[k];
-      return out;
-    });
-  }
+  if (query.select) rows = rows.map((r) => selected(r, query.select!, query.aggregate, query.include));
 
   return rows;
+}
+
+/**
+ * A row narrowed to `id`, the selected fields and what the query derived on it (count aliases and
+ * included relations, which `select` never strips), and the entity a polymorphic read named.
+ */
+function selected(row: Row, select: string[], aggregate?: Aggregation[], include?: IncludeMap): Row {
+  const keep = new Set<string>([
+    'id',
+    RECORD_TYPE_KEY,
+    ...select,
+    ...(aggregate ?? []).map((a) => a.as),
+    ...Object.keys(include ?? {}),
+  ]);
+  const out = {} as Row;
+  for (const k of Object.keys(row)) if (keep.has(k)) out[k] = row[k];
+  return out;
 }

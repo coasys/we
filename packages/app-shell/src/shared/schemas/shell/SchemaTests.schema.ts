@@ -27,7 +27,7 @@
  *               ships.
  *   - Routing   verifies $routes against the app's *actual* router configuration.
  *   - Queries   validates the AD4M adapter against a real node. In a local-first app the backend is
- *               the user's own install (SDNA versions, perspective state), which cannot be
+ *               the user's own install (SDNA versions, dataset state), which cannot be
  *               reproduced elsewhere — so being able to run this in situ has real diagnostic value.
  *   - Mutations needs templateStore.
  *
@@ -84,8 +84,8 @@ function sectionButton(section: (typeof sections)[number]): SchemaNode {
   return {
     type: 'we-button',
     props: {
-      variant: expr`routeStore.segments[0] == ${section.id} ? 'solid' : 'soft'`,
-      onClick: { $invoke: 'routeStore.navigate', args: [section.path] },
+      variant: expr`navigation.segments[0] == ${section.id} ? 'solid' : 'soft'`,
+      onClick: { $invoke: 'navigation.navigate', args: [section.path] },
     },
     children: [{ type: 'we-icon', props: { name: section.icon, size: 'sm' } }, section.label],
   };
@@ -110,6 +110,7 @@ function testRoute(path: string, template: TemplateSchema): RouteSchema {
 // ---------------------------------------------------------------------------
 
 export const schemaTestsTemplate: TemplateSchema = {
+  schemaVersion: 1,
   meta: {
     name: 'Testing',
     description: 'Schema test suites — benchmark, tokens, mutations, routing',

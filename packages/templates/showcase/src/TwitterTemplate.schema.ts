@@ -23,7 +23,15 @@
  * feed that silently showed one community's posts under a global-looking header.
  */
 import type { RouteSchema, SchemaNode, TemplateSchema } from '@we/schema-shared';
-import { agentByline, collectionFeed, commentThread, emptyState, noReplies, replyCount } from '@we/template-kit';
+import {
+  agentByline,
+  collectionFeed,
+  commentThread,
+  emptyState,
+  MEMBERS,
+  noReplies,
+  replyCount,
+} from '@we/template-kit';
 
 import { composerModal, KIND, signalRow, signalTypesQuery } from './shared.ts';
 
@@ -101,7 +109,7 @@ const membersSection: SchemaNode = {
     { type: 'we-text', props: { variant: 'heading-sm', tag: 'h4' }, children: ['People here'] },
     {
       type: '$each',
-      props: { items: { $: 'filter(spaceStore.members, {}, 6)' }, as: 'member' },
+      props: { items: { $: `slice(${MEMBERS}, 0, 6)` }, as: 'member' },
       children: [
         {
           type: 'Row',
@@ -137,12 +145,12 @@ const leftRail: SchemaNode = {
           type: 'we-button',
           props: {
             variant: {
-              $: "(nav.segment ? nav.segment in routeStore.templateSegments : !count(routeStore.templateSegments)) ? 'soft' : 'ghost'",
+              $: "(nav.segment ? nav.segment in navigation.templateSegments : !count(navigation.templateSegments)) ? 'soft' : 'ghost'",
             },
             width: '100%',
             ax: 'start',
             gap: '300',
-            onClick: { $invoke: 'routeStore.navigate', args: [{ $: 'nav.path' }] },
+            onClick: { $invoke: 'navigation.navigate', args: [{ $: 'nav.path' }] },
           },
           children: [
             { type: 'we-icon', props: { name: { $: 'nav.icon' } } },
@@ -190,7 +198,7 @@ const postCard = (opts: { clickable?: boolean }): SchemaNode => {
         props: {
           variant: 'bare',
           width: '100%',
-          onClick: { $invoke: 'routeStore.navigate', args: ['~/post', { $: '{ query: { id: post.id } }' }] },
+          onClick: { $invoke: 'navigation.navigate', args: ['~/post', { $: '{ query: { id: post.id } }' }] },
         },
         children: [
           {
@@ -307,7 +315,7 @@ const postDetail: RouteSchema = {
         item: {
           $query: {
             entity: 'CollectionBlock',
-            where: { id: { $: 'routeStore.params.id' } },
+            where: { id: { $: 'navigation.params.id' } },
             include: { signals: true },
             limit: 1,
           },
@@ -341,7 +349,7 @@ const postDetail: RouteSchema = {
           props: { px: '400', pb: '600', width: '100%' },
           children: [
             commentThread({
-              anchorId: { $: 'routeStore.params.id' },
+              anchorId: { $: 'navigation.params.id' },
               empty: noReplies(),
               reply: (as) => [
                 {
@@ -368,6 +376,7 @@ const postDetail: RouteSchema = {
 };
 
 export const twitterTemplate: TemplateSchema = {
+  schemaVersion: 1,
   meta: {
     name: 'Twitter',
     description: 'A reverse-chronological feed of the space’s posts, with replies and community signals.',
@@ -425,7 +434,7 @@ export const twitterTemplate: TemplateSchema = {
         collectionFeed({
           kind: KIND.post,
           as: 'post',
-          where: { author: { eq: { $: 'sessionStore.me.did' } } },
+          where: { author: { eq: { $: 'me.did' } } },
           include: { signals: true },
           empty: emptyState({ icon: 'user', label: 'posts of your own', delay: 0 }),
           children: [postCard({ clickable: true })],
