@@ -230,7 +230,7 @@ an ad4m change closes it, which is the cue to delete the entry.
 configures its waker as the AD4M plugin does (`get_mention_waker_config` over the executor's MCP
 endpoint, opened by `@coasys/ad4m`'s `WakerSubscriptionManager`), and what a person writes arrives
 signed by a second agent, as sync delivers it. A mention is the `we://mention` link to the bot's
-DID, never the name in the text: a post through WE's own `createBlocks` (the link from its root) and
+DID, never the name in the text: a post through WE's own `writePost` (the link from its root) and
 a feed line written as a module writes one (the link from the line) each wake the bot, labelled by a
 name in no profile or by a shortened DID. The bot's own post mentioning itself does not. It never
 writes to an agent it did not create: against an executor already running it only reads the agent's
@@ -291,6 +291,9 @@ node scripts/ad4m-executor.mjs --path    # print which binary would run
 The pinned one is the executor ad4m's CI built for that commit (the same files as above), kept in
 a cache outside the repositories, one directory per commit:
 `~/.cache/we/ad4m-executor/<commit>/ad4m-executor` (under `$XDG_CACHE_HOME` when that is set).
+A version pin's commit is its npm `gitHead`. With npm out of reach, the resolver runs the commit
+that `crates/custody/Cargo.toml` names, which `pnpm bump:ad4m` writes with every pin, so a cached
+executor still starts offline. An unknown version still fails.
 Keyed by commit, a file there is that commit's executor, so nothing has to be checked: switching to
 a branch that pins another commit finds it, or downloads it once, and every WE checkout on the
 machine shares the cache. The five most recently used commits are kept. `pnpm dev:electron` runs the

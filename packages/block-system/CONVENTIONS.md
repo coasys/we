@@ -43,6 +43,14 @@ marks — the transcribe pipeline, the notes module — produces a well-formed b
 - **Annotations** are open by `type` and carry data: `link { href }`, `mention { did }`,
   `nodeLink { node }`. A mention is also written as a `we://mention` relation on the root, which is
   where "who is named in this post" is answered — nothing queryable lives only in `marks`.
+- **Some marks are drawn, never stored.** Text another writer left unmarked is marked when it is
+  drawn, and nothing is written back — the stored marks are the writer's, and what the writer
+  marked always wins. Two places do it, both in `shared/`:
+  - `findUrls` / `withFoundLinks` (`links.ts`): bare URLs become links. The composer's typing and
+    paste rules ask the same `findUrls`, so a URL ends in the same place however it arrived.
+  - `markdownToBlocks` (`markdown.ts`): a typed chat line is drawn as the blocks its markdown makes,
+    with no flag saying so (a spoken one is drawn as said). Every stored mark is carried through the
+    parse on the words it was over, so the composer's bold and a bot's mentions both survive it.
 
 ### Where the truth is
 
@@ -235,17 +243,20 @@ modifying the global registry:
 
 Persistence lives in `@we/block-shared/src/serialization.ts`.
 
-**Save:** `createBlocks(perspective, document)` uploads any `FileData` assets (replacing them with
-file-storage addresses), creates one model per block linked via `children`, writes the Portable
-Text blob and the `textContent` search index onto the root, and reconciles `we://mention` edges.
+**Save:** `writePost(dataset, document, { invoker, … })` uploads any `FileData` assets
+(replacing them with file-storage addresses in the blob), plans each block's id, encodes the
+Portable Text blob, the `textContent` search index and the mentions, and runs `core.createPost`,
+which creates one model per block linked via `children` and the root holding them, in one
+operation. `planPost` is the first half alone, for an operation that calls `core.createPost`
+(`core.composeCard`).
 
-**Edit:** `reconcileBlocks(perspective, root, document)` updates blocks whose `_key` survived,
+**Edit:** `reconcileBlocks(dataset, root, document)` updates blocks whose `_key` survived,
 creates the rest, and computes removals **against `document.base`** — the keys the author loaded —
 so a block another agent added meanwhile is kept and re-linked rather than deleted. It refuses any
 collection whose `mode` is not `document` (see `modes.ts`).
 
 **Load:** `decodeEditorState(blob)` accepts the current blob, a document or bare blocks;
-`loadBlocks(perspective, rootId)` rebuilds the composition from the models when there is no blob, or
+`loadBlocks(dataset, rootId)` rebuilds the composition from the models when there is no blob, or
 the blob is behind.
 
 The composer's `onSave` hands over a `ContentDocument` — `{ _type: 'document', blocks, base }` —

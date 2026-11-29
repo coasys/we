@@ -1,7 +1,15 @@
 import { PALETTE_HUES, role, SURFACE_IMAGE_ROLES, TYPE_ROLES } from '@we/tokens';
 import { z } from 'zod';
 
-import type { RouteSchema, SchemaNode, SchemaProp, TemplateMeta, TemplateSchema, ThemeOverrides } from './types';
+import type {
+  ExpressionToken,
+  RouteSchema,
+  SchemaNode,
+  SchemaProp,
+  TemplateMeta,
+  TemplateSchema,
+  ThemeOverrides,
+} from './types';
 
 // Zod's JIT probe trips Electron's production CSP — see the note in @we/backend-shared's
 // queryIR.ts. Repeated per module because the probe fires on the first `z.object()`.
@@ -211,9 +219,9 @@ const zActionToken = z
     onFinally: z.array(lazyToken).optional(),
   })
   .strict();
-// Neutral authoring DSL — `entity` (the entity to query) + `dataset` (the perspective/store handle).
-// `where`/`order`/`include`/`limit` are the concise DSL; the compiler maps them to the IR. No AD4M
-// vocab (`model`/`perspective`) — templates author neutral.
+// Neutral authoring DSL — `entity` (the entity to query) + `dataset` (the store path to its handle).
+// `where`/`order`/`include`/`limit` are the concise DSL; the compiler maps them to the IR. No
+// backend's own vocabulary (`model`, or its word for a dataset) — templates author neutral.
 const zQuery = z.object({
   // A name, a list of names (one query over all of them), or an expression answering with either.
   entity: z.union([z.string().min(1), z.array(z.string().min(1)), z.record(z.string(), z.unknown())]),
@@ -279,7 +287,16 @@ const zSetLocalToken = z.union([
   z.object({ $setLocal: z.string().min(1), merge: z.record(z.string(), z.unknown()) }).strict(),
 ]);
 const zTouchToken = z.object({ $touch: z.string().min(1) }).strict();
-const zResetLocalToken = z.object({ $resetLocal: z.string().min(1) }).strict();
+// `'$scope'` is the one value defined: a field name here used to be accepted and then ignored, the
+// handler resetting the whole scope whatever it named. A refinement rather than a literal, so a
+// union of tokens reports this message rather than another branch's unrecognised key.
+const zResetLocalToken = z
+  .object({
+    $resetLocal: z
+      .string()
+      .refine((v) => v === '$scope', '$resetLocal resets the whole enclosing scope and takes only "$scope".'),
+  })
+  .strict();
 const zToggleLocalToken = z.object({ $toggleLocal: z.string().min(1) }).strict();
 const zToggleLocalInToken = z.object({ $toggleLocalIn: z.string().min(1), value: z.unknown() }).strict();
 const zCallLocalToken = z.object({ $callLocal: z.string().min(1) }).strict();
@@ -338,6 +355,50 @@ const zLocalStateDeclaration = z.record(z.string(), zLocalStateField);
 const zQueryStateField = zQuery; // $queries entries use the same neutral query grammar
 const zQueriesDeclaration = z.record(z.string(), zQueryStateField);
 
+/**
+ * What a child is: text, a node, or an expression drawn as its value. No other token — a handler in a
+ * child has no event to run on, and a query no owner to hold its subscription; a question for the
+ * backend is hoisted into `$queries`.
+ *
+ * A token is refused in words before the union is tried, since the union can only say which key it
+ * did not recognise, and "Unrecognized key: $invoke" does not tell the author where it goes instead.
+ */
+const HANDLER_KEYS = new Set([
+  '$invoke',
+  '$if',
+  '$setLocal',
+  '$touch',
+  '$resetLocal',
+  '$toggleLocal',
+  '$toggleLocalIn',
+  '$callLocal',
+]);
+const zChild = z.union([lazySchemaNode, z.string(), zExpressionToken]);
+const zChildren = z.array(z.custom<SchemaNode | string | ExpressionToken>()).superRefine((children, ctx) => {
+  children.forEach((child, index) => {
+    const misplaced =
+      typeof child === 'object' && child !== null && !Array.isArray(child) && !('type' in child) && !('id' in child)
+        ? Object.keys(child).find((key) => key.startsWith('$') && key !== '$')
+        : undefined;
+    if (misplaced) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [index],
+        message:
+          misplaced === '$query'
+            ? 'A child is text, a node or an expression. A $query has no owner here: hoist it into $queries and read it back as local.<name>.'
+            : HANDLER_KEYS.has(misplaced)
+              ? `A child is text, a node or an expression. ${misplaced} has no event to run on here: put it in an event prop such as onClick.`
+              : `A child is text, a node or an expression ({ "$": "…" }); ${misplaced} is not a token.`,
+      });
+      return;
+    }
+    const parsed = zChild.safeParse(child);
+    if (!parsed.success)
+      for (const issue of parsed.error.issues) ctx.addIssue({ ...issue, path: [index, ...issue.path] });
+  });
+});
+
 /** Known node-level operator types */
 export const NODE_OPERATORS = new Set(['$each', '$if', '$routes']);
 
@@ -349,7 +410,7 @@ function schemaNodeShape() {
     slots: z.record(z.string(), lazySchemaNode).optional(),
     slot: z.string().optional(),
     routes: z.array(lazyRouteSchema).optional(),
-    children: z.array(z.union([lazySchemaNode, z.string(), zPropToken])).optional(),
+    children: zChildren.optional(),
     theme: zThemeOverrides.optional(),
     styles: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
     $localState: zLocalStateDeclaration.optional(),
@@ -456,8 +517,15 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     segment: z.string().optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
     keepAlive: z.boolean().optional(),
-    /** The modules this interface reaches by name. See `TemplateMeta.requires`. */
-    requires: z.object({ modules: z.array(z.string()).optional() }).optional(),
+    /** The profiles and modules (required and optional) this interface names. See `TemplateMeta.requires`. */
+    requires: z
+      .object({
+        profiles: z.array(z.string()).optional(),
+        modules: z.array(z.string()).optional(),
+        optionalModules: z.array(z.string()).optional(),
+      })
+      .strict()
+      .optional(),
     /** Fixed chrome this shell paints, for floating panels to clear. See `TemplateMeta.chromeReserve`. */
     chromeReserve: z
       .object({
@@ -553,7 +621,8 @@ export const zTemplateSchema: z.ZodType<TemplateSchema> = z
     ...schemaNodeShape(),
     author: z.string().optional(),
     templateVersion: z.number().optional(),
-    schemaVersion: z.number().optional(),
+    // Required in the format; a reader supplies 1 for a template stored without it (readTemplate).
+    schemaVersion: z.number().int().positive(),
     meta: zTemplateMeta,
     _fromSpace: z.boolean().optional(),
     source: z.object({ bundle: z.string(), version: z.string(), piece: z.string() }).strict().optional(),

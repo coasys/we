@@ -92,7 +92,7 @@ describe('the Coasys cartridge', () => {
       if (Array.isArray(node)) {
         const invoked = node.map((step) => (step as { $invoke?: string } | null)?.$invoke);
         const close = invoked.indexOf('shellStore.closeShellView');
-        if (close >= 0 && invoked.indexOf('spaceStore.navigateToSpace') > close) offenders.push(path);
+        if (close >= 0 && invoked.indexOf('navigation.navigateToSpace') > close) offenders.push(path);
         node.forEach((item, i) => walk(item, `${path}[${i}]`));
       } else if (node && typeof node === 'object')
         for (const [key, value] of Object.entries(node)) walk(value, `${path}.${key}`);
@@ -147,15 +147,15 @@ describe('the Coasys cartridge', () => {
   });
 
   /*
-    WE's rail carries the extraction panel's button; this interface has no rail, so the call page is
+    WE's rail carries the interpretation panel's button; this interface has no rail, so the call page is
     where a way back to the panel has to live. It is the rail's own action — `launchModule` on the
     panel's dock — so a press toggles and an open-but-hidden panel is brought forward, not closed.
   */
-  it('opens the extraction panel from a call’s bar, the rail’s own way', () => {
+  it('opens the interpretation panel from a call’s bar, the rail’s own way', () => {
     const aside = { children: callBarAside("'call-1'") };
     const button = findNode(
       aside,
-      (n) => n.type === 'we-button' && JSON.stringify(n.props).includes('transcribe:extraction'),
+      (n) => n.type === 'we-button' && JSON.stringify(n.props).includes('transcribe:interpretation'),
     )!;
     expect(button).toBeDefined();
     // "Interpretation" is the word the team agreed on, on the button and on its tooltip.
@@ -166,10 +166,10 @@ describe('the Coasys cartridge', () => {
     expect((tooltip?.props as { content?: unknown } | undefined)?.content).toBe('Interpretation');
     expect(JSON.stringify(callBarAside("'call-1'"))).not.toContain('Extraction');
     expect(JSON.stringify(button.props)).toContain('spaceStore.launchModule');
-    expect(JSON.stringify(button.props)).toContain('transcribe:extraction');
+    expect(JSON.stringify(button.props)).toContain('transcribe:interpretation');
     // The panel's own glyph, and its state on the button.
     expect(JSON.stringify(button)).toContain('sparkle');
-    expect(JSON.stringify(button.props)).toContain('modules.transcribe.extractionOpen');
+    expect(JSON.stringify(button.props)).toContain('modules.transcribe.interpretationOpen');
     // The transcript export it sits beside is still offered the same way.
     expect(JSON.stringify(callBarAside("'call-1'"))).toContain('spaceStore.exportCallTranscript');
   });
@@ -182,8 +182,9 @@ describe('the Coasys cartridge', () => {
   it('offers the Interpretation button only where the space has transcription on', () => {
     type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
     const aside = callBarAside("'call-1'") as Node[];
-    const gate = aside.find((n) => n.type === '$if' && JSON.stringify(n.props).includes('transcribe:extraction')) as
-      Node | undefined;
+    const gate = aside.find(
+      (n) => n.type === '$if' && JSON.stringify(n.props).includes('transcribe:interpretation'),
+    ) as Node | undefined;
     expect((gate?.props?.condition as { $?: string } | undefined)?.$).toBe("'transcribe' in spaceStore.activeModules");
     const exportNode = aside[aside.length - 1];
     expect(JSON.stringify(exportNode)).toContain('spaceStore.exportCallTranscript');
@@ -192,7 +193,7 @@ describe('the Coasys cartridge', () => {
 
   /*
     A call's page names its call to the modules, not only to the record view: the panel, its count
-    on the button and the transcript read `routeStore.params.call`, so an address without it showed
+    on the button and the transcript read `navigation.params.call`, so an address without it showed
     the joined call (or the space) on another call's page.
   */
   it('puts the call on its page’s address the way the modules read it', () => {
@@ -229,7 +230,7 @@ describe('the Coasys cartridge', () => {
             ?.impl(args, { context: {}, stores: {} }),
       });
     const roots = (waiting: number, running = false) => ({
-      routeStore: { params: { call: 'call-1' } },
+      navigation: { params: { call: 'call-1' } },
       spaceStore: { root: 'space-root' },
       modules: {
         transcribe: {
@@ -242,10 +243,10 @@ describe('the Coasys cartridge', () => {
     type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
     const button = findNode(
       { children: callBarAside("'call-1'") },
-      (n) => n.type === 'we-button' && JSON.stringify(n.props).includes('transcribe:extraction'),
+      (n) => n.type === 'we-button' && JSON.stringify(n.props).includes('transcribe:interpretation'),
     ) as Node;
     const subject =
-      'routeStore.params.call ? routeStore.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
+      'navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
       'spaceStore.root)';
     expect(JSON.stringify(button)).toContain(`modules.transcribe.proposalsFor[${subject}]`);
 
@@ -279,12 +280,12 @@ describe('the Coasys cartridge', () => {
   });
 
   /*
-    "Find or ask" scopes its chat to the member's *local* perspective id. `Space.uuid` is the
+    "Find or ask" scopes its chat to the member's *local* dataset id. `Space.uuid` is the
     creator's own local uuid, synced verbatim into every member's copy — on a joined space it names
-    a perspective this device does not hold, so a chat pinned to it ran against nobody's graph (and
+    a dataset this device does not hold, so a chat pinned to it ran against nobody's graph (and
     on the gate, hid itself for every member but the creator). Evaluated as the renderer does.
   */
-  it('asks the space chat against the local perspective, never the synced Space.uuid', () => {
+  it('asks the space chat against the local dataset, never the synced Space.uuid', () => {
     const input = findNode(
       treeSection,
       (n) => (n.props as { placeholder?: unknown } | undefined)?.placeholder === 'Find or ask',
@@ -294,15 +295,15 @@ describe('the Coasys cartridge', () => {
     expect(enter.$invoke).toBe('chatStore.openChat');
     const source = enter.args![0].$;
     expect(source).toContain('datasetStore.currentDataset.id');
-    expect(source).not.toContain('spaceStore.currentSpace.uuid');
+    expect(source).not.toContain('spaceSettings.currentSpace.uuid');
 
     const asked = evaluateExpression(parseExpression(source), {
       root: (name) => ({
         bound: true,
         value: {
-          // A joined space: the local perspective id is not the uuid the creator's record synced in.
-          datasetStore: { currentDataset: { id: 'local-perspective-uuid', sharedId: 'we://shared-cid' } },
-          spaceStore: { currentSpace: { uuid: 'creator-uuid', name: 'Garden club' } },
+          // A joined space: the local dataset id is not the uuid the creator's record synced in.
+          datasetStore: { currentDataset: { id: 'local-dataset-uuid', sharedId: 'we://shared-cid' } },
+          spaceSettings: { currentSpace: { uuid: 'creator-uuid', name: 'Garden club' } },
           local: { findQuery: 'what is growing?' },
         }[name],
       }),
@@ -312,7 +313,7 @@ describe('the Coasys cartridge', () => {
           ?.impl(args, { context: {}, stores: {} }),
     });
     expect(asked).toEqual({
-      perspectiveUuid: 'local-perspective-uuid',
+      datasetId: 'local-dataset-uuid',
       spaceName: 'Garden club',
       draft: 'what is growing?',
     });
@@ -336,7 +337,7 @@ describe('the Coasys cartridge', () => {
       callPage,
       (n) => n.type === '$part' && (n.props as { id?: unknown } | undefined)?.id === 'feed.callFeed',
     );
-    expect((placement!.props as { subject?: unknown }).subject).toEqual({ $: 'routeStore.params.id' });
+    expect((placement!.props as { subject?: unknown }).subject).toEqual({ $: 'navigation.params.id' });
 
     // Not inside any `$if`: nothing about the reader or the call's state hides it.
     const gated = findNode(callPage, (n) => n.type === '$if' && JSON.stringify(n).includes('"feed.callFeed"'));
@@ -418,8 +419,8 @@ describe('the Coasys cartridge', () => {
     const graph = findNode(coasys.shell, (n) => n.type === 'GraphView')!;
     const props = graph.props as Record<string, unknown>;
     const options = (props.seeds as { options: Record<string, unknown> }).options;
-    expect(JSON.stringify(options.canvas)).toContain('spaceStore.landmarks.canvas');
-    expect(options.contains).toEqual({ $: 'shapeStore.extractionCandidates' });
+    expect(JSON.stringify(options.canvas)).toContain("{ name: 'canvas' }).node");
+    expect(options.contains).toEqual({ $: 'shapeStore.interpretationCandidates' });
     expect(options.connections).toBe('Relationship');
     expect(options.pending).toBeTruthy();
     expect((props.nodeActions as { id: string }[]).map((a) => a.id)).toEqual(
@@ -474,7 +475,7 @@ describe('the Coasys cartridge', () => {
     it("offers the space's built-in, its own templates and the agent's, and not every built-in", () => {
       const row = (id: string) => ({ id, name: id });
       const roots = {
-        templateStore: {
+        appearance: {
           currentSwitcherId: 'coasys-space',
           switcherGroups: [
             { label: 'Space templates', items: [row('space::ours')] },
@@ -482,7 +483,7 @@ describe('the Coasys cartridge', () => {
             { label: 'Built-in', items: [row('coasys-space'), row('workshop'), row('default')] },
           ],
         },
-        spaceStore: { spaceDefaultTemplateId: 'coasys-space' },
+        spaceSettings: { spaceDefaultTemplateId: 'coasys-space' },
       };
       const ids = (evaluate(SPACE_TEMPLATE_CHOICES, roots) as { id: string }[]).map((t) => t.id);
       expect(ids).toEqual(['coasys-space', 'space::ours', 'mine']);
@@ -496,18 +497,18 @@ describe('the Coasys cartridge', () => {
       expect(tree).toContain(JSON.stringify(chooseTemplate("split(event.detail.value, '|')[1]")));
       expect(tree).toContain(JSON.stringify(chooseTheme("split(event.detail.value, '|')[1]")));
       // Reset layout is the template row's own, offered once the layout has been moved.
-      expect(tree).toContain('shellStore.resetTemplateLayout');
+      expect(tree).toContain('layout.resetTemplateLayout');
     });
   });
 
   describe('in Canvas mode', () => {
     const at = (path: string[], params: Record<string, string>, extra: Record<string, unknown> = {}) => {
       const roots: Record<string, unknown> = {
-        routeStore: { templateSegments: path, params },
-        spaceStore: { spacePath: '/space/s1', landmarks: { canvas: 'c1' }, policy: { sentences: [] } },
+        navigation: { templateSegments: path, params, spacePath: '/space/s1' },
+        spaceStore: { policy: { sentences: [] } },
         workflowStore: { open: null },
         shapeStore: { spaceShapes: [] },
-        local: { others: 'dim' },
+        local: { others: 'dim', spaceLandmarks: [{ id: 'l1', name: 'canvas', node: 'c1' }] },
         ...extra,
       };
       return (prop: unknown) =>
@@ -535,7 +536,6 @@ describe('the Coasys cartridge', () => {
         )
         .map((card) => card.id);
     const SPACE = {
-      spacePath: '/space/s1',
       root: 'space-root',
       landmarks: { canvas: 'c1' },
       policy: { sentences: [] },
@@ -548,17 +548,17 @@ describe('the Coasys cartridge', () => {
     it('says what to do on an empty canvas, rather than the canvas’s address', () => {
       const empty = (graph.props as { empty: unknown }).empty;
       expect(at([], { view: 'canvas' })(empty)).toMatch(/^Nothing on this canvas yet\. Double-click/);
-      const noCanvas = at([], { view: 'canvas' }, { spaceStore: { landmarks: {}, policy: { sentences: [] } } });
+      const noCanvas = at([], { view: 'canvas' }, { local: { others: 'dim', spaceLandmarks: [] } });
       expect(noCanvas(empty)).toMatch(/^This space has no canvas/);
     });
 
     it('is drawn beside the pages, by the mode in the address', () => {
       const view = (coasys.shell.children as SchemaNode[])[1];
-      expect(JSON.stringify(view)).toContain("routeStore.params.view == 'canvas'");
+      expect(JSON.stringify(view)).toContain("navigation.params.view == 'canvas'");
       expect(JSON.stringify(view)).toContain('"type":"$routes"');
     });
 
-    it('dims to what was extracted from the call chosen, what a person made, or what is in a workflow', () => {
+    it('dims to what was interpreted from the call chosen, what a person made, or what is in a workflow', () => {
       expect(dims(at(['record'], { kind: 'call', id: 'call-1', view: 'canvas' }))).toEqual([
         { when: { 'data.origin': { not: 'call-1' } }, style: { opacity: FOCUS_DIM } },
       ]);
@@ -704,9 +704,9 @@ describe('the Coasys cartridge', () => {
       const onNodeClick = (vocab.props as { onNodeClick: { $if: { condition: unknown; then: unknown } }[] })
         .onNodeClick[1];
       expect(onNodeClick.$if.then).toEqual([
-        { $invoke: 'routeStore.setParam', args: ['cardType', { $: 'event.recordType' }] },
-        { $invoke: 'routeStore.setParam', args: ['card', { $: 'event.recordId' }] },
-        { $invoke: 'shellStore.openTemplatePanel', args: ['inspector'] },
+        { $invoke: 'navigation.setParam', args: ['cardType', { $: 'event.recordType' }] },
+        { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
+        { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
       ]);
       const pressed = (recordId: string, recordType: string) =>
         at([], { view: 'canvas' }, { event: { recordId, recordType } })(onNodeClick.$if.condition);
@@ -1148,7 +1148,7 @@ describe('the Coasys cartridge', () => {
         const [first, second] = (h.args ?? []).map((arg) =>
           arg && typeof arg === 'object' && '$' in arg ? evaluate(arg) : arg,
         );
-        if (h.$invoke === 'routeStore.setParam') return `?${first}=${second}`;
+        if (h.$invoke === 'navigation.setParam') return `?${first}=${second}`;
         const query = (second as { query?: Record<string, string> } | undefined)?.query;
         return query ? `${first}?${new URLSearchParams(query)}` : first;
       };
@@ -1323,7 +1323,7 @@ describe('the Coasys cartridge', () => {
         // The strip sits under the `$if` that reads "not on the map".
         const notOnMap = findNode(canvasPane, (n) => {
           const condition = (n.props as { condition?: { $?: unknown } } | undefined)?.condition?.$;
-          return n.type === '$if' && condition === "!((routeStore.params.view == 'canvas') && routeStore.params.dna)";
+          return n.type === '$if' && condition === "!((navigation.params.view == 'canvas') && navigation.params.dna)";
         });
         expect(JSON.stringify(notOnMap)).toContain('"$toggleLocal":"treeMode"');
       });
@@ -1522,7 +1522,7 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
       root: (name) => ({
         bound: true,
         value: {
-          routeStore: { params: { channel: FEED }, templateSegments: [] },
+          navigation: { params: { channel: FEED }, templateSegments: [] },
           spaceStore,
           local: {},
           modules: { transcribe: {}, call: {} },
@@ -1637,5 +1637,31 @@ describe('the Coasys space’s lists of calls', () => {
       not on its first page, and the executor answers one read at a time.
     */
     expect(treeSection.$queries?.calls).toMatchObject({ when: { $: 'spaceStore.firstScreenOpen' } });
+  });
+});
+
+describe('the tree’s Start a call', () => {
+  /*
+    It used to be `goToCall`, which with nothing running continues the call the address names. On a
+    Coasys space the address keeps naming a call after it ends — joining writes `?call=`, nothing
+    removes it, and the router gives a page back its last query string — so pressing Start a call on
+    the Calls list rejoined the first call the space ever had.
+  */
+  const button = () =>
+    findNode(
+      treeSection,
+      (node) =>
+        node.type === 'we-button' &&
+        JSON.stringify((node as { children?: unknown }).children ?? []).includes('"Start a call"'),
+    ) as { props: { onClick: unknown } } | undefined;
+
+  it('starts a new call, never continuing the one the address names', () => {
+    expect(button()?.props.onClick).toEqual({ $invoke: 'modules.call.startCall' });
+  });
+
+  it('is offered only while no call is running here, so starting one never splits a meeting', () => {
+    const lineage = pathTo(treeSection, (node) => node === button()) ?? [];
+    const gate = lineage.find((node) => node.type === '$if') as { props: { condition: { $: string } } };
+    expect(gate.props.condition.$).toContain('!count(modules.call.liveCalls)');
   });
 });

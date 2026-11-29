@@ -54,20 +54,20 @@ export interface FeedLine {
   updatedAt: string;
   author: string;
   text: string;
-  marks: string;
+  marks: unknown[];
   /** `spoken`, `typed`, `corrected`, or `''` — which, for a line WE did not write, is a bot's. */
   source: string;
   /** The call it was said in, or `''` for a message typed straight into the space. */
   call: string;
   callTitle: string;
   replyTo: { id: string; author: string; text: string } | null;
-  /** The line as one block for a renderer, when it has marks — see `lineContent`. */
+  /** The line as the blocks a renderer draws, or `null` for a line with no words — see `lineContent`. */
   content: Record<string, unknown>[] | null;
   /** Sent from here and not yet read back — drawn at once, dimmed, until a read of the window has it. */
   sending: boolean;
 }
 
-/** One thing extracted or made, grouped — see the module comment. */
+/** One thing interpretation found or somebody made, grouped — see the module comment. */
 export interface FeedActivity {
   kind: 'activity';
   id: string;
@@ -96,7 +96,7 @@ export interface FeedWindowOptions {
   root: string;
   /**
    * Where what extraction found is kept, when that is not `root` — the space collection, for the
-   * Feed of one call. Then only what was extracted from `root` is drawn: the same groups the space's
+   * Feed of one call. Then only what was interpreted from `root` is drawn: the same groups the space's
    * Feed draws for that call, read by the ids the call's own `extracted` names.
    */
   activityRoot?: string;
@@ -174,7 +174,7 @@ function toLine(row: Row, call: string, callTitle: string): FeedLine {
     updatedAt: text(row.updatedAt),
     author: text(row.author),
     text: text(row.text),
-    marks: text(row.marks),
+    marks: Array.isArray(row.marks) ? row.marks : [],
     source: text(row.source),
     call,
     callTitle,

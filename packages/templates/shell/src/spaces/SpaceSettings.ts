@@ -49,12 +49,12 @@ import { spaceVocabularySection } from './SpaceVocabulary.ts';
  * that installs one which does not must still be able to change their template back.
  */
 
-/** Read the space the *page* is for out of the route. `/spaces/<uuid>` → segments[1]. */
-const routeSpaceUuid = { $: 'routeStore.segments[1]' };
+/** Read the space the *page* is for out of the address. `/spaces/space?id=<dataset id>`. */
+const routeSpaceId = { $: 'navigation.params.id' };
 
 const backLink: SchemaNode = {
   type: 'we-button',
-  props: { variant: 'ghost', size: 'sm', ax: 'start', onClick: { $invoke: 'routeStore.navigate', args: ['/spaces'] } },
+  props: { variant: 'ghost', size: 'sm', ax: 'start', onClick: { $invoke: 'navigation.navigate', args: ['/spaces'] } },
   children: [
     { type: 'we-icon', props: { name: 'arrow-left' } },
     { type: 'we-text', props: { variant: 'label' }, children: ['All spaces'] },
@@ -102,7 +102,7 @@ const pageHeader: SchemaNode = {
       props: {
         variant: 'soft',
         size: 'sm',
-        onClick: { $invoke: 'spaceStore.navigateToSpace', args: [{ $: 'space.uuid' }] },
+        onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.id' }] },
       },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Open'] },
@@ -149,7 +149,7 @@ const saveMetaOnBlur = [
         { $setLocal: 'saving', value: true },
         {
           $invoke: 'spaceStore.updateSpaceMeta',
-          args: [{ name: { $: 'local.editName' }, description: { $: 'local.editDescription' } }, { $: 'space.uuid' }],
+          args: [{ name: { $: 'local.editName' }, description: { $: 'local.editDescription' } }, { $: 'space.id' }],
           onFinally: [
             { $setLocal: 'metaDirty', value: false },
             { $setLocal: 'saving', value: false },
@@ -165,7 +165,7 @@ const isListed = { $: "space.discovery == 'listed'" };
 /**
  * Whether the space appears on the global discovery globe.
  *
- * Reads `$space.discovery` rather than `spaceStore.currentSpace.discovery` — the row being
+ * Reads `$space.discovery` rather than `spaceSettings.currentSpace.discovery` — the row being
  * configured is usually not the space on screen, and the store accessor would answer for the wrong
  * one. The write names the space for the same reason.
  *
@@ -186,7 +186,7 @@ const discoveryRow: SchemaNode = attributeRow({
       labelOff: 'Hidden',
       onChange: {
         $invoke: 'spaceStore.updateSpaceMeta',
-        args: [{ discovery: expr`${isListed} ? 'hidden' : 'listed'` }, { $: 'space.uuid' }],
+        args: [{ discovery: expr`${isListed} ? 'hidden' : 'listed'` }, { $: 'space.id' }],
       },
     },
   },
@@ -198,7 +198,7 @@ const saveLocationOnBlur = [
       condition: { $: 'local.locationDirty' },
       then: {
         $invoke: 'spaceStore.updateSpaceMeta',
-        args: [{ location: { $: 'local.location' } }, { $: 'space.uuid' }],
+        args: [{ location: { $: 'local.location' } }, { $: 'space.id' }],
         onFinally: [{ $setLocal: 'locationDirty', value: false }],
       },
     },
@@ -233,7 +233,7 @@ const locationRow: SchemaNode = attributeRow({
               tone: 'danger',
               onClick: [
                 { $setLocal: 'location', value: null },
-                { $invoke: 'spaceStore.updateSpaceMeta', args: [{ location: null }, { $: 'space.uuid' }] },
+                { $invoke: 'spaceStore.updateSpaceMeta', args: [{ location: null }, { $: 'space.id' }] },
               ],
             },
             children: [
@@ -271,7 +271,7 @@ const locationEditor: SchemaNode = {
                   { $setLocal: 'location', value: { $: 'event.detail' } },
                   {
                     $invoke: 'spaceStore.updateSpaceMeta',
-                    args: [{ location: { $: 'local.location' } }, { $: 'space.uuid' }],
+                    args: [{ location: { $: 'local.location' } }, { $: 'space.id' }],
                   },
                 ],
               },
@@ -507,7 +507,7 @@ const shareSection: SchemaNode = {
               props: {
                 variant: 'soft',
                 size: 'sm',
-                onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'space.uuid' }] },
+                onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'space.id' }] },
               },
               children: [
                 { type: 'we-icon', props: { name: 'copy' } },
@@ -557,7 +557,7 @@ const shareSection: SchemaNode = {
                       props: {
                         variant: 'soft',
                         size: 'sm',
-                        onClick: { $invoke: 'spaceStore.copyGuestLink', args: [{ $: 'space.uuid' }] },
+                        onClick: { $invoke: 'spaceStore.copyGuestLink', args: [{ $: 'space.id' }] },
                       },
                       children: [
                         { type: 'we-icon', props: { name: 'copy' } },
@@ -603,7 +603,7 @@ const shareSection: SchemaNode = {
                   props: {
                     variant: 'secondary',
                     size: 'sm',
-                    onClick: { $invoke: 'spaceStore.shareSpace', args: [{ $: 'space.uuid' }] },
+                    onClick: { $invoke: 'spaceStore.shareSpace', args: [{ $: 'space.id' }] },
                   },
                   children: ['Try again'],
                 },
@@ -651,10 +651,10 @@ const personalAppearanceSection: SchemaNode = {
           type: 'we-select',
           props: {
             value: { $: 'space.templateOverride' },
-            options: { $: 'spaceStore.templateOverrideOptions' },
+            options: { $: 'appearance.templateOverrideOptions' },
             onChange: {
-              $invoke: 'spaceStore.setSpaceTemplateOverride',
-              args: [{ $: 'event.detail' }, { $: 'space.uuid' }],
+              $invoke: 'appearance.setSpaceTemplateOverride',
+              args: [{ $: 'event.detail' }, { $: 'space.id' }],
             },
           },
         },
@@ -668,10 +668,10 @@ const personalAppearanceSection: SchemaNode = {
           type: 'we-select',
           props: {
             value: { $: 'space.themeOverride' },
-            options: { $: 'spaceStore.themeOverrideOptions' },
+            options: { $: 'appearance.themeOverrideOptions' },
             onChange: {
-              $invoke: 'spaceStore.setSpaceThemeOverride',
-              args: [{ $: 'event.detail' }, { $: 'space.uuid' }],
+              $invoke: 'appearance.setSpaceThemeOverride',
+              args: [{ $: 'event.detail' }, { $: 'space.id' }],
             },
           },
         },
@@ -726,8 +726,8 @@ const moduleRow: SchemaNode = {
                 // A bare `$event.detail`, never wrapped: an operator object around it would be
                 // evaluated at render time, before the event exists. See `setModuleVisible`.
                 onChange: {
-                  $invoke: 'spaceStore.setModuleVisible',
-                  args: [{ $: 'mod.id' }, { $: 'event.detail' }, { $: 'space.uuid' }],
+                  $invoke: 'spaceSettings.setModuleVisible',
+                  args: [{ $: 'mod.id' }, { $: 'event.detail' }, { $: 'space.id' }],
                 },
               },
             },
@@ -747,7 +747,7 @@ const moduleRow: SchemaNode = {
                 disabled: { $: '!space.canAdminister' },
                 onChange: {
                   $invoke: 'spaceStore.setModuleEnabled',
-                  args: [{ $: 'mod.id' }, { $: 'event.detail' }, { $: 'space.uuid' }],
+                  args: [{ $: 'mod.id' }, { $: 'event.detail' }, { $: 'space.id' }],
                 },
               },
             },
@@ -830,7 +830,7 @@ function settingColumn(label: string, control: SchemaNode): SchemaNode {
 }
 
 /** This agent's own answer to the setting the row is about, or nothing where they have no say. */
-const MINE = 'find(spaceStore.myModuleSettings, { group: setting.group, key: setting.key })';
+const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: setting.key })';
 
 /**
  * What each capability lets this space decide — rendered from what the modules declare.
@@ -939,7 +939,7 @@ const moduleSettingsSection: SchemaNode = {
                           settingControl({
                             value: { $: `${MINE}.value` },
                             disabled: { $: `${MINE}.locked` },
-                            action: 'spaceStore.setMyModuleSetting',
+                            action: 'spaceSettings.setMyModuleSetting',
                             args: [{ $: 'setting.group' }, { $: 'setting.key' }],
                           }),
                         ),
@@ -1035,7 +1035,7 @@ const callSettingsSection: SchemaNode = {
  * priced like one.
  *
  * A default and only that: each call or channel holds its own answer, copied from this when it is
- * made, and is changed from the Extraction panel by whoever is in it. Said in the copy, because the
+ * made, and is changed from the Interpretation panel by whoever is in it. Said in the copy, because the
  * obvious reading of a switch in settings is that it governs everything now, and a community that
  * flipped it expecting a meeting under way to stop would see nothing happen.
  *
@@ -1056,7 +1056,7 @@ const autoInterpretSection: SchemaNode = {
           type: 'Column',
           props: { gap: '100', flex: '1' },
           children: [
-            { type: 'we-text', props: { variant: 'label' }, children: ['Extract new calls automatically'] },
+            { type: 'we-text', props: { variant: 'label' }, children: ['Interpret new calls automatically'] },
             {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-faint' },
@@ -1068,7 +1068,7 @@ const autoInterpretSection: SchemaNode = {
                     marked for it — including any the community defined — so the sentence names the
                     act rather than enumerating a list that is no longer fixed.
                   */
-                  $: "space.canAdminister ? 'Where a new call or channel starts. Whatever it is set to look for is written down as the conversation happens, without anyone pressing Extract. Each conversation can then be changed in the Extraction panel. Runs on a member’s node and costs them an AI call each time.' : 'Where a new call or channel starts. Each conversation can be changed in the Extraction panel by whoever is in it. Changing this default needs someone who administers the space.'",
+                  $: "space.canAdminister ? 'Where a new call or channel starts. Whatever it is set to look for is written down as the conversation happens, without anyone pressing Interpret. Each conversation can then be changed in the Interpretation panel. Runs on a member’s node and costs them an AI call each time.' : 'Where a new call or channel starts. Each conversation can be changed in the Interpretation panel by whoever is in it. Changing this default needs someone who administers the space.'",
                 },
               ],
             },
@@ -1078,11 +1078,11 @@ const autoInterpretSection: SchemaNode = {
           type: 'we-switch',
           props: {
             size: 'sm',
-            checked: { $: 'spaceStore.autoInterpret' },
+            checked: { $: 'spaceSettings.currentSpace.autoInterpret == true' },
             disabled: { $: '!space.canAdminister' },
             // Bare `$event.detail` — an operator around it would resolve at render time, before
             // the event exists. Same reason as the module switches above.
-            onChange: { $invoke: 'spaceStore.setAutoInterpret', args: [{ $: 'event.detail' }, { $: 'space.uuid' }] },
+            onChange: { $invoke: 'spaceStore.setAutoInterpret', args: [{ $: 'event.detail' }, { $: 'space.id' }] },
           },
         },
       ],
@@ -1093,7 +1093,7 @@ const autoInterpretSection: SchemaNode = {
 /**
  * Whether extraction shows its working to the whole space.
  *
- * Beside auto-extraction because it is the same feature seen from the other side: whoever turned
+ * Beside auto-interpretation because it is the same feature seen from the other side: whoever turned
  * that on is exactly who might want to see what it is doing. It was a switch inside each expanded
  * pass in the call bar, which repeated one setting per row and implied it applied to that pass.
  *
@@ -1105,7 +1105,7 @@ const autoInterpretSection: SchemaNode = {
 /**
  * How deep conversations go here.
  *
- * Beside automatic extraction because it is the same kind of decision: a community answering for
+ * Beside automatic interpretation because it is the same kind of decision: a community answering for
  * everyone about what one of WE's own capabilities does, rather than a module being switched on.
  *
  * The wording is careful about what changes, because the honest answer is "less than you would
@@ -1145,13 +1145,13 @@ const threadModeSection: SchemaNode = {
             width: '180px',
             // Anything but the stored 'flat' reads as fractal, so a space that predates the setting
             // shows what it has always done rather than an empty picker.
-            value: { $: "spaceStore.currentSpace.threadMode == 'flat' ? 'flat' : 'fractal'" },
+            value: { $: "spaceSettings.currentSpace.threadMode == 'flat' ? 'flat' : 'fractal'" },
             disabled: { $: '!space.canAdminister' },
             options: [
               { label: 'Branching', value: 'fractal' },
               { label: 'One level', value: 'flat' },
             ],
-            onChange: { $invoke: 'spaceStore.setThreadMode', args: [{ $: 'event.detail' }, { $: 'space.uuid' }] },
+            onChange: { $invoke: 'spaceStore.setThreadMode', args: [{ $: 'event.detail' }, { $: 'space.id' }] },
           },
         },
       ],
@@ -1165,7 +1165,7 @@ const threadModeSection: SchemaNode = {
  * The middle of three layers. The codebase decides what is a *candidate* — an entity earns that by
  * having AI hints, a dedup key and no required field a model cannot satisfy, which is why no image
  * or file block is one. This decides which candidates a new call or channel here starts with, as a
- * copy. Each conversation then holds its own list, changed from the Extraction panel.
+ * copy. Each conversation then holds its own list, changed from the Interpretation panel.
  *
  * That middle layer exists because the alternative is WE asserting what every community's calls are
  * about. Tasks and events as a fixed default is an assumption about meeting culture; a space that
@@ -1178,7 +1178,7 @@ const threadModeSection: SchemaNode = {
  * Administer-only, like the switches above: what a space extracts is written into everyone's copy
  * and spends whichever member's node runs the pass.
  */
-const extractionTargetsSection: SchemaNode = {
+const interpretationTargetsSection: SchemaNode = {
   type: 'Column',
   props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -1192,7 +1192,7 @@ const extractionTargetsSection: SchemaNode = {
           props: { variant: 'footnote', color: 'text-faint' },
           children: [
             {
-              $: "space.canAdminister ? 'The models a new call or channel starts out looking for. Each conversation can then add or remove them in the Extraction panel. Every model named costs tokens on every pass, so keep the list to what this community actually talks about.' : 'The models a new call or channel starts out looking for. Changing this default needs someone who administers the space.'",
+              $: "space.canAdminister ? 'The models a new call or channel starts out looking for. Each conversation can then add or remove them in the Interpretation panel. Every model named costs tokens on every pass, so keep the list to what this community actually talks about.' : 'The models a new call or channel starts out looking for. Changing this default needs someone who administers the space.'",
             },
           ],
         },
@@ -1203,20 +1203,20 @@ const extractionTargetsSection: SchemaNode = {
 
       A list of what is enabled cannot be turned into a list of what could be, so a settings page
       that showed only the current targets would give a community no way to add one. The rows come
-      from `shapeStore.extractionCandidates`, which is core vocabulary marked extractable plus this
+      from `shapeStore.interpretationCandidates`, which is core vocabulary marked interpretable plus this
       space's own adopted models.
     */
     {
       type: '$if',
       props: {
-        condition: { $: 'count(shapeStore.extractionCandidates)' },
+        condition: { $: 'count(shapeStore.interpretationCandidates)' },
         then: {
           type: 'Column',
           props: { gap: '100' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'shapeStore.extractionCandidates' }, as: 'candidate' },
+              props: { items: { $: 'shapeStore.interpretationCandidates' }, as: 'candidate' },
               children: [
                 {
                   type: 'Row',
@@ -1228,13 +1228,13 @@ const extractionTargetsSection: SchemaNode = {
                       props: {
                         size: 'sm',
                         label: { $: 'candidate' },
-                        checked: { $: 'candidate in spaceStore.extractionTargets' },
+                        checked: { $: 'candidate in spaceStore.interpretationTargets' },
                         disabled: { $: '!space.canAdminister' },
                         // Bare `event.detail` — an operator around it would resolve at render time,
                         // before the event exists.
                         onChange: {
-                          $invoke: 'spaceStore.setExtractionTarget',
-                          args: [{ $: 'candidate' }, { $: 'event.detail' }, { $: 'space.uuid' }],
+                          $invoke: 'spaceStore.setInterpretationTarget',
+                          args: [{ $: 'candidate' }, { $: 'event.detail' }, { $: 'space.id' }],
                         },
                       },
                     },
@@ -1252,7 +1252,7 @@ const extractionTargetsSection: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "'Relationship' in spaceStore.extractionTargets" },
+                condition: { $: "'Relationship' in spaceStore.interpretationTargets" },
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-faint' },
@@ -1274,7 +1274,7 @@ const extractionTargetsSection: SchemaNode = {
         else: {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-faint' },
-          children: ['Nothing in this space can be extracted yet. Models declare it, in Vocabulary.'],
+          children: ['Nothing in this space can be interpreted yet. Models declare it, in Vocabulary.'],
         },
       },
     },
@@ -1364,10 +1364,10 @@ const tabPanel = (key: string, children: SchemaNode[], fill?: boolean): SchemaNo
 };
 
 /**
- * The settings themselves, for whichever space `uuid` names.
+ * The settings themselves, for whichever space `id` names (its dataset id).
  *
  * `$each` over a one-item filter rather than a `$find`, because it is the context variable that is
- * wanted: every control below reads `$space.uuid` to name what it is writing to. `chrome` is
+ * wanted: every control below reads `space.id` to name what it is writing to. `chrome` is
  * whatever the host puts above the tabs, and it is inside the loop because it names the space too.
  *
  * The tab lives in `$localState` rather than a route: the panel has no router, and giving the page
@@ -1378,7 +1378,7 @@ const tabPanel = (key: string, children: SchemaNode[], fill?: boolean): SchemaNo
  * `fill` says the host has given this a box to fit rather than a page to grow down: the column takes
  * the height it is offered and the open tab scrolls inside it. See {@link tabPanel}.
  */
-export function spaceSettingsBody(uuid: SchemaProp, chrome: SchemaNode[], fill?: boolean): SchemaNode {
+export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: boolean): SchemaNode {
   // A flex child that fills its parent needs a zero minimum as well as a grow — its automatic
   // minimum is its content, so without this the column grows past the panel instead of scrolling.
   const fills = fill ? { flex: '1', minHeight: '0' } : {};
@@ -1407,7 +1407,7 @@ export function spaceSettingsBody(uuid: SchemaProp, chrome: SchemaNode[], fill?:
       {
         type: '$each',
         props: {
-          items: expr`filter(spaceStore.spaceList, { uuid: ${uuid} })`,
+          items: expr`filter(spaceStore.spaceList, { id: ${id} })`,
           as: 'space',
         },
         children: [
@@ -1523,7 +1523,7 @@ export function spaceSettingsBody(uuid: SchemaProp, chrome: SchemaNode[], fill?:
                           moduleSettingsSection,
                           callSettingsSection,
                           autoInterpretSection,
-                          extractionTargetsSection,
+                          interpretationTargetsSection,
                           threadModeSection,
                         ],
                         fill,
@@ -1567,4 +1567,4 @@ export function spaceSettingsBody(uuid: SchemaProp, chrome: SchemaNode[], fill?:
 }
 
 /** The page in Settings → Spaces & data, for whichever row was clicked. */
-export const spaceSettingsPage: SchemaNode = spaceSettingsBody(routeSpaceUuid, [backLink, pageHeader]);
+export const spaceSettingsPage: SchemaNode = spaceSettingsBody(routeSpaceId, [backLink, pageHeader]);
