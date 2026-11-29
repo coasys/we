@@ -49,6 +49,7 @@ import { type Ad4mLifecycleOptions, createAd4mAgentSession, createAd4mDatasetLif
 import { compileManifest, manifestToEntries } from './manifestCompiler';
 import { createAd4mModelAdmin } from './modelAdminAdapter';
 import { createAd4mShapeStore } from './nativeShapes';
+import { installParameterNames } from './parameterNames';
 import { installParentByRelation } from './parentByRelation';
 import { buildEntityClasses, buildEntityManifest, getForeignShacl } from './perspectiveHelpers';
 import { createAd4mReferencePort } from './referencePort';
@@ -65,7 +66,9 @@ import {
   ROOT_MODELS,
   SPACE_MODELS,
 } from './sdnaEntities';
+import { installSideBySideAuthor } from './sideBySideAuthor';
 import { installStagedRecords } from './stagedRecords';
+import { installToOneValues } from './toOneValues';
 import { runAd4mTransaction } from './transactions';
 import { createAd4mTranscriptionPort } from './transcriptionAdapter';
 import { createAd4mWorkflowPort } from './workflowPort';
@@ -204,12 +207,21 @@ export function createAd4mBackendPorts(
   // And the host's write check, asked before every create, edit, delete and relation write any model
   // makes — the one place none of them can go around. See `writeChecks.ts`.
   installWriteChecks(Ad4mModel);
+  // And a to-one relation held as the one id it reads back as, from the moment it is written.
+  // Outside the write check, so the check sees the id. See `toOneValues.ts`.
+  installToOneValues(Ad4mModel);
   // And containment: AD4M stores it as `has_child`, so a `parent` scope that names the neutral key
   // is translated before any model sees it. See `containment.ts`.
   installContainmentPredicate(Ad4mModel);
   // And a parent named by the relation it joins, which is how the contract names one — translated to
   // the predicate AD4M stores it under before any model sees it. See `parentByRelation.ts`.
   installParentByRelation(Ad4mModel);
+  // And a `where` naming `author` beside a property, sent in the form the executor answers rather
+  // than the one it times out on. See `sideBySideAuthor.ts`.
+  installSideBySideAuthor(Ad4mModel);
+  // And a property stored under a predicate holding the word `value`, written so the executor does
+  // not substitute into the predicate. See `parameterNames.ts`.
+  installParameterNames(Ad4mModel);
   // And a create under an id the caller chose, refused when that id is already held. See
   // `callerIds.ts`.
   installCallerIds(Ad4mModel);

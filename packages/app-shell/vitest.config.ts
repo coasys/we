@@ -179,6 +179,8 @@ const SOLID_TESTS = [
   'tests/spaceRecordWait.test.ts',
   // The real router, buildRoutes and the renderer together: where a template's links go.
   'tests/templateNavigation.test.tsx',
+  // The same pieces, with the routes on one side of a condition: which page comes back.
+  'tests/routesBehindCondition.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
