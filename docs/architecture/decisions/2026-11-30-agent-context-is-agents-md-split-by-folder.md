@@ -13,6 +13,10 @@ reference, most of it about packages the task never touches. Folder files load o
 in that folder. Claude Code reads `AGENTS.md` only when no `CLAUDE.md` exists in the folder or above it,
 so a root `CLAUDE.md` copy hid every folder file from it.
 
+**Requires.** Claude Code v2.1.277 or later, and v2.1.281 or later in sessions such as those on Amazon
+Bedrock or with telemetry disabled ([its memory docs](https://code.claude.com/docs/en/memory#agents-md)).
+For an older version, the supported response is to update Claude Code, not to add a `CLAUDE.md`.
+
 **Rejected.**
 
 - _One root file, generated as now._ Simple, but every session pays for all of it.

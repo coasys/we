@@ -26,6 +26,8 @@ interface ReferenceFile {
   /** Which half of the root index lists it. */
   audience: 'codebase' | 'authoring';
   about: string;
+  /** What its content is built from, as paths from the repository root: its header tells an author to edit these. */
+  source: string[];
   /** Other reference files the same work needs, which this folder's loading does not bring in. */
   related?: string[];
   parts: string[];
@@ -55,6 +57,11 @@ const TEMPLATES = 'packages/templates/AGENTS.md';
 const AD4M = 'packages/backend-system/ad4m/AGENTS.md';
 const E2E = 'packages/e2e/AGENTS.md';
 
+/** Formats every extracted list and writes the sentences around it. */
+const ASSEMBLER = 'packages/ai-context/src/assembler.ts';
+const fragment = (name: string) => `packages/ai-context/src/fragments/${name}.ts`;
+const DEV_PATTERNS = fragment('dev-patterns');
+
 /** Where a component's plugin registry goes; one not named here stays beside the component registry. */
 const CATALOG_HOMES: Record<string, string> = { GraphView: GRAPH, CesiumGlobe: GLOBE };
 
@@ -75,6 +82,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Packages',
       audience: 'codebase',
       about: 'What each package is, how they layer, how a schema becomes DOM and where to look.',
+      source: [fragment('architecture'), DEV_PATTERNS],
       parts: [packageArchitecture, dev.packageConventions],
     },
     {
@@ -82,6 +90,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Contribution surfaces',
       audience: 'codebase',
       about: 'Read before creating a file: where a change belongs and what registers it.',
+      source: [fragment('contribution-surfaces')],
       parts: [contributionSurfaces],
     },
     {
@@ -89,6 +98,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Development',
       audience: 'codebase',
       about: 'Working on the repository, whatever the folder: branches and PRs, the executor, rebuilding.',
+      source: [DEV_PATTERNS],
       parts: [dev.gitWorkflow, dev.executor, dev.executorBuild, dev.rebuilding],
     },
     {
@@ -96,6 +106,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'App shell',
       audience: 'codebase',
       about: 'Writing Solid over the design system and its web components.',
+      source: [DEV_PATTERNS],
       related: [STORES, COMPONENTS, DS_PROPS],
       parts: [dev.designSystemInTypeScript, dev.solidAndLit],
     },
@@ -104,6 +115,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'AD4M backend adapter',
       audience: 'codebase',
       about: 'Reading the graph and its shapes from inside the adapter.',
+      source: [DEV_PATTERNS],
       related: [ENTITIES],
       parts: [dev.adapterPatterns],
     },
@@ -112,6 +124,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Call module',
       audience: 'codebase',
       about: 'Looking at a call without a second person.',
+      source: [DEV_PATTERNS],
       parts: [dev.syntheticParticipants],
     },
     {
@@ -119,6 +132,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'End-to-end tests',
       audience: 'codebase',
       about: 'Which kind of live test to write, and what it runs against.',
+      source: [DEV_PATTERNS],
       related: [DEVELOPMENT],
       parts: [dev.endToEndTests],
     },
@@ -127,6 +141,13 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Schema system',
       audience: 'authoring',
       about: 'The template format: node structure, expressions, handlers and block-level structures.',
+      source: [
+        fragment('schema-operators'),
+        'packages/schema-system/expressions/src/functions.ts',
+        'packages/schema-system/shared/src/formFunctions.ts',
+        'packages/app-shell/src/shared/sources/index.ts',
+        DEV_PATTERNS,
+      ],
       related: [COMPONENTS, STORES, TEMPLATES],
       parts: [sections.schemaOperators, dev.closedGrammar],
     },
@@ -135,6 +156,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Templates',
       audience: 'authoring',
       about: 'Writing templates, views and fragments: store usage, shapes to copy, routing, panels and rules.',
+      source: [...['store-patterns', 'patterns', 'routing', 'panels', 'rules'].map(fragment), DEV_PATTERNS],
       related: [SCHEMA, COMPONENTS, DS_PROPS, TOKENS, STORES, MODULES, ENTITIES],
       parts: [
         sections.storePatterns,
@@ -150,6 +172,17 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Design system',
       audience: 'authoring',
       about: 'Every element and component a template may name, with its props.',
+      source: [
+        'packages/design-system/3-primitives/src',
+        'packages/design-system/4-components/src',
+        'packages/design-system/5-widgets/src',
+        'packages/block-system/frameworks/solid/src',
+        'packages/graph-system/frameworks/solid/src',
+        'packages/app-shell/src/frameworks/solid/registries/componentRegistry.tsx',
+        'packages/ai-context/src/extractors/cem.ts',
+        'we-seed.json',
+        ASSEMBLER,
+      ],
       related: [DS_PROPS, TOKENS, THEMES],
       parts: [
         sections.componentRegistry,
@@ -162,6 +195,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Design System Props',
       audience: 'authoring',
       about: 'The layout, visual, flex, typography and state props the design system shares.',
+      source: [fragment('design-system-props')],
       related: [TOKENS],
       parts: [sections.designSystemProps],
     },
@@ -170,6 +204,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Design tokens',
       audience: 'authoring',
       about: 'The token names and values.',
+      source: ['packages/design-system/1-tokens/src', ASSEMBLER],
       related: [DS_PROPS],
       parts: [sections.tokens],
     },
@@ -178,6 +213,15 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Themes',
       audience: 'authoring',
       about: 'What a theme can say.',
+      source: [
+        'packages/design-system/2-themes/src/reference.ts',
+        'packages/design-system/2-themes/src/themeSettings.ts',
+        'packages/design-system/2-themes/src/display.ts',
+        'packages/design-system/1-tokens/src/families.ts',
+        'packages/design-system/1-tokens/src/componentTheme.ts',
+        'packages/design-system/1-tokens/src/surfaceImages.ts',
+        fragment('theming'),
+      ],
       related: [DS_PROPS, TOKENS],
       parts: [theming],
     },
@@ -186,6 +230,12 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Stores',
       audience: 'authoring',
       about: 'Every store member a template can name. Add a member here by describing it in the fragment.',
+      source: [
+        fragment('stores'),
+        'packages/app-shell/src/shared/stores',
+        'packages/app-shell/src/shared/registries/templateSurface.ts',
+        'packages/schema-system/shared/src/profiles',
+      ],
       related: [TEMPLATES],
       parts: [sections.stores],
     },
@@ -194,6 +244,14 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Entities',
       audience: 'authoring',
       about: 'The record types, the declared operations that write them, and how to use them from TypeScript.',
+      source: [
+        'packages/entities/src/manifest',
+        'packages/entities/src/operations',
+        'packages/module-system',
+        'we-seed.json',
+        ASSEMBLER,
+        DEV_PATTERNS,
+      ],
       parts: [sections.models, sections.operations, dev.recordPatterns],
     },
     {
@@ -201,6 +259,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Feature modules',
       audience: 'authoring',
       about: 'The bundled modules and everything a template may name of each.',
+      source: ['we-seed.json', 'packages/module-system', ASSEMBLER],
       related: [TEMPLATES],
       parts: [sections.modules],
     },
@@ -209,6 +268,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Graph plugins',
       audience: 'authoring',
       about: 'The plugin names GraphView resolves from its props.',
+      source: ['packages/module-system/graph/src/catalog.ts', ASSEMBLER],
       related: [COMPONENTS],
       parts: catalogs(GRAPH),
     },
@@ -217,6 +277,7 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Globe layers',
       audience: 'authoring',
       about: 'The layer names the globe resolves from its props.',
+      source: ['packages/module-system/globe/module/src/catalog.ts', ASSEMBLER],
       related: [COMPONENTS],
       parts: catalogs(GLOBE),
     },
@@ -248,11 +309,12 @@ function referenceContent(file: ReferenceFile): string {
     `# ${file.title}`,
     [
       'This file is auto-generated by `@we/ai-context`. Do not edit manually.',
-      'Edit `packages/ai-context/src/` and run `pnpm --filter @we/ai-context generate-context`.',
+      'Edit its sources, listed below, and run `pnpm --filter @we/ai-context generate-context`.',
       `The index of every reference file is in ${link(file.path, ROOT)}.`,
     ].join('\n'),
     file.about,
-    file.related && `Also read: ${file.related.map((path) => link(file.path, path)).join(', ')}.`,
+    ['Sources, from the repository root:', '', ...file.source.map((path) => `- \`${path}\``)].join('\n'),
+    file.related?.length && `Also read: ${file.related.map((path) => link(file.path, path)).join(', ')}.`,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -293,6 +355,7 @@ function rootContent(files: ReferenceFile[]): string {
 export function layoutFiles(sections: ReturnType<typeof referenceSections>): OutputFile[] {
   const files = referenceFiles(sections).filter((file) => file.parts.some((part) => part.trim()));
   const root = rootContent(files);
+  const written = new Set(files.map((file) => file.path));
   // The same text from another folder, so its links are re-pointed from there.
   const mirrored = (path: string) =>
     root.replace(/\]\((?!https?:|#)([^)\s]+)\)/g, (_, target: string) => {
@@ -302,6 +365,10 @@ export function layoutFiles(sections: ReturnType<typeof referenceSections>): Out
   return [
     { path: ROOT, content: root },
     ...MIRRORS.map((path) => ({ path, content: mirrored(path) })),
-    ...files.map((file) => ({ path: file.path, content: referenceContent(file) })),
+    // A file this deployment has nothing for is not written, so nothing may send a reader to it.
+    ...files.map((file) => ({
+      path: file.path,
+      content: referenceContent({ ...file, related: file.related?.filter((path) => written.has(path)) }),
+    })),
   ];
 }

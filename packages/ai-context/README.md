@@ -29,9 +29,14 @@ agent session, so it holds only orientation, rules and an index built from that 
 is in exactly one file, that links resolve, and that each output is covered by `.gitattributes` and
 `.prettierignore`.
 
+Each entry also lists its `source`: the paths its content is built from, which the file's header names
+as what to edit. Its `related` files become the header's "Also read" links, less any this run does not
+write because the deployment has nothing for it.
+
 To add a section, add its fragment export (or a key in `referenceSections`) to a file's `parts` in
-`layout.ts`; to add a file, add an entry there. Generated files are not deleted by a run, so remove
-one by hand when its entry goes; the tests fail on a file the root no longer links.
+`layout.ts` and what it is built from to its `source`; to add a file, add an entry there. Generated
+files are not deleted by a run, so remove one by hand when its entry goes; the tests fail on a file the
+root no longer links.
 
 The repository has no `CLAUDE.md`, and none should be added: Claude Code reads `AGENTS.md` only when
 no `CLAUDE.md` is in the working folder or above it.

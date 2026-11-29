@@ -88,7 +88,7 @@ commit both together.
 
 | File | Source to edit instead |
 |---|---|
-| Every \`AGENTS.md\` in the index, \`docs/reference/\`, \`.github/copilot-instructions.md\`, \`.cursor/rules/we-schema.mdc\` | \`packages/ai-context/src/fragments/\` (where a section goes: \`layout.ts\`); extracted lists come from the code they describe |
+| Every \`AGENTS.md\` in the index, \`docs/reference/\`, \`.github/copilot-instructions.md\`, \`.cursor/rules/we-schema.mdc\` | The sources its header names; the root and its copies: \`packages/ai-context/src/fragments/\` (where a section goes: \`layout.ts\`) |
 | \`packages/ai-context/src/schemaContext.ts\` | \`packages/ai-context/src/fragments/\` or \`assembler.ts\` |
 | \`packages/ai-context/context.json\`, \`packages/schema-system/shared/src/generated/\`, \`packages/schema-system/conformance/catalog/node-props.json\` | \`packages/ai-context/src/generate.ts\`, or the code it extracts from |
 `;

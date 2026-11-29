@@ -11,11 +11,20 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { referenceSections } from '../assembler.js';
 import * as architecture from '../fragments/architecture.js';
 import * as contributionSurfaces from '../fragments/contribution-surfaces.js';
+import * as designSystemProps from '../fragments/design-system-props.js';
 import * as devPatterns from '../fragments/dev-patterns.js';
+import * as panels from '../fragments/panels.js';
+import * as patterns from '../fragments/patterns.js';
+import * as routing from '../fragments/routing.js';
+import * as rules from '../fragments/rules.js';
+import * as storePatterns from '../fragments/store-patterns.js';
 import * as theming from '../fragments/theming.js';
+import { layoutFiles } from '../layout.js';
 import { schemaContext } from '../schemaContext.js';
+import type { AssembledContext } from '../types.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const read = (path: string) => readFileSync(resolve(repoRoot, path), 'utf-8');
@@ -56,6 +65,30 @@ const schemaSections = sectionsOf(schemaContext);
 const codebaseSections = [architecture, contributionSurfaces, theming, devPatterns]
   .flatMap((fragment) => Object.values(fragment) as string[])
   .flatMap(sectionsOf);
+
+/** The files a deployment gets, from the committed context with some of it changed. */
+function filesFor(change: Partial<AssembledContext>) {
+  const fragments = {
+    schemaOperators: '## Schema Structure',
+    designSystemProps: designSystemProps.designSystemProps,
+    stores: '## Stores',
+    storePatterns: storePatterns.storePatterns,
+    patterns: patterns.patterns,
+    routing: routing.routing,
+    panels: panels.panels,
+    rules: rules.rules,
+  };
+  const context = { ...JSON.parse(read('packages/ai-context/context.json')), fragments, ...change };
+  return layoutFiles(referenceSections(context));
+}
+
+/** The source paths a file's header names. */
+const sourcesOf = (path: string) =>
+  [
+    ...read(path)
+      .split('\n---\n')[0]
+      .matchAll(/^- `([^`]+)`/gm),
+  ].map((m) => m[1]);
 
 describe('the files agents load', () => {
   it('keeps the root AGENTS.md short enough to load into every session', () => {
@@ -109,6 +142,74 @@ describe('the files agents load', () => {
         .map((link) => `${path} → ${link}`),
     );
     expect(broken).toEqual([]);
+  });
+
+  it.each<[string, Partial<AssembledContext>]>([
+    ['everything', {}],
+    ['no modules', { modules: [] }],
+    ['no plugin catalogues', { pluginCatalogs: [] }],
+  ])('links only files it writes, for a deployment with %s', (_, change) => {
+    // On disk the full set is always there, so a link to a file this deployment goes without has to be
+    // caught against what the run writes.
+    const files = filesFor(change);
+    const written = new Set(files.map((file) => file.path));
+    const broken = files.flatMap(({ path, content }) =>
+      linksIn(content)
+        .map((link) => posix.join(posix.dirname(path), link))
+        .filter((target) => !written.has(target))
+        .filter((target) => generated.includes(target) || !existsSync(resolve(repoRoot, target)))
+        .map((target) => `${path} → ${target}`),
+    );
+    expect(broken).toEqual([]);
+  });
+
+  it('names sources that exist in the header of every reference file', () => {
+    const references = generated.filter((path) => path !== 'AGENTS.md');
+    expect(references.filter((path) => !sourcesOf(path).length)).toEqual([]);
+    expect(
+      references.flatMap((path) => sourcesOf(path).filter((source) => !existsSync(resolve(repoRoot, source)))),
+    ).toEqual([]);
+  });
+
+  it('names the fragment of every hand-written section in the header of the file holding it', () => {
+    const fragments = {
+      architecture,
+      'contribution-surfaces': contributionSurfaces,
+      'design-system-props': designSystemProps,
+      'dev-patterns': devPatterns,
+      panels,
+      patterns,
+      routing,
+      rules,
+      'store-patterns': storePatterns,
+      theming,
+    };
+    const unnamed = Object.entries(fragments).flatMap(([name, fragment]) =>
+      (Object.values(fragment) as string[]).flatMap(sectionsOf).flatMap((section) => {
+        const source = `packages/ai-context/src/fragments/${name}.ts`;
+        return generated
+          .filter((path) => path !== 'AGENTS.md' && read(path).includes(section))
+          .filter((path) => !sourcesOf(path).includes(source))
+          .map((path) => `${path} → ${source}`);
+      }),
+    );
+    expect([...new Set(unnamed)]).toEqual([]);
+  });
+
+  it.each([
+    ['packages/design-system/2-themes/AGENTS.md', 'packages/design-system/2-themes/src/reference.ts'],
+    ['packages/design-system/2-themes/AGENTS.md', 'packages/design-system/2-themes/src/themeSettings.ts'],
+    ['packages/design-system/1-tokens/AGENTS.md', 'packages/design-system/1-tokens/src'],
+    ['packages/design-system/AGENTS.md', 'packages/design-system/3-primitives/src'],
+    ['packages/schema-system/AGENTS.md', 'packages/ai-context/src/fragments/schema-operators.ts'],
+    ['packages/schema-system/AGENTS.md', 'packages/schema-system/expressions/src/functions.ts'],
+    ['packages/app-shell/src/shared/stores/AGENTS.md', 'packages/ai-context/src/fragments/stores.ts'],
+    ['packages/entities/AGENTS.md', 'packages/entities/src/manifest'],
+    ['packages/module-system/AGENTS.md', 'we-seed.json'],
+    ['packages/graph-system/AGENTS.md', 'packages/module-system/graph/src/catalog.ts'],
+    ['packages/module-system/globe/AGENTS.md', 'packages/module-system/globe/module/src/catalog.ts'],
+  ])('names in the header of %s where its content comes from: %s', (path, source) => {
+    expect(sourcesOf(path)).toContain(source);
   });
 
   it('says where each plugin registry is, in the file that introduces them', () => {
