@@ -77,6 +77,12 @@ jobs:
       - name: Check we-* props
         run: pnpm check:we-props
 
+      # Same kind again, and needs nothing built. A Solid import under app-shell's shared/ or in a
+      # package marked neutral compiles and passes every test under Solid; only a host on another
+      # framework would notice. The allowlist of files not yet converted may only shrink.
+      - name: Check neutral stores
+        run: pnpm check:neutral-stores
+
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -165,6 +171,12 @@ jobs:
     name: Test
     needs: build
     runs-on: ubuntu-latest
+    # The test reactivity port runs sibling effects in a seeded shuffle. A fixed seed would explore
+    # one ordering on every run, so CI takes a new one each run; a failure prints the seed it ran
+    # under, and `WE_REACTIVITY_SEED=<n> pnpm test` locally runs that order again. Locally the seed
+    # stays fixed unless set.
+    env:
+      WE_REACTIVITY_SEED: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -174,7 +186,9 @@ jobs:
       # failing package does not hide the state of the rest. It still exits non-zero.
       - name: Test
         id: test
-        run: pnpm test
+        run: |
+          echo "Reactivity seed: $WE_REACTIVITY_SEED"
+          pnpm test
 
       # The primitives' cascade, in a real browser. Which rule wins under a pointer at a container
       # width is the one thing jsdom cannot answer, and every bug in that area passed the unit tests:
@@ -182,6 +196,16 @@ jobs:
       # while pressing. Drives the Chrome the runner image already has, so it downloads nothing.
       - name: Browser tests
         run: pnpm --filter @we/primitives test:browser
+
+      # The app shell's layout cases, in the same Chrome: each mounts a scenario at a sweep of widths
+      # and checks what only layout can say — a panel that overflows, a rail that covers the content.
+      # Neither browser suite needs an executor; `docs/testing/e2e.md` has the kinds and their homes.
+      - name: Browser layout tests
+        run: pnpm --filter @we/app-shell test:browser
+
+      # `pnpm e2e`'s own plan: which steps each suite takes, and that the scripts it names exist.
+      - name: The e2e runner
+        run: node --test scripts/e2e.test.mjs
 
       # `vectors/tokens/*.json` are the browser-computed theme tables `pnpm test` compares style
       # vectors against — committed precisely so the suite stays Chrome-free. Nothing else notices

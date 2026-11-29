@@ -17,14 +17,36 @@ contract, and product meet. These are the rules that keep it navigable.
 
 ## Stores
 
-- One provider per concern, nested in `StoreProvider.tsx`. **The nesting
-  order is load-bearing**: a store may read stores above it, never below.
-  A parent needing something from a child is a design smell — the existing
+- One store per concern, in `src/shared/stores/`, built by a `createXStore(deps)`
+  factory on the reactivity port and the platform port (`deps.platform`, the
+  `PlatformAdapter` the app supplies, which extends `PlatformPort`) and composed
+  in `src/shared/composeStores.ts`, which `providers/BootController.tsx` calls:
+  the stores it reads are its arguments, never a context lookup. **The
+  composition order is load-bearing**: a store may read stores built before
+  it, never after. Components read stores through `useStore('<name>Store')`
+  (`frameworks/solid/stores/useStore.ts`), keyed by the names templates use;
+  that directory is the only Solid-specific piece of the wiring, and
+  `pnpm check:neutral-stores` refuses a Solid import anywhere under `shared/`,
+  and a browser global (`window`, `document`, `localStorage`, …) under
+  `shared/stores/` and `shared/kernels/`: storage, the address, the window, its
+  events, frames and the document come from `platform`. Store tests take
+  `createTestPlatform()` and run without a DOM (the `stores` test project).
+- A store with several jobs is one part per job (`stores/space/`,
+  `stores/shell/`, `stores/records/`), each its own factory with its own test
+  under every engine (`tests/support/engines.ts`), composed back into the one store templates read. Move a
+  job between parts without changing the store's interface. A part takes the parts before it as
+  `Pick`s; a need that points at a later part is a `provide*` call the composition makes once that
+  part is built, never a closure.
+- A pure algorithm another host has to agree with is a kernel in
+  `src/shared/kernels/`, with recorded vectors (`pnpm --filter @we/app-shell
+record:kernels`; prettier the JSON after, except `dockLayout.json`). See
+  "Kernels" in `docs/architecture/package-conventions.md`.
+  A store needing something from a later one is a design smell — the existing
   upward callbacks (`registerHistoryCallbacks`, `provideSpaceLookup`,
   `provideInstalledModules`, `setNavigateFunction`) are tolerated debt, not
   a pattern to extend.
 - A store's public surface is schema-facing API. Every state member and
-  action is reachable from templates through an expression or `$invoke`, extracted into
+  action is reachable from templates through an expression or `$invoke`, interpreted into
   the generated reference by `@we/ai-context` — so name members for template
   authors, document them in `ai-context/src/fragments/stores.ts`, and treat
   removals as breaking (a stale fragment entry fails the build).

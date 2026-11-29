@@ -12,16 +12,18 @@
 import { buildRoutes } from '@solid/utils/buildRoutes';
 import { Route, Router, useLocation, useNavigate } from '@solidjs/router';
 import { fireEvent, render, waitFor } from '@solidjs/testing-library';
+import { solidReactivity } from '@we/reactivity-solid';
 import { type SchemaNode, SPACE_ROUTE_DEPTH, SPACE_ROUTE_PATH } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { createEffect, onCleanup, type ParentProps } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import RouteStoreProvider, { type RouteStore, useRouteStore } from '../src/frameworks/solid/stores/RouteStore';
+import { createBrowserPlatform } from '../src/shared/platform/browser';
+import { createRouteStore, type RouteStore } from '../src/shared/stores/RouteStore';
 
 const go = (id: string, to: string): SchemaNode => ({
   type: 'button',
-  props: { id, onClick: { $invoke: 'routeStore.navigate', args: [to] } },
+  props: { id, onClick: { $invoke: 'navigation.navigate', args: [to] } },
   children: [id],
 });
 
@@ -51,10 +53,11 @@ const template: SchemaNode = {
 function mount(): RouteStore {
   let routeStore!: RouteStore;
   function Grab() {
-    routeStore = useRouteStore();
+    routeStore = createRouteStore({ reactivity: solidReactivity, platform: createBrowserPlatform() });
     return null;
   }
-  const stores = () => ({ routeStore }) as never;
+  // `navigation` is what a press calls; the renderer resolves a drawn href through the route store.
+  const stores = () => ({ navigation: routeStore, routeStore }) as never;
   function Layout(props: ParentProps) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -71,7 +74,7 @@ function mount(): RouteStore {
     );
   }
   render(() => (
-    <RouteStoreProvider>
+    <>
       <Grab />
       <Router root={Layout}>
         {buildRoutes(stores(), [
@@ -79,7 +82,7 @@ function mount(): RouteStore {
         ])}
         <Route path="*" component={() => null} />
       </Router>
-    </RouteStoreProvider>
+    </>
   ));
   return routeStore;
 }
