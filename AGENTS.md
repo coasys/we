@@ -50,7 +50,7 @@ import `@coasys/*` — which is why a template, a component or a feature module 
 without knowing what holds the data.
 
 Glossary (these terms pervade stores, models, and `$query`/`perspective` in schemas):
-- **Agent / DID** — a user identity; addressed by a DID (`sessionStore.me.did`).
+- **Agent / DID** — a user identity; addressed by a DID (`me.did` in a template).
 - **Perspective** — a local knowledge graph (links/triples). Each Space is backed by one;
   `datasetStore.currentDataset` is the active one, `datasetStore.rootDataset` holds we-root (the app's
   configuration), and `datasetStore.personalDataset` holds we-personal (the agent's notes and Pocket).
@@ -88,7 +88,8 @@ Glossary (these terms pervade stores, models, and `$query`/`perspective` in sche
 | `@we/template-kit` | templates/kit | The same, for fragments that read WE's own stores (`profileStore`, `spaceStore`) | Agnostic |
 | `@we/template-shell` · `@we/template-default` | templates/* | WE's shell surfaces and built-in space templates, as data | Agnostic |
 | `@we/editor` | packages/editor | Template/theme editing surface, embeddable via `EditorHost` | Solid (mount fn at the boundary) |
-| `@we/schema-shared` | schema-system/shared | Schema semantics: prop resolvers, validation, indexer, registry types, reactivity port | **Agnostic** |
+| `@we/expressions` | schema-system/expressions | The expression language: grammar, checker, evaluator and the core function library, with the subset an operation may call (`CORE_FUNCTIONS`); depends only on the backend contract | **Agnostic** |
+| `@we/schema-shared` | schema-system/shared | Schema semantics: prop resolvers, validation, indexer, registry types | **Agnostic** |
 | `@we/schema-solid` | schema-system/frameworks/solid | The schema renderer (walks the tree, mounts components) | Solid (thin adapter) |
 | `@we/backend-shared` | backend-system/shared | The backend contract: `DataSource`, query IR + engine, ephemeral, presence & transcription ports, model manifest | **Agnostic** |
 | `@we/backend-ad4m` | backend-system/ad4m | The AD4M adapter: query adapter, ports, agent identity, SDNA install — and the AD4M model classes, generated from @we/entities' manifest (src/models) | Agnostic |
@@ -100,7 +101,8 @@ Glossary (these terms pervade stores, models, and `$query`/`perspective` in sche
 | `@we/module-globe` · `-call` · `-feed` · `-notes` · `-pocket` · `-polls` · `-transcribe` · `-graph` | module-system/* | Bundled feature modules — each exports `createModule(host)` and the seed's `modules` list generates the registry; globe is a *family* (module · protocol · layers · widget) | Agnostic (components injected) |
 | `@we/graph-protocol` · `-core` · `-expanders` · `-layouts` · `-solid` | graph-system/* | The graph engine: expander/layout/renderer contracts, the neutral engine, first-party plugins, and the Solid adapter | **Agnostic** (Solid only in the adapter) |
 | `@we/block-shared` | block-system/shared | Block content types + serialization | Agnostic |
-| `@we/optimism` | packages/optimism | A write drawn before it has been seen come back — hold, baseline, settle, and when to stop believing it | Agnostic (signal injected) |
+| `@we/reactivity` · `@we/reactivity-solid` | reactivity-system/* | The reactivity port every store, module store and the prop resolvers take (signal, memo, effect, untrack, batch, root, onCleanup), its three timing guarantees, a second implementation for tests, and Solid's implementation | **Agnostic** (Solid only in `-solid`) |
+| `@we/optimism` | packages/optimism | A write drawn before it has been seen come back — hold, baseline, settle, and when to stop believing it | Agnostic |
 | `@we/clock` | packages/clock | A moment being looked at and the playback that moves it — clocks by name, so a globe, a scrubber and a module follow the same one | Agnostic |
 | `@we/history` | packages/history | Undo as a stack of this agent's own inverse writes, replayed **forwards** — the only shape that is safe on shared, last-write-wins data | Agnostic (signal injected) |
 | `@we/drag` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
@@ -113,7 +115,9 @@ Glossary (these terms pervade stores, models, and `$query`/`perspective` in sche
 
 Apps (`apps/we-web`, `apps/we-electron`, `apps/we-tauri`) are thin hosts over `@we/app-shell`.
 Each supplies two things: a `PlatformAdapter` (where am I running) and a `BackendConnector`
-(how do I reach the data layer).
+(how do I reach the data layer). The adapter is also the stores' `PlatformPort` — storage, the
+address, the window and the document they reach through `platform` rather than the browser's
+globals; a browser host spreads `createBrowserPlatform()` into it.
 
 **Dependency direction:** `templates → shell → backend-shared ← backend-ad4m`, and
 `modules → shell → backend-shared`. Dependencies point inward toward the contract packages; there are
@@ -130,13 +134,13 @@ that declares `backends: ['ad4m']` — nothing else. See `docs/architecture/pack
 
 2. **Schema semantics live in `@we/schema-shared`, parameterized by a reactivity port.** All token
    resolution (`{ $ }` expressions, `$invoke`, `$query`, `$setLocal`, …) is in `propResolvers/`.
-   `resolveProp(value, stores, context, memo)` takes a framework-injected memoization function
-   (`memo`), and `markReactive()` (see `propResolvers/reactive.ts`) tags accessors so a renderer
+   `resolveProp(value, stores, context, memo)` takes the host's `ReactivityPort` memo
+   (`@we/reactivity`), and `markReactive()` (from `@we/expressions`, whose evaluator reads the tag) tags accessors so a renderer
    knows a prop is reactive. The entire schema engine AND its reactivity wiring are framework-neutral;
-   a framework only injects its signal primitive.
+   a framework only injects its implementation of the port.
 
 3. **The renderer is a thin per-framework adapter over a component registry.** `@we/schema-solid`
-   walks the schema tree, resolves props with Solid's `createMemo` as `memo`, maps
+   walks the schema tree, resolves props with the Solid port's `memo` (`@we/reactivity-solid`), maps
    `$each`/`$if`/`$routes` onto `<For>`/`<Show>`/`<Dynamic>`, and mounts each node — a tag string
    for primitives, a registered component for layer-4/5. Adding a framework = a new adapter of this
    shape, NOT re-implementing the semantics.
@@ -163,7 +167,14 @@ that declares `backends: ['ad4m']` — nothing else. See `docs/architecture/pack
 - Add/adjust a primitive → `packages/design-system/3-primitives/src/` (Lit).
 - Add/adjust a layout/composite component → `packages/design-system/4-components/src/` (Solid).
 - DS-props → CSS logic (shared) → `packages/design-system/utils/src/index.ts`; Solid binding → `.../src/solid/index.ts`.
-- Stores / app shell / registries → `packages/app-shell/src/`.
+- Stores → `packages/app-shell/src/shared/stores/`, all on the reactivity and platform ports; SpaceStore, ShellStore and
+  RecordStore are compositions over one part per job in `stores/space/`, `stores/shell/`, `stores/records/`.
+  Composed once by `composeStores` (`shared/composeStores.ts`, which `BootController` calls); components reach them with `useStore` (the Solid binding,
+  `frameworks/solid/stores/`).
+- Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout)
+  → `packages/app-shell/src/shared/kernels/`, each with recorded vectors; block flattening is
+  `flattenBlocks` in `@we/block-shared`.
+- App shell / registries → `packages/app-shell/src/`.
 - Built-in templates (data) → `packages/templates/`.
 - The editing surface → `packages/editor/src/`.
 - The backend contract (ports, query IR) → `packages/backend-system/shared/src/`.
@@ -205,7 +216,7 @@ chosen by the agent, never applied as a space's template, and only an app may pl
 marks where its sections go with `{ path: '$views' }` and the host expands that per space, from
 `Space.enabledViews` (the community's list, and its order) minus `SpacePreference.hiddenViews`
 (each agent's own). Do **not** hardcode a space's sections as routes, and do not write a nav strip
-from a literal array — read `spaceStore.viewNav`, which is the same resolved list the routes are
+from a literal array — read `navigation.viewNav`, which is the same resolved list the routes are
 built from. See docs/architecture/views.md.
 
 **Before adding a relation between two models, read docs/architecture/relations.md.** A connection
@@ -263,6 +274,7 @@ The spine of every one of these decisions is a single rule, from `packages/templ
 | A stateful capability a community turns on | **Feature module** |
 | A new source of nodes, or arrangement, in a graph | **Graph plugin** |
 | A new kind of thing that gets stored | **Entity** |
+| A write of several records, or a read deciding a write | **Declared operation** (`operations` in the declaring manifest) |
 | State or an action a template needs to reach | **Store** |
 | A whole app — its chrome, templates, theme and record types — to ship or install as one | **Bundle** |
 | A differently-shaped deployment | **Seed** (write nothing — select what exists) |
@@ -310,8 +322,8 @@ the seed's list is correct code that never appears.
 | Primitive | `design-system/3-primitives/src/primitives/` | its `CONVENTIONS.md` | — (CEM generated by its build) | `--filter @we/primitives test`, then `generate-context` |
 | Component | `design-system/4-components/src/components/` | `design-system/CONVENTIONS.md` | `componentRegistry.tsx` | `--filter @we/components test`, then `generate-context` |
 | Block type | `block-system/shared/` + `frameworks/solid/` | `block-system/CONVENTIONS.md` | `registerBlock()` in `core-blocks.ts` | `--filter @we/block-shared test` |
-| Expression function | `schema-system/shared/src/expressions/functions.ts` | `schema-system/CONVENTIONS.md` ("Adding a function") | `defineFunction()` — the registry feeds the validator, the evaluator and the generated context | `--filter @we/schema-shared test`, then `generate-context` |
-| Store | `app-shell/src/frameworks/solid/stores/` | `app-shell/CONVENTIONS.md` | classify in `templateSurface.ts` **and** describe in `fragments/stores.ts` — both fail the build if you don't | `--filter @we/app-shell test`, then `generate-context` |
+| Expression function | `schema-system/expressions/src/functions.ts` | `schema-system/CONVENTIONS.md` ("Adding a function") | `defineFunction()` — the registry feeds the validator, the evaluator and the generated context | `--filter @we/expressions test`, then `generate-context` |
+| Store | `app-shell/src/shared/stores/` (on the reactivity port) | `app-shell/CONVENTIONS.md` | classify in `templateSurface.ts` **and** describe in `fragments/stores.ts` — both fail the build if you don't | `--filter @we/app-shell test`, then `generate-context` |
 | Entity | `entities/src/manifest/` | `entities/CONVENTIONS.md` + `docs/architecture/relations.md` | `--filter @we/entities generate:types` **and** `--filter @we/backend-ad4m generate:classes` | `--filter @we/backend-ad4m test` |
 | Feature module | `module-system/<id>/` (or any package exporting `createModule`) | `docs/guides/writing-a-module.md`, then `module-system/shared/src/module.ts` | seed `modules` — the registry is generated from it by `--filter @we/app-shell generate-modules` | `--filter @we/module-shared test`, `validate:schemas`, then `generate-context` |
 | Graph plugin | `graph-system/expanders/src/`, `layouts/src/` | `graph-system/CONVENTIONS.md` | package index **and** `GRAPH_PLUGIN_CATALOG` in `module-system/graph/src/catalog.ts` | `--filter @we/graph-core test`, then `generate-context` |
@@ -330,7 +342,13 @@ reachable from any template through an expression or `$invoke`, so name it for t
 as breaking. Before `templateSurface.ts` existed, all 388 members were in the bag a template rendered
 against — including `runtimeStore.trustAgent` and the settings holding the API key — so a template
 that merely *painted* could trust an attacker's DID. Put a new member in the narrowest group that
-works.
+works. Then decide whether another host should provide it: if so it joins a capability profile
+(`profiles/profiles.ts` in `@we/schema-shared`, with the same group, and the build regenerates
+`docs/spec/profiles/`) and `PROFILE_HOMES` in `templateSurface.ts` names the store holding it —
+templates then write it under the profile's namespace (`navigation.params`), and it leaves its
+store's name in the bag; if not it is WE-host-only, which the validator reports wherever a template
+uses it, under its store's name. A member whose job a `$query`, `record.*` or a declared operation already does is not
+added at all.
 
 **The graph catalog entry is not bookkeeping.** Props tell an author that `layout.type` is a string;
 nothing in a prop list says which strings exist, so a plugin nobody can name might as well not be
@@ -369,18 +387,39 @@ A schema is a tree of nodes. Each node can have:
 - props: An object of props for the component
 - children: An array of child nodes, strings for text, or expressions like { "$": "post.title" } (rendered as text).
 - slots: Named slots for advanced composition (optional)
+- Node props: a component prop the Component Registry types as JSX.Element (FlipCard's front and back,
+  GraphView's emptyAction) takes a NODE. Write { "props": { "front": { "type": "Card", … } } } and the
+  node is drawn, reading the same locals and names as the component around it. Any other prop holding
+  a node-shaped value is data, handed to the component as it is.
 - slot: The name of the slot this node should be rendered into (optional)
 - routes: For routing components, an array of nestable route objects (optional)
 - $localState / $queries: ephemeral state and hoisted subscriptions declared on the node (optional; see Dynamic Logic)
 - styles: Raw CSS escape hatch — Record<string, string | number> applied as inline styles on a **wrapper div** that surrounds the component. Use only for CSS that must live on a wrapper: filter, clip-path, backdrop-filter, mix-blend-mode. When present the wrapper participates in layout (no display:contents), so CSS effects apply correctly. **Important:** this is NOT the same as props.styles. If you want to apply custom CSS to a Column, Row, or Grid's own element (e.g. a background image), put it in props.styles instead — node-level styles go on a wrapper div around the component and will be hidden behind the component's own background.
 
-The ROOT node carries one more, and it is required:
+The ROOT node carries two more, and both are required:
+
+- schemaVersion: 1 — the template format it is written in. A host refuses a format newer than it
+  reads, before anything else, rather than rendering part of it. Write 1.
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
   keys: role: 'view' for a section rather than a shell (absent means shell; 'page' is an app's own
   page, which only a bundle brings and which opens with shellStore.openShellView), themeId for a theme the
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the shell pins over the content. A root node without meta is refused.
+
+- meta.requires: { profiles?, modules?, optionalModules? } — what the template needs of a host.
+  Every module it names (modules.<id>.…, a module's $part, a panel placing one) goes in one of the two
+  module lists; once requires is written, a module in neither is an error. modules is for what it
+  cannot work without: installing it where one is absent is refused, and that module cannot be
+  turned off while the template is on screen. optionalModules is for a module it uses where present
+  and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
+  install or keeps the module on.
+  profiles lists, by id, the capability profiles whose members it names (navigation, view-state,
+  layout, presence, identity, space-settings, appearance). Writing profiles declares the template
+  portable — it runs on any host with those profiles and modules — so a profile it names and does not
+  list is an error, and every store member only WE has (spaceStore.…, recordStore.…) is warned about.
+  profiles: [] is a template that needs only records, $query and ops. Leave requires out for a
+  template written for WE alone.
 
 ## Shapes the template says once: $defs and $ref
 
@@ -401,6 +440,10 @@ column arrangement that appears per person and per status. The root may carry th
 Those two render exactly what two copies of the card would. The definitions live INSIDE the
 template, so everything that will render is still in the document — nothing is fetched, and a
 template can be read as the thing it will be.
+
+A $ref whose def is not a key of the root's $defs, or one inside a definition that leads back to that
+same definition, is an error: the validator reports it, and the page draws a dashed "Missing shape"
+marker in its place (a shape that contains itself is drawn once, with the marker where it closes).
 
 **You will meet these; you rarely need to write them.** Write ordinary nodes. Shapes are hoisted
 automatically, so a thing you write out twice becomes one definition without you doing anything.
@@ -429,7 +472,7 @@ Example node:
 {
   "type": "we-button",
   "props": {
-    "onClick": { "$invoke": "routeStore.navigate", "args": ["~/"] }
+    "onClick": { "$invoke": "navigation.navigate", "args": ["~/"] }
   },
   "children": [
     { "type": "we-icon", "props": { "name": "house" } },
@@ -465,7 +508,7 @@ Non-promise (synchronous) methods are unaffected — lifecycle keys are ignored.
 Example — close modal after async submission:
 { "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):
-{ "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }, { "$invoke": "spaceStore.navigateToSpace", "args": [{ "$": "result" }] }] }
+{ "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }, { "$invoke": "navigation.navigateToSpace", "args": [{ "$": "result" }] }] }
 
 An action runs only when somebody asked for it. A press, a key, typing, a drop or a paste that reaches
 the element whose handler calls it counts as asking — and so does whatever the element does in answer,
@@ -474,7 +517,9 @@ onToggle, onFocus, onMouseEnter, onAnimationEnd, a component reporting its size.
 that stores something, publishes something or reaches a device is refused and does nothing; put it on
 the press instead. Navigating, opening and closing surfaces and editing an unsaved draft are exempt, so
 they work anywhere. onSuccess, onError and onFinally count as part of the press that started them, and
-so does onBlur on a field somebody typed into. The validator warns about a write on an event nobody causes.
+so does onBlur on a field somebody typed into. A declared operation (ops.<namespace>.<name>, see
+Declared Operations) that writes anything is a write here too; one that only reads runs anywhere. The
+validator warns about a write on an event nobody causes.
 
 Record mutations via $invoke (use these for creating/updating/deleting records):
 A RECORD is one stored thing; an ENTITY is its type. Every one of these takes the entity name first
@@ -516,7 +561,7 @@ as tokens; an expression goes anywhere a VALUE goes — a prop, a condition, $ea
 array (rendered as text), a where value, an $invoke argument.
 
 References — what a name starts from:
-  spaceStore.members             a store member (any store in the Stores section; modules.<id>.<key> for a module)
+  identity.memberDids          a store member (any store in the Stores section; modules.<id>.<key> for a module)
   local.searchText               a $localState or $queries field; dot paths read into object fields
   post.title                     a name bound by $each / $single / $agent through "as" — the default is item
   index, prev                    $each's row position, and the previous row
@@ -530,14 +575,17 @@ A store's actions are unreachable — spaceStore.createPost reads as nothing; on
 
 Operators, in JavaScript's spelling and precedence:
   == !=                          strict equality
-  < > <= >=                      numeric comparison
+  < > <= >=                      numbers as numbers (text that is wholly a numeral counts, so '3' < '10'),
+                                 other text by Unicode code point (so ISO dates order), anything else false
   in                             list membership:  item.role in ['admin', 'moderator']
   ! && ||                        boolean logic. && and || ANSWER WITH A BOOLEAN, never with an operand,
                                  so name || 'Untitled' is true, not a name — the validator warns
   ??                             the fallback-value idiom:  local.name ?? 'Untitled' — for absent only;
                                  an empty string stays empty, so write name ? name : 'Untitled' for both
   test ? a : b                   conditional value
-  + - * / %                      arithmetic; + joins strings when either side is one; / by 0 is 0
+  + - * / %                      arithmetic; + joins strings when either side is one; anything that is
+                                 not a number — missing, a boolean, a list, non-numeral text — is 0
+                                 (so -missing is 0); / and % by 0 are 0
   `…${expr}…`                    interpolation
   a.name   a[i]                  property and index reads; a missing path is undefined, never an error
   [a, b]   { key: value }        list and object literals — the where-object below is one
@@ -551,30 +599,42 @@ Functions — the library. f(a, b) and a.f(b) are the same call; a value's own m
 Nothing is ever added to the grammar above: a new capability is a function here, or one the host
 registers (listed last). Wrong-typed input answers with the empty value of its kind, never an error.
   Lists:
-    count(items) — How many entries a list has. Anything that is not a list counts as 0.  e.g. count(spaceStore.members)
+    concat(...lists) — The entries of every list given, one after another, in order and duplicates kept — `distinct` is the one that drops repeats. Anything that is not a list contributes nothing.  e.g. concat(board.children, [column.id])
+    count(items) — How many entries a list has. Anything that is not a list counts as 0.  e.g. count(identity.memberDids)
     distinct(...lists) — The entries of every list given, each once, in the order first seen. Records compare by `id`, other values by value. Anything that is not a list contributes nothing.  e.g. distinct(local.found.map(r, r.__subjectClass), local.placements.map(p, p.nodeType))
-    filter(items, where, limit?) — The entries matching a where-object — the same grammar $query takes. `limit` keeps the first N. Prefer the comprehension `items.filter(x, …)` when the test is not a where-object.  e.g. filter(spaceStore.members, { role: 'admin' }, 5)
+    filter(items, where, limit?) — The entries matching a where-object — the same grammar $query takes. `limit` keeps the first N. Prefer the comprehension `items.filter(x, …)` when the test is not a where-object.  e.g. filter(local.tasks, { status: 'done' }, 5)
     find(items, where?) — The first entry matching a where-object, or undefined. Without `where`, the first entry. Read a field off the result directly: `find(…).id` is undefined when nothing matched.  e.g. find(local.signalTypes, { slug: 'like' }).id
     first(items) — The first entry of a list, or undefined when it is empty.  e.g. first(local.posts).title
+    indexOf(items, value) — The position of the first entry equal to `value`, counting from 0, or -1 when there is none. Records compare by `id`, as in `distinct`. Anything that is not a list gives -1.  e.g. indexOf(board.children, column.id)
+    insertAfter(items, anchor, value) — A new list with `value` put straight after the first entry equal to `anchor`, or at the end when `anchor` is not in it. Records compare by `id`. An absent `value` leaves the list as it was; anything that is not a list is read as [].  e.g. insertAfter(board.children, previous.id, column.id)
+    insertAt(items, index, value) — A new list with `value` put at position `index`, counting from 0. An index below 0 puts it first and one past the end puts it last; an absent `value` leaves the list as it was. Anything that is not a list is read as [].  e.g. insertAt(space.enabledViews, 0, view)
     join(items, separator?) — The entries of a list as one string, separated by `separator` (default ', ').  e.g. join(item.tags, ' · ')
     last(items) — The last entry of a list, or undefined when it is empty.  e.g. last(item.messages).text
     reverse(items) — The entries of a list, back to front. A new list — the one given is untouched, so a store array or a query result can be reversed without disturbing anything else reading it.  e.g. reverse(local.utterances)
-    split(text, separator?) — The text cut into a list at each `separator` (default ','), each piece trimmed, empty pieces left out — so an empty string is an empty list. The inverse of `join`, for a list held in one string, such as a URL parameter.  e.g. split(routeStore.params.hide).filter(k, k != kind)
+    slice(items, start, end?) — The entries from position `start` up to, not including, `end` (default: the end). A negative position counts back from the end, so slice(items, -3) is the last three. Anything that is not a list gives [].  e.g. slice(local.posts, 0, 5)
+    sortBy(items, key, direction?) — A new list ordered by the field `key` names, a dot path such as 'createdAt' or 'author.name'; `direction` is 'asc' (the default) or 'desc'. Numbers compare as numbers, text by Unicode code point (so 'B' before 'a', and not the reader's alphabet), numbers before text; entries without the field (or holding '') go last either way, and equal entries keep their order. Anything that is not a list gives [].  e.g. sortBy(local.columns, 'position')
+    split(text, separator?) — The text cut into a list at each `separator` (default ','), each piece trimmed, empty pieces left out — so an empty string is an empty list. The inverse of `join`, for a list held in one string, such as a URL parameter.  e.g. split(navigation.params.hide).filter(k, k != kind)
     sum(items) — The numbers in a list added together. Anything that is not a number counts as 0, and anything that is not a list sums to 0.  e.g. sum(local.replies.map(r, count(r.responses)))
+    without(items, ...values) — The list with every entry equal to any of `values` taken out. Records compare by `id`, as in `distinct`, so a record and its id both name it. Anything that is not a list gives [].  e.g. without(board.children, column.id)
   Text:
-    contains(text, needle) — Whether the text contains `needle`, ignoring case — the same test the where-object `contains` makes.  e.g. contains(item.name, local.search)
-    endsWith(text, suffix) — Whether the text ends with `suffix`, case-sensitively.  e.g. endsWith(item.url, '.png')
+    contains(text, needle) — Whether the text contains `needle`, ignoring case: contains('Anna', 'ann') is true. The same test the where-object `contains` makes, and what a search box wants; `startsWith` and `endsWith` compare exactly.  e.g. contains(item.name, local.search)
+    endsWith(text, suffix) — Whether the text ends with `suffix`, comparing exactly — case counts, so endsWith('photo.PNG', '.png') is false.  e.g. endsWith(item.url, '.png')
     lower(text) — The text in lower case.  e.g. lower(item.handle)
-    plural(count, one, other) — `one` when count is exactly 1, otherwise `other`.  e.g. plural(count(spaceStore.members), 'Member', 'Members')
-    startsWith(text, prefix) — Whether the text starts with `prefix`, case-sensitively — for structured strings such as an ISO date or a URI.  e.g. startsWith(item.startDate, '2026-08')
+    plural(count, one, other) — `one` when count is exactly 1, otherwise `other`.  e.g. plural(count(identity.memberDids), 'Member', 'Members')
+    slug(text) — The text as a slug: lower case, every character but a–z, 0–9, whitespace and '-' dropped, the ends trimmed, and each run of whitespace one '-'. A character outside a–z is dropped, not converted, so 'Café au lait' is 'caf-au-lait'. A number is read as its digits; anything else gives ''.  e.g. slug(name)
+    startsWith(text, prefix) — Whether the text starts with `prefix`, comparing exactly — case counts, so startsWith('Anna', 'an') is false. For structured strings such as an ISO date or a URI; `contains` is the one that ignores case.  e.g. startsWith(item.startDate, '2026-08')
     trim(text) — The text without leading and trailing whitespace.  e.g. trim(local.search) != ''
     upper(text) — The text in upper case.  e.g. upper(item.code)
   Numbers:
-    max(...values) — The largest of the numbers given. Non-numbers count as 0.  e.g. max(local.page - 1, 0)
-    min(...values) — The smallest of the numbers given. Non-numbers count as 0.  e.g. min(count(local.rows), 20)
+    max(...values) — The largest of the numbers given, or of the entries of a list when it is the only argument. Non-numbers count as 0; no numbers at all (or an empty list) gives 0.  e.g. max(local.page - 1, 0)
+    min(...values) — The smallest of the numbers given, or of the entries of a list when it is the only argument. Non-numbers count as 0; no numbers at all (or an empty list) gives 0.  e.g. min(count(local.rows), 20)
     round(value, digits?) — The number rounded to `digits` decimal places (default 0). Non-numbers round to 0.  e.g. round(item.progress * 100)
   Objects:
-    pick(object, keys) — A new object holding only the named keys of `object`. Anything that is not an object gives `{}`.  e.g. pick(profileStore.ownProfile, ['handle', 'avatar'])
+    keys(object) — The names of an object's keys, sorted by Unicode code point so the order is the same on every host. A key holding null or '' is listed (it is a clear); a missing value is not. Anything that is not an object gives [].  e.g. keys(space.moduleSettings)
+    merge(...objects) — One new object holding the keys of every object given, a later one winning where two share a key. Shallow: a key holding an object is replaced, not merged into. A key holding null overrides — null is a clear, and survives into the result — while a missing value does not; anything that is not an object contributes nothing.  e.g. merge(space.moduleSettings[moduleId], { open: true })
+    pick(object, keys) — A new object holding only the named keys of `object`. Anything that is not an object gives `{}`.  e.g. pick(identity.ownProfile, ['handle', 'avatar'])
+    put(object, key, value) — A new object: `object` with `key` set to `value` — null included, which is how a field set says "clear this field" — or with `key` removed when `value` is missing (an unset param, a read that found nothing). The object given is untouched. Anything that is not an object is read as {}; a key that is not text or a number leaves the object as it was.  e.g. put(space.moduleSettings, moduleId, settings)
+    values(object) — The values of an object's keys, in the order `keys` lists them, null included; missing values are left out. Anything that is not an object gives [].  e.g. values(space.moduleSettings).filter(s, s.open)
   Form state:
     error(field) — A field's first validation message, once it has been touched; empty otherwise. The field is named as a string.  e.g. error('email')
     formValid() — Whether every validated field in the enclosing $localState scope passes.  e.g. formValid()
@@ -589,12 +649,11 @@ registers (listed last). Wrong-typed input answers with the empty value of its k
     yearLabel(options?) — The year a calendar is showing, on its own. Same options as calendarMonth.  e.g. yearLabel({ offset: local.monthOffset })
     arrangedBoard(options) — A board worked out from its three subscriptions — { ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }. columns are the caller’s own column records in the board’s order; contents[columnId] is { label, icon, color, lane, arranged, unarranged, count, shown, matched, order }; unplaced is work no column here shows. Options: board (the record with children hydrated), columns (its kind: "column" children), records (everything in scope), states (spaceStore.taskStates). To read it by who is on the work, also pass involvements (an Involvement query), kinds (spaceStore.involvementTypes), people (the chosen DIDs), me (me.did — involved is everyone on a card here, the viewer first) and show: "dim" lists the others in dimmed and moves nothing; "hide" drops them from arranged, unarranged and unplaced while count stays true and shown says how many are drawn; "rows" adds a row per person plus "nobody" — rows are keys, cells[row][columnId] is { arranged, unarranged, count }. A drag in a column showing only part of itself passes contents[columnId].order to arrangeColumn, so the hidden cards keep their places. Where the space’s states ask for agreement (spaceStore.taskWorkflowEnabled) a card is drawn where its run is, and three more fields answer: workflow[cardId] is { to, approvers, counted, needs, mine, canApprove, approverKind } for a card waiting on a move — counted is how many of approvers count toward needs; awaiting is the cards whose waiting move the viewer’s approval would help; pass awaitingMe: true to draw only those (awaitingOnly says it is on).  e.g. arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: spaceStore.taskStates }).columns
     involvement(options) — Who is on each record, from the Involvement rows — { byNode, answers, dids }. byNode[recordId] is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, kind, name, semantic, reflexive, icon, color, tone }, assignees first then reviewers and so on, and tone is the avatar ring the part wears ("warning" for reviewing, empty otherwise) — pass it as an AvatarStack avatar’s tone; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; dids is everyone not declined; pairs is every "did|kind" present, for a menu tick with `in`. answers[recordId] is the viewer’s own reflexive answer (going, maybe, …). Options: rows (an Involvement query), types (spaceStore.involvementTypes), me (me.did, who then leads the top-level dids), nodes (record ids the top-level dids is limited to).  e.g. involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[card.id].responsible
-    involvementMenu(options) — The entries of a "who is on this" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; "Assign to me" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: setInvolvement(record, arg.id, arg.kind, !arg.checked). Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (spaceStore.members), profiles (profileStore.profiles), me (me.did), said (a name somebody said — TaskBlock.assignee).  e.g. involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: spaceStore.members, profiles: profileStore.profiles, me: me.did })
+    involvementMenu(options) — The entries of a "who is on this" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; "Assign to me" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: setInvolvement(record, arg.id, arg.kind, !arg.checked). Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (identity.memberDids), profiles (identity.profiles — each member is drawn from it), me (me.did), said (a name somebody said — TaskBlock.assignee).  e.g. involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: me.did })
     signalTally(options) — What a record's reactions say, as one number. With `type`, the number THAT type is read as — a toggle counts, a vote nets out, a rating averages, and a community's own `aggregate` wins unless the mode cannot express it. Without a type, how many people reacted at all: records, never values, since a total summing likes and stars and downvotes is not a number. Retired types still count — somebody reacted, and a total that fell when a vocabulary was tidied would be reporting the tidying. Options: signals (the record's `signals`, hydrated), type (a SignalType row).  e.g. signalTally({ signals: row.signals, type: sig })
-    reactions(options) — A record's reactions with this agent's own newest answer in place, whether or not it has been read back yet. Every reaction surface draws through it: a press writes a record and the subscription answers about a second later, so without it the glyph stays unfilled and the count stays put and the press reads as having failed. The LIST rather than the count, because the tally, the mark and the control all read it — overlay the count alone and the heart sits unfilled beside a number that moved. Options: signals (the record's `signals`, hydrated), record (its id), type (the SignalType's id), me (me.did).  e.g. reactions({ signals: filter(row.signals, { signalTypeId: sig.id }), record: row.id, type: sig.id, me: me.did })
-    reactors(options) — Who reacted with one type and what each gave — { people, total, unresolved }. `people` are { did, name, avatar, value, mine }, the reader first and then by name; `total` counts everybody before any search, which is what "12 people" says. The record already carries this — `include: { signals: true }` hydrates each Signal's author and value — so nothing is fetched; what a schema cannot do is join a DID to a face and a name. `search` narrows by name, and `unresolved` says how many could not be judged because their profile has not arrived. Options: signals (one type's signals, hydrated), profiles (profileStore.profiles), me (me.did), search.  e.g. reactors({ signals: filter(row.signals, { signalTypeId: sig.id }), profiles: profileStore.profiles, me: me.did })
-    signalTypesByUse(options) — Reaction types ordered by how many PEOPLE reacted with each, most first — never by what they said, since a total of values cannot compare a rating with a vote and a downvoted type would sort below one nobody has used. Ties keep the order they arrived in, so a panel does not reshuffle as reactions come in. Muted authors are left out of the count. It orders and nothing else: which types a surface draws is a filter, and stays in the schema — which is what keeps an overflow count evaluable, since reordering a list cannot change how long it is. Sorting is here because the expression language has no sort, the grammar is closed, and these types come from a subscription rather than a query that could carry an `order`. Pass `of` — the record's id — and the order SETTLES: it is worked out the first time that record's reactions are drawn and then held, so a reaction somebody withdraws does not slide down the column under their cursor. It has to be held outside the template, because a reaction surface sits inside an `$each` over a query and a subscription hands the renderer fresh objects, which remounts the row and takes any `$localState` with it. Types the settled order has never seen are appended by use, so nothing new is hidden; the order is dropped when the space changes. Options: of (the record whose order this is), types (the rows to order), signals (the record's `signals`, hydrated), muted (spaceStore.mutedDids), limit (keep the first N of that order).  e.g. signalTypesByUse({ of: row.id, types: filter(local.signalTypes, { retired: { not: true } }), signals: row.signals, muted: spaceStore.mutedDids, limit: 4 })
-    voices(options) — Whose reactions a weighted score was made from, as a list a reader turns voices up and down in — { did, name, avatar, cards, mean, weight, share, mine, pretend }, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody's say. Options: summary (what a GraphView's onSeedSummary reported — the canvas seed's `{ type, voices }`), param (the weights as the address holds them, `did=50,did=0`), profiles (profileStore.profiles), me (me.did).  e.g. voices({ summary: local.voiceSummary, param: local.voices, profiles: profileStore.profiles, me: me.did })
+    reactors(options) — Who reacted with one type and what each gave — { people, total, unresolved }. `people` are { did, name, avatar, value, mine }, the reader first and then by name; `total` counts everybody before any search, which is what "12 people" says. The record already carries this — `include: { signals: true }` hydrates each Signal's author and value — so nothing is fetched; what a schema cannot do is join a DID to a face and a name. `search` narrows by name, and `unresolved` says how many could not be judged because their profile has not arrived. Options: signals (one type's signals, hydrated), profiles (identity.profiles), me (me.did), search.  e.g. reactors({ signals: filter(row.signals, { signalTypeId: sig.id }), profiles: identity.profiles, me: me.did })
+    signalTypesByUse(options) — Reaction types ordered by how many PEOPLE reacted with each, most first — never by what they said, since a total of values cannot compare a rating with a vote and a downvoted type would sort below one nobody has used. Ties keep the order they arrived in, so a panel does not reshuffle as reactions come in. Muted authors are left out of the count. It orders and nothing else: which types a surface draws is a filter, and stays in the schema — which is what keeps an overflow count evaluable, since reordering a list cannot change how long it is. Sorting is here because the expression language has no sort, the grammar is closed, and these types come from a subscription rather than a query that could carry an `order`. Pass `of` — the record's id — and the order SETTLES: it is worked out the first time that record's reactions are drawn and then held, so a reaction somebody withdraws does not slide down the column under their cursor. It has to be held outside the template, because a reaction surface sits inside an `$each` over a query and a subscription hands the renderer fresh objects, which remounts the row and takes any `$localState` with it. Types the settled order has never seen are appended by use, so nothing new is hidden; the order is dropped when the space changes. Options: of (the record whose order this is), types (the rows to order), signals (the record's `signals`, hydrated), muted (identity.mutedDids), limit (keep the first N of that order).  e.g. signalTypesByUse({ of: row.id, types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, limit: 4 })
+    voices(options) — Whose reactions a weighted score was made from, as a list a reader turns voices up and down in — { did, name, avatar, cards, mean, weight, share, mine, pretend }, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody's say. Options: summary (what a GraphView's onSeedSummary reported — the canvas seed's `{ type, voices }`), param (the weights as the address holds them, `did=50,did=0`), profiles (identity.profiles), me (me.did).  e.g. voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })
     voicesParam(options) — The weights address form with one voice changed — options param, did and weight (0–100) — or, with only (a DID) and voices (the listed rows), every voice at nothing but that one. A voice back at full is left out, so putting everything back leaves a clean address.  e.g. voicesParam({ param: local.voices, did: voice.did, weight: event.detail })
     formatJson(options) — A JSON string indented for reading, or the text unchanged when it will not parse — which is the case worth showing rather than swallowing. Options: text. For displaying a stored blob (an interpretation pass’s prompt and response); a schema has no JSON.stringify of its own.  e.g. formatJson({ text: pass.prompt })
     treeSpines(options) — The choices a tree-mode spine picker offers: the space's named connection kinds, then every typed relation the installed models declare, grouped under "Model relations" and spelled rel:Class.prop — plus rel:* for all of them. Pass kinds (a RelationshipType query), shapes (shapeStore.spaceShapes) and foreign (datasetStore.currentDatasetEntities).  e.g. treeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })
@@ -610,8 +669,8 @@ values may be expressions (in an expression) or tokens (in a $query):
   { field: { contains: 'text' } }          — case-insensitive substring match (strings only)
   { field: { startsWith: 'text' } }        — anchored prefix match, case-SENSITIVE
   { field: { endsWith: 'text' } }          — anchored suffix match, case-SENSITIVE
-  { field: { exists: true } }              — non-null / non-undefined presence check
-  { field: { exists: false } }             — null or undefined check
+  { field: { exists: true } }              — has a value (filter() and find() only)
+  { field: { exists: false } }             — has no value: never written, or cleared
   { field: { gte: 10, lt: 50 } }           — a range; lt, lte, gt, gte, any of them together
   { relation: { some: {…} } }              — has at least one linked record matching the clause
   { relation: { none: {…} } }              — has no linked record matching it; { none: {} } is "has none at all"
@@ -631,43 +690,44 @@ A bare list is the positive counterpart of "not" with a list, and the way to fet
 { id: ['id1', 'id2', 'id3'] }. Native in a $query. An empty list matches nothing, which is what
 "none of these" should mean.
 
-An ABSENT property is the trap worth knowing, and "not" is where a $query and filter() disagree.
+An ABSENT value matches no comparison, in a $query and in filter() and find() alike.
 
-A record that never had a property written carries no value for it — a property is stored as a
-link, so an unwritten one is simply not there. Three cases, and the middle one differs by where it
-is evaluated:
+A record that never had a field written has no value for it, and neither does one whose field was
+cleared. No comparison matches a missing value, the way none matches NULL in SQL:
 
-  { field: 'x' }             — does NOT match an absent value. Both agree.
-  { field: { not: 'x' } }    — does NOT match an absent value in a $query, on any backend: !=
-                               over an unbound value excludes the row, exactly as SQL's
-                               three-valued logic excludes NULL. Inside filter() it DOES match
-                               (undefined !== 'x'), because filter() is plain client-side
-                               comparison — so the same where-object can answer differently in
-                               the two places.
-  { field: { exists: false } } — means absent, unambiguously — but see the warning below about
-                               where it can be used.
+  { field: 'x' }               — does NOT match a record with no value
+  { field: { not: 'x' } }      — does NOT match it either: "not x" is a claim about a value
+  { field: ['a', 'b'] }        — nor does a list, or "not" with a list
+  { field: { contains: … } }   — nor a text match, even one whose text is empty; nor a range
+  { field: { exists: false } } — the one operator that asks about absence (see below for where)
 
-A declared "default" does not rescue this. The manifest's default is applied when a record is
-CONSTRUCTED, so anything created normally does carry it — but a field added to an entity after
-some records already existed reads as absent on every one of them, and the query layer never
-consults the default when filtering.
+So a task nobody is assigned to is not found by { assignee: { not: 'Ann' } }. To include it, say so:
+{ OR: [{ assignee: { not: 'Ann' } }, { assignee: { exists: false } }] } inside filter(). And a search
+box that filters a list should leave the where empty while nothing is typed, or every row without the
+field drops out of the list before anybody searches:
+{ "$": "filter(local.rows, local.search ? { name: { contains: local.search } } : {})" }
 
-CLEARING is the other way to end up with no value. Writing '' to a property that has one removes
-it: the record then reads back as the field's default — usually '' — but no $query matches it, not
-{ field: '' } and not { field: { not: 'x' } }. A '' written at CREATION, a declared default of ''
-included, is different: it is stored, and both of those match it. So a task nobody was ever
-assigned is found by { assignee: { not: 'Ann' } }, and one whose assignee was removed is not.
+A declared "default" is what a record reads back with, and what a form shows, when it has no value —
+it is not a value a query can match unless one was written. A default other than '' is written when a
+record is created normally, so those records carry it; a field added to an entity after some records
+already existed has no value on any of them.
 
-"exists" IS NOT AVAILABLE IN A $query — only inside filter(), where it is evaluated client-side.
-The backend has no such operator, so a $query using one is refused rather than run.
+CLEARING is writing '' (or null). '' always means the field has no value: written at creation, as a
+declared default of '', or as an edit, it is never stored, and the record behaves as if the field had
+never been written — no { field: '' } matches it, and no { field: { not: 'x' } } does. To find the
+records with nothing in a field, ask { field: { exists: false } } inside filter(). A required field
+cannot be cleared; the write is refused.
+
+"exists" IS NOT AVAILABLE IN A $query — only inside filter() and find(), where it is evaluated
+client-side. The backend has no such operator, so a $query using one is refused rather than run.
 
 That rules out the obvious idiom for "absent counts as the default":
 
   { OR: [ { retired: false }, { retired: { exists: false } } ] }   ← NOT usable in a $query
 
-Until the operator exists, the ways to say it are: give the field a default and write the plain
-comparison; fetch the candidates and filter() client-side, where "exists" works; or, where the field
-is a relation rather than a scalar, ask { relation: { none: {} } }, which IS native.
+The ways to say it are: give the field a default other than '' and write the plain comparison; fetch
+the candidates and filter() client-side, where "exists" works; or, where the field is a relation
+rather than a scalar, ask { relation: { none: {} } }, which IS native.
 
 startsWith/endsWith are case-sensitive where contains is not: they match structured strings against
 a known prefix (an ISO date, an id out of a URI). They are NOT native to the backend either, so a
@@ -688,16 +748,16 @@ OR/AND/NOT cost a query nothing in sort pushdown: a filter with an OR and a sort
 other.
 
 Examples:
-{ "$": "filter(spaceStore.members, { role: 'admin' })" }
-{ "$": "filter(spaceStore.members, { location: { exists: true }, handle: { contains: local.searchText } })" }
+{ "$": "filter(local.tasks, { status: 'done' })" }
+{ "$": "filter(identity.profiles, { location: { exists: true }, handle: { contains: local.searchText } })" }
 { "$": "filter(local.dayEvents, { startDate: { startsWith: cell.date } }, 2)" }        — the first two only
 { "$": "filter(local.tasks, { dueDate: { gte: local.weekStart, lt: local.weekEnd } })" }
 { "$": "find(local.signalTypes, { slug: 'like' }).id" }                                — undefined when nothing matches
 { "$": "count(local.rows) > 0 && local.searchText != ''" }
 { "$": "item.author == me.did ? 'mine' : 'theirs'" }
-{ "$": "`${count(spaceStore.members)} ${plural(count(spaceStore.members), 'Member', 'Members')}`" }
-{ "$": "spaceStore.members.filter(m, m.did != me.did).map(m, m.handle).join(', ')" }
-{ "$": "post.author in spaceStore.mutedDids" }
+{ "$": "`${count(identity.memberDids)} ${plural(count(identity.memberDids), 'Member', 'Members')}`" }
+{ "$": "identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m && m.did != me.did).map(m, m.handle).join(', ')" }
+{ "$": "post.author in identity.mutedDids" }
 
 Rules:
 - An expression naming event/arg/result at the TOP LEVEL of an $invoke's args, or as a $setLocal
@@ -976,12 +1036,16 @@ Call function: { "$callLocal": "fieldName" } — event handler that calls the fu
   The field must be declared as type: 'function' and set via $setLocal.
   Example: { "onClick": { "$callLocal": "onConfirm" } }
 State is created on mount and destroyed on unmount. Nested $localState declarations merge, inner fields shadow outer.
+Scope is where a node is WRITTEN, not where it is drawn: a route sees the $localState and $queries of
+the node that lists it and every node above it (the template root's included), and a panel's node in
+meta.panels sees the root's. A field written in a route or a panel is the same field the root reads.
+Nothing declared between a node and its { "type": "$routes" } outlet reaches the routes.
 Local values can be used in $invoke args: { "$invoke": "store.method", "args": [{ "$": "local.name" }] }
 
 Object-typed local state (consolidating related scalar fields):
 When several related fields share a common condition on their initial values (e.g. all null/empty when a store value is absent), prefer a single "object" field seeded from the store, then read sub-fields with dot-notation and write with merge.
 Example — location object (replaces 5 separate scalar fields with conditional initials):
-  "$localState": { "location": { "type": "object", "initial": { "$": "spaceStore.currentSpace.location" } } }
+  "$localState": { "location": { "type": "object", "initial": { "$": "spaceSettings.currentSpace.location" } } }
   Read:  { "$": "local.location.latitude" }, { "$": "local.location.city" }
   Write (picker confirm): { "$setLocal": "location", "value": { "$": "event.detail" } }
   Write (partial edit):   { "$setLocal": "location", "merge": { "city": { "$": "event.detail" } } }
@@ -1147,7 +1211,7 @@ Block-level structures use "type" starting with "$" for dynamic rendering of sch
 
 Each loop:
 { "type": "$each", "props": { "items": { "$": "storeName.arrayProperty" }, "as": "itemName" }, "children": [ ... ] }
-Renders children once for each item. The "as" name becomes a name expressions read — { "$": "itemName.title" }. Defaults to "item" — omit "as" unless you need a different name.
+Renders all of its children once for each item, in order — a row may be several nodes, and needs no box around them unless the layout wants one. The "as" name becomes a name expressions read — { "$": "itemName.title" }. Defaults to "item" — omit "as" unless you need a different name.
 
 Each row also gets two names describing its position in the list:
 - index — the 0-based position.
@@ -1179,7 +1243,9 @@ are kept by id already.
 
 Conditional rendering:
 { "type": "$if", "props": { "condition": ..., "then": { ... }, "else": { ... } } }
-Renders "then" node if condition is truthy, else renders "else" node.
+Renders "then" node if condition is truthy, else renders "else" node. It takes no children — they
+would never be drawn, so the validator refuses them; several nodes go in "then" as one node with no
+type holding them.
 Supports enterTransition / exitTransition for CSS animations when the node mounts/unmounts.
 TransitionConfig = TransitionEffect | TransitionEffect[]
 TransitionEffect = { type: 'fade'|'slide'|'scale'|'reveal'|'pulse', duration?: ms, easing?: string, delay?: ms, direction?: 'left'|'right'|'up'|'down', distance?: string, axis?: 'block'|'inline' }
@@ -1202,9 +1268,9 @@ the first frame reads as a jump, however smooth the size change is.
 A reveal in an exitTransition also decides when the node unmounts — the node stays mounted for the
 longest effect in the config, so the collapse finishes before the content is removed.
 
-Viewport / mount / condition animation (child always in DOM):
-{ "type": "$animate", "props": { "condition"?: SchemaProp, "scrollReveal"?: true | number, "scrollLeave"?: true | number, "scrollPast"?: string, "enterTransition"?: TransitionConfig, "exitTransition"?: TransitionConfig }, "children": [<node>] }
-The child is always mounted. fade/slide/scale are CSS transitions (opacity/transform); reveal animates the element's own size; pulse is a real CSS @keyframes loop — use this for scroll-reveal effects.
+Viewport / mount / condition animation (children always in DOM):
+{ "type": "$animate", "props": { "condition"?: SchemaProp, "scrollReveal"?: true | number, "scrollLeave"?: true | number, "scrollPast"?: string, "enterTransition"?: TransitionConfig, "exitTransition"?: TransitionConfig }, "children": [<node>, …] }
+The children are always mounted, and move as one. fade/slide/scale are CSS transitions (opacity/transform); reveal animates the element's own size; pulse is a real CSS @keyframes loop — use this for scroll-reveal effects.
 Do NOT use $animate when the child should be absent from the DOM. Use $if for conditional DOM presence.
 For an open/close that must NOT destroy what is inside it — a section holding a scroll position, a
 half-typed field, or a live subscription a collapsed row shouldn't tear down — use $animate with
@@ -1231,7 +1297,7 @@ scrollPast: "element-id" watches a sentinel element (by DOM id) go past the $ani
   then wrap the mini-profile in $animate with scrollPast pointing to that sentinel's id.
   scrollPast is mutually exclusive with scrollReveal/scrollLeave.
 Without condition or a scroll trigger, the enterTransition runs once on mount.
-Only one child node is supported.
+Every child is drawn, inside the one animated wrapper.
 Example (condition-driven disclosure — a collapsible group whose rows hold live store bindings and
 must not resubscribe every time it opens):
 {
@@ -1314,8 +1380,9 @@ Module slot outlet:
 Renders whatever other feature modules have contributed to that anchor, in order. Only meaningful
 inside a module's own chrome: the module declares the anchor name in its `anchors` list and marks
 where contributions land with this. Resolves to nothing when no module has contributed — no empty
-container, no gap. Templates have no use for it; chrome is the host's and the modules', not a
-template's.
+container, no gap. A template may not write one: chrome is the host's and the modules', not a
+template's, so in a template it has nothing to resolve it — the validator refuses it, and the page
+would draw an "Unknown component" marker. Place the module's part with $part instead.
 
 ---
 
@@ -1702,7 +1769,7 @@ The first phrase is drawn in full before anything types, so the line reads right
 - AudioDisplay
   Props: title: string | undefined, artist: string | undefined, audioUrl: string | undefined, duration: number | undefined, albumArt: string | undefined
 - BlockComposer (DesignSystemElement)
-  Props: editorState?: EditorStateInput, dataset?: unknown, onSave?: ((document: ContentDocument) => void), onReady?: ((api: { save: () => void; submit: () => void; focus: () => void; }) => void), onDirtyChange?: ((dirty: boolean) => void), mentions?: MentionCandidate[], collaborate?: string, autoFocus?: boolean, handles?: boolean, compact?: boolean, onSubmit?: ((line: { text: string; marks: string; }) => void), placeholder?: string
+  Props: editorState?: EditorStateInput, dataset?: unknown, onSave?: ((document: ContentDocument) => void), onReady?: ((api: { save: () => void; submit: () => void; focus: () => void; }) => void), onDirtyChange?: ((dirty: boolean) => void), mentions?: MentionCandidate[], collaborate?: string, autoFocus?: boolean, handles?: boolean, compact?: boolean, onSubmit?: ((line: { text: string; marks: StandoffMark[]; }) => void), placeholder?: string
 - BlockRenderer (DesignSystemElement)
   Props: editorState?: EditorStateInput, dataset?: unknown, blockDrag?: BlockDragSource, rootClass?: string
 - CalloutDisplay
@@ -1790,7 +1857,7 @@ a name not listed here does not exist, and the component will warn rather than r
 
 ### CesiumGlobe
 
-Layers are listed in two props: planetLayers (drawn on the earth) and backgroundLayers (the space around it). Each entry is { factory, id?, enabled?, zIndex?, options? }: factory names the kind below; id is required when one kind appears twice, or the two collide and one is not drawn; enabled takes an expression, so a layer can follow a toggle; zIndex is a planet layer's stacking order, which each kind interprets. Options take expressions and handlers like any prop, so a layer can draw what a $queries entry fetched: read it with { "$": "local.rows.map(…)" }. The imagery is the globe's own and is not a layer. A globe is drawn by one of two engines, which the deployment or the person chooses and a template never names: Cesium, the full 3D globe, or MapLibre, a lighter one for phones. Both draw every planet kind; only Cesium draws the background kinds. Read modules.globe.drawsSpace to leave the background kinds out of a menu where they would do nothing. A kind an engine does not draw is simply absent there, so place them as you would anyway. The data kinds (pointsLayer, pathsLayer, areasLayer, hexbinLayer) each take rows as `data`, field paths saying where in a row its geometry is (dotted for nested fields: "location.latitude"), and `style`: rules in the GraphView's dialect, [{ when?, style }], applied in order with later matches winning per property. A rule's `when` reads a row's fields as "data.<field>"; a style value is a literal, { "from": "data.<field>" } to read it off the row, or { "metric": "field", "options": { "from": "<field>" }, "range": [min, max] } (a number) or "scale": { "from": colour, "to": colour } (a colour) to scale it across all the rows. Colours are roles or tokens ("accent", "warning-500") or CSS. For a heat, use { "from": "success-500", "to": "danger-500" }, green to red, which reads the same way round in a light and a dark theme; the graph's named scales ("heat") fade from the page's own colour, which over satellite imagery reads as nothing to do with the earth. Start a height range above 0 so the least still shows. Pressing a feature calls onSelect. A globe can follow a clock, to play its data through time: give it clock: "<name>" (or { id, duration, loop, autoplay }), and give a data kind time: "<field>" naming each row's moment. Rows from after the clock's moment are not drawn, and the clock's range is worked out from the rows. The controls are ordinary nodes beside the globe reading clockStore.clocks.<name> — playing, progress (0–1), atIso for a we-timestamp, canPlay — and calling clockStore.toggle and clockStore.seekProgress. Until somebody plays or scrubs, the clock has no moment and every row is drawn. Statistics a style scales across the rows (a heat, a height) are relative to the rows drawn at that moment; give the metric min and max to hold its scale still while it plays.
+Layers are listed in two props: planetLayers (drawn on the earth) and backgroundLayers (the space around it). Each entry is { factory, id?, enabled?, zIndex?, options? }: factory names the kind below; id is required when one kind appears twice, or the two collide and one is not drawn; enabled takes an expression, so a layer can follow a toggle; zIndex is a planet layer's stacking order, which each kind interprets. Options take expressions and handlers like any prop, so a layer can draw what a $queries entry fetched: read it with { "$": "local.rows.map(…)" }. The imagery is the globe's own and is not a layer. A globe is drawn by one of two engines, which the deployment or the person chooses and a template never names: Cesium, the full 3D globe, or MapLibre, a lighter one for phones. Both draw every planet kind; only Cesium draws the background kinds. Read modules.globe.drawsSpace to leave the background kinds out of a menu where they would do nothing. A kind an engine does not draw is simply absent there, so place them as you would anyway. The data kinds (pointsLayer, pathsLayer, areasLayer, hexbinLayer) each take rows as `data`, field paths saying where in a row its geometry is (dotted for nested fields: "location.latitude"), and `style`: rules in the GraphView's dialect, [{ when?, style }], applied in order with later matches winning per property. A rule's `when` reads a row's fields as "data.<field>"; a style value is a literal, { "from": "data.<field>" } to read it off the row, or { "metric": "field", "options": { "from": "<field>" }, "range": [min, max] } (a number) or "scale": { "from": colour, "to": colour } (a colour) to scale it across all the rows. Colours are roles or tokens ("accent", "warning-500") or CSS. For a heat, use { "from": "success-500", "to": "danger-500" }, green to red, which reads the same way round in a light and a dark theme; the graph's named scales ("heat") fade from the page's own colour, which over satellite imagery reads as nothing to do with the earth. Start a height range above 0 so the least still shows. Pressing a feature calls onSelect. A globe can follow a clock, to play its data through time: give it clock: "<name>" (or { id, duration, loop, autoplay }), and give a data kind time: "<field>" naming each row's moment. Rows from after the clock's moment are not drawn, and the clock's range is worked out from the rows. The controls are ordinary nodes beside the globe reading viewState.clocks.<name> — playing, progress (0–1), atIso for a we-timestamp, canPlay — and calling viewState.toggle and viewState.seekProgress. Until somebody plays or scrubs, the clock has no moment and every row is drawn. Statistics a style scales across the rows (a heat, a height) are relative to the rows drawn at that moment; give the metric min and max to hold its scale still while it plays.
 
 **planet**
 
@@ -1807,7 +1874,7 @@ Layers are listed in two props: planetLayers (drawn on the earth) and background
   - window: string | number — With time: only rows this recent are drawn — "7d", "12h", "30m", or milliseconds — so the layer shows what is happening at the moment rather than everything up to it.
   - fade: boolean — With window: rows fade out over the last quarter of the window rather than vanishing. Default true.
   - onSelect: handler — Runs when a marker is pressed, with its row as event.
-  - Example: `{ "factory": "pointsLayer", "id": "members", "options": { "data": { "$": "spaceStore.members.filter(m, m.location)" }, "latitude": "location.latitude", "longitude": "location.longitude", "label": "name", "style": [{ "style": { "color": "accent", "image": { "from": "data.avatar" } } }, { "when": { "data.role": "admin" }, "style": { "borderColor": "warning-500" } }], "cluster": true, "onSelect": { "$setLocal": "selected", "value": { "$": "event" } } } }`
+  - Example: `{ "factory": "pointsLayer", "id": "members", "options": { "data": { "$": "identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m && m.location)" }, "latitude": "location.latitude", "longitude": "location.longitude", "label": "name", "style": [{ "style": { "color": "accent", "image": { "from": "data.avatar" } } }, { "when": { "data.role": "admin" }, "style": { "borderColor": "warning-500" } }], "cluster": true, "onSelect": { "$setLocal": "selected", "value": { "$": "event" } } } }`
 - `pathsLayer` — A line per row: between two places, or along a list of them. Follows the earth's curve, and can arc — a share of its own length, so longer routes arc higher. For travel, routes between events, who replied to whom across the world.
   - data: object[] — The rows. Rows without both ends are left out.
   - from: { latitude, longitude } — Field paths to where each line starts. Default "from.latitude" / "from.longitude".
@@ -1833,7 +1900,7 @@ Layers are listed in two props: planetLayers (drawn on the earth) and background
   - window: string | number — With time: only rows this recent are drawn — "7d", "12h", "30m", or milliseconds — so the layer shows what is happening at the moment rather than everything up to it.
   - fade: boolean — With window: rows fade out over the last quarter of the window rather than vanishing. Default true.
   - onSelect: handler — Runs when a shape is pressed: with the row, or with area, { key, name, rows, count, value }.
-  - Example: `{ "factory": "areasLayer", "id": "members-by-country", "options": { "data": { "$": "spaceStore.members.filter(m, m.location)" }, "area": "countries", "key": "location.countryCode", "style": [{ "style": { "color": { "metric": "field", "options": { "from": "value" }, "scale": { "from": "success-500", "to": "danger-500" } }, "opacity": 0.7, "height": { "metric": "field", "options": { "from": "value" }, "range": [30000, 400000] } } }] } }`
+  - Example: `{ "factory": "areasLayer", "id": "members-by-country", "options": { "data": { "$": "identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m && m.location)" }, "area": "countries", "key": "location.countryCode", "style": [{ "style": { "color": { "metric": "field", "options": { "from": "value" }, "scale": { "from": "success-500", "to": "danger-500" } }, "opacity": 0.7, "height": { "metric": "field", "options": { "from": "value" }, "range": [30000, 400000] } } }] } }`
 - `hexbinLayer` — Rows gathered into hexagonal H3 cells, one shaded cell per place with rows in it, so density reads without placing every row. A cell's data.value is how many rows (or the sum, mean, least or greatest of a field); shaded green to red by it when no style is given, and raised into a column by a height rule. Different from h3HexagonsLayer, which draws the empty grid.
   - data: object[] — The rows. Rows without a place are left out.
   - latitude: string — Field path to the latitude. Default "latitude".
@@ -2554,8 +2621,10 @@ zIndex: 'dropdown', 'sticky', 'chrome', 'modal', 'popover', 'toast', 'tooltip'
 
 Available data models for $query and store data:
 
-A `json` field is a stored blob rather than a queryable value. `TextBlock.marks` is the one worth
-knowing: it holds inline structure over `text` as standoff annotations — a JSON array of
+A `json` field holds a structured value — a list or an object, read and written as one, never as
+text to parse — and is not a queryable value. The space settings among them (`Space.enabledViews`,
+`Space.moduleSettings`, …) are read through the spaceStore members that resolve them. `TextBlock.marks` is the
+one worth knowing: it holds inline structure over `text` as standoff annotations — a list of
 `{ start, end, type, ...data }` ranges, offsets in Unicode **code points** — with types `strong`,
 `em`, `underline`, `strike`, `code`, `link` (`href`), `nodeLink` and `mention` (`did`). A block
 with `text` and no `marks` is one unmarked span, which is why a transcriber can write a
@@ -2568,21 +2637,21 @@ AgentSettings extends Ad4mModel:
   - currentTemplateId: string = 'default' [we://current_template]
   - defaultTemplateId: string = 'default' [we://default_template]
   - appTemplateId: string [we://app_template]
-  - installedBundles: string [we://installed_bundles]
+  - installedBundles: json [we://installed_bundles]
   - currentThemeId: string = 'default' [we://current_theme]
   - defaultThemeId: string = 'default' [we://default_theme]
   - systemLightThemeId: string [we://system_light_theme]
   - systemDarkThemeId: string [we://system_dark_theme]
-  - displayPreferences: string [we://display_preferences]
-  - datasetOrder: string [we://dataset_order]
+  - displayPreferences: json [we://display_preferences]
+  - datasetOrder: json [we://dataset_order]
   - globalSpaceJoined: boolean = false [we://global_space_joined]
   - globalSpaceUrl: string [we://global_space_url]
   - useSpaceTemplate: boolean = true [we://use_space_template]
   - useTemplateTheme: boolean = true [we://use_template_theme]
   - followTemplateUpdates: boolean = false [we://follow_template_updates]
   - themeScope: string [we://theme_scope]
-  - installedModules: string [we://installed_modules]
-  - moduleSettings: string [we://module_settings]
+  - installedModules: json [we://installed_modules]
+  - moduleSettings: json [we://module_settings]
   Relations:
   - hiddenTemplates: HasMany → Template [we://hidden_template]
   - installedThemes: HasMany → Theme [we://installed_theme]
@@ -2624,7 +2693,7 @@ CollectionBlock extends WeNode:
   - sourceRef: string [we://source_ref]
   - sourceName: string [we://source_name]
   - autoExtract: boolean [we://auto_extract]
-  - extractionTargets: string [we://extraction_targets]
+  - extractionTargets: json [we://extraction_targets]
   Relations:
   - children: HasMany [we://child]
   - arranges: HasMany [we://arranges]
@@ -2792,7 +2861,7 @@ RoleGrant extends Ad4mModel:
 
 Policy extends Ad4mModel:
   Fields:
-  - document: string (required) [we://policy_document]
+  - document: json (required) [we://policy_document]
 
 Shape extends WeNode:
   Fields:
@@ -2838,13 +2907,13 @@ Space extends WeNode:
   - coverImage: string [we://thumbnail]
   - defaultTemplateId: string [we://default_template_id]
   - defaultThemeId: string [we://default_theme_id]
-  - enabledModules: string [we://enabled_modules]
-  - enabledViews: string [we://enabled_views]
-  - extractionTargets: string [we://extraction_targets]
+  - enabledModules: json [we://enabled_modules]
+  - enabledViews: json [we://enabled_views]
+  - extractionTargets: json [we://extraction_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
   - threadMode: string = 'fractal' [we://thread_mode]
-  - moduleSettings: string [we://module_settings]
-  - archivedWorkflows: string [we://archived_workflows]
+  - moduleSettings: json [we://module_settings]
+  - archivedWorkflows: json [we://archived_workflows]
   - taskWorkflowRule: string [we://task_workflow_rule]
   Relations:
   - location: HasOne → LocationBlock [we://location]
@@ -2856,9 +2925,9 @@ Space extends WeNode:
 SpacePreference extends WeNode:
   Fields:
   - spaceUuid: string [we://space_uuid]
-  - mutedModules: string [we://muted_modules]
-  - moduleSettings: string [we://module_settings]
-  - hiddenViews: string [we://hidden_views]
+  - mutedModules: json [we://muted_modules]
+  - moduleSettings: json [we://module_settings]
+  - hiddenViews: json [we://hidden_views]
   - templateId: string [we://template_id]
   - themeId: string [we://theme_id]
 
@@ -2900,7 +2969,7 @@ TaskState extends WeNode:
   - retired: boolean = false [we://retired]
   - approvals: number = 1 [we://approvals]
   - approverKind: string [we://approver_kind]
-  - evidence: string [we://evidence]
+  - evidence: json [we://evidence]
   - schemaVersion: number = 1 [we://schema_version]
 
 Template extends WeNode:
@@ -2968,7 +3037,7 @@ ModelRun extends Ad4mModel:
   - outcome: string = 'done' [we://outcome]
   - error: string [we://error]
   - recordCount: number [we://model_run_record_count]
-  - detail: string [we://model_run_detail]
+  - detail: json [we://model_run_detail]
   - prompt: string [we://prompt]
   - output: string [we://model_run_output]
 
@@ -2976,9 +3045,9 @@ TypeStyle extends Ad4mModel:
   Fields:
   - nodeType: string [we://node_type]
   - color: string [we://color]
-  - display: string [we://type_display]
-  - controls: string [we://type_controls]
-  - authoring: string [we://type_authoring]
+  - display: json [we://type_display]
+  - controls: json [we://type_controls]
+  - authoring: json [we://type_authoring]
 
 VideoBlock extends WeNode:
   Fields:
@@ -3011,7 +3080,112 @@ Stores provide state (readable values) and actions (methods) for dynamic logic i
 Read state in an expression ({ "$": "storeName.member" }) and call actions with $invoke.
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Dynamic Logic).
 
-AccountStore:
+Capability profiles come first. A profile's members are written under its namespace — navigation, viewState, layout, presence, identity, spaceSettings, appearance — and every host providing the profile offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.policy) works only in WE: it is WE-host-only, the validator reports it, and where it has a neutral equivalent its entry names it. A profile member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.
+- navigation (navigation 0.1.0): currentPath, segments, templateSegments, params, navigate, setParam, back, mySpaces, spacePath, viewNav, navigateToSpace, openRecordRef
+- viewState (view-state 0.1.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure
+- layout (layout 0.1.0): layoutDirty, collapsedLanes, toggleLane, setLaneCollapsed, resetTemplateLayout
+- presence (presence 0.1.0): available, peers, online, onlineHere, setAvailability, setActivity, clearActivity
+- identity (identity 0.1.0): ownProfile, ownProfileLoaded, profiles, memberDids, mutedDids, readMarkers
+- spaceSettings (space-settings 0.1.0): currentSpace, canAdministerCurrentSpace, spaceDefaultTemplateId, spaceDefaultThemeId, myModuleSettings, prepareSpaceImage, setViewVisible, setModuleVisible, setMyModuleSetting
+- appearance (appearance 0.1.0): switcherGroups, currentSwitcherId, templateOverrideOptions, builtInThemes, installedThemes, spaceThemes, themeOverrideOptions, currentThemeId, spaceThemePinned, switchTemplate, setSpaceTemplateOverride, applyTheme, clearSpaceThemePin, setSpaceThemeOverride
+
+navigation (the navigation profile, 0.1.0):
+- State:
+  - currentPath: string (the current route path)
+  - segments: string[] (currentPath split by "/", e.g. ["/foo/bar"] → ["foo", "bar"])
+  - templateSegments: string[] — the segments BELOW the space prefix, which is a template's own coordinate space. A template mounted at /space/<id> reading its own screens wants this: at /space/abc/canvas/notes it is ["canvas", "notes"], whatever prefix the host mounts the template under. Not for a record's id, which is a query value: navigation.params.id. Reading `segments` by index pins a template to the host's prefix and breaks when it moves.
+  - params: Record<string, string> — the URL's query parameters, reactive; read one as { $: 'navigation.params.<name>' }. Prefer $localState with syncParam for fields a view owns; read params directly only for parameters something else writes
+  - mySpaces: array of Space objects — every space the agent holds, across all joined datasets
+  - spacePath: string — the path a space's own pages hang off (`/space/<segment>`), empty outside a space. For a link that has to reach the space's own pages from any surface, the shell overlay included, whose '~/' is the overlay's own root: recordLink builds on it. Within a template, write '~/' instead. The segment is the neighbourhood CID for a shared space and the dataset id for a personal one — only the URL says which
+  - viewNav: { id, segment, label, icon, path }[] — the sections as a nav strip reads them: enabled by the community, minus those this agent hid, in order. One source with the routes, so nav and routes cannot disagree
+- Actions:
+  - navigate(to: string, options?: { query? }): navigates to a route (a bare path restores that route's remembered query string). A path is relative to the route the node is in: '.' is that route itself (so a button navigating to '.' inside a route does nothing), '..' the route above, './x' a page below it. '~/x' is from the template's root, from anywhere — write it for home ('~/') and for links between a template's screens, since it means the same in a header and inside a page. '?q' is the page on screen with that query. An absolute path ('/settings') leaves the template. A relative href on we-link, we-button or a is drawn by the same rule, by the renderer itself, so a link goes where a press would — write the path, never a computed address. A record's id goes in `query`, never in the path: { $invoke: 'navigation.navigate', args: ['~/board', { $: '{ query: { id: board.id } }' }] }, read back on that page as navigation.params.id. An id is a URI, so in the path it is several segments and the route never matches; navigate writes it so it reads back exactly
+  - setParam(name: string, value: string | null, options?: { push?: boolean }): writes one query parameter (null removes); replaceState by default, push: true for changes that deserve a Back entry. Prefer $localState syncParam over calling this directly
+  - back(): goes back one entry, the browser's own way. Use it on a page reached from several places — a record page is opened from a list, from a search and from a link somebody sent, and only one of those has a parent worth guessing. Does nothing at the start of the session's history
+  - navigateToSpace(spaceId: string, view?: string): navigates to a space — accepts a dataset id or a shared id (sharedUrl without its scheme prefix); pre-loads space templates before switching so the template and data arrive together
+  - openRecordRef(ref: string): goes to whatever a record reference names — the space, and the record's own page within it. Takes the whole `we:…` reference rather than its parts, so nothing outside the host restates where a record's page lives. A reference naming only a dataset opens the space; a relative one (`we:./…`) resolves against the space on screen; a person has no page, so nothing happens
+
+viewState (the view-state profile, 0.1.0):
+- State:
+  - panelInstances: { id, panel, inputs, title? }[] — the instances open in the interface on screen: which declared panel each is of, and what it was opened with. To list them, or to tell a control whether its record already has one
+  - clocks: Record<name, { at, atIso, atLabel, ticks, from, fromIso, to, toIso, progress, playing, speed, loop, canPlay }> — the app's clocks by name. A clock is the moment something shows and the playback that moves it: a globe given `clock: "events"` follows the clock of that name, and every control reading or driving "events" moves it too. `at` is milliseconds since 1970, or null until somebody plays or seeks, which shows everything; `from`/`to` are the range, which the globe works out from its layers' data; `atIso` is ready for a we-timestamp, and `atLabel` is the moment already written as precisely as the range calls for (with the time across a day, the month alone across decades); `ticks` are marks along the range, { at, fraction, label }, on round moments at the scale it calls for — hours, days, months or years — to place at `fraction` of a scrubber's width; `progress` is 0–1 through the range, for a we-slider (max 1, step 0.001). Published about five times a second while playing. A name nothing has used yet reads as undefined, so guard a control on it: { $: 'viewState.clocks.events.canPlay' }
+- Actions:
+  - openTemplatePanel(panelId: string): puts a closed one back. The only way back to a panel that has been closed — it has no titlebar left to ask from — so a template offering a close should offer this too
+  - closeTemplatePanel(panelId: string): dismisses a panel the interface declared in meta.panels, by that panel's id. What its titlebar's close button calls
+  - openPanel(panelId: string, inputs?: object, options?: { key?, title? }): opens a panel the interface supplies in meta.panels (one with a `node`) once more, with these inputs — an inspector per record, a view per call. Its node reads them as panel.inputs, and which instance it is as panel.id. It opens where the declared panel would, as a tab beside it where the declaration names an `order`. The same inputs open the same instance, brought to the front, so opening the record already open makes no second; `key` names the instance outright where the inputs should not decide, `title` is what its tab says. Kept per agent and per template across reloads
+  - closePanel(instanceId: string): closes an instance openPanel opened — what its close button calls. Where it was dragged is forgotten with it
+  - scrollToId(id: string): smooth-scrolls the element with that DOM id into view
+  - play(name: string): plays from the start, or from where it was paused; does nothing with no range to cross
+  - pause(name: string): stops where it is
+  - toggle(name: string): plays or pauses — what one button calls
+  - seek(name: string, at: number | string | null): shows that moment, in milliseconds or an ISO date; null shows everything again
+  - seekProgress(name: string, fraction: number): shows the moment that far through the range, 0 to 1 — what a we-slider's onChange passes as event.detail
+  - setSpeed(name: string, speed: number): plays faster or slower — 2 is twice as fast. Default 1
+  - setLoop(name: string, loop: boolean): starts again at the end rather than stopping
+  - configure(name: string, settings: { from?, to?, speed?, duration?, rate?, loop? }): several at once. `duration` is how long the whole range takes to play at speed 1 — seconds or a span ("45s", "2m"), default 30s; `rate` instead runs at a fixed pace (1 is real time, for a countdown); from/to fix the range rather than taking it from the data
+
+layout (the layout profile, 0.1.0):
+- State:
+  - layoutDirty: boolean — the interface on screen has been rearranged: one of its panels moved, resized or closed. What a whole-arrangement "reset layout" control is gated on, and not the same question as any layoutPinned entry — a closed panel has no placement, and a panel declared for another route is not among the docks at all. False for an interface declaring no panels
+  - collapsedLanes: string[] — the home lanes the reader has folded away on the interface on screen, by name. Read it to draw a collapse button in the right state: { $: "'tree' in layout.collapsedLanes" }
+- Actions:
+  - toggleLane(lane: string): folds a home lane (a `$panels` outlet) away, or brings it back — what a sidebar's collapse button calls. Its sections stay mounted and hidden, so a feed keeps its place. Kept per agent and per template, and undone by resetTemplateLayout
+  - setLaneCollapsed(lane: string, collapsed: boolean): folds a lane away or brings it back, as said rather than flipped
+  - resetTemplateLayout(): puts every panel of the interface on screen back the way meta.panels declared them, and reopens the ones that were closed. The whole-arrangement counterpart of resetDockToLayout, and the only way back for a closed panel, which has no titlebar to reset itself from. Scoped to the template rather than the route, so a declaration that varies by route is reset once. Pair with layoutDirty
+
+presence (the presence profile, 0.1.0):
+- State:
+  - available: boolean — a presence transport exists. False in a personal space, where there is nobody to be present to; gate presence UI on it rather than rendering an empty roster
+  - peers: PresentAgent[] — every peer known in the current space, offline included, each joined to its cached profile (did, name, avatar, tone, focus, activities, availability). Sorted by liveness
+  - online: PresentAgent[] — peers in the current space who are not offline — the "who is here" list
+  - onlineHere: PresentAgent[] — peers at this agent's exact route path, for a per-page presence strip
+- Actions:
+  - setAvailability(availability: 'available' | 'busy' | 'away' | 'invisible'): sets the status published with your presence. 'invisible' stops publishing entirely rather than asking peers not to look
+  - setActivity(activity: Activity): adds or replaces a published activity — a call, an edit, a work claim — keyed by its type and id
+  - clearActivity(type: string, id?: string): withdraws a published activity; omit id to withdraw every one of that type
+
+identity (the identity profile, 0.1.0):
+- State:
+  - ownProfile: AgentProfileSummary | undefined — reactive accessor for the current user's own profile (derived from the cache). Note `name` is assembled for display and falls back to "Anonymous", so it is never empty — test firstName/lastName/handle to ask whether somebody has a name
+  - ownProfileLoaded: boolean — the own-profile fetch has answered. An empty profile is otherwise indistinguishable from an unfetched one, so anything asking "has this person set a name?" reads every boot frame as "no". Same reason as datasetStore.datasetsLoaded
+  - profiles: AgentProfileSummary[] — cache of all fetched profiles (did, firstName, lastName, handle, bio, avatar, coverImage, location)
+  - memberDids: string[] — DIDs of all members in the current space (includes own DID). Their profiles are identity.profiles: the people of the space, drawn, are identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m) — bind it once where a list needs it, and look one person up by DID with find(identity.profiles, { did })
+  - mutedDids: string[] — DIDs this agent has muted, everywhere. Private, held in the root dataset. A feed filters on it before rendering: { $: '!(post.author in identity.mutedDids)' }. Hides on this screen only — a neighbourhood is writable by every member, so nothing here removes anything for anyone else
+  - readMarkers: { nodeId, lastReadAt }[] — when this agent last read each node. No row means never read, so everything is unread. Read with find(identity.readMarkers, { nodeId: item.id }); a keyed map would not be indexable by a row
+- Actions:
+
+spaceSettings (the space-settings profile, 0.1.0):
+- State:
+  - currentSpace: Space | null — the current space model (all Space fields: uuid, url, name, description, access, discovery, avatar, coverImage, defaultTemplateId, defaultThemeId, location, taskWorkflowRule, autoInterpret, plus id/author/createdAt). taskWorkflowRule is '' | 'next' | 'next-and-back': how a task may move between the space's states — anywhere, on to the next only, or on and back one; anything but '' runs the states as a workflow, so say so beside a picker of states. autoInterpret says whether a NEW collection here starts out interpreted (a conversation keeps its own answer, autoInterpretFor). The records the space names as its landmarks (its canvas, its board) are SpaceLandmark records { name, node }: bind $queries { spaceLandmarks: { entity: 'SpaceLandmark' } } and read find(local.spaceLandmarks, { name: 'board' }).node, gating a 'no board yet' on local.spaceLandmarksLoaded
+  - canAdministerCurrentSpace: boolean — whether this agent may change what every member of the space on screen sees. The readable form of canAdministerSpace, which an expression cannot call. Gate an admin-only control on this rather than on `x.author == me.did`, which asks who made the row and not who runs the space
+  - spaceDefaultTemplateId: string — the current space's default template ID (empty string when no space is active)
+  - spaceDefaultThemeId: string — the current space's default theme ID (empty string when no space is active). The counterpart to spaceDefaultTemplateId; compare against it to mark which theme a space is currently on
+  - myModuleSettings: SettingRow[] — the same rows, for what THIS AGENT has decided in THIS space. Private, held in the root dataset. The most specific of the four levels
+- Actions:
+  - prepareSpaceImage(field: "avatar" | "coverImage", image: File): makes a picture the person chose into what the space record stores for that field, sized for it, and answers with it. Stores nothing: write it with ops.core.setSpaceImage in onSuccess, reading { $: "result" } — spaceImageChange(field) from @we/template-kit is the whole handler for an EditableImage
+  - setViewVisible(viewId: string, visible: boolean, spaceUuid?): shows or hides a section for this agent in one space, without changing what the community has. Private. Positively phrased so a switch can pass `event.detail` bare
+  - setModuleVisible(moduleId: string, visible: boolean, spaceUuid?): shows or hides a module for this agent in one space, without changing what the community runs. Private: written to the root dataset, never to the space. Phrased positively so a switch can pass `event.detail` bare — wrapping it in another token would evaluate at render time and send a constant
+  - setMyModuleSetting(group: string, key: string, value?, spaceUuid?): the same, for this agent in one space. Private — written to the root dataset, never to the space. Omitting `value` clears it
+
+appearance (the appearance profile, 0.1.0):
+- State:
+  - switcherGroups: TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable }[] }. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it rather than on editorStore.isReadOnly, which answers for whichever template is currently rendered and so gives every row the same verdict.
+  - currentSwitcherId: string — the id the template switcher should show as selected. The switcher's own spelling of the current template: it differs from currentTemplate.id while a space override or a preview is in effect
+  - templateOverrideOptions: { label, value }[] — options for the per-space template override picker: "Use the space’s default" (space-default), "Use my default" (agent-default), then every template. Each of the first two names what it resolves to. Pre-built because a schema can map a store array into options but cannot prepend one, and without those entries overriding would be one-way
+  - builtInThemes: array of ThemeData objects — built-in registry themes (origin: "built-in", always available)
+  - installedThemes: array of ThemeData objects — user-installed themes from the root dataset (origin: "custom" | "marketplace")
+  - spaceThemes: array of ThemeData objects — themes stored in the current space (origin: "custom")
+  - themeOverrideOptions: { label, value }[] — options for the per-space theme override picker: "Use the space’s default" (space-default), "Use my default" (agent-default), then every theme. Each of the first two names what it resolves to. Pre-built because a schema can map a store array into options but cannot prepend one, and without those entries overriding would be one-way
+  - currentThemeId: string — id of the currently active theme
+  - spaceThemePinned: boolean — this agent has pinned a theme for the space on screen that differs from what would otherwise apply, so there is something for a reset to undo. False outside a space, and false for a pin that happens to name what the space resolves to anyway. Gate a "pinned here / reset" affordance on it rather than on the pin merely existing
+- Actions:
+  - switchTemplate(newTemplateId: string): switches to another template
+  - setSpaceTemplateOverride(templateId: string, spaceUuid?): sets the template THIS AGENT sees in one space, overriding the community's default. Three values: 'space-default' follows the space, 'agent-default' follows your own global default (tracking later changes to it), or a concrete template id pins that one. Private, and applied immediately when that space is the one on screen. The sentinels are named values rather than '' because they are three distinct meanings, and only one of them is no value at all
+  - applyTheme(themeId: string): applies a theme where the agent is — pinned to the space on screen, or set as their global default when there is no space. What a theme picker in chrome should call: it persists, where setCurrentTheme only sets a signal that the next resolution overwrites. Which of the two it does is decided at click time, against state a schema cannot see
+  - clearSpaceThemePin(): drops this agent’s theme pin for the space on screen, returning it to whatever would otherwise apply. The way back out of applyTheme, so the picker need not spell the FOLLOW_SPACE sentinel as a literal. Pair with spaceThemePinned
+  - setSpaceThemeOverride(themeId: string, spaceUuid?): sets the theme THIS AGENT sees in one space. Three values: 'space-default' follows the space, 'agent-default' follows your own global default, or a concrete theme id pins that one. Private, and applied immediately when that space is the one on screen
+
+accountStore (WE-host-only):
 - State:
   - canManageAccounts: boolean — the host can manage local accounts (false on web). Gate every account control on this
   - accounts: Account[] — local accounts (id, name, avatar, active, hasAgent, sharedWithLauncher). id is the data directory; hasAgent is false for one scaffolded but never set up
@@ -3034,7 +3208,7 @@ AccountStore:
   - confirmRemoval(): deletes the account awaiting confirmation
   - clearError(): clears the error slot
 
-AppStore:
+appStore (WE-host-only):
 - State:
   - apps: RegisteredApp[] — list of registered external apps (id, name, image)
   - appsWithWe: RegisteredApp[] — the apps list with a WE entry prepended, for an app switcher that offers the way back to templates as one more row. Prepended here because a schema can map a list but cannot add to it
@@ -3043,7 +3217,7 @@ AppStore:
   - activateApp(id: string): activates an app and switches to its view
   - deactivateApp(): deactivates the current app and returns to the template view
 
-BundleStore:
+bundleStore (WE-host-only):
 - State:
   - pendingInstall: { name, icon, version, author, fileName, updates, unchanged, newInVersion, adds, capabilities, blocked, modulesToTurnOn, modulesNotInBuild, recordTypes, needsSpace, display } | null — the app an install prompt is asking about, everything already in the words a person reads. `author` is what the file claims and nothing attests to it; `updates` is the version already installed, empty for a first install; `unchanged` says the file is the one the installed version came from, by content rather than version, so installing it would change nothing and the prompt offers nothing to press; `newInVersion` ({ capabilities, modules, recordTypes }) is, on an update, what this version asks for that the installed one was never agreed to — each empty when nothing is, and null on a first install or where no agreement was recorded; `needsSpace` says it brings record types or sections, so the prompt lists spaceChoices; `display` is `ours` (every space opens in the app’s template while it is in use) or `theirs`. Host chrome only: an app must never draw the prompt vouching for it
   - installed: { id, name, icon, version, from, setUp }[] — the apps this agent has installed (`from: file`) and those built into the deployment (`from: deployment`, which cannot be removed). `setUp` says whether the spaces this agent runs have the record types and sections the app needs: `done` (all of them), `available` (offer openSetUp) or `none` (it needs nothing, or this agent runs no space)
@@ -3060,32 +3234,19 @@ BundleStore:
   - confirmSetUp(): adds the picker’s app’s record types to every ticked space, copies its sections in and switches them on — for everybody in each. Only spaces this agent runs are ever offered
   - removeBundle(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it
 
-ChatStore:
+chatStore (WE-host-only):
 - State:
-  - sheet: the chat a narrow window is showing as a sheet — what it was asked for ({ perspectiveUuid?, spaceName?, draft? }) or null. Read by AgentChatSheet, not by templates
+  - sheet: the chat a narrow window is showing as a sheet — what it was asked for ({ datasetId?, spaceName?, draft? }) or null. Read by AgentChatSheet, not by templates
   - isNarrow: true below the viewport width where a floating panel stops being usable — the point at which openChat sends a chat to the sheet instead of a panel
 - Actions:
-  - openChat(input?: { perspectiveUuid?: string; spaceName?: string; draft?: string }): opens an AI chat — global with no perspectiveUuid (the session carries no capabilities, so it reaches everything the app's token does), or scoped to that one perspective with 'this space only'. `draft` is a question the chat opens a fresh conversation for and sends at once. A panel on desktop, the bottom sheet on a phone
+  - openChat(input?: { datasetId?: string; spaceName?: string; draft?: string }): opens an AI chat — global with no datasetId (the session carries no capabilities, so it reaches everything the app's token does), or scoped to that one dataset with 'this space only'. `draft` is a question the chat opens a fresh conversation for and sends at once. A panel on desktop, the bottom sheet on a phone
   - closeSheet(): puts the phone sheet away
 
-ClockStore:
-- State:
-  - clocks: Record<name, { at, atIso, atLabel, ticks, from, fromIso, to, toIso, progress, playing, speed, loop, canPlay }> — the app's clocks by name. A clock is the moment something shows and the playback that moves it: a globe given `clock: "events"` follows the clock of that name, and every control reading or driving "events" moves it too. `at` is milliseconds since 1970, or null until somebody plays or seeks, which shows everything; `from`/`to` are the range, which the globe works out from its layers' data; `atIso` is ready for a we-timestamp, and `atLabel` is the moment already written as precisely as the range calls for (with the time across a day, the month alone across decades); `ticks` are marks along the range, { at, fraction, label }, on round moments at the scale it calls for — hours, days, months or years — to place at `fraction` of a scrubber's width; `progress` is 0–1 through the range, for a we-slider (max 1, step 0.001). Published about five times a second while playing. A name nothing has used yet reads as undefined, so guard a control on it: { $: 'clockStore.clocks.events.canPlay' }
-- Actions:
-  - play(name: string): plays from the start, or from where it was paused; does nothing with no range to cross
-  - pause(name: string): stops where it is
-  - toggle(name: string): plays or pauses — what one button calls
-  - seek(name: string, at: number | string | null): shows that moment, in milliseconds or an ISO date; null shows everything again
-  - seekProgress(name: string, fraction: number): shows the moment that far through the range, 0 to 1 — what a we-slider's onChange passes as event.detail
-  - setSpeed(name: string, speed: number): plays faster or slower — 2 is twice as fast. Default 1
-  - setLoop(name: string, loop: boolean): starts again at the end rather than stopping
-  - configure(name: string, settings: { from?, to?, speed?, duration?, rate?, loop? }): several at once. `duration` is how long the whole range takes to play at speed 1 — seconds or a span ("45s", "2m"), default 30s; `rate` instead runs at a fixed pace (1 is real time, for a countdown); from/to fix the range rather than taking it from the data
-
-DatasetStore:
+datasetStore (WE-host-only):
 - State:
   - datasets: array of dataset handles (all joined datasets)
   - orderedDatasets: datasets sorted by user-defined sidebar order, system datasets excluded
-  - currentDataset: dataset handle | null (the dataset currently being viewed)
+  - currentDataset: dataset handle | null (the dataset currently being viewed) (WE-host-only; use currentDataset instead)
   - currentDatasetUri: string | undefined — the shared URL of the current dataset with its scheme (neighbourhood://…), or undefined for a personal one. Prefer currentDatasetCid for comparisons; this is the form a share link carries
   - currentDatasetCid: string | undefined — the neighbourhood CID of the current dataset (prefix stripped)
   - currentDatasetEntities: EntityManifestEntry[] (non-WE SHACL models from the current dataset, by name; injected as externalEntities into AI messages)
@@ -3108,7 +3269,7 @@ DatasetStore:
   - reorderDatasets(newOrder: string[]): reorders the sidebar items by UUID array
   - removeDataset(uuid: string): removes a dataset from the backend and from local state. The low-level half of spaceStore.removeSpace, which also clears the global-discovery listing — call that from a template, and this only for a dataset that is not a space
 
-DeviceStore:
+deviceStore (WE-host-only):
 - State:
   - devices: { keyId, addedSeq, unlinkedSeq, revokedSeq, label, subtitle, icon, thisDevice, unlinked, revoked, status, canUnlink, canRevoke, name, holdsMaster, master, replaceMaster }[] — the device keys of the person's key log, active first and this computer on top, named from the identity's private record (which only its devices read). `label` is the record's name, else 'This computer' or 'Device d2'; `name` the record's name or empty; `status` 'Active', 'Unlinked' (retired: it signs nothing new, and what it signed before stays valid) or 'Revoked' (lost or stolen); `canUnlink` is an active key, this computer's included (it leaves signed by itself, with no master key, after a confirm in the app, and is signed out); `canRevoke` is a key not yet revoked, unlinked or not, that is not this computer's; `holdsMaster` 'yes', 'no' or 'offered' (sent, not yet taken), worded in `master` ('Has master key', 'Master key sent', or empty). A revoked or unlinked key's `holdsMaster` is 'no', but its `master` warns when it took the master key or the key log let it (revoked: 'Still has your master key. Replace it to lock this device out.', 'May still have your master key. Replace it to lock this device out.'; unlinked: 'Still has your master key. Replace it if you don't have this device any more.', 'May still have your master key. Replace it if you don't have this device any more.'): neither a revoke nor an unlink replaces the master key, so a copy stays valid until the master key is replaced: a rotation at or after the key ended clears the warning. `replaceMaster` is true on a row that warns: offer replaceMaster there, where canReplaceMaster. Draw `master` in a warning tone unless `holdsMaster` is 'yes'
   - devicesLoaded: boolean — the list has been read once
@@ -3143,7 +3304,7 @@ DeviceStore:
   - restore(): "Restore with recovery phrase" — on a computer of no identity, asks for the words, lists the identity's devices to lock out (with since when they were missing), and makes this computer a device of it that keeps the new master key. Resolves with the outcome
   - removeMaster(): stops keeping the master key on this computer, once the person confirms it; refused, with the reason, when this computer keeps the only copy. Resolves 'done' only when it was removed
 
-EditorStore:
+editorStore (WE-host-only):
 - State:
   - messages: the active chat's messages (id, role: 'user' | 'assistant' | 'system', content, createdAt, status). Empty for a new chat
   - isOpen: boolean — the AI chat panel is open
@@ -3209,7 +3370,7 @@ EditorStore:
   - sendMessage(text: string): sends a message to the assistant. Patches it proposes are applied to the template and land in undo history; the reply streams into streamingContent
   - clearHistory(): deletes the active session's messages
 
-IdentityStore:
+identityStore (WE-host-only):
 - State:
   - available: boolean — the backend keeps a key log, so it can say who this device speaks for
   - canChange: boolean — this computer can sign changes to the identity, and has said so. False where the backend cannot change an identity from here (the web, and desktop builds without a custody service): Settings shows the log and devices and offers no change. False too while the backend has not answered, and where changeBlocked says why
@@ -3235,7 +3396,7 @@ IdentityStore:
   - makeIdentity(): "Make my identity here" — runs `create`
   - startWithoutIdentity(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops
 
-InterpretationStore:
+interpretationStore (WE-host-only):
 - State:
   - activity: InterpretationActivityView[] — every interpretation pass this agent knows about, its own and its peers’, running first then most recent. Each row carries display-ready strings: `label` is a whole clause ("Anna is waiting on the model", "Found 3 records"), `elapsed` is `m:ss` while running and empty once settled, `name`/`avatar`/`runner` identify who is running it, and `mine` says whether it is this agent’s. Only a row with `mine` carries `prompt`/`response` — a peer’s exchange is never sent live; read it from the call’s interpretation runs (`ModelRun` records under `runs`) once the pass settles — so gate a details affordance on `hasDetail`
   - runningCount: number — how many passes are still in flight. What a collapsed "N interpretations running" summary counts
@@ -3247,25 +3408,15 @@ InterpretationStore:
 - Actions:
   - dismissSettled(): forgets every finished row, leaving anything still running. A running pass is not this agent’s to dismiss
 
-PresenceStore:
+presenceStore (WE-host-only):
 - State:
-  - peers: PresentAgent[] — every peer known in the current space, offline included, each joined to its cached profile (did, name, avatar, tone, focus, activities, availability). Sorted by liveness
-  - online: PresentAgent[] — peers in the current space who are not offline — the "who is here" list
-  - onlineHere: PresentAgent[] — peers at this agent's exact route path, for a per-page presence strip
   - calls: Map<callId, PresentAgent[]> — the calls running in this space right now and who is in each
-  - available: boolean — a presence transport exists. False in a personal space, where there is nobody to be present to; gate presence UI on it rather than rendering an empty roster
   - focusDepth: FocusDepth — how much of this agent's location peers are shown: the space only, the section, or the exact path
 - Actions:
   - setFocusDepth(depth: FocusDepth): sets how much of your location peers see
-  - setAvailability(availability: 'available' | 'busy' | 'away' | 'invisible'): sets the status published with your presence. 'invisible' stops publishing entirely rather than asking peers not to look
-  - setActivity(activity: Activity): adds or replaces a published activity — a call, an edit, a work claim — keyed by its type and id
-  - clearActivity(type: string, id?: string): withdraws a published activity; omit id to withdraw every one of that type
 
-ProfileStore:
+profileStore (WE-host-only):
 - State:
-  - profiles: AgentProfileSummary[] — cache of all fetched profiles (did, firstName, lastName, handle, bio, avatar, coverImage, location)
-  - ownProfile: AgentProfileSummary | undefined — reactive accessor for the current user's own profile (derived from the cache). Note `name` is assembled for display and falls back to "Anonymous", so it is never empty — test firstName/lastName/handle to ask whether somebody has a name
-  - ownProfileLoaded: boolean — the own-profile fetch has answered. An empty profile is otherwise indistinguishable from an unfetched one, so anything asking "has this person set a name?" reads every boot frame as "no". Same reason as datasetStore.datasetsLoaded
   - needsName: boolean — this agent has no name of any kind and has not waved the question away this session, as a settled fact (false until the app is ready and the profile fetch has answered). What the name prompt mounts on; also the right gate for any "finish setting up" nudge of your own
   - pendingAvatar: File | null — a picture chosen before the agent exists, held until completeAccountSetup uploads it. Read it to preview the choice on the setup screen; null once uploaded or when nothing was picked
 - Actions:
@@ -3279,7 +3430,7 @@ ProfileStore:
   - clearProfileImage(field: "avatar" | "coverImage"): removes that image from the published profile
   - updateOwnLocation(update: { latitude?, longitude?, city?, country?, countryCode? }): merges the location update into the cache and publishes to the public dataset
 
-RecordStore:
+recordStore (WE-host-only):
 - State:
   - creatableEntities: { label, value, icon, hue, group, description, via }[] — the content a person can create here, each with the one-line `description` from its manifest (or the shape's), ready for a we-select: this space's own models first, then WE's built-in blocks. A built-in entity is here when it is a block there is a way to make — `authoring` fields (via 'form') or `composed` (via 'composer': a CollectionBlock, which is a note or a post, written in BlockComposer). Not blocks — spaces, templates, vocabulary entries, drawn Relationships — are never here. Filter by `via` for what a surface can host: a record form's type selector lists `recordStore.creatableEntities.filter(k, k.via == 'form')`; a canvas's 'add' chooser lists them all and opens the composer for 'composer'
   - recordDraft: the open form's draft ({ entity, label, icon, fields[] }) or null while closed — its non-nullness is what mounts the modal. Each field is { name, label, control, required, options, placeholder, value, accept, target, targetLabel, many, canCreate, canPick, entries }, derived from the model's own declaration, so a form exists for a model nobody wrote a form for. control 'file' is a we-file-upload (accept names the types); control 'relation' points at another record: entries are the chips ({ key, label }), canCreate offers openRelationForm, canPick offers a picker over existing target records, and inline ('location' | 'image' | '') names the in-place control a target is made with instead — see setRelationLocation and addRelationImage; an image entry carries preview, a data URI
@@ -3318,10 +3469,10 @@ RecordStore:
   - dragOnCanvas(canvas: string, payload): writes where a drag left a card, and where everything a FOLDED card carried with it now sits. Takes the graph's onNodeDragEnd payload as it arrives. This rather than placeOnCanvas wherever the canvas can fold: the carried cards are a list, $invoke calls a method once, and a schema cannot loop — so without it, carrying a fold into a corner and unfolding it scatters its contents back where they were
   - dropOnCanvas(canvas: string, payload): puts something dragged in from elsewhere onto a canvas where it landed. Takes the graph's onDrop payload as it arrives. A record from this space is placed as it is; something from another dataset is brought in first (the bringIn rule) and placed — a whole post or note as a post, a single block as itself (a copy of the block, or a lone EmbedBlock quoting somebody else's), owned by the canvas. Refuses, with a toast, anything that is not a record — an agent, a space
   - bringIn(payload): takes a `we-drop-zone`'s dropped detail ({ items }) into the space on screen as posts — `onDropped: { $invoke: 'recordStore.bringIn', args: [{ $: 'event.detail' }] }`. Your own note or post becomes a copy (a post from another shared space records sourceRef/sourceName, shown as 'Also posted in …'); anybody else's post or block becomes a new post quoting it through an EmbedBlock carrying sourceAuthor and sourceName. Things already in this space are ignored. Each new post shows a toast with Undo
-  - updateRecordField(entity: string, id: string, field: string, value): changes one property of one record — the inspector's edit mode. Takes the field name so one action serves every control; the value is coerced by the field's declared kind and a control's { detail } is unwrapped. An empty string is not written, so a text field cannot be cleared this way
-  - rekeyConnection(id: string): rewrites a Relationship's dedup key (`connection`) from its label and both ends' titles, which is how an interpretation pass reads the structure people drew. updateRecordField does it already; call this after saving a Relationship's label through record.update
+  - updateRecordField(entity: string, id: string, field: string, value): changes one property of one record — the inspector's edit mode. Takes the field name so one action serves every control; the value is coerced by the field's declared kind and a control's { detail } is unwrapped. An empty string is not written, so a text field cannot be cleared this way (WE-host-only; use record.update instead)
+  - rekeyConnection(id: string): rewrites a Relationship's dedup key (`connection`) from its label and both ends' titles, which is how an interpretation pass reads the structure people drew. updateRecordField does it already; call this after saving a Relationship's label through record.update (WE-host-only; use ops.core.rekeyConnection instead)
   - removeFromCanvas(canvas: string, node: string | string[]): takes a record — or a whole selection — off a canvas, leaving the records themselves alone. A card the canvas owns survives as an unplaced one in the tray. Takes one id or a list, so a selection is not a special case: pass the graph's onDeleteSelection or onSelectionAction records as event.records.map(r, r.recordId). UNDOABLE, which is why this rather than deleteRecords is what a canvas should bind its Delete key to
-  - deleteRecords(records): deletes several records for everyone in the space, asking ONCE. Takes the graph's onDeleteSelection or onSelectionAction `records` as they arrive — [{ recordId, recordType }]. The host raises its own confirmation and counts the list, which is why this exists: a template looping record.delete stacks one dialog per card. Irreversible and outside the undo history — a delete drops the record's links and a re-create earns a new id, so anything pointing at the old record breaks
+  - deleteRecords(records): deletes several records for everyone in the space, asking ONCE. Takes the graph's onDeleteSelection or onSelectionAction `records` as they arrive — [{ recordId, recordType }]. The host raises its own confirmation and counts the list, which is why this exists: a template looping record.delete stacks one dialog per card. Irreversible and outside the undo history — a delete drops the record's links and a re-create earns a new id, so anything pointing at the old record breaks (WE-host-only; use ops.core.deleteRecords instead)
   - undoCanvas(canvas: string): puts back the last thing this agent did to the arrangement of THAT canvas — a move, a resize, a colour, a card taken off, a card moved in a tree. Replayed as a NEW write rather than as a rollback, so a peer’s changes in between are not discarded and a card somebody else has moved since is skipped rather than dragged back out from under them. Pass the same canvas id the GraphView’s canvas seed reads; the stack scopes itself to it, so pressing undo after opening another canvas replays nothing. Gate a control on recordStore.canvasHistory.canUndo
   - redoCanvas(canvas: string): does again what undoCanvas put back, on the same terms and with the same argument
   - resizeOnCanvas(canvas: string, payload): resizes a card on a canvas. Takes the graph's onNodeResize payload as it arrives; the size lives on the placement, so the same post on another canvas is unaffected
@@ -3331,26 +3482,18 @@ RecordStore:
   - arrangeOnTree(canvas: string, spine, payload): moves a card to another place in a tree. Takes the graph's onNodeArrange payload as it arrives, plus the tree's spine — pass treeSpine({ value: local.spine }), which reads the picker's spelling; a bare relationship kind id is taken too — for which kind of connection the tree follows — EMPTY meaning every kind, which mirrors what the layout does with the same answer and is the state a canvas starts in; a parent it has to create is then a connection with no kind, exactly as the canvas's own connect gesture writes one — the community's own vocabulary and the reader's chosen spine, neither of which the store can know. The counterpart of dragOnCanvas for a canvas read as a hierarchy: there a drag writes a coordinate, here it writes the structure the layout reads. A drop that makes a card a child writes the connection; one BESIDE a card reorders it there, writing ranks on the placements in the order the drop reports; one in the unconnected area takes it out of its tree. Undoable through undoCanvas, the connection and the ranks as one act. Three refusals, each with a toast: a card inside itself, a drop beside a tree's own root (which would detach it as a side effect — the unconnected area is where that is explicit), and taking out a connection people have commented on or reacted to, since that deletes the record and everything said about it — pass arrange-nodes the same rule as `keep` so the preview refuses first. A drop moves the link the card hangs by, which the payload's `edge` names: a card hanging by a relation the space's classes declare (an edge typed `relation`) has that model field rewritten — the child's to-one, or the parent's list — whatever the spine, and no connection is written. A card hanging by nothing follows the spine: one model relation writes that relation, all model relations the one joining the two classes; otherwise a connection. A parent the link cannot reach is refused with a toast, and so is clearing an installed model's to-one field, which AD4M cannot spell yet — an undo of a first attach on one says it could not be taken back
   - setCardStyle(canvas: string, node: string | string[], field: string, value): sets one presentation property of one card — or of a whole selection — on one canvas: 'color', 'cardShape', 'contentScale', 'rotation' (degrees clockwise) and 'z' (stacking order). Takes the field name so one action serves a swatch, a picker and a slider, and one id or a list so a selection is not a special case. 0 is unset for the numbers, so a card is un-rotated by writing 0. Undoable, each card keeping its own baseline — putting back a colour applied to nine cards restores nine different colours
   - previewCardStyle(nodeId: string, field: string, value): shows a presentation change without writing it — for a slider that reports while it moves. Pair with setCardStyle on release; both go through the same pending map so the card never jumps
-  - setTypeColor(canvas: string, nodeType: string, color): sets the colour every card of one type is drawn in, on one canvas — the canvas's key, made writable. An empty colour clears it
-  - setSpaceTypeColor(spaceId: string, nodeType: string, color): sets the colour every card of one type is drawn in across the whole space — the community's key, which a canvas falls back to where it has no colour of its own for that type. Pass spaceStore.currentSpace.id. Read the result back with a TypeStyle query scoped { anchor: 'Space', via: 'typeStyles', anchorId: spaceStore.currentSpace.id }. An empty colour clears it
-  - setSpaceTypePresentation(spaceId: string, nodeType: string, presentation: { display?: { title?, summary?, media?, fields? }, controls?: Record<field, control>, authoring?: string[] } | null): how every record of one type is laid out in this space, over the model's own — which field titles, summarises and pictures its cards and which it lists, the control a field uses, the fields its form asks for. Only what it sets is overridden, slot by slot; null puts the type back to the model's. Read back through recordStore.displays, which every card and form draws from. Keeps the type's colour in the space's key. Takes spaceStore.currentSpace.id
+  - setTypeColor(canvas: string, nodeType: string, color): sets the colour every card of one type is drawn in, on one canvas — the canvas's key, made writable. An empty colour clears it (WE-host-only; use ops.core.colorCanvasType instead)
+  - setSpaceTypeColor(spaceId: string, nodeType: string, color): sets the colour every card of one type is drawn in across the whole space — the community's key, which a canvas falls back to where it has no colour of its own for that type. Pass spaceSettings.currentSpace.id. Read the result back with a TypeStyle query scoped { anchor: 'Space', via: 'typeStyles', anchorId: spaceSettings.currentSpace.id }. An empty colour clears it
+  - setSpaceTypePresentation(spaceId: string, nodeType: string, presentation: { display?: { title?, summary?, media?, fields? }, controls?: Record<field, control>, authoring?: string[] } | null): how every record of one type is laid out in this space, over the model's own — which field titles, summarises and pictures its cards and which it lists, the control a field uses, the fields its form asks for. Only what it sets is overridden, slot by slot; null puts the type back to the model's. Read back through recordStore.displays, which every card and form draws from. Keeps the type's colour in the space's key. Takes spaceSettings.currentSpace.id
   - createOnCanvas(canvas: string, x?: number, y?: number): opens the create form and places whatever it makes onto that canvas, at the point given. Pair with the graph’s onCanvasDoubleClick
   - createCardOnCanvas(editorState, { canvas, at? }): composes a card onto a canvas and records where it sits, as one write. Without `at` the card lands in the canvas's tray. The composer's counterpart to createOnCanvas
 
-RouteStore:
+routeStore (WE-host-only):
 - State:
-  - currentPath: string (the current route path)
-  - segments: string[] (currentPath split by "/", e.g. ["/foo/bar"] → ["foo", "bar"])
-  - templateSegments: string[] — the segments BELOW the space prefix, which is a template's own coordinate space. A template mounted at /space/<id> reading its own screens wants this: at /space/abc/canvas/notes it is ["canvas", "notes"], whatever prefix the host mounts the template under. Not for a record's id, which is a query value: routeStore.params.id. Reading `segments` by index pins a template to the host's prefix and breaks when it moves.
-  - params: Record<string, string> — the URL's query parameters, reactive; read one as { $: 'routeStore.params.<name>' }. Prefer $localState with syncParam for fields a view owns; read params directly only for parameters something else writes
   - page: string — the page on screen: currentPath, plus ?id=… when the query names the record the page is about. /board?id=a and /board?id=b are two pages where currentPath says only "a board". What presence compares to tell who is on the same page
 - Actions:
-  - navigate(to: string, options?: { query? }): navigates to a route (a bare path restores that route's remembered query string). A path is relative to the route the node is in: '.' is that route itself (so a button navigating to '.' inside a route does nothing), '..' the route above, './x' a page below it. '~/x' is from the template's root, from anywhere — write it for home ('~/') and for links between a template's screens, since it means the same in a header and inside a page. '?q' is the page on screen with that query. An absolute path ('/settings') leaves the template. A relative href is resolved the same way. A record's id goes in `query`, never in the path: { $invoke: 'routeStore.navigate', args: ['~/board', { $: '{ query: { id: board.id } }' }] }, read back on that page as routeStore.params.id. An id is a URI, so in the path it is several segments and the route never matches; navigate writes it so it reads back exactly
-  - resolve(to: string): the address a path leads to, resolved as navigate would, without going there. A relative href is rendered through it already, so a template rarely needs it
-  - setParam(name: string, value: string | null, options?: { push?: boolean }): writes one query parameter (null removes); replaceState by default, push: true for changes that deserve a Back entry. Prefer $localState syncParam over calling this directly
-  - back(): goes back one entry, the browser's own way. Use it on a page reached from several places — a record page is opened from a list, from a search and from a link somebody sent, and only one of those has a parent worth guessing. Does nothing at the start of the session's history
 
-RuntimeStore:
+runtimeStore (WE-host-only):
 - State:
   - canAdminister: boolean — this backend exposes runtime administration at all
   - canManageTrust: boolean — gate the trusted-agents section on this
@@ -3386,7 +3529,7 @@ RuntimeStore:
   - aiServiceOptions: { label, value }[] — the kinds of server an endpoint can be (Ollama, llama-server, vLLM, a speech server, Anthropic, OpenAI, OpenRouter…) plus 'custom', for a we-select bound to aiEndpointForm.service. Pass the value to setAiService, which sets the kind and a starting address
   - canUseLocalAi: boolean — the backend can install and run models on its own machine, and shows this connection that machine and what an install would do. The operator only. Gate the "This device" section on it
   - canConfigureLocalAi: boolean — local AI can be installed, started, stopped and removed from here: the connection holds the node's operator credential. A grant never does, whatever its capabilities, so WE web's app token reads false. Gate those controls on it
-  - localAi: LocalAiView — the "This device" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ key, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ key, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read
+  - localAi: LocalAiView — the "This device" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read
   - aiSetupOptions: ('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in runtimeStore.aiSetupOptions. Only 'skip' means there is nothing this connection can set up
   - languages: InstalledLanguage[] — language plugins installed in this backend (address, name, system). Empty until loadLanguages() runs
   - trustedAgents: string[] — trusted peer ids. Empty until loadTrustedAgents() runs
@@ -3466,7 +3609,7 @@ RuntimeStore:
   - denyConsent(): declines the pending request
   - dismissConsentSecret(): clears the confirmation code display
 
-SessionStore:
+sessionStore (WE-host-only):
 - State:
   - bootState: string — 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error'
   - signInStep: string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags
@@ -3476,7 +3619,6 @@ SessionStore:
   - loginLoading: boolean
   - createAgentError: string — the backend message from a failed agent creation, or empty
   - createAgentLoading: boolean
-  - me: Agent | undefined — the authenticated identity; prefer the $me token in schemas
   - host: BackendHostInfo | undefined — the node this session runs against when it is somebody's hosting rather than this machine (id, name, description, imageUrl, location, url, computeSpecs, aiModels, rates). Undefined on desktop and on a local executor, so its presence is also the answer to "am I a guest here?" — gate any "connected to" UI on it. `aiModels` comes from the host directory and needs no capability, so it answers "can this node transcribe?" even where the executor refuses to list its models
   - hostAccount: BackendAccountInfo | undefined — this agent's account with that node (email, remainingCredits, walletAddress, freeAccess). Check freeAccess before showing a balance: on a free node the credit figure means nothing and "0" reads as an account that has run dry
   - isGuest: boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back
@@ -3497,7 +3639,7 @@ SessionStore:
   - logout(): locks the agent and returns to the login screen
   - retryBoot(): starts the whole boot again from the failure screen, by reloading. A failed boot can have got anywhere before it threw, so retrying in place would race the remains of the first attempt
 
-ShapeStore:
+shapeStore (WE-host-only):
 - State:
   - spaceShapes: SpaceShapeView[] — the content models THIS SPACE defines (id, name, description, icon, shapeId, version, forkedFrom, propertyCount, problems). A shape with a non-empty problems array failed validation or adoption and its entity is not queryable; render the problems rather than hiding the row
   - shapesLoaded: boolean — the space has been asked for its shapes. An empty list is otherwise indistinguishable from "not fetched yet"; gate empty states on it
@@ -3552,7 +3694,7 @@ ShapeStore:
   - saveHintEditor(): writes the hints to this space and marks them customized, so schema refreshes stop reverting them
   - resetHintEditor(): back to the declaration's hints; release improvements flow again
 
-ShellStore:
+shellStore (WE-host-only):
 - State:
   - activeShellView: string | null — id of the currently open shell overlay ('profile' | 'settings' | 'schema-tests' | 'landing-page'), or null
   - createSpaceOpen: boolean — the create-space modal is open. Shell state because more than one place opens it; bind the modal’s open prop to this and close it with setCreateSpaceOpen
@@ -3576,10 +3718,7 @@ ShellStore:
   - activeInsert: string | null — the slot a drop would take right now, as that slot's `key`. Compare it against slot.key rather than rebuilding the string, which names four things
   - dragGhost: { top, left, width, height, title } | null — the outline following the cursor while one TAB is dragged out of a stack. A panel is moved instead, and so is a whole stack — whose other tabs ride along hidden — so this is null for both of those and between drags
   - layoutPinned: Record<string, boolean> keyed by panel id — whether that panel has been dragged away from where meta.panels declared it. False for a panel no layout mentions, since there is nothing to go back to. Gate a "reset to layout" affordance on it rather than on a placement merely existing
-  - layoutDirty: boolean — the interface on screen has been rearranged: one of its panels moved, resized or closed. What a whole-arrangement "reset layout" control is gated on, and not the same question as any layoutPinned entry — a closed panel has no placement, and a panel declared for another route is not among the docks at all. False for an interface declaring no panels
   - panelSupplied: Record<moduleId, boolean> — modules whose panel this interface supplies itself, by declaring a `meta.panels` entry that names the module and carries a `node`. What a module's dock frame asks before drawing its own contents; the module still owns whether the panel is open and how big it is
-  - panelInstances: { id, panel, inputs, title? }[] — the instances open in the interface on screen: which declared panel each is of, and what it was opened with. To list them, or to tell a control whether its record already has one
-  - collapsedLanes: string[] — the home lanes the reader has folded away on the interface on screen, by name. Read it to draw a collapse button in the right state: { $: "'tree' in shellStore.collapsedLanes" }
   - customisingLayout: boolean — every section's grip is showing, so the reader can see what can be moved. Off, a grip shows only on hover or focus
   - layoutNames: string[] — the arrangements saved for the interface on screen, by name, sorted. The three-rung chain has one user slot; these are how to keep more than one — a “recording” and a “reviewing” for the same template. Empty for an interface with none
   - activeLayout: string — the saved layout the arrangement on screen is, or '' once anything has been moved since. Mark the matching row as selected
@@ -3596,7 +3735,6 @@ ShellStore:
   - toggleSpaceSettings(): opens or closes the settings panel for the space on screen. What a gear in chrome should call — a control that is always present toggles, so a second press puts back what the first press changed
   - openSpaceSettings(tab?: string, focus?: string): opens that panel, on a tab and about a record when given them, without closing it again. For a control that sits on the very fields it leads to (the About view’s pencil), where a toggle would break the promise to show them
   - closeSpaceSettings(): closes the space-settings panel
-  - scrollToId(id: string): smooth-scrolls the element with that DOM id into view
   - beginDockResize(id: string): remembers a panel's current size so the drag that follows is measured from it. Wire it to we-resize-handle's resizestart. For a divider between lane-mates it first makes every member's stored size what is on screen, so the boundary can then travel the whole lane
   - resizeDock(id: string, side: 'left' | 'right' | 'top' | 'bottom' | 'top-left' | …, dx: number, dy: number): applies a resize drag from that side or corner, in screen pixels since it began. Wire it to resize with { $: 'arg.detail.delta' }
   - resizeColumn(id, delta): moves the boundary between this panel and the next one in its lane, giving one what the other loses. What the earlier panel's trailing grip calls when it has a lane-mate — its bottom in a side lane, its right-hand edge in a top or bottom one. A boundary belongs to both panels, so only one of them draws it
@@ -3610,13 +3748,6 @@ ShellStore:
   - endTabDrag(id: string, pointerX: number, pointerY: number): a press that went nowhere brings the tab forward; one that travelled lands it, or leaves it as a card under the pointer
   - endDockMove(id: string): drops the panel — onto the snap or insert slot it is over, or where it is if that is nowhere
   - resetDockToLayout(panelId: string): puts a panel back where meta.panels asked for it, forgetting where it was dragged. Forgets rather than rewrites, so the panel keeps following the layout afterwards — including when the template changes it. Pair with layoutPinned
-  - closeTemplatePanel(panelId: string): dismisses a panel the interface declared in meta.panels, by that panel's id. What its titlebar's close button calls
-  - openTemplatePanel(panelId: string): puts a closed one back. The only way back to a panel that has been closed — it has no titlebar left to ask from — so a template offering a close should offer this too
-  - openPanel(panelId: string, inputs?: object, options?: { key?, title? }): opens a panel the interface supplies in meta.panels (one with a `node`) once more, with these inputs — an inspector per record, a view per call. Its node reads them as panel.inputs, and which instance it is as panel.id. It opens where the declared panel would, as a tab beside it where the declaration names an `order`. The same inputs open the same instance, brought to the front, so opening the record already open makes no second; `key` names the instance outright where the inputs should not decide, `title` is what its tab says. Kept per agent and per template across reloads
-  - closePanel(instanceId: string): closes an instance openPanel opened — what its close button calls. Where it was dragged is forgotten with it
-  - resetTemplateLayout(): puts every panel of the interface on screen back the way meta.panels declared them, and reopens the ones that were closed. The whole-arrangement counterpart of resetDockToLayout, and the only way back for a closed panel, which has no titlebar to reset itself from. Scoped to the template rather than the route, so a declaration that varies by route is reset once. Pair with layoutDirty
-  - toggleLane(lane: string): folds a home lane (a `$panels` outlet) away, or brings it back — what a sidebar's collapse button calls. Its sections stay mounted and hidden, so a feed keeps its place. Kept per agent and per template, and undone by resetTemplateLayout
-  - setLaneCollapsed(lane: string, collapsed: boolean): folds a lane away or brings it back, as said rather than flipped
   - toggleCustomiseLayout(): shows every section's grip at once, or goes back to showing a grip only where the pointer or the keyboard is — the way to see what on a page can be moved
   - saveLayout(name: string): saves the arrangement on screen under a name — its panels’ placements, which tab of each seat is showing, and which panels are closed. Scoped to the template, as placements are. Replaces a layout of that name
   - applyLayout(name: string): puts the arrangement back to a saved layout. What the layout does not mention returns to what meta.panels declared, exactly as a reset would leave it
@@ -3638,19 +3769,12 @@ ShellStore:
   - insertHome(id: string, lane: string, position: number): drops a panel into a home lane at that position along it, renumbering the lane. Only a template's own sections land in one, and only where the lane's `accepts` allows
   - saveArrangementAsTemplate(): saves the arrangement on screen as a template of your own — a copy of the schema with the resolved placements written into its meta.panels and nothing else changed. The explicit bridge from arranging to authoring. Resolves true on success. Pair with layoutDirty
 
-SpaceStore:
+spaceStore (WE-host-only):
 - State:
-  - memberDids: string[] — DIDs of all members in the current space (includes own DID)
-  - members: AgentProfileSummary[] — cached profiles for all memberDids
-  - spaceDefaultTemplateId: string — the current space's default template ID (empty string when no space is active)
-  - spaceDefaultThemeId: string — the current space's default theme ID (empty string when no space is active). The counterpart to spaceDefaultTemplateId; compare against it to mark which theme a space is currently on
-  - currentSpace: Space | null — the current space model (all Space fields: uuid, url, name, description, access, discovery, avatar, coverImage, defaultTemplateId, defaultThemeId, location, plus id/author/createdAt)
-  - mySpaces: array of Space objects — every space the agent holds, across all joined datasets
   - personalSpaces: array of Space objects (local/personal spaces; all Space fields)
   - sharedSpaces: array of Space objects (shared/neighbourhood spaces; all Space fields)
-  - spaceList: { uuid, name, description, avatar, kind: 'shared' | 'personal' | 'foreign', isWeSpace, loading, canAdminister }[] — one row per joined dataset the agent can act on, ordered like the sidebar and excluding the system datasets. Includes datasets that are not WE spaces (kind 'foreign', isWeSpace false), which are waiting to be initialized. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then `isWeSpace` is false without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `uuid` is the dataset id, so it keys navigation and settings whether or not a Space record exists. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`
+  - spaceList: { id, name, description, avatar, kind: 'shared' | 'personal' | 'foreign', isWeSpace, loading, canAdminister }[] — one row per joined dataset the agent can act on, ordered like the sidebar and excluding the system datasets. Includes datasets that are not WE spaces (kind 'foreign', isWeSpace false), which are waiting to be initialized. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then `isWeSpace` is false without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`
   - routeSpaceUnjoined: boolean — the current route points at a space this agent has not joined, as a settled fact. What a join gate should read: `currentDataset` being null is also true for the first frames of a refresh, so gating on that flashes a join prompt at someone already inside. False while the answer is still unknown
-  - spacePath: string — the path a space's own pages hang off (`/space/<segment>`), empty outside a space. For a link that has to reach the space's own pages from any surface, the shell overlay included, whose '~/' is the overlay's own root: recordLink builds on it. Within a template, write '~/' instead. The segment is the neighbourhood CID for a shared space and the dataset id for a personal one — only the URL says which
   - creatingSpace: boolean (true while a new space is being created)
   - joiningSpace: string — the shared id of the space a join is running for, '' when none is. The id rather than a flag so a list can spin only the row being joined; a gate compares it against its own route segment. Stays set for the whole join, which outlives the network call that starts it
   - joinSlow: boolean — that join has been going long enough to be worth mentioning. Joining a shared space has to fetch and install it before it exists anywhere, so a first join routinely takes a minute; pair with joiningSpace to say so instead of spinning in silence
@@ -3658,20 +3782,14 @@ SpaceStore:
   - orderedSidebarItems: array of sidebar items in user-defined order (uuid, name, avatar, spaceId) — personal + shared spaces merged
   - foreignSpacePrefill: { name, description, avatar } | null — detected from a foreign app's own model (e.g. Flux's Community) for prefilling the "Initialize as WE space" gate; null once the dataset is a WE space or no recognized foreign model is found
   - enabledModules: string[] — ids of the feature modules THIS SPACE has turned on: the community’s decision, shared with every member. An unset value means "not decided", not "none": it falls back to every registered module, so spaces predating the setting keep the chrome they had
-  - taskStates: { id, name, slug, semantic, color, retired, approvals, approverKind }[] — the states this community’s work moves through: its TaskState records, which a new space’s starter writes. A space with none has none. Ordered by the community’s own arrangement where it has one, otherwise by what each state counts as — what is coming, what is happening, what is stuck, what is finished, what was dropped. `slug` is what TaskBlock.status holds; `semantic` is the closed fact underneath a community’s own word, so "is this outstanding?" stays answerable after a rename. Includes withdrawn states, because a task sitting in one still has to resolve — offer offeredTaskStates instead. `approvals` is how many distinct people must agree before a task enters the state (1 is a plain drop) and `approverKind` the involvement kind whose holders’ agreement counts (empty: anybody’s) — see taskWorkflowEnabled. `evidence` ({ entity, via, min, label }[]) is what must be there first — `label` says it in words
-  - offeredTaskStates: { id, name, slug, semantic, color, retired, approvals, approverKind }[] — the same list without the withdrawn ones. What a state picker or a new board column should offer
+  - taskStates: { id, name, slug, semantic, color, retired, approvals, approverKind }[] — the states this community’s work moves through: its TaskState records, which a new space’s starter writes. A space with none has none. Ordered by the community’s own arrangement where it has one, otherwise by what each state counts as — what is coming, what is happening, what is stuck, what is finished, what was dropped. `slug` is what TaskBlock.status holds; `semantic` is the closed fact underneath a community’s own word, so "is this outstanding?" stays answerable after a rename. Includes withdrawn states, because a task sitting in one still has to resolve — offer offeredTaskStates instead. `approvals` is how many distinct people must agree before a task enters the state (1 is a plain drop) and `approverKind` the involvement kind whose holders’ agreement counts (empty: anybody’s) — see taskWorkflowEnabled. `evidence` ({ entity, via, min, label }[]) is what must be there first — `label` says it in words (WE-host-only; use a $query of 'TaskState' instead)
+  - offeredTaskStates: { id, name, slug, semantic, color, retired, approvals, approverKind }[] — the same list without the withdrawn ones. What a state picker or a new board column should offer (WE-host-only; use a $query of 'TaskState' where retired is false instead)
   - taskStatesLoaded: boolean — the space has been asked for its states. An empty list is otherwise indistinguishable from "not fetched yet"; gate an empty state on it
-  - involvementTypes: { id, name, slug, semantic, reflexive, appliesTo, icon, color, retired }[] — the kinds of part a person can have in a record: "Assigned" and "Reviewing" on a task, "Going", "Maybe" and "Not going" on an event, plus whatever this community has named: its InvolvementType records, which a new space’s starter writes. `slug` is what Involvement.kind holds. `semantic` is the closed meaning underneath the name — responsible, reviewing, committed, interested, declined — so a board still finds the assignee after "Assigned" is renamed. `reflexive` kinds are an agent’s own answer, which nobody else may give, and an agent holds one per record. `appliesTo` is the entity names the kind is offered on, empty for all — filter with `'TaskBlock' in kind.appliesTo || !count(kind.appliesTo)`. Includes withdrawn kinds; offer offeredInvolvementTypes. Read who holds them through the `involvement` host function
-  - offeredInvolvementTypes: { id, name, slug, semantic, reflexive, appliesTo, icon, color, retired }[] — the same list without the withdrawn ones. What an assign menu or an RSVP control should offer
+  - involvementTypes: { id, name, slug, semantic, reflexive, appliesTo, icon, color, retired }[] — the kinds of part a person can have in a record: "Assigned" and "Reviewing" on a task, "Going", "Maybe" and "Not going" on an event, plus whatever this community has named: its InvolvementType records, which a new space’s starter writes. `slug` is what Involvement.kind holds. `semantic` is the closed meaning underneath the name — responsible, reviewing, committed, interested, declined — so a board still finds the assignee after "Assigned" is renamed. `reflexive` kinds are an agent’s own answer, which nobody else may give, and an agent holds one per record. `appliesTo` is the entity names the kind is offered on, empty for all — filter with `'TaskBlock' in kind.appliesTo || !count(kind.appliesTo)`. Includes withdrawn kinds; offer offeredInvolvementTypes. Read who holds them through the `involvement` host function (WE-host-only; use a $query of 'InvolvementType' instead)
+  - offeredInvolvementTypes: { id, name, slug, semantic, reflexive, appliesTo, icon, color, retired }[] — the same list without the withdrawn ones. What an assign menu or an RSVP control should offer (WE-host-only; use a $query of 'InvolvementType' where retired is false instead)
   - involvementTypesLoaded: boolean — the space has been asked for its kinds of involvement
-  - roles: { id, slug, name, description, holders }[] — the standings people hold across this space, admin first: its Role records, with `holders` the people granted each. Not the same thing as an involvement kind, which is a part in one record; a role is a part in the space. `slug` is what a grant and a rule name it by. `admin` is the role administering the space takes. A role a grant names that no record describes is listed under its slug, so nobody's standing is hidden
-  - myRoles: string[] — the slugs of the roles the viewer holds here: `'moderator' in spaceStore.myRoles`
-  - memberRoles: Record<did, string[]> — by person, the slugs of the roles they hold, for a badge beside a member: `spaceStore.memberRoles[member.did] ?? []`. A person here is who a member speaks for, so a member on two devices holds one set of roles
+  - myRoles: string[] — the slugs of the roles the viewer holds here: `'moderator' in spaceStore.myRoles`. Everybody else's are the space's records: its roles are Role records { slug, name, description }, and who holds one its RoleGrant records { role, agent, revokedAt }, held until revokedAt is set. Bind $queries { roles: { entity: 'Role' }, roleGrants: { entity: 'RoleGrant' } } and read a member's slugs as local.roleGrants.filter(g, !g.revokedAt && g.agent == member.did).map(g, g.role). A role is a part in the space, not an involvement kind, which is a part in one record
   - rolesLoaded: boolean — the space has been asked for its roles. An empty `roles` before then is not yet an answer
-  - templateOverrideOptions: { label, value }[] — options for the per-space template override picker: "Use the space’s default" (space-default), "Use my default" (agent-default), then every template. Each of the first two names what it resolves to. Pre-built because a schema can map a store array into options but cannot prepend one, and without those entries overriding would be one-way
-  - themeOverrideOptions: { label, value }[] — the same, for themes
-  - spaceThemePinned: boolean — this agent has pinned a theme for the space on screen that differs from what would otherwise apply, so there is something for a reset to undo. False outside a space, and false for a pin that happens to name what the space resolves to anyway. Gate a "pinned here / reset" affordance on it rather than on the pin merely existing
-  - spaceThemeHiddenBy: string — what keeps this agent from seeing the space on screen's own theme: 'pin' (they chose a theme for this space), 'agent-default' (they chose to follow their own default here), 'template' (a template other than the space's default brings its own theme), or '' when nothing does. Show it beside the space's default-theme picker, so an administrator who sets one and sees nothing change knows why. clearSpaceThemePin undoes the first two
   - installedModules: string[] — ids of the feature modules THIS AGENT wants available anywhere. Personal, held in the root dataset; unset means "not decided" and falls back to every registered module
   - requiredModules: string[] — module ids the template on screen mounts components from, derived by walking the schema rather than read from meta.components (which no template fills in). What makes uninstalling a capability module refusable
   - missingModules: string[] — of those, the ones this agent has not installed. Non-empty means the template is mounting a component nothing provides, so part of the page silently renders nothing. Empty in the ordinary case
@@ -3681,29 +3799,20 @@ SpaceStore:
   - spaceViews: ResolvedView[] — this space's sections resolved: which view renders at which segment, in the space's order, each carrying its schema. The host builds the route tree from it; a nav strip reads viewNav, which is this without the payload
   - routableViews: ResolvedView[] — every view that could render here, at its permanent segment — what routes are built from. Separate from spaceViews because it changes when a view is installed, not when a switch is flicked
   - enabledViewIds: string[] — ids of the sections the community has turned on here. What a route body is gated on; not the nav list, which also drops this agent's hidden ones — hiding a section for yourself must not make its URL refuse you
-  - viewNav: { id, segment, label, icon, path }[] — the sections as a nav strip reads them: enabled by the community, minus those this agent hid, in order. One source with the routes, so nav and routes cannot disagree
   - sharingOptions: { label, value, icon, description, servers }[] — how a shared space can sync, for a we-select, default first; value is what createSpace takes. Labelled by how it syncs ("Peer-to-peer", "Server") rather than by the backend’s own name for it, and `description` is one sentence on what choosing it means — bind a we-form-field’s description to the selected entry’s. `servers` is, for a server option, a second we-select’s { label, value }[]: the servers it can sync through, default first and named by host, then "Custom…" (value 'custom') for typing an http(s) address in; empty for a peer-to-peer option. Only options this deployment can fill in are listed. Empty until the backend answers, and on a backend with no choice to offer
   - defaultSharing: string — the option publishing uses when none is chosen: the backend’s default, empty until it answers. Show it as the picker’s value while nothing is chosen — { $: "local.sharing ? local.sharing : spaceStore.defaultSharing" } — and pass the bare choice to createSpace, rather than copying it into local state, which freezes whatever it was at that moment
   - starterChoices: { id, name, description, icon, includes, app? }[] — what a space made now can start with, the default first: the app's kit when the app in use came built in and brings one (app is its name), otherwise the deployment's own starter, then id '$none' (an empty space: no task states, reactions, canvas or board, drawn with the agent's own default template and theme). includes is what it writes, counted from its records ("3 task states · a canvas · a board"), empty for an empty space. Pass an id to createSpace; show the default as chosen while nothing is — { $: "local.starter ? find(spaceStore.starterChoices, { id: local.starter }) : first(spaceStore.starterChoices)" }. Installed apps' starters are never listed
-  - mutedDids: string[] — DIDs this agent has muted, everywhere. Private, held in the root dataset. A feed filters on it before rendering: { $: '!(post.author in spaceStore.mutedDids)' }. Hides on this screen only — a neighbourhood is writable by every member, so nothing here removes anything for anyone else
   - mutedAgents: MutedAgent[] — the full mute records (did, description), for a settings list that wants the note as well as the DID
-  - readMarkers: { nodeId, lastReadAt }[] — when this agent last read each node. No row means never read, so everything is unread. Read with find(spaceStore.readMarkers, { nodeId: item.id }); a keyed map would not be indexable by a row
   - unreadNodeIds: string[] — ids of the containers in this space holding something newer than this agent's marker for them, or never read. What an unread dot reads: { $: 'channel.id in spaceStore.unreadNodeIds' }. Ids rather than counts, since a count needs every child's timestamp
   - myMentions: { id, author, createdAt }[] — messages in this space that mention this agent — posts and transcript or Feed lines alike — newest first, the fifty most recent. createdAt is the backend’s comparable timestamp. Asked from the agent’s end through the backend’s references, one lookup per space
   - spaceModuleSettings: SettingRow[] — what each capability that declares settings is set to FOR THIS COMMUNITY, as rows a screen renders directly: { group, groupLabel, key, label, description, type, options, value, source, set, locked, lockedBy }. `value` is already resolved across every level that had an opinion; `source` names the level that decided it ('default' when nobody did); `set` says whether THIS level holds an opinion, so a reset has something to undo; `locked` says a level that BINDS this one has forced it and the control must be disabled rather than springing back — a member's private refusal does not bind the community, so it never locks this list. Built from what modules declare, so a module that adds a setting gets a control with nothing to register
-  - myModuleSettings: SettingRow[] — the same rows, for what THIS AGENT has decided in THIS space. Private, held in the root dataset. The most specific of the four levels
   - agentModuleSettings: SettingRow[] — the same rows, for what THIS AGENT has decided everywhere. Private. Render it in global settings, where the question is what you want in every space
-  - autoInterpret: boolean — whether a NEW collection here (a call, a channel) starts out interpreted into records as it grows. A community default, copied onto each collection when it is made — a conversation already under way keeps its own answer, read with autoInterpretFor. Readable by every member; writing it is space-settings
-  - root: string — the id of this space's collection: the one CollectionBlock (kind 'space') everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceStore.root }. Empty outside a space, and in a space made before spaces had one
-  - landmarks: Record<name, id> — the records this space names as its landmarks, e.g. spaceStore.landmarks.canvas is the space's canvas. Written by the space's starter at creation. A landmark can be absent — a space can switch template and a template must never assume what another set up — so guard every read
-  - landmarksLoaded: boolean — the landmarks have answered for the space on screen. Until then an absent landmark is not yet an answer, so gate a 'there is no board yet' on it: { $: 'spaceStore.landmarksLoaded && !spaceStore.landmarks.board' }. Not on `root`, which arrives first
+  - root: string — the id of this space's collection: the one CollectionBlock (kind 'space') everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceStore.root }. Empty outside a space, and in a space made before spaces had one (WE-host-only; use spaceSettings.currentSpace.root instead)
   - rootLoaded: boolean — root has answered for the space on screen. Until then an empty root is not yet an answer, so gate anything that compares an address with root on it — { $: 'spaceStore.rootLoaded' } around an $if on `channel == spaceStore.root` — or the wrong branch mounts, reads, and is torn down when root arrives
   - firstScreenOpen: boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'spaceStore.firstScreenOpen' } }
   - interpretationTargets: string[] — the models a NEW collection here starts out interpreting. The middle of three layers: shapeStore.interpretationCandidates says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings
-  - taskWorkflowRule: '' | 'next' | 'next-and-back' — how a task may move between this space's states, in their order: anywhere, on to the next only, or on and back one. Anything but '' runs the states as a workflow, so a move the rule does not allow is refused on the board — say so beside a picker of states
   - taskWorkflowEnabled: boolean — this space’s task states ask for agreement: some state needs more than one approval, or names whose approval counts. Where true, a card dragged into such a state waits instead of moving, and arrangedBoard(…).workflow[card.id] describes what it is waiting on. Gate an explanation of the waiting on it; the board needs nothing else
   - archivedWorkflows: string[] — the names of the workflows this space has put away. An archived workflow keeps its records, which still show and can still finish, but is not offered for starting on anything new; workflowStore.workflows marks each one `archived`
-  - canAdministerCurrentSpace: boolean — whether this agent may change what every member of the space on screen sees. The readable form of canAdministerSpace, which an expression cannot call. Gate an admin-only control on this rather than on `x.author == me.did`, which asks who made the row and not who runs the space
   - policy: { loaded, preset, permissions, frozen, me, roles, sentences } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: "can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message
 - Actions:
   - createSpace(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, starter?): creates a new space with full setup. starter is an id from starterChoices; absent gives the first, and one not offered rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceList[].sharing`, and the space stays local if it fails
@@ -3711,69 +3820,46 @@ SpaceStore:
   - joinSpace(id: string, focus = true): joins a shared space by share link, neighbourhood URL or CID, or focuses it if already joined. Pass focus: false to join without navigating there — for a caller that needs the dataset present rather than open, which is how the marketplace reads its own dataset without moving you out of the space you are in. Rejects when the join could not be completed, so onSuccess means what it says; watch joiningSpace/joinSlow/joinError for what to show while it runs. A join whose network call times out keeps going: the backend usually finishes anyway, and this waits for that before believing the failure
   - initializeAsWeSpace(name: string, description: string, avatarValue?: File | string | null): installs WE's Space SDNA into the current, already-joined, foreign-native dataset (e.g. one synced in from Flux) and creates a Space entity in place — access is always 'shared' since the dataset is already a published neighbourhood
   - removeSpace(uuid: string): removes a space — clears its global-discovery listing (when authored by this agent) and removes the backing dataset
-  - createPost(editorState: unknown): creates a new post
+  - createPost(editorState: unknown): creates a new post (WE-host-only; use ops.core.createPost instead)
   - updatePost(postId: string, editorState: unknown): reconciles an edited post against its existing blocks — updates/reuses blocks whose id survived the edit, creates new ones, deletes ones no longer present
-  - moveChild(childId: string, fromId: string, toId: string): moves an owned child between two collections. Relinks the two children edges; the child itself is untouched. Not for a board — a column arranges its cards through moveCardToColumn, which is a different relation
-  - createBoard(title: string, parentId?: string, options?: { gathers?: string }): makes a board — a CollectionBlock whose ordered children are its columns, one per state the community uses. Returns its id. Pass parentId to put the board inside another collection (a call’s record), which is where an anchored Boards view lists it. A board made this way shows only what is put on it; openBoardFor makes the ones that gather
-  - openBoardFor(anchorId?: string, title?: string, dataset?: string): the board for a container — one call’s, or the space’s own — making it if nobody has yet. Returns its id either way. The board it makes gathers from that container, a fact the board carries in its `gathers` relation, so anything rendering it needs only the id. Call it from a click rather than on mount: creating a board writes records into a space everybody shares
-  - addBoardColumn(boardId: string, name: string, slug?: string): adds a column. **With a slug** it IS that state on this board — matching work arrives on its own and dropping a card there changes the card’s state everywhere. **Without one** it is a local lane: nothing arrives by itself and a card put there is positioned rather than reclassified. A bound column given its state’s own name stores no title, so its heading follows the vocabulary when the state is renamed
-  - removeBoardColumn(boardId: string, columnId: string): takes a column off a board — the column record only, never the work in it. A column arranges its cards rather than owning them, so nothing that walks children can reach them; on a made board they are handed to the board itself so they stay on it. They keep their state, so they reappear in another column bound to it or in the unplaced column
-  - renameBoardColumn(columnId: string, name: string): renames one column on this board. Its slug — its meaning — is untouched; renaming a state everywhere is Settings → Vocabulary
-  - reorderBoardColumns(boardId: string, orderedIds: string[]): the order this board reads its columns in. Pair with we-sortable’s onReorder and pass { $: "arg.detail" }
-  - arrangeColumn(columnId: string, orderedIds: string[], columnOrder?: string[]): records the order somebody dragged one column’s cards into — the column’s `arranges`, an ordered relation, so two people rearranging at once converge instead of one write discarding the other. Pair with we-sortable’s onReorder. Where the column shows only some of its cards — a people filter hiding the rest, one person’s row — pass the column’s whole order as columnOrder (arrangedBoard’s contents[col].order): the moved cards go back into their own slots and the hidden ones keep theirs, where without it every hidden card would drop to the bottom of the column for everybody
-  - moveCardToColumn(fromColumnId: string, toColumnId: string, cardId: string, orderedIds?: string[], toSlug?: string, columnOrder?: string[]): moves a card between columns — and writes its state when the column it joins names one, which is what makes “done is done” true on every board. A lane writes no state. One transaction, so no reader sees the card in two columns. Pass orderedIds — we-sortable’s `arg.detail.ids`, the target column’s whole new order — to seat the card where it was dropped; without it the card appends. An empty fromColumnId means the card came from nowhere on this board — Unplaced, or a picker. Pass toSlug — the state the target column stands for, which the board already has on screen — and the card is drawn in its new column the instant it is dropped rather than a round trip later: the store cannot know that state without reading the column, and until it does the card cannot be drawn there at all. A hint for the drawing only; the write reads the column itself, so a stale one costs a frame and never a wrong write. columnOrder is the target column’s whole order, for a drop into a column showing only part of itself — see arrangeColumn
-  - addTaskToColumn(columnId: string, title: string, anchorId?: string): makes a task straight into a column, parented to the board’s anchor when there is one so every other scoped surface finds it. A bound column also gives it that column’s state
+  - openBoardFor(anchorId?: string, title?: string, dataset?: string): the board for a container — one call’s, or the space’s own — making it if nobody has yet. Returns its id either way. The board it makes gathers from that container, a fact the board carries in its `gathers` relation, so anything rendering it needs only the id. Call it from a click rather than on mount: creating a board writes records into a space everybody shares (WE-host-only; use ops.core.openBoardFor, for a collection’s board (the space’s own board stays a store action) instead)
+  - removeBoardColumn(boardId: string, columnId: string): takes a column off a board — the column record only, never the work in it. A column arranges its cards rather than owning them, so nothing that walks children can reach them; on a made board they are handed to the board itself so they stay on it. They keep their state, so they reappear in another column bound to it or in the unplaced column (WE-host-only; use ops.core.removeBoardColumn instead)
+  - moveCardToColumn(fromColumnId: string, toColumnId: string, cardId: string, orderedIds?: string[], columnOrder?: string[]): moves a card between columns — and writes its state when the column it joins names one, which is what makes “done is done” true on every board. A lane writes no state. One transaction, so no reader sees the card in two columns, and drawn in its new column before it lands. Pass orderedIds — we-sortable’s `arg.detail.ids`, the target column’s whole new order — to seat the card where it was dropped; without it the card appends. An empty fromColumnId means the card came from nowhere on this board — Unplaced, or a picker. columnOrder is the target column’s whole order (arrangedBoard’s contents[col].order), for a drop into a column showing only part of itself. A store action rather than ops.core.moveCard because where the space’s states ask for agreement the drop asks instead of writing, and a staged suggestion for the card’s state is settled first (WE-host-only; use ops.core.moveCard instead)
+  - addTaskToColumn(columnId: string, title: string, anchorId?: string): makes a task straight into a column, parented to the board’s anchor when there is one so every other scoped surface finds it. A bound column also gives it that column’s state (WE-host-only; use ops.core.addTaskToColumn instead)
   - setAttending(nodeId: string, attending: boolean): joins or leaves a node's participant roster — an RSVP. Writes only this agent's own entry, so the roster stays conflict-free. Boolean, so a switch can pass `event.detail` bare
   - setAgentMuted(did: string, muted: boolean, description?: string): mutes or unmutes an agent for this agent everywhere, with an optional note. Positively phrased so a switch can pass `event.detail` bare
   - markRead(nodeId: string, spaceUuid?): marks a node read as of now, so it leaves unreadNodeIds. Silent on failure — a lost marker is a stale dot, not an error
   - uploadFile(file: File, name?: string): stores a file and returns the URL to reference it by, or null. Images are compressed on the way through. For a template doing its own media UI — without it, only the block composer could accept an upload
   - deleteCollection(collectionId: string): permanently deletes a CollectionBlock and everything inside it, recursively. Kind-agnostic — a post, a call record and a board are the same shape, so this is the one delete for all of them
-  - updateSpaceImage(field: "avatar" | "coverImage", imageFile: File, spaceUuid?): uploads and sets the space avatar or cover image
-  - updateSpaceMeta(updates: { name?, description?, discovery?, location? }, spaceUuid?): updates the space everyone sees. Omit spaceUuid to target the space on screen; pass one to configure a space from the spaces list without navigating to it
-  - setSpaceDefaultTemplate(templateId: string, spaceUuid?): sets the template members see when they enter that space. Only repaints the app when the target is the space currently on screen
-  - setSpaceDefaultTheme(themeId: string, spaceUuid?): sets the theme members see when they enter that space
-  - setModuleEnabled(moduleId: string, enabled: boolean, spaceUuid?): turns a feature module on or off for a space; writes the resolved list, so the first toggle also pins whatever was on by fallback. Omit spaceUuid for the space on screen
-  - setSpaceModuleSetting(group: string, key: string, value?, spaceUuid?): sets one of a capability's settings for everyone in a space — `group` is the module id and `key` the setting's key, both off the row. **Omit `value` to clear it**, which returns the level to having no opinion: a stored value that happens to equal the default goes on overruling everything less specific while its control reads as untouched. Omit spaceUuid for the space on screen
-  - setMyModuleSetting(group: string, key: string, value?, spaceUuid?): the same, for this agent in one space. Private — written to the root dataset, never to the space. Omitting `value` clears it
+  - updateSpaceMeta(updates: { name?, description?, discovery?, location? }, spaceUuid?): updates the space everyone sees. Omit spaceUuid to target the space on screen; pass one to configure a space from the spaces list without navigating to it (WE-host-only; use ops.core.updateSpaceMeta instead)
+  - setModuleEnabled(moduleId: string, enabled: boolean, spaceUuid?): turns a feature module on or off for a space; writes the resolved list, so the first toggle also pins whatever was on by fallback. Omit spaceUuid for the space on screen (WE-host-only; use ops.core.setModuleEnabled instead)
+  - setSpaceModuleSetting(group: string, key: string, value?, spaceUuid?): sets one of a capability's settings for everyone in a space — `group` is the module id and `key` the setting's key, both off the row. **Omit `value` to clear it**, which returns the level to having no opinion: a stored value that happens to equal the default goes on overruling everything less specific while its control reads as untouched. Omit spaceUuid for the space on screen (WE-host-only; use ops.core.setSpaceModuleSetting instead)
   - setAgentModuleSetting(group: string, key: string, value?): the same, for this agent in every space. Private, and global, so there is no space to name. Omitting `value` clears it
   - autoInterpretFor(collectionId): whether ONE COLLECTION — a call, a channel, the space collection (spaceStore.root) — is interpreted as it grows: its own answer, copied from the space's default when it was made. A function rather than a value because the answer is per collection, like canAdministerSpace. False until the collection has been read
   - setAutoInterpretFor(collectionId, on): turns automatic interpretation on or off for ONE COLLECTION, for everyone in it. A call's participants decide for their call; the space collection is the community's, so only somebody who administers the space can change it — check canSetInterpretationFor first. Leaves the space's default alone. Does not stop a pass already running: those tokens are spent
   - canSetInterpretationFor(collectionId): whether this agent may change what one collection interprets — anyone for a call or channel, only an administrator for the space collection. Gate the switch on it rather than letting the store refuse the press
   - setAutoInterpret(enabled: boolean, spaceUuid?): sets whether a NEW collection in a space starts out interpreted as it grows. A default: conversations already under way keep their own answer. Omit spaceUuid for the space on screen
-  - setThreadMode(mode: 'fractal' | 'flat', spaceUuid?): sets how deep conversations go here — whether a reply may itself be replied to. A decision about what may be ADDED, never about what is stored: replies are a tree either way, so switching to flat leaves existing threads drawn as they are and switching back restores the button that grows them. Read it back as spaceStore.currentSpace.threadMode; anything but 'flat' means fractal, so a space that predates the setting reads as fractal. Omit spaceUuid for the space on screen
+  - setThreadMode(mode: 'fractal' | 'flat', spaceUuid?): sets how deep conversations go here — whether a reply may itself be replied to. A decision about what may be ADDED, never about what is stored: replies are a tree either way, so switching to flat leaves existing threads drawn as they are and switching back restores the button that grows them. Read it back as spaceSettings.currentSpace.threadMode; anything but 'flat' means fractal, so a space that predates the setting reads as fractal. Omit spaceUuid for the space on screen
   - setInterpretationTarget(entity: string, on: boolean, spaceUuid?): adds or removes one model from what a NEW collection here starts out interpreting. Writes the resolved list, so the first toggle also pins whatever was on by fallback. A default: each collection holds its own list afterwards
   - setModuleInstalled(moduleId: string, installed: boolean): turns a module on or off for this agent in every space. Personal — writes AgentSettings.installedModules in the root dataset, so no other member sees it
-  - setModuleVisible(moduleId: string, visible: boolean, spaceUuid?): shows or hides a module for this agent in one space, without changing what the community runs. Private: written to the root dataset, never to the space. Phrased positively so a switch can pass `event.detail` bare — wrapping it in another token would evaluate at render time and send a constant
-  - setViewEnabled(viewId: string, enabled: boolean, spaceUuid?): adds or removes a section from a space. The community’s decision — every member sees it. Omit spaceUuid for the space on screen
-  - reorderViews(viewIds: string[], spaceUuid?): sets the whole section order at once — what a drag-reorder writes. Pair with we-sortable's onReorder
-  - setViewVisible(viewId: string, visible: boolean, spaceUuid?): shows or hides a section for this agent in one space, without changing what the community has. Private. Positively phrased so a switch can pass `event.detail` bare
-  - setSpaceTemplateOverride(templateId: string, spaceUuid?): sets the template THIS AGENT sees in one space, overriding the community's default. Three values: 'space-default' follows the space, 'agent-default' follows your own global default (tracking later changes to it), or a concrete template id pins that one. Private, and applied immediately when that space is the one on screen. The sentinels are named values rather than '' because they are three distinct meanings, and only one of them is no value at all
-  - setSpaceThemeOverride(themeId: string, spaceUuid?): sets the theme THIS AGENT sees in one space. Same three values as setSpaceTemplateOverride. Private
-  - applyTheme(themeId: string): applies a theme where the agent is — pinned to the space on screen, or set as their global default when there is no space. What a theme picker in chrome should call: it persists, where setCurrentTheme only sets a signal that the next resolution overwrites. Which of the two it does is decided at click time, against state a schema cannot see
-  - clearSpaceThemePin(): drops this agent’s theme pin for the space on screen, returning it to whatever would otherwise apply. The way back out of applyTheme, so the picker need not spell the FOLLOW_SPACE sentinel as a literal. Pair with spaceThemePinned
+  - setViewEnabled(viewId: string, enabled: boolean, spaceUuid?): adds or removes a section from a space. The community’s decision — every member sees it. Omit spaceUuid for the space on screen (WE-host-only; use ops.core.setViewEnabled instead)
+  - reorderViews(viewIds: string[], spaceUuid?): sets the whole section order at once — what a drag-reorder writes. Pair with we-sortable's onReorder (WE-host-only; use ops.core.reorderViews instead)
   - launchModule(moduleId: string): invokes that module's declared launcher action. Takes an id rather than a path because $invoke resolves a literal string, so a rail iterating over modules cannot build modules.<id>.<method> itself
-  - createSignalType(config: Partial<SignalType>): creates a new signal type in the community; slug auto-derived from name if blank
-  - createRelationshipType(config: Partial<RelationshipType>): names a kind of connection this community makes — "contradicts", "came out of". The counterpart to createSignalType; slug derived from name if blank
-  - setSignalTypeRetired(signalTypeId: string, retired: boolean): withdraws a signal type from use, or brings it back. Never deletes the signals given with it — a signal names its type by record id while templates resolve it by slug, so DELETING a type strands every reaction ever given and re-creating one with the same slug does not restore them. Retiring is the reversible version: the type stops being offered, existing counts keep working, and un-retiring brings everything back. Filter the offered list with OFFERED_SIGNAL_TYPES from @we/template-kit; leave find()-by-slug unfiltered so history still resolves
-  - createTaskState(config: { name, semantic?, color?, icon? }): names a state this community’s work moves through — "Blocked", "In review". The counterpart to createSignalType one concept along. A slug the space already has is refused. The space’s own board gains a column for the new state in the same act. Slug derived from the name; it is what tasks store, so it is not editable afterwards
-  - updateTaskState(slug: string, updates: { name?, icon?, color?, semantic?, approvals?, approverKind?, evidence? }): changes a state the community already has — what it is called, the glyph and colour it is drawn with, and what the rest of the app reads it as. The counterpart createTaskState had no pair for, and the only way a state gets a colour after it is made. An empty string CLEARS a field, which is how a colour goes back to the template’s default without deleting the state. The slug is deliberately absent — every task stores it, so changing it would leave the work holding a word nothing defines; renaming is what `name` is for and it carries. `approvals` (a whole number, 1–20) and `approverKind` (an involvement kind’s slug, or empty) set what agreement the state asks for, and `evidence` ({ entity, via?, min? }[], the whole list) what must be there first — the first state that asks for either turns the space’s states into a workflow, see taskWorkflowEnabled. By slug, which is what a task and a screen both hold
-  - setTaskWorkflowRule(rule: '' | 'next' | 'next-and-back'): how a task may move between this space's states — see taskWorkflowRule. Only whoever administers the space; rejects otherwise
+  - setSignalTypeRetired(signalTypeId: string, retired: boolean): withdraws a signal type from use, or brings it back. Never deletes the signals given with it — a signal names its type by record id while templates resolve it by slug, so DELETING a type strands every reaction ever given, and re-creating one with the same slug gets the old id back but not its mode or range, so the old reactions are read by a type that may not mean what they were given as. Retiring is the reversible version: the type stops being offered, existing counts keep working, and un-retiring brings everything back. Filter the offered list with OFFERED_SIGNAL_TYPES from @we/template-kit; leave find()-by-slug unfiltered so history still resolves
+  - createTaskState(config: { name, semantic?, color?, icon? }): names a state this community’s work moves through — "Blocked", "In review". The counterpart to ops.core.createSignalType one concept along. A slug the space already has is refused. The space’s own board gains a column for the new state in the same act. Slug derived from the name; it is what tasks store, so it is not editable afterwards (WE-host-only; use ops.core.createTaskState instead)
+  - updateTaskState(slug: string, updates: { name?, icon?, color?, semantic?, approvals?, approverKind?, evidence? }): changes a state the community already has — what it is called, the glyph and colour it is drawn with, and what the rest of the app reads it as. The counterpart createTaskState had no pair for, and the only way a state gets a colour after it is made. An empty string CLEARS a field, which is how a colour goes back to the template’s default without deleting the state. The slug is deliberately absent — every task stores it, so changing it would leave the work holding a word nothing defines; renaming is what `name` is for and it carries. `approvals` (a whole number, 1–20) and `approverKind` (an involvement kind’s slug, or empty) set what agreement the state asks for, and `evidence` ({ entity, via?, min? }[], the whole list) what must be there first — the first state that asks for either turns the space’s states into a workflow, see taskWorkflowEnabled. By slug, which is what a task and a screen both hold (WE-host-only; use ops.core.updateTaskState instead)
+  - setTaskWorkflowRule(rule: '' | 'next' | 'next-and-back'): how a task may move between this space's states — read it as currentSpace.taskWorkflowRule ('' when unset). Only whoever administers the space; rejects otherwise
   - addTaskStateEvidence(slug: string, evidence: { entity, via?, min? }): something that must be there before a task enters the state — at least `min` of `entity`, held by the task through the relation `via` ('responses' for what was made in response to it), or anywhere when `via` is empty. `entity` is 'comment', 'call', 'task', 'file', 'link' or 'image' — a comment is a reply post, not the text inside one — or an entity name. The first evidence requirement turns the space's states into a workflow
   - removeTaskStateEvidence(slug: string, index: number): takes away the state’s evidence requirement at that position in its `evidence`
   - approveTaskMove(taskId: string): agrees with the move a task is waiting on — the same as dragging the card there yourself, so it counts toward the state’s approvals when the agent is one whose approval counts. Offer it where arrangedBoard(…).workflow[card.id].canApprove
   - withdrawTaskMove(taskId: string): takes back this agent’s own vote on the move a task is waiting on, never anybody else’s. Offer it where arrangedBoard(…).workflow[card.id].mine
-  - setWorkflowArchived(name: string, archived: boolean): puts a workflow away, or brings it back. Only whoever administers the space; rejects otherwise. Archiving never touches the records going through the workflow — offer it in place of deleting one that has any
-  - setTaskStateRetired(slug: string, retired: boolean): withdraws a state from use, or brings it back. Never touches the work sitting in it — a task names its state by slug, so deleting the state would leave the work holding a word nothing defines. The same decision setSignalTypeRetired makes. By slug, which is what a task and a screen both hold
-  - reorderTaskStates(orderedSlugs: string[]): sets the order this community reads its states in — which is the order of a board’s columns. An ordered relation rather than a number on each state, so two people reordering at once converge instead of one write discarding the other. A state the order does not mention still appears, after the ones it does. Slugs, which is what a screen holds. Key the rows by slug and pair with we-sortable’s onReorder, passing { $: "arg.detail" }
-  - setInvolvement(nodeId: string, agent: string, kind: string, on: boolean): puts somebody on a record as a kind one member says about another — assigning a task, asking for a review — or takes them off. `on` is the state wanted rather than a toggle, so a menu passes the opposite of the tick it shows and a double press cannot undo itself. Every copy of the pair goes on removal. A reflexive kind is routed to respondTo, and refused for anybody but the agent it is about. Pair with a DropdownMenu of toggle entries: `onSelect: { $invoke: "spaceStore.setInvolvement", args: [{ $: "card.id" }, { $: "arg.id" }, "assignee", { $: "!arg.checked" }] }`
-  - respondTo(nodeId: string, kind: string): gives this agent’s own answer to a record — "going", "maybe", "not-going" — replacing any other answer it held there, in one transaction. Pass an empty kind to withdraw the answer. Refuses a kind that is not reflexive. Shown on the click, before the write lands
-  - createInvolvementType(config: { name, semantic?, reflexive?, appliesTo?, icon?, color? }): names a kind of part a person can have — "Shepherd", "Second pair of eyes". `appliesTo` is entity names joined with commas. `reflexive` is fixed once made. A slug the space already has is refused
-  - updateInvolvementType(slug: string, updates: { name?, icon?, color?, semantic?, appliesTo? }): changes a kind the community already has. The slug and `reflexive` are absent — every involvement stores the one, and changing the other would rewrite who said what. An empty string clears a field
-  - setInvolvementTypeRetired(slug: string, retired: boolean): withdraws a kind from use, or brings it back, without touching anybody who holds it
-  - upsertSignal(nodeId: string, signalTypeId: string, value: number | null): gives a reaction on a node, or changes one. `null` WITHDRAWS it; a zero is an ordinary value and is stored like any other. Spelling a withdrawal as 0 is what made a 0–100 slider dragged to the bottom indistinguishable from an unanswered one — pass the control's own emitted value straight through (`{ $: 'arg' }`) and both cases are right
-  - withdrawSignal(nodeId: string, signalTypeId: string): takes back this agent's reaction of one type on one record. The named form of `upsertSignal(node, type, null)`, for a control that only clears
-  - navigateToSpace(spaceId: string, view?: string): navigates to a space — accepts a dataset id or a shared id (sharedUrl without its scheme prefix); pre-loads space templates before switching so the template and data arrive together
-  - openRecordRef(ref: string): goes to whatever a record reference names — the space, and the record's own page within it. Takes the whole `we:…` reference rather than its parts, so nothing outside the host restates where a record's page lives. A reference naming only a dataset opens the space; a relative one (`we:./…`) resolves against the space on screen; a person has no page, so nothing happens
+  - setWorkflowArchived(name: string, archived: boolean): puts a workflow away, or brings it back. Only whoever administers the space; rejects otherwise. Archiving never touches the records going through the workflow — offer it in place of deleting one that has any (WE-host-only; use ops.core.setWorkflowArchived instead)
+  - setTaskStateRetired(slug: string, retired: boolean): withdraws a state from use, or brings it back. Never touches the work sitting in it — a task names its state by slug, so deleting the state would leave the work holding a word nothing defines. The same decision setSignalTypeRetired makes. By slug, which is what a task and a screen both hold (WE-host-only; use ops.core.setTaskStateRetired instead)
+  - reorderTaskStates(orderedSlugs: string[]): sets the order this community reads its states in — which is the order of a board’s columns. An ordered relation rather than a number on each state, so two people reordering at once converge instead of one write discarding the other. A state the order does not mention still appears, after the ones it does. Slugs, which is what a screen holds. Key the rows by slug and pair with we-sortable’s onReorder, passing { $: "arg.detail" } (WE-host-only; use ops.core.reorderTaskStates instead)
+  - setInvolvement(nodeId: string, agent: string, kind: string, on: boolean): puts somebody on a record as a kind one member says about another — assigning a task, asking for a review — or takes them off. `on` is the state wanted rather than a toggle, so a menu passes the opposite of the tick it shows and a double press cannot undo itself. Every copy of the pair goes on removal. A reflexive kind is routed to ops.core.respond, and refused for anybody but the agent it is about. Drawn before it lands. A store action rather than ops.core.setInvolvement because taking somebody off deletes an involvement another member made, so the operation is destructive by its effects and a template calling it would be asked to confirm every untick Pair with a DropdownMenu of toggle entries: `onSelect: { $invoke: "spaceStore.setInvolvement", args: [{ $: "card.id" }, { $: "arg.id" }, "assignee", { $: "!arg.checked" }] }` (WE-host-only; use ops.core.setInvolvement instead)
+  - createInvolvementType(config: { name, semantic?, reflexive?, appliesTo?, icon?, color? }): names a kind of part a person can have — "Shepherd", "Second pair of eyes". `appliesTo` is entity names joined with commas. `reflexive` is fixed once made. A slug the space already has is refused (WE-host-only; use ops.core.createInvolvementType instead)
+  - updateInvolvementType(slug: string, updates: { name?, icon?, color?, semantic?, appliesTo? }): changes a kind the community already has. The slug and `reflexive` are absent — every involvement stores the one, and changing the other would rewrite who said what. An empty string clears a field (WE-host-only; use ops.core.updateInvolvementType instead)
+  - setInvolvementTypeRetired(slug: string, retired: boolean): withdraws a kind from use, or brings it back, without touching anybody who holds it (WE-host-only; use ops.core.setInvolvementTypeRetired instead)
   - canAdministerSpace(uuid: string): whether this agent may change what every member of that space sees — true for a personal space; for the shared space on screen, for whoever holds its `admin` role (its author, while nobody does); for any other shared space, for its author, since its roles are read once it is open. A UI affordance for deciding whether to offer the controls, NOT enforcement: a shared space is a neighbourhood every member can write to. Ask by name rather than comparing author to me.did, so the answer follows the space’s roles without every template changing
   - createRole(config: { name, description? }): names a role this community holds — "Moderator", "Steward". Its slug is derived from the name and fixed: grants and rules hold it. A name already used is refused, in a toast. Only whoever administers the space; rejects otherwise
   - updateRole(slug: string, updates: { name?, description? }): renames a role or changes what it says it means; the slug stays. Only whoever administers the space
@@ -3786,7 +3872,7 @@ SpaceStore:
   - exportInterpretationLog(callId: string): writes everything interpretation did with the call to a Markdown file and downloads it — the settings it ran under, the transcript once, every member's passes with their prompts and responses verbatim, the records written as they are stored now, and the suggestions still awaiting a decision. For handing to a person or a model investigating the interpretation. Read-only and client-side, like exportCallTranscript
   - removeSpaceFromGlobal(spaceUuid: string): withdraws a space's listing from the global discovery space, leaving the space itself alone. Only its author may; removeSpace does this for you
 
-TemplateStore:
+templateStore (WE-host-only):
 - State:
   - personalTemplates: array of TemplateSchema objects — core templates plus user's installed custom templates (excludes space templates)
   - spaceTemplates: array of TemplateSchema objects — templates loaded from the current space
@@ -3795,8 +3881,6 @@ TemplateStore:
   - allTemplates: array of TemplateSchema objects — union of built-in + personal + space templates
   - templateManagementList: TemplateManagementItem[] — flat list of all templates with management metadata (id, name, icon, description, isBuiltIn, isInstalled, isDefault, fromApp). `fromApp` names the installed or built-in app a template came with, empty otherwise: such a template is removed with its app, never on its own
   - refusedTemplates: RefusedTemplate[] — templates in this agent's library that no longer validate, so they cannot be loaded (id, name, icon, reason). `reason` is the validator's first complaint with where it is. Listed so they can be seen and deleted; they are in no other list. `id` is the record's own, for deleteRefusedTemplate
-  - switcherGroups: TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable }[] }. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it rather than on editorStore.isReadOnly, which answers for whichever template is currently rendered and so gives every row the same verdict.
-  - currentSwitcherId: string — the id the template switcher should show as selected. The switcher's own spelling of the current template: it differs from currentTemplate.id while a space override or a preview is in effect
   - currentTemplate: TemplateSchema (the active template)
   - loading: boolean — the template lists are still being read. Gate empty states on it
   - defaultTemplateId: string — id of the agent's preferred default template, used where no space or override decides. Persisted to AgentSettings.defaultTemplateId
@@ -3808,7 +3892,6 @@ TemplateStore:
   - safeMode: { on, reason, template } — whether this tab is in safe mode, where WE's own templates and themes are drawn in place of the chosen ones. reason is 'asked' (the ?safe address, the key or the menu) or 'unfinished-render' (a template did not finish loading last time — template is its id). Decided before anything rendered; fixed for the page
   - operationLoading: string | null — the id of the template operation in flight, namespaced by kind ('marketplace-install:<id>', 'space-install:<id>'), or null. A key rather than a boolean so one row's spinner does not appear on every row
 - Actions:
-  - switchTemplate(newTemplateId: string): switches to another template
   - removeTemplate(): removes the current template
   - deleteTemplate(templateId: string): permanently deletes a custom template from the library
   - deleteRefusedTemplate(id: string): permanently deletes a library template that could not be loaded, by its refusedTemplates id
@@ -3823,7 +3906,7 @@ TemplateStore:
   - setAppTemplate(id: string): chooses the app this agent is in, everywhere — persisted to AgentSettings.appTemplateId. Safe mode always draws WE's own
   - saveTemplate(name: string): saves the current template
   - saveTemplateAs(schema: TemplateSchema, destination?: 'root' | 'space', options?: { activate?: boolean; rename?: boolean }): saves a schema as a new template in your library or in the current space, and makes it the template on screen unless activate is false. A copy saved beside the built-in it came from is named (yours) unless rename is false. Resolves true on success. The editor's fork path; prefer editorStore.startFork from chrome
-  - publishToSpace(perspectiveUuid: string, spaceName: string): copies the current template into that space, so its members get it. Resolves true on success
+  - publishToSpace(datasetId: string, spaceName: string): copies the current template into that space, so its members get it. Resolves true on success
   - deleteMarketplaceTemplate(templateId: string): removes a template this agent published from the marketplace. Only its author may
   - publishToMarketplace(options: { name, description, icon?, themeId?, slug?, screenshots: File[] }): publishes the current template to the marketplace under those details. Resolves true on success
   - setFollowTemplateUpdates(on: boolean): sets followTemplateUpdates, for this agent everywhere. Boolean, so a we-switch can pass `event.detail` bare
@@ -3831,19 +3914,16 @@ TemplateStore:
   - leaveSafeMode(): leaves safe mode and reloads with the templates and themes that were chosen
   - leaveSafeModeInto(appId: string): leaves safe mode into another app — a value from appTemplateOptions — chosen first, everywhere, as setAppTemplate does. The way out of an app that hides every way out of it. Does nothing for an id that is not one of the options
 
-ThemeStore:
+themeStore (WE-host-only):
 - State:
-  - builtInThemes: array of ThemeData objects — built-in registry themes (origin: "built-in", always available)
   - automaticThemes: array of ThemeData objects — modes that *resolve to* a theme rather than being one, currently just "Follow system". Listed separately because they carry no parameters: the id is answered at the point of use (by asking the OS) and resolves to one of the built-ins. Render them under their own heading, after the themes
-  - installedThemes: array of ThemeData objects — user-installed themes from the root dataset (origin: "custom" | "marketplace")
-  - spaceThemes: array of ThemeData objects — themes stored in the current space (origin: "custom")
   - allThemes: array of ThemeData objects — union of builtInThemes + visible installedThemes + spaceThemes (hidden themes filtered out)
-  - currentThemeId: string — id of the currently active theme
   - currentTheme: ThemeData — the currently active theme object (id, name, icon, origin)
   - defaultThemeId: string — id of the user's preferred default theme (used for bootscreen, shell, and future space-override). Persisted to AgentSettings.defaultThemeId
   - themeManagementList: ThemeManagementItem[] — flat list of all themes (built-in + all custom) with management metadata (id, name, icon, isBuiltIn, isInstalled, isDefault)
   - editingTheme: EditingTheme | null — the theme being edited (id, name, icon, overrides, css, basePreset) or null when no theme editing session is open. Its non-nullness is what mounts the theme editor
   - operationLoading: string | null — the id of the theme operation currently in flight, namespaced by kind (e.g. 'marketplace-install:<themeId>'), or null when idle. A key rather than a boolean so one row's spinner does not appear on every row — compare it against the row you are rendering
+  - spaceThemeHiddenBy: string — what keeps this agent from seeing the space on screen's own theme: 'pin' (they chose a theme for this space), 'agent-default' (they chose to follow their own default here), 'template' (a template other than the space's default brings its own theme), or '' when nothing does. Show it beside the space's default-theme picker, so an administrator who sets one and sees nothing change knows why. clearSpaceThemePin undoes the first two
   - focusedRole: string — the kebab-case role the theme editor should scroll to ('surface-sunken'), or empty. Set by whatever sent somebody to the panel — the inspector's role readout — and re-announced on every set, so pressing the same chip twice scrolls twice
   - systemThemes: { light, dark, resolved } — which two themes 'Follow system' chooses between. light/dark are the ids as chosen, empty for a side left at the built-in; resolved is 'light' | 'dark', whichever the OS is asking for now
   - themeMode: 'light' | 'dark' | 'system' — which side of a two-sided theme the agent wears. A theme can carry a light and a dark side of one look (its overrides' `light`/`dark`), so an app ships one theme rather than a pair; this picks between them for every such theme, and a theme with one look ignores it
@@ -3887,10 +3967,10 @@ ThemeStore:
   - uninstallTheme(themeId: string): removes an installed theme (deletes the model)
   - deleteMarketplaceTheme(themeId: string): removes a theme this agent published from the marketplace. Only its author may
   - publishToMarketplace(options: { name, description, icon?, slug?, screenshots: File[] }): publishes the current theme to the marketplace under those details. Resolves true on success
-  - publishToSpace(perspectiveUuid: string, spaceName: string): copies the current theme into that space, so its members get it. Resolves true on success
+  - publishToSpace(datasetId: string, spaceName: string): copies the current theme into that space, so its members get it. Resolves true on success
   - refreshSpaceThemes(): re-reads the current space's themes. The list follows the space on its own; call this after a publish the subscription might have missed
 
-WorkflowStore:
+workflowStore (WE-host-only):
 - State:
   - available: boolean — this space has workflows at all: its backend offers them and it is a WE space. Gate a Workflows route or a "Start workflow" control on it
   - capabilities: { requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence'); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins
@@ -3933,14 +4013,14 @@ WorkflowStore:
   - addEvidence(name: string, entity: string, via?: string, min?: number): something that must be there before a record enters the step — at least `min` of `entity`, held by the record through the relation `via` ('responses' for what was made in response to it), or anywhere when `via` is ''. `entity` is 'comment', 'call', 'task', 'file', 'link' or 'image' — a comment is a reply post, not the text inside one — or an entity name
   - removeEvidence(name: string, index: number): takes away the step's evidence requirement at that position in its `evidence`
 
-Record:
+record (every host):
 - State:
 - Actions:
   - create(entity: string, fields: object, options?: { dataset?: string }): creates a record in the current space, or in the dataset a store path names ('datasetStore.rootDataset' for we-root entities, 'datasetStore.personalDataset' for the agent's own content). See "Record mutations via $invoke" above
   - update(entity: string, id: string, fields: object, options?: { dataset?: string }): updates the named fields of one record, leaving the rest
   - delete(entity: string, id: string, options?: { dataset?: string }): deletes one record. Irreversible
 
-Clipboard:
+clipboard (WE-host-only):
 - State:
 - Actions:
   - copy(text, what?: string): copies text to the clipboard and confirms with a toast — '<what> copied', or 'Text copied'. A non-string is copied as JSON. For a copy button beside something long: a prompt, a log, an id. Host chrome only (the `clipboard` capability) — a space template's bag does not have it
@@ -3953,8 +4033,9 @@ The modules this deployment ships. A module publishes a store at `modules.<id>` 
 parts a template places with `{ "type": "$part", "props": { "id": "<id>.<part>" } }`, panels a
 template places or supplies through `meta.panels` (`{ "module": "<id>", "dock": "<panel>" }`), and
 functions expressions call like the host functions above. A template that reaches a module by name
-declares it: `meta.requires.modules: ["<id>"]`. Reading `{ "$": "modules.<id>" }` bare is how a template
-depends on a module that may not be installed.
+declares it: `meta.requires.modules: ["<id>"]`, or `meta.requires.optionalModules: ["<id>"]` when it does
+without the module where it is absent. Reading `{ "$": "modules.<id>" }` bare is how a template asks
+whether a module it uses optionally is installed.
 
 ### Calls (`call`)
 Audio, video and screen share with the people in a space.
@@ -4021,7 +4102,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - toggleScreenShare — Start or stop sharing this agent’s screen; sharing replaces the camera until it stops.
   - toggleSolo — Hide everyone but the spotlight, or bring them back; does nothing while nobody is focused.
   - toggleVideo — Turn this agent’s camera on or off, reporting through problem when it is refused.
-- Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: routeStore.params.call ? routeStore.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
+- Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
 - Panels (`meta.panels[].dock`): `stage` "Call" (module-owned openness)
 - Settings: `iceServers` (string; deployment, space, agent) — ICE servers
 - Presence activities: `call` { id: string, anchor: object, media: object, record: string, continued: boolean, topology: object }
@@ -4123,7 +4204,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - toggle — Starts or stops recording this agent’s microphone into the call, and opens the transcript when starting.
   - toggleAutoInterpret — Turns automatic interpretation on or off for one collection, for everyone in it; defaults to the live call.
   - toggleInterpretationTarget — Includes or excludes one model from what a call interprets, for everyone in it; defaults to the live call.
-- Parts: `transcribe.transcriptFeed` (subject: routeStore.params.call ? routeStore.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.pendingUtterance`
+- Parts: `transcribe.transcriptFeed` (subject: navigation.params.call ? navigation.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.pendingUtterance`
 - Panels (`meta.panels[].dock`): `transcript` "Transcript" (module-owned openness), `interpretation` "Interpretation" (module-owned openness)
 - Settings: `recordCalls` (boolean; deployment, agent, space, agent-in-space) — Record calls automatically; `timelineOrder` (enum; agent) — Newest messages
 - Presence activities: `transcribe` { id: string, recording: boolean, anchor: object, collection: string }
@@ -4168,7 +4249,7 @@ Needs: kernels records, interpretation.
   - unwatchFeed — One drawing of the Feed was taken down.
   - watchCallFeed — A call’s Feed is drawn for this call: read it and keep it live.
   - watchFeed — The Feed is drawn somewhere: keep it live.
-- Parts: `feed.feedView`, `feed.callFeed` (subject: routeStore.params.call)
+- Parts: `feed.feedView`, `feed.callFeed` (subject: navigation.params.call)
 - Panels (`meta.panels[].dock`): `feed` "Feed" (module-owned openness)
 - Settings: `timelineOrder` (enum; agent) — Newest messages; `botNotices` (boolean; agent) — Tell me when a bot answers; `showCallTranscripts` (boolean; agent-in-space) — Show call transcripts
 
@@ -4248,10 +4329,8 @@ Needs: backends ad4m.
 
 ### Polls (`polls`)
 Ask the space a question and watch the answer arrive.
-Needs: kernels records.
 - State (read in an expression as `modules.polls.<name>`):
   - lastError — Why the last vote could not be recorded, or empty.
-  - pendingVote — This agent’s vote on a poll, written and not yet read back — { author, option }, or nothing. Keyed by poll id.
   - revealBeforeVoting — Whether a poll shows its counts before this agent has voted — the community’s setting here.
   - voting — The id of the poll a vote is being written for, or empty.
 - Actions (`{ "$invoke": "modules.polls.<name>" }`):
@@ -4259,7 +4338,7 @@ Needs: kernels records.
 - Parts: `polls.pollCard` (needs block — the Poll record to show), `polls.pollComposer`
 - Settings: `revealBeforeVoting` (boolean; space) — Show counts before voting
 - Functions:
-  - tally(options) — Votes counted per choice — { option, count, share, leading }[] — one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Options: votes (a Vote query), options (the poll’s comma-separated choices), pending (modules.polls.pendingVote[<poll id>] — this agent’s vote written and not yet read back, counted in place of their stored one so the bars move on the press).  e.g. tally({ votes: local.votes, options: block.options, pending: modules.polls.pendingVote[block.id] })
+  - tally(options) — Votes counted per choice — { option, count, share, leading }[] — one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Options: votes (a Vote query), options (the poll’s comma-separated choices).  e.g. tally({ votes: local.votes, options: block.options })
 - Views (sections a space enables): `polls` "Polls" at /polls
 - Blocks: Poll (`_type: "poll"`, drawn by `polls.pollCard`)
 - Entities (queryable with $query):
@@ -4268,15 +4347,393 @@ Needs: kernels records.
 
 ---
 
+## Declared Operations
+
+An operation is a named write of several records, or a read deciding a write, declared as data and
+run as one transaction: everything it writes lands together or not at all. Reach for one where it
+exists rather than chaining record.create calls through onSuccess — a chain that fails half way
+leaves half its records behind.
+
+Invoke one as ops.<namespace>.<name>, with ONE argument, its params as an object:
+{ "$invoke": "ops.core.example", "args": [{ "title": { "$": "local.title" } }] }
+A second argument { "dataset": "datasetStore.rootDataset" } targets another dataset, exactly as
+record.create takes one; without it the operation runs in the space on screen, as the signed-in
+person. onSuccess reads what it returns as result. A failure reaches onError with result.message
+(said for the person) and result.code (notFound, refused, a check the operation names, …), and
+the person is told in a toast either way.
+
+An operation that writes is a write for the rule above: it runs only when somebody asked for it.
+One that deletes or takes records out of a relation is confirmed by the host first, as
+record.delete is — do not put a confirmation of your own in front of it. A template reaches an
+operation only where it could make the same writes one at a time. One that writes a record of a
+type chosen when it is called (any record type, any block type) is judged on each call by the
+record it is handed: the same call may delete a post and be refused a task state, failing with
+result.code notGranted.
+
+The namespace is who declared it: core for WE, a module id for a module, a bundle id for an app.
+An app installed at runtime brings its own, which this list does not show.
+
+- ops.core.addBoardColumn — Add a column to a board: bound to a state when a slug is given — work in that state arrives on its own — or a lane of this board’s own when not.
+  Params: board: string (required) — The board.; name: string — The column’s heading. Stored only where it differs from its state’s name.; slug: string — The state the column stands for. Omit for a lane.; states: list (required) — The states the community offers, in its own order, each { slug, name }.
+  Returns: nothing
+  Writes: adds to CollectionBlock.children; creates a CollectionBlock
+
+- ops.core.addStateColumn — Give a board a column for a state, unless one of its columns is already bound to it — what naming a new state does to the space’s own board.
+  Params: board: string (required) — The board.; slug: string (required) — The state.; name: string — The state’s name.; states: list (required) — The states the community offers, in its own order, each { slug, name }.
+  Returns: nothing
+  Writes: adds to CollectionBlock.children; creates a CollectionBlock
+
+- ops.core.addTaskStateEvidence — Add one requirement to what a state asks to be there before work moves into it.
+  Params: slug: string (required) — The state’s slug.; requirement: object (required) — One requirement as the state stores it: { entity, where?, via?, min? }.
+  Returns: nothing
+  Writes: edits a TaskState
+
+- ops.core.addTaskToColumn — Make a task in a column: parented to the collection the board gathers from where there is one, arranged into the column, in the state given.
+  Params: column: string (required) — The column.; title: string (required) — The task’s title.; status: string — The state it starts in.; anchor: string — The collection it belongs to — the call the board gathers from.; arrange: boolean — Whether to arrange it into the column. False where its state is still to be agreed.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.arranges; adds to CollectionBlock.children; creates a TaskBlock
+
+- ops.core.arrangeColumn — Store the order of a column’s cards: the ids given, then whatever the column still holds that they leave out.
+  Params: column: string (required) — The column (or a board, for what it holds in no column).; ids: list (required) — Card ids, in the order wanted.; order: list — The column’s whole order as the board draws it, for a column showing only some of its cards: the ids given go back into the places of the ones it shows, and the hidden ones keep theirs. Omit when the ids are the whole column.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.arranges
+
+- ops.core.clearPlacements — Take a card off a canvas: every placement it has there, so no duplicate puts it back.
+  Params: placements: list (required) — The placements’ ids.
+  Returns: nothing
+  Writes: deletes a Placement (may write many records in one call, destructive)
+
+- ops.core.colorCanvasType — Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.
+  Params: canvas: string (required) — The canvas.; nodeType: string (required) — The kind of record.; color: string (required) — The colour, or the host’s value for none of its own.; create: boolean — Whether to make a style where there is none. False when clearing.
+  Returns: nothing
+  Writes: adds to CollectionBlock.children; creates a TypeStyle; edits a TypeStyle
+
+- ops.core.colorSpaceType — Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.
+  Params: space: string (required) — The Space record.; nodeType: string (required) — The kind of record.; color: string (required) — The colour.
+  Returns: nothing
+  Writes: adds to Space.typeStyles; creates a TypeStyle; deletes a TypeStyle; edits a TypeStyle (may write many records in one call, destructive)
+
+- ops.core.composeCard — Compose a card onto a canvas: the post, kept wherever the canvas’s content lives, and its placement on the canvas where a point is given.
+  Params: root: object (required) — The post’s own fields, as core.createPost takes them.; blocks: list (required) — Its blocks, as core.createPost takes them.; mentions: list — The DIDs it mentions.; home: string (required) — The collection the card is kept in.; canvas: string (required) — The canvas it is placed on.; at: object — Where on the canvas, { x, y }. Without one it is unplaced, in the tray.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to its parent.responses; adds to CollectionBlock.children; creates a CollectionBlock; creates a Placement; adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type; creates any block type (may write many records in one call)
+
+- ops.core.connectRecords — Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.
+  Params: source: string (required) — The record the connection runs from.; sourceType: string — Its entity.; target: string (required) — The record it runs to.; targetType: string — Its entity.; key: string — The connection’s dedup key, from both ends’ titles and its label.; kind: string — The RelationshipType it is one of.; fields: object — Anything else it says — a label, a description.; home: string — A collection to make it inside.; inline: list — Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates a Relationship; creates any record type (may write many records in one call)
+
+- ops.core.createBoard — Make a board with a column for each state given, in that order; optionally inside a collection and gathering from a record.
+  Params: title: string (required) — What the board is called.; states: list (required) — The slugs of the states to make a column for, in order, each once.; parent: string — A collection to put the board in. Left loose when the collection is not there.; gathers: string — The record the board draws its work from. Omit for a board showing only what is put on it.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates a CollectionBlock (may write many records in one call)
+
+- ops.core.createInvolvementType — Name a kind of part somebody can have in a record — “Shepherd”, “Second pair of eyes” — refused when the space already has one by that name. Whether it is somebody’s own answer is fixed here.
+  Params: name: string (required) — What the part is called.; semantic: string — What it means, one of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; responsible otherwise.; reflexive: boolean — An answer only its own agent gives, rather than something said about them.; appliesTo: string — The entities it is offered on, comma-separated; empty for all.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a InvolvementType
+
+- ops.core.createPost — Write a composed document — a post, a message or a reply — with its blocks, in a collection or in response to a record, threaded under its subject.
+  Params: root: object (required) — The root’s own fields: kind, mode, and what it stores about its blocks (editorState, textContent), plus where a copy came from.; blocks: list (required) — The blocks in document order, each { key, entity, fields, parent } — parent the planned id of the collection block it is in, absent at the top level.; mentions: list — The DIDs the document mentions.; container: string — The collection it is a child of.; respondsTo: string — The record it answers.; thread: string — The subject of the thread it joins — respondsTo, or the first record above it that is not itself a response.; threadEntity: string — The thread subject’s entity.; generatedBy: string — The ModelRun that wrote it, when a model did.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to its parent.responses; adds to CollectionBlock.children; creates a CollectionBlock; adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type; creates any block type (may write many records in one call)
+
+- ops.core.createRecord — Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.
+  Params: inline: list — Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.; entity: string (required) — Its entity.; fields: object (required) — Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id.; home: string — The collection it is made inside.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates any record type (may write many records in one call)
+
+- ops.core.createRecords — Make several records of any type at once, each keyed so its id is known before it is written.
+  Params: records: list (required) — Each { key, entity, fields }.
+  Returns: nothing
+  Writes: creates any record type (may write many records in one call)
+
+- ops.core.createRelationshipType — Name a kind of connection between two records, refused when the space already has one by that name.
+  Params: name: string (required) — What the connection is called.; slug: string — The identifier everything holding it stores. Derived from the name when not given.; description: string; icon: string; color: string; inverseName: string — What it is called read from the other end.; directed: boolean
+  Returns: a value, read in onSuccess as result
+  Writes: creates a RelationshipType
+
+- ops.core.createSignalType — Name a kind of reaction members can give. A toggle runs 0 to 1 and a vote −1 to 1 whatever is asked, and each mode is read as one number its own way unless told otherwise.
+  Params: name: string (required) — What the reaction is called.; slug: string — The identifier everything holding it stores. Derived from the name when not given.; description: string; icon: string; iconSecondary: string — The glyph for the other end of a vote or a range.; mode: string — toggle, vote, rating or slider.; rangeMin: number; rangeMax: number; step: number; aggregate: string — count, mean, sum or median; the mode’s own when not given.; semantic: string; allowChange: boolean
+  Returns: a value, read in onSuccess as result
+  Writes: creates a SignalType
+
+- ops.core.createTaskState — Name a state this community’s work moves through, refused when the space already has one by that name.
+  Params: name: string (required) — What the state is called.; semantic: string — What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; open when not given.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a TaskState
+
+- ops.core.deleteRecords — Delete several records of any type, for everyone, as one act. Not undoable.
+  Params: records: list (required) — Each { entity, id }.
+  Returns: nothing
+  Writes: deletes any record type (may write many records in one call, destructive)
+
+- ops.core.detachConnection — Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.
+  Params: connection: string (required) — The Relationship.
+  Returns: nothing
+  Writes: deletes a Relationship (destructive)
+
+- ops.core.editRecord — Change the named fields of one record of any type, leaving the rest — a relation among them as a list of ids, a to-one as one, and a field cleared by giving it no value.
+  Params: entity: string (required) — Its entity.; id: string (required) — The record.; fields: object (required) — The fields to write.
+  Returns: nothing
+  Writes: edits any record type
+
+- ops.core.ensureBoardFor — Give a collection a board once it holds a task, and not before; answers with the board’s id, or nothing while it holds no task.
+  Params: collection: string (required) — The collection — a call, usually.; states: list (required) — The slugs a new board gets a column for, in order.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates a CollectionBlock; edits a CollectionBlock (may write many records in one call)
+
+- ops.core.makeSpaceBoard — Make the space’s own board — gathering from the space collection, or from the space where it has none — and name it the space’s board landmark.
+  Params: space: string (required) — The Space record’s id.; root: string — The space collection’s id, where the space has one.; title: string — What the board is called; "Everything" when omitted.; states: list (required) — The slugs to make a column for, in order.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates a CollectionBlock; adds to Space.landmarks; creates a SpaceLandmark (may write many records in one call)
+
+- ops.core.makeSpaceCollection — Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.
+  Params: space: string (required) — The space record’s id.; autoExtract: boolean — Whether it is interpreted as it grows.; extractionTargets: list — What it is interpreted for.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a CollectionBlock; edits a Space
+
+- ops.core.markRead — Say the invoker has read a record as of now: one marker per record, moved forward.
+  Params: node: string (required) — The record read.; space: string (required) — The space’s dataset id.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a ReadMarker; deletes a ReadMarker; edits a ReadMarker (may write many records in one call, destructive)
+
+- ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.
+  Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.
+  Returns: nothing
+  Writes: adds to CollectionBlock.arranges; removes from CollectionBlock.arranges; edits a TaskBlock (destructive)
+
+- ops.core.moveUnder — Move a record from one holder to another through a to-many relation the holders declare — off the old list and onto the new in one write, so nobody reads it on neither or on both.
+  Params: holder: string (required) — The holders’ entity.; relation: string (required) — The relation holding it.; record: string (required) — The record moved.; from: string — The holder it leaves.; to: string — The holder it joins; absent to take it off and put it nowhere.
+  Returns: nothing
+  Writes: adds to any relation of any record type; removes from any relation of any record type (destructive)
+
+- ops.core.openBoardFor — The board a collection points at, made — gathering from the collection, inside it — when it has none yet. Answers with its id, or nothing when the collection is not there.
+  Params: anchor: string (required) — The collection whose board this is.; title: string — What a board made here is called; "This call" when omitted.; states: list (required) — The slugs a new board gets a column for, in order.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates a CollectionBlock; edits a CollectionBlock (may write many records in one call)
+
+- ops.core.placeCard — Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.
+  Params: canvas: string (required) — The canvas.; node: string (required) — The record the card is.; nodeType: string — Its entity, for a placement made here.; fields: object (required) — Placement fields — x and y, a size, a colour, a rank …; placement: string — The placement the canvas draws for the card, where it has one.; duplicates: list — Placements of the card the drawn one outranks, to remove.; create: boolean — Whether a card with no placement may be given one. False for a style, which needs a position.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates a Placement; deletes a Placement; edits a Placement (may write many records in one call, destructive)
+
+- ops.core.rankCards — Write the ranks that order cards among their siblings in a tree read as arranged, all at once, so the tree never reads a half-written row.
+  Params: ranks: list (required) — Each { placement, rank }: the placement the canvas draws for a card, and its new rank.
+  Returns: nothing
+  Writes: edits a Placement (may write many records in one call)
+
+- ops.core.rekeyConnection — Bring a connection’s dedup key back in line with its ends’ titles and its label.
+  Params: connection: string (required) — The Relationship.; key: string (required) — The key as it should read.
+  Returns: nothing
+  Writes: edits a Relationship
+
+- ops.core.removeBoardColumn — Take a column off a board — never the work in it: its cards move to the board’s own arrangement, so a made board keeps them.
+  Params: board: string (required) — The board.; column: string (required) — The column.
+  Returns: nothing
+  Writes: adds to CollectionBlock.arranges; adds to CollectionBlock.children; deletes a CollectionBlock; removes from CollectionBlock.arranges; removes from CollectionBlock.children (destructive)
+
+- ops.core.removeTaskStateEvidence — Take one requirement, by its position, out of what a state asks to be there first.
+  Params: slug: string (required) — The state’s slug.; index: number (required) — Its position in the list, from 0.
+  Returns: nothing
+  Writes: edits a TaskState
+
+- ops.core.renameBoardColumn — Rename a column on its board. The state it stands for is untouched; renamed back to the state’s own name, it follows the vocabulary again.
+  Params: column: string (required) — The column.; name: string (required) — Its new heading.; states: list (required) — The states the community offers, in its own order, each { slug, name }.
+  Returns: nothing
+  Writes: edits a CollectionBlock
+
+- ops.core.reorderBoardColumns — Put a board’s columns in an order. Only ids the board already holds are written; any it holds that the order leaves out follow.
+  Params: board: string (required) — The board.; ids: list (required) — Column ids, in the order wanted.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children
+
+- ops.core.reorderTaskStates — Set the order the community reads its states in, by slug. A slug with no record is left out.
+  Params: space: string (required) — The space record’s id.; slugs: list (required) — The states’ slugs, in the order wanted.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to Space.taskStates; removes from Space.taskStates (destructive)
+
+- ops.core.reorderViews — Put the space’s sections in a new order. Only reorders: a section not already on is left off.
+  Params: space: string (required) — The space record’s id.; order: list (required) — The section ids, in the order wanted.; fallback: list — What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
+- ops.core.respond — Give the invoker’s own answer to a record — going, maybe, not going — replacing any answer they gave before; with no kind, withdraw it.
+  Params: node: string (required) — The record answered.; kind: string — A reflexive InvolvementType’s slug; absent withdraws the answer.
+  Returns: nothing
+  Writes: creates a Involvement; deletes the invoker’s own Involvement (may write many records in one call)
+
+- ops.core.restyleSpaceType — Say how the space presents one kind of record, whole: its styles removed and one made holding exactly the fields given — none, where nothing is left to say.
+  Params: space: string (required) — The Space record.; nodeType: string (required) — The kind of record.; fields: object (required) — color, display, controls, authoring — what it says.
+  Returns: nothing
+  Writes: adds to Space.typeStyles; creates a TypeStyle; deletes a TypeStyle (may write many records in one call, destructive)
+
+- ops.core.retargetConnection — Move one end of a connection onto a different record — the claim changes, on every canvas — with its key kept in step with the ends.
+  Params: connection: string (required) — The Relationship.; end: string (required) — source or target.; node: string (required) — The record the end moves to.; nodeType: string (required) — Its entity.; key: string — The connection’s key with the end moved.
+  Returns: nothing
+  Writes: edits a Relationship
+
+- ops.core.setAgentMuted — Mute an account for the invoker everywhere, or unmute it: one record per account while muted, none after.
+  Params: did: string (required) — The account.; muted: boolean (required) — The state wanted.; description: string — Why, for the invoker’s own list.
+  Returns: nothing
+  Writes: creates a MutedAgent; deletes a MutedAgent (may write many records in one call, destructive)
+
+- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.
+  Params: collection: string (required) — The collection.; autoExtract: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
+  Returns: nothing
+  Writes: edits a CollectionBlock
+
+- ops.core.setInvolvement — Put somebody on a record as one of the space’s kinds of involvement, or take them off. A kind that is somebody’s own answer is given only by them, and replaces their last.
+  Params: node: string (required) — The record they are on.; agent: string (required) — Who, as a DID.; kind: string (required) — The InvolvementType’s slug.; on: boolean (required) — The state wanted, so pressing twice cannot undo itself.
+  Returns: nothing
+  Writes: creates a Involvement; deletes a Involvement; deletes the invoker’s own Involvement (may write many records in one call, destructive)
+
+- ops.core.setInvolvementTypeRetired — Withdraw a kind of involvement from use, or bring it back, leaving everybody already holding it as they are.
+  Params: slug: string (required) — The kind’s slug.; retired: boolean (required) — Withdrawn from use, or brought back.
+  Returns: nothing
+  Writes: edits a InvolvementType
+
+- ops.core.setModuleEnabled — Turn a module on or off for the whole space.
+  Params: space: string (required) — The space record’s id.; module: string (required) — The module id.; on: boolean (required) — The state wanted.; fallback: list — What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
+- ops.core.setModuleVisible — Show or hide a module for the invoker only, in one space.
+  Params: space: string (required) — The space’s dataset id.; module: string (required) — The module id.; visible: boolean (required) — The state wanted.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
+
+- ops.core.setMyModuleSetting — Write, or withdraw, the invoker’s own answer to one setting in one space.
+  Params: space: string (required) — The space’s dataset id.; group: string (required) — The module or capability the setting belongs to.; key: string (required) — The setting.; value: json — The answer; absent withdraws it, so the level has no opinion again.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
+
+- ops.core.setSpaceDefaultTemplate — Choose the template members see when they open the space.
+  Params: space: string (required) — The space record’s id.; template: string (required) — The template’s id, as the host lists it; empty leaves the choice to each member’s own default.
+  Returns: nothing
+  Writes: edits a Space
+
+- ops.core.setSpaceDefaultTheme — Choose the theme members see when they open the space.
+  Params: space: string (required) — The space record’s id.; theme: string (required) — The theme’s id, as the host lists it; empty leaves the choice to each member’s own default.
+  Returns: nothing
+  Writes: edits a Space
+
+- ops.core.setSpaceImage — Set the space’s avatar or its cover image, or take it away.
+  Params: space: string (required) — The space record’s id.; field: string (required) — avatar or coverImage.; image: json — The picture as the record stores a file — what the host made of the one the person chose; absent takes it away.
+  Returns: nothing
+  Writes: edits a Space
+
+- ops.core.setSpaceModuleSetting — Write, or withdraw, the community’s answer to one setting.
+  Params: space: string (required) — The space record’s id.; group: string (required) — The module or capability the setting belongs to.; key: string (required) — The setting.; value: json — The answer; absent withdraws it, so the level has no opinion again.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
+- ops.core.setSpaceTemplateOverride — Choose the template the invoker sees in one space, over the space’s default.
+  Params: space: string (required) — The space’s dataset id.; template: string (required) — A template id, or the value that follows the space.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
+
+- ops.core.setSpaceThemeOverride — Choose the theme the invoker sees in one space, over the space’s default.
+  Params: space: string (required) — The space’s dataset id.; theme: string (required) — A theme id, or the value that follows the space.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
+
+- ops.core.setTaskStateRetired — Withdraw a state from use, or bring it back, leaving the work in it as it is.
+  Params: slug: string (required) — The state’s slug.; retired: boolean (required) — Withdrawn from use, or brought back.
+  Returns: nothing
+  Writes: edits a TaskState
+
+- ops.core.setViewEnabled — Add a section to the space, at the end, or take it out — for every member. Sections this host does not know stay where they are.
+  Params: space: string (required) — The space record’s id.; view: string (required) — The view id.; on: boolean (required) — The state wanted.; fallback: list — What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
+- ops.core.setViewVisible — Show or hide one of a space’s sections for the invoker only.
+  Params: space: string (required) — The space’s dataset id.; view: string (required) — The view id.; visible: boolean (required) — The state wanted.
+  Returns: a value, read in onSuccess as result
+  Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
+
+- ops.core.setWorkflowArchived — Put a workflow away, or bring it back: the records in it still show and can still finish.
+  Params: space: string (required) — The space record’s id.; workflow: string (required) — The workflow’s name.; archived: boolean (required) — The state wanted.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
+- ops.core.thread — Link a response from the subject of the thread it joins, so the whole discussion under a record is one read.
+  Params: record: string (required) — The response.; thread: string (required) — The subject of the thread it joins — what it answers, or the first record above that is not itself a response.; threadEntity: string (required) — The subject’s entity.
+  Returns: nothing
+  Writes: adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type
+
+- ops.core.updateInvolvementType — Change a kind of involvement — its name, glyph, colour, meaning and where it is offered. The slug stays, and so does whether it is an answer.
+  Params: slug: string (required) — The kind’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored.; appliesTo: string — The entities it is offered on, comma-separated; empty for all.
+  Returns: nothing
+  Writes: edits a InvolvementType
+
+- ops.core.updateSpaceMeta — Change what a space is called and says about itself, whether it is listed, and where it is — a new place replaces the old, and none takes it away.
+  Params: space: string (required) — The space record’s id.; name: string; description: string; discovery: string — listed or hidden.; location: object — { latitude, longitude, name?, city?, country?, countryCode? }, to set the place.; clearLocation: boolean — Take the place away.
+  Returns: nothing
+  Writes: creates a LocationBlock; deletes a LocationBlock; edits a Space (destructive)
+
+- ops.core.updateTaskState — Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.
+  Params: slug: string (required) — The state’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; anything else is ignored.; approvals: number — How many must agree to a move into it.; approverKind: string — The involvement kind whose holders’ approval counts; empty for anybody’s.; evidence: json — What must be there first, as the state stores it; empty clears it.
+  Returns: nothing
+  Writes: edits a TaskState
+
+- ops.core.upsertSignal — Give the invoker’s reaction of one type on a record, or change it: one per person per type, edited in place, any duplicates removed.
+  Params: node: string (required) — The record reacted to.; signalType: string (required) — The SignalType’s id.; value: number (required) — What the reaction says. Zero is a value like any other; withdrawing is withdrawSignal.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to its parent.signals; creates a Signal; deletes the invoker’s own Signal; edits a Signal (may write many records in one call)
+
+- ops.core.withdrawSignal — Take back the invoker’s reaction of one type on a record — every copy of it, so a doubled one does not survive the withdrawal.
+  Params: node: string (required) — The record reacted to.; signalType: string (required) — The SignalType’s id.
+  Returns: nothing
+  Writes: deletes the invoker’s own Signal (may write many records in one call)
+
+- ops.core.writeEdgeRoute — Write how a connection is drawn on one canvas — its pinned sides and its bends — editing the route, replacing it, making one, or deleting one that says nothing any more.
+  Params: canvas: string (required) — The canvas.; connection: string (required) — The Relationship.; route: string — The connection’s route on this canvas, where it has one.; action: string (required) — update, replace, create or delete.; fields: object — sourceAnchor, targetAnchor, points — what the route says.
+  Returns: nothing
+  Writes: adds to CollectionBlock.children; creates a EdgeRoute; deletes a EdgeRoute; edits a EdgeRoute (destructive)
+
+- ops.feed.reply — Answer one line with a typed line of its own: a response to it, threaded under the subject of the thread it is in, mentioning whoever its marks name.
+  Params: line: string (required) — The line answered.; text: string (required) — What the reply says.; marks: list — Its marks, as the composer gave them; absent when it has none.; thread: string — The subject of the thread it joins.; threadEntity: string — The subject’s entity.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to its parent.responses; adds to Relationship.thread; creates a TextBlock; adds to Topic.thread; adds to thread on any block type
+
+- ops.pocket.gather — Keep a reference in the Pocket, in a folder or at its root. Something already held is moved to the folder rather than kept twice.
+  Params: ref: string (required) — The record URI — we:<datasetKey>/<Entity>/<id>.; entity: string — The reference’s entity, written out beside it.; datasetKey: string — Its dataset key.; recordId: string — Its record id.; withinEntity: string — The record it sits inside, where it is a block.; withinId: string — That record’s id.; label: string — How it read when it was gathered.; icon: string — Its icon.; thumbnail: string — Its picture.; sourceName: string — The space it came from, by name.; sourceAuthor: string — Whoever wrote it.; into: string — The folder to keep it in; the root when omitted.; origin: object — Where a row dragged out of the Pocket came from — { id, folder } — so a drop elsewhere moves it.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to PocketFolder.items; creates a PocketFolder; removes from PocketFolder.items; creates a PocketItem (destructive)
+
+- ops.pocket.refile — Move an item from one folder to another. The item keeps its id and everything it says, gatheredAt included.
+  Params: item: string (required) — The PocketItem.; from: string (required) — The folder it is in.; into: string (required) — The folder it moves to.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to PocketFolder.items; removes from PocketFolder.items (destructive)
+
+- ops.pocket.removeFolder — Delete a folder, every folder under it at any depth, and everything kept in any of them — the deepest first, so a parent outlives its children.
+  Params: folder: string (required) — The folder.
+  Returns: nothing
+  Writes: deletes a PocketFolder; deletes a PocketItem (may write many records in one call, destructive)
+
+- ops.pocket.rootFolder — The Pocket’s root folder — the one everything else hangs off — made the first time it is asked for.
+  Params: none
+  Returns: a value, read in onSuccess as result
+  Writes: creates a PocketFolder
+
+- ops.polls.vote — Cast the invoker’s vote on a poll, or change it — one vote per person per poll, any duplicates removed.
+  Params: poll: string (required) — The Poll’s id.; option: string (required) — The choice, as it is written in the poll’s options.
+  Returns: nothing
+  Writes: creates a Vote; deletes a Vote; edits a Vote (may write many records in one call, destructive)
+
+---
+
 ## Store Usage Patterns
 
 Reading state — an expression naming the store:
 { "$": "storeName.property" }
-Example: { "$": "routeStore.currentPath" }
+Example: { "$": "navigation.currentPath" }
 
 Calling actions:
 { "$invoke": "storeName.method", "args": [...] }
-Example: { "$invoke": "routeStore.navigate", "args": ["~/"] } (the template's home; see routeStore.navigate for where a path is from)
+Example: { "$invoke": "navigation.navigate", "args": ["~/"] } (the template's home; see navigation.navigate for where a path is from)
 
 Feature-module stores:
 { "$": "modules.<moduleId>.<member>" } and { "$invoke": "modules.<moduleId>.<action>" }
@@ -4296,7 +4753,7 @@ Iterating over store data:
       "type": "we-button",
       "props": {
         "variant": "ghost",
-        "onClick": { "$invoke": "routeStore.navigate", "args": [{ "$": "`/space/${space.uuid}`" }] }
+        "onClick": { "$invoke": "navigation.navigate", "args": [{ "$": "`/space/${space.uuid}`" }] }
       },
       "children": [
         { "type": "we-avatar", "props": { "image": { "$": "space.avatar" }, "hash": { "$": "space.uuid" }, "initials": { "$": "space.name" }, "size": "sm" } },
@@ -4310,7 +4767,7 @@ Conditional rendering from store:
 {
   "type": "$if",
   "props": {
-    "condition": { "$": "routeStore.currentPath == '/'" },
+    "condition": { "$": "navigation.currentPath == '/'" },
     "then": { "type": "we-text", "children": ["Home"] },
     "else": { "type": "we-text", "children": ["Not home"] }
   }
@@ -4375,7 +4832,7 @@ Use routes + a $query `scope` when you navigate to a detail route and need only 
 scope.anchor is the parent entity type; scope.via is its HasMany relation (see externalEntities) whose targets
 are the query's entity; scope.anchorId is the parent record's id. The adapter resolves the relation to a
 backend handle, so no protocol details live in the template.
-routeStore.segments.N extracts the Nth dynamic path segment (segments splits currentPath by "/").
+navigation.segments.N extracts the Nth dynamic path segment (segments splits currentPath by "/").
 
 Example — Channel list → Conversation list:
 {
@@ -4394,7 +4851,7 @@ Example — Channel list → Conversation list:
           "type": "we-button",
           "props": {
             "variant": "ghost",
-            "onClick": { "$invoke": "routeStore.navigate", "args": ["~/channels", { "$": "{ query: { id: channel.id } }" }] }
+            "onClick": { "$invoke": "navigation.navigate", "args": ["~/channels", { "$": "{ query: { id: channel.id } }" }] }
           },
           "children": [{ "$": "channel.name" }]
         }]
@@ -4410,7 +4867,7 @@ Example — Channel list → Conversation list:
           "items": {
             "$query": {
               "entity": "Conversation",
-              "scope": { "anchor": "Channel", "via": "conversations", "anchorId": { "$": "routeStore.params.id" } },
+              "scope": { "anchor": "Channel", "via": "conversations", "anchorId": { "$": "navigation.params.id" } },
               "dataset": { "$": "currentDataset" }
             }
           },
@@ -4427,7 +4884,7 @@ Example — Channel list → Conversation list:
 Notes:
 - Use include when you need related data displayed inline (e.g. a post with its comments, a channel with its conversation count).
 - Use a scope drill-down when you're on a detail route and want only children belonging to the current record.
-- A detail route takes its record's id from the query, never the path: open it with navigate('~/channels', { query: { id } }) and read routeStore.params.id. An id is a URI, so in a path it is several segments and the route never matches.
+- A detail route takes its record's id from the query, never the path: open it with navigate('~/channels', { query: { id } }) and read navigation.params.id. An id is a URI, so in a path it is several segments and the route never matches.
 - dataset must point to the dataset that holds the data. For external apps (e.g. Flux) opened as a WE space, use { "$": "currentDataset" }.
 - The relation name (in include, or scope.via) is the HasMany field name on the parent entity.
 
@@ -4580,7 +5037,7 @@ Pattern — live wired SignalControl (one hoisted query, reused by the projectio
                     "signalType": { "$": "sig" },
                     "signals": { "$": "filter(item.signals, { signalTypeId: sig.id })" },
                     "myDid": { "$": "me.did" },
-                    "onSignal": { "$invoke": "spaceStore.upsertSignal", "args": [{ "$": "item.id" }, { "$": "sig.id" }, { "$": "arg" }] }
+                    "onSignal": { "$if": { "condition": { "$": "arg == null" }, "then": { "$invoke": "ops.core.withdrawSignal", "args": [{ "$": "{ node: item.id, signalType: sig.id }" }] }, "else": { "$invoke": "ops.core.upsertSignal", "args": [{ "$": "{ node: item.id, signalType: sig.id, value: arg }" }] } } }
                   }
                 }
               ]
@@ -5075,7 +5532,7 @@ unresolved id does not widen it to every image in the space:
     {
       "type": "AvatarStack",
       "props": {
-        "avatars": { "$": "spaceStore.members.map(m, { image: m.avatar, hash: m.did })" },
+        "avatars": { "$": "identity.memberDids.map(d, { image: find(identity.profiles, { did: d }).avatar, hash: d })" },
         "max": 5, "size": "sm", "ring": "0 0 0 2px var(--we-ring-color)"
       }
     },
@@ -5083,8 +5540,8 @@ unresolved id does not widen it to every image in the space:
       "type": "Row",
       "props": { "gap": "100", "ay": "center" },
       "children": [
-        { "type": "we-number", "props": { "value": { "$": "count(spaceStore.members)" }, "shorten": true } },
-        { "type": "we-text", "children": [{ "$": "plural(count(spaceStore.members), 'Member', 'Members')" }] }
+        { "type": "we-number", "props": { "value": { "$": "count(identity.memberDids)" }, "shorten": true } },
+        { "type": "we-text", "children": [{ "$": "plural(count(identity.memberDids), 'Member', 'Members')" }] }
       ]
     }
   ]
@@ -5095,7 +5552,7 @@ unresolved id does not widen it to every image in the space:
 comprehension — the variable is the DID itself:
 
 ```json
-"avatars": { "$": "spaceStore.memberDids.map(did, { image: find(profileStore.profiles, { did: did }).avatar, hash: did })" }
+"avatars": { "$": "identity.memberDids.map(did, { image: find(identity.profiles, { did: did }).avatar, hash: did })" }
 ```
 
 `minHeight` on the row is worth keeping: `AvatarStack` has no height with no avatars, and people
@@ -5321,7 +5778,7 @@ Route objects follow the same structure as schema nodes, with an additional "pat
 ### Tabs + Routing
 
 IMPORTANT: we-tabs only manages visual selection — clicking a tab does NOT navigate automatically.
-Each we-tab MUST have an onClick with { "$invoke": "routeStore.navigate" } to trigger route changes.
+Each we-tab MUST have an onClick with { "$invoke": "navigation.navigate" } to trigger route changes.
 Bind we-tabs selectedKey to the matching route segment so the active tab stays in sync.
 (Alternatively, a single onChange on we-tabs can replace per-tab onClick — see onChange pattern below.)
 
@@ -5339,10 +5796,10 @@ Recommended pattern — header above tabs (routes on ROOT, $routes outlet nested
     ]},
     {
       "type": "we-tabs",
-      "props": { "selectedKey": { "$": "routeStore.segments[0]" } },
+      "props": { "selectedKey": { "$": "navigation.segments[0]" } },
       "children": [
-        { "type": "we-tab", "props": { "key": "posts", "label": "Posts", "onClick": { "$invoke": "routeStore.navigate", "args": ["/posts"] } } },
-        { "type": "we-tab", "props": { "key": "articles", "label": "Articles", "onClick": { "$invoke": "routeStore.navigate", "args": ["/articles"] } } }
+        { "type": "we-tab", "props": { "key": "posts", "label": "Posts", "onClick": { "$invoke": "navigation.navigate", "args": ["/posts"] } } },
+        { "type": "we-tab", "props": { "key": "articles", "label": "Articles", "onClick": { "$invoke": "navigation.navigate", "args": ["/articles"] } } }
       ]
     },
     { "type": "$routes" }
@@ -5379,7 +5836,7 @@ WRONG — two common mistakes that produce empty tabs (validator will catch both
 }
 
 Alternative: single onChange on we-tabs (fires with event.detail.value = selected key):
-{ "onChange": { "$invoke": "routeStore.navigate", "args": [{ "$": "`/${arg.detail.value}`" }] } }
+{ "onChange": { "$invoke": "navigation.navigate", "args": [{ "$": "`/${arg.detail.value}`" }] } }
 This replaces all per-tab onClick handlers but requires an interpolation to build the path.
 
 Nested routing example:
@@ -5596,18 +6053,18 @@ ordinary panel: it can be docked, folded, stacked, saved in a layout — and its
   outlet sets that lane's default. An app template sets its window edges' default with
   `meta.edges`: `{ "right": { "frame": "flush" } }` makes the panels pushing the content aside on
   the right part of the app, as a sidebar is; it does not reach a card floating over the content.
-- **A panel can be opened more than once.** `shellStore.openPanel('inspector', { recordId: … })`
+- **A panel can be opened more than once.** `viewState.openPanel('inspector', { recordId: … })`
   opens another instance of a panel the template supplies, with its own inputs — an inspector per
   record, side by side or as tabs. Inside the node, `panel.inputs` is what it was opened with and
   `panel.id` which instance it is (for the declared panel itself the inputs are empty). It starts
   where the declaration says, so with an `order` it joins that place as a tab; opening the same
-  inputs again brings that instance forward, and its close is `shellStore.closePanel(panel.id)`.
+  inputs again brings that instance forward, and its close is `viewState.closePanel(panel.id)`.
 - **Two sections with the same explicit `order` share one place, as tabs** — as panels in an edge's
   seat do. One shows, the one most recently opened or chosen, with a strip naming them all; `tab`
   orders the strip, else the order they are declared in. An inspector and the space's settings taking
   turns in one column is the case.
 - **A section the template draws can start closed.** `open: false` on a `node` entry leaves it closed
-  until `shellStore.openTemplatePanel(id)` opens it — an inspector, opened when something is chosen
+  until `viewState.openTemplatePanel(id)` opens it — an inspector, opened when something is chosen
   and closed again with `closeTemplatePanel`. With `foldEmpty`, its lane folds while it is closed.
 - **Reordering within a lane is arrangement, not editing.** Dragging one section above another
   rewrites `order` on the reader's placement; nothing touches the tree, and "Reset layout" restores
@@ -5635,7 +6092,7 @@ wants them arranged differently places the pieces rather than copying them:
 over a call somebody opened from a link rather than the one being recorded:
 
 ```json
-{ "type": "$part", "props": { "id": "transcribe.transcriptFeed", "subject": { "$": "routeStore.params.call" } } }
+{ "type": "$part", "props": { "id": "transcribe.transcriptFeed", "subject": { "$": "navigation.params.call" } } }
 ```
 
 Some parts draw one thing out of a list — a call tile draws one participant, a poll card one poll —
@@ -5744,7 +6201,7 @@ WRONG icon names (Heroicons/Material — do NOT use):
 - Colour every `bg`, `color` and border with a **semantic role** — `surface`, `text-muted`, `border`, `accent-text`, `danger-text` — rather than a scale position. See "Semantic Colour Roles" in the Design System Props section for the full table and what each is for. Scale positions are for palettes (a graph's node colours by category, a chart series), not for meanings.
 - Use `we-text`'s `loading` prop for text bound to data that has not arrived — never a hand-authored `$if` + `we-skeleton` beside it. A separate placeholder needs a height nobody can derive from the schema, and any value you measure drifts the moment a theme changes `fontScale` or the type scale. `we-text` sizes its own placeholder from the line it would occupy, so it stays right. Set `loadingWidth` (default `'100%'`) for the one thing the element cannot infer: how wide the absent text would have been.
 - An empty `we-text` already reserves one line, so text that simply arrives late does not shift the layout even without `loading`. Only `inline` text still collapses, which is correct for a run inside a sentence.
-- Distinguish "not loaded yet" from "loaded and empty" when the difference is visible. A condition like `{ $: 'spaceStore.currentSpace.description' }` is falsy in both cases, so an `else` branch saying "No description" asserts it about a space that has not arrived. Test the container first (`currentSpace`), then its field.
+- Distinguish "not loaded yet" from "loaded and empty" when the difference is visible. A condition like `{ $: 'spaceSettings.currentSpace.description' }` is falsy in both cases, so an `else` branch saying "No description" asserts it about a space that has not arrived. Test the container first (`currentSpace`), then its field.
 - Prefer intrinsic sizing to a fixed pixel width. A wrapping `Row` whose children carry `flex: '1'` and `minWidth: '0'`, or a `Grid` with `minChildWidth`, adapts at every width rather than at three thresholds and cannot overflow a narrow surface. An unconditional `minWidth: '500px'` inside a non-wrapping row pushes the whole route sideways on a phone or in a docked panel. Where the layout must genuinely change its mind rather than merely stretch, reach for `mdUpProps` — and write the narrow value at base, since every tier is min-width.
 - A set of same-shaped things filling a box — video tiles, a photo wall, a board of cards — wants `Grid` with `childAspect: '16 / 9'`, which solves for the arrangement that makes them largest in the box it is given. `columns` is fixed and letterboxes; `minChildWidth` uses width alone and gives columns of postage stamps in a tall box.
 - Size a template root with `minHeight`, never `height`. `height: '100%'` makes the root exactly as tall as the viewport, so a route with more content than that overflows the *box* — and the root's background stops at the fold while the content keeps scrolling. `minHeight: '100%'` fills the viewport when a route is short and grows when it is long, which is what a page background needs. The same applies to `'100vh'` — and prefer `'100dvh'` to `'100vh'` anywhere a full-viewport height is meant: on a phone the address bar makes `vh` taller than what is actually visible, so the last rows of the page sit under the browser chrome. Identical on a desktop.
@@ -5759,6 +6216,11 @@ Native HTML elements (lowercase tags render directly without registry entries):
 - Forms: form, input, button, label, select, textarea
 - Media: img, video, audio, canvas, figure, figcaption
 - Other: a, table, tr, td, th, details, summary, dialog
+
+A we- name is the design system's: one it does not define draws a dashed "Unknown element" box in
+its place, as an unknown component does, and the validator reports it. Copy primitive names from the
+Component Registry rather than guessing one. A custom element under any other prefix is a library's,
+which a deployment adds to its seed's elements list.
 
 Only elements that display, group or take input may be mounted; the full list is
 TEMPLATE_HTML_ELEMENTS in @we/schema-shared. Anything else renders nothing and the validator reports
@@ -5778,6 +6240,8 @@ For a specific file: `we-validate-schemas packages/app-shell/src/shared/schemas/
 
 After creating or modifying a `.schema.ts` file, always run validation to catch:
 - Unknown component types (typos, missing registry entries)
+- A `$ref` naming no definition in the root's `$defs`, or a definition that contains itself
+- Children on `$if` (it draws `then` or `else`), and a `$slot` in a template (it is module chrome only)
 - Invalid or misspelled props (with "did you mean?" suggestions)
 - Prop type mismatches (e.g., number where string expected)
 - Missing required `meta` field on root TemplateSchema nodes
@@ -6375,7 +6839,7 @@ For per-file validation or other options, see the **Schema Validation** section 
 **No new value operators, and no new syntax.** The value layer is one expression language —
 `{ "$": "count(local.rows) > 0 && local.search != ''" }` — with a closed grammar (references,
 comparison, boolean and arithmetic operators, interpolation, a ternary, five comprehension macros)
-and an open **function library** (`packages/schema-system/shared/src/expressions/functions.ts`).
+and an open **function library** (`packages/schema-system/expressions/src/functions.ts`).
 There are no other value tokens: a store read, a local read, a comparison, a count, a label — each
 is an expression, and a plain string anywhere in a schema is text.
 

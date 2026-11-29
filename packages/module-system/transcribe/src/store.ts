@@ -108,7 +108,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * Characters of transcript held before writing a block.
  *
  * Flux's number, kept. One block per utterance would be truer to the source but writes a record
- * every few seconds for every participant, into a perspective that syncs to all of them; one block
+ * every few seconds for every participant, into a dataset that syncs to all of them; one block
  * per call would be a single unreadable wall by the end. This is the compromise, and it is the level
  * a later knowledge map would want to re-segment from anyway.
  */
@@ -833,7 +833,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
         The space the call is *in*, which is not necessarily the space on screen.
 
         A call survives navigation, so by the time somebody speaks the reader may be two spaces away;
-        a write to "the current dataset" would put the utterance in the wrong perspective. The call
+        a write to "the current dataset" would put the utterance in the wrong dataset. The call
         module publishes this on every activity.
       */
       datasetUri: anchor?.datasetUri ?? null,
@@ -1244,11 +1244,10 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
       .filter((p) => !seen.has(p.id) && Boolean(seen.add(p.id)));
   };
 
-  /** A relation as a row carries it — an id, a list of one, or an included record — as an id. */
+  /** A to-one relation's id: the id itself, or the record when the read included it. */
   const relationId = (value: unknown): string => {
-    const one: unknown = Array.isArray(value) ? (value as unknown[])[0] : value;
-    if (typeof one === 'string') return one;
-    const id = (one as { id?: unknown } | null | undefined)?.id;
+    if (typeof value === 'string') return value;
+    const id = (value as { id?: unknown } | null | undefined)?.id;
     return typeof id === 'string' ? id : '';
   };
 
@@ -1495,8 +1494,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
             previousValue,
             newValue,
             nodeType: proposal.entity,
-            // A to-one relation, written as the single-entry list the model layer takes.
-            node: [proposal.id],
+            node: proposal.id,
           },
           {
             // Parented on creation, as every other write here is: unparented then linked leaves a
@@ -1751,7 +1749,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
         // in this timeline is a person typing, and a transcript that cannot tell them apart claims
         // somebody said what they wrote. See `TextBlock.source`. And `generatedBy` the run, in the
         // same write, because a model wrote it down: see `transcriptionRuns`.
-        { text, source: SPOKEN, ...(run ? { generatedBy: [run] } : {}) },
+        { text, source: SPOKEN, ...(run ? { generatedBy: run } : {}) },
         { parent: { id: slot.id, relation: 'children', entity: 'CollectionBlock' }, ...(dataset ? { dataset } : {}) },
       );
       await recordSelfParticipation(slot.id, dataset);
@@ -2326,7 +2324,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
     anything to name.
 
     Every recorder runs this, and that is intended rather than tolerated — the registration is one
-    row in the shared perspective keyed by collection id, so peers converge on it instead of
+    row in the shared dataset keyed by collection id, so peers converge on it instead of
     stacking up watches. Whoever gets there first writes it; the rest write the same thing.
 
     Best-effort throughout. A backend that cannot hold a watch, a space with the setting off, a
@@ -2340,7 +2338,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
    *
    * Kept rather than re-read at teardown, because teardown is usually *leaving the call*, and by then
    * the call's own activity, which is where its dataset is published, is already gone from the roster.
-   * Re-reading it then answered "the space on screen", which removed the watch from a perspective
+   * Re-reading it then answered "the space on screen", which removed the watch from a dataset
    * that never held it and left the real one polling forever.
    */
   let watchedTarget: DatasetTarget | undefined;
@@ -2628,7 +2626,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
     when the answer has not changed, so this is a no-op on every other re-run.
 
     The list is a *group* fact rather than this agent's, and it has to be: the registration is one
-    row in the shared perspective and whichever peer runs the pass spends its own LLM call writing
+    row in the shared dataset and whichever peer runs the pass spends its own LLM call writing
     into everyone's copy, so every peer must compute the same list or they would each
     remove-then-add over the other's in a loop.
   */
@@ -2935,14 +2933,14 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
   async function writeMessage(
     holder: { id: string; relation: string; entity?: string },
     text: string,
-    marks?: string,
+    marks?: unknown,
     dataset?: string,
   ): Promise<string | null> {
     const words = String(text ?? '').trim();
     if (!words || !createEntity) return null;
     return createEntity(
       'TextBlock',
-      { text: words, source: TYPED, ...(marks ? { marks } : {}) },
+      { text: words, source: TYPED, ...(Array.isArray(marks) && marks.length ? { marks } : {}) },
       { parent: holder, ...(dataset ? { dataset } : {}) },
     );
   }
@@ -3895,7 +3893,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
      * second, since a message does not need somebody to have spoken first and `collectionId` is
      * null until they have.
      */
-    addMessage: action(async (collection: string, text: string, marks?: string) => {
+    addMessage: action(async (collection: string, text: string, marks?: unknown) => {
       const words = String(text ?? '').trim();
       if (!words || !createEntity) return;
       const target = collection || targetCollection();
@@ -3938,7 +3936,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
      * draw it inline, after what it answers, quoting it. `inCall` writes into the call's space, for
      * a reply made from a transcript of a call running somewhere else.
      */
-    reply: action(async (parentId: string, text: string, marks?: string, inCall?: boolean) => {
+    reply: action(async (parentId: string, text: string, marks?: unknown, inCall?: boolean) => {
       // Said rather than swallowed: a reply with nothing to answer must not resolve as though sent.
       if (!parentId) {
         console.warn('[transcribe] a reply has no line to answer, so it was not sent');
