@@ -26,11 +26,20 @@ import {
   foldingSectionLabel,
   profilePage,
   signalDisplay,
+  spaceImageChange,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
-import { bootScreen, bundlePrompt, createSpaceModal, safeModeBanner, settingsTemplate } from '@we/template-shell';
+import {
+  bootScreen,
+  bundlePrompt,
+  createSpaceModal,
+  safeModeBanner,
+  settingsTemplate,
+  spaceSettingsPanel,
+} from '@we/template-shell';
 import { CALL_CHROME_BAND, themeLabTemplate, TREE_LOCALS, TREE_QUERIES, treeStrip } from '@we/template-showcase';
+import { boardsView } from '@we/template-views';
 import {
   SHOWCASE_THEME_PRESETS,
   THEME_PRESETS,
@@ -1618,6 +1627,59 @@ const codeInTemplate = (): Scenario => {
 };
 
 /**
+ * A space's picture, set from its header as the Default template sets it: an `EditableImage` whose
+ * `onImageChange` is the kit's `spaceImageChange` — the host makes the chosen file into what the
+ * record stores, then the space's operation writes it. Drawn through the bag a space template is
+ * given, with the gesture gate enforcing, so the press that saves the crop is what has to pay for
+ * both steps. Each step, as it is reached, is written where the case can read it.
+ */
+const spacePicture = (): Scenario => {
+  const reached = (step: string, detail: unknown) => {
+    const into = ((globalThis as Record<string, unknown>).__spacePicture ??= []) as unknown[];
+    into.push({ step, detail });
+  };
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', p: '400' },
+      children: [
+        {
+          type: 'EditableImage',
+          props: {
+            src: { $: 'spaceSettings.currentSpace.avatar' },
+            alt: 'Profile picture',
+            fit: 'cover',
+            width: '120px',
+            height: '120px',
+            placeholderIcon: 'users-three',
+            onImageChange: spaceImageChange('avatar'),
+          },
+        },
+      ],
+    },
+    tables: {},
+    bag: 'space',
+    stores: {
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        currentSpace: { id: 'space-1', name: 'The Allotment', avatar: '' },
+        prepareSpaceImage: (field: string, file: File) => {
+          reached('prepare', { field, isFile: file instanceof File });
+          return Promise.resolve({ data_base64: 'iVBORw0KGgo=', name: 'space-image', file_type: 'image/png' });
+        },
+      },
+      ops: {
+        run: (name: string, params?: Record<string, unknown>) => {
+          reached('run', { name, space: params?.space, field: params?.field, image: params?.image });
+          return Promise.resolve();
+        },
+      },
+    },
+  };
+};
+
+/**
  * A template reading the page through what a handler hands it (coasys/we#282).
  *
  * The page holds a secret in storage and a cookie, as a signed-in app holds its session token. One
@@ -2206,10 +2268,10 @@ const coasysBar = (): Scenario => {
       children: [
         viewBar(
           [
-            { label: 'Social DNA', onClick: { $invoke: 'routeStore.navigate', args: ['/dna'] } },
+            { label: 'Social DNA', onClick: { $invoke: 'navigation.navigate', args: ['/dna'] } },
             {
               label: 'Signal types',
-              onClick: { $invoke: 'routeStore.navigate', args: ['/dna?dna=model%7CSignalType'] },
+              onClick: { $invoke: 'navigation.navigate', args: ['/dna?dna=model%7CSignalType'] },
             },
             { label: 'Like' },
           ],
@@ -2243,7 +2305,7 @@ const coasysCallBar = (live = true): Scenario => {
       props: { width: '900px', bg: 'page' },
       children: [
         viewBar(
-          [{ label: 'Calls', onClick: { $invoke: 'routeStore.navigate', args: ['/calls'] } }, { label: 'Standup' }],
+          [{ label: 'Calls', onClick: { $invoke: 'navigation.navigate', args: ['/calls'] } }, { label: 'Standup' }],
           'phone',
           callBarAside("'call-1'"),
         ),
@@ -2837,7 +2899,7 @@ const feedRichLines = (): Scenario => {
       updatedAt: at,
       author,
       text,
-      marks: marks.length ? JSON.stringify(marks) : '',
+      marks: marks.length ? marks : '',
       source: 'typed',
       call: '',
       callTitle: '',
@@ -2953,7 +3015,7 @@ const feedLinesAt = (count: number): Scenario => {
         : i % 3 === 1
           ? `Line ${i}: the review is up at https://github.com/coasys/ad4m/pull/${1800 + i}. Approve.`
           : `Line ${i}: comments only.\nI pushed nothing to your branch.`;
-    const marks = i % 3 === 0 ? JSON.stringify([{ start: 0, end: 5, type: 'mention', did: 'did:data' }]) : '';
+    const marks = i % 3 === 0 ? [{ start: 0, end: 5, type: 'mention', did: 'did:data' }] : '';
     return { i, text, marks };
   };
   // What the Feed's reader hands the view each time it reads the window: new objects for every line.
@@ -3048,6 +3110,189 @@ const coasysSpaceFeed = (): Scenario => {
   };
 };
 
+/**
+ * The space settings panel over a store that hands out plain lists, rebuilt on every change.
+ *
+ * `spaceStore.spaceList` and `spaceStore.spaceModuleSettings` are built afresh here each time
+ * anything in them changes — new arrays of new objects, as a memo makes them — with nothing held
+ * between one answer and the next. What keeps a row's mount, and the half-typed name in it, is the
+ * renderer keeping rows by `id`; this is the page that broke when nothing did.
+ */
+const spaceSettingsRows = (): Scenario => {
+  const [space, setSpace] = createSignal({ name: 'Riverside', description: 'Down by the water', discovery: 'hidden' });
+  const [recording, setRecording] = createSignal(false);
+  const spaceRow = () => ({
+    id: 'space-1',
+    ...space(),
+    avatar: '',
+    kind: 'shared',
+    isWeSpace: true,
+    loading: false,
+    canAdminister: true,
+    modules: [],
+    views: [],
+    usesSections: true,
+    location: null,
+    defaultTemplateId: '',
+    defaultThemeId: '',
+    templateOverride: '',
+    themeOverride: '',
+    shareLink: '',
+    guestLink: '',
+    sharing: '',
+    shareError: '',
+  });
+  const settingRow = (key: string, label: string, value: boolean) => ({
+    id: `call.${key}`,
+    group: 'call',
+    groupLabel: 'Calls',
+    key,
+    label,
+    description: '',
+    type: 'boolean',
+    value,
+    source: 'space',
+    set: true,
+    locked: false,
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
+    tables: {},
+    stores: {
+      datasetStore: { currentDataset: { id: 'space-1' } },
+      shellStore: { spaceSettingsTab: 'about' },
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        get spaceList() {
+          return [spaceRow()];
+        },
+        get spaceModuleSettings() {
+          return [settingRow('record', 'Record calls', recording()), settingRow('captions', 'Show captions', true)];
+        },
+        myModuleSettings: [],
+        agentModuleSettings: [],
+      },
+    },
+    actions: {
+      // Another field of the space changing under the page — a peer's write arriving.
+      describe: (text) => setSpace((current) => ({ ...current, description: String(text) })),
+      record: (on) => setRecording(Boolean(on)),
+    },
+  };
+};
+
+/**
+ * A space's People page, read from records rather than from the store's view of them.
+ *
+ * The members are the space's DIDs joined to the profiles the host holds; the roles are the space's
+ * `Role` records and who holds one its `RoleGrant` records, a revoked grant held by nobody. Cy is a
+ * member whose profile has not arrived, and is not drawn until it does.
+ */
+const spacePeople = (): Scenario => ({
+  node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
+  tables: {
+    Role: [
+      { id: 'r-mod', slug: 'moderator', name: 'Moderator', description: 'Looks after posts' },
+      { id: 'r-admin', slug: 'admin', name: 'Admin', description: '' },
+    ],
+    RoleGrant: [
+      { id: 'g1', role: 'admin', agent: 'did:test:ann' },
+      { id: 'g2', role: 'moderator', agent: 'did:test:ann' },
+      { id: 'g3', role: 'moderator', agent: 'did:test:ben', revokedAt: '2026-11-01T00:00:00.000Z' },
+    ],
+  },
+  stores: {
+    datasetStore: { currentDataset: { id: 'space-1' } },
+    shellStore: { spaceSettingsTab: 'people' },
+    profileStore: {
+      profiles: [
+        { did: 'did:test:ann', name: 'Ann Okafor', avatar: '' },
+        { did: 'did:test:ben', name: 'Ben Ruiz', avatar: '' },
+      ],
+    },
+    spaceStore: {
+      mutedDids: [],
+      memberDids: ['did:test:ann', 'did:test:ben', 'did:test:cy'],
+      spaceList: [
+        {
+          id: 'space-1',
+          name: 'Riverside',
+          description: '',
+          avatar: '',
+          kind: 'shared',
+          isWeSpace: true,
+          loading: false,
+          canAdminister: true,
+          modules: [],
+          views: [],
+          usesSections: true,
+          location: null,
+        },
+      ],
+      spaceModuleSettings: [],
+      myModuleSettings: [],
+      agentModuleSettings: [],
+      policy: { loaded: true, preset: 'community', sentences: [] },
+    },
+  },
+});
+
+/**
+ * The Boards view's list, with the space's own board named by its `board` landmark — or with no
+ * landmark, where the list offers to make one.
+ */
+const boardsList = (landmarked: boolean): Scenario => ({
+  node: { type: 'Column', props: { width: '100%' }, children: [boardsView] },
+  tables: {
+    CollectionBlock: [
+      { id: 'b-space', kind: 'board', title: 'Riverside board', createdAt: '2026-11-01T00:00:00.000Z' },
+      { id: 'b-other', kind: 'board', title: 'Garden plans', createdAt: '2026-11-02T00:00:00.000Z' },
+    ],
+    SpaceLandmark: landmarked ? [{ id: 'l-board', name: 'board', node: 'b-space' }] : [],
+  },
+  stores: { spaceStore: { mutedDids: [] } },
+});
+
+/**
+ * Making a board from the Boards view, rendered as a space template is: the "New board" sheet calls
+ * `ops.core.createBoard` with one params object, and the board it answers with opens. The operation
+ * host here writes the board where the view will read it and says what it was asked.
+ */
+const boardsCreate = (): Scenario => {
+  const tables: Record<string, Record<string, unknown>[]> = {
+    CollectionBlock: [{ id: 'b-other', kind: 'board', title: 'Garden plans', createdAt: '2026-11-02T00:00:00.000Z' }],
+    SpaceLandmark: [],
+  };
+  return {
+    node: { type: 'Column', props: { width: '100%' }, children: [boardsView] },
+    tables,
+    bag: 'space',
+    stores: {
+      spaceStore: {
+        mutedDids: [],
+        offeredTaskStates: [
+          { id: 's-todo', slug: 'todo', name: 'To do' },
+          { id: 's-review', slug: 'review', name: 'In review' },
+          { id: 's-done', slug: 'done', name: 'Done' },
+        ],
+      },
+      ops: {
+        run: async (name: string, params?: Record<string, unknown>) => {
+          document.body.setAttribute('data-op', JSON.stringify([name, params]));
+          tables.CollectionBlock.push({
+            id: 'b-new',
+            kind: 'board',
+            title: params?.title,
+            createdAt: new Date().toISOString(),
+          });
+          return 'b-new';
+        },
+      },
+    },
+  };
+};
+
 /** A Flux message card, from the Flux view itself, for an author whose name is a long DID. */
 const fluxChannels = (): Scenario => {
   // The card: the Row that opens with the author's avatar.
@@ -3091,7 +3336,7 @@ const coasysTreeSection = (): Scenario => ({
     routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
     shellStore: { collapsedLanes: [] },
     spaceStore: {
-      currentSpace: { name: 'Community', description: 'A space for the people building it.', uuid: 'space-1' },
+      currentSpace: { name: 'Community', description: 'A space for the people building it.', id: 'space-1' },
       activeModules: [],
       firstScreenOpen: true,
     },
@@ -3136,6 +3381,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'bundle:already-installed': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true }),
   'ds:slider-marks': sliderMarks,
   'security:self-firing-events': selfFiringEvents,
+  'space:picture': spacePicture,
   'security:code-in-template': codeInTemplate,
   'security:page-through-event': pageThroughEvent,
   'canvas:tree-strip': treeStripOverCanvas,
@@ -3179,4 +3425,9 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'cards:collapse': collapsingCard,
   'ds:unshrinkable-box': unshrinkableBox,
   'ds:folding-section': foldingSection,
+  'space:settings-rows': spaceSettingsRows,
+  'space:people': spacePeople,
+  'boards:landmark': () => boardsList(true),
+  'boards:no-landmark': () => boardsList(false),
+  'boards:create': boardsCreate,
 };
