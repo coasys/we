@@ -405,6 +405,36 @@ export function withPlace(draft: RecordDraft, detail: unknown): RecordDraft | nu
 }
 
 /**
+ * A place a `we-location-picker` reports, as the fields of a location record still to be made inline
+ * for a relation — and the chip's label — or `null` when the detail is not a place.
+ *
+ * Only what the target declares: a picker reporting a field the model lacks is not a write. The entry's
+ * `existing` fields are kept beneath, so a name the author typed survives moving the pin; otherwise the
+ * place names itself after its city or address. With no name at all, the label is the coordinate.
+ */
+export function placeEntry(
+  target: EntitySchema,
+  existing: Record<string, unknown> | undefined,
+  detail: unknown,
+): { fields: Record<string, unknown>; label: string } | null {
+  if (!detail || typeof detail !== 'object') return null;
+  const picked = detail as Record<string, unknown>;
+  if (typeof picked.latitude !== 'number' || typeof picked.longitude !== 'number') return null;
+
+  const fields: Record<string, unknown> = { ...(existing ?? {}) };
+  for (const key of ['latitude', 'longitude', 'city', 'country', 'countryCode', 'address']) {
+    if (target.properties[key] && picked[key] !== undefined) fields[key] = picked[key];
+  }
+  if (target.properties.name && !(typeof fields.name === 'string' && fields.name.trim())) {
+    const named = picked.city ?? picked.address;
+    if (typeof named === 'string' && named) fields.name = named;
+  }
+  const label =
+    (typeof fields.name === 'string' && fields.name) || `${picked.latitude.toFixed(4)}, ${picked.longitude.toFixed(4)}`;
+  return { fields, label };
+}
+
+/**
  * What is stopping this draft being saved.
  *
  * Only the checks the declaration actually supports. A `required` property with nothing in it is
@@ -424,15 +454,14 @@ function isBlank(value: RecordFieldValue): boolean {
 /**
  * The draft as the object `record.create` takes.
  *
- * Blank optional fields are dropped rather than written as empty strings. `''` now means "clear
- * this property" (see the AD4M adapter's `clearOnEmpty`), so writing one on a *create* is a link
- * removal against a record that has nothing to remove — noise rather than the trap it used to be,
- * and still worth not emitting. Absent and empty read the same on screen; absent is the honest one.
+ * Blank optional fields are dropped rather than written as empty strings. `''` means "clear
+ * this property" in the SDK, so writing one on a *create* writes nothing — noise, and still worth
+ * not emitting. Absent and empty read the same on screen; absent is the honest one.
  */
 export function recordDraftFields(draft: RecordDraft): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const field of draft.fields) {
-    // A relation is linked after the record exists — the ORM skips a relation in a create payload.
+    // A relation goes in beside these, as ids, with whatever was filled in inline for it.
     if (field.control === 'relation') continue;
     if (!field.required && isBlank(field.value)) continue;
     out[field.name] = field.control === 'number' ? Number(field.value) : field.value;

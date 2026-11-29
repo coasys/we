@@ -191,7 +191,7 @@ export const createSpaceModal = {
       validate: [{ rule: 'required', message: 'Name is required' }],
     },
     description: { type: 'string', initial: '' },
-    access: { type: 'string', initial: 'personal' },
+    access: { type: 'string', initial: 'shared' },
     discovery: { type: 'string', initial: 'hidden' },
     avatar: { type: 'file', initial: null },
     coverImage: { type: 'file', initial: null },
@@ -727,7 +727,7 @@ export const createSpaceModal = {
                     // Into the space just made, as joining one does: making it was a step towards using it.
                     onSuccess: [
                       { $invoke: 'shellStore.setCreateSpaceOpen', args: [false] },
-                      { $invoke: 'spaceStore.navigateToSpace', args: [{ $: 'result' }] },
+                      { $invoke: 'navigation.navigateToSpace', args: [{ $: 'result' }] },
                     ],
                     onFinally: [{ $setLocal: 'submitting', value: false }],
                   },

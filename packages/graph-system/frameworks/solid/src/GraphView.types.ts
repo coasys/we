@@ -21,6 +21,7 @@ import type {
   MatchClause,
   NodeStyleRules,
   SeedSpec,
+  WatchQuery,
 } from '@we/graph-protocol';
 import type { JSX } from 'solid-js';
 
@@ -140,10 +141,10 @@ export interface GraphViewProps {
    * Something to press, under that sentence — the control that resolves the emptiness, where the
    * caller has one.
    *
-   * A slot rather than a prop pair (`emptyActionLabel` + `emptyAction`), because what the control
-   * *is* differs: a button, a pair of them, a link, a file drop. The renderer spreads a schema
-   * node's `slots` onto a component's props, so a template writes
-   * `slots: { emptyAction: … }` and the node arrives here already rendered.
+   * A node rather than a prop pair (`emptyActionLabel` + `emptyAction`), because what the control
+   * *is* differs: a button, a pair of them, a link, a file drop. Typed as an element, which makes it
+   * a node prop: a template writes `props: { emptyAction: … }` with a node, and the renderer draws
+   * it and hands it over drawn.
    *
    * Inside the placeholder rather than beside the graph, which is the whole reason this exists.
    * A caller that floats its own button over the canvas has to position it against a box whose size
@@ -356,6 +357,19 @@ export interface GraphViewProps {
     into: 'child' | 'sibling' | 'loose';
     recordId: string;
     recordType: string;
+    /**
+     * What the seed marked on the dragged card, so a consumer can refuse to write on a record
+     * that is still a suggestion (`pending`) or carries a staged change (`changed`) — a drop
+     * rewrites the card's own field, which neither mark may be settled enough to allow.
+     */
+    pending?: boolean;
+    changed?: boolean;
+    /**
+     * The edge the card hung by before the drop — its parent edge in the tree — with the facts its
+     * seed stamped on it (`data.relation` for a model relation, the record a drawn connection stands
+     * for). A drop moves that same link; absent for a card that hung by nothing.
+     */
+    edge?: { id: string; type: string; data?: Record<string, GraphValue> };
     targetId?: string;
     targetType?: string;
     before?: boolean;
@@ -785,7 +799,7 @@ export interface GraphRegion {
 /**
  * A mark drawn on the canvas at a world point by something outside the graph.
  *
- * A live cursor, a pin on a card, a highlight on something an extraction pass touched. The graph
+ * A live cursor, a pin on a card, a highlight on something an interpretation pass touched. The graph
  * positions it and nothing else: what it *is* comes from the host, exactly as `nodeContent` does, so a
  * graph package meant to be portable never learns what a cursor or a comment is.
  *
@@ -914,27 +928,6 @@ export type NodeControl = (props: {
 }) => JSX.Element;
 
 /** What the host lends the graph so its expanders can read data without knowing the backend. */
-/** A connection as the host thinks of it — records at both ends. */
-export interface ObservedConnection {
-  /** The record the line stands for. */
-  id: string;
-  source: string;
-  target: string;
-}
-
-/**
- * What a host has written about connections and not yet seen come back. Everything is a record id.
- *
- * `added` are lines to draw between two records before the connection exists, each with a key of the
- * host's own; `moved` re-attach one end of an existing connection to another record; `removed` stop
- * drawing a connection that is being deleted.
- */
-export interface PendingConnections {
-  added: { key: string; source: string; target: string; data?: Record<string, GraphValue> }[];
-  moved: { id: string; end: 'source' | 'target'; to: string }[];
-  removed: string[];
-}
-
 export interface GraphHostBindings {
   /**
    * Components a style rule may name with `content`, keyed by name.
@@ -955,7 +948,7 @@ export interface GraphHostBindings {
   /**
    * Marks to draw on the canvas at world points — see {@link GraphDecoration}.
    *
-   * A reactive accessor, read inside the render, exactly as `pendingData` is: the set changes as
+   * A reactive accessor, read inside the render: the set changes as
    * peers move, and the alternative is the host pushing a prop down a component that re-runs its
    * whole style pass when its props change.
    *
@@ -971,23 +964,6 @@ export interface GraphHostBindings {
    * the canvas's gestures, which it sits outside.
    */
   overlay?: () => JSX.Element;
-  /**
-   * Fields to lay over a node's own data, keyed by the record id the node stands for.
-   *
-   * The seam for **optimistic edits**, and it is here rather than in the engine because it is not
-   * the graph's business how long a write takes to come back. A canvas's own gestures — resize a
-   * card, colour it, change its shape — are answered by a record the host writes, and the answer
-   * arrives via a subscription and a re-seed. Even a fast backend is a round trip away, and a slider
-   * that lags a round trip behind the finger reads as broken rather than as slow.
-   *
-   * So the host says what it has just written and has not yet seen come back; the graph draws it as
-   * though it had. Applied before the style rules run, so `{ from: 'data.x' }` reads it exactly as it
-   * reads a seeded value and nothing else has to know the difference. The host clears an entry when
-   * a read confirms it, at which point this and the seeded data agree and the change is invisible.
-   *
-   * Reactive: read inside the render, so a host signal here re-draws the nodes it names.
-   */
-  pendingData?: () => Record<string, Record<string, GraphValue>>;
   /**
    * The parts of the graph's own box something else is drawn over, in screen pixels per edge.
    *
@@ -1005,39 +981,25 @@ export interface GraphHostBindings {
    * host with nothing over its graph, which is every host but an app shell.
    */
   obscured?: () => { top: number; right: number; bottom: number; left: number };
-  /**
-   * These records' pending fields are now carried by the graph's own data, so the host can forget
-   * them.
-   *
-   * Reported from the drawn node rather than judged by the host, because the host reads rows and the
-   * graph draws nodes, and there is a whole seed between the two. Clearing on the read is half a
-   * second early: the edit flashes to its new value, snaps back for the rest of the seed, and
-   * arrives again — which is exactly the flicker optimism was added to remove.
-   */
-  confirmPending?: (recordIds: string[]) => void;
-  /**
-   * Connections the host has written and not yet seen come back, in records rather than nodes — see
-   * {@link PendingConnections}. Drawn at once: a line somebody just drew, one they just deleted, an end
-   * they just moved. The graph translates them to its own nodes and edges, and draws nothing for a
-   * record it is not showing.
-   *
-   * Reactive: read inside an effect, so a host signal here redraws the lines it names.
-   */
-  pendingConnections?: () => PendingConnections;
-  /**
-   * The connections the graph is now drawing from its own data, in records — for the host to judge
-   * which of its pending ones the data has overtaken. The counterpart of {@link confirmPending}, and
-   * reported from what is drawn for the same reason. Only called while something is pending.
-   */
-  observeConnections?: (connections: ObservedConnection[]) => void;
   query: (request: Record<string, unknown>) => Promise<Record<string, unknown>[]>;
   /**
-   * Report changes to records of a type, and return a function that stops reporting.
+   * Report changes to the answer of one read, and return a function that stops reporting.
    *
    * Optional: a host with no change notification omits it and the graph stays as loaded. The engine
-   * decides what to watch from the reads its seeds performed — nothing calls this directly.
+   * decides what to watch from the reads its seeds performed — nothing calls this directly. Pass the
+   * read's new rows to `onChange` when they are exactly what `query` would return for it, and the
+   * graph answers the read from them rather than asking again — see `ExpanderContext.watch`.
    */
-  watch?: (request: { entity: string | string[]; dataset?: string }, onChange: () => void) => () => void;
+  watch?: (request: WatchQuery, onChange: (rows?: readonly Record<string, unknown>[]) => void) => () => void;
+  /**
+   * Read, and keep watching what was read, in one — so opening a graph asks each read once rather
+   * than once to draw it and again as its watch opens. `rows` is exactly what `query` would return;
+   * `onChange` and `stop` are as for `watch`. Optional; see `ExpanderContext.watchRead`.
+   */
+  watchRead?: (
+    request: WatchQuery,
+    onChange: (rows?: readonly Record<string, unknown>[]) => void,
+  ) => { rows: Promise<readonly Record<string, unknown>[]>; stop: () => void };
   /**
    * Say what happened inside a load, for whoever is debugging an empty canvas.
    *

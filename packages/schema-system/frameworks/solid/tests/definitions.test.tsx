@@ -69,3 +69,28 @@ describe('rendering a template that carries definitions', () => {
     expect(draw(schema).container.innerHTML).toBe(draw(plain).container.innerHTML);
   });
 });
+
+describe('the node a pass is given', () => {
+  /*
+    A host may hand a pass its node through a getter that builds it — a live copy of the template,
+    with a store and an effect of its own. Read more than once, each read built another copy, and
+    every one but the drawn one went on following the template for the life of the pass.
+  */
+  it('is read once', () => {
+    let reads = 0;
+    const node: SchemaNode = { type: 'Stack', children: ['Once'] };
+    const { container } = render(
+      () =>
+        RenderSchema({
+          get node() {
+            reads += 1;
+            return node;
+          },
+          stores: {} as any,
+          registry,
+        }) as any,
+    );
+    expect(container.textContent).toBe('Once');
+    expect(reads).toBe(1);
+  });
+});

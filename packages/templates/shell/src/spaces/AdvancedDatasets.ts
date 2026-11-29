@@ -3,8 +3,7 @@ import { expr } from '@we/schema-shared';
 import { confirmModal } from '@we/template-kit';
 
 /**
- * Every dataset this agent holds, as datasets rather than as spaces — ids, share URIs, and the two
- * destructive tools.
+ * Every dataset this agent holds, as datasets rather than as spaces — ids, share URIs, and delete.
  *
  * Collapsed by default and separated from the spaces list because the subject differs. The list
  * above is about communities; this is about storage. It also keeps hard delete from sitting one
@@ -29,7 +28,6 @@ const datasetCard: SchemaNode = {
   type: 'Column',
   props: { gap: '200', p: '300', bg: 'surface', r: '300', border: '1px solid border' },
   $localState: {
-    sdnaCleanupResult: { type: 'string', initial: '' },
     confirmDeleteOpen: { type: 'boolean', initial: false },
     deleting: { type: 'boolean', initial: false },
   },
@@ -78,22 +76,6 @@ const datasetCard: SchemaNode = {
         {
           type: 'we-button',
           props: {
-            variant: 'soft',
-            size: 'sm',
-            onClick: {
-              $invoke: 'datasetStore.cleanupSpaceSdna',
-              args: [{ $: 'dataset.id' }],
-              onSuccess: [{ $setLocal: 'sdnaCleanupResult', value: { $: 'result' } }],
-            },
-          },
-          children: [
-            { type: 'we-icon', props: { name: 'broom' } },
-            { type: 'we-text', props: { variant: 'label' }, children: ['Clean up duplicate schema'] },
-          ],
-        },
-        {
-          type: 'we-button',
-          props: {
             variant: 'solid',
             tone: 'danger',
             size: 'sm',
@@ -107,8 +89,8 @@ const datasetCard: SchemaNode = {
         /*
           The one delete in the app that can take everything, and it had no confirmation at all.
 
-          `spaceStore.removeSpace` is wired straight through `DatasetStore.removeDataset` to
-          `client.perspective.remove`, and this section lists the **system** datasets alongside the
+          `spaceStore.removeSpace` is wired straight through `DatasetStore.removeDataset` to the
+          backend's own delete, and this section lists the **system** datasets alongside the
           rest — so one tap on the `we-root` row destroys the agent's settings, installed templates
           and themes and profile cache together — and the `we-personal` row, every note and the Pocket. The sibling delete in the spaces list, which
           can only remove one community, asked first; this one did not.
@@ -162,17 +144,6 @@ const datasetCard: SchemaNode = {
           children: [
             'Deleting this removes your notes and your Pocket. Posts you shared from a note are not affected.',
           ],
-        },
-      },
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'local.sdnaCleanupResult' },
-        then: {
-          type: 'we-text',
-          props: { variant: 'footnote', color: 'text-faint' },
-          children: [{ $: 'local.sdnaCleanupResult' }],
         },
       },
     },
