@@ -1,15 +1,15 @@
 /**
- * Architecture orientation fragment.
+ * Architecture orientation fragments.
  *
- * Like dev-patterns, this is included in IDE instruction files
- * (copilot-instructions.md, CLAUDE.md, cursor rules) but intentionally EXCLUDED
- * from the in-app AI context (schemaContext.ts) — an AI editing JSON templates
- * doesn't need the codebase's project/runtime/package internals.
+ * Like dev-patterns, these are written to agent files and intentionally EXCLUDED from the in-app AI
+ * context (schemaContext.ts) — an AI editing JSON templates doesn't need the codebase's
+ * project/runtime/package internals.
  *
- * This is the high-level map an agent needs BEFORE working on the codebase (as
- * opposed to authoring schemas): what WE is, what it runs on (AD4M), the core
- * product concepts, how the packages layer, and how a schema becomes DOM. Keep it
- * concise — it's a map, not a manual. Deep dives belong in docs/architecture/codebase-map.md.
+ * `architecture` is what an agent needs BEFORE working on the codebase (as opposed to authoring
+ * schemas), so it is in the root AGENTS.md: what WE is, what it runs on (AD4M) and the core product
+ * concepts. `packageArchitecture` is how the packages layer and how a schema becomes DOM, written to
+ * packages/AGENTS.md. Keep both concise — a map, not a manual. Deep dives belong in
+ * docs/architecture/codebase-map.md.
  *
  * Hand-authored (narrative, slow-changing, not derivable from code). When the
  * product model, runtime, package roles, or render pipeline change, update by hand.
@@ -62,7 +62,7 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 - **Expression / Language** — an AD4M content object addressed by a URL, stored/retrieved via a
   Language plugin (e.g. images go through FILE_STORAGE_LANGUAGE → an expression URL).
 - **Model (Ad4mModel)** — WE's ORM over perspective links (\`Space.create\`, \`findAll\`, \`include\`, …);
-  SDNA/SHACL-typed classes. See dev-patterns for CRUD conventions.
+  SDNA/SHACL-typed classes. See Record CRUD Patterns for conventions.
 
 ### Core product concepts
 
@@ -74,7 +74,9 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
   composer and stored as models. Blocks compose into posts/pages.
 - **Signal** — a per-community reaction/vote. A \`SignalType\` (created per space) defines it; \`Signal\`
   instances attach to any \`WeNode\`.
+`;
 
+export const packageArchitecture = `
 ### Package Map
 
 | Package | Dir | Role | Framework coupling |
@@ -111,7 +113,7 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 | \`@we/entities\` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | \`@we/app-shell\` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
 | \`@we/identity-window\` | packages/identity-window | The desktop identity window's screens (make an identity, add or revoke a device) over an \`IdentityTransport\`; each desktop app supplies the transport to its custody service (\`crates/custody\`) | Vanilla DOM |
-| \`@we/ai-context\` | packages/ai-context | Generates this reference (CLAUDE.md et al.) from code + fragments | Build tool |
+| \`@we/ai-context\` | packages/ai-context | Generates the AGENTS.md files and the in-app schema reference from code + fragments | Build tool |
 | \`@we/e2e\` | packages/e2e | What every live test shares: a fresh multi-user executor and its accounts, a build served under the production CSP, Chrome, waits and failure artifacts (docs/testing/e2e.md) | Test tool |
 | \`@we/agent-tools\` | packages/agent-tools | What a model can do with WE: templates and themes as tools for any host, a space's records and WE's conventions for a conversation WE runs itself, and a single-file bundle for agent hosts | **Agnostic** |
 

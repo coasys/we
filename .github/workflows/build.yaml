@@ -94,7 +94,7 @@ jobs:
         id: build
         run: NODE_OPTIONS='--max-old-space-size=8192' pnpm build
 
-      # `pnpm build` regenerates the AI-context outputs (CLAUDE.md et al.) and the core
+      # `pnpm build` regenerates the AI-context outputs (the AGENTS.md files et al.) and the core
       # manifest. If a PR changed their inputs without committing the regenerated files,
       # fail here rather than drifting silently.
       #

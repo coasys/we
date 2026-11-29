@@ -12,7 +12,7 @@
  * that don't: `parent` drill-down (a neutral `scope` needs the anchor *type*, which neither flat form
  * carries — see the gap-handling note in the portability docs), and `offset` without `limit`. Surfacing them as data rather than mis-translating silently is deliberate.
  *
- * Reference for the flat `$query` grammar: the `$query` docs in `CLAUDE.md`.
+ * Reference for the flat `$query` grammar: the `$query` docs in `packages/schema-system/AGENTS.md`.
  */
 import type { Aggregation, Filter, IncludeMap, IncludeSpec, Op, QueryIR, Scalar, Scope, SortKey } from './queryIR';
 import { RANGE_OPS } from './rangeCompare';

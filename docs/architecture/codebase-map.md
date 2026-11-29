@@ -1,8 +1,8 @@
 # WE Architecture
 
-The depth companion to the **Architecture Orientation** section in `CLAUDE.md` (and the other
-generated IDE reference files). That orientation is the always-loaded map; this doc holds the
-detail that doesn't need to sit in every agent's context.
+The depth companion to the **Architecture Orientation** section in the root `AGENTS.md` and the
+package map in `packages/AGENTS.md`. Those are the map agents load; this doc holds the detail that
+doesn't need to sit in every agent's context.
 
 > This file is **hand-maintained** — it is _not_ auto-generated. Update it directly. The concise
 > orientation lives in `packages/ai-context/src/fragments/architecture.ts`; keep the two in sync
@@ -98,7 +98,7 @@ A **Template** is a JSON schema (a tree of nodes). Rendering:
    (`<For>` / `<Show>` / `<Dynamic>` / router outlet).
 
 The full authoring surface (operators, components, tokens, models, stores) is documented in the
-generated schema reference (the bulk of `CLAUDE.md`).
+generated schema reference (see the reference index in the root `AGENTS.md`).
 
 ## Framework-agnosticism strategy
 

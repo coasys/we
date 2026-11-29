@@ -18,7 +18,7 @@ Feature-module stores:
 { "$": "modules.<moduleId>.<member>" } and { "$invoke": "modules.<moduleId>.<action>" }
 Each feature module this deployment ships publishes its PUBLIC store members under its own id —
 modules.call.active, modules.transcribe.proposals, modules.polls.vote. The modules, their members,
-parts, panels, settings and functions are listed in the Feature Modules section below, and the
+parts, panels, settings and functions are listed in the Feature Modules section, and the
 validator checks every modules.* reference against it: a member a module did not mark public is as
 unknown as one it never had. { "$": "modules.<moduleId>" } as a bare condition is the way to depend
 on an optional module — it resolves to nothing where the module is not installed.
@@ -206,7 +206,7 @@ Local state (form with validation):
 }
 The button is disabled only while the submit is in flight. Disabling it on { "$": "!formValid()" }
 instead contradicts the { "$touch": "$all" } beneath it — the button is unclickable in exactly the state that
-guard exists to report. See the "Typical form pattern" section for the full rationale and the two valid shapes.
+guard exists to report. See "Typical form pattern" in Prop-level Dynamic Logic & Expressions for the full rationale and the two valid shapes.
 
 Repeating lists with $each:
 ALWAYS use $each for lists of similar items — never duplicate the same node structure.
