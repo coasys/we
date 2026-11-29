@@ -5,6 +5,7 @@
  * Leaving the page side unmounts the outlet; moving to another page while it is gone and then coming
  * back must draw the page the address names, not the one that was showing when it was hidden.
  */
+import { buildTemplateBag, SPACE_TIER } from '@shared/registries/templateSurface';
 import { buildRoutes } from '@solid/utils/buildRoutes';
 import { Route, Router, useLocation, useNavigate } from '@solidjs/router';
 import { render, waitFor } from '@solidjs/testing-library';
@@ -14,6 +15,7 @@ import { RenderSchema } from '@we/schema-solid';
 import { createEffect, onCleanup, type ParentProps, untrack } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { createRouteStore, type RouteStore } from '../src/shared/stores/RouteStore';
 
 const page = (id: string): SchemaNode => ({ type: 'div', props: { id }, children: [id] });
@@ -24,7 +26,7 @@ const template: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "routeStore.params.view == 'canvas'" },
+        condition: { $: "navigation.params.view == 'canvas'" },
         then: page('canvas'),
         else: { type: '$routes' },
       },
@@ -38,20 +40,9 @@ const template: SchemaNode = {
 };
 
 function mount(): RouteStore {
-  let routeStore!: RouteStore;
-  function Grab() {
-    routeStore = createRouteStore({ reactivity: solidReactivity });
-    return null;
-  }
-  // The params as the app's store bag hands them to a template: read live, through a getter.
-  const stores = () =>
-    ({
-      routeStore: {
-        get params() {
-          return routeStore.params();
-        },
-      },
-    }) as never;
+  const routeStore = createRouteStore({ reactivity: solidReactivity, platform: createBrowserPlatform() });
+  // The bag a space's template is drawn against, so `routeStore.params` reads as a template reads it.
+  const bag = buildTemplateBag({ routeStore } as never, { grants: SPACE_TIER }) as never;
   function Layout(props: ParentProps) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -61,7 +52,7 @@ function mount(): RouteStore {
     let outlet: { value: unknown } | undefined;
     return RenderSchema({
       node: template,
-      stores: stores(),
+      stores: bag,
       registry: {},
       context: { $nav: { baseDepth: SPACE_ROUTE_DEPTH } },
       get children() {
@@ -71,15 +62,12 @@ function mount(): RouteStore {
     });
   }
   render(() => (
-    <>
-      <Grab />
-      <Router root={Layout}>
-        {buildRoutes(stores(), [
-          { path: SPACE_ROUTE_PATH, type: 'div', children: [{ type: '$routes' }], routes: template.routes } as never,
-        ])}
-        <Route path="*" component={() => null} />
-      </Router>
-    </>
+    <Router root={Layout}>
+      {buildRoutes(bag, [
+        { path: SPACE_ROUTE_PATH, type: 'div', children: [{ type: '$routes' }], routes: template.routes } as never,
+      ])}
+      <Route path="*" component={() => null} />
+    </Router>
   ));
   return routeStore;
 }
