@@ -53,6 +53,8 @@ function harness(
   spaceRoot: () => string = () => 'root-1',
   /** The kinds of record extraction writes in this space. */
   targets: string[] = [],
+  /** The host's `showPart` — absent, as on a host that has none. */
+  showPart?: (part: string) => boolean,
 ) {
   const held = typeof reads === 'function' ? null : reads;
   const find =
@@ -114,6 +116,17 @@ function harness(
     update: async (entity: string, id: string, fields: Record<string, unknown>) => {
       updated.push({ entity, id, fields });
     },
+    // Every line here is the subject of its own thread, as a line nobody has answered is.
+    threadSubject: async (id: string) => ({ id, entity: 'TextBlock' }),
+  };
+  /** The operations run, in order — a reply is `feed.reply`. */
+  const ran: { name: string; args: Record<string, unknown> }[] = [];
+  const operations = {
+    run: async (name: string, args: Record<string, unknown> = {}) => {
+      ran.push({ name, args });
+      await creating;
+      return `reply-${ran.length}`;
+    },
   };
   const interpretation = {
     targets: () => targets.map((entity) => ({ entity })),
@@ -139,7 +152,9 @@ function harness(
     selfId: () => 'did:me',
     notify: (_tone: string, message: string, options?: unknown) => void notices.push({ message, options }),
     kernels: { records, interpretation },
+    operations,
     firstScreen,
+    ...(showPart && { showPart }),
   } as never) as Record<string, (...args: unknown[]) => unknown>;
   return {
     store,
@@ -147,6 +162,7 @@ function harness(
     answer,
     notices,
     created,
+    ran,
     holdCreates,
     updated,
     subscriptions,
@@ -165,11 +181,11 @@ describe('messages written from the Feed', () => {
     vi.useFakeTimers();
     const h = harness();
     await vi.runAllTimersAsync();
-    await h.store.sendToFeed('see you all on Friday', '[{"start":0,"end":3,"type":"strong"}]');
+    await h.store.sendToFeed('see you all on Friday', [{ start: 0, end: 3, type: 'strong' }]);
     expect(h.created).toEqual([
       {
         entity: 'TextBlock',
-        fields: { text: 'see you all on Friday', source: 'typed', marks: '[{"start":0,"end":3,"type":"strong"}]' },
+        fields: { text: 'see you all on Friday', source: 'typed', marks: [{ start: 0, end: 3, type: 'strong' }] },
         options: { parent: { id: 'root-1', relation: 'children', entity: 'CollectionBlock' } },
       },
     ]);
@@ -186,11 +202,10 @@ describe('messages written from the Feed', () => {
       surface: 'feed',
     });
     await h.store.reply('line-1', 'I do');
-    expect(h.created[0]).toMatchObject({
-      entity: 'TextBlock',
-      fields: { text: 'I do', source: 'typed' },
-      options: { parent: { id: 'line-1', relation: 'responses' } },
-    });
+    expect(h.ran).toEqual([
+      { name: 'feed.reply', args: { line: 'line-1', text: 'I do', thread: 'line-1', threadEntity: 'TextBlock' } },
+    ]);
+    expect(h.created).toEqual([]);
     expect(h.store.replyingTo()).toBeNull();
   });
 
@@ -663,5 +678,58 @@ describe('the Feed of one call', () => {
     const newest = h.subscribed.filter((s) => s.entity === 'TextBlock' && s.query.limit === 1);
     expect(newest.map((s) => s.query.within)).toEqual(['call-9']);
     vi.useRealTimers();
+  });
+});
+
+describe('a bot’s notice', () => {
+  /** A bot's new line in the space, raised as a notice, and the notice's Open. */
+  async function noticeOpen(showPart?: (part: string) => boolean) {
+    vi.useFakeTimers();
+    const h = harness(
+      [],
+      {},
+      async () => [],
+      () => 'root-1',
+      [],
+      showPart,
+    );
+    await vi.runAllTimersAsync();
+    const watch = h.subscribed.findIndex((s) => s.entity === 'TextBlock' && s.query.limit === 20);
+    h.answer[watch]([]);
+    h.answer[watch]([{ id: 'bot-1', author: 'did:bot', text: 'the answer', partOf: '' }]);
+    await vi.advanceTimersByTimeAsync(BOT_BURST_MS);
+    const open = (h.notices[0]?.options as { action?: { label: string; run: () => void } } | undefined)?.action;
+    vi.useRealTimers();
+    return { h, open };
+  }
+
+  it('opens the space’s Feed page where the template has one, not a window over it', async () => {
+    /*
+      In a Coasys space the Feed is the root channel's page. Open raised the Feed panel as a window
+      over the call instead of going to that page, which is where the space's own tree goes.
+    */
+    const asked: string[] = [];
+    const { h, open } = await noticeOpen((part) => {
+      asked.push(part);
+      return true;
+    });
+    expect(open?.label).toBe('Open');
+    open?.run();
+    expect(asked).toEqual(['feed.feedView']);
+    expect(h.store.feedOpen()).toBe(false);
+    // At its newest line, as the panel was.
+    expect(h.store.feedFromStart()).toBe(false);
+  });
+
+  it('opens the Feed panel where no page of the space draws the Feed', async () => {
+    const { h, open } = await noticeOpen(() => false);
+    open?.run();
+    expect(h.store.feedOpen()).toBe(true);
+  });
+
+  it('opens the Feed panel on a host that cannot say where the Feed is drawn', async () => {
+    const { h, open } = await noticeOpen();
+    open?.run();
+    expect(h.store.feedOpen()).toBe(true);
   });
 });

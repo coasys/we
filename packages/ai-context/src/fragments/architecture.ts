@@ -52,7 +52,7 @@ import \`@coasys/*\` — which is why a template, a component or a feature modul
 without knowing what holds the data.
 
 Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in schemas):
-- **Agent / DID** — a user identity; addressed by a DID (\`sessionStore.me.did\`).
+- **Agent / DID** — a user identity; addressed by a DID (\`me.did\` in a template).
 - **Perspective** — a local knowledge graph (links/triples). Each Space is backed by one;
   \`datasetStore.currentDataset\` is the active one, \`datasetStore.rootDataset\` holds we-root (the app's
   configuration), and \`datasetStore.personalDataset\` holds we-personal (the agent's notes and Pocket).
@@ -90,7 +90,8 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 | \`@we/template-kit\` | templates/kit | The same, for fragments that read WE's own stores (\`profileStore\`, \`spaceStore\`) | Agnostic |
 | \`@we/template-shell\` · \`@we/template-default\` | templates/* | WE's shell surfaces and built-in space templates, as data | Agnostic |
 | \`@we/editor\` | packages/editor | Template/theme editing surface, embeddable via \`EditorHost\` | Solid (mount fn at the boundary) |
-| \`@we/schema-shared\` | schema-system/shared | Schema semantics: prop resolvers, validation, indexer, registry types, reactivity port | **Agnostic** |
+| \`@we/expressions\` | schema-system/expressions | The expression language: grammar, checker, evaluator and the core function library, with the subset an operation may call (\`CORE_FUNCTIONS\`); depends only on the backend contract | **Agnostic** |
+| \`@we/schema-shared\` | schema-system/shared | Schema semantics: prop resolvers, validation, indexer, registry types | **Agnostic** |
 | \`@we/schema-solid\` | schema-system/frameworks/solid | The schema renderer (walks the tree, mounts components) | Solid (thin adapter) |
 | \`@we/backend-shared\` | backend-system/shared | The backend contract: \`DataSource\`, query IR + engine, ephemeral, presence & transcription ports, model manifest | **Agnostic** |
 | \`@we/backend-ad4m\` | backend-system/ad4m | The AD4M adapter: query adapter, ports, agent identity, SDNA install — and the AD4M model classes, generated from @we/entities' manifest (src/models) | Agnostic |
@@ -102,7 +103,8 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 | \`@we/module-globe\` · \`-call\` · \`-feed\` · \`-notes\` · \`-pocket\` · \`-polls\` · \`-transcribe\` · \`-graph\` | module-system/* | Bundled feature modules — each exports \`createModule(host)\` and the seed's \`modules\` list generates the registry; globe is a *family* (module · protocol · layers · widget) | Agnostic (components injected) |
 | \`@we/graph-protocol\` · \`-core\` · \`-expanders\` · \`-layouts\` · \`-solid\` | graph-system/* | The graph engine: expander/layout/renderer contracts, the neutral engine, first-party plugins, and the Solid adapter | **Agnostic** (Solid only in the adapter) |
 | \`@we/block-shared\` | block-system/shared | Block content types + serialization | Agnostic |
-| \`@we/optimism\` | packages/optimism | A write drawn before it has been seen come back — hold, baseline, settle, and when to stop believing it | Agnostic (signal injected) |
+| \`@we/reactivity\` · \`@we/reactivity-solid\` | reactivity-system/* | The reactivity port every store, module store and the prop resolvers take (signal, memo, effect, untrack, batch, root, onCleanup), its three timing guarantees, a second implementation for tests, and Solid's implementation | **Agnostic** (Solid only in \`-solid\`) |
+| \`@we/optimism\` | packages/optimism | A write drawn before it has been seen come back — hold, baseline, settle, and when to stop believing it | Agnostic |
 | \`@we/clock\` | packages/clock | A moment being looked at and the playback that moves it — clocks by name, so a globe, a scrubber and a module follow the same one | Agnostic |
 | \`@we/history\` | packages/history | Undo as a stack of this agent's own inverse writes, replayed **forwards** — the only shape that is safe on shared, last-write-wins data | Agnostic (signal injected) |
 | \`@we/drag\` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
@@ -115,7 +117,9 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 
 Apps (\`apps/we-web\`, \`apps/we-electron\`, \`apps/we-tauri\`) are thin hosts over \`@we/app-shell\`.
 Each supplies two things: a \`PlatformAdapter\` (where am I running) and a \`BackendConnector\`
-(how do I reach the data layer).
+(how do I reach the data layer). The adapter is also the stores' \`PlatformPort\` — storage, the
+address, the window and the document they reach through \`platform\` rather than the browser's
+globals; a browser host spreads \`createBrowserPlatform()\` into it.
 
 **Dependency direction:** \`templates → shell → backend-shared ← backend-ad4m\`, and
 \`modules → shell → backend-shared\`. Dependencies point inward toward the contract packages; there are
@@ -132,13 +136,13 @@ that declares \`backends: ['ad4m']\` — nothing else. See \`docs/architecture/p
 
 2. **Schema semantics live in \`@we/schema-shared\`, parameterized by a reactivity port.** All token
    resolution (\`{ $ }\` expressions, \`$invoke\`, \`$query\`, \`$setLocal\`, …) is in \`propResolvers/\`.
-   \`resolveProp(value, stores, context, memo)\` takes a framework-injected memoization function
-   (\`memo\`), and \`markReactive()\` (see \`propResolvers/reactive.ts\`) tags accessors so a renderer
+   \`resolveProp(value, stores, context, memo)\` takes the host's \`ReactivityPort\` memo
+   (\`@we/reactivity\`), and \`markReactive()\` (from \`@we/expressions\`, whose evaluator reads the tag) tags accessors so a renderer
    knows a prop is reactive. The entire schema engine AND its reactivity wiring are framework-neutral;
-   a framework only injects its signal primitive.
+   a framework only injects its implementation of the port.
 
 3. **The renderer is a thin per-framework adapter over a component registry.** \`@we/schema-solid\`
-   walks the schema tree, resolves props with Solid's \`createMemo\` as \`memo\`, maps
+   walks the schema tree, resolves props with the Solid port's \`memo\` (\`@we/reactivity-solid\`), maps
    \`$each\`/\`$if\`/\`$routes\` onto \`<For>\`/\`<Show>\`/\`<Dynamic>\`, and mounts each node — a tag string
    for primitives, a registered component for layer-4/5. Adding a framework = a new adapter of this
    shape, NOT re-implementing the semantics.
@@ -165,7 +169,14 @@ that declares \`backends: ['ad4m']\` — nothing else. See \`docs/architecture/p
 - Add/adjust a primitive → \`packages/design-system/3-primitives/src/\` (Lit).
 - Add/adjust a layout/composite component → \`packages/design-system/4-components/src/\` (Solid).
 - DS-props → CSS logic (shared) → \`packages/design-system/utils/src/index.ts\`; Solid binding → \`.../src/solid/index.ts\`.
-- Stores / app shell / registries → \`packages/app-shell/src/\`.
+- Stores → \`packages/app-shell/src/shared/stores/\`, all on the reactivity and platform ports; SpaceStore, ShellStore and
+  RecordStore are compositions over one part per job in \`stores/space/\`, \`stores/shell/\`, \`stores/records/\`.
+  Composed once by \`composeStores\` (\`shared/composeStores.ts\`, which \`BootController\` calls); components reach them with \`useStore\` (the Solid binding,
+  \`frameworks/solid/stores/\`).
+- Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout)
+  → \`packages/app-shell/src/shared/kernels/\`, each with recorded vectors; block flattening is
+  \`flattenBlocks\` in \`@we/block-shared\`.
+- App shell / registries → \`packages/app-shell/src/\`.
 - Built-in templates (data) → \`packages/templates/\`.
 - The editing surface → \`packages/editor/src/\`.
 - The backend contract (ports, query IR) → \`packages/backend-system/shared/src/\`.
@@ -207,7 +218,7 @@ chosen by the agent, never applied as a space's template, and only an app may pl
 marks where its sections go with \`{ path: '$views' }\` and the host expands that per space, from
 \`Space.enabledViews\` (the community's list, and its order) minus \`SpacePreference.hiddenViews\`
 (each agent's own). Do **not** hardcode a space's sections as routes, and do not write a nav strip
-from a literal array — read \`spaceStore.viewNav\`, which is the same resolved list the routes are
+from a literal array — read \`navigation.viewNav\`, which is the same resolved list the routes are
 built from. See docs/architecture/views.md.
 
 **Before adding a relation between two models, read docs/architecture/relations.md.** A connection
@@ -220,7 +231,7 @@ what is a fact about the *type*; reify what is a claim about a *pair*.
 **Before changing anything about boards, read docs/architecture/boards.md.** A board's columns are
 records, and a column is *a saved query with an arrangement*: what is in it comes from each task's
 \`status\`, and the column's ordered \`children\` are only where the cards sit. That split is why work an
-extraction pass writes appears on every board without anyone placing it, why deleting a column must
+interpretation pass writes appears on every board without anyone placing it, why deleting a column must
 never delete its cards, and why the link state can be inconsistent after a partition and the board
 still renders one answer. The same doc records where new per-column state goes, so the entity does
 not accrete a scalar per feature.

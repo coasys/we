@@ -1592,7 +1592,7 @@ const controls: SchemaNode = {
             it grows into empty space.
 
             Renders nothing at all when nobody has contributed, so the bar keeps its own shape —
-            which is what it does today: transcription's extraction readout was the one contributor
+            which is what it does today: transcription's interpretation readout was the one contributor
             and became a *control* in the bar itself once extraction had a panel of its own. Kept
             rather than removed with it. It is a general affordance — anything that takes minutes and
             wants a sentence above the controls belongs here — and an unfilled slot costs nothing.
@@ -2063,7 +2063,7 @@ const anchoredCallButton: SchemaNode = {
  * The same fallback every other surface about a call uses, which is what keeps this button talking
  * about the thing beside it rather than about the address.
  */
-const CALL_ON_SCREEN = 'routeStore.params.call ? routeStore.params.call : modules.call.callRecordId';
+const CALL_ON_SCREEN = 'navigation.params.call ? navigation.params.call : modules.call.callRecordId';
 
 /**
  * Whether this agent is in the call being shown.

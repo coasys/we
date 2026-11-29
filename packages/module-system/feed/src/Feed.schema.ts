@@ -158,7 +158,7 @@ const origin: SchemaNode = {
             size: 'xs',
             variant: 'ghost',
             // Into the call it was said in — the address the transcript and the space's views follow.
-            onClick: { $invoke: 'routeStore.setParam', args: ['call', { $: 'row.call' }] },
+            onClick: { $invoke: 'navigation.setParam', args: ['call', { $: 'row.call' }] },
           },
           children: [{ $: 'row.callTitle' }],
         },
@@ -217,7 +217,7 @@ const activity: SchemaNode = {
           props: { variant: 'body', flex: '1', minWidth: '0', truncate: true },
           children: [
             {
-              $: "row.origin ? row.summary + ' extracted from ' + row.originTitle : row.summary + ' added'",
+              $: "row.origin ? row.summary + ' found in ' + row.originTitle : row.summary + ' added'",
             },
           ],
         },
@@ -398,9 +398,14 @@ const showButton = (value: string, label: string): SchemaNode => ({
 */
 const transcriptsSwitch: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', ay: 'center', ml: 'auto' },
+  // Whole or on a line of its own: the controls wrap, so this never gives its words up to a squeeze.
+  props: { gap: '100', ay: 'center', ml: 'auto', flexShrink: 0 },
   children: [
-    { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Show call transcripts'] },
+    {
+      type: 'we-text',
+      props: { variant: 'footnote', color: 'text-muted', whiteSpace: 'nowrap' },
+      children: ['Show call transcripts'],
+    },
     {
       type: 'we-switch',
       props: {
@@ -408,7 +413,7 @@ const transcriptsSwitch: SchemaNode = {
         label: 'Show call transcripts',
         checked: { $: 'modules.feed.showCallTranscripts' },
         onChange: {
-          $invoke: 'spaceStore.setMyModuleSetting',
+          $invoke: 'spaceSettings.setMyModuleSetting',
           args: ['feed', 'showCallTranscripts', { $: 'event.detail' }],
         },
       },
@@ -419,7 +424,8 @@ const transcriptsSwitch: SchemaNode = {
 /** What the Feed shows — everything, messages, or bots' messages — and which way round: the reader's own. */
 const feedControls = (scope: FeedScope): SchemaNode => ({
   type: 'Row',
-  props: { gap: '100', ay: 'center' },
+  // Wraps onto a second line at a narrow width rather than squeezing a control.
+  props: { gap: '100', ay: 'center', wrap: true },
   children: [
     showButton('all', 'Everything'),
     showButton('messages', 'Messages'),
@@ -479,14 +485,14 @@ export const feedView: SchemaNode = {
 
 /**
  * The Feed of one call, for a page to place: the same stream and box, read from and written into the
- * call the part is pointed at — its subject, `routeStore.params.call` unless the placement points it
+ * call the part is pointed at — its subject, `navigation.params.call` unless the placement points it
  * elsewhere. The host hands that call to the store as the part is drawn and takes it back as it goes
  * (`whileShown`), so this reads only while it is on screen, and only that call.
  */
 export const callFeedView: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'routeStore.params.call' },
+    condition: { $: 'navigation.params.call' },
     then: {
       type: 'Column',
       props: { width: '100%', height: '100%', gap: '200' },

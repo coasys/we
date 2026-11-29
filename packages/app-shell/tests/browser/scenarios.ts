@@ -25,11 +25,13 @@ import {
   foldingSectionLabel,
   profilePage,
   signalDisplay,
+  spaceImageChange,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
-import { bootScreen, bundlePrompt, createSpaceModal, safeModeBanner } from '@we/template-shell';
+import { bootScreen, bundlePrompt, createSpaceModal, safeModeBanner, spaceSettingsPanel } from '@we/template-shell';
 import { CALL_CHROME_BAND, themeLabTemplate, TREE_LOCALS, TREE_QUERIES, treeStrip } from '@we/template-showcase';
+import { boardsView } from '@we/template-views';
 import {
   SHOWCASE_THEME_PRESETS,
   THEME_PRESETS,
@@ -37,12 +39,17 @@ import {
   themeSides,
   withThemeSide,
 } from '@we/themes/presets';
+import { createSignal } from 'solid-js';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
+// By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
+import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
+import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
+import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
 
 export interface Scenario {
@@ -59,6 +66,11 @@ export interface Scenario {
    * gate enforcing — rather than the raw stores. For a scenario about the trust boundary.
    */
   bag?: 'space';
+  /**
+   * What a profiled interaction can do to this scenario beyond writing a row — for a surface whose
+   * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
+   */
+  actions?: Record<string, (...args: unknown[]) => void>;
 }
 
 /**
@@ -1597,6 +1609,59 @@ const codeInTemplate = (): Scenario => {
 };
 
 /**
+ * A space's picture, set from its header as the Default template sets it: an `EditableImage` whose
+ * `onImageChange` is the kit's `spaceImageChange` — the host makes the chosen file into what the
+ * record stores, then the space's operation writes it. Drawn through the bag a space template is
+ * given, with the gesture gate enforcing, so the press that saves the crop is what has to pay for
+ * both steps. Each step, as it is reached, is written where the case can read it.
+ */
+const spacePicture = (): Scenario => {
+  const reached = (step: string, detail: unknown) => {
+    const into = ((globalThis as Record<string, unknown>).__spacePicture ??= []) as unknown[];
+    into.push({ step, detail });
+  };
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', p: '400' },
+      children: [
+        {
+          type: 'EditableImage',
+          props: {
+            src: { $: 'spaceSettings.currentSpace.avatar' },
+            alt: 'Profile picture',
+            fit: 'cover',
+            width: '120px',
+            height: '120px',
+            placeholderIcon: 'users-three',
+            onImageChange: spaceImageChange('avatar'),
+          },
+        },
+      ],
+    },
+    tables: {},
+    bag: 'space',
+    stores: {
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        currentSpace: { id: 'space-1', name: 'The Allotment', avatar: '' },
+        prepareSpaceImage: (field: string, file: File) => {
+          reached('prepare', { field, isFile: file instanceof File });
+          return Promise.resolve({ data_base64: 'iVBORw0KGgo=', name: 'space-image', file_type: 'image/png' });
+        },
+      },
+      ops: {
+        run: (name: string, params?: Record<string, unknown>) => {
+          reached('run', { name, space: params?.space, field: params?.field, image: params?.image });
+          return Promise.resolve();
+        },
+      },
+    },
+  };
+};
+
+/**
  * A template reading the page through what a handler hands it (coasys/we#282).
  *
  * The page holds a secret in storage and a cookie, as a signed-in app holds its session token. One
@@ -2185,10 +2250,10 @@ const coasysBar = (): Scenario => {
       children: [
         viewBar(
           [
-            { label: 'Social DNA', onClick: { $invoke: 'routeStore.navigate', args: ['/dna'] } },
+            { label: 'Social DNA', onClick: { $invoke: 'navigation.navigate', args: ['/dna'] } },
             {
               label: 'Signal types',
-              onClick: { $invoke: 'routeStore.navigate', args: ['/dna?dna=model%7CSignalType'] },
+              onClick: { $invoke: 'navigation.navigate', args: ['/dna?dna=model%7CSignalType'] },
             },
             { label: 'Like' },
           ],
@@ -2222,7 +2287,7 @@ const coasysCallBar = (live = true): Scenario => {
       props: { width: '900px', bg: 'page' },
       children: [
         viewBar(
-          [{ label: 'Calls', onClick: { $invoke: 'routeStore.navigate', args: ['/calls'] } }, { label: 'Standup' }],
+          [{ label: 'Calls', onClick: { $invoke: 'navigation.navigate', args: ['/calls'] } }, { label: 'Standup' }],
           'phone',
           callBarAside("'call-1'"),
         ),
@@ -2234,7 +2299,7 @@ const coasysCallBar = (live = true): Scenario => {
       shellStore: { collapsedLanes: [] },
       modules: {
         call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
-        transcribe: { extractionOpen: false },
+        transcribe: { interpretationOpen: false },
       },
       spaceStore: {
         activeModules: ['call', 'transcribe'],
@@ -2262,7 +2327,7 @@ const coasysFlowsPage = (): Scenario => {
     return undefined;
   };
   const { path: _path, ...page } = find(coasysBundle) as SchemaNode & { path?: string };
-  const record = (id: string, title: string, stateLabel: string) => ({
+  const record = (id: string, title: string, stateLabel: string, stalled = false) => ({
     id,
     record: id,
     title,
@@ -2270,14 +2335,14 @@ const coasysFlowsPage = (): Scenario => {
     startedAt: '2026-11-18T10:00:00.000Z',
     state: stateLabel.toLowerCase(),
     stateLabel,
-    stalled: false,
+    stalled,
     waiting: [],
     walk: [],
     next: [],
   });
   const review = { name: 'review', label: 'Review', archived: false, records: 3, running: 3, editable: true };
   return {
-    node: { type: 'Column', theme: glow, props: { width: '900px', height: '640px', bg: 'page' }, children: [page] },
+    node: { type: 'Column', theme: glow, props: { width: '100%', height: '640px', bg: 'page' }, children: [page] },
     tables: {},
     stores: {
       routeStore: {
@@ -2306,7 +2371,8 @@ const coasysFlowsPage = (): Scenario => {
           records: [
             record('r1', 'Fix the roof', 'Checking'),
             record('r2', 'Paint the gate', 'Draft'),
-            record('r3', 'Order the tiles', 'Draft'),
+            // Stuck: its chip is a sentence, which must wrap inside a narrow pane.
+            record('r3', 'Order the tiles', 'Draft', true),
           ],
         },
       },
@@ -2642,6 +2708,208 @@ const feedViewPage = (hasMore = false): Scenario => {
   };
 };
 
+/** `[start, end)` of `needle` in `text`, in code points — the unit a stored mark counts in. */
+const cpRange = (text: string, needle: string): { start: number; end: number } => {
+  const at = text.indexOf(needle);
+  if (at < 0) throw new Error(`"${needle}" is not in the line`);
+  const start = Array.from(text.slice(0, at)).length;
+  return { start, end: start + Array.from(needle).length };
+};
+
+/**
+ * Bot lines as bots write them today, beside a person's: one with no marks at all, one with a
+ * mention, one with a mention and a link it marked itself, and one written in markdown.
+ *
+ * Every line goes through `lineContent`, the reader the Feed's own window uses, so what this draws is
+ * what the app draws for the same stored fields.
+ */
+const feedRichLines = (): Scenario => {
+  const line = (id: string, author: string, text: string, at: string, marks: object[] = []) => {
+    const row = {
+      kind: 'line',
+      id,
+      at,
+      createdAt: at,
+      updatedAt: at,
+      author,
+      text,
+      marks: marks.length ? marks : '',
+      source: 'typed',
+      call: '',
+      callTitle: '',
+      replyTo: null,
+    };
+    return { ...row, content: lineContent(row) };
+  };
+  const review =
+    'Josh, Hex: the re-review of ad4m#1861 is up at e8970e090: https://github.com/coasys/ad4m/pull/1861#pullrequestreview-6006889289. The verdict is approve after two small fixes.\n\n' +
+    'Before merge:\n' +
+    '(B-1) the fallback sync holds share_links_mutex, but the direct commit holds commit_order. Fix: take commit_order in share_links_missing_remotely.\n' +
+    '(B-2) getOnlineAgents has no single-flight. Fix: one shared in-flight promise in p-diff-sync.\n\n' +
+    'These are comments only; I pushed nothing to your branch. — Data';
+  const jobs =
+    '@Hex I checked every failing job, and the disk is not the cause. Per job:\n' +
+    '1. integration-tests-sfu (both runs): real. 97 "missing field offerId" errors from tests/js/helpers/sfu/renegotiation.ts:73.\n' +
+    '2. integration-tests-agent-harness (both runs): runner problem, "docker: command not found" after 6 s.\n' +
+    '3. integration-tests-sfu-browsers (both runs): 11 of 12 pass.';
+  const sovereign =
+    '@Data @Josh The Sovereign side is up: https://github.com/HexaField/sovereign/pull/19. Type check clean, 5401 tests pass.';
+  const markdown =
+    '## Nightly on dev 7af01232e\n\n' +
+    '**Only llm-e2e passed.** The failing jobs:\n\n' +
+    '- `integration-tests-sfu`: real, fixed by #1944\n' +
+    '- `integration-tests-agent-harness`: `docker: command not found`\n\n' +
+    '```\n07:09:43 prompt start chars=13062 tokens_in=3266\n07:09:51 prompt done tokens_out=1\n```\n\n' +
+    '@Data the full log is at https://example.org/nightly-1121.log';
+  // Data's nightly report, as written: sections with `- ` runs under them, and a closing line.
+  const nightly =
+    "@Hex tonight's nightly (ad4m dev 380d98fe2, without #1884), per run:\n\n" +
+    'coasys-spaces\n' +
+    '- 3d24040a (job 85026): both runs predate we#544. V1 and V3 pass; V2, V4, V5 and V6 time out.\n' +
+    '- 5f78f076 (job 85044): V1, V2, V3, V4 and V6 pass. V5 fails at "Alice starts Build on the Task".\n\n' +
+    'integration-tests-sfu-browsers (11 passing, 1 failing in both runs)\n' +
+    "- 5f78f076 (job 85050): Firefox stops receiving WebKit's video.\n" +
+    '- 7565250c: passed.\n' +
+    'Marvin has the ICE failure queued behind the we#504 rename. Logs: .scratch/nightly-1122/all.log.';
+  // Data's list as Data writes it: plain lines, nothing marked but the mention.
+  const priorities =
+    '@Josh yes. All of these are Lal-approved and touch neither identity nor SFU. In priority order:\n' +
+    '1. ad4m#1868: Holochain gets whole-number floats as msgpack integers. Acorn needs it for Tuesday.\n' +
+    '2. ad4m#1887 then #1888: the Acorn split. They need a WE pin once merged.\n' +
+    '3. we#549: the extraction → interpretation rename rebuilt on dev.\n' +
+    'Also open but less urgent: #1864 (fromJSONSchema; its integration-tests-model job is red).';
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [feedView] },
+    tables: {},
+    stores: {
+      modules: {
+        feed: {
+          feedRows: [
+            line('r7', 'did:data', nightly, '2026-11-24T10:07:00Z', [
+              { ...cpRange(nightly, '@Hex'), type: 'mention', did: 'did:hex' },
+            ]),
+            line('r6', 'did:data', priorities, '2026-11-24T10:06:00Z', [
+              { ...cpRange(priorities, '@Josh'), type: 'mention', did: 'did:josh' },
+            ]),
+            line('r5', 'did:hex', markdown, '2026-11-24T10:05:00Z', [
+              { ...cpRange(markdown, '@Data'), type: 'mention', did: 'did:data' },
+            ]),
+            line('r4', 'did:hex', sovereign, '2026-11-24T10:04:00Z', [
+              { ...cpRange(sovereign, '@Data'), type: 'mention', did: 'did:data' },
+              { ...cpRange(sovereign, '@Josh'), type: 'mention', did: 'did:josh' },
+              {
+                ...cpRange(sovereign, 'https://github.com/HexaField/sovereign/pull/19'),
+                type: 'link',
+                href: 'https://github.com/HexaField/sovereign/pull/19',
+              },
+            ]),
+            line('r3', 'did:data', jobs, '2026-11-24T10:03:00Z', [
+              { ...cpRange(jobs, '@Hex'), type: 'mention', did: 'did:hex' },
+            ]),
+            line('r2', 'did:data', review, '2026-11-24T10:02:00Z'),
+            line(
+              'r1',
+              'did:them',
+              'Can somebody send me the review link?\nThe one from this morning.',
+              '2026-11-24T10:01:00Z',
+            ),
+          ],
+          feedLoaded: true,
+          feedHasMore: false,
+          feedFromStart: false,
+          timelineOrientation: 'newestBottom',
+          replyingTo: null,
+          botAuthors: ['did:data', 'did:hex'],
+        },
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:them', name: 'Theodora Fairweather', avatar: '' },
+          { did: 'did:josh', name: 'Josh', avatar: '' },
+          { did: 'did:data', name: 'Data', avatar: '', kind: 'bot' },
+          { did: 'did:hex', name: 'Hex', avatar: '', kind: 'bot' },
+        ],
+      },
+    },
+  };
+};
+
+/**
+ * A Feed window of `count` lines, and a message arriving into it the way the Feed's own does: the
+ * window is read again, so every line comes back as a fresh row object, and one more is on top.
+ *
+ * A third of the lines mention somebody, a third carry a URL nobody marked, a third are plain text
+ * with a line break — the mix a busy space with bots in it has.
+ */
+const feedLinesAt = (count: number): Scenario => {
+  const said = (i: number) => {
+    const text =
+      i % 3 === 0
+        ? `@Data line ${i}: the nightly on dev is red again.`
+        : i % 3 === 1
+          ? `Line ${i}: the review is up at https://github.com/coasys/ad4m/pull/${1800 + i}. Approve.`
+          : `Line ${i}: comments only.\nI pushed nothing to your branch.`;
+    const marks = i % 3 === 0 ? [{ start: 0, end: 5, type: 'mention', did: 'did:data' }] : '';
+    return { i, text, marks };
+  };
+  // What the Feed's reader hands the view each time it reads the window: new objects for every line.
+  const read = (n: number) =>
+    Array.from({ length: n }, (_, k) => {
+      const { i, text, marks } = said(n - k);
+      const at = new Date(Date.UTC(2026, 10, 24, 9, 0, i)).toISOString();
+      const row = {
+        kind: 'line',
+        id: `l${i}`,
+        at,
+        createdAt: at,
+        updatedAt: at,
+        author: i % 2 ? 'did:data' : 'did:them',
+        text,
+        marks,
+        source: 'typed',
+        call: '',
+        callTitle: '',
+        replyTo: null,
+      };
+      return { ...row, content: lineContent(row) };
+    });
+  const [rows, setRows] = createSignal(read(count));
+  let n = count;
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [feedView] },
+    tables: {},
+    stores: {
+      modules: {
+        feed: {
+          get feedRows() {
+            return rows();
+          },
+          feedLoaded: true,
+          feedHasMore: false,
+          feedFromStart: false,
+          timelineOrientation: 'newestBottom',
+          replyingTo: null,
+          botAuthors: ['did:data'],
+        },
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:them', name: 'Theodora Fairweather', avatar: '' },
+          { did: 'did:data', name: 'Data', avatar: '', kind: 'bot' },
+        ],
+      },
+    },
+    actions: {
+      arrive: () => {
+        n += 1;
+        setRows(read(n));
+      },
+      clear: () => setRows([]),
+      refill: () => setRows(read(n)),
+    },
+  };
+};
+
 /** A tree with each `$part` the map names swapped for the node that part draws. */
 const withParts = (node: unknown, parts: Record<string, SchemaNode>): unknown => {
   if (Array.isArray(node)) return node.map((child) => withParts(child, parts));
@@ -2676,10 +2944,246 @@ const coasysSpaceFeed = (): Scenario => {
   };
 };
 
+/**
+ * The space settings panel over a store that hands out plain lists, rebuilt on every change.
+ *
+ * `spaceStore.spaceList` and `spaceStore.spaceModuleSettings` are built afresh here each time
+ * anything in them changes — new arrays of new objects, as a memo makes them — with nothing held
+ * between one answer and the next. What keeps a row's mount, and the half-typed name in it, is the
+ * renderer keeping rows by `id`; this is the page that broke when nothing did.
+ */
+const spaceSettingsRows = (): Scenario => {
+  const [space, setSpace] = createSignal({ name: 'Riverside', description: 'Down by the water', discovery: 'hidden' });
+  const [recording, setRecording] = createSignal(false);
+  const spaceRow = () => ({
+    id: 'space-1',
+    ...space(),
+    avatar: '',
+    kind: 'shared',
+    isWeSpace: true,
+    loading: false,
+    canAdminister: true,
+    modules: [],
+    views: [],
+    usesSections: true,
+    location: null,
+    defaultTemplateId: '',
+    defaultThemeId: '',
+    templateOverride: '',
+    themeOverride: '',
+    shareLink: '',
+    guestLink: '',
+    sharing: '',
+    shareError: '',
+  });
+  const settingRow = (key: string, label: string, value: boolean) => ({
+    id: `call.${key}`,
+    group: 'call',
+    groupLabel: 'Calls',
+    key,
+    label,
+    description: '',
+    type: 'boolean',
+    value,
+    source: 'space',
+    set: true,
+    locked: false,
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
+    tables: {},
+    stores: {
+      datasetStore: { currentDataset: { id: 'space-1' } },
+      shellStore: { spaceSettingsTab: 'about' },
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        get spaceList() {
+          return [spaceRow()];
+        },
+        get spaceModuleSettings() {
+          return [settingRow('record', 'Record calls', recording()), settingRow('captions', 'Show captions', true)];
+        },
+        myModuleSettings: [],
+        agentModuleSettings: [],
+      },
+    },
+    actions: {
+      // Another field of the space changing under the page — a peer's write arriving.
+      describe: (text) => setSpace((current) => ({ ...current, description: String(text) })),
+      record: (on) => setRecording(Boolean(on)),
+    },
+  };
+};
+
+/**
+ * A space's People page, read from records rather than from the store's view of them.
+ *
+ * The members are the space's DIDs joined to the profiles the host holds; the roles are the space's
+ * `Role` records and who holds one its `RoleGrant` records, a revoked grant held by nobody. Cy is a
+ * member whose profile has not arrived, and is not drawn until it does.
+ */
+const spacePeople = (): Scenario => ({
+  node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
+  tables: {
+    Role: [
+      { id: 'r-mod', slug: 'moderator', name: 'Moderator', description: 'Looks after posts' },
+      { id: 'r-admin', slug: 'admin', name: 'Admin', description: '' },
+    ],
+    RoleGrant: [
+      { id: 'g1', role: 'admin', agent: 'did:test:ann' },
+      { id: 'g2', role: 'moderator', agent: 'did:test:ann' },
+      { id: 'g3', role: 'moderator', agent: 'did:test:ben', revokedAt: '2026-11-01T00:00:00.000Z' },
+    ],
+  },
+  stores: {
+    datasetStore: { currentDataset: { id: 'space-1' } },
+    shellStore: { spaceSettingsTab: 'people' },
+    profileStore: {
+      profiles: [
+        { did: 'did:test:ann', name: 'Ann Okafor', avatar: '' },
+        { did: 'did:test:ben', name: 'Ben Ruiz', avatar: '' },
+      ],
+    },
+    spaceStore: {
+      mutedDids: [],
+      memberDids: ['did:test:ann', 'did:test:ben', 'did:test:cy'],
+      spaceList: [
+        {
+          id: 'space-1',
+          name: 'Riverside',
+          description: '',
+          avatar: '',
+          kind: 'shared',
+          isWeSpace: true,
+          loading: false,
+          canAdminister: true,
+          modules: [],
+          views: [],
+          usesSections: true,
+          location: null,
+        },
+      ],
+      spaceModuleSettings: [],
+      myModuleSettings: [],
+      agentModuleSettings: [],
+      policy: { loaded: true, preset: 'community', sentences: [] },
+    },
+  },
+});
+
+/**
+ * The Boards view's list, with the space's own board named by its `board` landmark — or with no
+ * landmark, where the list offers to make one.
+ */
+const boardsList = (landmarked: boolean): Scenario => ({
+  node: { type: 'Column', props: { width: '100%' }, children: [boardsView] },
+  tables: {
+    CollectionBlock: [
+      { id: 'b-space', kind: 'board', title: 'Riverside board', createdAt: '2026-11-01T00:00:00.000Z' },
+      { id: 'b-other', kind: 'board', title: 'Garden plans', createdAt: '2026-11-02T00:00:00.000Z' },
+    ],
+    SpaceLandmark: landmarked ? [{ id: 'l-board', name: 'board', node: 'b-space' }] : [],
+  },
+  stores: { spaceStore: { mutedDids: [] } },
+});
+
+/**
+ * Making a board from the Boards view, rendered as a space template is: the "New board" sheet calls
+ * `ops.core.createBoard` with one params object, and the board it answers with opens. The operation
+ * host here writes the board where the view will read it and says what it was asked.
+ */
+const boardsCreate = (): Scenario => {
+  const tables: Record<string, Record<string, unknown>[]> = {
+    CollectionBlock: [{ id: 'b-other', kind: 'board', title: 'Garden plans', createdAt: '2026-11-02T00:00:00.000Z' }],
+    SpaceLandmark: [],
+  };
+  return {
+    node: { type: 'Column', props: { width: '100%' }, children: [boardsView] },
+    tables,
+    bag: 'space',
+    stores: {
+      spaceStore: {
+        mutedDids: [],
+        offeredTaskStates: [
+          { id: 's-todo', slug: 'todo', name: 'To do' },
+          { id: 's-review', slug: 'review', name: 'In review' },
+          { id: 's-done', slug: 'done', name: 'Done' },
+        ],
+      },
+      ops: {
+        run: async (name: string, params?: Record<string, unknown>) => {
+          document.body.setAttribute('data-op', JSON.stringify([name, params]));
+          tables.CollectionBlock.push({
+            id: 'b-new',
+            kind: 'board',
+            title: params?.title,
+            createdAt: new Date().toISOString(),
+          });
+          return 'b-new';
+        },
+      },
+    },
+  };
+};
+
+/** A Flux message card, from the Flux view itself, for an author whose name is a long DID. */
+const fluxChannels = (): Scenario => {
+  // The card: the Row that opens with the author's avatar.
+  const find = (node: unknown): SchemaNode | undefined => {
+    if (!node || typeof node !== 'object') return undefined;
+    const n = node as SchemaNode;
+    if (n.type === 'Row' && (n.children?.[0] as SchemaNode | undefined)?.type === 'we-avatar') return n;
+    for (const value of Object.values(node)) {
+      const hit = find(value);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', p: '300', bg: 'page' },
+      children: [
+        { type: '$each', props: { items: { $: 'flux.messages' }, as: 'message' }, children: [find(channelList)!] },
+      ],
+    },
+    stores: {
+      flux: {
+        messages: [
+          {
+            author: 'did:key:z6MkhMzZpmfUkbkqbj6DTNMy8FZtZukr3LDoNVMEvMEB7Gzs',
+            timestamp: '2026-11-24T09:00:00.000Z',
+            body: '<p>Is the venue booked?</p>',
+          },
+        ],
+      },
+    },
+    tables: {},
+  };
+};
+
+/** The Coasys sidebar's own section: the space's header over its tree, in a lane as wide as the mount. */
+const coasysTreeSection = (): Scenario => ({
+  node: { type: 'Column', props: { width: '100%', height: '500px', bg: 'chrome' }, children: [treeSection] },
+  stores: {
+    routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
+    shellStore: { collapsedLanes: [] },
+    spaceStore: {
+      currentSpace: { name: 'Community', description: 'A space for the people building it.', id: 'space-1' },
+      activeModules: [],
+      firstScreenOpen: true,
+    },
+  },
+  tables: {},
+});
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:about': coasysAbout,
   'feed:view': () => feedViewPage(),
   'feed:view-more': () => feedViewPage(true),
+  'feed:rich': feedRichLines,
+  'perf:feedLines': (scale) => feedLinesAt(scale ?? 50),
   'coasys:space-feed': coasysSpaceFeed,
   'coasys:bar': coasysBar,
   'coasys:call-bar': () => coasysCallBar(),
@@ -2695,6 +3199,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
   'coasys:tree-top': coasysTreeTop,
+  'coasys:tree-section': coasysTreeSection,
+  'flux:channels': fluxChannels,
   'bundle:prompt': bundleInstallPrompt,
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
@@ -2707,6 +3213,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'bundle:already-installed': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true }),
   'ds:slider-marks': sliderMarks,
   'security:self-firing-events': selfFiringEvents,
+  'space:picture': spacePicture,
   'security:code-in-template': codeInTemplate,
   'security:page-through-event': pageThroughEvent,
   'canvas:tree-strip': treeStripOverCanvas,
@@ -2750,4 +3257,9 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'cards:collapse': collapsingCard,
   'ds:unshrinkable-box': unshrinkableBox,
   'ds:folding-section': foldingSection,
+  'space:settings-rows': spaceSettingsRows,
+  'space:people': spacePeople,
+  'boards:landmark': () => boardsList(true),
+  'boards:no-landmark': () => boardsList(false),
+  'boards:create': boardsCreate,
 };

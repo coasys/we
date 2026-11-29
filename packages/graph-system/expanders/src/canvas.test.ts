@@ -88,7 +88,7 @@ const SHAPES: EntityShape[] = [
     ],
     relations: [{ name: 'node', target: '', cardinality: 'one' }],
   },
-  // A subject-class model the way extracted records arrive: every link is a typed relation on the
+  // A subject-class model the way interpreted records arrive: every link is a typed relation on the
   // instances themselves, and no `Relationship` rows exist for any of it.
   {
     name: 'DiscussionTopic',
@@ -158,43 +158,48 @@ function answer(
   const several = Array.isArray(request.entity);
   const where = request.where as Record<string, unknown> | undefined;
   const withCards = Boolean((request.include as { node?: unknown } | undefined)?.node);
-  return (several ? (request.entity as string[]) : [request.entity as string]).flatMap((entity) => {
-    let rows = tables[entity] ?? [];
-    if (where) {
-      // A bare array is set membership, on a relation field as much as on `id` — the backend
-      // emits a SPARQL `VALUES` clause either way.
-      rows = rows.filter((row) =>
-        Object.entries(where).every(([field, expected]) =>
-          Array.isArray(expected) ? expected.includes(row[field]) : row[field] === expected,
-        ),
-      );
-    } else if (request.scope && request.scope.anchorId !== canvas) {
-      /*
+  // Bounded the way a backend bounds a read: `limit` over the whole list, several kinds or one.
+  const cut = (rows: Record<string, unknown>[]) =>
+    typeof request.limit === 'number' ? rows.slice(0, request.limit) : rows;
+  return cut(
+    (several ? (request.entity as string[]) : [request.entity as string]).flatMap((entity) => {
+      let rows = tables[entity] ?? [];
+      if (where) {
+        // A bare array is set membership, on a relation field as much as on `id` — the backend
+        // emits a SPARQL `VALUES` clause either way.
+        rows = rows.filter((row) =>
+          Object.entries(where).every(([field, expected]) =>
+            Array.isArray(expected) ? expected.includes(row[field]) : row[field] === expected,
+          ),
+        );
+      } else if (request.scope && request.scope.anchorId !== canvas) {
+        /*
         A scope read past the canvas is a relation pull. Inbound — what the row's own `via` points
         at — is the shared reader's backward read, over every anchor at once; outbound is the
         anchor's own list, which the backend keeps as a foreign key on the child's row.
       */
-      const { anchor, via, direction } = request.scope;
-      const anchors = ([] as string[]).concat(request.scope.anchorId);
-      rows =
-        direction === 'in'
-          ? rows.filter((row) =>
-              ([] as unknown[]).concat(row[via] ?? []).some((value) => anchors.includes(idOf(value))),
-            )
-          : rows.filter(
-              (row) => anchors.includes(row[`__${anchor}_${via}`] as string) || anchors.includes(row[via] as string),
-            );
-    }
-    // A forward read's includes, hydrated the way the backend does: the row's own field, else the
-    // children holding the foreign key the relation writes.
-    if (where && request.include && !several) {
-      rows = rows.map((row) => hydrate(tables, entity, row, request.include as Record<string, unknown>));
-    }
-    // A placement's `node` is an untyped to-one, so an include reads it as whatever kind it is.
-    if (withCards && entity === 'Placement') rows = rows.map((row) => ({ ...row, node: cardFor(tables, row.node) }));
-    // A read over several kinds says which each row was read as.
-    return several ? rows.map((row) => ({ ...row, [NODE_TYPE_KEY]: entity })) : rows;
-  });
+        const { anchor, via, direction } = request.scope;
+        const anchors = ([] as string[]).concat(request.scope.anchorId);
+        rows =
+          direction === 'in'
+            ? rows.filter((row) =>
+                ([] as unknown[]).concat(row[via] ?? []).some((value) => anchors.includes(idOf(value))),
+              )
+            : rows.filter(
+                (row) => anchors.includes(row[`__${anchor}_${via}`] as string) || anchors.includes(row[via] as string),
+              );
+      }
+      // A forward read's includes, hydrated the way the backend does: the row's own field, else the
+      // children holding the foreign key the relation writes.
+      if (where && request.include && !several) {
+        rows = rows.map((row) => hydrate(tables, entity, row, request.include as Record<string, unknown>));
+      }
+      // A placement's `node` is an untyped to-one, so an include reads it as whatever kind it is.
+      if (withCards && entity === 'Placement') rows = rows.map((row) => ({ ...row, node: cardFor(tables, row.node) }));
+      // A read over several kinds says which each row was read as.
+      return several ? rows.map((row) => ({ ...row, [NODE_TYPE_KEY]: entity })) : rows;
+    }),
+  );
 }
 
 const idOf = (value: unknown) =>
@@ -483,7 +488,7 @@ describe('canvasSeed', () => {
     expect(nodes.find((n) => n.type === 'CodeBlock')).toBeUndefined();
   });
 
-  it('reads the whole canvas in two rounds and three reads, whatever it holds', async () => {
+  it('reads the whole canvas in two rounds and four reads, whatever it holds', async () => {
     /*
       What decides how long a canvas takes to appear is the number of *sequential* rounds: every
       read is a round trip to a peer-to-peer data layer. And what it costs while open is the number
@@ -491,7 +496,9 @@ describe('canvasSeed', () => {
       to be five queries deep before anything was drawn, then three rounds and up to eleven reads.
 
       Two is the floor. The placements bring their cards, so the records they name need no round of
-      their own; only the connections genuinely wait, for the ends to be known.
+      their own; only the connections genuinely wait, for the ends to be known. The key reads beside
+      the placements rather than with them: sharing one read shared one bound, and a canvas with more
+      cards than that bound lost its colours along with the cards past it.
     */
     const rounds: string[][] = [];
     const { context: ctx } = context(
@@ -512,9 +519,9 @@ describe('canvasSeed', () => {
 
     await canvasSeed().seed({ canvas: 'b1', connections: 'Relationship', typeStyles: 'TypeStyle' }, ctx);
 
-    // The placements with their cards, and the key, in one read; the tray beside it, asked by
-    // containment; then the connections, which could not be asked for until the ends were known.
-    expect(rounds).toEqual([['Placement+TypeStyle', 'CollectionBlock'], ['Relationship']]);
+    // The placements with their cards; the key; the tray, asked by containment — all together; then
+    // the connections, which could not be asked for until the ends were known.
+    expect(rounds).toEqual([['Placement', 'TypeStyle', 'CollectionBlock'], ['Relationship']]);
   });
 
   it("colours a node by its type, from the canvas's own key", async () => {
@@ -698,7 +705,7 @@ describe('canvasSeed', () => {
   });
 
   it('drops a connection from a card to itself', async () => {
-    // What an extraction pass writes when dedup resolves both ends to one record. There is nothing
+    // What an interpretation pass writes when dedup resolves both ends to one record. There is nothing
     // to draw, and a self-loop is the one shape the rest of the canvas has to treat specially.
     const { context: ctx } = context({
       Placement: [
@@ -721,7 +728,7 @@ describe('canvasSeed', () => {
   });
 
   it('draws a connection to a card still in the tray', async () => {
-    // The tray is on the canvas — it is where everything a call extracts lands — so a connection the
+    // The tray is on the canvas — it is where everything a call interprets lands — so a connection the
     // extraction drew between a placed card and one nobody has positioned yet is a line between two
     // cards somebody can see. Counting only placed cards meant it was never drawn, in freeform or tree.
     const { context: ctx } = context({
@@ -742,7 +749,7 @@ describe('canvasSeed', () => {
   });
 
   it('addresses an end by the card drawn, not the type the connection stored', async () => {
-    // An extraction pass writes whatever class name the model spelled. Trusted over the drawn card,
+    // An interpretation pass writes whatever class name the model spelled. Trusted over the drawn card,
     // a misspelt one addressed a node that does not exist and the layout dropped the line unseen.
     const { context: ctx } = context({
       Placement: [
@@ -765,7 +772,7 @@ describe('canvasSeed', () => {
   });
 
   it('marks a connection still only suggested, and leaves off one put away', async () => {
-    // An extraction pass stages connections as well as cards, so a line answers to the same two flags:
+    // An interpretation pass stages connections as well as cards, so a line answers to the same two flags:
     // drawn as the draft it is while nobody has agreed to it, and gone when suggestions are hidden.
     const { context: ctx } = context({
       Placement: [
@@ -818,7 +825,7 @@ describe('canvasSeed', () => {
 /**
  * Cards that stand for a suggestion nobody has agreed to yet.
  *
- * An extraction pass can stage a whole record rather than writing it, and a staged record is in the
+ * An interpretation pass can stage a whole record rather than writing it, and a staged record is in the
  * graph: it answers this seed's query exactly as an accepted one does. So a canvas drew a card for
  * something nobody had said yes to, identical to the cards for everything they had. Only the
  * capability that staged it knows which those are, which is why this arrives as ids.
@@ -983,7 +990,7 @@ describe('canvas connection routes', () => {
     /*
       What decides how long a canvas takes to appear is the number of *sequential* rounds. A route
       names its connection by id, so it can be read in round one with the placements — in the same
-      read, even — where waiting for the connections it describes would add a round to every canvas
+      read as the key — where waiting for the connections it describes would add a round to every canvas
       that has any.
     */
     const rounds: string[][] = [];
@@ -997,7 +1004,7 @@ describe('canvas connection routes', () => {
       ctx,
     );
 
-    expect(rounds[0]).toEqual(['Placement+TypeStyle+EdgeRoute', 'CollectionBlock']);
+    expect(rounds[0]).toEqual(['Placement', 'TypeStyle+EdgeRoute', 'CollectionBlock']);
     expect(rounds).toHaveLength(2);
   });
 
@@ -1037,21 +1044,20 @@ describe('canvas connection waypoints', () => {
     ],
   };
 
-  it('carries the stored blob through untouched', async () => {
-    // Passed on as the string it was stored as rather than parsed here: a data bag holds scalars, and
-    // parsing at the seed only to re-serialise for the router would be the same work done twice.
-    const points = '[{"along":0.5,"across":0.3}]';
+  it('carries the stored list into the data bag as the JSON the router reads', async () => {
+    // A data bag holds scalars, so the list travels in it as text.
+    const points = [{ along: 0.5, across: 0.3 }];
     const { context: ctx } = context({ ...twoCards, EdgeRoute: [{ id: 'e1', connection: 'r1', points }] });
 
     const { edges } = await canvasSeed().seed({ canvas: 'b1', connections: 'Relationship', routes: 'EdgeRoute' }, ctx);
 
-    expect(edges[0].data?.waypoints).toBe(points);
+    expect(edges[0].data?.waypoints).toBe(JSON.stringify(points));
   });
 
   it('leaves a route carrying only anchors without a waypoints field', async () => {
     const { context: ctx } = context({
       ...twoCards,
-      EdgeRoute: [{ id: 'e1', connection: 'r1', sourceAnchor: 'n', points: '' }],
+      EdgeRoute: [{ id: 'e1', connection: 'r1', sourceAnchor: 'n', points: [] }],
     });
 
     const { edges } = await canvasSeed().seed({ canvas: 'b1', connections: 'Relationship', routes: 'EdgeRoute' }, ctx);
@@ -1132,6 +1138,90 @@ describe('the canvas seed’s reads', () => {
     expect(warnings.some((w) => w.includes('stopped at 2 placed cards'))).toBe(true);
   });
 
+  it('keeps the colours on a canvas holding as many cards as its bound', async () => {
+    // The placements once shared a read with the key, so whichever filled the bound cut the other.
+    const { context: ctx } = context({
+      Placement: [
+        { id: 'p1', node: 't1', nodeType: 'TaskBlock', x: 0, y: 0 },
+        { id: 'p2', node: 'c1', nodeType: 'CollectionBlock', x: 1, y: 1 },
+      ],
+      TaskBlock: [{ id: 't1', title: 'One' }],
+      CollectionBlock: [{ id: 'c1', title: 'Two' }],
+      TypeStyle: [{ id: 's1', nodeType: 'TaskBlock', color: 'warning-200' }],
+    });
+
+    const { nodes } = await canvasSeed().seed(
+      { canvas: 'b1', limit: 1, contains: ['CollectionBlock', 'TaskBlock'], typeStyles: 'TypeStyle' },
+      ctx,
+    );
+
+    expect(nodes).toHaveLength(2);
+    expect(nodes.find((n) => n.type === 'TaskBlock')?.data?.canvasTypeColor).toBe('warning-200');
+  });
+
+  it('bounds the placements by the kinds the canvas holds', async () => {
+    // `limit` is per kind; three kinds on a canvas is three times the cards, whatever else is read.
+    const { context: ctx } = context({
+      Placement: [
+        { id: 'p1', node: 't1', nodeType: 'TaskBlock', x: 0, y: 0 },
+        { id: 'p2', node: 'c1', nodeType: 'CollectionBlock', x: 1, y: 1 },
+        { id: 'p3', node: 'k1', nodeType: 'CodeBlock', x: 2, y: 2 },
+      ],
+      TaskBlock: [{ id: 't1', title: 'One' }],
+      CollectionBlock: [{ id: 'c1', title: 'Two' }],
+      CodeBlock: [{ id: 'k1', title: 'Three' }],
+    });
+
+    const { nodes } = await canvasSeed().seed(
+      { canvas: 'b1', limit: 1, contains: ['CollectionBlock', 'TaskBlock', 'CodeBlock'] },
+      ctx,
+    );
+
+    // Placed, each of them — a card the placements dropped still arrives through the tray, unplaced.
+    expect(nodes).toHaveLength(3);
+    expect(nodes.every((n) => typeof n.data?.x === 'number')).toBe(true);
+  });
+
+  it('reads the lines by the cards drawn, not by the cards of one kind', async () => {
+    const { context: ctx, warnings } = context({
+      Placement: [
+        { id: 'p1', node: 't1', nodeType: 'TaskBlock', x: 0, y: 0 },
+        { id: 'p2', node: 't2', nodeType: 'TaskBlock', x: 1, y: 1 },
+      ],
+      TaskBlock: [
+        { id: 't1', title: 'One' },
+        { id: 't2', title: 'Two' },
+      ],
+      Relationship: [
+        { id: 'r1', source: 't1', sourceType: 'TaskBlock', target: 't2', targetType: 'TaskBlock' },
+        { id: 'r2', source: 't2', sourceType: 'TaskBlock', target: 't1', targetType: 'TaskBlock' },
+        { id: 'r3', source: 't1', sourceType: 'TaskBlock', target: 't2', targetType: 'TaskBlock' },
+      ],
+    });
+
+    const { edges } = await canvasSeed().seed(
+      { canvas: 'b1', limit: 2, contains: ['TaskBlock'], connections: 'Relationship' },
+      ctx,
+    );
+
+    expect(edges).toHaveLength(3);
+    expect(warnings.filter((w) => w.includes('connections'))).toEqual([]);
+  });
+
+  it('says when it stopped short of the cards nobody has placed', async () => {
+    // The tray is where an interpretation pass's cards land, so on a busy space it is most of them.
+    const { context: ctx, warnings } = context({
+      CollectionBlock: [
+        { id: 'c1', title: 'One' },
+        { id: 'c2', title: 'Two' },
+      ],
+    });
+
+    await canvasSeed().seed({ canvas: 'b1', limit: 2 }, ctx);
+
+    expect(warnings.some((w) => w.includes('stopped at 2 cards not yet placed'))).toBe(true);
+  });
+
   it('says nothing about a cap it did not reach', async () => {
     // A warning on every ordinary canvas would be worth nothing on the one that is truncated.
     const { context: ctx, warnings } = context({
@@ -1184,7 +1274,7 @@ describe('weighSignals', () => {
 
   it('gives one person one voice, however many records they hold', () => {
     /*
-      A shared perspective is last-write-wins and writable by every member, so one agent can end up
+      A shared dataset is last-write-wins and writable by every member, so one agent can end up
       holding two reactions of a kind on one record — two devices, or a write either side of a
       partition. Counting both lets a card gain weight from somebody having been offline.
     */
@@ -1546,7 +1636,7 @@ describe('a canvas over another record’s members', () => {
  * The model-relation half of `relations`: the classes' own typed edges, beside the connections.
  *
  * The rule being kept is the template's direction rule — the record that *holds* a to-one pointer
- * is the child of the record it points at — because that is what makes an extracted call's fields
+ * is the child of the record it points at — because that is what makes an interpreted call's fields
  * (`Position.about`, `DiscussionTopic.subTopicOf`) draw as the agenda they describe rather than
  * upside down.
  */
@@ -1682,8 +1772,55 @@ describe('canvasSeed — model relations', () => {
 
     const { nodes } = await canvasSeed().seed({ canvas: 'b1', relations: { children: true, max: 2 } }, ctx);
 
-    expect(nodes).toHaveLength(2);
-    expect(warnings.some((m) => m.includes('stopped at 2'))).toBe(true);
+    // The placed card, and two of the three that point at it.
+    expect(nodes).toHaveLength(3);
+    expect(warnings.some((m) => m.includes('pulling in 2 cards'))).toBe(true);
+  });
+
+  it('pulls children in on a canvas already holding more cards than the cap', async () => {
+    /*
+      `max` bounds what the pull adds, not the whole canvas. Counted against the whole canvas, one
+      drawing more placed cards than `max` never took a step: no child came in, and the canvas warned
+      that it had stopped, every time the tree was opened.
+    */
+    const { context: ctx, warnings } = context({
+      Placement: [
+        { id: 'p1', node: 't1', nodeType: 'DiscussionTopic', x: 0, y: 0 },
+        { id: 'p2', node: 't2', nodeType: 'DiscussionTopic', x: 0, y: 40 },
+        { id: 'p3', node: 't3', nodeType: 'DiscussionTopic', x: 0, y: 80 },
+      ],
+      DiscussionTopic: [
+        { id: 't1', title: 'One' },
+        { id: 't2', title: 'Two' },
+        { id: 't3', title: 'Three' },
+      ],
+      Position: [{ id: 'pos1', text: 'a', about: 't1' }],
+    });
+
+    const { nodes, edges } = await canvasSeed().seed({ canvas: 'b1', relations: { children: true, max: 2 } }, ctx);
+
+    expect(nodes.map((n) => n.id)).toContain(position('pos1'));
+    expect(edges.some((e) => e.type === 'relation' && e.target === position('pos1'))).toBe(true);
+    expect(warnings.filter((m) => m.includes('pulling in'))).toEqual([]);
+  });
+
+  it('says nothing when the walk ends on its own, however large the canvas', async () => {
+    const { context: ctx, warnings } = context({
+      Placement: [
+        { id: 'p1', node: 't1', nodeType: 'DiscussionTopic', x: 0, y: 0 },
+        { id: 'p2', node: 't2', nodeType: 'DiscussionTopic', x: 0, y: 40 },
+        { id: 'p3', node: 't3', nodeType: 'DiscussionTopic', x: 0, y: 80 },
+      ],
+      DiscussionTopic: [
+        { id: 't1', title: 'One' },
+        { id: 't2', title: 'Two' },
+        { id: 't3', title: 'Three' },
+      ],
+    });
+
+    await canvasSeed().seed({ canvas: 'b1', relations: { children: true, max: 1 } }, ctx);
+
+    expect(warnings.filter((m) => m.includes('pulling in'))).toEqual([]);
   });
 
   it('always leaves the same cards standing when the cap cuts the pull short', async () => {
@@ -1702,7 +1839,7 @@ describe('canvasSeed — model relations', () => {
       ],
     });
 
-    const { nodes } = await canvasSeed().seed({ canvas: 'b1', relations: { children: true, max: 2 } }, ctx);
+    const { nodes } = await canvasSeed().seed({ canvas: 'b1', relations: { children: true, max: 1 } }, ctx);
 
     expect(nodes.map((n) => n.id)).toEqual([
       'we-graph://entity/ds/DiscussionTopic/t1',

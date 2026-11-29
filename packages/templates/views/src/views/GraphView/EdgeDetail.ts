@@ -60,7 +60,7 @@ const thread: SchemaNode = discussionSection({
   // The community's answer about how deep a conversation goes — the same expression the workshop's
   // inspector reads. Anything but the stored 'flat' is branching, so nothing changes for a space
   // that has never opened the setting.
-  fractal: "spaceStore.currentSpace.threadMode != 'flat'",
+  fractal: "spaceSettings.currentSpace.threadMode != 'flat'",
   record: 'link',
 });
 
@@ -224,7 +224,7 @@ const editing: SchemaNode = {
                       ],
                       // The graph re-reads, so the line's label and its colour change with it.
                       onSuccess: [
-                        // The key quotes the label, and the next extraction pass reads the claim from it.
+                        // The key quotes the label, and the next interpretation pass reads the claim from it.
                         { $invoke: 'recordStore.rekeyConnection', args: [{ $: 'link.id' }] },
                         { $setLocal: 'editOpen', value: false },
                         { $setLocal: 'revision', value: { $: 'local.revision + 1' } },

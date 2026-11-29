@@ -5,7 +5,7 @@
  *
  * What the engine then does with the links is the engine's business and is not tested here.
  */
-import { FlowTransitionProposal, SHACLFlow } from '@coasys/ad4m';
+import { type FlowRefusal, FlowTransitionProposal, RpcError, SHACLFlow } from '@coasys/ad4m';
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -233,34 +233,139 @@ describe('install', () => {
   });
 });
 
+describe('installing beside a flow of the same name written another way', () => {
+  /** As the Coasys spaces hold the flow installed into them by hand, before WE carried it. */
+  const handInstalled = (name = 'Tasks', register = true) => [
+    { source: 'conv://TasksFlow', predicate: 'rdf://type', target: 'ad4m://Flow' },
+    { source: 'conv://TasksFlow', predicate: 'ad4m://flowName', target: `literal:string:${name}` },
+    { source: 'conv://TasksFlow', predicate: 'ad4m://hasState', target: 'conv://Tasks.todo' },
+    { source: 'conv://Tasks.todo', predicate: 'ad4m://stateName', target: 'literal:string:todo' },
+    ...(register
+      ? [
+          { source: 'ad4m://self', predicate: 'ad4m://has_flow', target: `literal:string:${name}` },
+          { source: `literal:string:${name}`, predicate: 'ad4m://flow_uri', target: 'conv://TasksFlow' },
+        ]
+      : []),
+  ];
+
+  it('is refused, naming the flow already there, and writes nothing', async () => {
+    const fake = fakePerspective(handInstalled());
+    await expect(createAd4mWorkflowPort().install(fake.perspective as never, FLOW)).rejects.toThrow(
+      /already has a workflow named "Tasks".*conv:\/\/TasksFlow/,
+    );
+    expect(fake.added).toEqual([]);
+    expect(fake.removed).toEqual([]);
+  });
+
+  it('is refused when only the flow’s own name says it, with no entry in the register', async () => {
+    const fake = fakePerspective(handInstalled('Tasks', false));
+    await expect(createAd4mWorkflowPort().install(fake.perspective as never, FLOW)).rejects.toThrow(/already has/);
+  });
+
+  it('still replaces a register entry that points at a URI holding no flow, which is only stale', async () => {
+    const stale = [
+      { source: 'ad4m://self', predicate: 'ad4m://has_flow', target: 'literal:string:Tasks' },
+      { source: 'literal:string:Tasks', predicate: 'ad4m://flow_uri', target: 'old://TasksFlow' },
+    ];
+    const fake = fakePerspective(stale);
+    await createAd4mWorkflowPort().install(fake.perspective as never, FLOW);
+    expect(fake.all().filter((l) => l.predicate === 'ad4m://flow_uri')).toEqual([
+      { source: expect.stringContaining('Tasks'), predicate: 'ad4m://flow_uri', target: 'we://flow/TasksFlow' },
+    ]);
+  });
+
+  it('leaves a flow of another name alone', async () => {
+    const fake = fakePerspective(handInstalled('Other'));
+    await createAd4mWorkflowPort().install(fake.perspective as never, FLOW);
+    expect(fake.removed).toEqual([]);
+  });
+});
+
 describe('moveRefusal', () => {
+  /**
+   * A rejection as the app's client throws it: the `RpcError` of the SDK copy bundled in
+   * `@coasys/ad4m-connect`, a class other than the one `@coasys/ad4m` exports. Only its shape matches.
+   */
+  class BundledRpcError extends Error {
+    constructor(
+      readonly status: number,
+      message: string,
+      readonly data?: unknown,
+    ) {
+      super(message);
+    }
+  }
+  /** What the executor sends for a refused move: status 409 and the typed refusal as `data`. */
+  const refused = (data: FlowRefusal) => new BundledRpcError(409, 'refused', data);
+
+  it('reads a refusal from its shape, whichever RpcError class carries it', () => {
+    const error = refused({ kind: 'guard-unmet', to: 'shipped' });
+    expect(error).not.toBeInstanceOf(RpcError);
+    expect(moveRefusal(error, 'shipped', 'doing')).toMatchObject({ outcome: 'refused', reason: 'unmet' });
+    const imported = new RpcError(409, 'refused', { kind: 'contested', instance: 'ad4m://x', from: 'vote' });
+    expect(moveRefusal(imported, 'adopted', 'vote')).toEqual({ outcome: 'stalled', state: 'vote' });
+  });
+
+  it('is not a refusal without a kind: a 409 whose data has no string kind', () => {
+    expect(moveRefusal(new BundledRpcError(409, 'conflict'), 'done', 'doing')).toBeUndefined();
+    expect(moveRefusal(new BundledRpcError(409, 'conflict', { reason: 'x' }), 'done', 'doing')).toBeUndefined();
+  });
+
   it('reads "not reachable from where you asked to go" as already there', () => {
     // The board showed Done; a rule change had the engine re-judge the run into Doing.
-    const error = new Error('RPC error 500: `doing` is not reachable from `doing` — no proposal written');
+    const error = refused({ kind: 'not-reachable', from: 'doing', to: 'doing' });
     expect(moveRefusal(error, 'doing', 'done')).toEqual({ outcome: 'moved', state: 'doing', moves: [] });
   });
 
   it('reads an unreachable move as not allowed, naming where the record stands — none at the entry', () => {
-    expect(moveRefusal(new Error('`todo` is not reachable from `done`'), 'todo', 'done')).toEqual({
+    expect(moveRefusal(refused({ kind: 'not-reachable', from: 'done', to: 'todo' }), 'todo', 'done')).toEqual({
       outcome: 'refused',
       reason: 'not-allowed',
       state: 'done',
     });
-    expect(moveRefusal(new Error('`todo` is not reachable from `_entry`'), 'todo', null)).toMatchObject({
+    expect(moveRefusal(refused({ kind: 'not-reachable', from: '_entry', to: 'todo' }), 'todo', null)).toMatchObject({
       state: null,
     });
   });
 
-  it('reads an unmet guard, a contested run and a timeout', () => {
-    const unmet = new Error('guard for `shipped` is not satisfied on this replica — proposal not written');
-    expect(moveRefusal(unmet, 'shipped', 'doing')).toEqual({ outcome: 'refused', reason: 'unmet', state: 'doing' });
-    const contested = new Error('ad4m://x is contested in `vote` — two edges out of it already carry quorum');
-    expect(moveRefusal(contested, 'adopted', 'vote')).toEqual({ outcome: 'stalled', state: 'vote' });
+  it('reads an unmet guard as refused, keeping the state the caller knew', () => {
+    const error = refused({ kind: 'guard-unmet', to: 'shipped' });
+    expect(moveRefusal(error, 'shipped', 'doing')).toEqual({ outcome: 'refused', reason: 'unmet', state: 'doing' });
+  });
+
+  it('reads a contested run as stalled', () => {
+    const error = refused({ kind: 'contested', instance: 'ad4m://x', from: 'vote' });
+    expect(moveRefusal(error, 'adopted', 'vote')).toEqual({ outcome: 'stalled', state: 'vote' });
+  });
+
+  it('reads a timeout as pending', () => {
     const slow = new Error("RPC call 'perspective.proposeFlowTransition' timed out after 30000ms");
     expect(moveRefusal(slow, 'done', 'doing')).toEqual({ outcome: 'pending' });
   });
 
-  it('leaves any other error to be thrown', () => {
+  it('leaves every other kind of refusal to be thrown', () => {
+    const others: FlowRefusal[] = [
+      { kind: 'no-instance', instance: 'ad4m://x' },
+      { kind: 'no-proposal', proposal: 'ad4m://p' },
+      { kind: 'not-terminal', to: 'doing' },
+      { kind: 'output-not-instance', output: { className: 'Task', id: 'ad4m://t' }, proposal: null },
+      { kind: 'outputs-uncommitted', proposal: 'ad4m://p' },
+      { kind: 'outputs-mismatch', proposal: 'ad4m://p', committed: 'a', recomputed: 'b' },
+      { kind: 'different-outputs', instance: 'ad4m://x', to: 'done', proposals: ['ad4m://p'] },
+      { kind: 'stale-proposal', proposal: 'ad4m://p', leaves: 'a', instance: 'ad4m://x', current: 'b' },
+      { kind: 'not-engine-visible', proposal: 'ad4m://p', reason: null },
+      { kind: 'evidence-unreproducible', proposal: 'ad4m://p' },
+      { kind: 'not-your-proposal', proposal: 'ad4m://p', agent: 'did:key:z' },
+    ];
+    for (const data of others) expect(moveRefusal(refused(data), 'done', 'doing')).toBeUndefined();
+  });
+
+  it('leaves a real failure to be thrown: status 500, no data', () => {
+    expect(moveRefusal(new BundledRpcError(500, 'store failed'), 'done', 'doing')).toBeUndefined();
+  });
+
+  it('does not read the message: a plain error with the old sentence is not a refusal', () => {
+    expect(moveRefusal(new Error('`todo` is not reachable from `done`'), 'todo', 'done')).toBeUndefined();
     expect(moveRefusal(new Error('socket closed'), 'done', 'doing')).toBeUndefined();
   });
 });
@@ -320,5 +425,59 @@ describe('readProposals', () => {
     // Both runs asked about in the one call.
     expect(flowFired).toHaveBeenCalledTimes(1);
     expect(Object.fromEntries(proposals.map((p) => [p.id, p.settled]))).toEqual({ 'p-fired': true, 'p-open': false });
+  });
+});
+
+describe('watch', () => {
+  it('does not read again for a live query that failed to open', async () => {
+    const get = vi.fn(async () => []);
+    // The SDK's live query when opening fails: `first` rejects and listeners hear an error snapshot.
+    const failing = () => {
+      const first = Promise.reject(new Error('executor unreachable'));
+      return {
+        first,
+        subscribe(fn: (snapshot: { status: string; initial: boolean }) => void) {
+          void first.catch(() => fn({ status: 'error', initial: false }));
+          return () => {};
+        },
+        dispose() {},
+      };
+    };
+    const perspective = { get, liveSparql: failing, onFlowStateChanged: () => () => {} };
+    const onChange = vi.fn();
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await expect(createAd4mWorkflowPort().watch!(perspective as never, 'Tasks', onChange)).rejects.toThrow(
+      'executor unreachable',
+    );
+    await new Promise((r) => setTimeout(r, 150));
+
+    // A read that ran would have been warned about, whether or not it got as far as `get`.
+    expect(warned.mock.calls.filter((call) => String(call[0]).includes('could not read'))).toEqual([]);
+    expect(get).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    warned.mockRestore();
+  });
+
+  it('disposes the live queries that opened, and the flow listener, when another fails to open', async () => {
+    let opened = 0;
+    const disposed = vi.fn();
+    const liveSparql = () => {
+      opened += 1;
+      // The first opens; every other fails.
+      const first = opened === 1 ? Promise.resolve(undefined) : Promise.reject(new Error('executor unreachable'));
+      first.catch(() => undefined);
+      return { first, subscribe: () => () => {}, dispose: disposed };
+    };
+    const stopListening = vi.fn();
+    const perspective = { liveSparql, onFlowStateChanged: () => stopListening };
+    const port = createAd4mWorkflowPort();
+
+    await expect(port.watch!(perspective as never, 'Tasks', vi.fn())).rejects.toThrow('executor unreachable');
+    await new Promise((r) => setTimeout(r, 20));
+
+    // Every handle that was made is disposed, the failed ones too, and the listener is removed.
+    expect(disposed).toHaveBeenCalledTimes(opened);
+    expect(stopListening).toHaveBeenCalledTimes(1);
   });
 });

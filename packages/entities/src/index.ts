@@ -114,13 +114,13 @@ export {
   asFileField,
   dataURItoBlob,
   blobToDataURL,
-  resizeImage,
+  canvasImageCodec,
   compressImageToFileData,
   shrinkDataUri,
   dataURIToFileData,
   readFileAsFileData,
 } from './utils/imageHelpers';
-export type { FileData } from './utils/imageHelpers';
+export type { FileData, ImageCodec } from './utils/imageHelpers';
 export { normalizeSignal, denormalizeSignal } from './utils/signalNormalize';
 export { type Generated, generatedRun } from './utils/provenance';
 export { aggregateSignals } from './utils/signalAggregate';
@@ -128,21 +128,21 @@ export { decodeFileAsString, decodeFileAsJson, encodeJsonFileData } from './util
 export { createJsonShapeStore } from './shapeStore';
 export { decodeTemplateFile, encodeTemplateFile, type StoredSchema, TEMPLATE_FILE_NAME } from './utils/templateFile';
 export {
-  collectionExtractionDefaults,
-  LEGACY_EXTRACTION_TARGETS,
-  parseEntityList,
-  resolveCollectionAutoExtract,
-  resolveCollectionExtractionTargets,
-  resolveSpaceExtractionTargets,
-  withExtractionDefaults,
-} from './utils/collectionExtraction';
-export { completeResponse, respondsThrough } from './utils/responses';
+  collectionInterpretationDefaults,
+  entityListOf,
+  LEGACY_INTERPRETATION_TARGETS,
+  resolveCollectionAutoInterpret,
+  resolveCollectionInterpretationTargets,
+  resolveSpaceInterpretationTargets,
+  withInterpretationDefaults,
+} from './utils/collectionInterpretation';
+export { completeResponse, respondsThrough, threadSubject } from './utils/responses';
 
 /**
  * The dataset handle model statics accept — opaque on purpose. Which kind of handle "a dataset"
- * is (an AD4M PerspectiveProxy, an in-memory store, a connection) is the connected backend's
- * business; consumers hold one and pass it along. This used to alias PerspectiveProxy, which was
- * the last `@coasys` edge on this package's public face.
+ * is (a client-side proxy, an in-memory store, a connection) is the connected backend's
+ * business; consumers hold one and pass it along. This used to alias one backend's proxy type,
+ * which was the last edge on this package's public face that named a backend.
  */
 export type DatasetProxy = unknown;
 export * from './entityRegistry';
@@ -157,3 +157,9 @@ export * from './entityRegistry';
  * — it is how an implementation shipped refusing every board write with a green suite.
  */
 export { defineEntity } from './entityProxy';
+
+export * from './operations';
+export { COMPOSE_CARD_POST } from './manifest/operations/canvas';
+export { inlineRecordId } from './manifest/operations/records';
+export { postBlockId, THREAD_SUBJECTS } from './manifest/operations/content';
+export * from './predictions';
