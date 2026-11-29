@@ -4,33 +4,42 @@ import { emptyNote } from '@we/template-kit';
 /**
  * One row per joined dataset, space or not — see `spaceStore.spaceList`.
  *
- * This replaces three sections ("All Perspectives", "Shared Spaces", "Personal Spaces"). Shared and
+ * This replaces three sections: every dataset, shared spaces and personal spaces. Shared and
  * personal were the same model differing by one field, so the split bought a second heading and a
- * second "none yet" empty state for what is one list; they are a badge now. "All Perspectives" was a
+ * second "none yet" empty state for what is one list; they are a badge now. The every-dataset section was a
  * different axis entirely — raw datasets with ids and destructive tools — and has moved to the
  * advanced section, keeping only the one thing it uniquely surfaced: a joined dataset that is not a
  * WE space, which now appears here in its own state rather than as an id in a diagnostics list.
  */
 
-/** Shared / Personal / not-yet-a-space, as a badge rather than a heading. */
+/**
+ * Shared / Personal / not-yet-a-space, as a badge rather than a heading. None while the row is still
+ * loading: that is a space whose record the boot has not read yet, not a dataset from another app.
+ */
 const kindBadge: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'space.isWeSpace' },
+    condition: { $: '!space.loading' },
     then: {
-      type: 'we-badge',
+      type: '$if',
       props: {
-        size: 'sm',
-        tone: { $: "space.kind == 'shared' ? 'accent' : ''" },
+        condition: { $: 'space.isWeSpace' },
+        then: {
+          type: 'we-badge',
+          props: {
+            size: 'sm',
+            tone: { $: "space.kind == 'shared' ? 'accent' : ''" },
+          },
+          children: [{ $: "space.kind == 'shared' ? 'Shared' : 'Personal'" }],
+        },
+        // Not an error state — a dataset synced in from another app is simply waiting to be initialized,
+        // and opening it is what surfaces that gate.
+        else: {
+          type: 'we-badge',
+          props: { size: 'sm', tone: 'warning' },
+          children: [{ $: '`Not a ${templateStore.brand.name} space`' }],
+        },
       },
-      children: [{ $: "space.kind == 'shared' ? 'Shared' : 'Personal'" }],
-    },
-    // Not an error state — a dataset synced in from another app is simply waiting to be initialized,
-    // and opening it is what surfaces that gate.
-    else: {
-      type: 'we-badge',
-      props: { size: 'sm', tone: 'warning' },
-      children: [{ $: '`Not a ${templateStore.brand.name} space`' }],
     },
   },
 };
@@ -54,7 +63,7 @@ const spaceCard: SchemaNode = {
         variant: 'bare',
         flex: '1',
         ax: 'start',
-        onClick: { $invoke: 'spaceStore.navigateToSpace', args: [{ $: 'space.uuid' }] },
+        onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.id' }] },
       },
       children: [
         {
@@ -66,7 +75,7 @@ const spaceCard: SchemaNode = {
               props: {
                 image: { $: 'space.avatar' },
                 initials: { $: 'space.name' },
-                icon: { $: "space.isWeSpace ? '' : 'intersect-three'" },
+                icon: { $: "space.isWeSpace || space.loading ? '' : 'intersect-three'" },
                 size: 'sm',
               },
             },
@@ -108,7 +117,7 @@ const spaceCard: SchemaNode = {
         variant: 'ghost',
         size: 'sm',
         square: true,
-        onClick: { $invoke: 'routeStore.navigate', args: [{ $: '`/spaces/${space.uuid}`' }] },
+        onClick: { $invoke: 'navigation.navigate', args: ['/spaces/space', { query: { id: { $: 'space.id' } } }] },
       },
       children: [{ type: 'we-icon', props: { name: 'gear' } }],
     },

@@ -47,6 +47,7 @@
 import {
   FlowInstance,
   type FlowProposeResult as Ad4mFlowProposeResult,
+  type FlowRefusal,
   FlowTransitionProposal,
   Link,
   LinkQuery,
@@ -75,6 +76,7 @@ import { approvalsFor, evidenceFor, trace, tracing, validateWorkflowDefinition }
 import { type EngineProposal, ENTRY_STATE, itemOf, openMoves, type Run, runFor, stateOf, stepsOf } from './flowRuns';
 import { recordMissingMethod } from './missingMethods';
 import { coreEntities, predicateOfRelation, relationOfPredicate } from './relationPredicates';
+import { rpcStatus } from './rpcStatus';
 
 /** The entities a workflow's records may be: those it names, or any WE declares. */
 const recordEntities = (entities: readonly string[]) => (entities.length ? entities : coreEntities());
@@ -364,6 +366,44 @@ async function heldDefinition(perspective: PerspectiveProxy, name: string, flowU
   ];
 }
 
+/** The flow's name, on its own node: how the engine knows a flow by name without the register. */
+const FLOW_NAME = 'ad4m://flowName';
+
+/** Two link targets as `keyOf` compares them: literals decoded. */
+const sameTarget = (a: string, b: string) => keyOf({ source: '', target: a }) === keyOf({ source: '', target: b });
+
+/**
+ * A flow of this name the dataset holds at another URI, written some other way (by hand, or by an
+ * app with another namespace): the URI, or undefined.
+ *
+ * Installing beside it would leave two definitions of one name. WE follows the name register and
+ * would read the new one, but the engine finds flows by type, so it keeps both, refuses the bare
+ * name as ambiguous, and leaves the other's runs on the other. So such a flow is refused rather than
+ * replaced: adopting it would rewrite a live flow and move its runs, which is a migration. A register
+ * entry pointing at a URI that holds no flow is only stale, and is replaced as before.
+ */
+async function heldElsewhere(
+  perspective: PerspectiveProxy,
+  name: string,
+  flowUri: string,
+): Promise<string | undefined> {
+  const [, mapping] = registrationLinks(name, flowUri);
+  const [mappings, named] = await Promise.all([
+    perspective.get(new LinkQuery({ source: mapping.source, predicate: mapping.predicate })),
+    perspective.get(new LinkQuery({ predicate: FLOW_NAME })),
+  ]);
+  const candidates = new Set([
+    ...mappings.map((l) => l.data.target),
+    ...named.filter((l) => sameTarget(l.data.target, Literal.from(name).toUrl())).map((l) => l.data.source),
+  ]);
+  candidates.delete(flowUri);
+  for (const uri of candidates) {
+    const types = await perspective.get(new LinkQuery({ source: uri, predicate: 'rdf://type' }));
+    if (types.some((l) => l.data.target === 'ad4m://Flow')) return uri;
+  }
+  return undefined;
+}
+
 // ─── Reading runs ─────────────────────────────────────────────────────────────
 
 /** A DID as a link target: raw, or as the string literal the SDK's setters write. */
@@ -386,12 +426,6 @@ const millisOf = (value: unknown): number | undefined => {
   return undefined;
 };
 
-/** A class the engine registers on first use reads as absent until then, rather than as an error. */
-const unregistered = (error: unknown) =>
-  /no shacl shape stored|shape not found|class not registered|not registered/i.test(
-    error instanceof Error ? error.message : String(error),
-  );
-
 const runOf = (instance: FlowInstance): Run => {
   const startedAt = instance.startedAtMillis ?? millisOf((instance.record as { createdAt?: unknown }).createdAt);
   return {
@@ -402,35 +436,50 @@ const runOf = (instance: FlowInstance): Run => {
   };
 };
 
+/**
+ * Every run of a flow, or of one record in it. `FlowInstance` and `FlowTransitionProposal` are the
+ * executor's classes: it stores each before its first instance, and a query of one it has not stored
+ * yet answers with no instances. WE never registers them.
+ */
 async function readRuns(perspective: PerspectiveProxy, flowName: string, subject?: string): Promise<Run[]> {
-  try {
-    const instances = await FlowInstance.findAll(perspective, subject ? { flowName, subject } : { flowName });
-    return instances.map(runOf);
-  } catch (error) {
-    if (unregistered(error)) return [];
-    throw error;
-  }
+  const instances = await FlowInstance.findAll(perspective, subject ? { flowName, subject } : { flowName });
+  return instances.map(runOf);
 }
 
-/** Every proposal on these runs, with its voters, whether it settled a move, and its evidence. */
-async function readProposals(perspective: PerspectiveProxy, runs: readonly Run[]): Promise<EngineProposal[]> {
+/** The most runs one `flowFired` call may ask about; the executor answers 400 above it. */
+export const FLOW_FIRED_BATCH = 200;
+
+/**
+ * The ids of every proposal that settled a move on any of these runs, as this agent's executor
+ * recorded them: one `flowFired` call per {@link FLOW_FIRED_BATCH} runs, rather than one per run.
+ */
+export async function readFired(
+  perspective: Pick<PerspectiveProxy, 'flowFired'>,
+  runs: readonly string[],
+): Promise<Set<string>> {
+  const batches: string[][] = [];
+  for (let at = 0; at < runs.length; at += FLOW_FIRED_BATCH) batches.push(runs.slice(at, at + FLOW_FIRED_BATCH));
+  const answers = await Promise.all(batches.map((batch) => perspective.flowFired(batch)));
+  return new Set(answers.flat().flatMap((entry) => entry.fired));
+}
+
+/**
+ * Every proposal on these runs, with its voters, whether it settled a move, and its evidence.
+ * Exported for its tests; the port is the way in.
+ */
+export async function readProposals(perspective: PerspectiveProxy, runs: readonly Run[]): Promise<EngineProposal[]> {
   if (!runs.length) return [];
   const runIds = new Set(runs.map((run) => run.id));
-  let rows: FlowTransitionProposal[] = [];
-  try {
-    rows = await FlowTransitionProposal.findAll(perspective);
-  } catch (error) {
-    if (!unregistered(error)) throw error;
-  }
+  const rows = await FlowTransitionProposal.findAll(perspective);
   const mine = rows.filter((row) => runIds.has(row.flowInstance));
   if (!mine.length) return [];
 
-  // One read for every vote at once, and one per run with proposals for what settled — the executor
-  // answers settled proposals per run, and keeps them per agent, so there is no link to read instead.
+  // One read for every vote at once, and one for what settled on every run with proposals — the
+  // executor keeps settled proposals per agent, so there is no link to read instead.
   const runsWithProposals = [...new Set(mine.map((row) => row.flowInstance))];
-  const [votes, firedPerRun] = await Promise.all([
+  const [votes, fired] = await Promise.all([
     perspective.get(new LinkQuery({ predicate: ACCEPTED_BY })),
-    Promise.all(runsWithProposals.map((run) => perspective.flowFired(run))),
+    readFired(perspective, runsWithProposals),
   ]);
   const votersOf = new Map<string, string[]>();
   for (const vote of votes) {
@@ -442,7 +491,6 @@ async function readProposals(perspective: PerspectiveProxy, runs: readonly Run[]
     if (!list.includes(voter)) list.push(voter);
     votersOf.set(vote.data.source, list);
   }
-  const fired = new Set(firedPerRun.flat());
 
   return mine.map((row) => {
     const proposedAt = millisOf((row as { createdAt?: unknown }).createdAt);
@@ -468,10 +516,17 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 /** The SDK throws strings in places; the contract rejects with errors. */
 const asError = (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)));
 
-/** Where a refusal says the run stands, when it was refused as unreachable. */
-const refusedFrom = (error: unknown) => /not reachable from `([^`]+)`/.exec(messageOf(error))?.[1];
-const refusedUnmet = (error: unknown) => /guard for `[^`]+` is not satisfied/.test(messageOf(error));
-const refusedContested = (error: unknown) => /is contested in `/.test(messageOf(error));
+/**
+ * The refusal the executor sent, or `undefined` when the error is not one. A refusal is a rejection
+ * with status 409 whose `data` is a `FlowRefusal`; a real failure has status 500 and no `data`. Read
+ * from the error's shape, never with `instanceof RpcError` (see {@link rpcStatus}).
+ */
+const refusalOf = (error: unknown): FlowRefusal | undefined => {
+  if (rpcStatus(error) !== 409) return undefined;
+  const data = (error as { data?: unknown }).data;
+  return typeof (data as { kind?: unknown } | null | undefined)?.kind === 'string' ? (data as FlowRefusal) : undefined;
+};
+
 /** The call outlived the caller's patience; the executor may well still be doing it. */
 const timedOut = (error: unknown) => /timed out|timeout/i.test(messageOf(error));
 
@@ -479,17 +534,24 @@ const timedOut = (error: unknown) => /timed out|timeout/i.test(messageOf(error))
 const shown = (state: string | undefined): string | null => (state && state !== ENTRY_STATE ? state : null);
 
 /**
- * What a refused or timed-out move amounts to, read from the engine's message — or `undefined` for an
- * error that is not a refusal at all, which the caller rethrows. `state` is where the record was last
+ * What a refused or timed-out move amounts to, read from the engine's typed refusal — or `undefined`
+ * for an error that is not one of these, which the caller rethrows. Only the refusals that plainly
+ * match a {@link MoveResult} are read; any other kind is rethrown. `state` is where the record was last
  * known to stand, for a refusal that does not say.
  */
 export function moveRefusal(error: unknown, to: string, state: string | null): MoveResult | undefined {
-  const at = refusedFrom(error);
-  // Refused because the record is already there: what the caller saw was behind.
-  if (at === to) return { outcome: 'moved', state: to, moves: [] };
-  if (at !== undefined) return { outcome: 'refused', reason: 'not-allowed', state: shown(at) };
-  if (refusedUnmet(error)) return { outcome: 'refused', reason: 'unmet', state };
-  if (refusedContested(error)) return { outcome: 'stalled', state };
+  const refusal = refusalOf(error);
+  switch (refusal?.kind) {
+    // Refused because the record is already there: what the caller saw was behind.
+    case 'not-reachable':
+      return refusal.from === to
+        ? { outcome: 'moved', state: to, moves: [] }
+        : { outcome: 'refused', reason: 'not-allowed', state: shown(refusal.from) };
+    case 'guard-unmet':
+      return { outcome: 'refused', reason: 'unmet', state };
+    case 'contested':
+      return { outcome: 'stalled', state };
+  }
   if (timedOut(error)) return { outcome: 'pending' };
   return undefined;
 }
@@ -600,9 +662,9 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
       const result = await timed('place', { run: run.id, into }, () => perspective.proposeFlowTransition(run.id, into));
       return shown(result.derivedState);
     } catch (error) {
-      const at = refusedFrom(error);
-      if (at === undefined) throw error;
-      return shown(at);
+      const refusal = refusalOf(error);
+      if (refusal?.kind !== 'not-reachable') throw error;
+      return shown(refusal.from);
     }
   }
 
@@ -649,21 +711,44 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
         trace('workflows', 'changed', { cause });
         for (const listener of [...listeners]) listener();
       };
-      const started = Promise.all([
-        ...WATCHED_PREDICATES.map((predicate) =>
-          perspective.subscribeQuery(`SELECT ?s ?o WHERE { ?s <${predicate}> ?o }`).then((sub) => {
-            sub.onResult(() => notify(predicate));
-            return sub;
-          }),
-        ),
+      // Everything opened so far, so a failure can let go of what did open.
+      const opened: { dispose(): void }[] = [];
+      const releaseOpened = () => {
+        for (const sub of opened.splice(0)) {
+          try {
+            sub.dispose();
+          } catch (error) {
+            console.warn('workflows: could not release a watch that failed to open', error);
+          }
+        }
+      };
+      let started: Promise<{ dispose(): void }[]>;
+      try {
         // Every flow on the perspective at once, and only this agent's: the executor delivers a
         // state change to the sockets of the agent whose pass derived it.
-        Promise.resolve({ dispose: perspective.onFlowStateChanged(() => notify('flow-state-changed')) }),
-      ]);
+        const listener = { dispose: perspective.onFlowStateChanged(() => notify('flow-state-changed')) };
+        opened.push(listener);
+        started = Promise.all([
+          ...WATCHED_PREDICATES.map((predicate) => {
+            const live = perspective.liveSparql(`SELECT ?s ?o WHERE { ?s <${predicate}> ?o }`);
+            opened.push(live);
+            // The first snapshot is the rows as they are now, not a change; a failed open is no change either.
+            live.subscribe((snapshot) => {
+              if (snapshot.status === 'ready' && !snapshot.initial) notify(predicate);
+            });
+            return live.first.then(() => live);
+          }),
+          Promise.resolve(listener),
+        ]);
+      } catch (error) {
+        releaseOpened();
+        throw error;
+      }
       const created: Watch = { listeners, started };
       watches.set(perspective, created);
-      // A watch that never started holds nothing; the next caller asks again.
+      // A watch that never started holds nothing: what did open is let go, and the next caller asks again.
       started.catch(() => {
+        releaseOpened();
         if (watches.get(perspective) === created) watches.delete(perspective);
       });
       watch = created;
@@ -713,6 +798,11 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
       if (problems.length) throw new Error(`workflows: ${problems.join(' ')}`);
       const perspective = proxy(dataset);
       const flow = toShaclFlow(definition);
+      const other = await heldElsewhere(perspective, flow.name, flow.flowUri);
+      if (other)
+        throw new Error(
+          `workflows: this space already has a workflow named "${flow.name}", written another way (${other}). Remove it before installing this one, or the space will hold two.`,
+        );
       const desired = [...flow.toLinks(), ...registrationLinks(flow.name, flow.flowUri)];
       const desiredKeys = new Set(desired.map(keyOf));
       const held = await heldDefinition(perspective, flow.name, flow.flowUri, desired);

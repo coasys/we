@@ -1386,17 +1386,17 @@ const deviceSection: SchemaNode = {
  */
 function navItem(label: string, icon: string, path: string): SchemaNode {
   // Matched on the first path segment, not the whole path, so a page with sub-routes keeps its nav
-  // entry lit — `/spaces/<uuid>` is still Spaces & data. Exact equality left the nav with nothing
+  // entry lit — `/spaces/space` is still Spaces & data. Exact equality left the nav with nothing
   // selected there, which reads as having navigated out of settings altogether.
   const selected =
-    path === '/' ? { $: "routeStore.currentPath == '/'" } : expr`routeStore.segments[0] == ${path.slice(1)}`;
+    path === '/' ? { $: "navigation.currentPath == '/'" } : expr`navigation.segments[0] == ${path.slice(1)}`;
   return {
     type: 'we-button',
     props: {
       variant: expr`${selected} ? 'soft' : 'ghost'`,
       width: '100%',
       ax: 'start',
-      onClick: { $invoke: 'routeStore.navigate', args: [path] },
+      onClick: { $invoke: 'navigation.navigate', args: [path] },
     },
     children: [
       { type: 'we-icon', props: { name: icon } },
@@ -1441,50 +1441,75 @@ const developerSection: SchemaNode = {
   props: { gap: '300' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Developer'] },
-    {
-      type: 'Row',
-      props: {
-        ay: 'center',
-        ax: 'between',
-        gap: '300',
-        p: '300',
-        bg: 'surface',
-        r: '300',
-        border: '1px solid border',
-      },
-      children: [
-        {
-          type: 'Column',
-          props: { gap: '100', flex: '1' },
-          children: [
-            { type: 'we-text', props: { variant: 'label' }, children: ['Show developer tools'] },
-            {
-              type: 'we-text',
-              props: { variant: 'footnote', color: 'text-faint' },
-              children: [
-                'On, this build shows its developer affordances — the schema test pages, the fake-participant controls in a call, render logging. Off, it looks like a shipped app, which is the point: it is how you check what a user actually sees without building for production.',
-              ],
-            },
-            {
-              type: 'we-text',
-              props: { variant: 'footnote', color: 'text-faint' },
-              children: ['This page is only ever here in a development build. A shipped app has none of it.'],
-            },
-          ],
-        },
-        {
-          type: 'we-switch',
-          props: {
-            checked: { $: 'sessionStore.devTools' },
-            // Positive-phrased, so the switch's own value passes straight through — `$not` around it
-            // would resolve at render time and send a constant.
-            onChange: { $invoke: 'sessionStore.setDevTools', args: [{ $: 'event.detail' }] },
-          },
-        },
+    developerSwitch(
+      'Show developer tools',
+      [
+        'On, this build shows its developer affordances — the schema test pages, render logging. Off, it looks like a shipped app, which is the point: it is how you check what a user actually sees without building for production.',
+        'This page is only ever here in a development build. A shipped app has none of it.',
       ],
+      'devTools',
+    ),
+    /*
+      Off until turned on, unlike the switch above: each of these puts people on screen who are not
+      there. Gated on `devTools`, so the switch above still puts everything away.
+    */
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'sessionStore.devTools' },
+        then: developerSwitch(
+          'Test people',
+          [
+            'On, a call offers fake participants and fake cursors, and a weighed canvas offers pretend people. For testing layouts and answers without other people.',
+          ],
+          'testPeople',
+        ),
+      },
     },
   ],
 };
+
+/** One labelled switch on the Developer page, bound to a `sessionStore` member and its setter. */
+function developerSwitch(label: string, notes: string[], member: 'devTools' | 'testPeople'): SchemaNode {
+  const setter = member === 'devTools' ? 'setDevTools' : 'setTestPeople';
+  return {
+    type: 'Row',
+    props: {
+      ay: 'center',
+      ax: 'between',
+      gap: '300',
+      p: '300',
+      bg: 'surface',
+      r: '300',
+      border: '1px solid border',
+    },
+    children: [
+      {
+        type: 'Column',
+        props: { gap: '100', flex: '1' },
+        children: [
+          { type: 'we-text', props: { variant: 'label' }, children: [label] },
+          ...notes.map((note) => ({
+            type: 'we-text',
+            props: { variant: 'footnote', color: 'text-faint' },
+            children: [note],
+          })),
+        ],
+      },
+      {
+        type: 'we-switch',
+        props: {
+          // The switch's accessible name: the visible label beside it is a separate node.
+          label,
+          checked: { $: `sessionStore.${member}` },
+          // Positive-phrased, so the switch's own value passes straight through — `$not` around it
+          // would resolve at render time and send a constant.
+          onChange: { $invoke: `sessionStore.${setter}`, args: [{ $: 'event.detail' }] },
+        },
+      },
+    ],
+  };
+}
 
 /** A page's own column. Every route renders one, so they share spacing without repeating it. */
 function page(children: SchemaNode[]): SchemaNode {
@@ -1502,6 +1527,7 @@ function page(children: SchemaNode[]): SchemaNode {
  * again. Splitting first means that content arrives into a frame rather than being moved twice.
  */
 export const settingsTemplate: TemplateSchema = {
+  schemaVersion: 1,
   meta: { name: 'Settings', description: 'Account settings', icon: 'gear' },
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'chrome', ax: 'center' },
@@ -1559,7 +1585,7 @@ export const settingsTemplate: TemplateSchema = {
     },
     // Settings for one space, keyed by the row that was clicked rather than by where the agent is
     // standing — see `spaceSettingsPage`.
-    { path: '/spaces/:uuid', ...page([spaceSettingsPage]) },
+    { path: '/spaces/space', ...page([spaceSettingsPage]) },
     { path: '/modules', ...page([modulesSection]) },
     { path: '/camera', ...page([deviceSection]) },
     { path: '/ai', ...page([runtimeError, aiSection]) },

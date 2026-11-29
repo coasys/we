@@ -11,7 +11,7 @@
  *
  * ## What it offers
  *
- * - **The person the conversation named**, first, when `said` is a name — what an extraction pass
+ * - **The person the conversation named**, first, when `said` is a name — what an interpretation pass
  *   writes into `TaskBlock.assignee`, since a model cannot know a DID — that matches exactly one
  *   member, and nobody is doing the work yet. Exactly one: two Jameses is a guess, and a guess about
  *   who owns work is the wrong thing to make one click away.
@@ -30,13 +30,7 @@
  * Holders who have left the space are still listed, from their cached profile where there is one,
  * so a card never ticks somebody the menu cannot untick.
  */
-import {
-  involvement,
-  type InvolvementKindInput,
-  type InvolvementRowInput,
-  type PendingInvolvement,
-  TONE_BY_SEMANTIC,
-} from './involvement';
+import { involvement, type InvolvementKindInput, type InvolvementRowInput, TONE_BY_SEMANTIC } from './involvement';
 
 interface Member {
   did: string;
@@ -58,15 +52,14 @@ export interface InvolvementMenuOptions {
   rows?: InvolvementRowInput[] | null;
   /** `spaceStore.offeredInvolvementTypes`. */
   types?: Kind[] | null;
-  /** `spaceStore.members`. */
-  members?: Member[] | null;
-  /** `profileStore.profiles`, for somebody who holds a part and is no longer a member. */
+  /** Who is in the space, by DID — `identity.memberDids`. */
+  members?: string[] | null;
+  /** `identity.profiles`: who each member is, and somebody who holds a part and is no longer one. */
   profiles?: Member[] | null;
   /** The viewer's DID. */
   me?: string | null;
   /** A name somebody said for who should do it — `TaskBlock.assignee`. See above. */
   said?: string | null;
-  pending?: readonly PendingInvolvement[] | null;
 }
 
 const asRows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
@@ -88,13 +81,16 @@ export function involvementMenu(options: InvolvementMenuOptions | null | undefin
   const on = involvement({
     rows: options?.rows ?? null,
     types: options?.types ?? null,
-    pending: options?.pending ?? null,
   }).byNode[node];
   const holdersOf = (slug: string) => (on?.people ?? []).filter((p) => p.kind === slug).map((p) => p.did);
 
-  const members = new Map<string, Member>();
-  for (const member of asRows<Member>(options?.members)) if (member?.did) members.set(member.did, member);
   const profiles = new Map(asRows<Member>(options?.profiles).map((p) => [p.did, p]));
+  // A member is offered once their profile has arrived, as the space's people are listed elsewhere.
+  const members = new Map<string, Member>();
+  for (const did of asRows<string>(options?.members)) {
+    const profile = typeof did === 'string' ? profiles.get(did) : undefined;
+    if (profile) members.set(did, profile);
+  }
   // Somebody holding a part who has since left is still somebody the menu has to be able to untick.
   for (const person of on?.people ?? []) {
     if (!members.has(person.did)) members.set(person.did, profiles.get(person.did) ?? { did: person.did });

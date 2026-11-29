@@ -6,6 +6,7 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
 export const fieldGuideShell: TemplateSchema & { id: string } = {
+  schemaVersion: 1,
   id: 'field-guide',
   meta: { name: 'Field Guide', description: 'A naturalist group’s species and sightings', icon: 'binoculars' },
   type: 'Column',
@@ -18,7 +19,7 @@ export const fieldGuideShell: TemplateSchema & { id: string } = {
         {
           type: '$if',
           props: {
-            condition: { $: 'datasetStore.currentDataset' },
+            condition: { $: 'currentDataset' },
             then: {
               // The height of the window, with the header fixed and the section scrolling below it:
               // a section is then given a height, which a map has to have to fill the page.
@@ -43,12 +44,12 @@ export const fieldGuideShell: TemplateSchema & { id: string } = {
                         {
                           type: 'we-text',
                           props: { variant: 'heading-lg', tag: 'h1' },
-                          children: [{ $: 'spaceStore.currentSpace.name' }],
+                          children: [{ $: 'spaceSettings.currentSpace.name' }],
                         },
                         {
                           type: 'we-text',
                           props: { color: 'text-muted' },
-                          children: [{ $: 'spaceStore.currentSpace.description' }],
+                          children: [{ $: 'spaceSettings.currentSpace.description' }],
                         },
                       ],
                     },
@@ -60,14 +61,14 @@ export const fieldGuideShell: TemplateSchema & { id: string } = {
                   children: [
                     {
                       type: '$each',
-                      props: { items: { $: 'spaceStore.viewNav' }, as: 'view' },
+                      props: { items: { $: 'navigation.viewNav' }, as: 'view' },
                       children: [
                         {
                           type: 'we-button',
                           props: {
-                            variant: { $: "contains(routeStore.currentPath, view.segment) ? 'soft' : 'ghost'" },
+                            variant: { $: "contains(navigation.currentPath, view.segment) ? 'soft' : 'ghost'" },
                             size: 'sm',
-                            onClick: { $invoke: 'routeStore.navigate', args: [{ $: 'view.path' }] },
+                            onClick: { $invoke: 'navigation.navigate', args: [{ $: 'view.path' }] },
                           },
                           children: [
                             { type: 'we-icon', props: { name: { $: 'view.icon' } } },
