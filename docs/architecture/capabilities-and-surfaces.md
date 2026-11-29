@@ -44,6 +44,67 @@ that is only a kernel plus a declaration is a module.
 **Neither does how core it feels.** Calls are as central to WE as anything and are a module, because
 a deployment can ship without them and nothing else calls them.
 
+### A write of several records: a declared operation
+
+| The intent                                                | The surface                                                     |
+| --------------------------------------------------------- | --------------------------------------------------------------- |
+| One record written, read or deleted                       | `record.*` from a template, the `records` kernel from a module  |
+| A write of several records, or a read deciding a write    | **Declared operation** — `operations` in the declaring manifest |
+| Behaviour that is not a write: a device, a timer, a model | A store action (host or module), as above                       |
+
+A vote that must not count twice, a board with its columns, a post with its blocks: these are one
+act made of several writes, and a store method doing them one by one leaves half of them behind
+when the third fails, and gives every other caller its own copy of the steps to keep in agreement.
+An operation is that act declared as data (`@we/entities`' `operations/`, the format in
+`backend-shared/src/manifest.ts`) and run by one runner in one transaction, through the backend's own
+write path, so the write check judges each write as it would one made by hand.
+
+Everything that writes reaches the same runner: a template with
+`{ "$invoke": "ops.<namespace>.<name>", "args": [{ …params }] }`, a module store with
+`deps.operations.run(name, args)`, an agent with `run_operation`. The namespace is whoever declared
+it, assigned by the host: `core` for WE's own manifest, a module's id for what its
+`contributes.entities.manifest` declares (registered while the module is), a bundle's id for an
+app's. What a template may invoke is **derived**, never written: the effect summary says which
+entities it writes, `operationGroups.ts` maps those to the narrowest capability group that covers
+them, and a destructive one (a delete, an unlink) is confirmed by the host as `record.delete` is. An
+operation that writes counts as a write for the gesture rule; one that only reads does not.
+
+An entity the operation **chooses when it is called** (`oneOf` with a category: any record type, any
+block type) is not in that group, because nothing knows it before the call. The bag hands the runner
+a judgement instead (`admitsChosen`), asked with the entity actually passed, from the same table and
+the template's own grants: `core.deleteRecords` held by a template granted only `content` deletes a
+post and is refused a task state (`notGranted`), and no space template reaches the agent's own
+records through it, whatever the operation names. A category never stands for the widest group it
+might reach, which would make a generic delete need settings permission to delete a post.
+
+Every one of those callers reaches the runner through the host's operation runner,
+`operations.invoke` (`createOperations` in `app-shell/src/shared/invokeOperation.ts`), which does
+three things for every operation, so no store wraps one to do them. There is one runner per composed
+store graph, made by `composeStores` with its own queues and its own predictions (`createPredictions`
+in `@we/entities`), and the stores, the renderer's bindings and the components that invoke an
+operation are handed it; the entity stand-ins draw the predictions of the composition bound to them.
+So two compositions in one process never wait on, or draw, each other's writes.
+
+- **It draws the writes before they land.** The operation is run once speculatively, over the
+  dataset as the host sees it, recording its writes instead of making them; those writes are laid
+  over every read the host makes (the entity proxies' reads, and the renderer's data bindings through
+  `predictedBindings.ts`) until the real run, made with the same invocation id, has written rows of
+  the same ids and they have arrived. A failed run withdraws what was drawn. This replaced the
+  per-store holds (a board's, an involvement's, a reaction's): one mechanism, built on
+  `@we/optimism`'s rules for when to stop believing a held value, judged per read.
+- **It queues by the operation's `serial` key**, so two presses that both read before either wrote
+  run one after another, whatever called them.
+- **It says a failure once**: an error the operation declares in its own words, a refusal not at all
+  (the write check said it), anything else in the caller's.
+
+A store action that wraps an operation is kept only for host work around it that data cannot do:
+asking a workflow, settling a staged suggestion, keeping an undo history, an upload. See the
+[operations spec](../spec/operations/execution.md#running-speculatively) for what a host may draw.
+
+Reach for one when a store method would otherwise be a sequence of writes with a precondition
+between them. Do not reach for one for behaviour the step set cannot say — a device, the clock, a
+model call — which stays a store action.
+
 ### Called versus observed
 
 A capability that only **observes records and produces records** is never called by anyone — it is
@@ -106,7 +167,7 @@ widget). That is packaging; the modules still do not reach for each other at run
 
 ## A join between two capabilities is a policy, and policies live with the state they read
 
-"While a call's transcript is growing, keep extracting from it" is not transcription and not
+"While a call's transcript is growing, keep interpreting it" belongs to neither transcription nor
 interpretation. It is a **policy**, and putting it inside either capability is what creates a
 dependency between them — which is exactly how `@we/module-transcribe` came to hold the watch
 lifecycle and re-publish nine of interpretation's members.
@@ -164,7 +225,7 @@ Modules ship presentation, as data. `@we/module-notes` and `@we/module-call` con
 code at all; every piece of their UI is a schema fragment. That is right and does not change.
 
 What is wrong is presentation being _only_ available whole. A module's panel is usually several
-surfaces in one — the transcribe panel is a feed, a record control, an extraction readout, a
+surfaces in one — the transcribe panel is a feed, a record control, an interpretation readout, a
 proposals review and a target list — and an interface that wants them arranged differently can today
 only hand-write copies. So:
 

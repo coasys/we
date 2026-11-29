@@ -1,25 +1,17 @@
 import { moduleRegistry } from '@shared/registries/moduleRegistry';
 import { viewRegistry } from '@shared/registries/viewRegistry';
 import { type EditorHost, EditorHostProvider } from '@we/editor/runtime';
-import { compressImageToFileData, ImageBlock } from '@we/entities';
+import { canvasImageCodec, compressImageToFileData, ImageBlock } from '@we/entities';
 import type { TemplateSchema } from '@we/schema-shared';
 import type { ParentProps } from 'solid-js';
 
-import { useDatasetStore } from '../stores/DatasetStore';
-import { useEditorStore } from '../stores/EditorStore';
-import { useEditTarget } from '../stores/editTarget';
-import { useProfileStore } from '../stores/ProfileStore';
-import { useSessionStore } from '../stores/SessionStore';
-import { useShellStore } from '../stores/ShellStore';
-import { useSpaceStore } from '../stores/SpaceStore';
-import { useTemplateStore } from '../stores/TemplateStore';
-import { useThemeStore } from '../stores/ThemeStore';
+import { useStore } from '../stores/useStore';
 import { createOwnersPort } from './ownersPort';
 
 /**
  * WE's implementation of the editor's host port.
  *
- * The editor used to call `useAiStore()` / `useThemeStore()` / … directly, which is what made it
+ * The editor used to call `useAiStore()` / `useStore('themeStore')` / … directly, which is what made it
  * unusable outside WE — and what made the dependency graph circular, since the shell also imports
  * the editor's components. This file is the whole of that coupling, in one place, pointing one way.
  *
@@ -30,15 +22,15 @@ import { createOwnersPort } from './ownersPort';
  * of it changes this file and nothing in the editor.
  */
 export function EditorHostAdapter(props: ParentProps) {
-  const editor = useEditorStore();
-  const template = useTemplateStore();
-  const theme = useThemeStore();
-  const sessionStore = useSessionStore();
-  const datasetStore = useDatasetStore();
-  const profileStore = useProfileStore();
-  const space = useSpaceStore();
-  const shell = useShellStore();
-  const edit = useEditTarget();
+  const editor = useStore('editorStore');
+  const template = useStore('templateStore');
+  const theme = useStore('themeStore');
+  const sessionStore = useStore('sessionStore');
+  const datasetStore = useStore('datasetStore');
+  const profileStore = useStore('profileStore');
+  const space = useStore('spaceStore');
+  const shell = useStore('shellStore');
+  const edit = useStore('editTarget');
 
   /*
     The template port the editor edits through, answering with the edit target rather than the
@@ -116,7 +108,7 @@ export function EditorHostAdapter(props: ParentProps) {
 
     identity: {
       me: () => sessionStore.me(),
-      currentPerspective: () => datasetStore.currentDataset()?.handle ?? null,
+      currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
       orderedSidebarItems: () => space.orderedSidebarItems(),
       marketplaceJoined: () => datasetStore.marketplaceJoined(),
       spaceDefaultTemplateId: () => space.spaceDefaultTemplateId(),
@@ -130,18 +122,18 @@ export function EditorHostAdapter(props: ParentProps) {
     // this and the picker degrades to its URL tab.
     images: {
       list: async (limit = 60) => {
-        const perspective = datasetStore.currentDataset()?.handle;
-        if (!perspective) return [];
-        const blocks = await ImageBlock.findAll(perspective, { order: { createdAt: 'DESC' }, limit });
+        const handle = datasetStore.currentDataset()?.handle;
+        if (!handle) return [];
+        const blocks = await ImageBlock.findAll(handle, { order: { createdAt: 'DESC' }, limit });
         return blocks.map((b) => ({ id: b.id, src: b.src, altText: b.altText }));
       },
       upload: async (file) => {
-        const perspective = datasetStore.currentDataset()?.handle;
-        if (!perspective) throw new Error('no dataset to upload into');
-        // Standalone in the current perspective — no parent CollectionBlock, so it is reusable by
+        const handle = datasetStore.currentDataset()?.handle;
+        if (!handle) throw new Error('no dataset to upload into');
+        // Standalone in the current dataset — no parent CollectionBlock, so it is reusable by
         // future browse pickers exactly like a post-authored ImageBlock.
-        const fileData = await compressImageToFileData(file, 'bg-image');
-        const block = await ImageBlock.create(perspective, { src: fileData });
+        const fileData = await compressImageToFileData(canvasImageCodec, file, 'bg-image');
+        const block = await ImageBlock.create(handle, { src: fileData });
         return block.src;
       },
     },

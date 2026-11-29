@@ -27,7 +27,7 @@ const library: EntityManifest = {
     },
     Author: {
       properties: { name: { type: 'string', required: true } },
-      relations: { books: { target: 'Book', cardinality: 'many', reverseOf: 'author' } },
+      relations: { books: { target: 'Book', cardinality: 'many' } },
     },
     Tag: {
       properties: { label: { type: 'string', required: true } },
@@ -62,6 +62,26 @@ describe('EntityManifest', () => {
         path: 'entities.Book.relations.author.target',
         message: 'unknown target entity "Ghost"',
       });
+    }
+  });
+
+  it('rejects two relations that each name the other as reverseOf, since neither owns the link', () => {
+    const bad: EntityManifest = {
+      version: '1',
+      entities: {
+        Book: { properties: {}, relations: { author: { target: 'Author', cardinality: 'one', reverseOf: 'books' } } },
+        Author: { properties: {}, relations: { books: { target: 'Book', cardinality: 'many', reverseOf: 'author' } } },
+      },
+    };
+    const result = validateManifest(bad);
+    expect(result.valid).toBe(false);
+    if (!result.valid) {
+      expect(result.errors).toEqual([
+        {
+          path: 'entities.Author.relations.books.reverseOf',
+          message: expect.stringContaining('"Author.books" and "Book.author" each name the other as reverseOf'),
+        },
+      ]);
     }
   });
 
@@ -160,5 +180,39 @@ describe('EntityManifest', () => {
     it('lets an untyped relation opt out explicitly', () => {
       expect(resolvesPolymorphically({ target: '', cardinality: 'many', polymorphic: false })).toBe(false);
     });
+  });
+});
+
+describe('a type from a vocabulary outside WE', () => {
+  const question = (over: Partial<EntityManifest['entities'][string]> = {}): EntityManifest => ({
+    version: '1',
+    entities: {
+      Question: {
+        namespace: 'conv://',
+        flag: false,
+        properties: { text: { type: 'string', predicate: 'conv://text', required: true } },
+        relations: {},
+        ...over,
+      },
+    },
+  });
+
+  it('may name its namespace and carry no flag', () => {
+    expect(validateManifest(question()).valid).toBe(true);
+    expect(validateManifest(question({ namespace: 'https://example.org/ns#' })).valid).toBe(true);
+  });
+
+  it('needs a required property when it has no flag, since that is how its records are known', () => {
+    const result = validateManifest(question({ properties: { text: { type: 'string', predicate: 'conv://text' } } }));
+    expect(result.valid).toBe(false);
+    if (!result.valid) expect(result.errors.map((e) => e.path)).toContain('entities.Question.flag');
+  });
+
+  it('refuses a namespace that is not an IRI prefix', () => {
+    for (const namespace of ['conv', 'conv://Question', 'not an iri']) {
+      const result = validateManifest(question({ namespace }));
+      expect(result.valid, namespace).toBe(false);
+      if (!result.valid) expect(result.errors.map((e) => e.path)).toContain('entities.Question.namespace');
+    }
   });
 });

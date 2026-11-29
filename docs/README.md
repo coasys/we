@@ -18,6 +18,8 @@ New to WE? Start here.
 - [Pull Requests](contributing/pull-requests.md) — How a PR is described, reviewed and merged
 - [ad4m and Deploys](contributing/ad4m-and-deploys.md) — Which ad4m each build uses, where it deploys,
   pinning an ad4m change a WE PR needs, bumping the pin, and making a release
+- [End-to-end Tests](testing/e2e.md) — The three kinds of test past jsdom (browser layout, live
+  contract, journeys): where each lives, how to run it with `pnpm e2e`, and where it runs in CI
 
 ## Architecture
 
@@ -40,6 +42,12 @@ How to build with WE.
 
 Per-system docs live with the code — every `packages/<system>/` directory has a README
 (`graph-system`'s is the model), and packages with authoring rules carry a `CONVENTIONS.md`.
+
+## Specifications
+
+Normative specs of WE's portable formats, for another implementation to read and run the same data,
+each with a conformance suite: [spec/](spec/README.md) — [declared operations](spec/operations/README.md)
+and [the template format's stable core](spec/template/README.md).
 
 ## Decisions
 

@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseExpression } from '@we/expressions';
 import { describe, expect, it } from 'vitest';
 
 import { tokenVar } from '../../../design-system/utils/src/index.ts';
-import { parseExpression } from '../../shared/src/index.ts';
 import { bundleDsProps, bundleFeatures } from '../src/bundle';
 import { THEME_NAMES } from '../src/cases/style';
 
@@ -175,3 +175,133 @@ function emitFor(prop: string, value: string): string | undefined {
   if (prop === 'shadow') return tokenVar('shadow', value);
   return undefined;
 }
+
+/**
+ * The renderer family covers the stable core: every block-level type and every handler kind the
+ * format defines has at least one case. A type or handler added to the core without a case fails here.
+ */
+describe('render.json covers the core', () => {
+  const BLOCK_TYPES = [
+    '$each',
+    '$if',
+    '$single',
+    '$animate',
+    '$routes',
+    '$surface',
+    '$slot',
+    '$part',
+    '$panels',
+    '$agent',
+    '$ref',
+  ];
+  const HANDLER_KINDS = [
+    '$invoke',
+    '$setLocal',
+    '$toggleLocal',
+    '$toggleLocalIn',
+    '$callLocal',
+    '$touch',
+    '$resetLocal',
+    '$if',
+    'onSuccess',
+    'onError',
+    'onFinally',
+  ];
+  const render = load('render.json') as { cases: { id: string; template: unknown }[] };
+  const types = new Set<string>();
+  const handlers = new Set<string>();
+  const walk = (value: unknown, inHandler: boolean): void => {
+    if (Array.isArray(value)) return value.forEach((v) => walk(v, inHandler));
+    if (!value || typeof value !== 'object') return;
+    const record = value as Record<string, unknown>;
+    if (typeof record.type === 'string') types.add(record.type);
+    for (const [key, inner] of Object.entries(record)) {
+      if (inHandler && (key.startsWith('$') || key.startsWith('on'))) handlers.add(key);
+      // A handler is a prop named on[A-Z]…; everything under it is handler position.
+      walk(inner, inHandler || /^on[A-Z]/.test(key));
+    }
+  };
+  for (const c of render.cases) walk(c.template, false);
+
+  it('every block-level type has a case', () => {
+    expect(BLOCK_TYPES.filter((t) => !types.has(t))).toEqual([]);
+  });
+  it('every handler kind has a case', () => {
+    expect(HANDLER_KINDS.filter((h) => !handlers.has(h))).toEqual([]);
+  });
+});
+
+/**
+ * The validator family covers every refusal the format names as invalid: a rule the spec calls an
+ * error without a case here is a rule a second validator is never held to.
+ */
+describe('validate.json covers the refusals the format names', () => {
+  const REQUIRED = [
+    'validate.valid.minimal',
+    'validate.version.newer',
+    'validate.version.not-a-number',
+    'validate.structure.unknown-key',
+    'validate.structure.query-in-children',
+    'validate.structure.handler-in-children',
+    'validate.structure.defs-not-root',
+    'validate.if.children',
+    'validate.slot.in-template',
+    'validate.reset-local.not-scope',
+    'validate.value.unknown-radius',
+    'validate.ref.missing',
+    'validate.ref.cycle',
+    'validate.scope.route-reads-root',
+    'validate.node-prop.judged',
+  ];
+  const cases = (load('validate.json') as { cases: { id: string; valid: boolean; errors: unknown[] }[] }).cases;
+  it('has a case for each', () => {
+    const ids = new Set(cases.map((c) => c.id));
+    expect(REQUIRED.filter((id) => !ids.has(id))).toEqual([]);
+  });
+  it('says valid exactly when it lists no errors', () => {
+    expect(cases.filter((c) => c.valid !== (c.errors.length === 0)).map((c) => c.id)).toEqual([]);
+  });
+});
+
+/**
+ * The safety refusals: every rule a host enforces (grants, gestures, confirmation) in `safety.json`,
+ * and every rule a renderer enforces (elements and URLs) in `render.json`, each with a case that is
+ * refused and one that is not.
+ */
+describe('safety.json and render.json cover the safety rules', () => {
+  const safety = (load('safety.json') as { cases: { id: string }[] }).cases.map((c) => c.id);
+  const render = (load('render.json') as { cases: { id: string }[] }).cases.map((c) => c.id);
+  it('has host cases for grants, gestures and confirmation', () => {
+    for (const rule of ['safety.grant.', 'safety.gesture.', 'safety.confirm.'])
+      expect(safety.filter((id) => id.startsWith(rule)).length, rule).toBeGreaterThanOrEqual(2);
+  });
+  it('has renderer cases for elements, URLs and srcdoc', () => {
+    for (const id of [
+      'render.safety.native-tags',
+      'render.safety.native-tags-more',
+      'render.safety.javascript-href',
+      'render.safety.url-schemes',
+      'render.safety.inline-handler-text',
+      'render.safety.srcdoc',
+    ])
+      expect(render, id).toContain(id);
+  });
+});
+
+/** Panel resolution: both questions, and every rung of the placement. */
+describe('panels.json covers resolution', () => {
+  const cases = (load('panels.json') as { cases: { id: string; op: string }[] }).cases;
+  it('asks which panels are present and where each is', () => {
+    expect(new Set(cases.map((c) => c.op))).toEqual(new Set(['active', 'placement']));
+  });
+  it('has a case for each rung and for a change of template', () => {
+    const ids = cases.map((c) => c.id);
+    for (const id of [
+      'panels.placement.suggestion',
+      'panels.placement.declaration',
+      'panels.placement.disposition',
+      'panels.placement.template-switch',
+    ])
+      expect(ids, id).toContain(id);
+  });
+});

@@ -19,31 +19,7 @@
  */
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
 import { buildTemplateBag, CHROME_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
-import {
-  isValidThemeKey,
-  useAccountStore,
-  useAppStore,
-  useBundleStore,
-  useChatStore,
-  useClockStore,
-  useDatasetStore,
-  useDeviceStore,
-  useEditorStore,
-  useIdentityStore,
-  useInterpretationStore,
-  usePresenceStore,
-  useProfileStore,
-  useRecordStore,
-  useRouteStore,
-  useRuntimeStore,
-  useSessionStore,
-  useShapeStore,
-  useShellStore,
-  useSpaceStore,
-  useTemplateStore,
-  useThemeStore,
-  useWorkflowStore,
-} from '@we/app-shell/solid';
+import { isValidThemeKey, useStore } from '@we/app-shell/solid';
 import { manifestEntries, routeQuery } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { deepUnwrap, parseOverrides, pruneUnresolvedWhere, resolveProp, scopeIsAnchored } from '@we/schema-shared';
@@ -115,28 +91,28 @@ function serializable(value: unknown, depth = 0): { ok: true; value: unknown } |
 const WORKFLOW_EPOCH_MS = 1759276800000;
 
 export function RecorderBridge() {
-  const sessionStore = useSessionStore();
-  const accountStore = useAccountStore();
-  const runtimeStore = useRuntimeStore();
-  const datasetStore = useDatasetStore();
-  const profileStore = useProfileStore();
-  const editorStore = useEditorStore();
-  const appStore = useAppStore();
-  const spaceStore = useSpaceStore();
-  const shapeStore = useShapeStore();
-  const recordStore = useRecordStore();
-  const themeStore = useThemeStore();
-  const templateStore = useTemplateStore();
-  const routeStore = useRouteStore();
-  const shellStore = useShellStore();
-  const chatStore = useChatStore();
-  const presenceStore = usePresenceStore();
-  const interpretationStore = useInterpretationStore();
-  const clockStore = useClockStore();
-  const bundleStore = useBundleStore();
-  const workflowStore = useWorkflowStore();
-  const identityStore = useIdentityStore();
-  const deviceStore = useDeviceStore();
+  const sessionStore = useStore('sessionStore');
+  const accountStore = useStore('accountStore');
+  const runtimeStore = useStore('runtimeStore');
+  const datasetStore = useStore('datasetStore');
+  const profileStore = useStore('profileStore');
+  const editorStore = useStore('editorStore');
+  const appStore = useStore('appStore');
+  const spaceStore = useStore('spaceStore');
+  const shapeStore = useStore('shapeStore');
+  const recordStore = useStore('recordStore');
+  const themeStore = useStore('themeStore');
+  const templateStore = useStore('templateStore');
+  const routeStore = useStore('routeStore');
+  const shellStore = useStore('shellStore');
+  const chatStore = useStore('chatStore');
+  const presenceStore = useStore('presenceStore');
+  const interpretationStore = useStore('interpretationStore');
+  const clockStore = useStore('clockStore');
+  const bundleStore = useStore('bundleStore');
+  const workflowStore = useStore('workflowStore');
+  const identityStore = useStore('identityStore');
+  const deviceStore = useStore('deviceStore');
 
   onMount(() => {
     const stores: Json = {
