@@ -15,7 +15,7 @@ export type EntityClass = { new (...args: any[]): unknown } & Record<string, any
  * `/classes` (the AD4M implementations, which a backend adapter *registers*). A bundler that
  * emits those entries without sharing chunks gives each its own module scope, and the two halves
  * then talk to different maps: everything registers successfully, every lookup fails, and the
- * symptom ("Model X is not available in this perspective") points at data rather than at
+ * symptom ("Model X is not available in this dataset") points at data rather than at
  * bundling. Keying the state globally makes the failure impossible instead of merely unlikely.
  */
 const REGISTRY_KEY = Symbol.for('we.models.registry');
@@ -36,7 +36,7 @@ export function registerEntity(name: string, modelClass: EntityClass): void {
 /**
  * Remove a globally registered model — a feature module being unregistered.
  *
- * Note this only detaches the *class*; any SDNA already installed in a perspective, and any data
+ * Note this only detaches the *class*; any SDNA already installed in a dataset, and any data
  * written through it, remain. Removing those is a separate decision (uninstall semantics) that has to
  * be made deliberately rather than as a side effect of disabling a module.
  */
@@ -54,55 +54,54 @@ export function getRegisteredEntityNames(): string[] {
   return Object.keys(entityRegistry);
 }
 
-// ─── Per-perspective registry (synthesised classes, scoped by UUID) ───────────
+// ─── Per-dataset registry (synthesised classes, scoped by UUID) ───────────
 
-const perspectiveEntityRegistry: Map<string, Record<string, EntityClass>> = (globalRegistries[
-  REGISTRY_BY_DATASET_KEY
-] ??= new Map<string, Record<string, EntityClass>>());
+const entitiesByDataset: Map<string, Record<string, EntityClass>> = (globalRegistries[REGISTRY_BY_DATASET_KEY] ??=
+  new Map<string, Record<string, EntityClass>>());
 
-/** Register a batch of synthesised Ad4mModel classes for a specific perspective UUID. */
-export function registerDynamicEntities(perspectiveUuid: string, models: Record<string, EntityClass>): void {
-  perspectiveEntityRegistry.set(perspectiveUuid, models);
+/** Register a batch of synthesised Ad4mModel classes for a specific dataset id. */
+export function registerDynamicEntities(datasetId: string, models: Record<string, EntityClass>): void {
+  entitiesByDataset.set(datasetId, models);
 }
 
 /**
- * Add classes to a perspective's dynamic registry without dropping what is already there.
+ * Add classes to a dataset's dynamic registry without dropping what is already there.
  *
- * `registerDynamicEntities` *replaces* the perspective's map — correct for the foreign-schema sweep
+ * `registerDynamicEntities` *replaces* the dataset's map — correct for the foreign-schema sweep
  * that owns it, and wrong for a second contributor: space-shape classes registered after the sweep
  * would otherwise erase every foreign class (or be erased by the next sweep, depending on order).
  * The given classes win name collisions within the dynamic map; native classes still win over both
  * in `getEntityForDataset`, so a space shape can never shadow core vocabulary.
  */
-export function mergeDynamicEntities(perspectiveUuid: string, models: Record<string, EntityClass>): void {
-  const existing = perspectiveEntityRegistry.get(perspectiveUuid) ?? {};
-  perspectiveEntityRegistry.set(perspectiveUuid, { ...existing, ...models });
+export function mergeDynamicEntities(datasetId: string, models: Record<string, EntityClass>): void {
+  const existing = entitiesByDataset.get(datasetId) ?? {};
+  entitiesByDataset.set(datasetId, { ...existing, ...models });
 }
 
 /**
  * UUID-aware model lookup.
- * Prefers globally registered (WE-native) classes over per-perspective
+ * Prefers globally registered (WE-native) classes over per-dataset
  * synthesised classes, because native classes carry full decorator metadata
  * (transform functions etc.) that SHACL-synthesised classes can never have.
- * Falls back to the per-perspective registry for genuinely external models
+ * Falls back to the per-dataset registry for genuinely external models
  * (e.g. Flux models not known to WE at compile time).
  * Returns `undefined` (rather than throwing) so callers can fall back gracefully.
  */
 /**
- * `dataset` is the renderer's opaque dataset handle — for this backend, a `PerspectiveProxy`.
- * Deriving the registry key from it is deliberately the host's job: the renderer never inspects a
- * handle, so only here is the concrete type known. Note `uuid` must be read rather than `id`, since
- * a `PerspectiveProxy` also carries an unrelated `id` (a subscription id) that must not win.
+ * `dataset` is the renderer's opaque dataset handle. Deriving the registry key from it is
+ * deliberately the host's job: the renderer never inspects a handle, so only here is its shape
+ * read. Note `uuid` must be read rather than `id`, since a handle may also carry an unrelated `id`
+ * (a subscription id) that must not win.
  */
 export function getEntityForDataset(name: string, dataset?: unknown): EntityClass | undefined {
   // Prefer globally registered native class first
   const global = entityRegistry[name];
   if (global) return global;
 
-  // Fall back to per-perspective synthesised class (external models)
-  const perspectiveUuid = (dataset as { uuid?: string } | undefined)?.uuid;
-  if (perspectiveUuid) {
-    return perspectiveEntityRegistry.get(perspectiveUuid)?.[name];
+  // Fall back to per-dataset synthesised class (external models)
+  const datasetId = (dataset as { uuid?: string } | undefined)?.uuid;
+  if (datasetId) {
+    return entitiesByDataset.get(datasetId)?.[name];
   }
   return undefined;
 }
@@ -128,11 +127,57 @@ export function getEntityTargetClass(m: EntityClass): string | undefined {
   return anyClass.generateSHACL().shape?.targetClass;
 }
 
+const targetClassByModel = new WeakMap<EntityClass, string | null>();
+
+/** {@link getEntityTargetClass}, once per class: a class's shape does not change after it is built. */
+function targetClassOf(m: EntityClass): string | null {
+  if (targetClassByModel.has(m)) return targetClassByModel.get(m)!;
+  let targetClass: string | null = null;
+  try {
+    targetClass = getEntityTargetClass(m) ?? null;
+  } catch {
+    // A class that cannot build its shape has no target class to be found by.
+  }
+  targetClassByModel.set(m, targetClass);
+  return targetClass;
+}
+
+/**
+ * The name a registered class goes by, found by its target class — or `undefined` when no class the
+ * dataset can reach has that target class.
+ *
+ * A backend that addresses classes by target class answers with one: a record read through several
+ * classes says which it was read as by the class's target class, not by the name WE gave it. This is
+ * the way back to the name. The order is {@link getEntityForDataset}'s: a native class first, then
+ * the dataset's own. Two apps can each have a class of one name (`we://Topic` and `flux://Topic`), so
+ * the name a foreign class is registered under is not always its local name — it is whatever
+ * `registerDynamicEntities` was given, and this answers that.
+ */
+export function getEntityNameByTargetClass(targetClass: string, dataset?: unknown): string | undefined {
+  for (const [name, model] of Object.entries(entityRegistry)) {
+    if (targetClassOf(model) === targetClass) return name;
+  }
+  const datasetId = (dataset as { uuid?: string } | undefined)?.uuid;
+  const dynamic = datasetId ? entitiesByDataset.get(datasetId) : undefined;
+  for (const [name, model] of Object.entries(dynamic ?? {})) {
+    // A foreign class registered under a name before WE's own class of that name was (a module
+    // registered after the dataset opened) does not take the name from it.
+    if (name in entityRegistry) continue;
+    if (targetClassOf(model) === targetClass) return name;
+  }
+  return undefined;
+}
+
 // ─── Transactions ─────────────────────────────────────────────────────────────
 
 /**
  * A write group: everything performed inside `run` with the given token commits together where
  * the backend supports atomicity. The token is opaque — backends mint their own.
+ *
+ * What a runner promises, where it can: when `run` resolves, the writes carrying the token land as
+ * one commit, and anything watching hears of them once, after it; when `run` throws, none of them
+ * land and the error reaches the caller unchanged. A runner that cannot keep a part of that says so
+ * where it is registered.
  */
 export type EntityTransactionRunner = <R>(
   dataset: unknown,
@@ -141,8 +186,8 @@ export type EntityTransactionRunner = <R>(
 
 /**
  * Passthrough until a backend registers better: the callback runs with no token, so every write
- * commits individually. Correct for backends without batching (the inmemory one), and the honest
- * default for a backend that forgot to register — writes still land, atomicity is simply absent.
+ * commits individually. The honest default for a backend without batching, or one that forgot to
+ * register — writes still land, atomicity is simply absent.
  */
 let transactionRunner: EntityTransactionRunner = (_dataset, run) => run({});
 
@@ -165,6 +210,34 @@ export function registerTransactionRunner(runner: EntityTransactionRunner): void
  * unpositioned for as long as its placement took to land, then moved it. A nested batch would have
  * been the other way to express this and is worse — the inner one would commit on its own, which is
  * exactly the intermediate state being avoided.
+ *
+ * ## Reads inside one see committed state only
+ *
+ * A write carrying the token is staged, and nothing reads it until the group commits — `fn`'s own
+ * reads included. So a `findOne` for a record created a line earlier finds nothing, and a write that
+ * needs that record names it by the id the create returned (or the id the caller chose for it with
+ * `create`'s `id` option) instead of finding it. That is the one rule every backend can keep, and the
+ * one a runner of compound writes is built on: it holds the group's pending writes itself, rather
+ * than asking the backend to show them back.
+ *
+ * Naming one in a write works everywhere, by id as well as by instance: as a create's relations or
+ * `parent`, through the relation writes on the instance a create returned, and as the record the
+ * static `setRelation`/`addRelation`/`removeRelation` are addressed to. A relation write needs only the
+ * record's id and how its entity stores the relation, not a read of the record, so a backend must
+ * not answer one onto a record the group created by finding nothing and writing nothing. Within the
+ * group such a record holds only what the group wrote to it, so a `setRelation` there replaces that.
+ *
+ * ## The write check sees the group's own writes
+ *
+ * Reads see committed state; the write check does not. Each write in the group is judged against
+ * the records as the group's earlier writes leave them: a second write to a record the group
+ * created is judged against that record, with the writer as its author, and one to a record the
+ * group edited or deleted against the edit or the absence. What a check is told is
+ * {@link EntityWrite.record}, and it is the backend's to answer — never the caller's, since a
+ * caller that could say what the record holds could say whatever lets the write through.
+ *
+ * A write inside `fn` that does not carry the token is not part of the group: it lands when it is
+ * made, and is not undone if `fn` later throws.
  */
 export function runEntityTransaction<R>(
   dataset: unknown,
@@ -200,7 +273,16 @@ export interface EntityWrite {
   relation?: string;
   /** For a create, its fields; for an edit, the changed fields' new values. */
   data?: Record<string, unknown>;
-  /** The record as it stands, or `null` when there is none. */
+  /**
+   * The record as it stands before this write, or `null` when there is none — answered by the
+   * backend, never passed in by whoever asked for the write.
+   *
+   * Inside a transaction it is the record as the transaction has staged it: one created earlier in
+   * the same group, with `author` the writer; one edited earlier, with the edit laid over it; one
+   * deleted earlier, `null`. Outside one, or for a record the group has not touched, the committed
+   * record. So a policy judges a compound write by what it does, and a record that is made and then
+   * edited in one act is edited by its author (see `runEntityTransaction`).
+   */
   record?: () => Promise<WrittenRecord | null> | WrittenRecord | null;
 }
 
@@ -230,6 +312,53 @@ export function registerEntityWriteCheck(check: EntityWriteCheck | null): void {
 /** What a backend calls before a write. Resolves when the write may go ahead; rejects with why not. */
 export async function checkEntityWrite(write: EntityWrite): Promise<void> {
   await globalWriteCheck[WRITE_CHECK_KEY]?.(write);
+}
+
+// ─── A dataset's identity domain ──────────────────────────────────────────────
+
+/**
+ * A dataset that names itself by a record this agent does not hold yet: a space joined before its
+ * own `Space` record has synced. Its identity ids cannot be derived until the record arrives.
+ */
+export interface DomainArriving {
+  readonly arriving: true;
+}
+
+/** A dataset's identity domain: the naming record's id, `null` for a dataset that names nothing, or arriving. */
+export type IdentityDomain = string | null | DomainArriving;
+
+/**
+ * What an identity-keyed record's id is derived within, given the handle a write carries: the id of
+ * the record naming the dataset itself (a space's own `Space` record), nothing for a dataset that
+ * names nothing (a personal one, a system one), or `{ arriving: true }` for one that names itself by
+ * a record not held yet.
+ */
+export type IdentityDomainOf = (dataset: unknown) => Promise<IdentityDomain | undefined> | IdentityDomain | undefined;
+
+export const isDomainArriving = (domain: unknown): domain is DomainArriving =>
+  typeof domain === 'object' && domain !== null && (domain as { arriving?: unknown }).arriving === true;
+
+// On the global, as the write check is, so a second copy of this module sees what the host registered.
+const DOMAIN_KEY = Symbol.for('we.models.identityDomain');
+const globalDomain = globalThis as unknown as { [DOMAIN_KEY]?: IdentityDomainOf | null };
+
+/**
+ * The host registers how a dataset's identity domain is found from its handle (see
+ * `deriveIdentityId`). Registered once, by whoever knows which record names each dataset, so no
+ * caller of an operation has to remember to pass it: one that forgot would make a space's vocabulary
+ * with the ids a personal dataset gives, and every other member's with the space's. `null` removes it.
+ */
+export function registerIdentityDomain(of: IdentityDomainOf | null): void {
+  globalDomain[DOMAIN_KEY] = of;
+}
+
+/**
+ * The dataset's identity domain, as the host registered it says: `null` when it has none or nothing
+ * registered can say.
+ */
+export async function identityDomainOf(dataset: unknown): Promise<IdentityDomain> {
+  const domain = await globalDomain[DOMAIN_KEY]?.(dataset);
+  return isDomainArriving(domain) ? domain : domain || null;
 }
 
 // ─── File storage ─────────────────────────────────────────────────────────────

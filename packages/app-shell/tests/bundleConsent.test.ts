@@ -14,7 +14,15 @@ const [first, second, third] = groups;
 const judged = (over: { groups?: CapabilityGroup[]; modules?: string[]; recordTypes?: string[] } = {}) => ({
   groups: over.groups ?? [first],
   modules: over.modules ?? ['polls'],
-  adds: { spaceTemplates: [], sections: [], pages: [], themes: [], recordTypes: over.recordTypes ?? ['Species'] },
+  adds: {
+    spaceTemplates: [],
+    sections: [],
+    pages: [],
+    themes: [],
+    recordTypes: over.recordTypes ?? ['Species'],
+    operations: [],
+    workflows: [],
+  },
 });
 
 describe('what a newer version asks for', () => {
@@ -55,12 +63,14 @@ describe('the agreement on the install record', () => {
     pages: [],
     themes: [],
     recordTypes: [],
+    workflows: [],
+    operations: {},
   } as never;
 
   it('is kept, and read back with the record', () => {
     const granted = grantOf(judged({ groups: [first, second] }));
     const entry = installedEntry(pieces, { name: 'Field guide', icon: 'leaf', at: 'now', granted, digest: 'abc' });
-    const [read] = readInstalledBundles(JSON.stringify(withInstalled([], entry)));
+    const [read] = readInstalledBundles(withInstalled([], entry));
     expect(read.granted).toEqual(granted);
     expect(read.digest).toBe('abc');
     expect(whatIsNew(judged({ groups: [first, second] }), read.granted)).toEqual({

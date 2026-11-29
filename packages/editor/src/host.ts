@@ -55,7 +55,7 @@ export interface TemplatePort {
   updateTemplate: (next: TemplateSchema) => void;
   switchTemplate: (id: string) => void;
   persistCurrentTemplate: () => Promise<unknown>;
-  publishToSpace: (perspectiveUuid: string, spaceName: string) => Promise<boolean>;
+  publishToSpace: (datasetId: string, spaceName: string) => Promise<boolean>;
   operationLoading: () => string | null;
   installFromMarketplace: (templateId: string) => Promise<void>;
   deleteMarketplaceTemplate: (templateId: string) => Promise<void>;
@@ -112,7 +112,7 @@ export interface ThemePort {
   /** The person's display needs (`DisplayPreferences` in @we/themes), applied over any theme. */
   displayPreferences: () => DisplayPreferences;
   setDisplayPreference: <K extends keyof DisplayPreferences>(key: K, value: DisplayPreferences[K] | null) => unknown;
-  publishToSpace: (perspectiveUuid: string, spaceName: string) => Promise<boolean>;
+  publishToSpace: (datasetId: string, spaceName: string) => Promise<boolean>;
   publishToMarketplace: (options: PublishOptions) => Promise<unknown>;
 }
 
@@ -145,21 +145,16 @@ export interface SessionPort {
   redo: () => Promise<void>;
   pushSnapshot: () => void;
   /**
-   * Keep the edit just made — persisted where it can be, buffered where it cannot.
-   *
-   * Call this rather than `templates.persistCurrentTemplate`, which no-ops on a template with no
-   * record of its own: editing a built-in in the visual editor moved the canvas, wrote nothing,
-   * buffered nothing, and lost it on the next switch. Whether an edit can be saved in place is the
-   * host's question — `isReadOnly` is the host's answer — so the branch belongs there and not in
-   * five call sites here.
+   * Keep the edit just made: save the working copy to its record. Call this rather than
+   * `templates.persistCurrentTemplate`, so whether an edit can be saved stays the host's question.
    */
   commitEdit: () => Promise<void>;
 
   // The template being worked on
   templateName: () => string;
   templateIcon: () => string;
+  /** Built in, so not editable in place. No session opens on one (it is forked first); controls disable on it anyway. */
   isReadOnly: () => boolean;
-  hasPendingChanges: () => boolean;
   startFork: () => void;
   startFresh: () => void;
   pickerOpen: () => boolean;
@@ -216,7 +211,7 @@ export interface EditorAssistantStatus {
 /** Who the user is, and which dataset the editor is working against. */
 export interface EditorIdentityPort {
   me: () => { did?: string } | undefined;
-  currentPerspective: () => unknown;
+  currentDataset: () => unknown;
   orderedSidebarItems: () => { uuid: string; name: string; avatar?: string; spaceId: string }[];
   marketplaceJoined: () => boolean;
   spaceDefaultTemplateId: () => string;

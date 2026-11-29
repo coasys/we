@@ -26,7 +26,7 @@
  * deliberately not folded into each other — `null` is a value, `undefined` is an absence, and the
  * where-language treats them differently.
  */
-import { markReactive, NAMESPACE, namespace } from '../../shared/src/index.ts';
+import { markReactive, NAMESPACE, namespace } from '@we/expressions';
 
 export type EncodedValue = null | boolean | number | string | EncodedValue[] | { [key: string]: EncodedValue };
 

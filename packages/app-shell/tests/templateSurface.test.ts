@@ -25,18 +25,25 @@ import {
   buildTemplateBag,
   CAPABILITY_GROUPS,
   CHROME_TIER,
+  inspectTemplateSurface,
+  PROFILE_HOMES,
   SPACE_TIER,
   TEMPLATE_SURFACE,
 } from '../src/shared/registries/templateSurface';
 
-const storesDir = join(dirname(fileURLToPath(import.meta.url)), '../src/frameworks/solid/stores');
+const here = dirname(fileURLToPath(import.meta.url));
+/*
+  Every store lives in `shared/stores/`, on the reactivity port; the Solid half keeps only the hook
+  that reaches them. Read as a list so a second home for stores is one entry here.
+*/
+const storeDirs = [join(here, '../src/shared/stores')];
 
 /** Members declared on each `export interface …Store`, read from the source. */
 function declaredMembers(): Map<string, string[]> {
   const found = new Map<string, string[]>();
-  for (const file of readdirSync(storesDir)) {
+  for (const file of storeDirs.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name)))) {
     if (!file.endsWith('.tsx') && !file.endsWith('.ts')) continue;
-    const source = readFileSync(join(storesDir, file), 'utf8');
+    const source = readFileSync(file, 'utf8');
     const match = /export interface (\w+Store) \{([\s\S]*?)\n\}/.exec(source);
     if (!match) continue;
     const [, name, body] = match;
@@ -54,8 +61,10 @@ describe('the surface manifest describes the stores that exist', () => {
   it('reads a non-trivial set of stores, so the checks below mean something', () => {
     // Guards the guard: a renamed interface or a moved directory would otherwise make every
     // assertion below pass by finding nothing at all.
-    expect(declared.size).toBeGreaterThanOrEqual(12);
+    expect(declared.size).toBeGreaterThanOrEqual(20);
     expect(declared.get('spaceStore')?.length).toBeGreaterThan(30);
+    // And from the shared half, where converted stores live.
+    expect(declared.get('sessionStore')?.length).toBeGreaterThan(20);
   });
 
   it('classifies every member of every store', () => {
@@ -166,7 +175,7 @@ describe('what the space tier can reach', () => {
 
   it('keeps the agent root dataset for chrome, and away from a space', () => {
     /*
-      A handle to the agent's own perspective is what a `$query`'s `dataset` resolves against, and
+      A handle to the agent's own dataset is what a `$query`'s `dataset` resolves against, and
       `AgentSettings` — which lives there — carries the Claude API key. So a space's template must
       not hold one.
 
@@ -180,17 +189,17 @@ describe('what the space tier can reach', () => {
 
   it('can still render and take part in a space', () => {
     for (const path of [
-      'spaceStore.currentSpace',
+      'spaceSettings.currentSpace',
       'spaceStore.createPost',
-      'spaceStore.upsertSignal',
-      'spaceStore.members',
+      'spaceStore.moveCardToColumn',
+      'identity.memberDids',
       'spaceStore.unreadNodeIds',
       'spaceStore.myMentions',
       'spaceStore.uploadFile',
-      'presenceStore.onlineHere',
-      'routeStore.navigate',
-      'routeStore.setParam',
-      'profileStore.profiles',
+      'presence.onlineHere',
+      'navigation.navigate',
+      'navigation.setParam',
+      'identity.profiles',
       'record.create',
     ]) {
       expect(reaches(spaceBag, path), path).toBe(true);
@@ -230,6 +239,19 @@ describe('what the space tier can reach', () => {
     }
   });
 
+  it('reads a store member held behind a getter afresh, as the template on screen is', () => {
+    // A live document may hand out a new tree per edit; read once at build, the bag would keep the first.
+    let shown = { id: 'first' };
+    const templateStore = {
+      get currentTemplate() {
+        return shown;
+      },
+    };
+    const bag = buildTemplateBag({ templateStore }, { grants: SPACE_TIER }) as { templateStore: typeof templateStore };
+    shown = { id: 'second' };
+    expect(bag.templateStore.currentTemplate.id).toBe('second');
+  });
+
   it('never puts host wiring in either bag', () => {
     for (const [store, spec] of Object.entries(TEMPLATE_SURFACE)) {
       for (const [member, value] of Object.entries(spec)) {
@@ -260,7 +282,8 @@ describe('destructive actions', () => {
     spaceStore.createPost('x');
 
     // The guard is consulted for the destructive one and nothing else, and refusing means the
-    // method never runs — the template gets `undefined`, the same as any action it cannot reach.
+    // method never runs — the template gets `REFUSED`, which `$invoke` treats as the nothing any
+    // action it cannot reach answers.
     expect(asked).toEqual(['spaceStore.removeSpace']);
     expect(removed).toEqual(['post']);
   });
@@ -284,14 +307,14 @@ describe('space-configuring actions are pinned to the space on screen', () => {
     {
       spaceStore: {
         updateSpaceMeta: record(),
-        setSpaceDefaultTemplate: record(),
         setModuleEnabled: record(),
-        updateSpaceImage: record(),
+        setViewVisible: record(),
       },
     },
     { grants: SPACE_TIER },
   );
   const spaceStore = bag.spaceStore as Record<string, (...args: unknown[]) => unknown>;
+  const spaceSettings = bag.spaceSettings as Record<string, (...args: unknown[]) => unknown>;
 
   beforeEach(() => {
     calls.length = 0;
@@ -308,9 +331,9 @@ describe('space-configuring actions are pinned to the space on screen', () => {
   });
 
   it('leaves an ordinary call untouched', () => {
-    spaceStore.setSpaceDefaultTemplate('gardening');
-    spaceStore.updateSpaceImage('avatar', 'a-file');
-    expect(calls).toEqual([['gardening'], ['avatar', 'a-file']]);
+    spaceSettings.setViewVisible('cards', false);
+    spaceStore.updateSpaceMeta({ name: 'Renamed' });
+    expect(calls).toEqual([['cards', false], [{ name: 'Renamed' }]]);
   });
 
   /*
@@ -414,7 +437,7 @@ describe('the gesture gate', () => {
     const calls: string[] = [];
     const stores = {
       record: { create: () => calls.push('record.create') },
-      routeStore: { navigate: () => calls.push('routeStore.navigate') },
+      routeStore: { navigate: () => calls.push('navigation.navigate') },
       modules: {
         notes: {
           save: markAction(() => calls.push('notes.save'), 'save'),
@@ -426,7 +449,7 @@ describe('the gesture gate', () => {
     };
     const bag = buildTemplateBag(stores, { grants: SPACE_TIER, gesture }) as unknown as {
       record: { create: () => unknown };
-      routeStore: { navigate: () => unknown };
+      navigation: { navigate: () => unknown };
       modules: { notes: { save: () => unknown; open: () => unknown; share: () => unknown } };
     };
     return { bag, calls };
@@ -448,9 +471,9 @@ describe('the gesture gate', () => {
 
   it('lets an ambient action run unasked — a host one or a module one', () => {
     const { bag, calls } = bagWith('enforce');
-    bag.routeStore.navigate();
+    bag.navigation.navigate();
     bag.modules.notes.open();
-    expect(calls).toEqual(['routeStore.navigate', 'notes.open']);
+    expect(calls).toEqual(['navigation.navigate', 'notes.open']);
   });
 
   it('only says so when reporting', () => {
@@ -490,7 +513,7 @@ describe('a template cannot send a chat question or pick its scope', () => {
     };
     const bag = buildTemplateBag(stores, { grants: options.grants, gesture: options.gesture }) as unknown as {
       chatStore: { openChat: (input?: Record<string, unknown>) => unknown };
-      shellStore: {
+      viewState: {
         openPanel: (panel: string, inputs?: Record<string, unknown>, opts?: Record<string, unknown>) => unknown;
       };
     };
@@ -507,16 +530,16 @@ describe('a template cannot send a chat question or pick its scope', () => {
 
   it('pins the chat to the space on screen — another uuid, or none, cannot widen it', () => {
     const { bag, openChat } = chatBag({ grants: SPACE_TIER, dataset: { id: 'uuid-here' }, gesture: 'enforce' });
-    asked(() => bag.chatStore.openChat({ perspectiveUuid: 'uuid-other' }));
-    expect(openChat).toHaveBeenCalledWith({ perspectiveUuid: 'uuid-here' });
+    asked(() => bag.chatStore.openChat({ datasetId: 'uuid-other' }));
+    expect(openChat).toHaveBeenCalledWith({ datasetId: 'uuid-here' });
 
     // No dataset loaded yet: the uuid arrives present-but-empty — openChat opens nothing,
     // never the global chat.
     const { bag: bag2, openChat: open2 } = chatBag({ grants: SPACE_TIER, dataset: null, gesture: 'enforce' });
-    asked(() => bag2.chatStore.openChat({ perspectiveUuid: 'uuid-other' }));
+    asked(() => bag2.chatStore.openChat({ datasetId: 'uuid-other' }));
     const request2 = open2.mock.calls[0][0] as Record<string, unknown>;
-    expect('perspectiveUuid' in request2).toBe(true);
-    expect(request2.perspectiveUuid).toBeUndefined();
+    expect('datasetId' in request2).toBe(true);
+    expect(request2.datasetId).toBeUndefined();
   });
 
   it('still asks the gesture first — no press, no call at all', () => {
@@ -530,19 +553,114 @@ describe('a template cannot send a chat question or pick its scope', () => {
     const { bag, openChat } = chatBag({ grants: CHROME_TIER, dataset: null });
     bag.chatStore.openChat({ draft: 'host asks' });
     // Chrome is schema too: its question also fills the composer — only app code sends. Its
-    // perspective, though, is its own to name (unpinned).
+    // dataset, though, is its own to name (unpinned).
     const request = openChat.mock.calls[0][0] as Record<string, unknown>;
     expect(request.prefill).toBe('host asks');
-    expect('perspectiveUuid' in request).toBe(false);
+    expect('datasetId' in request).toBe(false);
   });
 
   it('cannot write into another scope or claim a person asked — openPanel options are struck', () => {
     const { bag, openPanel } = chatBag({ grants: SPACE_TIER, dataset: { id: 'uuid-here' }, gesture: 'enforce' });
-    bag.shellStore.openPanel('chat-global', { draft: 'x', at: 2 }, { scope: 'app', viaTemplate: false });
+    bag.viewState.openPanel('chat-global', { draft: 'x', at: 2 }, { scope: 'app', viaTemplate: false });
     const [, inputs, opts] = openPanel.mock.calls[0] as [string, Record<string, unknown>, Record<string, unknown>];
     expect('scope' in opts).toBe(false);
     expect(opts.viaTemplate).toBe(true);
     // And the inputs passed through as data — a forgeable `{ draft, at }` is what finding 2 removed.
     expect(inputs.draft).toBe('x');
+  });
+});
+
+describe('profile namespaces', () => {
+  const asked = <T>(fn: () => T): T => runWithGesture({ at: {} as Event }, fn);
+
+  function bagOver(gesture?: 'enforce' | 'report') {
+    const calls: string[] = [];
+    let space = { id: 'first' };
+    const params = () => ({ id: 'r1' });
+    const stores = {
+      routeStore: { params, navigate: (to: string) => calls.push(`navigate ${to}`), setCurrentPath: () => {} },
+      spaceStore: {
+        get currentSpace() {
+          return space;
+        },
+        setViewVisible: () => calls.push('setViewVisible'),
+        policy: () => 'rules',
+      },
+    };
+    const bag = buildTemplateBag(stores, { grants: SPACE_TIER, gesture }) as unknown as Record<
+      string,
+      Record<string, unknown>
+    >;
+    return { bag, calls, params, move: (id: string) => (space = { id }) };
+  }
+
+  it('reach a profile member under its namespace and never under its store', () => {
+    const { bag } = bagOver();
+    expect(Object.keys(bag.navigation).sort()).toEqual(['navigate', 'params']);
+    expect(Object.keys(bag.spaceSettings).sort()).toEqual(['currentSpace', 'setViewVisible']);
+    expect('params' in bag.routeStore).toBe(false);
+    expect('navigate' in bag.routeStore).toBe(false);
+    expect('currentSpace' in bag.spaceStore).toBe(false);
+    // What no profile holds stays under the store, so the name says it is WE's.
+    expect('policy' in bag.spaceStore).toBe(true);
+  });
+
+  it('hand out the store’s own accessor, tagged, so a read stays reactive', () => {
+    const { bag, params, move } = bagOver();
+    expect(bag.navigation.params).toBe(params);
+    expect((params as unknown as Record<symbol, unknown>)[REACTIVE_ACCESSOR]).toBe(true);
+    move('second');
+    expect((bag.spaceSettings.currentSpace as { id: string }).id).toBe('second');
+  });
+
+  it('keep each action’s gesture gate, reported under the name the template wrote', () => {
+    const { bag, calls } = bagOver('enforce');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    (bag.spaceSettings.setViewVisible as () => void)();
+    expect(calls).toEqual([]);
+    expect(warn.mock.calls.flat().join(' ')).toContain('spaceSettings.setViewVisible');
+    asked(() => (bag.spaceSettings.setViewVisible as () => void)());
+    (bag.navigation.navigate as (to: string) => void)('~/');
+    expect(calls).toEqual(['setViewVisible', 'navigate ~/']);
+  });
+
+  it('give a namespace only the members whose group the bag holds', () => {
+    const bag = buildTemplateBag(
+      { routeStore: { params: () => ({}), navigate: () => {} } },
+      { grants: ['navigation'] },
+    ) as unknown as Record<string, Record<string, unknown>>;
+    expect(Object.keys(bag.navigation)).toEqual(['navigate']);
+  });
+
+  it('are what the surface inspection classifies, and a store path to a profile member is absent', () => {
+    const schema = {
+      type: 'Column',
+      children: [
+        { $: 'navigation.params.id' },
+        { $: 'routeStore.params.id' },
+        { $: 'spaceStore.policy' },
+        { type: 'we-button', props: { onClick: { $invoke: 'viewState.openPanel', args: ['x'] } } },
+        // A row bound under a namespace's name reads its own fields; that is not a grant question.
+        {
+          type: '$each',
+          props: { items: { $: 'navigation.mySpaces' }, as: 'layout' },
+          children: [{ $: 'layout.name' }],
+        },
+      ],
+    };
+    const { allowed, blocked } = inspectTemplateSurface(schema, SPACE_TIER);
+    expect(allowed.map((r) => r.path).sort()).toEqual([
+      'navigation.mySpaces',
+      'navigation.params.id',
+      'spaceStore.policy',
+      'viewState.openPanel',
+    ]);
+    expect(blocked).toEqual([{ path: 'routeStore.params.id', via: 'store', group: null }]);
+  });
+
+  it('cover every namespace’s stores with a classification', () => {
+    for (const stores of Object.values(PROFILE_HOMES))
+      for (const [store, members] of Object.entries(stores))
+        for (const member of members) expect(TEMPLATE_SURFACE[store]?.[member], `${store}.${member}`).toBeDefined();
   });
 });

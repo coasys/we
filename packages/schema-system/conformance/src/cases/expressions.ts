@@ -42,10 +42,10 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
         policy: 'member',
         root: 'space://root',
         taskStates: [{ id: 'st:1', name: 'Open' }],
-        mutedDids: [],
         offeredInvolvementTypes: [{ id: 'it:1', semantic: 'assignee' }],
-        currentSpace: { id: 'sp:1', name: 'Coasys' },
       },
+      identity: { mutedDids: [] },
+      spaceSettings: { currentSpace: { id: 'sp:1', name: 'Coasys' } },
       recordStore: {
         creatableEntities: [
           {
@@ -60,7 +60,7 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
         ],
         displays: { TaskBlock: { title: 'name', label: 'Task', icon: 'task' } },
       },
-      routeStore: {
+      navigation: {
         params: { view: 'canvas', id: 'we://a-call', cardType: 'SignalType', card: 'sig:1', channel: 'ch:1' },
         templateSegments: ['channels'],
       },
@@ -192,6 +192,15 @@ export const EXPRESSION_CASES: ExpressionCase[] = [
   C('eval.exists', 'items.exists(x, x.n == 2)', 'stock'),
   C('eval.find-member', 'items.find(x, x.n == 2).n', 'stock'),
   C('eval.map-object', '{ a: 1 }.map(x, x.a)'),
+  // The comprehensions over plain data, with no store or local: what an operation's own lists are.
+  C('eval.core-find', '[{ n: 1 }, { n: 2 }].find(x, x.n == 2).n'),
+  C('eval.core-find-none', '[1, 2].find(x, x > 5)'),
+  C('eval.core-exists', '[1, 2, 3].exists(x, x > 2)'),
+  C('eval.core-exists-empty', '[].exists(x, true)'),
+  C('eval.core-all', '[1, 2, 3].all(x, x > 0)'),
+  C('eval.core-all-empty', '[].all(x, false)'),
+  C('eval.core-nonlist-find', "'abc'.find(x, true)"),
+  C('eval.core-filter-map', 'events.filter(e, e.seats > 5).map(e, e.id)', 'where'),
   C('eval.distinct-kinds', 'distinct(found.map(r, r.__subjectClass), placements.map(p, p.nodeType))', 'distinct'),
   C('eval.distinct-records', 'distinct(a, b).map(r, r.v)', 'distinct'),
   C('eval.distinct-mixed', 'distinct(nothing, [1, 1, 2])', 'stock'),
@@ -311,6 +320,52 @@ export const EXPRESSION_CASES: ExpressionCase[] = [
 
   /* --- the bundle corpus --------------------------------------------------------------- */
   ...BUNDLE_EXPRESSIONS.map((source, i) => C(`bundle.${String(i).padStart(3, '0')}`, source, 'stock')),
+
+  /* --- appended after the bundle corpus, so its positional ids stay put --------------------- */
+  // An absent operand is 0 to arithmetic, unary minus included, and no result is ever -0.
+  C('op.mul-undef', 'missing * 2', 'stock'),
+  C('op.sub-undef', '0 - missing', 'stock'),
+  C('op.neg-zero', '-0'),
+  C('op.neg-null', '-null'),
+  C('op.neg-string', "-'x'"),
+  C('op.mul-neg-zero', '0 * -1'),
+  C('op.div-neg-zero', '0 / -5'),
+  C('op.mod-neg-zero', '-1 % 1'),
+  C('op.add-neg-zero', '-0 + -0'),
+  C('op.mod-zero-neg', '-7 % 0'),
+  // min/max: variadic, or over one list
+  C('op.min-list', 'min([3, 1, 2])'),
+  C('op.max-list-map', 'max(events.map(e, e.seats))', 'where'),
+  C('op.min-variadic', 'min(3, 1, 2)'),
+  // && and || answer with a boolean; contains ignores case, startsWith/endsWith do not
+  C('op.or-string', "'' || 'x'"),
+  C('op.and-string', "'a' && 'b'"),
+  C('op.contains-case', "contains('Anna', 'ANN')"),
+  C('op.startswith-case', "startsWith('Anna', 'an')"),
+  C('op.endswith-case', "endsWith('photo.PNG', '.png')"),
+  // Comparison: numbers (and text that is wholly a numeral) as numbers, other text by code point,
+  // anything else false.
+  C('op.lt-text', "'b' < 'c'"),
+  C('op.lt-numeric-text', "'3' < '10'"),
+  C('op.lt-text-numeral-and-word', "'3' < 'b'"),
+  C('op.lt-number-and-word', "3 < 'b'"),
+  C('op.lt-padded-text', "' 3' < '10'"),
+  C('op.gt-exponent-text', "'1e3' > 999"),
+  C('op.ge-iso-dates', "'2026-09-30T18:00' >= '2026-09-15'"),
+  C('op.lt-undef', 'missing < 1', 'stock'),
+  C('op.ge-undef-zero', 'missing >= 0', 'stock'),
+  C('op.lt-null', 'null < 1'),
+  C('op.lt-bool', 'false < true'),
+  C('op.gt-list', '[5] > 1'),
+  C('op.le-same-text', "'a' <= 'a'"),
+  // A list, an object, a boolean or text that is not a numeral is no number: arithmetic reads it as 0.
+  C('op.mul-list', '[5] * 2'),
+  C('op.add-list', '[2] + 1'),
+  C('op.sub-object', '{ a: 1 } - 1'),
+  C('op.neg-list', '-[3]'),
+  C('op.mul-hex-text', "'0x10' * 1"),
+  C('op.mul-padded-text', "' 4' * 2"),
+  C('op.mul-numeral-text', "'2.5' * 2"),
 ];
 
 /* Extra named environments the ported cases need. */

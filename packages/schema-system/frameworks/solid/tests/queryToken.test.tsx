@@ -85,25 +85,56 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 // ---------------------------------------------------------------------------
 
 interface MockBuilder {
+  first: Promise<unknown>;
   subscribe: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
   /** Simulate the backend pushing new results to the subscriber */
   push: (results: unknown[]) => void;
 }
 
+/** A live query that opens on an empty page; `push` is a change after that. */
 function createMockBuilder(): MockBuilder {
-  let callback: ((results: unknown[]) => void) | null = null;
+  type Snap = { status: 'ready'; data: { results: unknown[] }; initial: boolean };
+  const listeners = new Set<(snapshot: Snap) => void>();
+  let current: Snap = { status: 'ready', data: { results: [] }, initial: true };
   const builder: MockBuilder = {
-    subscribe: vi.fn((cb: (results: unknown[]) => void) => {
-      callback = cb;
-      return Promise.resolve([]);
+    first: Promise.resolve({ results: [] }),
+    subscribe: vi.fn((fn: (snapshot: Snap) => void) => {
+      listeners.add(fn);
+      fn(current);
+      return () => void listeners.delete(fn);
     }),
     dispose: vi.fn(),
     push(results: unknown[]) {
-      callback?.(results);
+      current = { status: 'ready', data: { results }, initial: false };
+      for (const fn of [...listeners]) fn(current);
     },
   };
   return builder;
+}
+
+/** A live query that stays loading until `push` is first called; that first push is the opening result. */
+function createLateBuilder() {
+  type Snap = { status: 'ready'; data: { results: unknown[] }; initial: boolean };
+  const listeners = new Set<(snapshot: Snap) => void>();
+  let current: Snap | null = null;
+  let open!: (page: { results: unknown[] }) => void;
+  const first = new Promise<{ results: unknown[] }>((resolve) => (open = resolve));
+  return {
+    first,
+    subscribe: vi.fn((fn: (snapshot: Snap) => void) => {
+      listeners.add(fn);
+      if (current) fn(current);
+      return () => void listeners.delete(fn);
+    }),
+    dispose: vi.fn(),
+    push(results: unknown[]) {
+      const opening = current === null;
+      current = { status: 'ready', data: { results }, initial: opening };
+      if (opening) open(current.data);
+      for (const fn of [...listeners]) fn(current);
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -120,7 +151,7 @@ describe('$query token', () => {
     const [known, setKnown] = createSignal(false);
     const onError = vi.fn();
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: (name: string) => {
         if (name === 'Sighting' && known()) return MockEntity;
         throw new Error(`no model ${name}`);
@@ -159,7 +190,7 @@ describe('$query token', () => {
     const builder = createMockBuilder();
     const MockEntity = { query: vi.fn(() => builder), findAll: vi.fn() };
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: () => MockEntity,
     };
 
@@ -172,7 +203,7 @@ describe('$query token', () => {
 
     await tick();
 
-    // Should have called query with the perspective and subscribe
+    // Should have called query with the dataset and subscribe
     expect(MockEntity.query).toHaveBeenCalledOnce();
     expect(builder.subscribe).toHaveBeenCalledOnce();
 
@@ -185,7 +216,7 @@ describe('$query token', () => {
     const builder = createMockBuilder();
     const MockEntity = { query: vi.fn(() => builder), findAll: vi.fn() };
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: () => MockEntity,
     };
 
@@ -215,7 +246,7 @@ describe('$query token', () => {
     const builder = createMockBuilder();
     const MockEntity = { query: vi.fn(() => builder), findAll: vi.fn() };
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: () => MockEntity,
     };
 
@@ -240,9 +271,9 @@ describe('$query token', () => {
     expect(builder.dispose).toHaveBeenCalledOnce();
   });
 
-  // ---- Perspective reactivity ----
+  // ---- Dataset reactivity ----
 
-  it('re-subscribes when perspective changes', async () => {
+  it('re-subscribes when dataset changes', async () => {
     const builder1 = createMockBuilder();
     const builder2 = createMockBuilder();
     let callCount = 0;
@@ -251,9 +282,9 @@ describe('$query token', () => {
       findAll: vi.fn(),
     };
 
-    const [perspective, setPerspective] = createSignal<unknown>({ uuid: 'perspective-1' });
+    const [dataset, setDataset] = createSignal<unknown>({ uuid: 'dataset-1' });
     const stores = {
-      $currentDataset: perspective,
+      $currentDataset: dataset,
       $getEntity: () => MockEntity,
     };
 
@@ -272,8 +303,8 @@ describe('$query token', () => {
 
     expect(builder1.subscribe).toHaveBeenCalledOnce();
 
-    // Switch perspective — should dispose old builder and subscribe new one
-    setPerspective({ uuid: 'perspective-2' });
+    // Switch dataset — should dispose old builder and subscribe new one
+    setDataset({ uuid: 'dataset-2' });
     await tick();
 
     expect(builder1.dispose).toHaveBeenCalledOnce();
@@ -282,7 +313,7 @@ describe('$query token', () => {
     dispose!();
   });
 
-  it('returns empty array when perspective is null', async () => {
+  it('returns empty array when dataset is null', async () => {
     const MockEntity = { query: vi.fn(), findAll: vi.fn() };
     const stores = {
       $currentDataset: () => null,
@@ -297,7 +328,7 @@ describe('$query token', () => {
     const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
     await tick();
 
-    // Should NOT have called query — no perspective
+    // Should NOT have called query — no dataset
     expect(MockEntity.query).not.toHaveBeenCalled();
 
     const el = container.querySelector('[data-testid="data"]');
@@ -539,9 +570,9 @@ describe('$query token', () => {
         });
       }),
     };
-    const [perspective, setPerspective] = createSignal<{ uuid: string } | null>({ uuid: 'p1' });
+    const [dataset, setDataset] = createSignal<{ uuid: string } | null>({ uuid: 'p1' });
     const stores = {
-      $currentDataset: perspective,
+      $currentDataset: dataset,
       $getEntity: () => MockEntity,
     };
 
@@ -555,8 +586,8 @@ describe('$query token', () => {
     expect(signals.length).toBe(1);
     expect(signals[0].aborted).toBe(false);
 
-    // Trigger effect re-run by changing the reactive perspective dep.
-    setPerspective({ uuid: 'p2' });
+    // Trigger effect re-run by changing the reactive dataset dep.
+    setDataset({ uuid: 'p2' });
     await tick();
 
     // Old run's controller aborted; new run got its own fresh signal.
@@ -673,7 +704,7 @@ describe('$queries reading each other', () => {
     const Board = { query: vi.fn(() => boards), findAll: vi.fn() };
     const Task = { query: vi.fn(() => tasks), findAll: vi.fn() };
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: (name: string) => (name === 'Board' ? Board : Task),
     };
 
@@ -708,7 +739,7 @@ describe('$queries reading each other', () => {
     const Board = { query: vi.fn(() => boards), findAll: vi.fn() };
     const Task = { query: vi.fn(() => tasks), findAll: vi.fn() };
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: (name: string) => (name === 'Board' ? Board : Task),
     };
 
@@ -743,20 +774,12 @@ describe('$query when', () => {
   it('is not asked until the condition is truthy, and is loaded only once it has been', async () => {
     // A board whose first answer has not come back yet: `createMockBuilder` resolves at once with
     // nothing, which would count as answered.
-    let pending: ((results: unknown[]) => void) | null = null;
-    const boards = {
-      subscribe: vi.fn((cb: (results: unknown[]) => void) => {
-        pending = cb;
-        return new Promise<unknown[]>(() => {});
-      }),
-      dispose: vi.fn(),
-      push: (results: unknown[]) => pending?.(results),
-    };
+    const boards = createLateBuilder();
     const tasks = createMockBuilder();
     const Board = { query: vi.fn(() => boards), findAll: vi.fn() };
     const Task = { query: vi.fn(() => tasks), findAll: vi.fn() };
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: (name: string) => (name === 'Board' ? Board : Task),
     };
 
@@ -798,9 +821,9 @@ describe('$query when', () => {
     const Task = { query: vi.fn(() => builder), findAll: vi.fn() };
     const [params, setParams] = createSignal<Record<string, string>>({ card: 't1' });
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: () => Task,
-      routeStore: {
+      navigation: {
         get params() {
           return params();
         },
@@ -812,9 +835,9 @@ describe('$query when', () => {
       $queries: {
         card: {
           entity: 'Task',
-          where: { id: { $: 'routeStore.params.card' } },
+          where: { id: { $: 'navigation.params.card' } },
           limit: 1,
-          when: { $: 'routeStore.params.card' },
+          when: { $: 'navigation.params.card' },
         },
       },
       props: { data: { $: '[local.cardLoaded, local.card]' } },
@@ -841,23 +864,13 @@ describe('$query when', () => {
     card anyway.
   */
   it('ignores an answer that arrives after the condition turned falsy', async () => {
-    let resolveInitial: ((rows: unknown[]) => void) | null = null;
-    let pushRows: ((rows: unknown[]) => void) | null = null;
-    const builder = {
-      subscribe: vi.fn((cb: (rows: unknown[]) => void) => {
-        pushRows = cb;
-        return new Promise<unknown[]>((resolve) => {
-          resolveInitial = resolve;
-        });
-      }),
-      dispose: vi.fn(),
-    };
+    const builder = createLateBuilder();
     const Task = { query: vi.fn(() => builder), findAll: vi.fn() };
     const [params, setParams] = createSignal<Record<string, string>>({ card: 't1' });
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: () => Task,
-      routeStore: {
+      navigation: {
         get params() {
           return params();
         },
@@ -866,7 +879,7 @@ describe('$query when', () => {
 
     const node: SchemaNode = {
       type: 'DataDisplay',
-      $queries: { card: { entity: 'Task', limit: 1, when: { $: 'routeStore.params.card' } } },
+      $queries: { card: { entity: 'Task', limit: 1, when: { $: 'navigation.params.card' } } },
       props: { data: { $: 'local.card' } },
     };
 
@@ -876,8 +889,8 @@ describe('$query when', () => {
 
     setParams({});
     await tick();
-    resolveInitial!([{ id: 't1' }]);
-    pushRows!([{ id: 't1', status: 'done' }]);
+    builder.push([{ id: 't1' }]);
+    builder.push([{ id: 't1', status: 'done' }]);
     await tick();
 
     expect(container.querySelector('[data-testid="data"]')?.textContent).toBe('[]');
@@ -892,19 +905,12 @@ describe('$query over several entities', () => {
     answered, the list is ordered and limited as a whole, and "no kinds" is an answer.
   */
   it('combines each entity’s answer, tagged, once every one has answered', async () => {
-    let answerTasks: ((rows: unknown[]) => void) | null = null;
-    const tasks = {
-      subscribe: vi.fn((cb: (rows: unknown[]) => void) => {
-        answerTasks = cb;
-        return new Promise<unknown[]>(() => {});
-      }),
-      dispose: vi.fn(),
-    };
+    const tasks = createLateBuilder();
     const events = createMockBuilder();
     const Task = { query: vi.fn(() => tasks), findAll: vi.fn() };
     const Event = { query: vi.fn(() => events), findAll: vi.fn() };
     const stores = {
-      $currentDataset: () => ({ uuid: 'test-perspective' }),
+      $currentDataset: () => ({ uuid: 'test-dataset' }),
       $getEntity: (name: string) => (name === 'TaskBlock' ? Task : Event),
     };
 
@@ -928,7 +934,7 @@ describe('$query over several entities', () => {
     await tick();
     expect(el()).toEqual([false, []]);
 
-    answerTasks!([
+    tasks.push([
       { id: 't1', at: 3 },
       { id: 't2', at: 1 },
     ]);
