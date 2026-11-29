@@ -9,7 +9,7 @@ A **prediction** is the set of writes that one invocation of a declared operatio
 <details><summary>How it works</summary>
 
 1. `createPredictions()` makes one `Predictions` per composition. `composeStores` binds it with `bindPredictions`.
-2. `invoke` speculates, then calls `predict(dataset, invocationId, writes)`. The real run calls `landed` when it returns, or `withdraw` when it fails.
+2. `invoke` starts the speculation and the real run together, without awaiting the speculation, and calls `predict(dataset, invocationId, writes)` when the speculation returns, unless the real run has already settled. The real run calls `landed` when it returns, or `withdraw` when it fails.
 3. Speculations run one after another per dataset, so each one reads the predictions made before it.
 4. A speculation reads the rows that the live reads on screen already hold, where those are enough (`heldAnswer`, `heldRows`).
 5. Reads draw predictions in two places. An entity proxy wraps `query`, `findAll` and `findOne` with `withPredictions`. `withPredictedReads` wraps the renderer's data bindings, so a template's `$query` draws them too.

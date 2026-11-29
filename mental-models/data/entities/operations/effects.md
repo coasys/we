@@ -10,7 +10,7 @@ The **effect summary** of a declared operation says what it may write, per entit
 
 1. `effectSummary(definition, { operations })` returns `OperationEffects`: verbs per entity, verbs per category, `bulk` and `destructive`.
 2. The verbs are `create`, `edit`, `delete`, `deleteOwn`, `add:<relation>` and `remove:<relation>`. The summary is the union over every branch and every called operation.
-3. `bulk` is true when a write sits in a `forEach`. `destructive` is true when the operation deletes a record or takes one out of a relation.
+3. `bulk` is true when a write sits in a `forEach`. `destructive` is true when the operation deletes a record (`delete`) or takes one out of a relation (`remove:<relation>`). A delete of the invoker's own record (`deleteOwn`) is deliberately not destructive.
 4. A `oneOf` that names a category (`blockable`, `any`) stays as the category. The summary does not change when modules come and go.
 5. `operationCatalog()` describes every registered operation: name, description, params, whether it returns a value, and its effects. The template validator and the generated reference read it.
 6. `operationSurface` gives an operation the widest group that any of its writes reaches, from `ENTITY_GROUPS`. An entity that is not in that table is content.

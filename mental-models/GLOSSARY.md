@@ -86,6 +86,8 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Editor** (`@we/editor`, `EditorHost`, `EditorStore`): The surface for editing templates and themes. It reaches its host only through the `EditorHost` contract. Example: "The editor's inspector panel opens beside the template." [Editor](interface/templates/editor.md)
 
+**Effect summary** (`effectSummary`, `OperationEffects`, `describeEffects`): What a declared operation may write, per entity, worked out from its definition without running it. Example: "The install screen lists the effect summary of `core.placeCard` before the template gets its capability group." [Effects](data/entities/operations/effects.md)
+
 **Embedded app** (`seed.apps`, `AppConfig`, `contributes.embed`, `we-iframe`): A separate AD4M app that the seed lists under `apps` and that WE registers as a module whose only contribution is an `embed`, shown in a frame. Example: "The seed `we-with-apps.seed.json` lists Flux as an embedded app." [Embedded apps](hosts/platform/embedded-apps.md) — not: mini app
 
 **Entity** (`EntitySchema`, `CoreEntityDef`, `@we/entities`): A type of stored thing, declared in the manifest, for example `Space` or `TextBlock`. Example: "A module can declare its own entities beside the core entities." [Entities](data/entities/README.md)

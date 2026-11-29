@@ -14,7 +14,7 @@
 4. `deriveRecordId` hashes the invocation id and the step's path to a version-8 UUID. A `forEach` item contributes its key, not its position.
 5. `admitChosen` lets the host judge an entity that a step chooses when it runs (`oneOf`).
 6. `createOperations(predictions)` returns `Operations { invoke, predictions }`. `composeStores` makes it once per composition.
-7. `invoke` mints one invocation id and time. It runs the [speculation](predictions.md) first, then the real run with the same id.
+7. `invoke` mints one invocation id and time. It starts the [speculation](predictions.md) and the real run, with the same id, without awaiting the speculation. A speculation that finishes after the real run has settled is dropped.
 8. An operation with a `serial` key queues behind other invocations with the same key in the same dataset (`serialKey`).
 9. With `notify`, a failure reaches the person once, in the words of `operationFailureMessage`. A policy refusal is not repeated, because the write check already says it.
 
