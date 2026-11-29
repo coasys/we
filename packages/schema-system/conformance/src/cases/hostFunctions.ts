@@ -44,26 +44,6 @@ const CASES: HostFunctionCase[] = [
   H('reactors', { signals: [], profiles: [], me: 'did:me' }),
   H('reactors', U),
 
-  /* ---- reactions: signals with the viewer's own optimistic answer overlaid ---- */
-  H('reactions', {
-    signals: [{ id: 's:1', author: 'did:a', value: 'up' }],
-    record: 'r:1',
-    type: 't:1',
-    me: 'did:me',
-  }),
-  H('reactions', {
-    signals: [
-      { id: 's:1', author: 'did:me', value: 'up', signalTypeId: 't:1' },
-      { id: 's:2', author: 'did:a', value: 'down', signalTypeId: 't:1' },
-    ],
-    record: 'r:1',
-    type: 't:1',
-    me: 'did:me',
-  }),
-  H('reactions', { signals: [], record: 'r:1', type: 't:1', me: 'did:me' }),
-  H('reactions', { signals: [{ author: 'did:a', value: 'up' }] }),
-  H('reactions', U),
-
   /* ---- signalTally: one number for a record's reactions ---- */
   H('signalTally', { signals: [{ value: 'up' }, { value: 'up' }, { value: 'down' }] }),
   H('signalTally', {
@@ -145,11 +125,11 @@ const CASES: HostFunctionCase[] = [
     entity: 'TaskBlock',
     rows: [{ id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'assignee' }],
     types: [{ id: 'it:1', semantic: 'assignee', label: 'Assignee' }],
-    members: [
+    members: ['did:a', 'did:me'],
+    profiles: [
       { did: 'did:a', name: 'Ada' },
       { did: 'did:me', name: 'Me' },
     ],
-    profiles: [],
     me: 'did:me',
   }),
   H('involvementMenu', {
@@ -157,7 +137,8 @@ const CASES: HostFunctionCase[] = [
     entity: 'TaskBlock',
     rows: [],
     types: [{ id: 'it:1', semantic: 'assignee' }],
-    members: [{ did: 'did:me', name: 'Me' }],
+    members: ['did:me'],
+    profiles: [{ did: 'did:me', name: 'Me' }],
     me: 'did:me',
     said: 'Me',
   }),
@@ -214,6 +195,26 @@ const CASES: HostFunctionCase[] = [
   H('generatedRun', { record: { id: 'r:1' } }),
   H('generatedRun', { record: {} }),
   H('generatedRun', U),
+
+  /*
+    Added after the cases above were first recorded, at the end because an id is its position.
+  */
+
+  /* ---- treeSpine: a spine picker's value as the tree reads it ---- */
+  H('treeSpine', { value: '' }),
+  H('treeSpine', { value: 'kind:1' }),
+  H('treeSpine', { value: 'rel:*' }),
+  H('treeSpine', { value: 'rel:TaskBlock.assignedTo' }),
+  H('treeSpine', { value: 'rel:NoDot' }),
+  H('treeSpine', { value: { kind: 'relationship', id: 'kind:2' } }),
+  H('treeSpine', U),
+
+  /* ---- treeSpines: the choices a spine picker offers ---- */
+  H('treeSpines', {
+    kinds: [{ id: 'kind:1', name: 'Depends on', icon: 'arrow-right' }, { id: 'kind:2' }, { name: 'no id' }],
+  }),
+  H('treeSpines', { kinds: [], shapes: [{ name: 'Broken', manifest: null }] }),
+  H('treeSpines', U),
 ];
 
 export const HOST_FUNCTION_CASES: HostFunctionCase[] = numbered(CASES);

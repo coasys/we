@@ -6,9 +6,11 @@
  * is what `tests/vectors.test.ts` compares against: a committed vector that drifted from the code
  * fails there with the case id.
  *
- * `navigation.json` is the exception: its cases run a mounted RouteStore over jsdom's history, so
- * in-memory recording only exists inside the `solid` vitest project (`tests/navigation.test.tsx`
- * and `tests/record-navigation.test.tsx` call `runNavigationScript` in app-shell directly).
+ * `navigation.json`, `render.json` and `safety.json` are the exceptions (and `rdf.json`, whose JSON-LD
+ * processor is asynchronous, compared in `tests/rdf.test.ts`): their cases mount real Solid on jsdom (a
+ * RouteStore over jsdom's history; the renderer itself), so in-memory recording only exists inside
+ * the `solid` vitest project — `tests/navigation.test.tsx` and `tests/render.test.tsx` compare, and
+ * the `tests/record-*.test.tsx` pair write.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,9 +19,11 @@ import {
   recordExpressions,
   recordFunctions,
   recordHostFunctions,
+  recordPanels,
   recordPaths,
   recordQueryCompile,
   recordStyle,
+  recordValidate,
 } from './record';
 
 export const VECTOR_FILES = [
@@ -29,7 +33,12 @@ export const VECTOR_FILES = [
   'query-compile.json',
   'host-functions.json',
   'style.json',
+  'validate.json',
+  'panels.json',
   'navigation.json',
+  'render.json',
+  'safety.json',
+  'rdf.json',
 ] as const;
 
 export const TOKEN_THEMES = ['light', 'dark', 'black', 'retro', 'cyberpunk', 'glow'] as const;
@@ -44,7 +53,12 @@ export interface Vectors {
   'query-compile': unknown;
   'host-functions': unknown;
   style: unknown;
+  validate: unknown;
+  panels: unknown;
   navigation: unknown;
+  render: unknown;
+  safety: unknown;
+  rdf: unknown;
 }
 
 /** Read one committed vector file (or a token table) relative to the vectors directory. */
@@ -56,8 +70,8 @@ export function loadTokenTable(vectorsDir: string, theme: TokenTheme): { theme: 
   return loadVectorFile(vectorsDir, join('tokens', `${theme}.json`)) as { theme: string; vars: Record<string, string> };
 }
 
-/** Everything except navigation — see the module note for why. */
-export function recordAll(): Omit<Vectors, 'navigation'> {
+/** Everything except navigation, render, safety and rdf — see the module note for why. */
+export function recordAll(): Omit<Vectors, 'navigation' | 'render' | 'safety' | 'rdf'> {
   return {
     expressions: recordExpressions(),
     functions: recordFunctions(),
@@ -65,6 +79,8 @@ export function recordAll(): Omit<Vectors, 'navigation'> {
     'query-compile': recordQueryCompile(),
     'host-functions': recordHostFunctions(),
     style: recordStyle(),
+    validate: recordValidate(),
+    panels: recordPanels(),
   };
 }
 
@@ -73,9 +89,15 @@ export { FUNCTION_CASES } from './cases/functions';
 export { HOST_FUNCTION_CASES } from './cases/hostFunctions';
 export { NAVIGATION_CASES, type NavigationScriptCase } from './cases/navigation';
 export { PATH_CASES } from './cases/paths';
+export { PANEL_CASES, type PanelCase } from './cases/panels';
+export { RENDER_CASES, type RenderCase, type RenderStep } from './cases/render';
+export { SAFETY_CASES } from './cases/safety';
+export { VALIDATE_CASES, type ValidateCase } from './cases/validate';
 export { QUERY_CASES } from './cases/queryCompile';
 export { STYLE_CASES, THEME_NAMES } from './cases/style';
 export { decodeValue, encodeValue, type EncodedValue } from './encode';
 export { envFor } from './evalEnv';
+export { fromNQuads, recordRdf, TEMPLATE_CONTEXT_PATH, toNQuads } from './rdf';
+export { RDF_CASES } from './cases/rdf';
 export { resolveStyleCase, substituteVars, type TokenTable } from './styleResolve';
 export { recordStyle } from './record';

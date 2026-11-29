@@ -13,11 +13,11 @@ The schema system provides a framework-agnostic, schema-driven UI renderer desig
 
 Anything computed — a condition, a label, a count, a filtered list — is one expression in a
 `{ $: '…' }` token, with a closed grammar and an open function library
-(`shared/src/expressions/`):
+(the `@we/expressions` package, `expressions/src/`):
 
 | Written as                                           | Answers                                  |
 | ---------------------------------------------------- | ---------------------------------------- |
-| `{ $: "spaceStore.members.count() > 0" }`            | a boolean                                |
+| `{ $: "identity.memberDids.count() > 0" }`           | a boolean                                |
 | `{ $: "` `` `/space/${item.uuid}` `` `" }`           | a string                                 |
 | `{ $: "item.author == me.did ? 'mine' : 'theirs'" }` | a value                                  |
 | `{ $: "filter(local.rows, { role: 'admin' }, 5)" }`  | a list — the where-object `$query` takes |

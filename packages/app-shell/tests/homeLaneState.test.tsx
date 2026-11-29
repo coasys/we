@@ -3,24 +3,23 @@
  * shell store: kept per template, kept across a reload, part of a saved layout, and undone by a reset.
  */
 import { cleanup, render } from '@solidjs/testing-library';
+import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import PanelLane from '../src/frameworks/solid/components/PanelLane';
-import type { ShellStore } from '../src/frameworks/solid/stores/ShellStore';
-import { ShellStoreProvider, useShellStore } from '../src/frameworks/solid/stores/ShellStore';
+import { shellHost } from '../src/frameworks/solid/stores/hostState';
+import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
+import type { ShellStore } from '../src/shared/stores/ShellStore';
+import { createShellStore } from '../src/shared/stores/ShellStore';
 
 function mountShellStore(): ShellStore {
   let store!: ShellStore;
-  const Grab = () => {
-    store = useShellStore();
+  render(() => {
+    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
     return null;
-  };
-  render(() => (
-    <ShellStoreProvider>
-      <Grab />
-    </ShellStoreProvider>
-  ));
+  });
   return store;
 }
 
@@ -111,16 +110,14 @@ describe('customising the layout', () => {
 describe('a home lane folding', () => {
   function mountLane() {
     let store!: ShellStore;
-    const Grab = () => {
-      store = useShellStore();
-      return null;
-    };
-    const { container } = render(() => (
-      <ShellStoreProvider>
-        <Grab />
-        <PanelLane lane="side" width="280px" resize="end" />
-      </ShellStoreProvider>
-    ));
+    const { container } = render(() => {
+      store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+      return (
+        <StoreRegistryContext.Provider value={{ shellStore: store }}>
+          <PanelLane lane="side" width="280px" resize="end" />
+        </StoreRegistryContext.Provider>
+      );
+    });
     const lane = container.firstElementChild as HTMLElement;
     const content = lane.firstElementChild!.firstElementChild as HTMLElement;
     return { store, lane, content };

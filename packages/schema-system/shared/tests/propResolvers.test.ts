@@ -1,19 +1,16 @@
+import { markReactive, REACTIVE_ACCESSOR } from '@we/expressions';
+import type { ReactivityPort } from '@we/reactivity';
 import { describe, expect, it, vi } from 'vitest';
 
-import { noMemo, REACTIVE_ACCESSOR, resolveProp, resolveProps, splitProps } from '../src/propResolvers';
+import { noMemo, resolveProp, resolveProps, splitProps } from '../src/propResolvers';
 import type { LocalFieldMeta } from '../src/propResolvers/local';
 import { resolveResetLocalProp, resolveSetLocalProp, resolveTouchProp } from '../src/propResolvers/local';
-import { markReactive } from '../src/propResolvers/reactive';
-import type { Memo } from '../src/propResolvers/types';
 
 /**
- * A memo that hands the thunk back rather than calling it, so the accessor itself can be inspected.
- *
- * The declared `Memo` type says a memo answers with the VALUE, which is true of `noMemo` and not of a real
- * framework's `createMemo` — that answers with an accessor. The cast is that gap, and it is here rather
- * than inline because the test below asserts on the accessor and would pass vacuously without it.
+ * A memo that hands the thunk back as its accessor, so the accessor itself can be inspected: the
+ * test below asserts on it and would pass vacuously against a memo that evaluated eagerly.
  */
-const keepThunk = ((fn: () => unknown) => fn) as unknown as Memo;
+const keepThunk: ReactivityPort['memo'] = (fn) => fn;
 
 const unwrap = (value: unknown): unknown =>
   typeof value === 'function' && REACTIVE_ACCESSOR in value ? (value as unknown as () => unknown)() : value;
@@ -72,12 +69,12 @@ describe('propResolvers (combined)', () => {
   // The evaluator hands the route over; the router resolves (`resolvePath`, `navigationPaths.test.ts`).
   it('resolveInvokeProp hands a ../ path to navigate with the route it was written in', () => {
     const navigate = vi.fn();
-    const stores = { routeStore: { navigate } };
+    const stores = { navigation: { navigate } };
     const context = { $nav: { baseDepth: 2 } };
 
     window.history.pushState({}, '', '/a/b/c');
 
-    const action = { $invoke: 'routeStore.navigate', args: ['../foo'] };
+    const action = { $invoke: 'navigation.navigate', args: ['../foo'] };
     const fn = resolveProp(action, stores, context) as () => void;
     expect(typeof fn).toBe('function');
     fn();
@@ -89,8 +86,7 @@ describe('propResolvers (combined)', () => {
     // Tagged, because that is what a store bag contains: the host marks state accessors when it
     // builds a template's bag, and an expression calls only those.
     const stores = { s: { nested: { val: markReactive(() => 5) } } };
-    const memo = (fn: () => number) => () => fn();
-    const res = resolveProp({ $: 's.nested.val' }, stores, {}, memo as <T>(fn: () => T) => T) as () => number;
+    const res = resolveProp({ $: 's.nested.val' }, stores, {}, keepThunk) as () => number;
     expect(typeof res).toBe('function');
     expect(res()).toBe(5);
   });
@@ -218,29 +214,29 @@ describe('propResolvers (combined)', () => {
     expect(onEnter).toHaveBeenCalled();
   });
 
-  it('routeStore.navigate passes an absolute path through as written', () => {
+  it('navigation.navigate passes an absolute path through as written', () => {
     const navigate = vi.fn();
-    const stores = { routeStore: { navigate } };
+    const stores = { navigation: { navigate } };
     const ctx = { $nav: { baseDepth: 2 } };
-    const action = { $invoke: 'routeStore.navigate', args: ['/home'] };
+    const action = { $invoke: 'navigation.navigate', args: ['/home'] };
     const fn = resolveProp(action, stores, ctx) as () => void;
     fn();
     expect(navigate).toHaveBeenCalledWith('/home', { base: { depth: 2 } });
   });
 
-  it('routeStore.navigate handles "." and "./" relative paths (basic assertions)', () => {
+  it('navigation.navigate handles "." and "./" relative paths (basic assertions)', () => {
     const navigate = vi.fn();
-    const stores = { routeStore: { navigate } };
+    const stores = { navigation: { navigate } };
     const ctx = { $nav: { baseDepth: 2 } };
     window.history.pushState({}, '', '/a/b/c/d');
 
-    const dot = { $invoke: 'routeStore.navigate', args: ['.'] };
+    const dot = { $invoke: 'navigation.navigate', args: ['.'] };
     const fnDot = resolveProp(dot, stores, ctx) as () => void;
     fnDot();
     expect(navigate).toHaveBeenCalled();
     expect(typeof navigate.mock.calls[0][0]).toBe('string');
 
-    const dotSlash = { $invoke: 'routeStore.navigate', args: ['./z'] };
+    const dotSlash = { $invoke: 'navigation.navigate', args: ['./z'] };
     const fnDotSlash = resolveProp(dotSlash, stores, ctx) as () => void;
     fnDotSlash();
     expect(navigate).toHaveBeenCalled();
@@ -594,7 +590,7 @@ describe('$invoke arg unwrapping', () => {
     const context = { $local: { name: accessor } };
     const action = { $invoke: 'myStore.method', args: [{ $: 'local.name' }] };
     // A render-time memo hands the handler an accessor, read when the handler fires.
-    const fn = resolveProp(action, stores, context, ((fn: () => unknown) => fn) as <T>(fn: () => T) => T) as () => void;
+    const fn = resolveProp(action, stores, context, keepThunk) as () => void;
 
     // Change the value before calling — unwrap should read current value
     value = 'updated';
@@ -747,7 +743,7 @@ describe('$resetLocal resolver', () => {
       $localMeta: { name: createMockMeta({ reset: reset1 }), email: createMockMeta({ reset: reset2 }) },
       $localScopeFields: ['name', 'email'],
     };
-    const handler = resolveResetLocalProp(context);
+    const handler = resolveResetLocalProp({ $resetLocal: '$scope' }, context);
     handler();
     expect(reset1).toHaveBeenCalled();
     expect(reset2).toHaveBeenCalled();
@@ -763,10 +759,17 @@ describe('$resetLocal resolver', () => {
       },
       $localScopeFields: ['childField'],
     };
-    const handler = resolveResetLocalProp(context);
+    const handler = resolveResetLocalProp({ $resetLocal: '$scope' }, context);
     handler();
     expect(childReset).toHaveBeenCalled();
     expect(parentReset).not.toHaveBeenCalled();
+  });
+
+  it('refuses any value but "$scope", resetting nothing', () => {
+    const reset = vi.fn();
+    const context = { $localMeta: { name: createMockMeta({ reset }) }, $localScopeFields: ['name'] };
+    resolveResetLocalProp({ $resetLocal: 'name' }, context)();
+    expect(reset).not.toHaveBeenCalled();
   });
 });
 

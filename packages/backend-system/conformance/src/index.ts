@@ -15,6 +15,10 @@
  * inverted: it passes while the gap is open and fails the day the gap closes, which is the reminder
  * to delete the entry. A gap is never a skip — a skipped case says nothing when the behaviour moves.
  *
+ * A gap that is only about the order something reads back in goes in `knownOrderGaps` (declared
+ * operations only): the case runs once with its lists compared as sets, which must pass, and once
+ * whole, inverted.
+ *
  * A case a backend fails only some of the time cannot run inverted — it would flake the other way —
  * so it goes in `knownIntermittent` instead, and is retried on a fresh subject. That still catches a
  * backend that gets it wrong every time; what it cannot do is say when the gap closes, so the reason
@@ -26,8 +30,11 @@ import {
   type DatasetHandle,
   type EntityManifest,
   itemFor,
+  type LivePage as Page,
+  type LiveQuery,
   RECORD_TYPE_KEY,
   type RendererDataBindings,
+  type Snapshot,
   unionByFanOut,
   type WorkflowDefinition,
   type WorkflowView,
@@ -36,14 +43,91 @@ import { type EntityWrite, getEntity, registerEntityWriteCheck } from '@we/entit
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { describeEmptyValues, EMPTY_VALUE_CASES, type EmptyValueCase } from './emptyValues';
+import { describeJsonValues, JSON_VALUE_CASES, type JsonValueCase } from './jsonValues';
+import {
+  CORE_OPERATION_CASES,
+  CORE_VECTOR_SUITE,
+  describeOperations,
+  FORMAT_VECTOR_SUITE,
+  OPERATION_CASES,
+  OPERATION_CONFORMANCE_CASES,
+  OPERATION_VECTOR_SUITES,
+  type OperationCase,
+  type OperationConformanceCase,
+  type OperationVector,
+  type OperationVectorFile,
+  type OperationVectorSuite,
+  readOperationVectors,
+  runVector,
+} from './operations';
+import {
+  describeQueryVectors,
+  expectRows,
+  QUERY_LEVELS,
+  QUERY_VECTORS_FILE,
+  type QueryLevel,
+  type QueryVector,
+  type QueryVectorEnv,
+  type QueryVectorFile,
+  queryVectorManifest,
+  queryVectorTitle,
+  readQueryVectors,
+  runQueryVector,
+  seedQueryDataset,
+} from './queryVectors';
+import { describeSameBatch, SAME_BATCH_CASES, type SameBatchCase } from './sameBatch';
+import { describeStagedChecks, STAGED_CHECK_CASES, type StagedCheckCase } from './stagedChecks';
 import { describeTemplateQueries, TEMPLATE_QUERY_CASES, type TemplateQueryCase } from './templateQueries';
+import { describeWriteCases, WRITE_CASES, type WriteCase } from './writes';
 
-export { TEMPLATE_QUERY_CASES, type TemplateQueryCase };
+export {
+  CORE_OPERATION_CASES,
+  CORE_VECTOR_SUITE,
+  EMPTY_VALUE_CASES,
+  FORMAT_VECTOR_SUITE,
+  type EmptyValueCase,
+  JSON_VALUE_CASES,
+  type JsonValueCase,
+  OPERATION_CASES,
+  OPERATION_CONFORMANCE_CASES,
+  type OperationCase,
+  type OperationConformanceCase,
+  type OperationVector,
+  type OperationVectorFile,
+  OPERATION_VECTOR_SUITES,
+  type OperationVectorSuite,
+  expectRows,
+  QUERY_LEVELS,
+  QUERY_VECTORS_FILE,
+  type QueryLevel,
+  type QueryVector,
+  type QueryVectorEnv,
+  type QueryVectorFile,
+  queryVectorManifest,
+  queryVectorTitle,
+  readOperationVectors,
+  readQueryVectors,
+  runQueryVector,
+  runVector,
+  SAME_BATCH_CASES,
+  seedQueryDataset,
+  type SameBatchCase,
+  STAGED_CHECK_CASES,
+  type StagedCheckCase,
+  TEMPLATE_QUERY_CASES,
+  type TemplateQueryCase,
+  WRITE_CASES,
+  type WriteCase,
+};
 
 /** One fresh backend, ready for a case to write into. */
 export interface ConformanceSubject {
   ports: BackendPorts;
-  /** A dataset with the host's space schema installed and no records in it. */
+  /**
+   * A dataset with no records in it, holding every record type the host has: a space's, and the
+   * per-agent ones only an agent's own dataset holds, which the operations cases also write.
+   */
   dataset: DatasetHandle;
   /** The id the ports' context answers `selfId()` with. */
   agent: string;
@@ -64,6 +148,13 @@ export interface ConformanceHarness {
   knownGaps?: Partial<Record<ConformanceCase, string>>;
   /** Cases this backend fails some of the time, each with what is wrong. See the module comment. */
   knownIntermittent?: Partial<Record<ConformanceCase, string>>;
+  /**
+   * Operation cases whose only known gap is the ORDER something reads back in, each with what is
+   * wrong. Such a case runs twice: once with every list compared as a set of entries, which must
+   * pass, and once whole, inverted. Listing it in `knownGaps` instead would invert the whole case,
+   * and any other way the backend got it wrong would be hidden behind the order.
+   */
+  knownOrderGaps?: Partial<Record<OperationConformanceCase, string>>;
 }
 
 /**
@@ -132,6 +223,8 @@ export const CONFORMANCE_CASES = [
   'records.round-trip',
   'records.empty-clears',
   'records.not-excludes-absent',
+  'records.clear-stays-cleared',
+  'records.required-not-cleared',
   'schema.module-entity',
   'schema.hints-round-trip',
   'schema.shapes-round-trip',
@@ -141,12 +234,18 @@ export const CONFORMANCE_CASES = [
   'relations.delete-takes-links-to-it',
   'relations.ordered-read',
   'relations.create-links-one',
+  'relations.to-one-is-an-id',
+  'relations.to-one-takes-a-record',
+  'relations.to-one-refuses-a-list',
+  'relations.edit-points-one',
+  'relations.update-as-save',
   'relations.create-links-many',
   'relations.replace-whole',
   'relations.member-type',
   'relations.member-counts',
   'writes.checked-first',
   'queries.several-entities',
+  'live.first-and-initial',
   'live.pushes-writes',
   'live.dispose-stops',
   'live.included-child-edit',
@@ -161,8 +260,26 @@ export const CONFORMANCE_CASES = [
   'workflows.remove-refused-with-records',
 ] as const;
 
-/** Every case a harness can name in `knownGaps` — the per-case ones above and the template queries. */
-export type ConformanceCase = (typeof CONFORMANCE_CASES)[number] | TemplateQueryCase;
+/**
+ * Every case a harness can name in `knownGaps` — the per-case ones above, empty values, json
+ * values, grouped and named writes, relation writes in the batch that created the record, write
+ * checks that see the transaction's own writes, the template queries, the operations vectors and the
+ * query vectors. A vector case is named by its id, which the type cannot list; the operations suite
+ * refuses an `operations.*` name that is not one of its cases.
+ */
+export type ConformanceCase =
+  | (typeof CONFORMANCE_CASES)[number]
+  | EmptyValueCase
+  | JsonValueCase
+  | WriteCase
+  | SameBatchCase
+  | StagedCheckCase
+  | TemplateQueryCase
+  | OperationConformanceCase
+  | QueryVectorCase;
+
+/** A case of the query vectors, by its id in `vectors/query/query.json`. */
+export type QueryVectorCase = `query.${string}`;
 
 interface Row {
   id: string;
@@ -175,10 +292,7 @@ interface Instance extends Row {
   delete(): Promise<void>;
 }
 
-interface LiveQuery {
-  subscribe(callback: (rows: Row[]) => void): Promise<Row[]>;
-  dispose(): void;
-}
+type RowsQuery = LiveQuery<Page<Row>>;
 
 /** The write half: a registered entity class, as the shell's record actions resolve one. */
 interface Model {
@@ -197,7 +311,7 @@ interface Model {
 /** The read half: what `$getEntity` hands a template. */
 interface Reader {
   findAll(dataset: DatasetHandle, query?: Record<string, unknown>): Promise<Row[]>;
-  query(dataset: DatasetHandle, query?: Record<string, unknown>): LiveQuery;
+  query(dataset: DatasetHandle, query?: Record<string, unknown>): RowsQuery;
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -237,7 +351,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
     let subject: ConformanceSubject;
     let bindings: RendererDataBindings;
     const fetched: string[] = [];
-    const live: LiveQuery[] = [];
+    const live: RowsQuery[] = [];
 
     beforeEach(async () => {
       subject = await harness.setup();
@@ -262,20 +376,27 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
     const reader = (entityName: string) => bindings.$getEntity!(entityName) as unknown as Reader;
     const model = (entityName: string) => getEntity(entityName) as unknown as Model;
 
-    const watch = async (entityName: string, query: Record<string, unknown>) => {
+    /** Open a live query and follow it: `pushes` holds the rows of each snapshot, the first one first. */
+    const follow = async (handle: RowsQuery) => {
       const pushes: Row[][] = [];
-      const handle = reader(entityName).query(subject.dataset, query);
+      const snapshots: Snapshot<Page<Row>>[] = [];
       live.push(handle);
-      // The initial page is what `subscribe` resolves with, and the callback hears only later
-      // changes — so it goes first, ahead of any change that arrived before it resolved.
-      pushes.unshift(await handle.subscribe((rows) => void pushes.push(rows)));
+      await handle.first;
+      // Called at once with the current snapshot, so the opening one is never missed.
+      handle.subscribe((snapshot) => {
+        snapshots.push(snapshot);
+        if (snapshot.data) pushes.push(snapshot.data.results);
+      });
       const dispose = () => {
         const at = live.indexOf(handle);
         if (at >= 0) live.splice(at, 1);
         handle.dispose();
       };
-      return { pushes, dispose };
+      return { handle, pushes, snapshots, dispose };
     };
+
+    const watch = (entityName: string, query: Record<string, unknown>) =>
+      follow(reader(entityName).query(subject.dataset, query));
 
     const test = (id: ConformanceCase, title: string, body: () => void | Promise<void>) => {
       const gap = harness.knownGaps?.[id];
@@ -351,29 +472,75 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
       });
       test(
         'records.not-excludes-absent',
-        'an inequality skips a value never written or since cleared, and keeps an empty one written at creation',
+        "an inequality skips a value never written, given as '' or null at creation, or since cleared",
         async () => {
           // `{ field: { not: x } }` over a record with no value for the field excludes it, as SQL's
-          // `!=` excludes NULL. Which records have no value is the subtle part, and it is the same on
-          // every backend: one where the field was never written, and one where it was cleared with
-          // `''` — a clear removes the property, so it reads back as its default and no query
-          // matches it. A `''` written at creation, a declared default included, is a value.
+          // `!=` excludes NULL. `''` and `null` mean no value, and it is the same on every backend:
+          // one never written, one given as `''` or `null` at creation (which is not written), and
+          // one cleared later (which removes the property) are all absent, and no query matches
+          // them. Over a field with no declared default, as `Space.url` is — a declared default is
+          // written for a record that has none, so it is a value.
           const Space = model('Space');
           await Space.create(subject.dataset, { name: 'Addressed', description: 'd', url: 'somewhere' });
-          await Space.create(subject.dataset, { name: 'Unaddressed', description: 'd' });
-
-          const Task = model('TaskBlock');
-          const cleared = await Task.create(subject.dataset, { title: 'Cleared', assignee: 'ann' });
-          await Task.update(subject.dataset, cleared.id, { assignee: '' });
-          await Task.create(subject.dataset, { title: 'Empty', assignee: '' });
-          await Task.create(subject.dataset, { title: 'Bob', assignee: 'bob' });
+          await Space.create(subject.dataset, { name: 'Never', description: 'd' });
+          await Space.create(subject.dataset, { name: 'Empty', description: 'd', url: '' });
+          await Space.create(subject.dataset, { name: 'Null', description: 'd', url: null });
+          const cleared = await Space.create(subject.dataset, { name: 'Cleared', description: 'd', url: 'ann' });
+          await Space.update(subject.dataset, cleared.id, { url: '' });
 
           const names = async (entity: string, where: Record<string, unknown>) =>
             (await reader(entity).findAll(subject.dataset, { where })).map((r) => r.name ?? r.title).sort();
           expect(await names('Space', { url: { not: 'elsewhere' } })).toEqual(['Addressed']);
-          expect(await names('TaskBlock', { assignee: { not: 'bob' } })).toEqual(['Empty']);
-          expect(await names('TaskBlock', { assignee: { not: ['bob', 'carol'] } })).toEqual(['Empty']);
-          expect(await names('TaskBlock', { assignee: '' })).toEqual(['Empty']);
+          expect(await names('Space', { url: { not: ['elsewhere', 'nowhere'] } })).toEqual(['Addressed']);
+          expect(await names('Space', { url: '' })).toEqual([]);
+        },
+      );
+
+      test(
+        'records.clear-stays-cleared',
+        'a cleared property is not written back by a save of another field',
+        async () => {
+          // A cleared property reads back as its declared default. A save that took that default for a
+          // change would write it back, and the property would be present again: a save writes what
+          // the caller changed since the record was read, and nothing else.
+          const Task = model('TaskBlock');
+          const task = await Task.create(subject.dataset, { title: 'Clear me', priority: 'high' });
+          await Task.update(subject.dataset, task.id, { priority: '' });
+
+          const [instance] = await reader('TaskBlock').findAll(subject.dataset, { where: { id: task.id } });
+          (instance as unknown as { title: string }).title = 'Renamed';
+          await (instance as unknown as { save(): Promise<void> }).save();
+
+          expect(await reader('TaskBlock').findAll(subject.dataset, { where: { title: 'Renamed' } })).toHaveLength(1);
+          expect(await reader('TaskBlock').findAll(subject.dataset, { where: { priority: 'medium' } })).toHaveLength(0);
+
+          // Changed back on the same instance after that save, it is a change again.
+          (instance as unknown as { title: string }).title = 'Clear me';
+          await (instance as unknown as { save(): Promise<void> }).save();
+          expect(await reader('TaskBlock').findAll(subject.dataset, { where: { title: 'Clear me' } })).toHaveLength(1);
+        },
+      );
+
+      test(
+        'records.required-not-cleared',
+        'a required property cannot be cleared, through update or save',
+        async () => {
+          // The same rule as the one that makes '' and null clear an optional property: a required one
+          // is refused, with nothing written, since the record would no longer be what it was declared.
+          const Task = model('TaskBlock');
+          const task = await Task.create(subject.dataset, { title: 'Keep me' });
+          const refused = 'Property "title" is required and cannot be cleared';
+
+          await expect(Task.update(subject.dataset, task.id, { title: '' })).rejects.toThrow(refused);
+          await expect(Task.update(subject.dataset, task.id, { title: null })).rejects.toThrow(refused);
+
+          const [instance] = await reader('TaskBlock').findAll(subject.dataset, { where: { id: task.id } });
+          for (const empty of ['', null]) {
+            (instance as unknown as { title: string | null }).title = empty;
+            await expect((instance as unknown as { save(): Promise<void> }).save()).rejects.toThrow(refused);
+          }
+
+          expect(await reader('TaskBlock').findAll(subject.dataset, { where: { title: 'Keep me' } })).toHaveLength(1);
         },
       );
     });
@@ -730,6 +897,138 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
         expect((row.location as Row | undefined)?.id).toBe(place.id);
       });
 
+      /*
+        An edit that names a to-one relation points it somewhere else — what a declared operation's
+        `update` of one does, through the record's own save. Written as the one id, as a create
+        writes it.
+      */
+      test('relations.edit-points-one', 'points a to-one relation named in an edit', async () => {
+        const [here, there] = [
+          await model('LocationBlock').create(subject.dataset, { name: 'Ham Wall' }),
+          await model('LocationBlock').create(subject.dataset, { name: 'Shapwick' }),
+        ];
+        const event = await model('EventBlock').create(subject.dataset, {
+          title: 'Dawn walk',
+          startDate: '2026-10-10',
+          location: here.id,
+        });
+        const [found] = (await model('EventBlock').findAll(subject.dataset, { where: { id: event.id } })) as (Row & {
+          save(batch?: string): Promise<void>;
+        })[];
+        found.location = there.id;
+        await found.save();
+
+        const [row] = await reader('EventBlock').findAll(subject.dataset, {
+          where: { id: event.id },
+          include: { location: true },
+        });
+        expect((row.location as Row | undefined)?.id).toBe(there.id);
+      });
+
+      /*
+        The contract has two ways to edit a record — the static `update` by id, and an instance's
+        `save()` — and they write the same thing, relations included: a to-one pointed, a to-many
+        replaced, each member's back-reference moving with it. One backend once dropped every
+        relation field from the static path, so an edit that typechecked and ran moved nothing.
+      */
+      test('relations.update-as-save', 'writes the relations an edit names whichever edit path it takes', async () => {
+        const Collection = model('CollectionBlock');
+        const [here, there] = [
+          await model('LocationBlock').create(subject.dataset, { name: 'Ham Wall' }),
+          await model('LocationBlock').create(subject.dataset, { name: 'Shapwick' }),
+        ];
+        const text = () => Collection.create(subject.dataset, { kind: 'text' });
+        const [a, b, c, d, e, f] = [await text(), await text(), await text(), await text(), await text(), await text()];
+        const viaUpdate = await model('EventBlock').create(subject.dataset, { title: 'By id', location: here.id });
+        const viaSave = await model('EventBlock').create(subject.dataset, { title: 'By save', location: here.id });
+        const postA = await Collection.create(subject.dataset, { kind: 'post', children: [a.id] });
+        const postB = await Collection.create(subject.dataset, { kind: 'post', children: [d.id] });
+
+        await model('EventBlock').update(subject.dataset, viaUpdate.id, { location: there.id });
+        await Collection.update(subject.dataset, postA.id, { children: [b.id, c.id] });
+        const [event] = (await model('EventBlock').findAll(subject.dataset, { where: { id: viaSave.id } })) as (Row & {
+          save(batch?: string): Promise<void>;
+        })[];
+        event.location = there.id;
+        await event.save();
+        const [post] = (await Collection.findAll(subject.dataset, { where: { id: postB.id } })) as (Row & {
+          save(batch?: string): Promise<void>;
+        })[];
+        post.children = [e.id, f.id];
+        await post.save();
+
+        const events = await reader('EventBlock').findAll(subject.dataset, {
+          where: { id: [viaUpdate.id, viaSave.id] },
+          include: { location: true },
+        });
+        // Keyed by id: the query names no `order`, so the rows may come back in any order. The count
+        // is checked too, since keying would hide a record answered twice.
+        expect(events).toHaveLength(2);
+        expect(Object.fromEntries(events.map((row) => [row.id, (row.location as Row | undefined)?.id]))).toEqual({
+          [viaUpdate.id]: there.id,
+          [viaSave.id]: there.id,
+        });
+        const posts = await reader('CollectionBlock').findAll(subject.dataset, {
+          where: { id: [postA.id, postB.id] },
+          include: { children: true },
+        });
+        expect(posts).toHaveLength(2);
+        expect(Object.fromEntries(posts.map((row) => [row.id, (row.children as Row[]).map((r) => r.id)]))).toEqual({
+          [postA.id]: [b.id, c.id],
+          [postB.id]: [e.id, f.id],
+        });
+      });
+
+      /*
+        A to-one relation holds one record, and is written and read as that record's id: never a
+        list of one. A reader comparing a row's to-one with an id compares two ids, on every backend,
+        whether the row was just made, read back, edited, or found by a where-object.
+      */
+      test('relations.to-one-is-an-id', 'reads a to-one back as the one id it was written as', async () => {
+        const [here, there] = [
+          await model('LocationBlock').create(subject.dataset, { name: 'Ham Wall' }),
+          await model('LocationBlock').create(subject.dataset, { name: 'Shapwick' }),
+        ];
+        const made = await model('EventBlock').create(subject.dataset, { title: 'Dawn walk', location: here.id });
+        expect(made.location).toBe(here.id);
+        const [read] = await reader('EventBlock').findAll(subject.dataset, { where: { id: made.id } });
+        expect(read.location).toBe(here.id);
+
+        await model('EventBlock').update(subject.dataset, made.id, { location: there.id });
+        const [edited] = await reader('EventBlock').findAll(subject.dataset, { where: { id: made.id } });
+        expect(edited.location).toBe(there.id);
+
+        const [included] = await reader('EventBlock').findAll(subject.dataset, {
+          where: { id: made.id },
+          include: { location: true },
+        });
+        expect((included.location as Row).id).toBe(there.id);
+
+        const found = await reader('EventBlock').findAll(subject.dataset, { where: { location: there.id } });
+        expect(found.map((row) => row.id)).toEqual([made.id]);
+        expect(await reader('EventBlock').findAll(subject.dataset, { where: { location: here.id } })).toEqual([]);
+      });
+
+      test('relations.to-one-takes-a-record', 'writes a record given for a to-one as its id', async () => {
+        const place = await model('LocationBlock').create(subject.dataset, { name: 'Ham Wall' });
+        const made = await model('EventBlock').create(subject.dataset, { title: 'Dawn walk', location: place });
+        expect(made.location).toBe(place.id);
+        const [read] = await reader('EventBlock').findAll(subject.dataset, { where: { id: made.id } });
+        expect(read.location).toBe(place.id);
+      });
+
+      test('relations.to-one-refuses-a-list', 'refuses a list written to a to-one', async () => {
+        const place = await model('LocationBlock').create(subject.dataset, { name: 'Ham Wall' });
+        await expect(
+          model('EventBlock').create(subject.dataset, { title: 'Dawn walk', location: [place.id] }),
+        ).rejects.toThrow(/to-one/);
+        const made = await model('EventBlock').create(subject.dataset, { title: 'Dawn walk', location: place.id });
+        await expect(model('EventBlock').update(subject.dataset, made.id, { location: [place.id] })).rejects.toThrow(
+          /to-one/,
+        );
+        expect(await reader('EventBlock').findAll(subject.dataset, { where: { title: 'Dawn walk' } })).toHaveLength(1);
+      });
+
       test('relations.create-links-many', 'links a to-many relation named in a create', async () => {
         const Collection = model('CollectionBlock');
         const [a, b] = [
@@ -811,10 +1110,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
             [note.id]: 'CollectionBlock',
           });
 
-          const pushes: (readonly unknown[])[] = [];
-          const watching = union.query(subject.dataset, { ...inside, limit: 10 });
-          live.push(watching as LiveQuery);
-          await watching.subscribe((rows) => void pushes.push(rows));
+          const { pushes } = await follow(union.query(subject.dataset, { ...inside, limit: 10 }) as RowsQuery);
           const later = await model('TaskBlock').create(subject.dataset, { title: 'Later' }, inside);
           await eventually(() => expect(kinds(pushes.at(-1))[later.id]).toBe('TaskBlock'), settle);
         },
@@ -823,6 +1119,21 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
 
     describe('live queries', () => {
       const names = (rows: Row[] | undefined) => (rows ?? []).map((r) => r.name).sort();
+
+      test(
+        'live.first-and-initial',
+        'opens on the first result, flagged initial, and a change after it is not',
+        async () => {
+          const { handle, snapshots } = await watch('Space', {});
+          expect((await handle.first).results).toEqual([]);
+          expect(snapshots[0]).toMatchObject({ status: 'ready', initial: true });
+
+          await model('Space').create(subject.dataset, { name: 'Later', description: 'd' });
+          await eventually(() => expect(names(snapshots.at(-1)?.data?.results)).toEqual(['Later']), settle);
+          expect(snapshots.at(-1)?.initial).toBe(false);
+          expect(handle.getSnapshot()).toBe(snapshots.at(-1));
+        },
+      );
 
       test('live.pushes-writes', 'pushes the new result when a write changes it', async () => {
         const { pushes } = await watch('Space', {});
@@ -1086,5 +1397,12 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
     });
   });
 
+  describeEmptyValues(name, harness, timeout);
+  describeJsonValues(name, harness, timeout);
+  describeWriteCases(name, harness, timeout);
+  describeSameBatch(name, harness, timeout);
+  describeStagedChecks(name, harness, timeout);
   describeTemplateQueries(name, harness, timeout);
+  describeOperations(name, harness, timeout);
+  describeQueryVectors(name, harness, timeout, settle);
 }

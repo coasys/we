@@ -62,10 +62,11 @@ const iconButton = (
   ],
 });
 
-const chip = (content: string | { $: string }, tone = 'surface-sunken'): SchemaNode => ({
+/** A count or a status word stays on one line; a sentence (`wrap`) wraps inside its chip. */
+const chip = (content: string | { $: string }, tone = 'surface-sunken', wrap = false): SchemaNode => ({
   type: 'Row',
   props: { px: '200', py: '100', r: 'full', bg: tone, ay: 'center', gap: '100' },
-  children: [text(content, { variant: 'footnote' })],
+  children: [text(content, { variant: 'footnote', ...(wrap ? {} : { whiteSpace: 'nowrap' }) })],
 });
 
 // ─── Lanes ─────────────────────────────────────────────────────────────────────
@@ -77,7 +78,7 @@ function stepCard(editing: boolean): SchemaNode {
     props: {
       gap: '100',
       p: '300',
-      r: 'card',
+      r: 'surface',
       bg: 'surface-raised',
       border: '1px solid border',
       /*
@@ -494,9 +495,9 @@ const walk: SchemaNode = {
 
 /** Who agreed to a move, as faces — `step.approvers` are DIDs, and the space's members carry the faces. */
 const VOTER_FACES =
-  'step.approvers.map(d, { image: find(spaceStore.members, { did: d }).avatar, hash: d, initials: find(spaceStore.members, { did: d }).name })';
+  'step.approvers.map(d, { image: find(identity.profiles, { did: d }).avatar, hash: d, initials: find(identity.profiles, { did: d }).name })';
 /** The same people as a sentence, for the tooltip over the faces. */
-const VOTER_NAMES = "join(step.approvers.map(d, find(spaceStore.members, { did: d }).name ?? 'Someone'), ', ')";
+const VOTER_NAMES = "join(step.approvers.map(d, find(identity.profiles, { did: d }).name ?? 'Someone'), ', ')";
 
 /**
  * What has happened to a record: one row per move, saying where it went, who agreed and when.
@@ -573,10 +574,23 @@ const historyList: SchemaNode = {
   },
 };
 
-/** One record going through the open workflow. */
+/** The record chosen — from this list, or from a row elsewhere that opened this workflow at it. */
+const CHOSEN = 'rec.record == navigation.params.card';
+
+/**
+ * One record going through the open workflow. The one chosen is marked as a selection is everywhere
+ * else: an accent edge on the accent's soft fill. Choosing another record of the same workflow
+ * otherwise changed nothing on this page.
+ */
 const recordRow: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '300', r: 'card', border: '1px solid border', bg: 'surface' },
+  props: {
+    gap: '200',
+    p: '300',
+    r: 'surface',
+    border: { $: `(${CHOSEN}) ? '1px solid accent' : '1px solid border'` },
+    bg: { $: `(${CHOSEN}) ? 'accent-soft' : 'surface'` },
+  },
   children: [
     {
       type: 'Row',
@@ -586,9 +600,24 @@ const recordRow: SchemaNode = {
           type: 'we-button',
           props: {
             variant: 'bare',
-            onClick: { $invoke: 'routeStore.setParam', args: ['card', { $: 'rec.record' }] },
+            onClick: { $invoke: 'navigation.setParam', args: ['card', { $: 'rec.record' }] },
           },
-          children: [text({ $: "rec.title ? rec.title : 'Untitled'" }, { truncate: true, maxWidth: '360px' })],
+          // What the record is, which workflow it is going through and where it stands in it.
+          children: [
+            {
+              type: 'Column',
+              props: { gap: '0', ax: 'start' },
+              children: [
+                text({ $: 'rec.title' }, { truncate: true, maxWidth: '360px' }),
+                text(
+                  {
+                    $: `(rec.kind ? rec.kind + ' in ' : 'In ') + ${OPEN}.label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')`,
+                  },
+                  { variant: 'footnote', color: 'text-muted', truncate: true, maxWidth: '360px' },
+                ),
+              ],
+            },
+          ],
         },
         {
           type: '$if',
@@ -596,7 +625,7 @@ const recordRow: SchemaNode = {
             condition: { $: 'rec.startedAt' },
             then: {
               type: 'Row',
-              props: { gap: '100', ay: 'center' },
+              props: { gap: '100', ay: 'center', flexShrink: 0 },
               children: [
                 text('started', { variant: 'footnote', color: 'text-faint' }),
                 {
@@ -611,7 +640,7 @@ const recordRow: SchemaNode = {
           type: '$if',
           props: {
             condition: { $: 'rec.stalled' },
-            then: chip('Stuck between two moves — one has to be withdrawn', 'warning-soft'),
+            then: chip('Stuck between two moves — one has to be withdrawn', 'warning-soft', true),
           },
         },
         { type: 'Row', props: { flex: '1' } },
@@ -824,7 +853,7 @@ const OPEN_DEFINITION = `workflowStore.workflows.find(f, f.name == ${OPEN}.name)
  */
 const workflowGraph: SchemaNode = {
   type: 'Column',
-  props: { width: '100%', height: '480px', r: 'card', border: '1px solid border', overflow: 'hidden' },
+  props: { width: '100%', height: '480px', r: 'surface', border: '1px solid border', overflow: 'hidden' },
   children: [
     {
       type: 'GraphView',
@@ -906,7 +935,7 @@ const openWorkflow: SchemaNode = {
     { type: 'we-divider' },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: '200', ay: 'center', wrap: true },
       children: [
         text('Going through it', { variant: 'label' }),
         chip({ $: `count(${OPEN}.records)` }),
@@ -1083,16 +1112,16 @@ const draftEditor: SchemaNode = {
   opened nothing. Closing it takes the param away again.
 */
 const newWorkflowModal: SchemaNode = formModal({
-  open: { $: "local.newWorkflowOpen || routeStore.params.new == '1'" },
+  open: { $: "local.newWorkflowOpen || navigation.params.new == '1'" },
   /*
     One handler rather than a list: `we-modal`'s `close` is a prop, not an event, and a list there is
     read as a value, so the ✕ and the backdrop did nothing. A `$if` is a handler and may run a list.
   */
   close: {
     $if: {
-      condition: { $: "routeStore.params.new == '1'" },
+      condition: { $: "navigation.params.new == '1'" },
       then: [
-        { $invoke: 'routeStore.setParam', args: ['new', null] },
+        { $invoke: 'navigation.setParam', args: ['new', null] },
         { $setLocal: 'newWorkflowOpen', value: false },
       ],
       else: { $setLocal: 'newWorkflowOpen', value: false },
@@ -1306,7 +1335,7 @@ const workflowButton: SchemaNode = {
 
 const workflowList: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '240px', flexShrink: '0' },
+  props: { gap: '200', width: '240px', maxWidth: '100%', flexShrink: '0' },
   children: [
     {
       type: 'Row',
@@ -1404,12 +1433,14 @@ export function workflowsPage(band: Record<string, string>): SchemaNode {
           condition: { $: 'workflowStore.available' },
           then: {
             type: 'Row',
-            props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '600', ay: 'start', ...band },
+            // Wraps: when the detail pane would be squeezed under its floor, the list sits above it.
+            props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '600', ay: 'start', wrap: true, ...band },
             children: [
               workflowList,
               {
                 type: 'Column',
-                props: { flex: '1', minWidth: '0', gap: '400' },
+                // Never wider than the lane: a docked pane narrower than 16rem still fits.
+                props: { flex: '1', minWidth: 'min(16rem, 100%)', gap: '400' },
                 children: [
                   {
                     type: '$if',
@@ -1628,7 +1659,7 @@ export function workflowsSection(opts: {
                                   variant: 'ghost',
                                   onClick: [
                                     { $invoke: 'workflowStore.openWorkflow', args: [{ $: 'inWorkflow.workflow' }] },
-                                    { $invoke: 'routeStore.navigate', args: [opts.workflowsPath] },
+                                    { $invoke: 'navigation.navigate', args: [opts.workflowsPath] },
                                   ],
                                 },
                                 children: [text('Open')],

@@ -84,10 +84,10 @@ export interface DockEntry {
    *
    * A module names a method and the titlebar builds `<store>.<method>`. That works because a module
    * store *has* that member; a **template panel's** does not. Its keys are minted per panel
-   * (`close:extraction`) into `hostDockStores`, which is where the shell reads `edge`/`size`/`float`
+   * (`close:interpretation`) into `hostDockStores`, which is where the shell reads `edge`/`size`/`float`
    * from in TypeScript — but the close button is rendered as a schema `$invoke`, and the renderer
    * resolves `shellStore` to the real store surface, where no such member exists. So the button
-   * rendered, took the click, and logged `method "close:extraction" not found on store "shellStore"`:
+   * rendered, took the click, and logged `method "close:interpretation" not found on store "shellStore"`:
    * an authored panel could not be closed at all.
    *
    * A whole handler rather than another key, because the answer needs an argument — one real method
@@ -162,7 +162,7 @@ export function registerHostChromeReserve(
  * yields nothing — and, crucially, the memo doing the looking never touches the accessor, so it
  * registers no dependency on it and has nothing to re-run for. It cannot recover on its own.
  *
- * That is not hypothetical ordering paranoia: `ShellStoreProvider` wraps `EditorStoreProvider`, so
+ * That is not hypothetical ordering paranoia: the shell store is built before the editor store, so
  * the shell's dock geometry is computed before the editor store exists. The theme panel could not be
  * opened at all — its flag went true, the memo never re-read the edge, and no amount of clicking or
  * reloading helped. Opening any *other* panel fixed it, because that changed something the memo did
