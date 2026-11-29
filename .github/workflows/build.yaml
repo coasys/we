@@ -77,6 +77,12 @@ jobs:
       - name: Check we-* props
         run: pnpm check:we-props
 
+      # Same kind again, and needs nothing built. A Solid import under app-shell's shared/ or in a
+      # package marked neutral compiles and passes every test under Solid; only a host on another
+      # framework would notice. The allowlist of files not yet converted may only shrink.
+      - name: Check neutral stores
+        run: pnpm check:neutral-stores
+
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -165,6 +171,12 @@ jobs:
     name: Test
     needs: build
     runs-on: ubuntu-latest
+    # The test reactivity port runs sibling effects in a seeded shuffle. A fixed seed would explore
+    # one ordering on every run, so CI takes a new one each run; a failure prints the seed it ran
+    # under, and `WE_REACTIVITY_SEED=<n> pnpm test` locally runs that order again. Locally the seed
+    # stays fixed unless set.
+    env:
+      WE_REACTIVITY_SEED: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -174,7 +186,9 @@ jobs:
       # failing package does not hide the state of the rest. It still exits non-zero.
       - name: Test
         id: test
-        run: pnpm test
+        run: |
+          echo "Reactivity seed: $WE_REACTIVITY_SEED"
+          pnpm test
 
       # The primitives' cascade, in a real browser. Which rule wins under a pointer at a container
       # width is the one thing jsdom cannot answer, and every bug in that area passed the unit tests:
@@ -182,6 +196,28 @@ jobs:
       # while pressing. Drives the Chrome the runner image already has, so it downloads nothing.
       - name: Browser tests
         run: pnpm --filter @we/primitives test:browser
+
+      # The app shell's layout cases, in the same Chrome: each mounts a scenario at a sweep of widths
+      # and checks what only layout can say — a panel that overflows, a rail that covers the content.
+      # Neither browser suite needs an executor; `docs/testing/e2e.md` has the kinds and their homes.
+      - name: Browser layout tests
+        run: pnpm --filter @we/app-shell test:browser
+
+      # `pnpm e2e`'s own plan: which steps each suite takes, and that the scripts it names exist.
+      - name: The e2e runner
+        run: node --test scripts/e2e.test.mjs
+
+      # `vectors/tokens/*.json` are the browser-computed theme tables `pnpm test` compares style
+      # vectors against — committed precisely so the suite stays Chrome-free. Nothing else notices
+      # when a theme or the pipeline drifts from the committed tables, so regenerate them here and
+      # fail on any diff. The porcelain check covers the untracked-file case `git diff` cannot see.
+      - name: Token vectors are current
+        run: |
+          export WE_CHROME="${WE_CHROME:-$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || echo /usr/bin/google-chrome)}"
+          echo "Chrome: $WE_CHROME"
+          pnpm --filter @we/template-conformance record:tokens
+          git diff --exit-code -- packages/schema-system/conformance/vectors/tokens
+          test -z "$(git status --porcelain -- packages/schema-system/conformance/vectors/tokens)"
 
       # The agent tools' single-file bundle, run where a host runs it: Deno, with no DOM, no Node and
       # read access to nothing but the bundle and two templates. Everything above runs in Node, which
@@ -306,6 +342,70 @@ jobs:
           fi
           echo "Checking $COUNT files"
           printf '%s\n' "$FILES" | xargs rustfmt --check --edition 2021
+
+  # The custody crate (`crates/custody`): the person's master key and the identity flows, which the
+  # desktop app ships as a sidecar. Unlike the Tauri app above, it resolves on its own — it names
+  # ad4m by git commit, not by a sibling checkout — so it is built and tested here, on both
+  # platforms it ships on: a crate that only the release workflow compiled had its tests run nowhere,
+  # and its macOS build never.
+  #
+  # The tests that need an executor or a real keychain skip themselves unless asked (`CUSTODY_LIVE`,
+  # `CUSTODY_SECRET_SERVICE`); the Secret Service ones are asked for on Linux, in a D-Bus session and
+  # keyring of their own. `tests/boundary.rs` checks the crate builds against the ad4m commit
+  # `package.json` pins, so a bump that moves one without the other fails here.
+  custody:
+    name: Custody crate (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: crates/custody
+    steps:
+      - uses: actions/checkout@v7
+
+      # rustup reads the channel from the crate's `rust-toolchain.toml`.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Restore the cargo cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/custody/target
+          key: custody-${{ runner.os }}-${{ hashFiles('crates/custody/Cargo.lock', 'crates/custody/rust-toolchain.toml') }}
+          restore-keys: custody-${{ runner.os }}-
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Test against a real Secret Service
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update >/dev/null
+          sudo apt-get install -y --no-install-recommends gnome-keyring dbus-daemon >/dev/null
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          dbus-run-session -- sh -c 'K=$(mktemp -d);
+            printf secret | HOME=$K XDG_DATA_HOME=$K gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
+            CUSTODY_SECRET_SERVICE=1 cargo test --locked --test secret_service --test secret_service_wipe'
+
+      # The release build the Electron package ships, so a failure shows here rather than at a tag.
+      - name: Build the sidecar
+        run: cargo build --release --locked --bin we-custody
+
+      - name: Save the cargo cache
+        if: github.ref == 'refs/heads/dev'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/custody/target
+          key: custody-${{ runner.os }}-${{ hashFiles('crates/custody/Cargo.lock', 'crates/custody/rust-toolchain.toml') }}
 
   schemas:
     name: Validate schemas

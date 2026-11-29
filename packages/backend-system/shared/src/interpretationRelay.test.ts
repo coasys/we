@@ -189,7 +189,7 @@ describe('createInterpretationRelay', () => {
   });
 
   it('does not let two peers collide on a client-chosen pass id', () => {
-    // Both press Extract at once on the same collection and pick the same id — which they can,
+    // Both press Interpret at once on the same collection and pick the same id — which they can,
     // since a one-shot pass id is chosen client-side.
     const { anna, bo } = pair();
     anna.publish(activity({ passId: 'same', phase: 'thinking' }));
@@ -204,7 +204,7 @@ describe('createInterpretationRelay', () => {
   it('never puts the model exchange on the wire', () => {
     /*
       The prompt is built from the whole transcript, so it is as long as the call, and it would go to
-      every peer once per phase. A finished pass writes it into the graph as an ExtractionPass, which
+      every peer once per phase. A finished pass writes it into the graph as an extraction ModelRun, which
       is where everybody else reads it — so the live row carries none of it.
     */
     const { anna, bo } = pair();

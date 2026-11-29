@@ -16,7 +16,6 @@
 export type {
   DatasetHandle,
   QueryOptions,
-  QuerySubscription,
   EntityClass,
   MutationApi,
   DataSource,
@@ -25,6 +24,8 @@ export type {
   RendererStores,
 } from './dataSource';
 export { RENDERER_BINDING_NAMES } from './dataSource';
+export { combineLiveQueries, createLiveQuery, mapLiveQuery } from './liveQuery';
+export type { LiveQuery, Page as LivePage, Snapshot } from './liveQuery';
 
 export { createInMemoryEphemeralPort, InMemoryBus, inMemoryEphemeralCapabilities, planEphemeral } from './ephemeral';
 export type {
@@ -44,6 +45,8 @@ export {
   callRosters,
   createHeartbeatPresence,
   derivePeers,
+  isPresenceFarewell,
+  mergeClients,
   peerTone,
   peersInDataset,
   peersMatching,
@@ -73,15 +76,40 @@ export type { TraceSink } from './trace';
 export {
   blockableEntities,
   CONTAINMENT_PREDICATE,
-  extractableEntities,
+  inCategory,
+  interpretableEntities,
   getEntity,
   getProperty,
   getRelation,
   modelManifestSchema,
+  OPERATION_CATEGORIES,
+  OPERATION_VERBS,
+  operationDefinitionSchema,
+  operationsSchema,
   resolvesPolymorphically,
+  stepVerb,
   validateManifest,
 } from './manifest';
 export type {
+  CallStep,
+  CheckStep,
+  CreateStep,
+  DeleteStep,
+  FindStep,
+  ForEachStep,
+  LinkStep,
+  OneOfEntry,
+  OperationCategory,
+  OperationDefinition,
+  OperationExpression,
+  OperationParam,
+  OperationParamType,
+  OperationScope,
+  OperationStep,
+  OperationValue,
+  OperationVerb,
+  SetRelationStep,
+  UpdateStep,
   EntityManifest,
   EntitySchema,
   PropertySchema,
@@ -120,6 +148,7 @@ export { combineEntityRows, entityNamesOf, unionByFanOut } from './queryUnion';
 export type { EntityRows, UnionPart } from './queryUnion';
 export type { QueryDiagnostic, QueryRouting } from './queryRouting';
 export { executeQueryIR } from './queryEngine';
+export { compareValue, filterMatches, isAbsent, matchesWhere } from './whereMatch';
 export { rangeCompare, isRangeOp, RANGE_OPS } from './rangeCompare';
 export type { RangeOp } from './rangeCompare';
 export type { Row, InMemoryDataset, InMemoryRelation } from './queryEngine';
@@ -153,6 +182,7 @@ export { NAME_CANDIDATES, nameFromProperties, namePropertyOf } from './recordNam
 export type { NameableProperty } from './recordName';
 export { ANONYMOUS_AGENT_NAME, displayName, isProfileEmpty } from './profileTypes';
 export type { AgentProfileSummary, PublishProfileFields } from './profileTypes';
+export { ModuleSchemasRefused } from './backendPorts';
 export type {
   BackendPorts,
   BackendPortsContext,
@@ -164,22 +194,38 @@ export type {
   UploadFile,
 } from './backendPorts';
 export type {
-  AiApiProtocol,
-  AiLocalModelSource,
+  AiCapability,
+  AiDetectedEndpoint,
+  AiDiscoveredModel,
+  AiEndpoint,
+  AiEndpointDraft,
+  AiEndpointHealth,
+  AiEndpointKind,
   AiModel,
-  AiModelDiscoveryQuery,
   AiModelDraft,
   AiModelKind,
-  AiModelSource,
-  AiModelSourceDraft,
   AiModelStatus,
+  AiModelStatusEvent,
+  AiRecommendedModel,
+  AiServerInstallLink,
   AiTask,
+  LocalAiGpu,
+  LocalAiHardware,
+  LocalAiPlan,
+  LocalAiPlannedModel,
+  LocalAiPlannedRuntime,
+  LocalAiPort,
+  LocalAiProgress,
+  LocalAiRuntimeStatus,
+  LocalAiStatus,
   ModelAdminPort,
-  TokenizerSource,
 } from './modelAdmin';
 export type {
   AuthorizedApp,
   ConsentRequest,
+  ExecutorConfig,
+  ExecutorConfigEntry,
+  ExecutorConfigWrite,
   InstalledLanguage,
   PeerRecords,
   RuntimeAdminPort,
@@ -191,6 +237,7 @@ export type {
   IncludeOf,
   NewRecord,
   ParentRef,
+  ParentScope,
   RecordDataKeys,
   RecordInstance,
   EntityStatic,
@@ -204,7 +251,8 @@ export type {
   TypedWhere,
   WriteProperties,
 } from './recordContract';
-export { RECORD_TYPE_KEY, recordTypeOf } from './recordContract';
+export { isRecordExists, RECORD_BASE_FIELDS, RECORD_TYPE_KEY, RecordExistsError, recordTypeOf } from './recordContract';
+export { JsonValueError, readJsonValue, writtenJsonValue } from './jsonValue';
 export type {
   ConversationReply,
   ConversationRequest,
@@ -214,7 +262,19 @@ export type {
   LanguageModelPort,
   LanguageModelStatus,
 } from './languageModel';
-export type { AgentPort, AgentRunReply, AgentRunRequest, AgentTurn } from './agents';
+export type {
+  AgentConversationMessage,
+  AgentConversationRef,
+  AgentConversationsPort,
+  AgentConversationScope,
+  AgentConversationSummary,
+  AgentPort,
+  AgentReplyStatus,
+  AgentRunReply,
+  AgentRunRequest,
+  AgentStep,
+  AgentTurn,
+} from './agents';
 export { AgentUnavailableError } from './agents';
 export {
   allowedMoves,
@@ -246,7 +306,7 @@ export type {
   Proposal,
 } from './workflows';
 export type { CallPort, CallSessionOptions } from './call';
-export { NO_IDENTITY_CAPABILITIES, readKeyLogEvent } from './identity';
+export { NO_IDENTITY_CAPABILITIES } from './identity';
 export { SELF_PERSONS } from './persons';
 export {
   actionOf,
@@ -279,6 +339,9 @@ export type { PersonPort } from './persons';
 export type {
   DeviceKeyView,
   IdentityCapabilities,
+  IdentityChange,
+  IdentityChangeOutcome,
+  IdentityCustodyView,
   IdentityPort,
   IdentityStatusView,
   KeyLogDevice,
@@ -288,13 +351,7 @@ export type {
   KeyLogStoreBehind,
   KeyLogView,
 } from './identity';
-export type {
-  TranscriptionModelOffer,
-  TranscriptionRecord,
-  TranscriptionPort,
-  TranscriptionStream,
-  TranscriptionTuning,
-} from './transcription';
+export type { TranscriptionRecord, TranscriptionPort, TranscriptionSetup, TranscriptionStream } from './transcription';
 export type {
   InterpretationPort,
   InterpretationProposal,

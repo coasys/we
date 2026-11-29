@@ -36,10 +36,26 @@
  * `templateSurface.test.ts` asserts that every member of every store interface appears here. A new
  * store member fails that test until it is classified, so this cannot quietly fall behind the code
  * it describes — the failure mode an allowlist beside the thing it allows usually has.
+ *
+ * ## What another host provides
+ *
+ * This file is WE's bag. Which of its members a template may expect of any host is a separate
+ * question, answered by the capability profiles (`profiles/` in `@we/schema-shared`): seven versioned
+ * member lists, each member keeping the group it has here. `capabilityProfiles.test.ts` holds the
+ * two together. A member outside every profile is WE-host-only, and the validator says so.
  */
 import { RENDERER_BINDING_NAMES } from '@we/backend-shared';
 import { memberAmbient, memberKind } from '@we/module-shared';
-import { claimGesture, isExpressionToken, markReactive, parseExpression, referencedPaths } from '@we/schema-shared';
+import {
+  claimGesture,
+  isExpressionToken,
+  markReactive,
+  parseExpression,
+  referencedPaths,
+  REFUSED,
+} from '@we/schema-shared';
+
+import { admitsChosen, operationMemberSpec, operationSurfaceEntries } from './operationGroups';
 
 /**
  * What a group of capabilities lets a template do, in the words a person would use.
@@ -65,8 +81,8 @@ export const CAPABILITY_GROUPS = {
   editor: 'Drive the template and theme editing surface',
   'host-layout': "Move and resize the app's own panels and docks",
   clipboard: 'Put text on your clipboard when you ask it to',
-  keys: 'See your identity and its key log, and open the window that changes it',
-  devices: 'See the devices that act as you, and open the window that adds or removes one',
+  keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
+  devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
 } as const;
 
 export type CapabilityGroup = keyof typeof CAPABILITY_GROUPS;
@@ -125,9 +141,14 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
   */
   'clipboard',
   /*
-    Chrome only, and decided so: a space template learns nothing of
-    who a person is beyond their profile — not their `did:scid`, not their devices, not that a key log
-    exists. The actions here only open the host's identity window, which asks for itself.
+    Chrome only, and decided so: a space template learns nothing of who a person is beyond their
+    profile — not their identifier, not their devices, not that a key log exists.
+
+    Chrome includes an installed app and its pages (`judgeBundle`), not only what ships with WE: one
+    bag serves every chrome template, so an app the person installed can ask for a change as WE's own
+    Settings can. The guard is the change itself: the backend asks the person wherever it keeps the
+    master key and shows what will be signed, and nothing is signed without them. Narrowing these to
+    the app's own chrome waits for grants per template, which this tier list is shaped for.
   */
   'keys',
   'devices',
@@ -165,8 +186,7 @@ interface MemberSpec {
    *
    * There is one thing this is for. Every space-configuring action takes the space as a trailing
    * optional argument — `updateSpaceMeta(updates, spaceUuid?)`,
-   * `setSpaceDefaultTemplate(templateId, spaceUuid?)`, `setModuleEnabled(id, enabled, spaceUuid?)` —
-   * omitted meaning "the space on screen". That default is exactly right for a template and the
+   * `setModuleEnabled(id, enabled, spaceUuid?)` — omitted meaning "the space on screen". That default is exactly right for a template and the
    * argument is exactly wrong: it is the difference between "this community's template configures
    * this community" and "any space you visit can rename every other space you are in".
    *
@@ -182,6 +202,23 @@ interface MemberSpec {
    * refuses it regardless is not two safeguards, it is one of them being wrong.
    */
   arity?: number;
+  /**
+   * The first argument is a chat-open request (`chatStore.openChat`), rewritten before the store
+   * sees it.
+   *
+   * A `draft` it carries becomes `prefill` — words in the composer, at every tier: a question a
+   * template supplies is something a person reads and presses Send on, never something that sends
+   * itself. And below `space-admin`, the `datasetId` it names is replaced by the space on
+   * screen — the same pin `arity` puts on a trailing `spaceUuid`, for the same sentence: a space
+   * template may ask about the space it is in, and may not choose another's chat or the global one.
+   */
+  chatRequest?: true;
+  /**
+   * One argument is a trailing `options` object the host partly owns: keys in `drop` are struck
+   * from what the template passed, keys in `set` are stamped over it — the wrapper writes them
+   * last, so neither can be said from a template's side. `at` is the argument's position.
+   */
+  options?: { at: number; drop?: readonly string[]; set?: Record<string, unknown> };
 }
 
 type Classification = MemberSpec | typeof WIRING;
@@ -214,7 +251,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     loginLoading: state('session'),
     createAgentError: state('session'),
     createAgentLoading: state('session'),
-    me: state('identity'),
+    // The person signed in. Templates read the neutral host value `me`, which every host provides.
+    me: WIRING,
     host: state('session'),
     hostAccount: state('session'),
     isGuest: state('session'),
@@ -223,6 +261,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     devFeatures: state('session'),
     devTools: state('session'),
     setDevTools: action('session'),
+    testPeople: state('session'),
+    setTestPeople: action('session'),
     credentialEntered: state('session'),
     credentialConfirmed: state('session'),
     // Signs in with the host field's password. No argument, so nothing a template collected can be
@@ -237,6 +277,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     createAgent: WIRING,
     clearPasswordError: ambient('session'),
     finishSetup: action('session'),
+    // Decided by the runtime store from what the node has; a template leaves the step, never enters it.
+    holdForAiSetup: WIRING,
     logout: action('session'),
     retryBoot: action('session'),
 
@@ -295,15 +337,29 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     aiModels: state('runtime-admin'),
     aiTasks: state('runtime-admin'),
     aiForm: state('runtime-admin'),
-    aiPresetOptions: state('runtime-admin'),
     aiFormComplete: state('runtime-admin'),
-    aiMaxContextError: state('runtime-admin'),
-    aiApiKeyError: state('runtime-admin'),
-    aiDiscoverNeedsKey: state('runtime-admin'),
     aiFormDirty: state('runtime-admin'),
-    aiServiceOptions: state('runtime-admin'),
+    aiEndpointOptions: state('runtime-admin'),
     canDiscoverAiModels: state('runtime-admin'),
     aiDiscoveredModelOptions: state('runtime-admin'),
+    aiDiscoveredModelHint: state('runtime-admin'),
+    aiRecommendedModel: state('runtime-admin'),
+    aiCanPull: state('runtime-admin'),
+    aiPullText: state('runtime-admin'),
+    canManageAiEndpoints: state('runtime-admin'),
+    aiEndpoints: state('runtime-admin'),
+    aiDetectedEndpoints: state('runtime-admin'),
+    aiInstallLinks: state('runtime-admin'),
+    aiEndpointForm: state('runtime-admin'),
+    aiEndpointFormComplete: state('runtime-admin'),
+    aiEndpointFormDirty: state('runtime-admin'),
+    aiMaxContextError: state('runtime-admin'),
+    aiApiKeyError: state('runtime-admin'),
+    aiServiceOptions: state('runtime-admin'),
+    canUseLocalAi: state('runtime-admin'),
+    canConfigureLocalAi: state('runtime-admin'),
+    localAi: state('runtime-admin'),
+    aiSetupOptions: state('runtime-admin'),
     languages: state('runtime-admin'),
     trustedAgents: state('runtime-admin'),
     authorizedApps: state('runtime-admin'),
@@ -319,6 +375,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     mcpEnabled: state('runtime-admin'),
     mcpPort: state('runtime-admin'),
     executorRestartPending: state('runtime-admin'),
+    executorConfigFile: state('runtime-admin'),
+    executorConfigRows: state('runtime-admin'),
+    executorLogTail: state('runtime-admin'),
+    canRestartExecutor: state('runtime-admin'),
     pendingConsent: state('runtime-admin'),
     consentSecret: state('runtime-admin'),
     loadAiModels: ambient('runtime-admin'),
@@ -326,13 +386,31 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     newAiModel: ambient('runtime-admin'),
     editAiModel: ambient('runtime-admin'),
     setAiFormField: ambient('runtime-admin'),
-    setAiService: ambient('runtime-admin'),
     discoverAiModels: action('runtime-admin'),
+    pullAiModel: action('runtime-admin'),
     closeAiForm: ambient('runtime-admin'),
     saveAiModel: action('runtime-admin'),
     removeAiModel: destructive('runtime-admin'),
     setDefaultAiModel: action('runtime-admin'),
     removeAiTask: destructive('runtime-admin'),
+    detectAiEndpoints: action('runtime-admin'),
+    addDetectedEndpoint: action('runtime-admin'),
+    newAiEndpoint: ambient('runtime-admin'),
+    editAiEndpoint: ambient('runtime-admin'),
+    setAiEndpointField: ambient('runtime-admin'),
+    setAiService: ambient('runtime-admin'),
+    closeAiEndpointForm: ambient('runtime-admin'),
+    saveAiEndpoint: action('runtime-admin'),
+    removeAiEndpoint: destructive('runtime-admin'),
+    loadLocalAi: ambient('runtime-admin'),
+    installLocalAi: action('runtime-admin'),
+    startLocalAi: action('runtime-admin'),
+    stopLocalAi: action('runtime-admin'),
+    removeLocalAi: destructive('runtime-admin'),
+    // Called by setting up an account, once its profile is published: host code only.
+    openAiStep: WIRING,
+    skipAiSetup: action('runtime-admin'),
+    finishAiSetup: action('runtime-admin'),
     loadLanguages: ambient('runtime-admin'),
     installLanguage: action('runtime-admin'),
     removeLanguage: destructive('runtime-admin'),
@@ -355,6 +433,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     importDatabase: destructive('runtime-admin'),
     setMcpPort: action('runtime-admin'),
     restartExecutor: destructive('runtime-admin'),
+    setExecutorConfigValue: action('runtime-admin'),
+    loadExecutorLogTail: ambient('runtime-admin'),
     approveConsent: destructive('runtime-admin'),
     denyConsent: action('runtime-admin'),
     dismissConsentSecret: ambient('runtime-admin'),
@@ -367,6 +447,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     currentDatasetUri: state('content'),
     currentDatasetCid: state('content'),
     currentDatasetEntities: state('content'),
+    currentDatasetEntitiesLoaded: state('content'),
     isWeSpace: state('navigation'),
     joinedSpaceCids: state('navigation'),
     datasetsLoaded: state('navigation'),
@@ -379,7 +460,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     switchDataset: ambient('navigation'),
     reorderDatasets: action('agent'),
     removeDataset: destructive('space-admin'),
-    cleanupSpaceSdna: action('space-admin'),
 
     /*
       Agent settings and the datasets that hold them.
@@ -399,7 +479,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     /*
       The agent's own root dataset. Chrome tier, because settings genuinely needs it — the datasets
       list marks which row is your root by comparing ids — and a space's template has no reason to
-      hold a handle to your private perspective.
+      hold a handle to your private dataset.
     */
     rootDataset: state('agent'),
     /*
@@ -409,6 +489,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       panels, which render at the chrome tier, have it.
     */
     personalDataset: state('agent'),
+    // The personal space's schema install, for the agent-data kernel to wait on. Not for templates.
+    whenPersonalDataset: WIRING,
     testDataset: WIRING,
     /*
       The global discovery space and the marketplace — shared neighbourhoods holding nothing of this
@@ -430,22 +512,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     updateAgentSettings: WIRING,
     clearCurrentDataset: WIRING,
     trackDataset: WIRING,
-    provideAutoInterpretGate: WIRING,
-    watchConversation: WIRING,
-    unwatchConversation: WIRING,
-    provideExtractionCandidates: WIRING,
-    provideCollectionExtraction: WIRING,
-    /*
-      Written by InterpretationStore when a watched (automatic) pass settles, so an automatic pass
-      leaves the same durable record a one-shot one does. Store-to-store wiring: the caller is the
-      only thing that knows a pass has settled, and a template writing extraction history would be
-      forging somebody else's run.
-    */
-    recordWatchPass: WIRING,
     onDatasetRemoved: WIRING,
     readDatasets: WIRING,
     initSystemDatasets: WIRING,
-    prepareDataset: WIRING,
     loadDatasets: WIRING,
     subscribeToChanges: WIRING,
     getDatasetOrder: WIRING,
@@ -480,10 +549,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // ── content ──
     currentSpace: state('content'),
     memberDids: state('identity'),
-    members: state('identity'),
+    // The host's own join of the two below; a template joins them itself.
+    members: WIRING,
     createPost: action('content'),
     updatePost: action('content'),
-    moveChild: action('content'),
     deleteCollection: destructive('content'),
     setAttending: action('content'),
     readMarkers: state('content'),
@@ -495,37 +564,39 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where a space's things are and which record plays which part — read by any template that
     // shows the space at all, so `content` for the reason the space's vocabulary is.
     root: state('content'),
-    landmarks: state('content'),
-    landmarksLoaded: state('content'),
+    rootLoaded: state('content'),
+    firstScreenOpen: state('content'),
+    // The host's own read. A template asks for the space's `SpaceLandmark` records with a query.
+    landmarks: WIRING,
+    landmarksLoaded: WIRING,
     taskWorkflowEnabled: state('content'),
     offeredTaskStates: state('content'),
     taskStatesLoaded: state('content'),
     /*
       Who is on what. Reading the kinds is `content` for the reason reading states is. Giving your own
-      answer and assigning somebody are content too — any member may do either, as any member may drag
-      a card — and the store is what refuses one member answering for another, not this table.
+      answer is `ops.core.respond`; assigning somebody is this store action (the operation's untick is
+      destructive by its effects), content too, as any member may drag a card. The operations refuse
+      one member answering for another themselves.
     */
     involvementTypes: state('content'),
     offeredInvolvementTypes: state('content'),
     involvementTypesLoaded: state('content'),
     // Who holds which standing in the space — read by any template that shows a member's badge, so
     // `content` for the reason the space's vocabulary is.
-    roles: state('content'),
+    // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
+    roles: WIRING,
     myRoles: state('content'),
-    memberRoles: state('content'),
     rolesLoaded: state('content'),
     // What the space's policy allows — read by any template deciding what to offer, through `can()`.
     policy: state('content'),
     setInvolvement: action('content'),
-    respondTo: action('content'),
     mutedDids: state('content'),
     mutedAgents: state('content'),
     setAgentMuted: action('content'),
     exportCallTranscript: action('content'),
-    exportExtractionLog: action('content'),
+    exportInterpretationLog: action('content'),
     // A board is a collection like a call, and arranging one is content work rather than
-    // administration: any member may make one and drag cards on it.
-    createBoard: action('content'),
+    // administration: any member may open one and drag cards on it.
     openBoardFor: action('content'),
     /*
       Extraction's hook, and host wiring rather than a template's business: a template that wanted a
@@ -535,32 +606,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     ensureBoardFor: WIRING,
     // The other half of naming a state: the space's own board grows a column for it. Reached from
-    // `createTaskState`, never from a schema, which has `addBoardColumn` for a board it can see.
+    // `createTaskState`, never from a schema, which has `ops.core.addBoardColumn` for a board it can see.
     addStateToSpaceBoard: WIRING,
-    addBoardColumn: action('content'),
     removeBoardColumn: action('content'),
-    renameBoardColumn: action('content'),
-    reorderBoardColumns: action('content'),
-    arrangeColumn: action('content'),
     moveCardToColumn: action('content'),
     approveTaskMove: action('content'),
     withdrawTaskMove: action('content'),
     archivedWorkflows: state('content'),
     setWorkflowArchived: action('space-settings'),
-    taskWorkflowRule: state('content'),
     setTaskWorkflowRule: action('space-settings'),
     addTaskStateEvidence: action('signals'),
     removeTaskStateEvidence: action('signals'),
     addTaskToColumn: action('content'),
 
     // ── signals ──
-    createSignalType: action('signals'),
     setSignalTypeRetired: action('signals'),
-    // The vocabulary of connections, alongside the vocabulary of reactions — same tier, same act:
-    // a community naming what it means by something.
-    createRelationshipType: action('signals'),
-    upsertSignal: action('signals'),
-    withdrawSignal: action('signals'),
     /*
       The vocabulary of states, the third of the same kind — a community naming what it means by
       something, alongside its reactions and its connections.
@@ -647,7 +707,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       Reading it is `space-settings`, writing it is still admin-gated below.
 
       Not `space-admin` like `enabledModules` beside it, and the difference is the audience: a card
-      showing "extracting automatically" is for every member, not only whoever may change it. The
+      showing "interpreting automatically" is for every member, not only whoever may change it. The
       results are written into everyone's copy of the space, so whether it is on is not an
       administrator's secret — it is a fact about the space, like its name.
 
@@ -655,7 +715,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       Exactly the check working: an unreadable member fell out as a failing test rather than as an
       indicator that silently never rendered.
     */
-    autoInterpret: state('space-settings'),
+    // Templates read the field off the space record: `spaceSettings.currentSpace.autoInterpret`.
+    autoInterpret: WIRING,
     /*
       `content`, not `space-settings`, and the difference is who may press it.
 
@@ -663,10 +724,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       written on that collection by whoever is in it: stopping a standing pass mid-meeting is about
       that meeting, and gating it on administering the space makes the honest response "leave the
       call". The space's own collection is the exception, and the store refuses that one to anybody
-      who does not administer the space — `canSetExtractionFor` says so up front.
+      who does not administer the space — `canSetInterpretationFor` says so up front.
     */
-    autoExtractFor: ambient('content'),
-    canSetExtractionFor: ambient('content'),
+    autoInterpretFor: ambient('content'),
+    canSetInterpretationFor: ambient('content'),
     /*
       A capability's settings, at each of the three levels a screen can edit.
 
@@ -677,32 +738,24 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     spaceModuleSettings: state('space-settings'),
     myModuleSettings: state('space-settings'),
     agentModuleSettings: state('space-settings'),
-    extractionTargets: state('space-settings'),
-    setExtractionTarget: action('space-settings'),
-    templateOverrideOptions: state('space-admin'),
-    themeOverrideOptions: state('space-admin'),
-    /*
-      `appearance`, not `space-admin` beside its options list: this answers "is the theme you are
-      looking at one you chose here", which is a fact about the current view rather than about
-      configuring some other space. The theme picker in the rail needs it to know whether to offer
-      a reset, and that picker lives in the appearance tier.
-    */
-    spaceThemePinned: state('appearance'),
-    // Beside the space-default picker it explains, in Space settings.
-    spaceThemeHiddenBy: state('space-settings'),
+    interpretationTargets: state('space-settings'),
+    setInterpretationTarget: action('space-settings'),
     moduleInstallSettings: state('space-admin'),
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
     initializeAsWeSpace: action('space-settings'),
     removeSpace: destructive('space-admin'),
-    updateSpaceImage: hereOnly('space-settings', 2),
+    /*
+      The host's half of setting the space's picture: what the record stores for the one chosen.
+      Writes nothing — `ops.core.setSpaceImage` does, pinned to the space on screen as every
+      operation a space template holds is.
+    */
+    prepareSpaceImage: action('space-settings'),
     updateSpaceMeta: hereOnly('space-settings', 1),
-    setSpaceDefaultTemplate: hereOnly('space-settings', 1),
-    setSpaceDefaultTheme: hereOnly('space-settings', 1),
     setModuleEnabled: hereOnly('space-settings', 2),
     setAutoInterpret: hereOnly('space-settings', 1),
     setThreadMode: hereOnly('space-settings', 1),
-    setAutoExtractFor: action('content'),
+    setAutoInterpretFor: action('content'),
     /*
       Writing one. `hereOnly` on the community setter for the reason every other community write has
       it: the space id is the last parameter, so a template that could pass one could reconfigure a
@@ -733,15 +786,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setModuleVisible: hereOnly('space-settings', 2),
     /** Hiding a section for yourself. Private, and never removes it for anybody else. */
     setViewVisible: hereOnly('space-settings', 2),
-    setSpaceTemplateOverride: hereOnly('appearance', 1),
-    setSpaceThemeOverride: hereOnly('appearance', 1),
-    /*
-      Both are `setSpaceThemeOverride` aimed at the space on screen and nowhere else, so they sit in
-      the same tier — and take no space argument at all, which is why they need no `hereOnly` arity
-      guard: there is no parameter through which a template could name somebody else's space.
-    */
-    applyTheme: action('appearance'),
-    clearSpaceThemePin: action('appearance'),
 
     updateSpaceInCache: WIRING,
     loadSpaces: WIRING,
@@ -765,13 +809,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       'content' rather than 'space-settings', unlike everything else on this store.
 
       Capability groups name what a template is being trusted with, and this is read to *render*: a
-      feed showing what an extraction pass found on a call needs the list of models it could have
+      feed showing what an interpretation pass found on a call needs the list of models it could have
       found, the same way it needs `recordStore.displays` to draw one. Grouping it with the model
       wizard would make an ordinary card list ask for the capability that edits a space's vocabulary.
     */
-    extractionCandidates: state('content'),
-    provideExtractionEnroller: WIRING,
-    extractionNeedsIdentity: state('space-settings'),
+    interpretationCandidates: state('content'),
+    interpretationCandidatesLoaded: state('content'),
+    // Answers for a dataset that is not on screen — host plumbing, not a template's to aim.
+    interpretationCandidatesFor: WIRING,
+    provideInterpretationEnroller: WIRING,
+    interpretationNeedsIdentity: state('space-settings'),
     relationshipTargets: state('space-settings'),
     identityOptions: state('space-settings'),
     nameOptions: state('space-settings'),
@@ -783,7 +830,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setShapeField: ambient('space-settings'),
     setIdentityMember: ambient('space-settings'),
     setNameMember: ambient('space-settings'),
-    setExtractable: ambient('space-settings'),
+    setInterpretable: ambient('space-settings'),
     addProperty: ambient('space-settings'),
     addRelationship: ambient('space-settings'),
     removeMember: ambient('space-settings'),
@@ -823,6 +870,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // in the tier every template can reach, beside `spaceStore.createPost`.
     creatableEntities: state('content'),
     kinds: state('content'),
+    plumbingClasses: state('content'),
     displays: state('content'),
     // SpaceStore fills this on the way past, with the lists a community owns — see `vocabulary` on
     // a property declaration. Wiring between two stores, never something a template names.
@@ -864,13 +912,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
     arrangeOnTree: action('content'),
-    // Host wiring, both halves of one mechanism: the graph host reads what is pending and reports
-    // the rows it read back. A template has no use for either — it writes through the actions above
-    // and the optimism is applied for it.
-    pendingCardStyle: WIRING,
-    confirmPending: WIRING,
-    pendingConnections: WIRING,
-    observeConnections: WIRING,
     // Template-facing: a control that reports while it moves previews through this and writes on
     // release, which is what makes a slider show its result before the drag ends.
     previewCardStyle: ambient('content'),
@@ -941,7 +982,29 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     activeTemplateTheme: state('view-state'),
     setCurrentTheme: action('appearance'),
     setDefaultTheme: action('library'),
-    provideAppTheme: WIRING,
+    provideTemplates: WIRING,
+    provideSpaceAppearance: WIRING,
+    // ── the theme a space is seen in: this agent's override per space ──
+    // `appearance` with the override it lists choices for: this agent's own choice for the space on
+    // screen, offered from the themes they already have.
+    themeOverrideOptions: state('appearance'),
+    /*
+      `appearance`, not `space-admin` beside its options list: this answers "is the theme you are
+      looking at one you chose here", which is a fact about the current view rather than about
+      configuring some other space. The theme picker in the rail needs it to know whether to offer
+      a reset, and that picker lives in the appearance tier.
+    */
+    spaceThemePinned: state('appearance'),
+    // Beside the space-default picker it explains, in Space settings.
+    spaceThemeHiddenBy: state('space-settings'),
+    setSpaceThemeOverride: hereOnly('appearance', 1),
+    /*
+      Both are `setSpaceThemeOverride` aimed at the space on screen and nowhere else, so they sit in
+      the same tier — and take no space argument at all, which is why they need no `hereOnly` arity
+      guard: there is no parameter through which a template could name somebody else's space.
+    */
+    applyTheme: action('appearance'),
+    clearSpaceThemePin: action('appearance'),
     setSystemTheme: action('agent'),
     themeMode: state('appearance'),
     displayPreferences: state('appearance'),
@@ -1081,7 +1144,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Install or uninstall by id, which is what the settings list's switch calls. `library`, like
     // the two actions it delegates to — marking it wiring left that switch inert.
     toggleInstalled: action('library'),
-    provideSpaceLookup: WIRING,
+    provideSpaceAppearance: WIRING,
+    // This agent's override of the template one space shows — beside its theme twin in `themeStore`.
+    templateOverrideOptions: state('appearance'),
+    setSpaceTemplateOverride: hereOnly('appearance', 1),
     provideEditingProbe: WIRING,
     /*
       Whether somebody else's change to the template on screen applies as it arrives — this agent's
@@ -1114,7 +1180,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     templateSegments: state('view-state'),
     params: state('view-state'),
     navigate: ambient('navigation'),
-    resolve: ambient('navigation'),
     setParam: ambient('view-state'),
     back: ambient('navigation'),
 
@@ -1180,6 +1245,18 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       and a template able to call it could make every module's panel claim room it is not using.
     */
     provideModuleGate: WIRING,
+    /*
+      Which space a space-bound chat belongs to, injected by `SpaceStore` — the same hand-off as
+      `provideModuleGate` above, and wiring for the same reason: a template able to call it could
+      show a space's chat anywhere, or nowhere.
+    */
+    provideSpaceGate: WIRING,
+    /*
+      Who the kept panel instances belong to, injected by `SessionStore` — the same hand-off as
+      `provideSpaceGate` above, and wiring for the same reason: a template able to call it could
+      read another agent's records as its own.
+    */
+    provideAgentDid: WIRING,
     provideTemplateSaver: WIRING,
     pendingDestructive: state('host-layout'),
     confirmDestructive: action('host-layout'),
@@ -1337,8 +1414,19 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     closeTemplatePanel: ambient('view-state'),
     openTemplatePanel: ambient('view-state'),
-    // Opening a panel again for another record is the same act as opening it once.
-    openPanel: ambient('view-state'),
+    /*
+      Opening a panel again for another record is the same act as opening it once.
+
+      What it may not do, however it asks: pick where the instance is kept (`scope` is the host's —
+      a template's panels are remembered under its own interface, never `app`) or pull the app's
+      panels out in front unasked (`viaTemplate` marks the call so `openPanel` reveals only while a
+      person is acting — otherwise Settings stays up in front of it). Both are written over the
+      options object here, so they cannot be said from a template's side.
+    */
+    openPanel: {
+      ...ambient('view-state'),
+      options: { at: 2, drop: ['scope'], set: { viaTemplate: true } },
+    },
     closePanel: ambient('view-state'),
     panelInstances: state('view-state'),
   },
@@ -1419,9 +1507,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   /*
-    Reading the identity and opening the identity window. Neither action is `destructive`: the change
-    happens in the host's identity window, which is its own confirmation — it shows what will be
-    signed and asks for the unlock — so a host dialog in front of it would be a second question.
+    Reading the identity and asking for a change to it. Neither action is `destructive`: the backend
+    runs the change where it keeps the master key, and that is its own confirmation — it shows what
+    will be signed and asks for the unlock — so a host dialog in front of it would be a second question.
   */
   identityStore: {
     available: state('keys'),
@@ -1473,6 +1561,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     open: state('content'),
     draft: state('view-state'),
     recordWorkflows: state('content'),
+    active: state('content'),
     refreshWorkflows: ambient('content'),
     openWorkflow: ambient('view-state'),
     closeWorkflow: ambient('view-state'),
@@ -1525,7 +1614,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     templateName: state('editor'),
     templateIcon: state('editor'),
     isReadOnly: state('editor'),
-    hasPendingChanges: state('editor'),
     pickerOpen: state('editor'),
     pickerAction: state('editor'),
     pickerDefaultName: state('editor'),
@@ -1598,6 +1686,35 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     commitEdit: WIRING,
   },
 
+  /*
+    Which chat is up is `view-state`, as every panel is. `openChat` is an `action`, though, not
+    ambient: its `draft` sends a turn the moment the chat opens, and a turn writes wherever the
+    session's capabilities reach. A template that could run that unasked — on mount, on paint —
+    would have an AI acting with nobody involved, which is what the gesture rule exists for. The
+    space tier holds it because the ask lives in the space's own template ("Find or ask").
+  */
+  chatStore: {
+    sheet: state('view-state'),
+    isNarrow: state('view-state'),
+    /*
+      The rewrite `chatRequest` names: a template's `draft` fills the composer rather than sending
+      — only a person's Send sends a question — and its `datasetId` is the space on screen
+      unless the bag may name spaces. See {@link MemberSpec.chatRequest}.
+    */
+    openChat: { ...action('view-state'), chatRequest: true },
+    /*
+      The host's half of the nonce flow — the chat body spends the pending question an open was
+      issued for, and remembers which conversation a window had open. A template that could call
+      either could spend a pending question itself or lie about which conversation was open.
+    */
+    takePending: WIRING,
+    rememberConversation: WIRING,
+    rememberedConversation: WIRING,
+    // Who is signed in is the session's to say — see the store's `provideAgentDid`.
+    provideAgentDid: WIRING,
+    closeSheet: ambient('view-state'),
+  },
+
   /**
    * Record mutations — writing one instance of an entity. Reads need no entry: `$query` goes
    * through the renderer's own bindings, and a template that can render a space's data is the
@@ -1614,6 +1731,95 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     copy: action('clipboard'),
   },
 };
+
+/**
+ * Where WE keeps each capability profile member: by profile namespace, the store whose member of the
+ * same name implements it.
+ *
+ * A profile member is written under its profile's namespace — `navigation.params`,
+ * `viewState.openPanel` — and the bag builds each namespace as a thin object over these store
+ * members: the same accessor, tagged as the store's would be, and the same gesture gate and grant on
+ * each action. It is not also reachable under its store. The store is how WE happens to be built
+ * (SpaceStore is thirteen parts, and a member may move between stores); the namespace is the
+ * contract, so a template that names only namespaces, records and operations needs nothing of WE's
+ * stores. A store name in a template therefore always means a member that works only in WE.
+ *
+ * Classification stays per store, in `TEMPLATE_SURFACE`, so the group a member is granted under is
+ * said once. `capabilityProfiles.test.ts` holds this table to the profiles: every member homed once,
+ * in a store that classifies it.
+ */
+export const PROFILE_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  navigation: {
+    routeStore: ['currentPath', 'segments', 'templateSegments', 'params', 'navigate', 'setParam', 'back'],
+    spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef'],
+  },
+  viewState: {
+    shellStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel', 'scrollToId'],
+    clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
+  },
+  layout: {
+    shellStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
+  },
+  presence: {
+    presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
+  },
+  identity: {
+    profileStore: ['ownProfile', 'ownProfileLoaded', 'profiles'],
+    spaceStore: ['memberDids', 'mutedDids', 'readMarkers'],
+  },
+  spaceSettings: {
+    spaceStore: [
+      'currentSpace',
+      'canAdministerCurrentSpace',
+      'spaceDefaultTemplateId',
+      'spaceDefaultThemeId',
+      'myModuleSettings',
+      'prepareSpaceImage',
+      'setViewVisible',
+      'setModuleVisible',
+      'setMyModuleSetting',
+    ],
+  },
+  appearance: {
+    templateStore: [
+      'switcherGroups',
+      'currentSwitcherId',
+      'templateOverrideOptions',
+      'switchTemplate',
+      'setSpaceTemplateOverride',
+    ],
+    themeStore: [
+      'builtInThemes',
+      'installedThemes',
+      'spaceThemes',
+      'themeOverrideOptions',
+      'currentThemeId',
+      'spaceThemePinned',
+      'applyTheme',
+      'clearSpaceThemePin',
+      'setSpaceThemeOverride',
+    ],
+  },
+};
+
+/** By store, then member: the profile namespace a store member is reached under. */
+const NAMESPACE_OF: ReadonlyMap<string, ReadonlyMap<string, string>> = (() => {
+  const out = new Map<string, Map<string, string>>();
+  for (const [namespace, stores] of Object.entries(PROFILE_HOMES))
+    for (const [store, members] of Object.entries(stores)) {
+      const byMember = out.get(store) ?? new Map<string, string>();
+      for (const member of members) byMember.set(member, namespace);
+      out.set(store, byMember);
+    }
+  return out;
+})();
+
+/** The store holding a profile namespace's member in WE, or undefined when the namespace has none. */
+export function profileHome(namespace: string, member: string): string | undefined {
+  const stores = PROFILE_HOMES[namespace];
+  if (!stores) return undefined;
+  return Object.keys(stores).find((store) => stores[store].includes(member));
+}
 
 /**
  * Members present in every bag: renderer bindings and template-facing vocabulary, not store state.
@@ -1701,8 +1907,8 @@ export interface BuildBagOptions {
    *
    * Awaiting it makes a destructive action async from the template's point of view, which costs
    * nothing: `$invoke` already awaits, and `onSuccess`/`onError`/`onFinally` are defined in terms
-   * of the returned promise. A refusal resolves `undefined` — the same nothing a blocked action
-   * resolves — so `onSuccess` does not fire on a cancel.
+   * of the returned promise. A refusal resolves `REFUSED`, which `$invoke` reads as the nothing a
+   * blocked action answers — so `onSuccess` does not fire on a cancel.
    */
   onDestructive?: (path: string, args: unknown[]) => boolean | Promise<boolean>;
   /**
@@ -1741,18 +1947,94 @@ function gated(path: string, method: AnyFn, gate: GestureGate): AnyFn {
 }
 
 /**
+ * What the host lends for declared operations: one runner, which every `ops.<ns>.<name>` in a bag
+ * calls with its own name. `options.dataset` is the same store path `record.create` takes;
+ * `options.space` names another space by its dataset id, and reaches the runner only from a bag
+ * holding `space-admin`; `options.admitChosen` is the bag's judgement of an entity an operation
+ * chooses at call time, which the host hands the runner (`RunOperationOptions.admitChosen`).
+ */
+export interface OperationRunOptions {
+  dataset?: string;
+  space?: string;
+  admitChosen?: (entity: string) => boolean;
+}
+
+export interface OperationHost {
+  run(name: string, params?: Record<string, unknown>, options?: OperationRunOptions): Promise<unknown>;
+}
+
+/**
+ * The operations a bag holds, by namespace, each classified from what it writes.
+ *
+ * Never written by hand: the group an operation needs, and whether it is destructive, come from its
+ * effect summary through `operationGroups.ts`, so a new operation is reachable by exactly the
+ * templates that could make its writes one at a time. One that is not granted is absent, as a store
+ * member is; one that writes is gated on somebody asking, as a store write is; a destructive one is
+ * confirmed by the host first. An entity it chooses at call time is judged on each call against the
+ * same grants, so a generic delete held by a space template removes a post and is refused a task
+ * state.
+ */
+function operationNamespaces(
+  host: OperationHost,
+  granted: ReadonlySet<CapabilityGroup>,
+  options: BuildBagOptions,
+): Record<string, Record<string, AnyFn>> {
+  const out: Record<string, Record<string, AnyFn>> = {};
+  for (const [name, spec] of Object.entries(operationSurfaceEntries())) {
+    if (!granted.has(spec.group)) continue;
+    const path = `ops.${name}`;
+    /*
+      One argument, the params, and the options after it; nothing else of the caller's reaches the
+      runner. The judgement of a chosen entity is the bag's own, never the template's. Another space
+      is named only with `space-admin`, the grant a store action's trailing space id needs too
+      (`arity`): below it an operation runs in the space on screen whatever the template says, so a
+      space's template configures that space and no other.
+    */
+    const admitChosen = (entity: string) => admitsChosen(granted, entity);
+    const otherSpaces = granted.has('space-admin');
+    let method: AnyFn = (params?: unknown, given?: unknown) => {
+      const { dataset, space } = (given && typeof given === 'object' ? given : {}) as OperationRunOptions;
+      return host.run(name, params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined, {
+        ...(typeof dataset === 'string' ? { dataset } : {}),
+        ...(otherSpaces && typeof space === 'string' ? { space } : {}),
+        admitChosen,
+      });
+    };
+    if (spec.destructive && options.onDestructive) {
+      const guard = options.onDestructive;
+      const bound = method;
+      method = async (...args: unknown[]) => ((await guard(path, args)) ? bound(...args) : undefined);
+    }
+    const dot = name.indexOf('.');
+    const namespace = name.slice(0, dot);
+    (out[namespace] ??= {})[name.slice(dot + 1)] = spec.ambient ? method : gated(path, method, options.gesture);
+  }
+  return out;
+}
+
+/**
  * Build the bag a template renders against.
  *
  * Copies rather than proxies, so what a template can reach is decided once at construction and is
  * not a function of how it asks. A proxy would have to answer `has`/`get` for arbitrary keys, and
- * every such answer is an oracle.
+ * every such answer is an oracle. What is copied is the member itself — an accessor stays the
+ * store's accessor — so a read through the bag is as reactive as one on the store.
+ *
+ * Three kinds of name come out: data (`record`, `ops`, `$query` through the bindings), the profile
+ * namespaces (`navigation`, `viewState`, …, from {@link PROFILE_HOMES}), and the stores, holding only
+ * what no profile does.
  */
-export function buildTemplateBag<T extends Record<string, unknown>>(stores: T, options: BuildBagOptions): T {
+export function buildTemplateBag<T extends Record<string, unknown>>(
+  stores: T,
+  options: BuildBagOptions,
+): T & Record<string, unknown> {
   const granted = new Set(options.grants);
   // The grant that says "change settings in spaces other than this one" — so the bag holding it is
   // the bag where naming a space is the point rather than the danger. See `MemberSpec.arity`.
   const mayNameASpace = granted.has('space-admin');
   const bag: Record<string, unknown> = {};
+  // The profile namespaces, filled from whichever of their stores the host passed.
+  const profiles: Record<string, Record<string, unknown>> = {};
 
   for (const key of Object.keys(stores)) {
     /*
@@ -1773,6 +2055,19 @@ export function buildTemplateBag<T extends Record<string, unknown>>(stores: T, o
             !granted.has('host-layout'),
             options.gesture,
           ),
+      });
+      continue;
+    }
+
+    /*
+      Declared operations, re-read on every access for the reason modules are: the registry gains a
+      namespace when a module registers or a bundle is installed, after this bag was built.
+    */
+    if (key === 'ops') {
+      const host = stores[key] as OperationHost | undefined;
+      Object.defineProperty(bag, key, {
+        enumerable: true,
+        get: () => (host ? operationNamespaces(host, granted, options) : {}),
       });
       continue;
     }
@@ -1800,19 +2095,34 @@ export function buildTemplateBag<T extends Record<string, unknown>>(stores: T, o
     if (!members || value == null || typeof value !== 'object') continue;
 
     const filtered: Record<string, unknown> = {};
+    const homed = NAMESPACE_OF.get(key);
     for (const [name, member] of Object.entries(value as Record<string, unknown>)) {
       const spec = members[name];
       if (spec === undefined || spec === WIRING) continue;
       if (!granted.has(spec.group)) continue;
+      // A profile member goes into its profile's namespace instead, and only there.
+      const namespace = homed?.get(name);
+      const into = namespace ? (profiles[namespace] ??= {}) : filtered;
 
       if (spec.kind === 'state') {
+        /*
+          A member behind a getter is read through it on every access. The template on screen is one:
+          its live document may hand out a new tree per edit, and copied once here the bag would keep
+          the tree it was built with.
+        */
+        if (Object.getOwnPropertyDescriptor(value, name)?.get) {
+          const source = value as Record<string, unknown>;
+          Object.defineProperty(into, name, { enumerable: true, get: () => source[name] });
+          continue;
+        }
         // Tagged so `walkPath` will call it. Anything untagged is data to the resolver, never
         // something to invoke — which is what stops a store read from running an action.
-        filtered[name] = typeof member === 'function' ? markReactive(member) : member;
+        into[name] = typeof member === 'function' ? markReactive(member) : member;
         continue;
       }
 
-      const path = `${key}.${name}`;
+      // The name the template wrote, which is what a refusal or a confirmation reports.
+      const path = `${namespace ?? key}.${name}`;
       let method = member as (...args: unknown[]) => unknown;
 
       // Pinned to the space on screen: the trailing `spaceUuid` argument is dropped before the store
@@ -1823,18 +2133,59 @@ export function buildTemplateBag<T extends Record<string, unknown>>(stores: T, o
         method = (...args: unknown[]) => bound(...args.slice(0, arity));
       }
 
+      /*
+        A chat-open request from a template: its question fills the composer rather than sending —
+        `prefill` is what the store passes on — and its space is the one on screen, unless the bag
+        may name spaces. Below `space-admin` an absent dataset leaves `datasetId` present and
+        undefined, which `openChat` reads as "not known yet" and opens nothing — never the global
+        chat. See {@link MemberSpec.chatRequest}.
+      */
+      if (spec.chatRequest) {
+        const bound = method;
+        const datasetStore = (stores as Record<string, unknown>).datasetStore as
+          { currentDataset?: () => { id?: string } | null | undefined } | undefined;
+        method = (...args: unknown[]) => {
+          const { draft, ...rest } = (args[0] ?? {}) as Record<string, unknown>;
+          const request: Record<string, unknown> = { ...rest };
+          if (typeof draft === 'string' && draft) request.prefill = draft;
+          if (!mayNameASpace) request.datasetId = datasetStore?.currentDataset?.()?.id;
+          return bound(request);
+        };
+      }
+
+      /*
+        Options keys the host owns, struck or stamped before the store sees them — `openPanel`'s
+        `scope` and `viaTemplate` today. Written here rather than inside the store so the surface
+        manifest keeps saying what a template may not say. See {@link MemberSpec.options}.
+      */
+      if (spec.options) {
+        const bound = method;
+        const { at, drop = [], set = {} } = spec.options;
+        method = (...args: unknown[]) => {
+          const given = args[at];
+          const options = given && typeof given === 'object' ? { ...(given as Record<string, unknown>) } : {};
+          for (const key of drop) delete options[key];
+          Object.assign(options, set);
+          const next = args.slice();
+          next[at] = options;
+          return bound(...next);
+        };
+      }
+
       if (spec.destructive && options.onDestructive) {
         const guard = options.onDestructive;
         const bound = method;
-        method = async (...args: unknown[]) => ((await guard(path, args)) ? bound(...args) : undefined);
+        // Declined, it answers as a refusal: `$invoke` runs no `onSuccess` for it.
+        method = async (...args: unknown[]) => ((await guard(path, args)) ? bound(...args) : REFUSED);
       }
 
       // Outermost, so the question is asked of the call as it arrives — before a destructive
       // confirmation, whose answer comes back after the press that asked has finished.
-      filtered[name] = spec.ambient ? method : gated(path, method, options.gesture);
+      into[name] = spec.ambient ? method : gated(path, method, options.gesture);
     }
     bag[key] = filtered;
   }
+  Object.assign(bag, profiles);
 
   return bag as T;
 }
@@ -1890,9 +2241,19 @@ const EXPRESSION_ROOTS = new Set([
   'item',
 ]);
 
+/**
+ * A reference's root and member, and the classification the bag would build it from. A profile
+ * namespace's member is classified where its store holds it; a profile member named under its store
+ * has none, since the bag does not put it there.
+ */
 function classify(path: string): { store: string; member: string; spec: Classification | undefined } | null {
   const [store, member] = path.split('.');
   if (!store || !member) return null;
+  if (store in PROFILE_HOMES) {
+    const home = profileHome(store, member);
+    return { store, member, spec: home ? TEMPLATE_SURFACE[home]?.[member] : undefined };
+  }
+  if (NAMESPACE_OF.get(store)?.has(member)) return { store, member, spec: undefined };
   return { store, member, spec: TEMPLATE_SURFACE[store]?.[member] };
 }
 
@@ -1948,11 +2309,23 @@ function collectReferences(value: unknown, into: { path: string; via: 'store' | 
 /**
  * Inspect a template against a set of grants.
  *
- * A store path may be deeper than `store.member` (`spaceStore.currentSpace.name`); only the
+ * A store path may be deeper than `store.member` (`spaceSettings.currentSpace.name`); only the
  * first two segments decide access, which is exactly what the bag does — it filters members, and
  * everything below one travels with it.
  */
-export function inspectTemplateSurface(schema: unknown, grants: readonly CapabilityGroup[]): SurfaceInspection {
+export interface InspectOptions {
+  /**
+   * The surface of an operation the registry does not hold yet — a bundle's own, judged before it is
+   * installed. Consulted before the registry.
+   */
+  operation?: (name: string) => { group: CapabilityGroup } | undefined;
+}
+
+export function inspectTemplateSurface(
+  schema: unknown,
+  grants: readonly CapabilityGroup[],
+  options: InspectOptions = {},
+): SurfaceInspection {
   const granted = new Set(grants);
   const references: { path: string; via: 'store' | 'action' }[] = [];
   collectReferences(schema, references);
@@ -1970,6 +2343,22 @@ export function inspectTemplateSurface(schema: unknown, grants: readonly Capabil
     const root = path.split('.')[0];
     if (UNGATED_ROOTS.has(root)) continue;
 
+    // A declared operation is classified by what it writes, from the registry — `ops.<ns>.<name>`.
+    if (root === 'ops') {
+      const name = path.split('.').slice(1, 3).join('.');
+      const spec = options.operation?.(name) ?? operationMemberSpec(name);
+      if (!spec) {
+        blocked.push({ path, via, group: null });
+        continue;
+      }
+      const reference: SurfaceReference = { path, via, group: spec.group };
+      if (granted.has(spec.group)) {
+        allowed.push(reference);
+        groups.add(spec.group);
+      } else blocked.push(reference);
+      continue;
+    }
+
     const parsed = classify(path);
     /*
       A root that is not a store at all — a `$each` variable, `local`, a name the expression bound.
@@ -1980,9 +2369,17 @@ export function inspectTemplateSurface(schema: unknown, grants: readonly Capabil
     */
     if (
       !parsed ||
-      (TEMPLATE_SURFACE[parsed.store] === undefined && (EXPRESSION_ROOTS.has(root) || !/Store$/.test(root)))
+      (TEMPLATE_SURFACE[parsed.store] === undefined &&
+        !(root in PROFILE_HOMES) &&
+        (EXPRESSION_ROOTS.has(root) || !/Store$/.test(root)))
     )
       continue;
+    /*
+      A profile namespace with a member no profile has: a row an enclosing `$each` bound under the
+      same name (`as: 'layout'`, then `layout.name`), or a typo. Neither is a grant question — the
+      validator, which knows the bound names, reports the second.
+    */
+    if (root in PROFILE_HOMES && !profileHome(root, parsed.member)) continue;
     if (parsed.spec === undefined || parsed.spec === WIRING) {
       // Unclassified or host wiring. Blocked either way — an undecided member is not an open one —
       // but with a null group, so a caller can word "there is no such thing" differently from

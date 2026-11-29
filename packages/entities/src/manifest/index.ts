@@ -14,6 +14,7 @@ import { Involvement } from './Involvement';
 import { InvolvementType } from './InvolvementType';
 import { LinkBlock } from './LinkBlock';
 import { LocationBlock } from './LocationBlock';
+import { CORE_OPERATIONS } from './operations';
 import { TagBlock } from './TagBlock';
 import { TaskBlock } from './TaskBlock';
 import { TaskState } from './TaskState';
@@ -25,11 +26,9 @@ import { VideoBlock } from './VideoBlock';
 // AD4M lane to it live beside that lane's generated classes (@we/backend-ad4m src/models).
 export * from './types';
 import { AgentSettings } from './AgentSettings';
-import { ChatMessage } from './ChatMessage';
-import { ChatSession } from './ChatSession';
+import { Amendment } from './Amendment';
 import { EdgeRoute } from './EdgeRoute';
-import { ExtractionAmendment } from './ExtractionAmendment';
-import { ExtractionPass } from './ExtractionPass';
+import { ModelRun } from './ModelRun';
 import { MutedAgent } from './MutedAgent';
 import { Placement } from './Placement';
 import { Policy } from './Policy';
@@ -62,8 +61,6 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   AgentSettings,
   AudioBlock,
   CalloutBlock,
-  ChatMessage,
-  ChatSession,
   CodeBlock,
   CollectionBlock,
   DividerBlock,
@@ -98,8 +95,8 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   TextBlock,
   Topic,
   Theme,
-  ExtractionAmendment,
-  ExtractionPass,
+  Amendment,
+  ModelRun,
   TypeStyle,
   VideoBlock,
 };
@@ -116,4 +113,7 @@ export const CORE_MANIFEST: EntityManifest = {
     ...Object.fromEntries(Object.entries(CORE_DEFS).map(([name, def]) => [name, assemble(def)])),
     WeNode: WE_NODE_ENTITY,
   },
+  operations: CORE_OPERATIONS,
 };
+
+export { CORE_OPERATIONS };

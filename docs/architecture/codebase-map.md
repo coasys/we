@@ -44,7 +44,7 @@ WE's data layer is [AD4M](https://ad4m.dev): agent-centric, local-first, peer-to
 - **Perspective / dataset** — a local knowledge graph (links/triples). The codebase says
   **dataset** at the contract layer (`DatasetStore`, `currentDataset`) and perspective at the AD4M
   layer; every Space is backed by one. `datasetStore.currentDataset` = the active dataset;
-  `datasetStore.rootDataset` = we-root, the app's configuration (AgentSettings, ChatSession,
+  `datasetStore.rootDataset` = we-root, the app's configuration (AgentSettings, Template,
   installed templates/themes); `datasetStore.personalDataset` = we-personal, the agent's own things
   (notes, the Pocket) with the ordinary space schema. Both chrome tier. See
   `packages/app-shell/src/shared/systemDatasets.ts`.
@@ -68,6 +68,16 @@ in-memory one in its ordinary tests, the AD4M one against a real executor (`test
 Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) sit above the ports and expose reactive
 state to schemas. The renderer, the design system and the module contract never import
 `@coasys/*`.
+
+The stores are in `app-shell/src/shared/stores/`, every one written against the reactivity port, and
+`composeStores` (`shared/composeStores.ts`, called by `BootController`) composes them once, each given
+the stores it reads. The three largest are an
+interface and a composition over parts, one per job (`stores/space/`, `stores/shell/`,
+`stores/records/`), so a template still reads `spaceStore.x`. Components reach them with
+`useStore` (`frameworks/solid/stores/`, the only Solid piece). The pure algorithms a second host has
+to agree with — board arrangement, tree ranks, connection keys, the dock layout, block flattening —
+are kernels with recorded vectors (`app-shell/src/shared/kernels/`, `flattenBlocks` in
+`@we/block-shared`); "Kernels" in `package-conventions.md` lists them.
 
 > **To expand:** exact connection/bootstrap flow, personal vs shared perspective lifecycle, how
 > `switchPerspective` registers SHACL models as dynamic classes, and the sync/conflict model.
@@ -95,10 +105,14 @@ generated schema reference (the bulk of `CLAUDE.md`).
 The seam is drawn so framework choice is isolated to thin adapters:
 
 - **Tokens, themes, primitives** — framework-neutral by construction (CSS vars; Lit web components).
-- **`@we/schema-shared`** — all schema semantics + a reactivity _port_ (`memo` + `markReactive`).
+- **`@we/reactivity`** — the one `ReactivityPort` (signal, memo, effect, untrack, batch, root,
+  onCleanup) that the prop resolvers, module stores and host stores take, with the three timing
+  guarantees a store may rely on. `@we/reactivity-solid` is Solid's implementation; a test-only one
+  in `@we/reactivity/testing` is what store tests also run under.
+- **`@we/schema-shared`** — all schema semantics, taking the port's `memo`, plus `markReactive`.
   Nothing framework-specific leaks in.
-- **`@we/schema-solid`** — a thin renderer that injects Solid's `createMemo` and maps control flow.
-  A React/Vue/Svelte adapter is a new package of the same shape.
+- **`@we/schema-solid`** — a thin renderer that hands the resolvers the Solid port's `memo` and maps
+  control flow. A React/Vue/Svelte adapter is a new package of the same shape.
 - **`@we/components` / `@we/widgets`** — currently Solid (`.types.ts` + `.solid.tsx`). Layout
   primitives (Row/Column) stay per-framework on purpose (highest cardinality, pure styling, cheap to
   replicate, worst web-component cost); their DS-props → CSS computation is shared in
@@ -164,8 +178,9 @@ regenerable from the models (`loadBlocks`). Nothing is rewritten in place.
 
 **Save.** The composer's `onSave` hands `spaceStore.createPost` / `updatePost` a
 `ContentDocument` — `{ blocks, base }`, where `base` is the keys of the blocks that were loaded.
-`createBlocks` uploads file assets, creates the models, writes the blob, the `textContent` search
-index and the `we://mention` edges. `reconcileBlocks` updates blocks whose key survived, creates the
+`writePost` uploads file assets, plans each block's id, encodes the blob, the `textContent` search
+index and the mentions, and runs `core.createPost`, which writes the root, its blocks and the
+`we://mention` edges as one operation. `reconcileBlocks` updates blocks whose key survived, creates the
 rest, and computes removals against `base` rather than current state, so a block another agent
 added mid-edit is kept. It refuses any collection whose `mode` is not `document`.
 

@@ -16,6 +16,7 @@ import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { operationCatalog, registerOperations } from '@we/entities';
 import type { ContextData, ContextFragment, StoreEntry } from '@we/schema-shared';
 import { listFunctions } from '@we/schema-shared';
 import { format, resolveConfig } from 'prettier';
@@ -27,6 +28,8 @@ import {
   extractDestructiveMembers,
   type ExtractedStore,
   extractHostSources,
+  extractMemberGroups,
+  extractProfileHomes,
   extractRegisteredComponents,
   extractStores,
   extractWiringMembers,
@@ -48,8 +51,9 @@ import { routing } from './fragments/routing.js';
 import { rules } from './fragments/rules.js';
 import { schemaOperators } from './fragments/schema-operators.js';
 import { storePatterns } from './fragments/store-patterns.js';
-import { actionsNeedingArgs, generateStoresText, storeEntries, undescribedMembers } from './fragments/stores.js';
+import { actionsNeedingArgs, generateStoresText, storeEntries } from './fragments/stores.js';
 import { theming } from './fragments/theming.js';
+import { profileNamespaces } from './profileNamespaces.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // From src/generate.ts: up to ai-context/, up to packages/, up to repo root
@@ -272,12 +276,19 @@ async function main() {
   // Discover and extract context from all workspace packages
   const fragments = await discoverFragments();
   const contextData = aggregateFragments(fragments);
+  // Every member the stores section renders as `unknown`; the build fails on any, at the end.
+  const undescribedMembers: string[] = [];
 
   // Names come from the source, meaning comes from the fragment. See `extractors/appShell.ts`.
-  contextData.storeEntries = mergeStoreEntries(
-    extractStores(resolve(repoRoot, 'packages/app-shell/src/frameworks/solid/stores')),
-    storeEntries,
-    extractWiringMembers(resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts')),
+  // Then the profile members move to their namespaces, which is the only place the bag puts them.
+  const surfaceFile = resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts');
+  contextData.storeEntries = profileNamespaces(
+    mergeStoreEntries(
+      extractStores([resolve(repoRoot, 'packages/app-shell/src/shared/stores')]),
+      storeEntries,
+      extractWiringMembers(surfaceFile),
+    ),
+    extractProfileHomes(surfaceFile),
   );
   // Which actions may run with nobody asking — the rest need a press. See `MemberSpec.ambient`.
   const ambient = extractAmbientMembers(
@@ -287,11 +298,20 @@ async function main() {
   const destructive = extractDestructiveMembers(
     resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts'),
   );
+  // The group each store member is granted under — what the validator sorts host-only uses by.
+  const groups = extractMemberGroups(resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts'));
   for (const store of contextData.storeEntries) {
-    const names = ambient.get(store.name);
-    if (names) store.ambient = store.actions.filter((action) => names.has(action));
-    const asked = destructive.get(store.name);
-    if (asked) store.destructive = store.actions.filter((action) => asked.has(action));
+    const byMember = groups.get(store.name);
+    if (byMember && !store.homes) {
+      const own = [...Object.keys(store.state), ...store.actions].filter((member) => byMember.has(member));
+      if (own.length) store.groups = Object.fromEntries(own.sort().map((member) => [member, byMember.get(member)!]));
+    }
+    // A namespace's member is classified where its store holds it.
+    const home = (action: string) => store.homes?.[action] ?? store.name;
+    store.ambient = store.actions.filter((action) => ambient.get(home(action))?.has(action));
+    if (!store.ambient.length) delete store.ambient;
+    store.destructive = store.actions.filter((action) => destructive.get(home(action))?.has(action));
+    if (!store.destructive.length) delete store.destructive;
     // Which need arguments — what the validator warns about when an `$invoke` passes none.
     const needed = new Set(actionsNeedingArgs(store.name));
     const needsArgs = store.actions.filter((action) => needed.has(action));
@@ -304,9 +324,21 @@ async function main() {
     report them as unknown, and derived from the registry rather than remembered: it is the single
     source for what a template may name, and a hand-copied subset of it drifted twice.
   */
-  const registered = extractRegisteredComponents(
-    resolve(repoRoot, 'packages/app-shell/src/frameworks/solid/registries/componentRegistry.tsx'),
-  );
+  /*
+    Two registries exist: `componentRegistry` is what a template's tree renders against, and
+    `chromeComponentRegistry` is its superset for host-owned schema (the app's own panels — the AI
+    chat lives there). The validator's vocabulary is the UNION: the app template itself is
+    validated and legitimately names chrome-only components. Which components a *space template*
+    may mount is still decided at render time by the registry its tree draws from — a template
+    writing a chrome-only name renders nothing, same as any unregistered component.
+  */
+  const registryFile = resolve(repoRoot, 'packages/app-shell/src/frameworks/solid/registries/componentRegistry.tsx');
+  const registered = [
+    ...new Set([
+      ...extractRegisteredComponents(registryFile, 'componentRegistry'),
+      ...extractRegisteredComponents(registryFile, 'chromeComponentRegistry'),
+    ]),
+  ].sort();
 
   /*
     The functions the host lends to expressions, read from its registry. Listed beside the built-in
@@ -321,7 +353,21 @@ async function main() {
     functions, views, blocks and entities — reaches the reference and the validator from here, which
     is what turns `modules.transcribe.typo` from a silent nothing into an error with a suggestion.
   */
-  contextData.modules = await extractModules(repoRoot);
+  contextData.modules = await extractModules(repoRoot, (definition) => {
+    // A module's operations go in under its id, as the host registers them when it is active.
+    const operations = definition.contributes?.entities?.manifest.operations;
+    if (operations && Object.keys(operations).length)
+      registerOperations(definition.manifest.id, operations as Parameters<typeof registerOperations>[1], {
+        version: definition.contributes?.entities?.manifest.version,
+      });
+  });
+
+  /*
+    The declared operations — WE's own, registered by @we/entities on load, and the bundled
+    modules' just above — read from the registry, so the reference and the validator list exactly
+    what a template can invoke and say what each writes from its definition.
+  */
+  contextData.operations = operationCatalog();
 
   /*
     Custom elements from libraries the seed says this deployment bundles. Read from each package's
@@ -372,7 +418,7 @@ async function main() {
       panels,
       // Rebuilt from the merged entries rather than reusing the fragment's own text, so the prose in
       // the reference lists exactly the members the validator accepts.
-      stores: generateStoresText(contextData.storeEntries ?? []),
+      stores: generateStoresText(contextData.storeEntries ?? [], undescribedMembers),
       storePatterns,
       patterns,
       rules,
@@ -461,6 +507,7 @@ async function main() {
     sources: context.sources,
     modules: context.modules,
     foreignElements: context.foreignElements,
+    operations: context.operations,
     /*
       What the validator checks plugin names against, and nothing more: every name with its category,
       and where each catalogue says names are written. The descriptions, options and examples reach
@@ -498,6 +545,78 @@ async function main() {
   console.log(`  Written: ${contextDataPath}`);
 
   /*
+    The design system's element names, on their own.
+
+    The renderer needs only these, to tell a `we-*` element it can mount from one nobody defined,
+    and it must not take the whole catalogue above into every app that renders a template to learn
+    them.
+  */
+  const elementTagsPath = resolve(packageRoot, '../schema-system/shared/src/generated/designSystemElements.ts');
+  const elementTagsContent = [
+    '// AUTO-GENERATED by packages/ai-context/src/generate.ts',
+    '// Do not edit manually. Run: pnpm --filter @we/ai-context generate-context',
+    '',
+    '/** Every element the design system defines, by tag. */',
+    `export const DESIGN_SYSTEM_ELEMENTS: readonly string[] = ${JSON.stringify(
+      [...new Set(contextJson.primitives.map((p) => p.tagName))].sort(),
+    )};`,
+    '',
+  ].join('\n');
+  await writeFormatted(elementTagsPath, elementTagsContent);
+  console.log(`  Written: ${elementTagsPath}`);
+
+  /*
+    The props each component declares as holding a node: every prop its own types give as an element
+    (`front?: JSX.Element`), other than `children`, which is the node's children.
+
+    Read from the component's declaration because that is where the fact lives: a component that
+    takes an element there draws whatever it is handed, so the renderer must hand it a drawn node,
+    and every walk over a template must count the value as a child. Written beside the element tags,
+    small, for the same reason — the renderer and every walk import it, and none of them should carry
+    the catalogue to learn it.
+  */
+  const nodePropsPath = resolve(packageRoot, '../schema-system/shared/src/generated/componentNodeProps.ts');
+  const componentNodeProps = Object.fromEntries(
+    (contextJson.components ?? [])
+      .map((c) => [
+        c.name,
+        c.props
+          .filter((p) => p.name !== 'children' && /^JSX\.Element(\s*\|\s*undefined)?$/.test(p.type.trim()))
+          .map((p) => p.name),
+      ])
+      .filter(([, names]) => names.length > 0)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  ) as Record<string, string[]>;
+  const nodePropsContent = [
+    '// AUTO-GENERATED by packages/ai-context/src/generate.ts',
+    '// Do not edit manually. Run: pnpm --filter @we/ai-context generate-context',
+    '',
+    '/** The props each component declares as holding a node, by component: the element-typed props of its declaration. */',
+    `export const COMPONENT_NODE_PROPS: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(componentNodeProps)};`,
+    '',
+  ].join('\n');
+  await writeFormatted(nodePropsPath, nodePropsContent);
+  console.log(`  Written: ${nodePropsPath}`);
+
+  /*
+    The same list, as JSON in the core catalog beside the template vectors: a renderer or validator
+    in another language reads which props hold a node from here, since it cannot read a TS file.
+    Written from the one value above, so the two cannot disagree; a test holds them to it anyway.
+  */
+  const catalogNodePropsPath = resolve(packageRoot, '../schema-system/conformance/catalog/node-props.json');
+  mkdirSync(dirname(catalogNodePropsPath), { recursive: true });
+  await writeFormatted(
+    catalogNodePropsPath,
+    JSON.stringify({
+      catalog: 'core',
+      version: 1,
+      note: 'The props each component declares as holding a node, by component (nodes.md, "Node props"). Generated from each component’s declaration; do not edit.',
+      nodeProps: componentNodeProps,
+    }),
+  );
+  console.log(`  Written: ${catalogNodePropsPath}`);
+
+  /*
     An example teaching a spelling the validator rejects fails the build.
 
     ## Why this is a check and not a review note
@@ -532,9 +651,18 @@ async function main() {
   /*
     A member a template can name with nothing saying what it means fails the build.
 
+    Members that rendered as `unknown` — reachable from a schema, and with nothing saying what they
+    do. The architecture plan's rule is that an undescribed member fails the build, and the
+    generator's own count was the wrong measure of one: it counted members missing from
+    `storeEntries`, a merge input, while what an author reads is the description table, whose misses
+    render as the literal word `unknown` in the reference an LLM is handed. As a count, three
+    `ShapeStore` members regressed to `unknown` after the PR that reported "zero unknown remain", and
+    nobody looked. Wiring never reaches here — `mergeStoreEntries` drops it first — so everything on
+    this list is vocabulary a template can name.
+
     Last, after everything is written, so a run that fails still leaves the reference regenerated —
     the fix is to describe the member, and having the file on disk is what lets you see what it
-    currently says. See `undescribedMembers` in `fragments/stores.ts`.
+    currently says.
   */
   if (undescribedMembers.length) {
     console.error(

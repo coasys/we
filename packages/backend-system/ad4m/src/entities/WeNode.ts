@@ -1,5 +1,6 @@
-import { Ad4mModel, BelongsToOne, HasMany, HasManyMethods, Model } from '@coasys/ad4m';
+import { Ad4mModel, BelongsToOne, HasMany, HasManyMethods, HasOne, Model } from '@coasys/ad4m';
 
+import { ModelRun } from './ModelRun';
 import { Signal } from './Signal';
 
 @Model({ name: 'WeNode' })
@@ -8,7 +9,9 @@ export class WeNode extends Ad4mModel {
     `polymorphic` on the relations that hold records, and deliberately absent from the two that hold
     DIDs — see WE_NODE_RELATIONS in @we/entities for why the split is not arbitrary. This class is
     hand-written rather than generated, so it is the one place the manifest's answer is repeated by
-    hand; `coreManifest.test.ts` holds the two in step, since SHACL does not carry the answer.
+    hand; `coreManifest.test.ts` holds the two in step. The declaration is also written into the shape
+    as `ad4m://polymorphic`, which is what the executor applies at every include depth; a space whose
+    shape predates the flag gets it when `registerShapes` diffs the shape.
   */
   @HasMany({ through: 'we://response', polymorphic: true })
   responses: string[] = [];
@@ -57,6 +60,14 @@ export class WeNode extends Ad4mModel {
   @BelongsToOne({ through: 'we://extracted', polymorphic: true })
   extractedFrom?: string;
 
+  /** Every time a model was asked to do something about this record. See the manifest's `runs`. */
+  @HasMany(() => ModelRun, { through: 'we://model_run' })
+  runs: string[] = [];
+
+  /** The run that wrote this record, where a model wrote it. See the manifest's `generatedBy`. */
+  @HasOne(() => ModelRun, { through: 'we://generated_by' })
+  generatedBy?: string;
+
   @HasMany(() => Signal, { through: 'we://signal' })
   signals: string[] = [];
 
@@ -70,7 +81,7 @@ export class WeNode extends Ad4mModel {
    * one list on the post that both would have to share.
    *
    * DIDs rather than a relation to an agent model: there is no agent entity in the perspective to
-   * point at, and profiles are already resolved separately (see `spaceStore.members` feeding
+   * point at, and profiles are already resolved separately (see `identity.profiles` feeding
    * `AvatarStack`). Add-only in practice — each agent appends itself — which is what makes it
    * conflict-free without coordination.
    *

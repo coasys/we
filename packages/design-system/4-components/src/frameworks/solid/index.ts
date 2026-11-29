@@ -47,10 +47,19 @@ export { Calendar, type CalendarEvent, type CalendarProps } from '../../componen
 
 // Feedback
 export {
+  AgentSteps,
+  type AgentStep,
+  type AgentStepsProps,
+  isWroteStep,
+  stepWords,
+} from '../../components/feedback/AgentSteps/AgentSteps.solid';
+export {
   ToastContainer,
   toastService,
   type ToastContainerProps,
   type ToastItem,
+  type ToastLook,
+  type ToastSender,
   type ToastTone,
 } from '../../components/feedback/Toast/Toast.solid';
 

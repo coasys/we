@@ -17,7 +17,7 @@
  * ## What stays hand-authored, and why
  *
  * **Prose and shape metadata.** A member's *description* is judgement, and `StateMemberMeta`'s
- * `properties`/`model` is what lets the validator check `{ $: 'spaceStore.currentSpace.name' }` one
+ * `properties`/`model` is what lets the validator check `{ $: 'spaceSettings.currentSpace.name' }` one
  * level deeper — neither is recoverable from `Accessor<Space | null>` without resolving the type.
  *
  * So the split is: **source owns the names, the fragment owns the meaning.** `generate.ts` joins
@@ -167,6 +167,64 @@ export function extractDestructiveMembers(surfaceFile: string): Map<string, Set<
   return extractClassified(surfaceFile, (init) => init.startsWith('destructive('));
 }
 
+/**
+ * The capability group `templateSurface.ts` grants each member under, per store — the first string
+ * its classification names (`state('session')`, `hereOnly('space-settings', 2)`). Wiring has none.
+ * What the validator sorts a template's WE-host-only uses by, so the report says which kind of host
+ * state a template leans on rather than only how much.
+ */
+export function extractMemberGroups(surfaceFile: string): Map<string, Map<string, string>> {
+  const project = new Project({ skipAddingFilesFromTsConfig: true });
+  const file = project.addSourceFileAtPath(surfaceFile);
+  const surface = file
+    .getVariableDeclaration('TEMPLATE_SURFACE')
+    ?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
+  if (!surface) throw new Error(`could not read TEMPLATE_SURFACE from ${surfaceFile}`);
+
+  const found = new Map<string, Map<string, string>>();
+  for (const storeProp of surface.getProperties()) {
+    if (!storeProp.isKind(SyntaxKind.PropertyAssignment)) continue;
+    const members = storeProp.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
+    if (!members) continue;
+    const groups = new Map<string, string>();
+    for (const member of members.getProperties()) {
+      if (!member.isKind(SyntaxKind.PropertyAssignment)) continue;
+      const init = member.getInitializer()?.getText() ?? '';
+      const group = init === 'WIRING' ? undefined : /'([a-z-]+)'/.exec(init)?.[1];
+      if (group) groups.set(member.getName(), group);
+    }
+    if (groups.size) found.set(storeProp.getName(), groups);
+  }
+  return found;
+}
+
+/**
+ * Where the host keeps each capability profile member, read from `PROFILE_HOMES` in
+ * `templateSurface.ts`: by namespace, the store holding each member. The bag reaches those members
+ * under the namespace only, so the generated context moves them there from their stores.
+ */
+export function extractProfileHomes(surfaceFile: string): Map<string, Map<string, string>> {
+  const project = new Project({ skipAddingFilesFromTsConfig: true });
+  const file = project.addSourceFileAtPath(surfaceFile);
+  const table = file.getVariableDeclaration('PROFILE_HOMES')?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
+  if (!table) throw new Error(`could not read PROFILE_HOMES from ${surfaceFile}`);
+
+  const homes = new Map<string, Map<string, string>>();
+  for (const namespace of table.getProperties()) {
+    if (!namespace.isKind(SyntaxKind.PropertyAssignment)) continue;
+    const byMember = new Map<string, string>();
+    const stores = namespace.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
+    for (const store of stores?.getProperties() ?? []) {
+      if (!store.isKind(SyntaxKind.PropertyAssignment)) continue;
+      const members = store.getInitializerIfKind(SyntaxKind.ArrayLiteralExpression)?.getElements() ?? [];
+      for (const member of members)
+        if (member.isKind(SyntaxKind.StringLiteral)) byMember.set(member.getLiteralText(), store.getName());
+    }
+    homes.set(namespace.getName(), byMember);
+  }
+  return homes;
+}
+
 /** Members of `TEMPLATE_SURFACE` whose classification's source text passes `test`, per store. */
 function extractClassified(surfaceFile: string, test: (initializer: string) => boolean): Map<string, Set<string>> {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
@@ -195,13 +253,14 @@ function extractClassified(surfaceFile: string, test: (initializer: string) => b
 /**
  * Store interfaces, read from the app shell.
  *
- * Keyed on the `export interface *Store` declarations rather than on the provider functions: the
- * interface is the contract a template is written against, and it is one declaration per store with
- * no conditional assembly to interpret.
+ * Keyed on the `export interface *Store` declarations rather than on the factories: the interface
+ * is the contract a template is written against, and it is one declaration per store with no
+ * conditional assembly to interpret. Takes a list of directories so a host that keeps its stores in
+ * more than one place can name each; the app shell's are all under `shared/stores/`.
  */
-export function extractStores(storesDir: string): ExtractedStore[] {
+export function extractStores(storesDirs: string[]): ExtractedStore[] {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
-  project.addSourceFilesAtPaths(`${storesDir}/*.tsx`);
+  for (const dir of storesDirs) project.addSourceFilesAtPaths([`${dir}/*.ts`, `${dir}/*.tsx`]);
 
   const stores: ExtractedStore[] = [];
 
@@ -237,11 +296,11 @@ export function extractStores(storesDir: string): ExtractedStore[] {
  * the design-system packages; whatever is left is the shell/internal set that would otherwise be
  * reported as unknown.
  */
-export function extractRegisteredComponents(registryFile: string): string[] {
+export function extractRegisteredComponents(registryFile: string, declaration = 'componentRegistry'): string[] {
   const project = new Project({ skipAddingFilesFromTsConfig: true });
   const file = project.addSourceFileAtPath(registryFile);
 
-  const decl = file.getVariableDeclaration('componentRegistry');
+  const decl = file.getVariableDeclaration(declaration);
   const literal = decl?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression);
   if (!literal) return [];
 

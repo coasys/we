@@ -56,13 +56,27 @@ export interface SpaceRoot {
 */
 const spaceRoots = new WeakMap<object, Promise<SpaceRoot | null>>();
 
+/**
+ * The space list's read of each dataset's own record, while it is the newest one asked.
+ *
+ * The list reads every space's record at boot. When a space opens before its row has arrived — the
+ * list publishes only once every space has answered — `readSpaceRoot` used to read the same record
+ * again. It waits for the list's read of that dataset instead, and reads for itself only when the
+ * row carries no collection.
+ */
+const listedSpaces = new WeakMap<object, Promise<{ id?: string; root?: unknown } | null | undefined>>();
+
 /** The space's record id and its collection's id — one read per dataset, shared and kept. */
 export function readSpaceRoot(dataset: DatasetProxy): Promise<SpaceRoot | null> {
   // A dataset handle is an object whatever the backend; `DatasetProxy` is opaque to say no more.
   const key = dataset as object;
   const known = spaceRoots.get(key);
   if (known) return known;
+  const listed = listedSpaces.get(key);
   const read = (async (): Promise<SpaceRoot | null> => {
+    const row = listed ? await listed.catch(() => null) : null;
+    const rowRoot = relationId(row?.root);
+    if (row?.id && rowRoot) return { id: row.id, root: rowRoot };
     const space = await Space.findOne(dataset, { include: { root: true } });
     if (!space) return null;
     return { id: space.id, root: relationId(space.root) };
@@ -93,11 +107,29 @@ export function seedSpaceRoot(dataset: DatasetProxy, space: { id?: string; root?
   spaceRoots.set(key, Promise.resolve({ id: space.id, root }));
 }
 
-/** A to-one relation's id, however a row carries it: the id, a one-element list, or the record. */
+/**
+ * The space list's read of this dataset's own record, handed over while it is still in flight.
+ *
+ * Kept as the answer the moment it arrives (see `seedSpaceRoot`), and until then the read
+ * `readSpaceRoot` waits on rather than repeating. The caller vouches, as for `seedSpaceRoot`, that
+ * the row is the dataset's own space.
+ */
+export function shareListedSpace(
+  dataset: DatasetProxy,
+  row: Promise<{ id?: string; root?: unknown } | null | undefined>,
+): void {
+  const key = dataset as object;
+  listedSpaces.set(key, row);
+  row.then(
+    (space) => seedSpaceRoot(dataset, space),
+    () => {},
+  );
+}
+
+/** A to-one relation's id: the id itself, or the record when the read included it. */
 function relationId(value: unknown): string {
-  const one: unknown = Array.isArray(value) ? value[0] : value;
-  if (typeof one === 'string') return one;
-  const id = (one as { id?: unknown } | null | undefined)?.id;
+  if (typeof value === 'string') return value;
+  const id = (value as { id?: unknown } | null | undefined)?.id;
   return typeof id === 'string' ? id : '';
 }
 
@@ -108,7 +140,6 @@ export async function writeSpaceLandmark(
   name: string,
   nodeId: string,
 ): Promise<void> {
-  // An untyped to-one is written as a one-element list at creation — see `createBoard`.
-  const landmark = await SpaceLandmark.create(dataset, { name, node: [nodeId] });
+  const landmark = await SpaceLandmark.create(dataset, { name, node: nodeId });
   await Space.addRelation(dataset, spaceId, 'landmarks', landmark.id);
 }

@@ -8,25 +8,107 @@ const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 // Mirror tsconfig's path aliases for source files imported through the test graph.
 const alias = { '@shared': r('./src/shared'), '@solid': r('./src/frameworks/solid') };
 
+/*
+  Store tests: each store under both reactivity ports, with the platform port's test implementation
+  standing in for the window. No DOM, so a store reaching for a browser global fails here rather
+  than passing on jsdom's. The browser build of solid-js all the same (the node build's effects never
+  run again), inlined so Node's own resolution does not hand back the server build.
+*/
+const STORE_TESTS = [
+  'tests/accountStore.test.ts',
+  'tests/appStore.test.ts',
+  'tests/canvasHistory.test.ts',
+  'tests/chatStoreOpen.test.ts',
+  'tests/clockStore.test.ts',
+  'tests/datasetIdentity.test.ts',
+  'tests/datasetStore.test.ts',
+  'tests/distinctSignal.test.ts',
+  'tests/dockStowAndReveal.test.ts',
+  'tests/editTarget.test.ts',
+  'tests/editorStore.test.ts',
+  'tests/followLive.test.ts',
+  'tests/identityStore.test.ts',
+  'tests/interpretationStore.test.ts',
+  'tests/keyedSignals.test.ts',
+  'tests/libraryFlow.test.ts',
+  'tests/liveTemplate.test.ts',
+  'tests/operationsPerComposition.test.ts',
+  'tests/profileIndex.test.ts',
+  'tests/profileStore.test.ts',
+  'tests/recordCanvas.test.ts',
+  'tests/recordConnections.test.ts',
+  'tests/recordDrops.test.ts',
+  'tests/recordForms.test.ts',
+  'tests/recordKinds.test.ts',
+  'tests/recordStoreComposition.test.ts',
+  'tests/recordTree.test.ts',
+  'tests/routeStore.test.ts',
+  'tests/sessionStore.test.ts',
+  'tests/shapeStore.test.ts',
+  'tests/shellArrangement.test.ts',
+  'tests/shellDockDrag.test.ts',
+  'tests/shellDocks.test.ts',
+  'tests/shellPathMemory.test.ts',
+  'tests/shellPrompts.test.ts',
+  'tests/shellStoreComposition.test.ts',
+  'tests/shellTemplatePanels.test.ts',
+  'tests/shellViews.test.ts',
+  'tests/spaceCallExports.test.ts',
+  'tests/spaceContent.test.ts',
+  'tests/spaceDetails.test.ts',
+  'tests/spaceExtraction.test.ts',
+  'tests/spaceInvolvements.test.ts',
+  'tests/spaceList.test.ts',
+  'tests/spaceModules.test.ts',
+  'tests/spaceNavigation.test.ts',
+  'tests/spaceRecordWait.test.ts',
+  'tests/spaceRolesPart.test.ts',
+  'tests/spaceStoreComposition.test.ts',
+  'tests/spaceTaskStates.test.ts',
+  'tests/spaceTemplateChoosing.test.ts',
+  'tests/spaceUnread.test.ts',
+  'tests/spaceWrites.test.ts',
+  'tests/templateDrafts.test.ts',
+  'tests/templateStoreSpaceSwitch.test.ts',
+  'tests/treeRelation.test.ts',
+  'tests/treeUndo.test.ts',
+  'tests/vueReactivity.test.ts',
+  'tests/workflowStore.test.ts',
+];
+
+/*
+  The stores in a React tree, through a test-only binding (`tests/react/useStore.ts`): what a second
+  host's binding costs. jsdom for react-dom, the browser build of solid-js for the Solid engine, and
+  no Solid transform — the files are plain TypeScript.
+*/
+const REACT_TESTS = ['tests/react/**/*.test.ts'];
+
 // Tests that mount real Solid components/providers — they need jsdom, browser resolve
 // conditions, and the solid transform. Everything else stays in the plain node project.
 const SOLID_TESTS = [
   // Renders the template root through the real part expansion and edits it live.
   'tests/liveSchema.test.tsx',
+  // Mounts a part's frame and changes its subject under it: real Solid effects and cleanups.
+  'tests/partWhileShown.test.tsx',
   'tests/executorFreeBoot.test.tsx',
-  'tests/runtimeStore.test.tsx',
-  'tests/accountStore.test.tsx',
-  'tests/identityStore.test.tsx',
-  'tests/profileStore.test.tsx',
-  // Counts effect re-runs through a real provider. The node project resolves solid-js to its SSR
-  // build, where `createEffect` never runs again — so every count would be 1 and the test would
-  // pass whether or not the cache is fine-grained, which is the one thing it exists to tell apart.
-  'tests/profileIndex.test.tsx',
-  'tests/routeStore.test.tsx',
-  'tests/shellRouteStore.test.tsx',
-  'tests/shellPathMemory.test.tsx',
-  'tests/spaceSettingsTab.test.tsx',
-  'tests/templateDrafts.test.ts',
+  /*
+    Store tests that still need a DOM. Each store is on the platform port; what these reach is not:
+    runtime, presence, bundle and template stores import modules outside shared/stores (safe mode,
+    the boot snapshot, the device's app) that read storage themselves; the theme store's CSS goes
+    through the sanitiser, which parses it with the browser's own CSS parser. The overlay router's test is about the window's history
+    being left alone, so the window is its subject.
+  */
+  'tests/runtimeStore.test.ts',
+  'tests/presenceStore.test.ts',
+  'tests/bundleStore.test.ts',
+  'tests/themeStore.test.ts',
+  'tests/templateStore.test.ts',
+  'tests/shellRouteStore.test.ts',
+  'tests/shellRouterRoot.test.tsx',
+  // Hands the settings opener a real click, which only a DOM can make.
+  'tests/spaceSettingsTab.test.ts',
+  // Draws an editor edit through the real renderer and counts which components mount again.
+  'tests/editorRedraw.test.tsx',
   'tests/shellOverlayRemount.test.tsx',
   // Not a component test, but it drives real `we-iframe` elements with shadow roots and real
   // `MessageEvent`s — the DOM is what is under test.
@@ -41,32 +123,48 @@ const SOLID_TESTS = [
   // Imports the shell's own schemas, which reach Solid modules that refuse to load outside a
   // browser environment. Nothing here renders — the DOM is a condition of the import, not the test.
   'tests/tierFit.test.ts',
-  // Drives a real signal through a real effect, which is the half of the behaviour a comparator
-  // alone cannot show. Nothing renders, but the node project resolves solid-js to its SSR build,
-  // where `createEffect` does nothing at all — so the test passes there for the wrong reason.
-  'tests/datasetIdentity.test.ts',
   // Renders a card's faces through the real renderer, components and host functions.
   'tests/cardPeopleLive.test.tsx',
   // Renders a route through the real router and renderer, reading the surface its layout provides.
   'tests/routeSurface.test.tsx',
   // Mounts a thread through the real fragment and renderer, watching which drill-downs it issues.
   'tests/threadDepth.test.tsx',
-  // Drives the shell's real dock memos through stacking, folding, collapsing a lane and revealing a
-  // hidden panel — reactive derivations, which the node project's SSR build of solid-js never runs.
-  'tests/dockStowAndReveal.test.tsx',
   'tests/homeLaneState.test.tsx',
   // A lane holding any panel: renders the shell store's real reactivity, so the node build would not do.
   'tests/laneSections.test.tsx',
   'tests/edgeLanes.test.tsx',
   'tests/panelInstances.test.tsx',
+  // Mounts the chat twice over the issued nonce — only the browser build's effects reach the
+  // store's pending map, and a spent nonce must send nothing the second time.
+  'tests/agentChatDraft.test.tsx',
+  // The conversation list opens from a real button — what a keyboard reaches is DOM, not a flag.
+  'tests/agentChatList.test.tsx',
+  // Send-again, the Enter guards, draft restore, refresh clearing, and the remembered conversation
+  // are all reads on the mounted chat — they need the browser build's event dispatch and effects.
+  'tests/agentChatResend.test.tsx',
+  // The refusal card rendered — the sentence and the folded error are DOM, not derivations.
+  'tests/agentChatRefusal.test.tsx',
+  // Mounts the chat to press Send and Enter into one pending create, and to watch the composer
+  // after a failed first send — real event dispatch and the browser build's reactivity.
+  'tests/agentChatSend.test.tsx',
+  // Mounts trees through the real renderer to say which registry a template may not reach.
+  'tests/chatTrustBoundary.test.tsx',
+  // A template's openPanel aimed at the app's chat panels: the real store, the real declarations,
+  // the real bag, and the real panel host between the call and a mounted AgentChat.
+  'tests/appPanelBoundary.test.tsx',
+  // The sheet is a dialog: focus moves in and is trapped, Escape closes, drag cancels clean.
+  'tests/agentChatSheet.test.tsx',
+  // The subject is the mount itself: the body element must stay the same node while other panel
+  // records come and go — only the browser build tracks the per-id memo finely enough to prove it.
+  'tests/panelBodyRemount.test.tsx',
   // A panel drawn once and moved between places: needs the browser build's reactivity, as the lanes do.
   'tests/panelHost.test.tsx',
   // Mounts the real RecordStore over a stand-in data layer to drive a canvas's undo round trip.
   'tests/canvasHistory.test.tsx',
-  // Mounts the workflow store, whose memos run as they are made — a boot crash the pure tests cannot see.
-  'tests/workflowStoreProvider.test.tsx',
   // The same, for a card dragged to another place in a tree.
   'tests/treeUndo.test.tsx',
+  // And for a drag on a tree whose spine is a model relation rather than a connection kind.
+  'tests/treeRelation.test.tsx',
   // Mounts a card's reaction mark and presses it.
   'tests/reactionBadge.test.tsx',
   // Types into the host's password field through real primitives and watches where the value goes.
@@ -86,12 +184,16 @@ const SOLID_TESTS = [
   'tests/liveStoreReactive.test.tsx',
   // Mounts the real router, because the failure was what it matches, not what the table holds.
   'tests/spaceDeepLink.test.tsx',
-  // Real signals and effects: the failure was an effect that never heard what arrived after it.
-  'tests/spaceRecordWait.test.ts',
   // The real router, buildRoutes and the renderer together: where a template's links go.
   'tests/templateNavigation.test.tsx',
+  // The same, through the space-tier bag: keepAlive routes reading the address as a template names it.
+  'tests/keepAliveRoutes.test.tsx',
+  // The same pieces, with the routes on one side of a condition: which page comes back.
+  'tests/routesBehindCondition.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
+  // The AI settings schema through the real renderer: what an install's progress re-renders.
+  'tests/localAiProgressRender.test.tsx',
 ];
 
 export default defineConfig({
@@ -135,7 +237,33 @@ export default defineConfig({
           alias,
           globals: true,
           include: ['tests/**/*.test.{ts,tsx}'],
-          exclude: ['**/node_modules/**', ...SOLID_TESTS],
+          setupFiles: ['./tests/reactivitySeed.ts'],
+          exclude: ['**/node_modules/**', ...SOLID_TESTS, ...STORE_TESTS, ...REACT_TESTS],
+        },
+      },
+      {
+        resolve: { conditions: ['development', 'browser'] },
+        ssr: { resolve: { conditions: ['development', 'browser'], externalConditions: ['development', 'browser'] } },
+        test: {
+          name: 'stores',
+          alias,
+          globals: true,
+          environment: 'node',
+          include: STORE_TESTS,
+          setupFiles: ['./tests/reactivitySeed.ts'],
+          server: { deps: { inline: [/solid-js/] } },
+        },
+      },
+      {
+        resolve: { conditions: ['development', 'browser'] },
+        test: {
+          name: 'react',
+          alias,
+          globals: true,
+          environment: 'jsdom',
+          include: REACT_TESTS,
+          setupFiles: ['./tests/reactivitySeed.ts'],
+          server: { deps: { inline: [/solid-js/] } },
         },
       },
       {
@@ -152,7 +280,7 @@ export default defineConfig({
           environment: 'jsdom',
           // Observers jsdom lacks — see the file. Only this project needs them: it is the one that
           // renders components, and a component that measures itself reaches for them on mount.
-          setupFiles: ['./tests/jsdomGaps.ts'],
+          setupFiles: ['./tests/jsdomGaps.ts', './tests/reactivitySeed.ts'],
           include: SOLID_TESTS,
         },
       },

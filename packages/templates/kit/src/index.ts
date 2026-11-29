@@ -10,7 +10,7 @@
  *
  * What stays here reads WE's own stores (`profileStore`, `runtimeStore`, `datasetStore`) or its
  * schema machinery (`$agent`). That is the tier whose real dependency is the host's store surface,
- * which no `package.json` can express — a fragment naming `spaceStore.members` resolves to nothing
+ * which no `package.json` can express — a fragment naming `identity.mutedDids` resolves to nothing
  * on a deployment without that store, silently. Keeping the two apart is how a consumer can tell
  * which fragments will work for them, and it is now a package boundary rather than a directory one.
  *
@@ -34,7 +34,7 @@
 export * from '@we/schema-kit';
 
 // Collections — the container-shaped surfaces. All of these read `CollectionBlock.kind` and filter
-// muted authors through `spaceStore.mutedDids`, which is what keeps them on this side of the line
+// muted authors through `identity.mutedDids`, which is what keeps them on this side of the line
 // despite being ordinary list arrangements otherwise.
 export { channelRail } from './lists/channelRail.ts';
 export type { ChannelRailOptions } from './lists/channelRail.ts';
@@ -48,6 +48,9 @@ export type { MediaGridOptions } from './lists/mediaGrid.ts';
 // WE-domain — these name WE's stores or its agent machinery.
 export { ANCHOR_ID, ANCHOR_PARAM, anchorBanner, anchorParent, anchorScope } from './we/anchor.ts';
 export type { AnchorBannerOptions } from './we/anchor.ts';
+export { landmark, LANDMARKS, LANDMARKS_LOADED, landmarksQuery } from './we/landmarks.ts';
+export { MEMBERS } from './we/members.ts';
+export { spaceImageChange } from './we/spaceImage.ts';
 export {
   answerButton,
   CHANGED,
@@ -60,6 +63,7 @@ export {
   withoutHiddenSuggestions,
 } from './we/suggestions.ts';
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
+export { modelMark } from './we/modelMark.ts';
 export { moveTaskMenu, PENDING, taskBoard, taskBoardLoading, taskCard } from './we/taskBoard.ts';
 export type { CardSelection, TaskBoardOptions, TaskCardOptions } from './we/taskBoard.ts';
 export { adminSection } from './we/adminSection.ts';
@@ -73,15 +77,37 @@ export { profileEditor, profilePage } from './we/profile.ts';
 export { FLOWS_LOCALS, workflowsPage, workflowsSection } from './we/workflows.ts';
 export {
   canvasEditing,
+  CANVAS_CARDS_PER_KIND,
+  CANVAS_MAX_CARDS,
   canvasSeedOptions,
-  EXTRACTABLE,
+  INTERPRETABLE,
   FOCUS_DIM,
   focusDim,
   focusDimWhere,
   PLACED_CARD_STYLE,
+  scopeLens,
   SUGGESTION_STYLES,
 } from './we/canvas.ts';
-export type { CanvasEditingOptions, CanvasSeedOptions } from './we/canvas.ts';
+export type { CanvasEditingOptions, CanvasSeedOptions, LensScope } from './we/canvas.ts';
+export {
+  BY_SIGNAL,
+  CANVAS_CARD,
+  SIGNAL_IN_FORCE,
+  TREE_BEHAVIOURS,
+  TREE_CARD_STYLE,
+  TREE_EDGE_RULES,
+  TREE_LOCALS,
+  TREE_ON,
+  TREE_QUERIES,
+  TREE_REFRAME,
+  TREE_RELATIONS,
+  TREE_VOICE_SUMMARY,
+  TREE_WEIGH,
+  TREE_WEIGHTS,
+  treeArrange,
+  treeLayout,
+  treeStrip,
+} from './we/canvasTree.ts';
 export { fieldEditor, inspectorPanel, kindIcon, kindLabel, openRecord, vocabularyEditLink } from './we/inspector.ts';
 export type { InspectorPanelOptions } from './we/inspector.ts';
 export {
@@ -93,7 +119,13 @@ export {
   themeChoice,
 } from './we/designChoices.ts';
 export type { Choice } from './we/designChoices.ts';
-export { SOCIAL_DNA_LABELS, VOCABULARY_BUCKETS, vocabularyMap } from './we/vocabularyMap.ts';
+export {
+  OTHER_APP_CLASS_NAMES,
+  SOCIAL_DNA_LABELS,
+  VOCABULARY_BUCKETS,
+  VOCABULARY_OPENS,
+  vocabularyMap,
+} from './we/vocabularyMap.ts';
 export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
 export { askWhatGoesHere, BACK_TO_CHOOSER, CARD_LOCALS, newNoteModal, newThingChooser } from './we/canvasCards.ts';
 export {
@@ -121,7 +153,7 @@ export {
   LIKE_COUNT_TYPE,
   OFFERED_SIGNAL_TYPES,
 } from './we/signalTypes.ts';
-export { signalDisplay } from './we/signalDisplay.ts';
+export { giveSignal, signalDisplay } from './we/signalDisplay.ts';
 export {
   evidenceModal,
   type EvidenceModalOptions,

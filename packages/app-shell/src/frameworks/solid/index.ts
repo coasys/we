@@ -15,11 +15,13 @@ export * from '../../shared/platform';
 export * from './providers/PlatformProvider';
 export type { WeSeedFile } from '../../types/seed';
 
-// Stores
-export * from './stores';
+// Stores: the neutral stores and their types, and Solid's way of reaching them
+export * from '../../shared/stores';
+export { useStore } from './stores/useStore';
+export { ShellRouterRoot } from './layouts/ShellRouterRoot';
 
 // Providers
-export { default as StoreProvider } from './providers/StoreProvider';
+export { BootController } from './providers/BootController';
 export { default as TemplateProvider } from './providers/TemplateProvider';
 
 // Registries
@@ -27,12 +29,15 @@ export * from './registries/componentRegistry';
 export * from '../../shared/registries/templateRegistry';
 export * from '../../shared/registries/viewRegistry';
 export * from '../../shared/registries/themeRegistry';
+/*
+  Only the publication function, not the whole dock registry — a host paints fixed chrome (the
+  connect button's corner bar) and needs somewhere to say so, while the rest of the registry is
+  the shell's own machinery. Named rather than `export *` so nothing internal leaks.
+*/
+export { registerHostChromeReserve } from '../../shared/registries/dockRegistry';
 
 // Schemas
 export * from '../../shared/schemas';
-
-// Types
-export * from './types';
 
 // Utils
 export * from '../../shared/utils';

@@ -1,7 +1,32 @@
 import type { LiveAnchor, LiveDecoration, ModuleDefinition } from '@we/module-shared';
 import { describe, expect, it } from 'vitest';
 
-import { buildStore, fakeDeps, fakeEphemeral, fakePresence, fakeRecords, fakeView, lintModule } from './index';
+import {
+  buildStore,
+  fakeDeps,
+  fakeEphemeral,
+  fakeOperations,
+  fakePresence,
+  fakeRecords,
+  fakeView,
+  lintModule,
+} from './index';
+
+describe('fakeOperations', () => {
+  it('answers by name, records the call, and refuses a name it has no answer for', async () => {
+    const ops = fakeOperations({ 'polls.vote': ({ poll }) => `vote-on-${String(poll)}` });
+    const deps = fakeDeps({ operations: ops.access });
+    await expect(deps.operations?.run('polls.vote', { poll: 'p1' }, { dataset: 'uri' })).resolves.toBe('vote-on-p1');
+    await expect(deps.operations?.run('polls.nope')).rejects.toMatchObject({
+      name: 'OperationError',
+      code: 'unknownOperation',
+    });
+    expect(ops.calls).toEqual([
+      { name: 'polls.vote', args: { poll: 'p1' }, target: { dataset: 'uri' } },
+      { name: 'polls.nope' },
+    ]);
+  });
+});
 
 describe('fakeRecords', () => {
   it('stores what a module writes and reads it back by equality, order and limit', async () => {
@@ -33,6 +58,19 @@ describe('fakeRecords', () => {
     const records = fakeRecords();
     await records.kernel.create('TextBlock', { text: 'x' }, { dataset: 'neighbourhood://there' });
     expect(records.writes[0].dataset).toBe('neighbourhood://there');
+  });
+
+  it('answers a narrowed read with only the fields it selected, and the id', async () => {
+    const records = fakeRecords({ author: 'did:a' });
+    await records.kernel.create('CollectionBlock', { kind: 'call', title: 'Standup', children: ['l1', 'l2'] });
+
+    const [call] = await records.kernel.find('CollectionBlock', { where: { kind: 'call' }, select: ['title'] });
+    expect(call).toMatchObject({ id: 'CollectionBlock-1', title: 'Standup', author: 'did:a' });
+    // A field left out reads as absent, as it does from a backend.
+    expect(call).not.toHaveProperty('children');
+    expect(call).not.toHaveProperty('kind');
+    // The stored row is untouched.
+    expect(records.rows[0].children).toEqual(['l1', 'l2']);
   });
 });
 

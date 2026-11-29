@@ -69,7 +69,7 @@ describe('Settings → Developer', () => {
     */
     const navToDeveloper = nodes.find((node) => {
       const action = (node.props as Node | undefined)?.onClick as Node | undefined;
-      return action?.$invoke === 'routeStore.navigate' && (action.args as unknown[])?.[0] === '/developer';
+      return action?.$invoke === 'navigation.navigate' && (action.args as unknown[])?.[0] === '/developer';
     });
     expect(navToDeveloper).toBeDefined();
 
@@ -81,5 +81,18 @@ describe('Settings → Developer', () => {
     // The build's answer: whether it has developer features, which a preview does and is not a
     // development build.
     expect((gate?.props as Node).condition).toEqual({ $: 'sessionStore.devFeatures' });
+  });
+
+  it('offers the test people as a switch of their own, shown with the developer tools', () => {
+    // Off until turned on, so the fake participants and pretend people appear only when asked for.
+    const testPeople = nodes.find((node) => {
+      const action = (node.props as Node | undefined)?.onChange as Node | undefined;
+      return action?.$invoke === 'sessionStore.setTestPeople';
+    });
+    expect((testPeople?.props as Node).checked).toEqual({ $: 'sessionStore.testPeople' });
+    const gate = nodes.find(
+      (node) => node.type === '$if' && walk((node.props as Node).then).includes(testPeople as Node),
+    );
+    expect((gate?.props as Node).condition).toEqual({ $: 'sessionStore.devTools' });
   });
 });

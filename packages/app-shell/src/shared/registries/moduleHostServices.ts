@@ -3,14 +3,14 @@
  *
  * ## Why this exists at all
  *
- * Modules are registered in `PlatformProvider`, which sits *above* `StoreProvider`: the launcher
- * template has to be in the registry before the stores render, so registration cannot wait. But the
+ * Modules are registered in `PlatformProvider`, which sits *above* `BootController`: the launcher
+ * template has to be in the registry before the stores are built, so registration cannot wait. But the
  * ports a module wants (transport, presence, the current dataset) all live in stores that do not
  * exist yet at that moment.
  *
  * Rather than reorder the tree, the deps handed to a module store are **stable objects whose methods
  * dereference at call time**. A module holds `deps.kernels.presence` forever; what it points at is
- * filled in when `PresenceStoreProvider` mounts. Every accessor answers safely before then, which is
+ * filled in when the presence store is built. Every accessor answers safely before then, which is
  * the same degrade-don't-throw contract the kernels already require for a personal space with no
  * neighbourhood.
  *
@@ -45,11 +45,16 @@ import type {
   ModuleIdentityAccess,
   ModuleKernels,
   ModuleStoreDeps,
+  NotifyOptions,
+  NotifyTone,
   RecordQuery,
   ViewKernel,
 } from '@we/module-shared';
+import { coalesceByKey } from '@we/module-shared';
+import type { ReactivityPort } from '@we/reactivity';
 
-import { clockRegistry } from '../clocks';
+import { appClocks } from '../clocks';
+import type { FirstScreen } from '../firstScreen';
 import { addLiveMarks, addLivePointerListener } from '../liveView';
 
 /** What a store publishes here once it is live. All optional: a host need not provide any of it. */
@@ -78,6 +83,11 @@ export interface ModuleHostServices {
    * Forwarded to a module as `showCallOnScreen`; see there for when it writes.
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
+  /**
+   * Go to the page of the space on screen that draws a module's part, answering whether there was
+   * one — bound by the store that holds the address. Forwarded as `showPart`; see there.
+   */
+  showPart?: (part: string) => boolean;
   selfId?: () => string | null;
   ephemeral?: EphemeralPort;
   presence?: {
@@ -102,7 +112,7 @@ export interface ModuleHostServices {
   interpretation?: InterpretationPort;
   languageModel?: LanguageModelPort;
   /** Where a module's `notify` lands — a toast, in this host. */
-  notify?: (tone: 'success' | 'warning' | 'error', message: string) => void;
+  notify?: (tone: NotifyTone, message: string, options?: NotifyOptions) => void;
   /**
    * Gather a collection's children and interpret them, published by whichever store can read the
    * dataset's models. Separate from `interpretation` because the port takes turns and only the host
@@ -112,8 +122,10 @@ export interface ModuleHostServices {
   /** The suggestions staged on one collection's contents. Absent means a host that cannot narrow. */
   proposalsForCollection?: (dataset: DatasetHandle, collectionId: string) => Promise<InterpretationProposal[]>;
   /** What one call extracts and what else it could. Absent reads as an empty list. */
-  extractionTargets?: (collectionId: string) => { entity: string; selected: boolean }[];
-  setExtractionTarget?: (collectionId: string, entity: string, on: boolean) => Promise<void>;
+  interpretationTargets?: (collectionId: string) => { entity: string; selected: boolean }[];
+  /** Whether `extractionTargets` is the whole answer yet. Absent reads as true. */
+  interpretationTargetsLoaded?: () => boolean;
+  setInterpretationTarget?: (collectionId: string, entity: string, on: boolean) => Promise<void>;
   /** `dataset` absent means the space on screen. */
   watchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
   unwatchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
@@ -128,7 +140,7 @@ export interface ModuleHostServices {
   interpretationActivity?: () => InterpretationActivitySummary[];
   /** Whether the backend can interpret, as the store learned it from the backend itself. Reactive. */
   interpretationAvailable?: () => boolean;
-  /** Whether a call is extracted as it happens — its participants' answer, else the space's. */
+  /** Whether a call is interpreted as it happens — its participants' answer, else the space's. */
   autoInterpretEnabled?: (collectionId?: string) => boolean;
   setAutoInterpret?: (collectionId: string, on: boolean) => Promise<void>;
   interpretationProposalsRevision?: () => number;
@@ -168,10 +180,14 @@ export interface ModuleHostServices {
   ) => () => void;
   /** Composed documents in the space on screen — the records kernel's `documents`. */
   documents?: DocumentAccess;
+  /** The subject of the thread a response to a record joins — the records kernel's `threadSubject`. */
+  threadSubject?: (id: string, options?: DatasetTarget) => Promise<{ id: string; entity: string } | null>;
   /** This agent's own records, in their personal space. */
   agentData?: AgentDataKernel;
   /** How the current dataset is named in a record reference. */
   datasetRefKey?: () => string;
+  /** Run a declared operation as the signed-in agent — the host's `ops.<ns>.<name>`, imperative. */
+  runOperation?: (name: string, args?: Record<string, unknown>, target?: DatasetTarget) => Promise<unknown>;
 }
 
 const services: ModuleHostServices = {};
@@ -344,19 +360,25 @@ export const HOST_KERNELS: readonly KernelName[] = [
 /**
  * Build the deps bag handed to every module store.
  *
- * `signal` and `effect` come from the framework, because only the host knows which one it is running.
+ * `signal` and `effect` come from the host's reactivity port, because only the host knows which
+ * framework it is running.
  * Everything else reads through the late-bound registry above. The registry narrows `kernels` per
  * module and injects `state`, `action`, `onDispose` and `settings`; the placeholders here are what a
  * store built with the bag directly — a test — gets.
  */
-export function createModuleStoreDeps(framework: {
-  signal: <T>(initial: T) => [() => T, (next: T) => void];
-  effect: (fn: () => void) => void;
-}): ModuleStoreDeps {
+export function createModuleStoreDeps(
+  framework: Pick<ReactivityPort, 'signal' | 'effect'> & {
+    /** The host's first-screen gate — see `shared/firstScreen.ts`. Absent: nothing is held. */
+    firstScreen?: FirstScreen;
+  },
+): ModuleStoreDeps {
   // A signal for the published stream, so a consumer reading `input()` inside a derived value re-runs
   // when the publisher changes it.
   const [mediaInput, setMediaInput] = framework.signal<MediaStream | null>(null);
   mediaListeners.add(setMediaInput);
+  // One settled pass per collection at a time, and one more for everything asked meanwhile. See
+  // `passSettled` below.
+  const settling = coalesceByKey();
 
   const kernels: Partial<ModuleKernels> = {
     records: {
@@ -376,6 +398,7 @@ export function createModuleStoreDeps(framework: {
       find: async (entity, query, target) => (await services.findEntities?.(entity, query, target)) ?? [],
       subscribe: (entity, query, cb, target) => services.subscribeEntities?.(entity, query, cb, target) ?? (() => {}),
       documents: forwardDocuments(() => services.documents),
+      threadSubject: async (id, target) => (await services.threadSubject?.(id, target)) ?? null,
       onCopiedIn: (cb) => {
         copiedInListeners.add(cb);
         return () => copiedInListeners.delete(cb);
@@ -394,6 +417,10 @@ export function createModuleStoreDeps(framework: {
       },
       remove: async (entity, id) => {
         await services.agentData?.remove(entity, id);
+      },
+      run: async (name, args) => {
+        if (!services.agentData) throw new Error(`Cannot run ${name} yet: the host is still starting`);
+        return services.agentData.run(name, args);
       },
       documents: forwardDocuments(() => services.agentData?.documents),
     },
@@ -516,9 +543,12 @@ export function createModuleStoreDeps(framework: {
         if (!call) return Promise.reject(new Error('call: this host cannot run a call'));
         return call.session(callId, request);
       },
-      config: () => {
+      // A call's policy is read when a call starts, or a settings page opens — never for the first
+      // screen, so at cold boot it waits until that screen is up. See `shared/firstScreen.ts`.
+      config: async () => {
+        await framework.firstScreen?.whenOpen();
         const call = services.call;
-        if (!call) return Promise.reject(new Error('call: this host cannot read a call policy'));
+        if (!call) throw new Error('call: this host cannot read a call policy');
         return call.config();
       },
       setConfig: (config) => {
@@ -534,16 +564,16 @@ export function createModuleStoreDeps(framework: {
     transcription: {
       available: () => services.transcription !== undefined && (services.transcription.available?.() ?? true),
       models: async () => (await services.transcription?.models()) ?? [],
-      open: async (modelId, onText, tuning) => {
+      open: async (modelId, onText) => {
         const port = services.transcription;
         if (!port) throw new Error('transcription: this backend cannot transcribe');
-        return port.open(modelId, onText, tuning);
+        return port.open(modelId, onText);
       },
-      offeredModel: () => services.transcription?.offeredModel?.() ?? null,
-      installOfferedModel: async () => {
+      setup: async () => (await services.transcription?.setup?.()) ?? null,
+      connectFound: async () => {
         const port = services.transcription;
-        if (!port?.installOfferedModel) throw new Error('transcription: this backend cannot install a model');
-        return port.installOfferedModel();
+        if (!port?.connectFound) throw new Error('transcription: this backend cannot set transcription up');
+        return port.connectFound();
       },
     },
 
@@ -569,13 +599,14 @@ export function createModuleStoreDeps(framework: {
       autoEnabled: (collectionId) => services.autoInterpretEnabled?.(collectionId) ?? false,
       setAuto: async (collectionId, on) => {
         const set = services.setAutoInterpret;
-        if (!set) throw new Error('interpretation: this host cannot record a call’s extraction settings');
+        if (!set) throw new Error('interpretation: this host cannot record a call’s interpretation settings');
         await set(collectionId, on);
       },
-      targets: (collectionId) => services.extractionTargets?.(collectionId) ?? [],
+      targets: (collectionId) => services.interpretationTargets?.(collectionId) ?? [],
+      targetsLoaded: () => services.interpretationTargetsLoaded?.() ?? true,
       setTarget: async (collectionId, entity, on) => {
-        const set = services.setExtractionTarget;
-        if (!set) throw new Error('interpretation: this host cannot record a call’s extraction targets');
+        const set = services.setInterpretationTarget;
+        if (!set) throw new Error('interpretation: this host cannot record a call’s interpretation targets');
         await set(collectionId, entity, on);
       },
       runOnCollection: async (collectionId) => {
@@ -584,7 +615,7 @@ export function createModuleStoreDeps(framework: {
         return run(collectionId);
       },
       // A named dataset that cannot be resolved refuses, as every targeted write does: registering the
-      // watch in whichever space is on screen would interpret a call into a perspective that does not
+      // watch in whichever space is on screen would interpret a call into a dataset that does not
       // hold it.
       watchCollection: async (collectionId, target) => {
         const start = services.watchCollection;
@@ -602,18 +633,25 @@ export function createModuleStoreDeps(framework: {
       // What follows a pass, in order: attach what it left unattached, then whatever host policy
       // follows from the collection's new contents. Each half best-effort on its own — a board that
       // could not be made is not a failed extraction.
-      passSettled: async (collectionId) => {
-        try {
-          await services.reconcileCollection?.(collectionId);
-        } catch (error) {
-          console.warn('moduleHostServices: could not reconcile a settled pass', error);
-        }
-        try {
-          await services.ensureBoardFor?.(collectionId);
-        } catch (error) {
-          console.warn('moduleHostServices: could not act on a settled pass', error);
-        }
-      },
+      //
+      // Coalesced per collection: a pass settling, a collection being adopted and an extraction
+      // finishing all ask at once when a call opens, and each reconcile is a link query, a
+      // `has_child` check and full reads of every extracted type. A call made while one runs is
+      // answered by one more run after it, never by the run already going, which may have read the
+      // collection from before the change the caller is reporting.
+      passSettled: (collectionId) =>
+        settling(collectionId, async () => {
+          try {
+            await services.reconcileCollection?.(collectionId);
+          } catch (error) {
+            console.warn('moduleHostServices: could not reconcile a settled pass', error);
+          }
+          try {
+            await services.ensureBoardFor?.(collectionId);
+          } catch (error) {
+            console.warn('moduleHostServices: could not act on a settled pass', error);
+          }
+        }),
       activity: () => services.interpretationActivity?.() ?? [],
       proposalsRevision: () => services.interpretationProposalsRevision?.() ?? 0,
       proposals: async (target, collection) => {
@@ -643,7 +681,7 @@ export function createModuleStoreDeps(framework: {
     // The app's own registry, the one `clockStore` and the globe read, so a name is one clock to all
     // of them. Nothing to bind late: a clock needs no store and no backend.
     clocks: {
-      clock: (id) => clockRegistry.get(id),
+      clock: (id) => appClocks().get(id),
     },
   };
 
@@ -671,18 +709,33 @@ export function createModuleStoreDeps(framework: {
     spaceRoot: tracked(() => services.spaceRoot?.() ?? ''),
     callOnScreen: tracked(() => services.callOnScreen?.() ?? null),
     showCallOnScreen: (recordId, datasetUri) => services.showCallOnScreen?.(recordId, datasetUri),
+    showPart: (part) => services.showPart?.(part) ?? false,
     datasetRefKey: tracked(() => services.datasetRefKey?.() ?? ''),
     selfId: tracked(() => services.selfId?.() ?? null),
-    notify: (tone, message) => services.notify?.(tone, message),
+    notify: (tone, message, options) => services.notify?.(tone, message, options),
     datasets: {
       get: (uri) => services.datasets?.get(uri),
       open: (uri) => services.datasets?.open(uri),
       openRef: (ref) => services.datasets?.openRef(ref),
       onRemoved: (cb) => services.datasets?.onRemoved?.(cb) ?? (() => {}),
     },
+    firstScreen: framework.firstScreen
+      ? {
+          waiting: () => framework.firstScreen?.waiting(),
+          answered: () => framework.firstScreen?.answered(),
+          held: () => framework.firstScreen?.open() === false,
+        }
+      : undefined,
     identities: {
       get: (agentId) => services.identities?.get(agentId),
       fetch: (agentId) => services.identities?.fetch(agentId),
+    },
+    // Forwarded like the rest: the runner needs the session and the datasets, bound after stores mount.
+    operations: {
+      run: async (name, args, target) => {
+        if (!services.runOperation) throw new Error(`Cannot run ${name} yet: the host is still starting`);
+        return services.runOperation(name, args, target);
+      },
     },
 
     kernels,

@@ -1,4 +1,4 @@
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, TemplatePanel, TemplateSchema } from '@we/schema-shared';
 import { confirmModal, railGroup, railItem, railShell } from '@we/template-kit';
 
 import { coasysFirstRun } from './firstRun.ts';
@@ -65,11 +65,11 @@ const accountMenu: SchemaNode = {
   children: [
     railItem({
       avatar: {
-        src: { $: 'profileStore.ownProfile.avatar' },
-        name: { $: 'profileStore.ownProfile.name' },
+        src: { $: 'identity.ownProfile.avatar' },
+        name: { $: 'identity.ownProfile.name' },
         hash: { $: 'me.did' },
       },
-      label: { $: 'profileStore.ownProfile.name' },
+      label: { $: 'identity.ownProfile.name' },
       active: { $: "shellStore.activeShellView == 'profile'" },
     }),
   ],
@@ -110,15 +110,40 @@ const rail: SchemaNode = railShell({
   border: '1px solid border',
   localState: { confirmGuestLogout: { type: 'boolean', initial: false } },
   // The mark where the sign-in screen draws it, and the name beside it while the rail is open.
-  header: lockup({
-    alt: 'Coasys',
-    name: { while: { $: 'local.expanded' } },
-    props: {
-      width: '100%',
-      cursor: 'pointer',
-      onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
-    },
-  }),
+  header: {
+    type: 'Column',
+    props: { width: '100%' },
+    children: [
+      lockup({
+        alt: 'Coasys',
+        name: { while: { $: 'local.expanded' } },
+        props: {
+          width: '100%',
+          cursor: 'pointer',
+          onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+        },
+      }),
+      /*
+        The global chat: a sparkle at the top of the rail opens the one chat that reaches every
+        space — a session with no capabilities listed, so it holds everything the app's token does.
+
+        A `railItem` measures its `railInset` against the edge padding the rail gives its items and
+        footer columns; the header is placed without it, so the row must carry the edge itself or
+        its glyph sits one inset left of every row below.
+      */
+      {
+        type: 'Column',
+        props: { px: '200', width: '100%' },
+        children: [
+          railItem({
+            icon: 'sparkle',
+            label: 'AI chat',
+            onClick: { $invoke: 'chatStore.openChat' },
+          }),
+        ],
+      },
+    ],
+  },
   footer: {
     type: 'Column',
     props: { width: '100%', gap: '200' },
@@ -160,14 +185,14 @@ const rail: SchemaNode = railShell({
               id: { $: 'space.uuid' },
               avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.uuid' } },
               label: { $: 'space.name' },
-              active: { $: 'space.spaceId == routeStore.segments[1] && !shellStore.activeShellView' },
+              active: { $: 'space.spaceId == navigation.segments[1] && !shellStore.activeShellView' },
               /*
                 Only the navigation: it closes whatever overlay is up itself, once the space has
                 switched under it. Closing it first exposed the page behind the landing overlay — the
                 spaces, as cards — for as long as the switch took, which on the first space after a
                 boot is long enough to see.
               */
-              onClick: { $invoke: 'spaceStore.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+              onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
               // The space a call is running in, so the way back to it is on the rail.
               live: {
                 when: { $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri' },
@@ -181,7 +206,46 @@ const rail: SchemaNode = railShell({
   ],
 });
 
+/*
+  The two chats, as panels the app supplies — their content is one body (`AgentChat`), told what
+  it was opened for through the instance's inputs.
+
+  `chat-global` floats at the right; `chat-space` floats on the same edge — sharing the lane means
+  they tile beside each other rather than stacking with one peeking out. Both can be moved,
+  resized, docked to the right or shrunk the way every window can. Both start closed: the rail's
+  sparkle opens the first, a space's "Find or ask" the second, and on a phone both arrive as the
+  sheet instead (`AgentChatSheet`).
+*/
+const chatPanels: TemplatePanel[] = [
+  {
+    id: 'chat-global',
+    node: { type: 'AgentChat', props: { inputs: { $: 'panel.inputs' } } },
+    title: 'AI chat',
+    snap: 'right',
+    // A chat is tall: header, a scroll of turns and a composer. Width alone seeds a 16:9 card —
+    // 248px at 440 wide — and the list between the fixed rows came out two lines high.
+    box: { width: 440, height: 540 },
+    min: { width: 320 },
+    open: false,
+  },
+  {
+    id: 'chat-space',
+    node: { type: 'AgentChat', props: { inputs: { $: 'panel.inputs' } } },
+    title: 'AI chat',
+    /*
+      The same edge as the global chat, not a corner of its own: floats on one edge share the
+      floating lane, whose seats tile rather than stack — so a space chat opened while the global
+      one is up sits beside it instead of over it, and neither peeks out from under the other.
+    */
+    snap: 'right',
+    box: { width: 440, height: 540 },
+    min: { width: 320, height: 360 },
+    open: false,
+  },
+];
+
 export const coasysApp: TemplateSchema & { id: string } = {
+  schemaVersion: 1,
   id: 'coasys-app',
   type: 'Column',
   meta: {
@@ -190,6 +254,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
     icon: 'hexagon',
     role: 'app',
     frame: { left: 72 },
+    panels: chatPanels,
   },
   props: { styles: { display: 'contents' } },
   children: [
@@ -197,11 +262,22 @@ export const coasysApp: TemplateSchema & { id: string } = {
       type: '$if',
       props: {
         condition: { $: "sessionStore.bootState == 'ready'" },
-        // Out of the way while a panel covers the window, without forgetting what it held.
         then: {
           type: 'Column',
-          props: { styles: { $: "shellStore.panelMaximised ? { display: 'none' } : null" } },
-          children: [rail, coasysFirstRun],
+          props: { display: 'contents' },
+          children: [
+            // Out of the way while a panel covers the window, without forgetting what it held.
+            {
+              type: 'Column',
+              props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+              children: [rail],
+            },
+            // Not inside the rail's column: the first run covers the whole window, a maximised panel
+            // included, so hiding the rail must not hide the question.
+            coasysFirstRun,
+            // The chats on a phone — draws nothing while nothing asks, or while there is room for a panel.
+            { type: 'AgentChatSheet' },
+          ],
         },
       },
     },

@@ -63,6 +63,23 @@ A new backend implements these interfaces — runtime-compiled the way `@we/back
 or generated the way the AD4M lane is — and registers its implementations in the entity proxy
 registry; consumers never notice which.
 
+## Structured values — `type: 'json'`
+
+A property that holds a list or an object — a space's enabled modules, a block's marks, a route's
+bends — is declared `type: 'json'`, and every caller reads and writes it as the value. Nobody
+parses or serialises it: how it is stored is each backend's business, and the rule they all keep
+is written beside `WriteValue` in `@we/backend-shared`'s `recordContract.ts`. In short:
+
+- It reads back as the value it was written as, and its generated type is `unknown` — whoever wrote
+  it may not have been this code, so a reader narrows it (`Array.isArray`, a small `…Of` helper).
+- It has no `default` (the manifest refuses one). Unwritten, and written `''` or `null`, it is
+  absent; an empty list or object is a value, so "none" and "not decided" stay two things.
+- Text written to one is taken as JSON and refused when it is not; stored text that does not parse
+  reads as absent, reported once.
+- The whole value is the unit, so two people writing at once keep the later value. That is the
+  right trade for a setting somebody changes occasionally. Something two people edit at the same
+  moment, or that anything filters on, wants records or a relation instead (see Relations below).
+
 ## Blocks are entities, with one extra capability
 
 `blockable: true` on an entity's schema says: **a person can create one of these fresh, inline,
@@ -86,14 +103,14 @@ enforced.
 > **"Can a person meaningfully create this fresh, inline, while authoring a document?"**
 
 - **Yes** → `blockable: true`, and give it a `version`. `TextBlock`, `TaskBlock`, `ImageBlock`.
-- **No** → leave it off. `Space`, `Signal`, `ChatSession`, `Template`.
+- **No** → leave it off. `Space`, `Signal`, `Template`.
 
 Being blockable does **not** mean the entity only exists inside documents. `LocationBlock` is
 referenced by `Space.location`, `TaskBlock` renders standalone on a task board — both are ordinary
 records that also happen to be composable. The flag adds a capability; it takes nothing away.
 
 `Space` is the canonical borderline case: one _could_ be created from a document, but doing so has
-infrastructure consequences (registering SDNA, creating a perspective, optionally publishing a
+infrastructure consequences (registering SDNA, creating a dataset, optionally publishing a
 neighbourhood) that inline authoring cannot carry. So it is not blockable.
 
 ### The other half of blockness
@@ -134,8 +151,55 @@ Almost every entity extends `WeNode`, which in turn extends `Ad4mModel`.
   a response is a child of nothing, and where it was said is its thread subject's `partOf`. See
   `docs/architecture/relations.md`
 - `signals: string[]` — HasMany relation for signal IDs
+- `runs` / `generatedBy` — what a model was asked to do about the node, and the run that wrote it
+  (see "What a model made" below)
 
 These are always present on every model instance but are only surfaced in the UI where contextually appropriate (e.g. a `LocationBlock` pin on a map might not show a thread of responses, but the data is there if needed in future).
+
+---
+
+## What a model made
+
+A record a model wrote on somebody's behalf says so, one way, whatever wrote it. **Whoever writes
+it marks it, in the same write, and the run's `kind` says what kind of writing it was.**
+
+- **`ModelRun`** is one time a model was asked to do something: its `kind` (`extraction`,
+  `transcription`, `chat`, `agent`), the model, what started it, how it ended (`outcome`), how many
+  records it made (`recordCount`), a per-kind `detail`, and, where the writer keeps it, the exchange
+  (`prompt`, `output`). What it was about holds it in its `runs`.
+- **`generatedBy`**, on every `WeNode`, is the run that wrote the record. A writer sets it in the
+  create itself (a to-one, as the run's id), so the record is never seen
+  unmarked. The author stays the person: `author` is who it was made for, `generatedBy` that a model
+  did the writing.
+- **`Amendment`** is a run's change to a record that already existed, one per property, with the
+  value it replaced. Hung off what it was made from (`CollectionBlock.amendments`, for a call), or
+  standing alone, naming its `run`.
+
+The writers today:
+
+| Writer                                  | Run                                                | Marked                                                                                                                                 |
+| --------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| The agent's data tools                  | the conversation's, `agent`                        | what they create; what they change is an `Amendment`                                                                                   |
+| The editor's own chat                   | one per reply, `chat`, hung off the chat           | the reply's `TextBlock`; the person's messages carry nothing                                                                           |
+| The transcriber                         | one per speaker, call and model, `transcription`   | each spoken line, beside `source: 'spoken'`                                                                                            |
+| An interpretation pass somebody presses | one per pass, `extraction`, opened before the pass | what the pass _made_, by the backend (`run` on the interpretation port), since only it knows which records it made rather than matched |
+
+Ask **`generatedRun(record)`** (`@we/entities`, and the host expression function of the same name)
+rather than reading the relation. It answers "did a model write this"; what kind of writing is the
+run's `kind`, so a surface hiding replies an assistant wrote filters on it rather than on
+`generatedRun` alone, which would hide every transcript too. Lineage stays separate:
+`extractedFrom` says which call a record came out of, and is not provenance.
+
+Two gaps, both in what a backend does rather than in the shape:
+
+- **A pass a standing watch runs is not marked.** A watch is configured once per call, and its run is
+  written when the pass settles, after the records are, so nothing names the run while they are
+  written. Its records keep their `extracted` link.
+- **Not every backend marks what a pass made.** The AD4M adapter does; a backend without
+  interpretation has nothing to mark. The conformance suite has no interpretation cases, since they
+  need a language model, so this is checked by the adapter's own tests.
+
+A template edit is not an amendment: a template is one document with its own `version` history.
 
 ---
 
@@ -161,7 +225,7 @@ All `@Property` predicates use the `we://` namespace. Use snake_case for multi-w
 @Property({ through: 'we://start_date' })
 ```
 
-**Prefer generic, reusable predicates.** When two models share the same semantic concept (e.g. `name`, `description`, `url`), use the same predicate — this enables cross-model graph pattern queries. For example, querying `?node we://name ?name` returns names from `LocationBlock`, `Theme`, `ChatSession`, `TagBlock`, and any future model without knowing the type in advance.
+**Prefer generic, reusable predicates.** When two models share the same semantic concept (e.g. `name`, `description`, `url`), use the same predicate — this enables cross-model graph pattern queries. For example, querying `?node we://name ?name` returns names from `LocationBlock`, `Theme`, `TagBlock`, and any future model without knowing the type in advance.
 
 ---
 
@@ -213,6 +277,81 @@ Rules:
 
 ---
 
+## Declaring an operation
+
+A compound write — a board and its columns, a vote that replaces the voter's last one, a post and
+its blocks — is declared as data in the manifest, beside `entities`, rather than written as store
+code. One runner (`runOperation`) runs it on every backend, inside one transaction, with every write
+through the backend's write check (see `docs/architecture/space-policy.md`). Templates, stores and
+agent tools then make the same writes the same way.
+
+```ts
+export const CORE_OPERATIONS: Record<string, OperationDefinition> = {
+  makeBoard: {
+    description: 'A board and a column for each state.',
+    params: { title: { type: 'string', required: true }, columns: { type: 'list', required: true } },
+    errors: { untitled: 'A board needs a title.' },
+    steps: [
+      { check: { condition: { $: "trim(title) != ''" }, error: 'untitled' } },
+      { create: { as: 'board', entity: 'CollectionBlock', fields: { kind: 'board', title: { $: 'title' } } } },
+      {
+        forEach: {
+          in: { $: 'columns' },
+          as: 'col',
+          steps: [
+            {
+              create: {
+                as: 'column',
+                entity: 'CollectionBlock',
+                fields: { kind: 'column', title: { $: 'col.title' } },
+              },
+            },
+            {
+              link: {
+                entity: 'CollectionBlock',
+                id: { $: 'board.id' },
+                relation: 'children',
+                target: { $: 'column.id' },
+              },
+            },
+          ],
+        },
+      },
+    ],
+    returns: { $: 'board.id' },
+  },
+};
+```
+
+- **Where.** Core operations go in `src/manifest/operations.ts` and reach the manifest as
+  `CORE_MANIFEST.operations`. A module's go in its contributed manifest, a bundle's in its
+  `operations`. Keys are bare names; the host assigns the namespace (`core`, the module's id, the
+  bundle's id), so they run as `core.makeBoard`, and a manifest cannot claim another's names.
+- **Data, nothing else.** Plain JSON: a value is a literal, `{ $: '…' }` an expression. The test in
+  `tests/operations.test.ts` checks every core operation survives a JSON round trip unchanged, since
+  another implementation reads exactly that.
+- **The steps** are a closed set: `find`, `create`, `update`, `delete`, `link`, `unlink`, `setRelation`,
+  `forEach` (at most three deep), `check` and `call`, each with an optional `when`. A `find` reads
+  committed state and never the operation's own writes; reach what an earlier step made by the name
+  its `as` bound. `link`, `unlink` and `setRelation` are for to-many relations; a to-one relation is a
+  field.
+- **What an expression may read:** the params, `invoker`, `invokedAt`, earlier steps' `as` names, and a
+  `forEach`'s item. No stores, no `me`, no `local`, and core functions only — an operation means the
+  same on every host.
+- **Ids.** A created record's id is derived from the invocation and the step (`deriveRecordId`), a
+  `forEach` contributing each item's key (the loop's `key` expression when it has one, else
+  `item.id`, else `item.key`), never its position. Give every list item a stable key.
+- **What it may not do:** write `Policy`, `Role` or `RoleGrant`, call itself through any chain of
+  calls, or reach a host function. What stays code is listed in the operations format: uploads,
+  derived fields, diffs and merges, service calls, optimistic holds and undo.
+- **Checking.** `validateOperations(manifest, { namespace, external, operations })` is the static
+  check — every name bound, every entity, field and relation known, every call resolved, no cycle —
+  with a path to each problem. `effectSummary` says what an operation may write, which the host maps
+  to the capability group a template needs to invoke it.
+- **The spec.** What another implementation must do to run the same operations, and the vectors it
+  runs to prove it: [`docs/spec/operations/`](../../docs/spec/operations/README.md). A change to the
+  format, the runner's semantics or a core function changes the spec in the same PR.
+
 ## Adding a New Entity
 
 1. Create `src/manifest/<Name>.ts` — one flat directory, no folder decision to make.
@@ -220,7 +359,7 @@ Rules:
 3. Ask the blockable question above. If yes: `blockable: true` **and** a `version: number` property.
    `validateManifest` fails the build if you set one without the other.
 4. Export from `src/manifest/index.ts` and, if consumers need a proxy, from `src/index.ts`.
-5. Register the entity in any perspective that needs it (e.g. in `AdamStore.createSpace` or `initSystemPerspectives`).
+5. Register the entity in any dataset that needs it (e.g. where a space is created, or where the system datasets are opened).
 6. Regenerate: `pnpm --filter @we/entities build && pnpm --filter @we/entities generate:manifest`.
 
 ### The generated manifest

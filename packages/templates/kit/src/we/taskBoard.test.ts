@@ -59,7 +59,7 @@ describe('the task board', () => {
   it('draws from the pool less what nobody has kept, while the reader hides it', () => {
     // Before the board is worked out, so the counts and Unplaced agree with what is shown.
     expect(json).toContain(
-      "records: ((routeStore.params.suggestions == 'hide') ? local.pool.filter(r, !(r.id in modules.transcribe.unconfirmedIds)) : local.pool)",
+      "records: ((navigation.params.suggestions == 'hide') ? local.pool.filter(r, !(r.id in modules.transcribe.unconfirmedIds)) : local.pool)",
     );
   });
 
@@ -164,7 +164,7 @@ describe('a board read by who is on the work', () => {
   it('hands every drag the column’s whole order, so a filtered column cannot reorder what it hides', () => {
     // Both the reorder inside a column and the move into one.
     expect(text).toContain(
-      '"$invoke":"spaceStore.arrangeColumn","args":[{"$":"col.id"},{"$":"arg.detail"},{"$":"arrangedBoard(',
+      '"$invoke":"ops.core.arrangeColumn","args":[{"$":"{ column: col.id, ids: arg.detail, order: arrangedBoard(',
     );
     expect(text.match(/\.contents\[arg\.detail\.to\]\.order/g)?.length).toBeGreaterThanOrEqual(2);
   });
@@ -195,8 +195,9 @@ describe('a board read by who is on the work', () => {
     // One hovercard per stack, each listing only its own people.
     expect(extracted.match(/"slot":"content"/g)?.length).toBeGreaterThanOrEqual(3);
     expect(extracted).toContain("p.semantic == 'reviewing').filter(p, p.kind == part.slug)");
-    // Provenance is the extracted mark's to say, never a people hovercard's.
-    expect(extracted).toContain('Extracted from the conversation · run by');
+    // Provenance is the interpreted mark's to say, never a people hovercard's.
+    expect(extracted).toContain('Interpreted from the conversation');
+    expect(extracted).toContain('generatedRun({ record: card }) || (card.x)');
     expect(extracted).not.toContain('Added by');
   });
 
@@ -219,22 +220,63 @@ describe('a board read by who is on the work', () => {
 
 describe('selecting a card, and adding a column', () => {
   const select = {
-    selected: 'routeStore.params.card',
-    onSelect: { $invoke: 'routeStore.setParam', args: ['card', { $: 'card.id' }] },
+    selected: 'navigation.params.card',
+    onSelect: { $invoke: 'navigation.setParam', args: ['card', { $: 'card.id' }] },
   };
   const selectable = JSON.stringify(taskBoard({ boardId: { $: 'local.boardId' }, empty: { type: 'Column' }, select }));
 
   it('selects on a press and draws the selected card in the accent', () => {
-    expect(selectable).toContain('"onClick":{"$invoke":"routeStore.setParam","args":["card",{"$":"card.id"}]}');
-    expect(selectable).toContain("(card.id == routeStore.params.card) ? '1px solid accent'");
+    expect(selectable).toContain('"onClick":{"$invoke":"navigation.setParam","args":["card",{"$":"card.id"}]}');
+    expect(selectable).toContain("(card.id == navigation.params.card) ? '1px solid accent'");
     // And a board that selects nothing has no press to answer.
-    expect(json).not.toContain('routeStore.params.card');
+    expect(json).not.toContain('navigation.params.card');
   });
 
   it('offers a new column after the last one, and in the empty state, never under the board', () => {
     expect(json).toContain('"label":"Add column"');
     expect(json).not.toContain('Columns are this board’s own');
     expect(json.match(/"\$setLocal":"addColumnOpen","value":true/g)?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('adds and renames a column through the column operations, one params object each', () => {
+    const calls: { $invoke: string; args: unknown[] }[] = [];
+    const walk = (value: unknown): void => {
+      if (Array.isArray(value)) value.forEach(walk);
+      else if (value && typeof value === 'object') {
+        const node = value as Record<string, unknown>;
+        if (typeof node.$invoke === 'string' && node.$invoke.startsWith('ops.core.'))
+          calls.push(node as { $invoke: string; args: unknown[] });
+        Object.values(node).forEach(walk);
+      }
+    };
+    walk(board);
+    const named = (name: string) => calls.filter((call) => call.$invoke === `ops.core.${name}`);
+    const states = { $: 'spaceStore.offeredTaskStates.map(s, { slug: s.slug, name: s.name })' };
+
+    // From Unplaced, a column bound to the state whose work turned up there; from the form, a lane
+    // unless a state was picked — an empty pick is sent as no slug, not stored as an empty one.
+    const adds = named('addBoardColumn').map((call) => call.args);
+    expect(adds).toHaveLength(2);
+    expect(adds).toEqual(
+      expect.arrayContaining([
+        [{ board: { $: 'local.boardId' }, name: { $: 'state.name' }, slug: { $: 'state.slug' }, states }],
+        [
+          {
+            board: { $: 'local.boardId' },
+            name: { $: 'local.columnName' },
+            slug: { $: 'local.columnSlug ? local.columnSlug : null' },
+            states,
+          },
+        ],
+      ]),
+    );
+    // The rename sheet is drawn wherever a column's menu is, each the same call.
+    const renames = named('renameBoardColumn');
+    expect(renames.length).toBeGreaterThan(0);
+    for (const call of renames)
+      expect(call.args).toEqual([{ column: { $: 'col.id' }, name: { $: 'local.renameTitle' }, states }]);
+    expect(json).not.toContain('spaceStore.addBoardColumn');
+    expect(json).not.toContain('spaceStore.renameBoardColumn');
   });
 
   it('draws nobody on a card as a dashed face the size of a real one', () => {

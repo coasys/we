@@ -57,6 +57,9 @@ const TARGET_ALL = '*';
  */
 const SLOW_SEND_MS = 5_000;
 
+/** How many of its own sends an `ownClients` channel remembers, to recognise their echoes. */
+const SENT_REMEMBERED = 32;
+
 export const ad4mEphemeralCapabilities: EphemeralCapabilities = {
   fanout: true,
   // Real unicast exists upstream but `sendSignalU` is broken; we address over broadcast instead.
@@ -102,6 +105,16 @@ export function createAd4mEphemeralPort(getMyDid: () => string | undefined): Eph
 
     const channels = new Map<string, EphemeralChannel>();
     const subscribers = new Map<string, Set<(from: string, payload: unknown) => void>>();
+    /**
+     * Per `ownClients` channel, what this client sent lately — how its own echo is told apart from
+     * a sibling's message, when both arrive authored by this agent.
+     *
+     * The executor hands a broadcast back to every client of the agent that sent it, the sender
+     * included, and the link carries nothing about which client that was. What it does carry is the
+     * exact bytes sent, so a message matching something this client just sent is its echo. Bounded:
+     * an echo arrives within one round trip, so a short memory is a complete one.
+     */
+    const sentHere = new Map<string, Set<string>>();
 
     // One AD4M handler for the whole scope, fanned out to channels by predicate suffix. Registering
     // per-channel would mean N executor subscriptions for what is one stream.
@@ -120,7 +133,11 @@ export function createAd4mEphemeralPort(getMyDid: () => string | undefined): Eph
         trace('ephemeral', 'recv:drop', { tag, from: link.author, reason: 'addressed-elsewhere' });
         return;
       }
-      if (link.author === myDid) return;
+      if (link.author === myDid) {
+        const sent = sentHere.get(tag);
+        // Another client of this agent is heard only where the channel asked; this client never is.
+        if (!sent || sent.has(source)) return;
+      }
 
       const listeners = subscribers.get(tag);
       if (!listeners?.size) {
@@ -160,26 +177,13 @@ export function createAd4mEphemeralPort(getMyDid: () => string | undefined): Eph
     };
 
     /**
-     * Registration is a round trip to the executor, and nothing may be published before it lands.
-     *
-     * `addSignalHandler` returns a promise for a reason: it sets up a subscription on the executor,
-     * not a local callback. Fire-and-forget was a race with the presence handshake, and the losing
-     * side was always the same one — a joiner broadcasts `hello` the instant its scope exists, every
-     * peer answers within milliseconds, and any answer arriving before this resolves is delivered to
-     * nobody. The joiner then sees an empty space until each peer's next heartbeat, which is exactly
-     * the "wait a while for the members to appear" that made this worth finding.
-     *
-     * The rejection is swallowed rather than propagated: a failed registration means this agent
-     * cannot hear, which is bad, but refusing to publish as well would also stop it being heard.
+     * Registered before anything is published, and that order is all the presence handshake needs:
+     * a joiner broadcasts `hello` the instant its scope exists and every peer answers within
+     * milliseconds. The SDK sends the signal subscription ahead of the next call on the same
+     * socket, and the executor applies it before it reads that call, so the answers to `hello`
+     * reach this handler.
      */
-    const subscribeStartedAt = Date.now();
-    const listening = neighbourhood
-      .addSignalHandler(handler)
-      .then(() => trace('ephemeral', 'subscribed', { ms: Date.now() - subscribeStartedAt }))
-      .catch((error: unknown) => {
-        trace('ephemeral', 'subscribe:fail', { ms: Date.now() - subscribeStartedAt, error: String(error) });
-        console.warn('ephemeral: signal handler registration failed — inbound traffic will be missed', error);
-      });
+    neighbourhood.addSignalHandler(handler);
 
     const scope: EphemeralScope = {
       capabilities: ad4mEphemeralCapabilities,
@@ -189,6 +193,7 @@ export function createAd4mEphemeralPort(getMyDid: () => string | undefined): Eph
         if (existing) return existing;
 
         const predicate = PREDICATE_PREFIX + tag;
+        if (options?.ownClients) sentHere.set(tag, new Set());
         let inFlight = false;
         let failures = 0;
         /** The one message waiting for the in-flight send to finish. See `publish` below. */
@@ -203,9 +208,14 @@ export function createAd4mEphemeralPort(getMyDid: () => string | undefined): Eph
           inFlight = true;
           const startedAt = Date.now();
           try {
-            await listening;
+            const source = JSON.stringify(payload);
+            const sent = sentHere.get(tag);
+            if (sent) {
+              sent.add(source);
+              if (sent.size > SENT_REMEMBERED) sent.delete(sent.values().next().value as string);
+            }
             await neighbourhood.sendBroadcastU({
-              links: [{ source: JSON.stringify(payload), predicate, target: to?.agentId ?? TARGET_ALL }],
+              links: [{ source, predicate, target: to?.agentId ?? TARGET_ALL }],
             });
             // The number that settles "is it us or the transport": a send that acks in 20ms and a
             // peer that never sees it is the network's problem, not ours.
@@ -301,6 +311,7 @@ export function createAd4mEphemeralPort(getMyDid: () => string | undefined): Eph
         neighbourhood.removeSignalHandler(handler);
         subscribers.clear();
         channels.clear();
+        sentHere.clear();
         scopes.delete(perspective);
       },
     };

@@ -1,5 +1,5 @@
 /**
- * What a call looks like written to a file: its transcript, and everything extraction did with it.
+ * What a call looks like written to a file: its transcript, and everything interpretation did with it.
  *
  * Pure, so the store only gathers and downloads. Both exports exist to be handed to a person or a
  * model investigating a call — "why did it extract *that*", "what should the prompt say instead" —
@@ -96,21 +96,21 @@ export function plainFields(record: unknown): Record<string, unknown> {
   return out;
 }
 
-/** One stored `ExtractionPass`, as the log needs it. */
+/** One stored extraction `ModelRun`, as the log needs it. */
 export interface PassEntry {
   createdAt: unknown;
   author?: string;
   trigger?: string;
   outcome?: string;
   recordCount?: number;
-  /** A JSON array of entity names, as stored. */
-  targets?: string;
+  /** What only this kind of run carries; an extraction's holds `targets`, the entity names it looked for. */
+  detail?: unknown;
   error?: string;
   prompt?: string;
-  response?: string;
+  output?: string;
 }
 
-/** One stored `ExtractionAmendment` — a change to an agreed record that somebody kept. */
+/** One stored `Amendment` — a change to an agreed record that somebody kept. */
 export interface AmendmentEntry {
   createdAt: unknown;
   /** Who accepted it, which is not who wrote the record. */
@@ -123,16 +123,17 @@ export interface AmendmentEntry {
   node?: string;
 }
 
-export interface ExtractionLogInput {
+export interface InterpretationLogInput {
   callId: string;
   callTitle?: string;
   spaceName?: string;
   exportedAt: Date;
-  /** What this call looks for, after its participants' own choices. */
-  callTargets: string[];
-  /** What the space's calls start out looking for. */
-  spaceTargets: string[];
-  autoInterpret: boolean;
+  /** What this call looks for, after its participants' own choices. Absent when the settings could not be read. */
+  callTargets?: string[];
+  /** What the space's calls start out looking for. Absent when the settings could not be read. */
+  spaceTargets?: string[];
+  /** Absent when the settings could not be read. */
+  autoInterpret?: boolean;
   transcript: TranscriptTurn[];
   passes: PassEntry[];
   /** The records a pass wrote against this call, whatever became of them since. */
@@ -151,20 +152,16 @@ export interface ExtractionLogInput {
   nameFor: (did: string) => string;
 }
 
-const list = (items: string[]) => (items.length ? items.join(', ') : '(none)');
+const list = (items: string[] | undefined) => (!items ? '(unavailable)' : items.length ? items.join(', ') : '(none)');
 
-function parseTargets(raw: string | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
-  } catch {
-    return [];
-  }
+/** The entity names an extraction run looked for, out of its `detail`. */
+function targetsOf(detail: unknown): string[] {
+  const targets = detail && typeof detail === 'object' ? (detail as { targets?: unknown }).targets : undefined;
+  return Array.isArray(targets) ? targets.filter((item): item is string => typeof item === 'string') : [];
 }
 
 /** The whole log, as one Markdown document. */
-export function formatExtractionLog(input: ExtractionLogInput): string {
+export function formatInterpretationLog(input: InterpretationLogInput): string {
   const title = input.callTitle?.trim() || 'Untitled call';
   const passes = [...input.passes].sort((a, b) => isoOf(a.createdAt).localeCompare(isoOf(b.createdAt)));
   // What is waiting on each record, by kind: a record extraction made, or a change to an agreed one.
@@ -172,7 +169,7 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
   const out: string[] = [];
 
   out.push(
-    `# Extraction log: ${title}`,
+    `# Interpretation log: ${title}`,
     '',
     `- Call id: \`${input.callId}\``,
     ...(input.spaceName ? [`- Space: ${input.spaceName}`] : []),
@@ -182,9 +179,9 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
       A paragraph for whoever this is handed to, which is as likely to be a model as a person. It
       has no other way to learn what the sections are or that the prompt is the ground truth.
     */
-    'Every extraction pass run over this call, oldest first. Each pass shows what started it, who ran it, ' +
+    'Every interpretation pass run over this call, oldest first. Each pass shows what started it, who ran it, ' +
       'how it ended, and the exact prompt the model was given and the response it returned. After the ' +
-      'passes: the records extraction wrote against this call as they are stored now (people may have ' +
+      'passes: the records interpretation wrote against this call as they are stored now (people may have ' +
       'edited them since), the changes it suggested to records that already existed and somebody kept, ' +
       'and the suggestions still waiting on a decision. The transcript the passes read is included ' +
       'once, below the settings.',
@@ -193,7 +190,7 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
     '',
     `- Looking for, on this call: ${list(input.callTargets)}`,
     `- Space default: ${list(input.spaceTargets)}`,
-    `- Extracts automatically as the call happens: ${input.autoInterpret ? 'yes' : 'no'}`,
+    `- Interprets automatically as the call happens: ${input.autoInterpret === undefined ? '(unavailable)' : input.autoInterpret ? 'yes' : 'no'}`,
     '',
     `## Transcript (${input.transcript.length} ${input.transcript.length === 1 ? 'line' : 'lines'})`,
     '',
@@ -205,10 +202,10 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
     '',
   );
 
-  if (!passes.length) out.push('_No extraction pass has run on this call._', '');
+  if (!passes.length) out.push('_No interpretation pass has run on this call._', '');
 
   passes.forEach((pass, index) => {
-    const targets = parseTargets(pass.targets);
+    const targets = targetsOf(pass.detail);
     out.push(
       `### Pass ${index + 1}: ${isoOf(pass.createdAt) || 'unknown time'}`,
       '',
@@ -229,25 +226,25 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
         Pretty-printed where it parses, since a model's structured answer is one line as returned.
         Fenced as JSON only when it did parse — labelling prose `json` misleads a reader.
       */
-      pass.response
+      pass.output
         ? (() => {
-            const pretty = formatJson({ text: pass.response });
-            return fenced(pretty, pretty === pass.response ? '' : 'json');
+            const pretty = formatJson({ text: pass.output });
+            return fenced(pretty, pretty === pass.output ? '' : 'json');
           })()
         : '_Not recorded._',
       '',
     );
   });
 
-  out.push(`## Extracted records (${input.records.length})`, '');
-  if (!input.records.length) out.push('_Nothing extracted from this call is stored._', '');
+  out.push(`## Interpreted records (${input.records.length})`, '');
+  if (!input.records.length) out.push('_Nothing interpreted from this call is stored._', '');
   for (const record of input.records) {
     const fields = plainFields(record);
     const id = typeof fields.id === 'string' ? fields.id : '';
     out.push(
       `### ${recordTypeOf(record) ?? 'Record'}${id ? `: \`${id}\`` : ''}`,
       '',
-      `- Awaiting a decision: ${waiting.get(id) === 'create' ? 'yes — made by extraction, not kept yet' : waiting.get(id) === 'update' ? 'yes — a change to it is suggested' : 'no'}`,
+      `- Awaiting a decision: ${waiting.get(id) === 'create' ? 'yes — made by interpretation, not kept yet' : waiting.get(id) === 'update' ? 'yes — a change to it is suggested' : 'no'}`,
       ...(typeof fields.author === 'string' ? [`- Author: ${input.nameFor(fields.author)}`] : []),
       '',
       fenced(JSON.stringify(fields, null, 2), 'json'),

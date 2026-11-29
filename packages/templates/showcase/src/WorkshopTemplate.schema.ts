@@ -36,7 +36,7 @@
  *
  * `meta.panels`, and three of the four kinds of entry it can carry:
  *
- * - **`node`** for the extraction readout and the calls list — this template's own schema.
+ * - **`node`** for the interpretation readout and the calls list — this template's own schema.
  * - **`module`** for the call stage, which no schema could express, and for the transcript, which
  *   one could and should not. The transcript was a `node` here for one real reason: the module's
  *   panel read the call being *recorded into*, and everything here is about the call *on screen*.
@@ -69,10 +69,13 @@ import {
   emptyState,
   field,
   FLOWS_LOCALS,
-  focusDim,
   formModal,
   inspectorPanel,
   kindGlyph,
+  landmark,
+  LANDMARKS_LOADED,
+  landmarksQuery,
+  modelMark,
   newNoteModal,
   newThingChooser,
   openRecord,
@@ -82,6 +85,7 @@ import {
   peopleFilter,
   peopleRow,
   recordFormModal,
+  scopeLens,
   signalDisplay,
   suggestedChanges,
   SUGGESTION_STYLES,
@@ -89,6 +93,20 @@ import {
   suggestionsToggle,
   taskBoard,
   taskBoardLoading,
+  TREE_BEHAVIOURS,
+  TREE_CARD_STYLE,
+  TREE_EDGE_RULES,
+  TREE_LOCALS,
+  TREE_ON,
+  TREE_QUERIES,
+  TREE_REFRAME,
+  TREE_RELATIONS,
+  TREE_VOICE_SUMMARY,
+  TREE_WEIGH,
+  TREE_WEIGHTS,
+  treeArrange,
+  treeLayout,
+  treeStrip,
   UNCONFIRMED,
   withoutHiddenSuggestions,
   workflowsPage,
@@ -108,23 +126,9 @@ import {
   LINK_FILL,
   NO_LENS,
   PLAIN_FILL,
+  TREE_HEAT_RULES,
   TYPE_STYLES_QUERY,
 } from './WorkshopKey.ts';
-import {
-  TREE_BEHAVIOURS,
-  TREE_CARD_STYLE,
-  TREE_EDGE_RULES,
-  TREE_HEAT_RULES,
-  TREE_LAYOUT,
-  TREE_LOCALS,
-  TREE_ON,
-  TREE_QUERIES,
-  TREE_REFRAME,
-  TREE_VOICE_SUMMARY,
-  TREE_WEIGH,
-  TREE_WEIGHTS,
-  treeStrip,
-} from './WorkshopTree.ts';
 import {
   CANVAS_EXPANSION,
   FIELD_NODE_RULE,
@@ -166,7 +170,7 @@ import {
  * publishes it on presence. `callRecordId` is that, which is the question these surfaces are
  * actually asking.
  */
-const CALL_EXPR = 'routeStore.params.call ? routeStore.params.call : modules.call.callRecordId';
+const CALL_EXPR = 'navigation.params.call ? navigation.params.call : modules.call.callRecordId';
 const CALL = { $: CALL_EXPR };
 
 /**
@@ -177,7 +181,11 @@ const CALL = { $: CALL_EXPR };
  * finds it by that name. Found rather than assumed, since a space can switch template and arrive
  * here without one — an empty string then, which the canvas reads as "nothing to load".
  */
-const SPACE_CANVAS_EXPR = "spaceStore.landmarks.canvas ? spaceStore.landmarks.canvas : ''";
+/**
+ * The space's canvas — its `canvas` landmark. Read from `local.spaceLandmarks`, which every part of
+ * this template naming it binds (`landmarksQuery`): the canvas route, the chrome over it, the key.
+ */
+const SPACE_CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
 
 /**
@@ -187,7 +195,7 @@ const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
  * must not take what that call already found off them, and neither should a kind only one call
  * ever looked for.
  */
-const EXTRACTABLE = { $: 'shapeStore.extractionCandidates' };
+const INTERPRETABLE = { $: 'shapeStore.interpretationCandidates' };
 
 /**
  * The scope lens: the space's views picking out what one conversation produced.
@@ -208,18 +216,23 @@ const EXTRACTABLE = { $: 'shapeStore.extractionCandidates' };
  * from no conversation, so it is outside every scope.
  */
 const SCOPE_PARAM = 'scope';
-const SCOPE = `routeStore.params.${SCOPE_PARAM}`;
+const SCOPE = `navigation.params.${SCOPE_PARAM}`;
 /** The record the scope names, or empty for none. */
 const SCOPE_RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceStore.root : ${SCOPE} ? ${SCOPE} : '')`;
 const FROM_PARAM = 'from';
-const FROM_MODE = `routeStore.params.${FROM_PARAM}`;
+const FROM_MODE = `navigation.params.${FROM_PARAM}`;
 const FROM_DIM = `(${SCOPE_RECORD}) && ${FROM_MODE} == 'dim'`;
 const FROM_HIDE = `(${SCOPE_RECORD}) && ${FROM_MODE} == 'hide'`;
 const FROM_ON = `(${FROM_DIM}) || (${FROM_HIDE})`;
+/** The lens over the canvas: everything the conversation in scope did not produce, dimmed or hidden. */
+const FROM_LENS = scopeLens({
+  mode: FROM_MODE,
+  scopes: [{ on: SCOPE_RECORD, rest: [`{ 'data.origin': { not: (${SCOPE_RECORD}) } }`] }],
+});
 /** The scope's parameter, carried between pages beside `FROM_QUERY`. */
 const SCOPE_QUERY = `\${${SCOPE} ? '&${SCOPE_PARAM}=' + ${SCOPE} : ''}`;
 /** The lens parameter, carried between pages the way `LENS_QUERY` carries the colour lens. */
-const FROM_QUERY = `\${routeStore.params.${FROM_PARAM} ? '&${FROM_PARAM}=' + routeStore.params.${FROM_PARAM} : ''}`;
+const FROM_QUERY = `\${navigation.params.${FROM_PARAM} ? '&${FROM_PARAM}=' + navigation.params.${FROM_PARAM} : ''}`;
 
 /**
  * The page on screen, as a segment — or the canvas, before the redirect has landed on one.
@@ -228,7 +241,7 @@ const FROM_QUERY = `\${routeStore.params.${FROM_PARAM} ? '&${FROM_PARAM}=' + rou
  * name `canvas` outright, so choosing a call from the kanban threw you onto the canvas, and the
  * only way back was the switcher.
  */
-const PAGE_EXPR = "routeStore.templateSegments[0] ? routeStore.templateSegments[0] : 'canvas'";
+const PAGE_EXPR = "navigation.templateSegments[0] ? navigation.templateSegments[0] : 'canvas'";
 
 /** This space's current page, with whatever call parameter is given — `''` for none. */
 const pageWithCall = (callExpr: string): SchemaProp => ({
@@ -243,7 +256,7 @@ const pageWithCall = (callExpr: string): SchemaProp => ({
     route matched, so every route said "Page not found". Nothing that navigates and sets a parameter
     can be two steps.
 
-    Absolute, from `spaceStore.spacePath`. A relative path resolves against wherever the click came
+    Absolute, from `navigation.spacePath`. A relative path resolves against wherever the click came
     from, and most of these clicks are on a **panel** — host chrome, rendered outside the route tree
     — so "wherever you are" is not a thing they can rely on. The switcher's own buttons are inside
     the tree, and even they are absolute now that they carry a query: a relative path with a `?` is
@@ -256,10 +269,10 @@ const pageWithCall = (callExpr: string): SchemaProp => ({
     The key's lens comes along — an explicit `?` drops whatever the address held, so a navigation
     that spelt only the call would turn the lens back to its default on every change of call.
   */
-  $invoke: 'routeStore.navigate',
+  $invoke: 'navigation.navigate',
   args: [
     {
-      $: `\`\${spaceStore.spacePath}/\${${PAGE_EXPR}}?call=\${${callExpr}}${LENS_QUERY}${FOLD_QUERY}${OPEN_QUERY}${VOCAB_QUERY}\``,
+      $: `\`\${navigation.spacePath}/\${${PAGE_EXPR}}?call=\${${callExpr}}${LENS_QUERY}${FOLD_QUERY}${OPEN_QUERY}${VOCAB_QUERY}\``,
     },
   ],
 });
@@ -278,7 +291,7 @@ const openCall = (idExpr: string): SchemaProp => pageWithCall(idExpr);
 const openLiveCall: SchemaProp = pageWithCall("''");
 
 /**
- * Routes, as segments. Compared against `routeStore.segments`, which is how `route` matches too.
+ * Routes, as segments. Compared against `navigation.segments`, which is how `route` matches too.
  *
  * There was a `calls` route here — the archive, with each meeting's transcript under a disclosure.
  * The calls *panel* does the choosing better and from every route, and the transcript panel already
@@ -291,7 +304,7 @@ const openLiveCall: SchemaProp = pageWithCall("''");
  *
  * They were `canvas`, `tasks` and `events` — one named for its form and two for a content type,
  * which reads as three different subjects when it is three readings of one. What a call produces is
- * not a fixed pair either: `EXTRACTABLE` asks the space what it could extract, so a community that
+ * not a fixed pair either: `INTERPRETABLE` asks the space what it could extract, so a community that
  * defines a `Sighting` gets Sightings on the canvas, and two tabs named after two members of an open
  * set stop describing it the moment somebody adds a third. A form-name stays true — a calendar is
  * still a calendar, and a record with no date is self-evidently not on it.
@@ -340,7 +353,7 @@ const NAV = [
  * switch that spelt its query without it would silently put the colours back to the default.
  */
 const navPath = {
-  $: `\`\${spaceStore.spacePath}/\${nav.segment}?call=\${routeStore.params.call ?? ''}${LENS_QUERY}${FOLD_QUERY}${OPEN_QUERY}${VOCAB_QUERY}${FROM_QUERY}${SCOPE_QUERY}\``,
+  $: `\`\${navigation.spacePath}/\${nav.segment}?call=\${navigation.params.call ?? ''}${LENS_QUERY}${FOLD_QUERY}${OPEN_QUERY}${VOCAB_QUERY}${FROM_QUERY}${SCOPE_QUERY}\``,
 };
 
 /**
@@ -590,8 +603,8 @@ const fromLensControl: SchemaNode = {
         $if: {
           condition: { $: "arg.id == 'scope:all'" },
           then: [
-            { $invoke: 'routeStore.setParam', args: [SCOPE_PARAM, ''] },
-            { $invoke: 'routeStore.setParam', args: [FROM_PARAM, ''] },
+            { $invoke: 'navigation.setParam', args: [SCOPE_PARAM, ''] },
+            { $invoke: 'navigation.setParam', args: [FROM_PARAM, ''] },
           ],
         },
       },
@@ -600,13 +613,13 @@ const fromLensControl: SchemaNode = {
           condition: { $: "arg.id == 'scope:space' || arg.id == 'scope:call'" },
           then: [
             {
-              $invoke: 'routeStore.setParam',
+              $invoke: 'navigation.setParam',
               args: [SCOPE_PARAM, { $: "arg.id == 'scope:space' ? 'space' : 'call'" }],
             },
             {
               $if: {
                 condition: { $: `!${FROM_MODE}` },
-                then: { $invoke: 'routeStore.setParam', args: [FROM_PARAM, 'dim'] },
+                then: { $invoke: 'navigation.setParam', args: [FROM_PARAM, 'dim'] },
               },
             },
           ],
@@ -615,7 +628,7 @@ const fromLensControl: SchemaNode = {
       {
         $if: {
           condition: { $: "arg.id == 'mode:dim' || arg.id == 'mode:hide'" },
-          then: { $invoke: 'routeStore.setParam', args: [FROM_PARAM, { $: "arg.id == 'mode:hide' ? 'hide' : 'dim'" }] },
+          then: { $invoke: 'navigation.setParam', args: [FROM_PARAM, { $: "arg.id == 'mode:hide' ? 'hide' : 'dim'" }] },
         },
       },
     ],
@@ -661,8 +674,8 @@ const switcher: SchemaNode = {
             // were reading as a row of small ornaments over a full-bleed canvas.
             r: 'control',
             gap: '200',
-            variant: { $: "nav.segment in routeStore.segments ? 'soft' : 'ghost'" },
-            onClick: { $invoke: 'routeStore.navigate', args: [navPath] },
+            variant: { $: "nav.segment in navigation.segments ? 'soft' : 'ghost'" },
+            onClick: { $invoke: 'navigation.navigate', args: [navPath] },
           },
           children: [
             { type: 'we-icon', props: { name: { $: 'nav.icon' } } },
@@ -682,7 +695,7 @@ const switcher: SchemaNode = {
               what the pill is painted with a few lines above.
             */
             peopleAtPath({
-              path: { $: '`${spaceStore.spacePath}/${nav.segment}`' },
+              path: { $: '`${navigation.spacePath}/${nav.segment}`' },
               edge: 'var(--we-role-surface-raised)',
             }),
           ],
@@ -1105,6 +1118,12 @@ const historyPill: SchemaNode = {
   },
 };
 
+/** A panel's node with the space's landmarks bound: a panel is drawn in a scope of its own. */
+const withLandmarks = (node: SchemaNode): SchemaNode => ({
+  ...node,
+  $queries: { ...node.$queries, ...landmarksQuery() },
+});
+
 const callChrome: SchemaNode = {
   type: 'Row',
   props: {
@@ -1185,7 +1204,7 @@ const ROW_IS_MINE = 'call.id == modules.call.callRecordId';
  */
 const ROW_FACES =
   `${ROW_LIVE_CALL} ? ${ROW_LIVE_CALL}.faces.map(f, { image: f.image, hash: f.hash, initials: f.initials, tone: 'success' }) ` +
-  ': call.participants.map(m, { image: find(profileStore.profiles, { did: m }).avatar, hash: m })';
+  ': call.participants.map(m, { image: find(identity.profiles, { did: m }).avatar, hash: m })';
 
 /**
  * The calls, as a panel — how you change which call every other surface is about.
@@ -1674,7 +1693,7 @@ const callsPanel: SchemaNode = {
  * utterance, and a canvas of six hundred transcript fragments is not a canvas.
  *
  * `manual` layout parks anything without a placement in a grid, which is what makes a freshly
- * extracted record appear somewhere sensible rather than stacked at the origin. Dragging pins it and
+ * interpreted record appear somewhere sensible rather than stacked at the origin. Dragging pins it and
  * `onNodeDragEnd` writes that back — without which the canvas is a layout that forgets, silently,
  * until the next reload.
  */
@@ -1690,16 +1709,19 @@ const canvas: SchemaNode = {
           drawn and routed per canvas, the counts on each footer. See `canvasSeedOptions` in the kit.
         */
         ...canvasSeedOptions({ canvas: SPACE_CANVAS, members: { id: { $: 'spaceStore.root' }, via: 'children' } }),
-        // The lens, hiding: only what the conversation in scope produced. See `SCOPE_PARAM`.
-        onlyFrom: { $: `(${FROM_HIDE}) ? (${SCOPE_RECORD}) : ''` },
+        // The lens, hiding: only what the conversation in scope produced — the cards the dimming
+        // rule below names, put away instead. See `SCOPE_PARAM`.
+        hideWhere: FROM_LENS.hideWhere,
         // Put away while the reader hides suggestions — the switch in the key, shared with the board
         // and the calendar through the address. Changed records are never hidden.
         hidden: { $: `(${SUGGESTIONS_HIDDEN}) ? ${UNCONFIRMED} : []` },
         // Kinds the reader put away from the key's eye — every card of each, and the lines to them.
         hiddenTypes: { $: HIDDEN_KINDS },
+        // The models' own declared relations, followed as tree edges in tree mode. See `TREE_RELATIONS`.
+        relations: TREE_RELATIONS,
         /*
           What each card weighs, whenever the tree is shown or the order is a reaction — see `TREE_WEIGH`
-          in `WorkshopTree` for why both.
+          in the kit's `canvasTree` for why both.
 
           `null` on the freeform canvas under any other order, which the seed reads as "weigh nothing":
           nothing there is ordered, so it pays one projection less. A change here is read again in the background rather
@@ -1723,7 +1745,7 @@ const canvas: SchemaNode = {
       narrower than a card, which is why new suggestions arrived overlapping — and clear of the cards
       already on the canvas, including one somebody resized.
     */
-    layout: TREE_LAYOUT,
+    layout: treeLayout(),
     // Back into view when the tree's cards change size — see `TREE_REFRAME`.
     reframeOn: TREE_REFRAME,
     nodeStyle: [
@@ -1789,7 +1811,7 @@ const canvas: SchemaNode = {
         moment, and with the fade switched off at the press they flashed back to full strength in
         between. Dimmer than a suggestion (0.5), so the two read as different things.
       */
-      focusDim(FROM_ON, 'data.origin', SCOPE_RECORD),
+      ...FROM_LENS.dimmed,
     ],
     /*
       No ARMED `connect-nodes`. Connecting is a handle on the card, not a mode.
@@ -1868,7 +1890,7 @@ const canvas: SchemaNode = {
       whose conversation is over, where "as the conversation produces them" is only half the answer.
     */
     empty: {
-      $: `(${SPACE_CANVAS_EXPR}) ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call — what a conversation commits to appears here on its own.' : 'This space has no canvas of its own. Spaces made with one show everything extracted here.'`,
+      $: `(${SPACE_CANVAS_EXPR}) ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call — what a conversation commits to appears here on its own.' : 'This space has no canvas of its own. Spaces made with one show everything interpreted here.'`,
     },
     /*
       And drawn as an invitation, which is what both of those sentences are — the same gradient the
@@ -1900,7 +1922,7 @@ const canvas: SchemaNode = {
       nothing more than it did. A record not on this canvas clears the selection rather than leaving
       the last one lit.
     */
-    focus: { $: 'routeStore.params.card' },
+    focus: { $: 'navigation.params.card' },
     /*
       The folded cards, from the address — and the press that folds one, back into it.
 
@@ -1939,25 +1961,13 @@ const canvas: SchemaNode = {
         {
           $if: {
             condition: { $: `!(${NO_LENS})` },
-            then: { $invoke: 'routeStore.setParam', args: [LENS_PARAM, 'none'] },
+            then: { $invoke: 'navigation.setParam', args: [LENS_PARAM, 'none'] },
           },
         },
       ],
     }),
-    /*
-      The same gesture in the tree, where what a drag means is different.
-
-      On the canvas a drag writes a coordinate, because the position IS the data. In the tree the
-      layout derives the position, so a drag writes the structure the layout reads: a card dropped on
-      another becomes its child, dropped beside one it is reordered there, dropped in the unconnected
-      zone it comes out of its tree. The behaviour reports which of the three, and the store decides
-      what each means — including the refusals, since only something that knows which connection is
-      the spine can tell that a drop would put a card inside itself.
-
-      The spine goes with it, and has to: what makes a parent a parent is this community's own
-      vocabulary and this reader's current choice, neither of which a store can know.
-    */
-    onNodeArrange: { $invoke: 'recordStore.arrangeOnTree', args: [SPACE_CANVAS, { $: 'local.spine' }, { $: 'event' }] },
+    // The same gesture in the tree, where what a drag means is different — see `treeArrange` in the kit.
+    onNodeArrange: treeArrange(SPACE_CANVAS),
     // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
     onSeedSummary: TREE_VOICE_SUMMARY,
     // Not in the tree, which gives every card one box: a resize there would change nothing on screen, and
@@ -2028,27 +2038,25 @@ const canvas: SchemaNode = {
         ],
       },
     },
-  },
-  /*
-    The way in, under the canvas's own sentence.
+    /*
+      The way in, under the canvas's own sentence.
 
-    This is the landing route, so it is the screen on which "there is no call yet" is most often
-    read — and until now the only door out of it was a button in the corner and a panel somebody can
-    close. The other two routes put one under their gate; the canvas could not, because its
-    placeholder is drawn by `GraphView` from a string rather than by a node this template owns.
+      This is the landing route, so it is the screen on which "there is no call yet" is most often
+      read — and until now the only door out of it was a button in the corner and a panel somebody can
+      close. The other two routes put one under their gate; the canvas could not, because its
+      placeholder is drawn by `GraphView` from a string rather than by a node this template owns.
 
-    A slot is how a node hands a component something rendered: the renderer resolves it and spreads
-    it onto the component's props, so the button lands *inside* the graph's own centred box. Which is
-    the point — it stays under the sentence at every size, through every panel opening and closing,
-    with nothing here positioning anything. A button floated over the canvas would have to be lined
-    up against a box it cannot measure, and would be the second thing over the canvas besides.
+      `emptyAction` is a node prop — the graph declares it as taking an element — so the renderer draws
+      the node and hands it over drawn, and the button lands *inside* the graph's own centred box. Which is
+      the point — it stays under the sentence at every size, through every panel opening and closing,
+      with nothing here positioning anything. A button floated over the canvas would have to be lined
+      up against a box it cannot measure, and would be the second thing over the canvas besides.
 
-    Gated, because that box answers two questions. `empty` says one sentence when there is no call
-    and another when a call has produced nothing yet, and only the first is an invitation to start
-    one — offering a new call to somebody already reading one is answering a question they did not
-    ask. The same condition the other two routes gate their gates on, so all three agree.
-  */
-  slots: {
+      Gated, because that box answers two questions. `empty` says one sentence when there is no call
+      and another when a call has produced nothing yet, and only the first is an invitation to start
+      one — offering a new call to somebody already reading one is answering a question they did not
+      ask. The same condition the other two routes gate their gates on, so all three agree.
+    */
     emptyAction: {
       type: '$if',
       props: { condition: { $: `(${SPACE_CANVAS_EXPR}) && !(${CALL_EXPR})` }, then: startCallButton('md') },
@@ -2092,7 +2100,7 @@ const canvasBody: Omit<RouteSchema, 'path'> = {
     // Making things and opening notes — see `WorkshopCards`.
     ...CARD_LOCALS,
     // How the canvas is being read: freeform or a tree, and what the tree is made of — see
-    // `WorkshopTree`. Declared here rather than on the graph, because the strip that sets them is a
+    // `canvasTree` in the kit. Declared here rather than on the graph, because the strip that sets them is a
     // sibling of it and a local is only readable from below where it is declared.
     ...TREE_LOCALS,
   },
@@ -2103,7 +2111,7 @@ const canvasBody: Omit<RouteSchema, 'path'> = {
     route is rendered through its own pass with nothing inherited, so a query hoisted to the root
     would validate and then resolve to nothing here. Each of the three pages declares its own.
   */
-  $queries: { typeStyles: TYPE_STYLES_QUERY, ...TREE_QUERIES },
+  $queries: { typeStyles: TYPE_STYLES_QUERY, ...TREE_QUERIES, ...landmarksQuery() },
   /*
     The canvas itself, always — never a placeholder standing in front of it.
 
@@ -2276,6 +2284,8 @@ const kanbanRoute: RouteSchema = {
     should leave nothing to be misread.
   */
   $localState: { pressedCard: { type: 'boolean', initial: false } },
+  // The space's own board is its `board` landmark.
+  $queries: landmarksQuery(),
   props: {
     width: '100%',
     minHeight: '100%',
@@ -2288,10 +2298,10 @@ const kanbanRoute: RouteSchema = {
           then: { $setLocal: 'pressedCard', value: false },
           else: {
             $if: {
-              condition: { $: 'routeStore.params.card' },
+              condition: { $: 'navigation.params.card' },
               then: [
-                { $invoke: 'routeStore.setParam', args: ['card', null] },
-                { $invoke: 'routeStore.setParam', args: ['cardType', null] },
+                { $invoke: 'navigation.setParam', args: ['card', null] },
+                { $invoke: 'navigation.setParam', args: ['cardType', null] },
               ],
             },
           },
@@ -2344,7 +2354,7 @@ const kanbanRoute: RouteSchema = {
             {
               type: '$if',
               props: {
-                condition: { $: 'spaceStore.landmarks.board' },
+                condition: { $: landmark('board') },
                 then: {
                   type: 'Column',
                   props: { width: '100%', ...ROUTE_BAND },
@@ -2352,7 +2362,7 @@ const kanbanRoute: RouteSchema = {
                     taskBoard({
                       // The space's own board, which gathers from the space collection — a fact the
                       // board carries, so nothing here has to say so.
-                      boardId: { $: 'spaceStore.landmarks.board' },
+                      boardId: { $: landmark('board') },
                       // The scope lens — see `SCOPE_PARAM`.
                       onlyFrom: { record: { $: SCOPE_RECORD }, param: FROM_PARAM },
                       // Its control, beside the board's own filters.
@@ -2386,7 +2396,7 @@ const kanbanRoute: RouteSchema = {
                       /*
                         Which cards a model proposed from a conversation — the provenance question this
                         template is built around. A mark on the card and a line in its people hovercard,
-                        rather than the author's name in heading type: on an extracted task the author is
+                        rather than the author's name in heading type: on an interpreted task the author is
                         whichever member's node ran the pass, not who proposed the work. Each card says
                         where it came from itself (`extractedFrom`), whichever call that was.
                       */
@@ -2424,11 +2434,11 @@ const kanbanRoute: RouteSchema = {
                             about a card under the wrong type for the instant between the two writes.
                           */
                       select: {
-                        selected: 'routeStore.params.card',
+                        selected: 'navigation.params.card',
                         onSelect: [
                           { $setLocal: 'pressedCard', value: true },
-                          { $invoke: 'routeStore.setParam', args: ['cardType', 'TaskBlock'] },
-                          { $invoke: 'routeStore.setParam', args: ['card', { $: 'card.id' }] },
+                          { $invoke: 'navigation.setParam', args: ['cardType', 'TaskBlock'] },
+                          { $invoke: 'navigation.setParam', args: ['card', { $: 'card.id' }] },
                         ],
                       },
                       empty: emptyState({
@@ -2442,13 +2452,13 @@ const kanbanRoute: RouteSchema = {
                 },
                 /*
                   "No board yet" is an answer, and it is only given once the space's landmarks have
-                  been read — which `spaceStore.landmarksLoaded` says. Before that the same spinner the
+                  been read — which `LANDMARKS_LOADED` says. Before that the same spinner the
                   board itself shows holds the place.
                 */
                 else: {
                   type: '$if',
                   props: {
-                    condition: { $: 'spaceStore.landmarksLoaded' },
+                    condition: { $: LANDMARKS_LOADED },
                     then: callGate(
                       'kanban',
                       'This space has no board yet. Making one arranges the work in it — it never moves anything.',
@@ -2506,7 +2516,7 @@ const VISIBLE_EVENTS =
 const UNCONFIRMED_EVENT = (as: string) => `${as}.id in ${UNCONFIRMED}`;
 
 /** The event the inspector is open on — the same address the canvas and the board write. */
-const SELECTED_EVENT = "event.id == routeStore.params.card && routeStore.params.cardType == 'EventBlock'";
+const SELECTED_EVENT = "event.id == navigation.params.card && navigation.params.cardType == 'EventBlock'";
 
 /** Faded, for an event nobody chosen is on while the filter dims. */
 const DIMMED = (as: string) =>
@@ -2522,7 +2532,7 @@ const ANSWERS = `spaceStore.offeredInvolvementTypes.filter(k, k.reflexive && ('E
  * Answering an invitation, and who else has.
  *
  * One button per answer, the chosen one filled; pressing it again takes the answer back, which is
- * the first thing anybody tries. Only ever this agent's own answer — `respondTo` writes nobody
+ * the first thing anybody tries. Only ever this agent's own answer — `core.respond` writes nobody
  * else's — and one per event, so pressing Maybe after Going replaces it.
  *
  * The roster is who said they are coming, and a count of who might. Not `participants`, which is a
@@ -2548,8 +2558,10 @@ const rsvp: SchemaNode = {
                 size: 'xs',
                 variant: { $: `${ON_EVENTS}.answers[event.id] == answer.slug ? 'soft' : 'ghost'` },
                 onClick: {
-                  $invoke: 'spaceStore.respondTo',
-                  args: [{ $: 'event.id' }, { $: `${ON_EVENTS}.answers[event.id] == answer.slug ? '' : answer.slug` }],
+                  $invoke: 'ops.core.respond',
+                  args: [
+                    { $: `{ node: event.id, kind: ${ON_EVENTS}.answers[event.id] == answer.slug ? '' : answer.slug }` },
+                  ],
                 },
               },
               children: [
@@ -2869,13 +2881,15 @@ const eventList: SchemaNode = {
                               props: { gap: '200', ay: 'center', wrap: true },
                               children: [
                                 { type: 'we-text', props: { fontWeight: 'semibold', text: { $: 'event.title' } } },
+                                // Where it came from, as the board's cards say it.
+                                modelMark({ as: 'event', extracted: 'event.extractedFrom' }),
                                 {
                                   type: '$if',
                                   props: {
                                     condition: { $: UNCONFIRMED_EVENT('event') },
                                     then: {
                                       type: 'we-tooltip',
-                                      props: { content: 'Extraction proposed this — pending acceptance' },
+                                      props: { content: 'Interpretation proposed this — pending acceptance' },
                                       children: [
                                         {
                                           type: 'we-badge',
@@ -3062,10 +3076,10 @@ const calendarRoute: RouteSchema = {
           then: { $setLocal: 'pressedCard', value: false },
           else: {
             $if: {
-              condition: { $: 'routeStore.params.card' },
+              condition: { $: 'navigation.params.card' },
               then: [
-                { $invoke: 'routeStore.setParam', args: ['card', null] },
-                { $invoke: 'routeStore.setParam', args: ['cardType', null] },
+                { $invoke: 'navigation.setParam', args: ['card', null] },
+                { $invoke: 'navigation.setParam', args: ['cardType', null] },
               ],
             },
           },
@@ -3433,6 +3447,7 @@ const calendarRoute: RouteSchema = {
 };
 
 export const workshopTemplate: TemplateSchema = {
+  schemaVersion: 1,
   meta: {
     name: 'Workshop',
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
@@ -3514,7 +3529,7 @@ export const workshopTemplate: TemplateSchema = {
 
         `dock` still names which of the module's two panels this is. It is no longer load-bearing —
         without a `node` there is nothing to supply — but it is what says the entry means the
-        transcript rather than the extraction readout, and the entry below is its pair.
+        transcript rather than the interpretation readout, and the entry below is its pair.
       */
       {
         id: 'transcript',
@@ -3524,7 +3539,7 @@ export const workshopTemplate: TemplateSchema = {
         /*
           One sidebar cut in two, rather than two cards over the canvas.
 
-          `displace` with a shared `band`: the transcript and the extraction readout are one lane
+          `displace` with a shared `band`: the transcript and the interpretation readout are one lane
           down the left, meeting flush and costing the canvas their width once, with the boundary
           between them draggable. Floating, they covered the canvas's own edge and each kept its own
           width; the arrangement wanted here is a sidebar, and this is how a template says so.
@@ -3541,7 +3556,7 @@ export const workshopTemplate: TemplateSchema = {
           a lane divides base-plus-slack, so equal bases with equal shares come out equal.
 
           It was two shares against one, for a transcript that took about two thirds. That starved
-          the readout, which is where a pass's findings, its failures and the Extract button all
+          the readout, which is where a pass's findings, its failures and the Interpret button all
           live — the half of the column somebody acts on, where the transcript is the half they
           glance at.
 
@@ -3553,9 +3568,9 @@ export const workshopTemplate: TemplateSchema = {
         grow: 1,
       },
       {
-        id: 'extraction',
+        id: 'interpretation',
         /*
-          The module's extraction panel, placed — the twin of `transcript` above, and gone the same
+          The module's interpretation panel, placed — the twin of `transcript` above, and gone the same
           way for the same reasons.
 
           There was a body here too, and its own list of what a pass had found was the half of it
@@ -3564,14 +3579,14 @@ export const workshopTemplate: TemplateSchema = {
           lines or the watch's failure — so a failed pass was silent here and a settled one showed a
           green tick whether it had succeeded, found nothing or failed.
 
-          It was also wrong in a way nothing surfaced: the chips and the Extract button asked about
+          It was also wrong in a way nothing surfaced: the chips and the Interpret button asked about
           the *live* call while the results below them were the addressed one's, so a past call's
           list sat under another call's targets and the button that would have worked on it was
           hidden by a guard about the wrong record. The store answers per call now — see
-          `extractionFor` — which is what let the panel move.
+          `interpretationFor` — which is what let the panel move.
         */
         module: 'transcribe',
-        dock: 'extraction',
+        dock: 'interpretation',
         snap: 'left',
         // The same lane as the transcript — see there.
         displace: true,
@@ -3657,12 +3672,14 @@ export const workshopTemplate: TemplateSchema = {
       {
         id: 'key',
         // The space's canvas, over the space collection, and every kind the space could extract.
-        node: keyPanel({
-          call: SPACE_CANVAS,
-          callExpr: SPACE_CANVAS_EXPR,
-          members: { $: 'spaceStore.root' },
-          extracted: EXTRACTABLE.$,
-        }),
+        node: withLandmarks(
+          keyPanel({
+            call: SPACE_CANVAS,
+            callExpr: SPACE_CANVAS_EXPR,
+            members: { $: 'spaceStore.root' },
+            interpretable: INTERPRETABLE.$,
+          }),
+        ),
         title: 'Key',
         snap: 'top-right',
         box: { width: 252, height: 545 },
@@ -3700,6 +3717,9 @@ export const workshopTemplate: TemplateSchema = {
     clipped (no `overflow` here), and scrolls in that container exactly as before.
   */
   props: { bg: 'page', width: '100%', height: '100%' },
+  // For the chrome above the routes, whose undo and redo act on the space's canvas. A route is a
+  // scope of its own, so the canvas route binds the same query again — one subscription for both.
+  $queries: landmarksQuery(),
   children: [callChrome, switcher, { type: '$routes' }],
   routes: [
     /*

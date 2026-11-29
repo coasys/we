@@ -32,9 +32,7 @@ contextBridge.exposeInMainWorld('electron', {
   removeAccount: (id) => ipcRenderer.invoke('accounts-remove', id),
   applyAccountSelection: () => ipcRenderer.invoke('accounts-apply'),
 
-  // How the executor itself is started. Applied on its next start, which `restartExecutor` causes.
-  getExecutorSettings: () => ipcRenderer.invoke('executor-settings-get'),
-  setExecutorSettings: (settings) => ipcRenderer.invoke('executor-settings-set', settings),
+  // Start the executor over (a new port and credential) and reload the window.
   restartExecutor: () => ipcRenderer.invoke('executor-restart'),
   chooseFile: (options) => ipcRenderer.invoke('executor-choose-file', options),
 
@@ -42,11 +40,11 @@ contextBridge.exposeInMainWorld('electron', {
   saveFile: (file) => ipcRenderer.invoke('save-file', file),
 
   /*
-    The identity: open the identity window on a step, which resolves with how the step ended, and
-    read public custody state. No word, passphrase or key comes this way. Absent on Windows, where
-    there is no custody service.
+    The custody sidecar: open its window on a change to the identity, which resolves with how the
+    change ended, and read its public state. No word, passphrase or key comes this way. Absent on
+    Windows, where there is no custody service.
   */
-  identity:
+  custody:
     process.platform === 'win32'
       ? undefined
       : {

@@ -22,7 +22,7 @@
  * ## The one place the consumers genuinely diverge
  *
  * `author` is a DID this file makes up, and the preview backend can seed a matching profile for it.
- * In a real AD4M perspective the author is the signing agent, so applying a fixture there produces
+ * On a real backend the author is the signing agent, so applying a fixture there produces
  * content authored entirely by whoever ran it — every row showing one face, which is exactly what
  * these templates are least able to survive. That is unresolved, and the reason consumer 2 is not
  * built yet rather than being assumed to fall out.
@@ -182,6 +182,13 @@ export interface Fixture {
     enabledViews?: string[];
     /** The modules the community has on — `Space.enabledModules`. Absent means the default. */
     enabledModules?: string[];
+    /**
+     * The id of the {@link records} entry that is the space collection — `Space.root`, the one
+     * collection everything top-level hangs off. A real space gets it from `createSpace` before
+     * anything else; a fixture names it, because the canvases and feeds a template draws scope to
+     * it. Without it `spaceStore.root` is empty and every member-scoped query answers nothing.
+     */
+    root?: string;
   };
   agents: FixtureAgent[];
   signalTypes?: FixtureSignalType[];

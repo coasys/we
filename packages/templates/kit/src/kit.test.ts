@@ -27,6 +27,7 @@ import {
   formModal,
   gatePrompt,
   marketplaceList,
+  OTHER_APP_CLASS_NAMES,
   pageShell,
   peopleFilter,
   peopleRow,
@@ -40,6 +41,12 @@ import {
   signalDisplay,
   statChip,
   taskBoard,
+  TREE_LOCALS,
+  TREE_QUERIES,
+  treeStrip,
+  VOCABULARY_BUCKETS,
+  VOCABULARY_OPENS,
+  workflowsPage,
 } from './index.ts';
 
 /**
@@ -207,25 +214,25 @@ const weDomain: Record<string, SchemaNode> = {
   peopleFilter: peopleFilter({
     people: 'who',
     show: 'whoMode',
-    faces: { $: 'spaceStore.memberDids' },
+    faces: { $: 'identity.memberDids' },
     matched: { $: 'count(local.who)' },
     total: { $: 'count(spaceStore.members)' },
     noun: 'event',
   }),
   'taskBoard (people)': taskBoard({
-    boardId: { $: 'spaceStore.currentSpace.id' },
+    boardId: { $: 'spaceSettings.currentSpace.id' },
     empty: { type: 'Column' },
     people: true,
   }),
   'taskBoard (social)': taskBoard({
-    boardId: { $: 'spaceStore.currentSpace.id' },
+    boardId: { $: 'spaceSettings.currentSpace.id' },
     empty: { type: 'Column' },
     social: true,
   }),
   'peopleRow (dids)': peopleRow({ items: { $: 'call.participants' }, dids: true }),
   'signalDisplay (full)': signalDisplay({ record: 'row' }),
   discussionSection: discussionSection({ record: 'row' }),
-  'discussionSection (flat)': discussionSection({ record: 'row', fractal: "routeStore.params.threads != 'flat'" }),
+  'discussionSection (flat)': discussionSection({ record: 'row', fractal: "navigation.params.threads != 'flat'" }),
   'signalDisplay (compact)': signalDisplay({ record: 'card', mode: 'compact', as: 'cardSig' }),
   'signalDisplay (total)': signalDisplay({ record: 'card', mode: 'total', as: 'cardTot' }),
   adminSection: adminSection({ title: 'Models', icon: 'sparkle', refresh: 'runtimeStore.loadAiModels', children: [] }),
@@ -245,10 +252,11 @@ const weDomain: Record<string, SchemaNode> = {
     layout: 'list',
     card: { mode: 'compact' },
   }),
+  treeStrip: treeStrip(),
 };
 
 /** The offered types, as `signalTypes.ts` spells them — repeated here so a drift shows up as a test. */
-const OFFERED = 'filter(local.signalTypes, { retired: { not: true } })';
+const OFFERED = 'local.signalTypes.filter(t, !t.retired)';
 
 /**
  * The condition on the `$if` guarding whatever opens the reactions sheet, or undefined for none.
@@ -358,6 +366,18 @@ const withAmbientScope = (node: SchemaNode): SchemaNode => ({
   children: [node],
 });
 
+/**
+ * The tree strip's half of its contract: the locals and queries `canvasTree` asks the canvas route to
+ * declare. Same shim, different contract — the strip reads the mode it switches and the vocabularies
+ * its pickers offer, all of which belong to the route, not to the strip.
+ */
+const withTreeScope = (node: SchemaNode): SchemaNode => ({
+  type: 'Column',
+  $queries: { ...TREE_QUERIES },
+  $localState: { ...TREE_LOCALS },
+  children: [node],
+});
+
 describe('every expansion is a valid schema fragment', () => {
   const needsAmbient = new Set([
     'cardShell',
@@ -373,9 +393,11 @@ describe('every expansion is a valid schema fragment', () => {
     'signalDisplay (compact)',
     'signalDisplay (total)',
   ]);
+  const ambientScopes: Record<string, (node: SchemaNode) => SchemaNode> = { treeStrip: withTreeScope };
   for (const [name, node] of Object.entries({ ...portable, ...weDomain })) {
     it(name, () => {
-      const result = validateSemantic(needsAmbient.has(name) ? withAmbientScope(node) : node, context);
+      const wrap = needsAmbient.has(name) ? withAmbientScope : (ambientScopes[name] ?? ((n) => n));
+      const result = validateSemantic(wrap(node), context);
       expect(result.errors.filter((e) => e.severity === 'error')).toEqual([]);
     });
   }
@@ -445,7 +467,7 @@ describe('contracts call sites depend on', () => {
       const condition = (n.props as { condition?: { $?: string } } | undefined)?.condition?.$;
       if (condition) conditions.push(condition);
     });
-    expect(conditions).toContain('count(filter(local.signalTypes, { retired: { not: true } }))');
+    expect(conditions).toContain('count(local.signalTypes.filter(t, !t.retired))');
 
     const guards = guardsAround(weDomain['signalDisplay (full)'], (n) => n.type === 'SignalControl');
     expect(guards, 'a control is gated on somebody having already used the type').toEqual(
@@ -737,7 +759,7 @@ describe('contracts call sites depend on', () => {
       const condition = (n.props as { condition?: { $?: string } } | undefined)?.condition?.$;
       if (condition) conditions.push(condition);
     });
-    expect(conditions).toContain("routeStore.params.threads != 'flat'");
+    expect(conditions).toContain("navigation.params.threads != 'flat'");
     /*
       The record's own way in is the INLINE composer at the foot, which writes straight to
       `createPost` rather than opening the modal — so this looks for the write, not for
@@ -877,7 +899,7 @@ describe('contracts call sites depend on', () => {
     */
     let forms = 0;
     walk(weDomain['signalDisplay (full)'], (n) => {
-      if (n.$invoke === 'spaceStore.createSignalType') forms += 1;
+      if (n.$invoke === 'ops.core.createSignalType') forms += 1;
     });
     expect(forms).toBe(1);
   });
@@ -1097,9 +1119,9 @@ describe('contracts call sites depend on', () => {
     let creates = 0;
     let gated = false;
     walk(weDomain['signalDisplay (full)'], (n) => {
-      if (n.$invoke === 'spaceStore.createSignalType') creates += 1;
+      if (n.$invoke === 'ops.core.createSignalType') creates += 1;
       const condition = (n.props as { condition?: { $?: string } } | undefined)?.condition?.$;
-      if (condition === 'spaceStore.canAdministerCurrentSpace') gated = true;
+      if (condition === 'spaceSettings.canAdministerCurrentSpace') gated = true;
     });
     expect(creates, 'no way to define a reaction type from the full row').toBe(1);
     expect(gated, 'anybody could define a reaction type').toBe(true);
@@ -1292,7 +1314,7 @@ describe('handler arrays are never nested', () => {
       openLocal: 'editOpen',
       title: 'Edit',
       saveAction: { $invoke: 'spaceStore.updatePost', args: ['x', { $: 'arg' }] },
-      onClose: [{ $invoke: 'presenceStore.clearActivity', args: ['edit', 'x'] }],
+      onClose: [{ $invoke: 'presence.clearActivity', args: ['edit', 'x'] }],
     });
     expect(nestedHandlerArrays(node)).toEqual([]);
   });
@@ -1458,5 +1480,64 @@ describe('Back through a discard guard', () => {
     });
     expect(nested(composer)).toBe(false);
     expect(nested(recordFormModal({ back }))).toBe(false);
+  });
+});
+
+/*
+  What a definition opens into on the vocabulary map is knowledge about one of WE's classes, so it is
+  a table by class name: a class from another app has no row, and the map shows it without uses.
+*/
+describe('the vocabulary map’s uses, by class', () => {
+  it('keys what a definition opens into by its class, and each bucket of that class reads it from there', () => {
+    expect(Object.keys(VOCABULARY_OPENS)).toEqual([
+      'SignalType',
+      'RelationshipType',
+      'TaskState',
+      'InvolvementType',
+      'Topic',
+    ]);
+    for (const [name, opens] of Object.entries(VOCABULARY_OPENS))
+      expect(VOCABULARY_BUCKETS).toContain(`entity: '${name}', opens: ${opens}`);
+    expect(VOCABULARY_OPENS.TaskState).toContain("entity: 'TaskBlock', field: 'status', key: 'slug'");
+  });
+});
+
+/*
+  Another app's classes are one expression, read by the vocabulary map's "From other apps" bucket and by
+  the tree alike — so a plumbing class WE's own older version wrote is on neither.
+*/
+describe('the vocabulary map’s classes from other apps', () => {
+  const roots = {
+    datasetStore: {
+      currentDatasetEntities: [
+        { name: 'Question', targetClass: 'conv://Question' },
+        { name: 'Space', targetClass: 'old://Space' },
+        { name: 'Sighting', targetClass: 'birds://Sighting' },
+        { name: 'Topic', targetClass: 'old://Topic' },
+        { name: 'Question', targetClass: 'conv://Question' },
+      ],
+    },
+    recordStore: {
+      creatableEntities: [{ value: 'Sighting', label: 'Sighting' }],
+      plumbingClasses: ['Space'],
+    },
+    workflowStore: { workflows: [] },
+    spaceStore: { policy: { sentences: [] } },
+  };
+
+  it('leaves plumbing, the space’s models and WE’s vocabulary out, and lists a name once', () => {
+    const buckets = evaluate(VOCABULARY_BUCKETS, roots) as { key: string; models?: { name: string }[] }[];
+    expect(buckets.find((b) => b.key === 'other')!.models).toEqual([{ name: 'Question' }]);
+    expect(evaluate(OTHER_APP_CLASS_NAMES, roots)).toEqual(['Question']);
+  });
+});
+
+describe('the flows page’s records', () => {
+  // A record chosen from the space tree opened the page at its flow with nothing to say which it was:
+  // choosing another record of the same flow changed nothing on screen.
+  it('marks the record chosen as a selection is marked everywhere else', () => {
+    const page = JSON.stringify(workflowsPage({}));
+    expect(page).toContain("(rec.record == navigation.params.card) ? '1px solid accent' : '1px solid border'");
+    expect(page).toContain("(rec.record == navigation.params.card) ? 'accent-soft' : 'surface'");
   });
 });

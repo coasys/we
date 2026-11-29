@@ -25,12 +25,12 @@ export type WeNode = M.WeNodeRecord;
 export const WeNode = defineEntity('WeNode') as unknown as EntityStatic<M.WeNodeRecord>;
 export type AgentSettings = M.AgentSettingsRecord;
 export const AgentSettings = defineEntity('AgentSettings') as unknown as EntityStatic<M.AgentSettingsRecord>;
-export type ChatMessage = M.ChatMessageRecord;
-export const ChatMessage = defineEntity('ChatMessage') as unknown as EntityStatic<M.ChatMessageRecord>;
-export type ChatSession = M.ChatSessionRecord;
-export const ChatSession = defineEntity('ChatSession') as unknown as EntityStatic<M.ChatSessionRecord>;
+export type Amendment = M.AmendmentRecord;
+export const Amendment = defineEntity('Amendment') as unknown as EntityStatic<M.AmendmentRecord>;
 export type EdgeRoute = M.EdgeRouteRecord;
 export const EdgeRoute = defineEntity('EdgeRoute') as unknown as EntityStatic<M.EdgeRouteRecord>;
+export type ModelRun = M.ModelRunRecord;
+export const ModelRun = defineEntity('ModelRun') as unknown as EntityStatic<M.ModelRunRecord>;
 export type MutedAgent = M.MutedAgentRecord;
 export const MutedAgent = defineEntity('MutedAgent') as unknown as EntityStatic<M.MutedAgentRecord>;
 export type Involvement = M.InvolvementRecord;
@@ -91,8 +91,6 @@ export type DividerBlock = M.DividerBlockRecord;
 export const DividerBlock = defineEntity('DividerBlock') as unknown as EntityStatic<M.DividerBlockRecord>;
 export type EmbedBlock = M.EmbedBlockRecord;
 export const EmbedBlock = defineEntity('EmbedBlock') as unknown as EntityStatic<M.EmbedBlockRecord>;
-export type ExtractionPass = M.ExtractionPassRecord;
-export const ExtractionPass = defineEntity('ExtractionPass') as unknown as EntityStatic<M.ExtractionPassRecord>;
 export type EventBlock = M.EventBlockRecord;
 export const EventBlock = defineEntity('EventBlock') as unknown as EntityStatic<M.EventBlockRecord>;
 export type FileBlock = M.FileBlockRecord;
@@ -116,34 +114,35 @@ export {
   asFileField,
   dataURItoBlob,
   blobToDataURL,
-  resizeImage,
+  canvasImageCodec,
   compressImageToFileData,
   shrinkDataUri,
   dataURIToFileData,
   readFileAsFileData,
 } from './utils/imageHelpers';
-export type { FileData } from './utils/imageHelpers';
+export type { FileData, ImageCodec } from './utils/imageHelpers';
 export { normalizeSignal, denormalizeSignal } from './utils/signalNormalize';
+export { type Generated, generatedRun } from './utils/provenance';
 export { aggregateSignals } from './utils/signalAggregate';
 export { decodeFileAsString, decodeFileAsJson, encodeJsonFileData } from './utils/fileTransforms';
 export { createJsonShapeStore } from './shapeStore';
 export { decodeTemplateFile, encodeTemplateFile, type StoredSchema, TEMPLATE_FILE_NAME } from './utils/templateFile';
 export {
-  collectionExtractionDefaults,
-  LEGACY_EXTRACTION_TARGETS,
-  parseEntityList,
-  resolveCollectionAutoExtract,
-  resolveCollectionExtractionTargets,
-  resolveSpaceExtractionTargets,
-  withExtractionDefaults,
-} from './utils/collectionExtraction';
-export { completeResponse, respondsThrough } from './utils/responses';
+  collectionInterpretationDefaults,
+  entityListOf,
+  LEGACY_INTERPRETATION_TARGETS,
+  resolveCollectionAutoInterpret,
+  resolveCollectionInterpretationTargets,
+  resolveSpaceInterpretationTargets,
+  withInterpretationDefaults,
+} from './utils/collectionInterpretation';
+export { completeResponse, respondsThrough, threadSubject } from './utils/responses';
 
 /**
  * The dataset handle model statics accept — opaque on purpose. Which kind of handle "a dataset"
- * is (an AD4M PerspectiveProxy, an in-memory store, a connection) is the connected backend's
- * business; consumers hold one and pass it along. This used to alias PerspectiveProxy, which was
- * the last `@coasys` edge on this package's public face.
+ * is (a client-side proxy, an in-memory store, a connection) is the connected backend's
+ * business; consumers hold one and pass it along. This used to alias one backend's proxy type,
+ * which was the last edge on this package's public face that named a backend.
  */
 export type DatasetProxy = unknown;
 export * from './entityRegistry';
@@ -158,3 +157,9 @@ export * from './entityRegistry';
  * — it is how an implementation shipped refusing every board write with a green suite.
  */
 export { defineEntity } from './entityProxy';
+
+export * from './operations';
+export { COMPOSE_CARD_POST } from './manifest/operations/canvas';
+export { inlineRecordId } from './manifest/operations/records';
+export { postBlockId, THREAD_SUBJECTS } from './manifest/operations/content';
+export * from './predictions';

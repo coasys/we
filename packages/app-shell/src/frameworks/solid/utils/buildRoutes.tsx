@@ -14,11 +14,11 @@
  * Stub <Route> components are emitted for keepAlive paths so the router matches
  * them without 404, while the real content lives in the persistent div.
  */
-import { componentRegistry as registry } from '@solid/registries/componentRegistry';
-import type { Stores } from '@solid/types';
+import type { Stores } from '@shared/stores/storeBag';
+import { componentRegistry } from '@solid/registries/componentRegistry';
 import { Navigate, Route } from '@solidjs/router';
 import type { RouteSchema } from '@we/schema-shared';
-import { RenderSchema } from '@we/schema-solid';
+import { type ComponentRegistry, RenderSchema } from '@we/schema-solid';
 import type { JSX, ParentProps } from 'solid-js';
 import { createContext, For, useContext } from 'solid-js';
 
@@ -43,6 +43,20 @@ function routeContext(baseDepth: number): Record<string, unknown> {
   return surface ? { surface, $nav: { baseDepth } } : { $nav: { baseDepth } };
 }
 
+/**
+ * The address's segments, as the bag the routes render against names them.
+ *
+ * Every caller hands this a template's bag, never the raw stores, and in a bag the address is the
+ * navigation profile's: `navigation.segments`. Under `routeStore` it is absent, so reading it there
+ * threw as soon as a template had a keepAlive route, and the section never drew. A tagged accessor
+ * is called; a plain list (a test's fake) is read as it is.
+ */
+function addressSegments(stores: Stores): readonly string[] {
+  const segments = (stores.navigation as { segments?: unknown } | undefined)?.segments;
+  const value = typeof segments === 'function' ? (segments as () => unknown)() : segments;
+  return Array.isArray(value) ? (value as string[]) : [];
+}
+
 export type ParentStackItem = { node: RouteSchema; fullPath: string; baseDepth: number };
 
 export function buildRoutes(
@@ -50,6 +64,12 @@ export function buildRoutes(
   routes: RouteSchema[],
   parentPath = '',
   parentStack: ParentStackItem[] = [],
+  /*
+    Which registry the route's nodes render against — the template's by default, chrome's where the
+    caller mounts host-authored schema (shell views). A template's routes never carry the extra
+    components: which bag and which registry answer the same question.
+  */
+  registry: ComponentRegistry = componentRegistry,
 ): JSX.Element[] {
   return routes.map((route) => {
     // Compute full path for baseDepth and absolute redirect resolution
@@ -81,41 +101,49 @@ export function buildRoutes(
           stores,
           registry,
           context: routeContext(baseDepth),
-          // Inject outlet + keepAlive children into the { type: '$routes' } slot
-          children: (
-            <>
-              {/* Always-mounted keepAlive routes — hidden when not active */}
-              <For each={childKeepAliveRoutes}>
-                {(kaRoute) => {
-                  const kaPath = fullPath + kaRoute.path;
-                  const kaDepth = kaPath.split('/').filter(Boolean).length;
-                  const kaContent = RenderSchema({
-                    node: kaRoute,
-                    stores,
-                    registry,
-                    context: routeContext(kaDepth),
-                  });
-                  // Active when the URL segment at childDepth-1 matches this route's path segment
-                  const segmentIndex = childDepth - 1;
-                  const routeSegment = kaRoute.path.replace(/^\//, '');
-                  const isActive = () => stores.routeStore.segments()[segmentIndex] === routeSegment;
-                  return (
-                    <div
-                      style={{
-                        display: isActive() ? 'contents' : 'none',
-                        width: '100%',
-                        height: '100%',
-                      }}
-                    >
-                      {kaContent}
-                    </div>
-                  );
-                }}
-              </For>
-              {/* Normal outlet — non-keepAlive routes render here */}
-              {props.children}
-            </>
-          ),
+          /*
+            Inject outlet + keepAlive children into the { type: '$routes' } slot.
+
+            A getter, so they are built where the outlet is drawn — inside this route's pass, which
+            is what lets the routes nested here see this route's local state. Built here as an
+            argument, they were made before the pass began and saw only the scope around it.
+          */
+          get children() {
+            return (
+              <>
+                {/* Always-mounted keepAlive routes — hidden when not active */}
+                <For each={childKeepAliveRoutes}>
+                  {(kaRoute) => {
+                    const kaPath = fullPath + kaRoute.path;
+                    const kaDepth = kaPath.split('/').filter(Boolean).length;
+                    const kaContent = RenderSchema({
+                      node: kaRoute,
+                      stores,
+                      registry,
+                      context: routeContext(kaDepth),
+                    });
+                    // Active when the URL segment at childDepth-1 matches this route's path segment
+                    const segmentIndex = childDepth - 1;
+                    const routeSegment = kaRoute.path.replace(/^\//, '');
+                    const isActive = () => addressSegments(stores)[segmentIndex] === routeSegment;
+                    return (
+                      <div
+                        style={{
+                          display: isActive() ? 'contents' : 'none',
+                          width: '100%',
+                          height: '100%',
+                        }}
+                      >
+                        {kaContent}
+                      </div>
+                    );
+                  }}
+                </For>
+                {/* Normal outlet — non-keepAlive routes render here */}
+                {props.children}
+              </>
+            );
+          },
         });
         return parentStack.reduceRight<JSX.Element>((child, meta) => {
           return RenderSchema({
@@ -131,7 +159,7 @@ export function buildRoutes(
       // Emit stub Routes for keepAlive children so the router matches their paths
       // without 404; the actual content lives in the persistent CSS-toggled divs above.
       const keepAliveStubs = childKeepAliveRoutes.map((r) => <Route path={r.path} component={() => null} />);
-      const childRoutes = buildRoutes(stores, childNormalRoutes, fullPath, []);
+      const childRoutes = buildRoutes(stores, childNormalRoutes, fullPath, [], registry);
       return (
         <Route path={route.path} component={component}>
           {keepAliveStubs}

@@ -2,7 +2,9 @@
  * The key log and the device list, in the words Settings draws.
  *
  * Kept apart from the stores so the wording is tested without mounting anything, and because a
- * schema cannot format: what a row says is decided here, once, and the template draws strings.
+ * schema cannot format: what a row says by default is decided here, once. Each row also carries what
+ * the words were made from (`op`, `keys`, the seqs), so a template that wants to say it differently
+ * can, without parsing a sentence.
  *
  * There is no private record of the person's devices yet, so a device has no name and no kind: the
  * log lists keys. This
@@ -14,11 +16,15 @@ import type { DeviceKeyView, KeyLogEvent } from '@we/backend-shared';
 /** One row of Security → Key log. */
 export interface KeyLogRow {
   seq: number;
+  /** `incept`, `add`, `revoke`, `rotate`, or whatever a later format adds. */
+  op: string;
+  /** The key ids the event adds or revokes. */
+  keys: string[];
   /** "#0" */
   position: string;
   /** A Phosphor icon name. */
   icon: string;
-  /** "Created your identity", "Added d2", "Revoked d2". */
+  /** "Created identity", "Added d2", "Revoked d2". */
   title: string;
   /** The keys the event names, "d1 · This computer". */
   detail: string;
@@ -32,6 +38,10 @@ export interface KeyLogRow {
 /** One row of Devices. */
 export interface DeviceRow {
   keyId: string;
+  /** The seq of the event that added it. */
+  addedSeq: number;
+  /** The seq of the event that revoked it, or `null` while it is valid. */
+  revokedSeq: number | null;
   /** "This computer", or "Device d2". */
   label: string;
   /** "d1 · added at #0" */
@@ -39,7 +49,7 @@ export interface DeviceRow {
   icon: string;
   thisDevice: boolean;
   revoked: boolean;
-  /** "Valid", or "Revoked at #2". */
+  /** "Active", or "Removed at #2". */
   status: string;
   /** Whether a revoke may be offered: a valid key that is not this computer's. */
   canRevoke: boolean;
@@ -62,7 +72,7 @@ export function shortDid(did: string | null | undefined): string {
 
 /** The log's rows, newest first, as the design orders them. */
 export function keyLogRows(events: KeyLogEvent[], thisKeyId: string | null): KeyLogRow[] {
-  const name = (id: string) => (id === thisKeyId ? THIS_COMPUTER : id);
+  const name = (id: string) => (id === thisKeyId ? THIS_COMPUTER.toLowerCase() : id);
   return events
     .slice()
     .sort((a, b) => b.seq - a.seq)
@@ -77,7 +87,7 @@ export function keyLogRows(events: KeyLogEvent[], thisKeyId: string | null): Key
       switch (event.op) {
         case 'incept':
           icon = 'sparkle';
-          title = 'Created your identity';
+          title = 'Created identity';
           detail = event.added.length ? `with ${listed(event.added.map((k) => k.id))}` : '';
           break;
         case 'add':
@@ -93,11 +103,13 @@ export function keyLogRows(events: KeyLogEvent[], thisKeyId: string | null): Key
         case 'rotate':
           icon = 'arrows-clockwise';
           title = 'Replaced the master key';
-          detail = 'with your 12 words';
+          detail = 'with your recovery phrase';
           break;
       }
       return {
         seq: event.seq,
+        op: event.op,
+        keys,
         position: `#${event.seq}`,
         icon,
         title,
@@ -123,13 +135,15 @@ export function deviceRows(devices: DeviceKeyView[]): DeviceRow[] {
       const revoked = device.revokedSeq !== null;
       return {
         keyId: device.keyId,
+        addedSeq: device.addedSeq,
+        revokedSeq: device.revokedSeq,
         label: device.thisDevice ? THIS_COMPUTER : `Device ${device.keyId}`,
         subtitle: `${device.keyId} · added at #${device.addedSeq}`,
         // What kind of device a key is on will come with a private record of devices, not made yet.
         icon: device.thisDevice ? 'laptop' : 'key',
         thisDevice: device.thisDevice,
         revoked,
-        status: revoked ? `Revoked at #${device.revokedSeq}` : 'Valid',
+        status: revoked ? `Removed at #${device.revokedSeq}` : 'Active',
         canRevoke: !revoked && !device.thisDevice,
       };
     });

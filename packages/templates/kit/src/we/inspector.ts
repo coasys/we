@@ -203,7 +203,7 @@ export function vocabularyEditLink(cardType: string): SchemaNode {
 }
 
 /** The model the selected card is of — the inspector's whole subject, named once. */
-const CARD_TYPE = 'routeStore.params.cardType';
+const CARD_TYPE = 'navigation.params.cardType';
 
 /**
  * The fields with something in them, as details — the rows the panel is mostly made of.
@@ -349,7 +349,7 @@ const relationshipKind: SchemaNode = {
                           $invoke: 'recordStore.updateRecordField',
                           args: [
                             'Relationship',
-                            { $: 'routeStore.params.card' },
+                            { $: 'navigation.params.card' },
                             'relationshipTypeId',
                             {
                               $: 'event.detail',
@@ -374,12 +374,11 @@ const relationshipKind: SchemaNode = {
                                 square: true,
                                 label: 'Leave the kind unnamed',
                                 flexShrink: '0',
-                                // An empty string, which the AD4M adapter reads as "clear this
-                                // property" — see `clearOnEmpty`. Not null or undefined: those still
-                                // skip, so that an ordinary partial save is not data loss.
+                                // An empty string, which the SDK reads as "clear this
+                                // property".
                                 onClick: {
                                   $invoke: 'recordStore.updateRecordField',
-                                  args: ['Relationship', { $: 'routeStore.params.card' }, 'relationshipTypeId', ''],
+                                  args: ['Relationship', { $: 'navigation.params.card' }, 'relationshipTypeId', ''],
                                 },
                               },
                               children: [{ type: 'we-icon', props: { name: 'x' } }],
@@ -535,7 +534,7 @@ const emptyFields: SchemaNode = {
             {
               type: 'Column',
               props: { gap: '300', pb: '100' },
-              children: [fieldEditor({ $: CARD_TYPE }, { $: 'routeStore.params.card' }, EMPTY_FIELDS)],
+              children: [fieldEditor({ $: CARD_TYPE }, { $: 'navigation.params.card' }, EMPTY_FIELDS)],
             },
           ],
         }),
@@ -545,7 +544,7 @@ const emptyFields: SchemaNode = {
 };
 
 /** The selected record's id — what the connection queries ask about. */
-const CARD_ID = 'routeStore.params.card';
+const CARD_ID = 'navigation.params.card';
 
 /**
  * What to call the record at one end of a connection, as an expression over that end and its type.
@@ -565,9 +564,10 @@ function endName(end: string, type: string): string {
  * The type of the record at one end: the one stored on the connection, else the one the end reports.
  *
  * Stored first because a writer that recorded it meant it — see `reifiedEdgeFrom`. The fallback is
- * for connections an extraction pass wrote without `sourceType`/`targetType`: the end then arrives
+ * for connections an interpretation pass wrote without `sourceType`/`targetType`: the end then arrives
  * hydrated and classified, carrying `__subjectClass`, which is the key the executor writes and the
- * graph reads (`NODE_TYPE_KEY`).
+ * graph reads (`NODE_TYPE_KEY`). Its value is the entity name: the backend maps the class it read the
+ * record as (an IRI on AD4M) back to the name before a template sees it.
  */
 function endType(stored: string, end: string): string {
   return `(${stored} ? ${stored} : ${end}.__subjectClass)`;
@@ -635,8 +635,8 @@ const LINK_END_ROWS = [
  */
 export function openRecord(id: string, type: SchemaProp): SchemaProp[] {
   return [
-    { $invoke: 'routeStore.setParam', args: ['cardType', type] },
-    { $invoke: 'routeStore.setParam', args: ['card', { $: id }] },
+    { $invoke: 'navigation.setParam', args: ['cardType', type] },
+    { $invoke: 'navigation.setParam', args: ['card', { $: id }] },
   ];
 }
 
@@ -911,7 +911,7 @@ const peopleSection: SchemaNode = {
                   searchable: true,
                   searchPlaceholder: 'Find a member',
                   items: {
-                    $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: spaceStore.members, profiles: profileStore.profiles, me: me.did, said: row.assignee })`,
+                    $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: me.did, said: row.assignee })`,
                   },
                   onSelect: {
                     $invoke: 'spaceStore.setInvolvement',
@@ -957,7 +957,7 @@ const peopleSection: SchemaNode = {
                                   props: {
                                     size: 'xs',
                                     avatars: {
-                                      $: '[{ image: find(profileStore.profiles, { did: holder.did }).avatar, hash: holder.did, tone: holder.tone }]',
+                                      $: '[{ image: find(identity.profiles, { did: holder.did }).avatar, hash: holder.did, tone: holder.tone }]',
                                     },
                                   },
                                 },
@@ -969,7 +969,7 @@ const peopleSection: SchemaNode = {
                                     minWidth: '0',
                                     truncate: true,
                                     text: {
-                                      $: "holder.did == me.did ? find(profileStore.profiles, { did: holder.did }).name + ' (you)' : find(profileStore.profiles, { did: holder.did }).name",
+                                      $: "holder.did == me.did ? find(identity.profiles, { did: holder.did }).name + ' (you)' : find(identity.profiles, { did: holder.did }).name",
                                     },
                                   },
                                 },
@@ -998,7 +998,10 @@ const peopleSection: SchemaNode = {
                                             onClick: {
                                               $if: {
                                                 condition: { $: 'holder.reflexive' },
-                                                then: { $invoke: 'spaceStore.respondTo', args: [{ $: 'row.id' }, ''] },
+                                                then: {
+                                                  $invoke: 'ops.core.respond',
+                                                  args: [{ node: { $: 'row.id' } }],
+                                                },
                                                 else: {
                                                   $invoke: 'spaceStore.setInvolvement',
                                                   args: [
@@ -1051,11 +1054,19 @@ const peopleSection: SchemaNode = {
 };
 
 /**
- * Where the selected record came from — extracted from the conversation, and on whose node, or added
- * by somebody — and when.
+ * Whether a model made the selected record: a run marks it (`generatedRun`), or it came out of a
+ * conversation — `extractedFrom`, or the call on screen listing it, for what a standing watch
+ * extracts with no run on it. The rule the cards' `modelMark` follows.
+ */
+const MODEL_MADE =
+  'generatedRun({ record: row }) || row.extractedFrom || row.id in first(local.inspectedCall).extracted';
+
+/**
+ * Where the selected record came from — extracted from the conversation, written by AI, or added by
+ * somebody — and on whose node, and when.
  *
  * Straight under the title and the description, and not the last line of People: it is about the
- * record, not about who is on it, and on a card it lives on the extracted mark for the same reason.
+ * record, not about who is on it, and on a card it lives on the interpreted mark for the same reason.
  * Near the top because it is the context the rest of the panel is read in. A line joining two cards
  * has no origin worth a sentence, so it is not asked.
  */
@@ -1097,7 +1108,7 @@ const originLine: SchemaNode = {
                       type: 'we-icon',
                       props: {
                         name: {
-                          $: "row.id in first(local.inspectedCall).extracted ? 'sparkle' : 'pencil-simple-line'",
+                          $: `(${MODEL_MADE}) ? 'sparkle' : 'pencil-simple-line'`,
                         },
                         size: 'xs',
                         color: 'text-faint',
@@ -1110,7 +1121,10 @@ const originLine: SchemaNode = {
                   props: { variant: 'footnote', color: 'text-faint', flex: '1', minWidth: '0' },
                   children: [
                     {
-                      $: "row.id in first(local.inspectedCall).extracted ? `Extracted from the conversation · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `",
+                      $:
+                        `row.extractedFrom || row.id in first(local.inspectedCall).extracted ? \`Interpreted from the conversation · run by \${author.name} · \` : ` +
+                        `generatedRun({ record: row }) ? \`Written by AI · run by \${author.name} · \` : ` +
+                        "`Added by ${author.did == me.did ? 'you' : author.name} · `",
                     },
                     { type: 'we-timestamp', props: { value: { $: 'row.createdAt' }, relative: true, fontSize: '100' } },
                   ],
@@ -1132,7 +1146,7 @@ const originLine: SchemaNode = {
  * unbound value is the trap this codebase keeps rediscovering; here it is client-side and safe, and
  * written positively so the reading is the same either way.
  */
-const FRACTAL_THREADS = "spaceStore.currentSpace.threadMode != 'flat'";
+const FRACTAL_THREADS = "spaceSettings.currentSpace.threadMode != 'flat'";
 
 /** The connection section for whatever is selected — a card's connections, or a line's two ends. */
 const connectionsSection: SchemaNode = {
@@ -1346,7 +1360,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
 
       A preference rather than view state: somebody who works from Connections and never opens
       Discussion should find it that way tomorrow, and a link they send should not impose their
-      folding on the person who opens it. The extraction panel keeps its sections the same way.
+      folding on the person who opens it. The interpretation panel keeps its sections the same way.
 
       Per panel rather than per record, which is the same decision: it is a way of working, not a
       fact about the card.
@@ -1383,8 +1397,8 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
       settling.
     */
       card: {
-        entity: { $: 'routeStore.params.cardType' },
-        where: { id: { $: 'routeStore.params.card' } },
+        entity: { $: 'navigation.params.cardType' },
+        where: { id: { $: 'navigation.params.card' } },
         limit: 1,
         /*
         The reactions, hydrated — what `signalDisplay` filters by type.
@@ -1421,7 +1435,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
         is the whole query. Until it arrives there is nothing to ask, so nothing is asked and the
         panel says what it says when nothing is selected.
       */
-        when: { $: 'routeStore.params.card' },
+        when: { $: 'navigation.params.card' },
       },
       /*
       The kinds of connection this community has named — see `relationshipKind`.
@@ -1595,7 +1609,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                       */
                         onClick: {
                           $invoke: 'record.delete',
-                          args: [{ $: CARD_TYPE }, { $: 'routeStore.params.card' }],
+                          args: [{ $: CARD_TYPE }, { $: 'navigation.params.card' }],
                         },
                       },
                       children: [{ type: 'we-icon', props: { name: 'trash' } }],
@@ -1636,7 +1650,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                   {
                     type: 'Column',
                     /*
-                    The gap the extraction panel sets its sections apart with, and no rules between
+                    The gap the interpretation panel sets its sections apart with, and no rules between
                     them.
 
                     Each section drew a line above itself, which was the separation when a heading
@@ -1722,7 +1736,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                               {
                                 type: 'we-text',
                                 props: { fontSize: '200', color: 'text-muted', flex: '1', minWidth: '0' },
-                                children: ['Extraction proposed this — pending acceptance.'],
+                                children: ['Interpretation proposed this — pending acceptance.'],
                               },
                               answerButton({
                                 tone: 'success',
@@ -1752,7 +1766,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                         type: '$if',
                         props: {
                           condition: { $: 'local.editing' },
-                          then: fieldEditor({ $: CARD_TYPE }, { $: 'routeStore.params.card' }, SET_FIELDS),
+                          then: fieldEditor({ $: CARD_TYPE }, { $: 'navigation.params.card' }, SET_FIELDS),
                           else: {
                             type: 'Column',
                             props: { gap: '300' },
@@ -1889,7 +1903,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                       workflowsSection({
                         type: CARD_TYPE,
                         open: { field: 'workflowsOpen' },
-                        workflowsPath: { $: '`${spaceStore.spacePath}/workflows`' },
+                        workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
                       }),
                       // After the disclosure: that is about this record's own fields, and connections
                       // are about other records.

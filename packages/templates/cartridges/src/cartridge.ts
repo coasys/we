@@ -18,15 +18,23 @@
 import {
   type Bundle,
   BUNDLE_FORMAT,
-  BUNDLE_FORMAT_VERSION,
   type BundleBrand,
+  bundleFormatVersionFor,
   type BundleRecordType,
   type BundleTheme,
+  type BundleWorkflow,
   type SchemaNode,
   type SpaceStarter,
   type TemplateSchema,
 } from '@we/schema-shared';
-import type { Fixture, FixtureAgent, FixtureRecord, FixtureShape, FixtureTheme } from '@we/template-fixtures';
+import type {
+  Fixture,
+  FixtureAgent,
+  FixtureRecord,
+  FixtureShape,
+  FixtureSignalType,
+  FixtureTheme,
+} from '@we/template-fixtures';
 
 export interface Cartridge {
   id: string;
@@ -46,6 +54,8 @@ export interface Cartridge {
   /** Its own sign-in screen, around the host's password field. */
   bootScreen?: SchemaNode;
   shapes: FixtureShape[];
+  /** The workflows the app's records move through, installed with its shapes when a space is set up. */
+  workflows?: BundleWorkflow[];
   /** Modules the host must have. A cartridge names them; it cannot ship one. */
   modules: string[];
   /** How the app shows spaces: its own shell for every space, or each space's own. */
@@ -56,8 +66,10 @@ export interface Cartridge {
    */
   starters?: SpaceStarter[];
   sample: {
-    space: { name: string; description: string; avatar?: string };
+    space: Fixture['space'];
     agents: FixtureAgent[];
+    /** The reactions the sample's signals are instances of — the space's own vocabulary. */
+    signalTypes?: FixtureSignalType[];
     records: FixtureRecord[];
     /** Where a preview should land. */
     route: string;
@@ -75,6 +87,7 @@ export function toFixture(cartridge: Cartridge): Fixture {
     templateId: cartridge.shell.id,
     space: { ...cartridge.sample.space, enabledViews: cartridge.sections.map((section) => section.id) },
     agents: cartridge.sample.agents,
+    signalTypes: cartridge.sample.signalTypes,
     content: [],
     shapes: cartridge.shapes,
     records: cartridge.sample.records,
@@ -147,7 +160,10 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
     id: shellId,
     meta: {
       ...cartridge.shell.meta,
-      requires: { modules: [...new Set([...(cartridge.shell.meta.requires?.modules ?? []), ...cartridge.modules])] },
+      requires: {
+        ...cartridge.shell.meta.requires,
+        modules: [...new Set([...(cartridge.shell.meta.requires?.modules ?? []), ...cartridge.modules])],
+      },
     },
   };
   const theme = { ...cartridge.theme, id: piece(cartridge.theme.id) };
@@ -165,7 +181,8 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
     : undefined;
   return {
     format: BUNDLE_FORMAT,
-    formatVersion: BUNDLE_FORMAT_VERSION,
+    // A cartridge declares no operations, so it stays readable by a host that predates them.
+    formatVersion: bundleFormatVersionFor({}),
     id: cartridge.id,
     version,
     name: cartridge.name,
@@ -185,6 +202,7 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
       ...(shape.description ? { description: shape.description } : {}),
       manifest: shape.manifest as BundleRecordType['manifest'],
     })),
+    ...(cartridge.workflows?.length ? { workflows: cartridge.workflows } : {}),
     display: cartridge.display === 'ours' ? { spaces: 'ours', template: shellId } : { spaces: 'theirs' },
     ...(cartridge.brand ? { brand: cartridge.brand } : {}),
     ...(cartridge.bootScreen ? { bootScreen: cartridge.bootScreen } : {}),

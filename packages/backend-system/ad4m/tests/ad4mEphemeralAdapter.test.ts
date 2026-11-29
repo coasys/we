@@ -27,7 +27,7 @@ function fakePerspective(sharedUrl: string | null = 'neighbourhood://Qm1') {
   const handlers: Handler[] = [];
   const sent: Array<{ source: string; predicate: string; target: string }> = [];
   const neighbourhood = {
-    addSignalHandler: vi.fn(async (h: Handler) => {
+    addSignalHandler: vi.fn((h: Handler) => {
       handlers.push(h);
     }),
     removeSignalHandler: vi.fn((h: Handler) => {
@@ -167,6 +167,35 @@ describe('createAd4mEphemeralPort', () => {
       expect(seen).toEqual([]);
     });
 
+    it("on an ownClients channel, hears this agent's other clients but not this client's own sends", async () => {
+      // The executor hands a broadcast back to every client of the agent that sent it, this one
+      // included, and the link says nothing about which client sent it.
+      const env = fakePerspective();
+      const scope = createAd4mEphemeralPort(() => 'me')(env.perspective)!;
+      const channel = scope.channel('presence', { ownClients: true });
+      const seen: unknown[] = [];
+      channel.onMessage((from, p) => seen.push([from, p]));
+
+      channel.publish({ beat: 'from this tab' });
+      await flush();
+      env.receive('me', 'we://ephemeral/presence', { beat: 'from this tab' });
+      env.receive('me', 'we://ephemeral/presence', { beat: 'from another tab' });
+
+      expect(seen).toEqual([['me', { beat: 'from another tab' }]]);
+    });
+
+    it('keeps dropping its own agent on a channel that did not ask for its other clients', async () => {
+      const env = fakePerspective();
+      const scope = createAd4mEphemeralPort(() => 'me')(env.perspective)!;
+      scope.channel('presence', { ownClients: true });
+      const seen: unknown[] = [];
+      scope.channel('rtc').onMessage((_f, p) => seen.push(p));
+
+      env.receive('me', 'we://ephemeral/rtc', 'from another tab');
+
+      expect(seen).toEqual([]);
+    });
+
     it('honours addressing on receipt — emulated unicast is a filter, not privacy', () => {
       const env = fakePerspective();
       const scope = createAd4mEphemeralPort(() => 'me')(env.perspective)!;
@@ -215,32 +244,19 @@ describe('createAd4mEphemeralPort', () => {
    * "starting a call takes a while to show up for the other agent".
    */
   describe('publish timing', () => {
-    it('waits for the signal handler before publishing anything', async () => {
+    it('registers the signal handler before publishing anything', async () => {
       // The presence handshake is one round trip: a joiner broadcasts `hello` and every peer answers
-      // at once. Publishing before the executor has registered our handler means those answers are
-      // delivered to nobody, and the joiner sits in an apparently empty space until each peer's next
-      // heartbeat.
+      // at once. The SDK sends the subscription ahead of the next call on the socket, so a handler
+      // registered before the broadcast hears the answers.
       const env = fakePerspective();
-      let registered = false;
-      // Registration finishes when the test says, not after a timer: a 5 ms wait raced the first
-      // check on a loaded CI runner, and the test failed with nothing wrong.
-      let finishRegistering!: () => void;
-      env.neighbourhood.addSignalHandler.mockImplementationOnce(async (h: Handler) => {
-        await new Promise<void>((resolve) => (finishRegistering = resolve));
-        env.handlers.push(h);
-        registered = true;
-      });
-
       const scope = createAd4mEphemeralPort(() => 'me')(env.perspective)!;
       scope.channel('presence').publish({ hello: true });
-
       await flush();
-      expect(env.sent).toHaveLength(0);
 
-      finishRegistering();
-      await flush();
-      expect(registered).toBe(true);
       expect(env.sent).toHaveLength(1);
+      expect(env.neighbourhood.addSignalHandler.mock.invocationCallOrder[0]).toBeLessThan(
+        env.neighbourhood.sendBroadcastU.mock.invocationCallOrder[0],
+      );
     });
 
     it('holds a coalesced publish and sends it when the in-flight one lands', async () => {

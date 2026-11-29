@@ -24,7 +24,7 @@
  */
 import type { EntityManifestEntry, SchemaPort } from '@we/backend-shared';
 import { type BlockEntityStatic, registerBlock, unregisterBlock } from '@we/block-shared';
-import { unregisterEntity } from '@we/entities';
+import { registerOperations, unregisterEntity, unregisterOperations } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import {
   type Activity,
@@ -51,6 +51,7 @@ import {
 } from '@we/module-shared';
 import {
   collectComponentTypes,
+  declaredModules,
   EDIT_SURFACE_ATTR,
   OWNER_ATTR,
   OWNER_NAME_ATTR,
@@ -132,6 +133,13 @@ export interface PanelControls {
   open: () => void;
   close: () => void;
   toggle: () => void;
+  /**
+   * The module's re-ask, if it declared `reveal`: read the store key reactively, and a changed
+   * value while `isOpen()` is the module asking for the panel to come forward. `undefined` for a
+   * panel with nothing to re-ask about — and a `reveal` key without `open` resolves the same way,
+   * since the host's own flag knows when it changed.
+   */
+  revealRequest?: () => unknown;
   /** `edge` / `size` / `float` / `aspect` / `min` as accessors — what `DockEntry.store` points at. */
   store: Record<string, unknown>;
 }
@@ -266,6 +274,7 @@ function registerModuleBlocks(definition: ModuleDefinition, compiled: Record<str
       nodeTypes: [moduleBlockNodeType(block)],
       model: model as BlockEntityStatic,
       entity: block.entity,
+      schema: definition.contributes?.entities?.manifest.entities[block.entity],
       ...(input ? { input: input as (props: unknown) => unknown } : {}),
     });
   }
@@ -376,6 +385,9 @@ function panelPlumbing(
     open,
     close,
     toggle: () => (isOpen() ? close() : open()),
+    // The ask is a read, not a call: a flag that is already true has no event to fire, so the
+    // module re-asks by changing a value — a counter — and the host's watcher does the rest.
+    ...(panel.reveal ? { revealRequest: () => call(store, panel.reveal) } : {}),
     store: {
       // `null` while closed: a panel's visibility and its placement are one question, and the shell
       // reads this one key for both.
@@ -583,6 +595,19 @@ export const moduleRegistry = {
     modules.set(id, { definition, store, disposers, panels });
     if (store) moduleStores[id] = store;
 
+    /*
+      Its declared operations, under its id — the namespace is the host's to give, so a module can
+      only bring operations under the name it registered as. `lintModule` ran the static checks above.
+      Its entities go in with them even when it declares no operations: a block type it brings is
+      then one any operation's `{ category: 'blockable' }` admits, so a post can hold it.
+    */
+    const declaredManifest = contributes?.entities?.manifest;
+    if (declaredManifest)
+      registerOperations(id, declaredManifest.operations, {
+        version: declaredManifest.version,
+        entities: declaredManifest.entities,
+      });
+
     const holds = contributes?.holds;
     for (const [index, slot] of (contributes?.slots ?? []).entries()) {
       slotRegistry.register({ ...slot, node: gateOnSpace(id, slot.node, holds), id: `${id}:${index}` });
@@ -695,6 +720,7 @@ export const moduleRegistry = {
     for (const entityName of Object.keys(contributes?.entities?.manifest.entities ?? {})) unregisterEntity(entityName);
     for (const block of contributes?.blocks ?? []) unregisterBlock(moduleBlockNodeType(block));
     compiledEntities.delete(id);
+    unregisterOperations(id);
     delete moduleStores[id];
     modules.delete(id);
 
@@ -760,7 +786,7 @@ export const moduleRegistry = {
 
   /**
    * The modules a schema needs in order to render — the ones it declares in `meta.requires.modules`,
-   * plus the ones providing the components it mounts.
+   * plus the ones providing the components it mounts, less any it lists in `optionalModules`.
    *
    * Both, because each misses what the other sees: a declaration catches every `modules.<id>.*`
    * expression and `$part`, which no walk of component types can; the walk catches a component a
@@ -769,12 +795,14 @@ export const moduleRegistry = {
    */
   requiredBy(schema: SchemaNode | TemplateSchema): string[] {
     const providers = this.componentProviders();
+    const declared = declaredModules(schema);
     const required = new Set<string>();
     for (const name of collectComponentTypes(schema)) {
       const moduleId = providers.get(name);
-      if (moduleId) required.add(moduleId);
+      // A module the template says it does without is not needed, whatever it mounts from it.
+      if (moduleId && !declared.optional.includes(moduleId)) required.add(moduleId);
     }
-    for (const id of (schema as TemplateSchema).meta?.requires?.modules ?? []) required.add(id);
+    for (const id of declared.required) required.add(id);
     return [...required];
   },
 

@@ -9,12 +9,8 @@
  *
  * ## One panel, two behaviours, and the question that separates them
  *
- * A panel either **covers** the app or **displaces** it, and that used to be decided by which of six
- * placements a module named — four edges that always spanned their whole edge and insetted, plus a
- * float and a full screen that always overlaid. Position and displacement were one enum, so a small
- * call among three people still cost a full-height column of the window to put beside the content.
- *
- * They are separate questions now. **Where** is a position the user drags, optionally snapping to one
+ * A panel either **covers** the app or **displaces** it. Position and displacement are separate
+ * questions: **Where** is a position the user drags, optionally snapping to one
  * of eight targets. **Whether it displaces** is a toggle. The two meet in one rule:
  *
  * > **A panel that displaces spans its lane; a panel that floats does not.**
@@ -22,8 +18,7 @@
  * Which is not a restriction but an honesty: a rectangular layout cannot flow around a floating box,
  * so insetting the content for a panel snapped to a *corner* would carve out a full column and leave
  * most of it empty. So displacing is offered on the four edge-centre snaps only, and turning it on
- * makes the panel span its lane across that edge — becoming exactly the dock this file used to
- * describe, whenever it is the only panel in that lane.
+ * makes the panel span its lane across that edge.
  *
  * ## An edge is two axes, not two arrangements
  *
@@ -40,33 +35,26 @@
  *  └────┴────┴──────────┘    └─────────┴──────────┘     └────┴─────┴──────────┘
  * ```
  *
- * The first two are what this file used to be able to draw, and it drew each of them from a different
- * field: a displacing panel read `order` as *how far inboard* and stacked; a floating one read the
- * same number as *where along the edge* and divided. So which arrangement you got was decided by the
- * `displace` flag — a question about whether a panel takes room, answering a question about where it
- * sits — and the third picture was unreachable from either side. `band` is the coordinate that was
- * missing; `order` now means one thing wherever it appears.
+ * `band` says how far inboard and `order` where along the edge, whether the panel displaces or not —
+ * whether a panel takes room never decides where it sits.
  *
  * Floating panels have one lane per edge and no `band` at all: nothing takes room from them, so there
- * is nothing to be inboard of. {@link edgeGroups} is where the whole rule lives, and every function
- * here that used to ask "does this panel displace" to decide an arrangement asks that instead.
+ * is nothing to be inboard of. {@link edgeGroups} is where the whole rule lives; a function here
+ * asks it, never "does this panel displace", to decide an arrangement.
  *
  * See `registries/dockRegistry.ts` for why a module does not position itself.
  */
 import { DROP_LINE_THICKNESS } from '@we/drag';
 import type { DockEdge, DockSize } from '@we/module-shared';
+import type { PanelFrame, TemplatePanel } from '@we/schema-shared';
 
 /** The collapsed shell sidebar. Mirrors `SHELL_SIDEBAR_WIDTH`, in pixels for arithmetic. */
 export const SIDEBAR_PX = 80;
 
 /**
- * What a docked panel must leave for chrome that lives at the same edge. Nothing, now.
+ * What a docked panel must leave for chrome that lives at the same edge: nothing.
  *
- * It used to be the module rail's width, so panels opened *beside* the rail. That put the panel in
- * the middle of the screen edge, with the rail outside it and the editor's own rails on top of it —
- * three things claiming one edge and only one of them able to have it.
- *
- * The rail moves instead. Floating chrome positions itself against the *content* region rather than
+ * Chrome at the same edge moves instead. Floating chrome positions itself against the *content* region rather than
  * the window, reading `--we-chrome-right` and friends, so opening a dock slides the rail and the
  * editor inwards and the panel takes the edge it was always trying to occupy. Kept as a named zero
  * because the concept is still real — a backend or platform that pins something to an edge would set
@@ -110,16 +98,8 @@ export interface AppFrame {
 
 export const DEFAULT_APP_FRAME: AppFrame = { left: SIDEBAR_PX, right: CHROME_RAIL_PX, top: 0, bottom: 0 };
 
-/**
- * The frame every function here measures against. Set by the shell when the app template changes —
- * which is rare, so it is configuration rather than a parameter threaded through every function in
- * this file, as `SIDEBAR_PX` was configuration before it.
- */
-let frame: AppFrame = DEFAULT_APP_FRAME;
-
-export function setGeometryFrame(next: AppFrame): void {
-  frame = next;
-}
+/** The frame a viewport is measured within: its own, or the built-in furniture. */
+const frameOf = (viewport: Viewport): AppFrame => viewport.frame ?? DEFAULT_APP_FRAME;
 
 /**
  * How far down the module rail sits when it has nothing to clear — `ChromeRail`'s own `16px`.
@@ -217,6 +197,13 @@ export interface ContentInset {
 export interface Viewport {
   width: number;
   height: number;
+  /**
+   * The bands the app's chrome holds within it (`AppFrame`), which every position here clears. It
+   * rides on the viewport rather than being set beside the functions, so each answer depends only on
+   * what it is given: the shell's viewport carries the app template's frame, and a vector names its
+   * own. Absent, the built-in app's furniture.
+   */
+  frame?: AppFrame;
 }
 
 /**
@@ -280,9 +267,7 @@ export const EDGES = ['left', 'right', 'top', 'bottom'] as const satisfies reado
  * arithmetic — the same arrangement `SIDEBAR_PX` has with `SHELL_SIDEBAR_WIDTH`, and pinned to it by
  * `chromeLayering.test.ts`.
  *
- * Panels used to share the one `sticky` layer outright, so which of two overlapping ones was on top
- * was settled by document order — the registry's, which no click could change. Maximise a panel and
- * anything registered after it went on painting over it. `layerOrder` hands each panel its own step
+ * The web binding draws each panel's rank (`layerOrder`) as its own step
  * above this base, and the app's chrome (`zIndex.chrome`) stays above all of them: fifty steps of
  * headroom, which is more panels than a screen can hold.
  */
@@ -293,8 +278,7 @@ export const PANEL_LAYER_BASE = 200;
  *
  * `activation` is a monotonic counter per panel, written by whatever counts as touching one — a
  * pointer landing on it, a drag beginning, maximising. A panel nobody has touched sorts first, in
- * the order given, which is the registry's — exactly the order everything used to be in, so a
- * screen where nothing has been clicked yet stacks as it always did.
+ * the order given, which is the registry's.
  *
  * One ordering for every panel rather than a band per kind. Maximising is an activation, so a
  * maximised panel comes to the front; a float clicked afterwards comes forward over it, which is
@@ -302,7 +286,8 @@ export const PANEL_LAYER_BASE = 200;
  * so they need no ordering among themselves and take part here only so a raised float sits above
  * the sidebar it is beside.
  *
- * Returns each id's layer, as a z-index on the `sticky` band.
+ * Returns each id's rank: 0 at the back, one more for each panel in front of it. A renderer paints
+ * them in that order; the web one as z-indexes from {@link PANEL_LAYER_BASE}.
  */
 /**
  * How specific a drop target is: a boundary beats a region.
@@ -635,7 +620,7 @@ export function layerOrder(
   const ranked = ids
     .map((id, index) => ({ id, index, at: activation[id] ?? Number.NEGATIVE_INFINITY }))
     .sort((a, b) => ascending(a.at, b.at) || a.index - b.index);
-  return Object.fromEntries(ranked.map((entry, layer) => [entry.id, PANEL_LAYER_BASE + layer]));
+  return Object.fromEntries(ranked.map((entry, rank) => [entry.id, rank]));
 }
 
 /** The edge a snap sits on, or `null` for a corner. */
@@ -662,10 +647,6 @@ export interface FloatPlacement {
   /**
    * Where this panel sits among the ones it shares a **lane** with — its position *along* the edge.
    *
-   * An arrangement is an ordered list, and without a number for that the order was the registry's:
-   * whichever module registered first sat outermost, for ever. Dragging a panel out and back put it
-   * exactly where it had been, because nothing about the drop said *where* it was going.
-   *
    * Absent until somebody reorders that lane, when every panel in it is numbered at once — sequential
    * integers rather than fractions, so the list cannot drift into needing a renumber later.
    *
@@ -677,17 +658,10 @@ export interface FloatPlacement {
   /**
    * Which **lane** this panel is in, counting inward from its edge — 0 is against the edge.
    *
-   * The second of the two coordinates an edge needs, and the one that was missing. Where a panel sits
-   * on an edge is two questions — *how far inboard* and *where along it* — and until this existed
-   * `order` answered whichever of them the `displace` flag selected. So a displacing panel could only
-   * ever stack inward and a floating one could only ever divide the edge: the arrangement was decided
-   * by a flag about something else entirely, and "two panels one above the other, both pushing the
-   * content aside" was unreachable however either was written.
-   *
-   * They are separate now, and both mean one thing wherever they appear: `band` is which lane,
-   * `order` is where in it. The old two arrangements fall out as the two degenerate cases — a strip is
-   * lanes of one panel each, a column is one lane of many — and the case between them is the one this
-   * makes expressible.
+   * The second of the two coordinates an edge needs. Where a panel sits on an edge is two questions —
+   * *how far inboard* and *where along it* — and each means one thing wherever it appears: `band` is
+   * which lane, `order` is where in it. A strip is lanes of one panel each, a column is one lane of
+   * many, and anything between them is expressible.
    *
    * **Absent means a lane of this panel's own**, placed after every explicit lane. That is what
    * preserves the behaviour of everything that predates lanes: two module panels opening on one edge
@@ -760,15 +734,11 @@ export interface FloatPlacement {
    * bottom one.
    *
    * Separate from `w`/`h`, which are the floating card, because the two are different sizes of the
-   * same panel and sharing one field silently destroyed the other. Resizing a docked panel wrote the
-   * thickness over the card's width, so dragging it back out produced a full-height column instead of
-   * the card it had been — and a panel sized carefully as a float lost that size the moment it was
-   * docked and dragged.
+   * same panel: sharing one field would let a docked resize overwrite the card's size.
    *
-   * One field per axis, for the same reason and one level down. There was a single `thickness`, and a
-   * width solved for a left edge became a *height* the moment the panel was snapped to the bottom:
-   * the number survived the move and changed meaning under it. Nothing converts between them, because
-   * there is no conversion — how wide a panel wants to be says nothing about how tall.
+   * One field per axis, for the same reason: a width solved for a side edge is not a height for a
+   * bottom one. Nothing converts between them, because there is no conversion — how wide a panel
+   * wants to be says nothing about how tall.
    *
    * Absent until the panel has displaced something on that axis, where it falls back to the card's
    * own dimension. That fallback is the behaviour to preserve: a panel dragged to an edge should keep
@@ -1039,8 +1009,8 @@ export interface DockGeometry {
    * the contents fill the frame. What stops them re-laying out at every width between 34px and the
    * lane's, arriving crushed or leaving crushed.
    */
-  layoutWidth?: string;
-  layoutHeight?: string;
+  layoutWidth?: number;
+  layoutHeight?: number;
   /**
    * The contents are faded out: for the first frame back from a strip, so the fade in has a zero to
    * start from, and for the whole of a close, so they fade as the frame shrinks.
@@ -1060,18 +1030,17 @@ export interface DockGeometry {
    * Just joined or left a seat, so this panel lands rather than travels. True for one frame.
    *
    * A drop into a stack changes two things at once: the panel that was showing goes hidden, and the
-   * newcomer's box becomes the seat's. The first is instant and the second was eased, so the stack
-   * emptied and the arriving panel flew in from wherever it had been dragged, across the gap the
-   * stack had left. Tearing a tab out looked the same in reverse.
+   * newcomer's box becomes the seat's. The first is instant, so the second must be too, or the
+   * arriving panel flies in across the gap the stack left. Tearing a tab out is the same in reverse.
    *
    * Per panel rather than a flag on the store, because it is the only correct scope: every *other*
    * panel should still ease into whatever room the change left it.
    */
   settling?: boolean;
   /**
-   * The z-index this panel paints at — its step above `PANEL_LAYER_BASE`, by how recently it was
-   * touched. See {@link layerOrder}. The frame binds its `zIndex` to this rather than to a layer
-   * name, which is what lets a click bring a panel forward.
+   * Where this panel paints among the others: its rank by how recently it was touched, 0 at the
+   * back. See {@link layerOrder}. The web binding draws it as a z-index above `PANEL_LAYER_BASE`,
+   * which is what lets a click bring a panel forward.
    */
   layer?: number;
   /**
@@ -1086,12 +1055,12 @@ export interface DockGeometry {
    */
   handleX?: 'left' | 'right';
   handleY?: 'top' | 'bottom';
-  top?: string;
-  right?: string;
-  bottom?: string;
-  left?: string;
-  width?: string;
-  height?: string;
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+  width?: number;
+  height?: number;
   /**
    * How far the panel's *content* keeps clear of chrome painted over it, per horizontal edge.
    *
@@ -1105,8 +1074,8 @@ export interface DockGeometry {
    * `shellStore.panelMaximised`. What is left over the panel is whatever the modules have declared
    * at the top and bottom, which is exactly the band `chrome` carries.
    */
-  padTop?: string;
-  padBottom?: string;
+  padTop?: number;
+  padBottom?: number;
   /** Whether this panel is overlaying rather than displacing. Read by the frame and by tests. */
   floating: boolean;
   /**
@@ -1132,11 +1101,8 @@ export const NO_INSET: ContentInset = { left: 0, right: 0, top: 0, bottom: 0 };
  * The region a panel may occupy: the window, less the chrome that is always there, less whatever is
  * *already spoken for*.
  *
- * That second subtraction is the one that was missing. The region was the window minus the sidebar
- * and nothing else, so every position here — snap targets, free-drag clamps, and the maximised box —
- * was computed against space another panel was already holding. Snapping a video to the right landed
- * it on top of a docked notes panel; maximising it covered the editor's own rails, which are the
- * controls being used to edit the thing it was covering.
+ * Without that second subtraction every position here — snap targets, free-drag clamps, and the
+ * maximised box — would be computed against space another panel already holds.
  *
  * `occupied` is per edge and comes from the caller, because only the shell can see the whole set:
  * every *other* displacing panel, plus the editor's rails, which take room the same way and are not
@@ -1151,8 +1117,9 @@ export const NO_INSET: ContentInset = { left: 0, right: 0, top: 0, bottom: 0 };
 export function edgeLaneBox(
   edge: Exclude<DockEdge, null>,
   inset: ContentInset,
+  frame: AppFrame = DEFAULT_APP_FRAME,
 ): { top?: number; right?: number; bottom?: number; left?: number } {
-  const region = contentRegion({ width: 0, height: 0 });
+  const region = contentRegion({ width: 0, height: 0, frame });
   if (edge === 'left') return { left: region.left, top: region.top, bottom: region.bottom };
   if (edge === 'right') return { right: region.right, top: region.top, bottom: region.bottom };
   const sides = { left: region.left + inset.left, right: region.right + inset.right };
@@ -1160,6 +1127,7 @@ export function edgeLaneBox(
 }
 
 function contentRegion(viewport: Viewport, occupied: ContentInset = NO_INSET) {
+  const frame = frameOf(viewport);
   const left = frame.left + occupied.left;
   const right = RAIL_PX + occupied.right;
   const top = frame.top + occupied.top;
@@ -1329,6 +1297,32 @@ export function placementFromDeclaration(
   };
 }
 
+/**
+ * A panel's placement, in three rungs: what the reader last put it at (the disposition), then what
+ * the interface declared, then the panel's own opening bid (the suggestion).
+ *
+ * The middle rung is resolved live and never written, so switching template or view is
+ * non-destructive, switching back restores what was there, and an author improving a layout is not
+ * overruled forever by one stray drag. Pure, and the one place the order is decided, so a second
+ * host can be held to it by the panel vectors.
+ *
+ * One refusal: a home lane holds only the panels the interface declared for it. A disposition into a
+ * lane for a panel the declaration does not home there is not honoured — it came from stacking onto
+ * a section, and an undeclared panel's disposition outlives every template, so it would follow its
+ * owner into every space. Read as no disposition, the panel goes back to the rungs below.
+ */
+export function resolvePlacement(input: {
+  disposition?: FloatPlacement;
+  declared?: Parameters<typeof placementFromDeclaration>[0];
+  request: DockRequest;
+  viewport: Viewport;
+}): FloatPlacement {
+  const { disposition, declared, request, viewport } = input;
+  if (disposition && !(disposition.snap === 'home' && !declared?.home)) return disposition;
+  if (declared) return placementFromDeclaration(declared, viewport);
+  return seedPlacement(request, viewport);
+}
+
 /** How thick a displacing panel is, falling back to the card's matching dimension. */
 export function thicknessOf(placement: FloatPlacement, edge: Exclude<DockEdge, null>): number {
   const vertical = edge === 'left' || edge === 'right';
@@ -1444,10 +1438,8 @@ export const EDGE_REACH_PX = 160;
  *
  * ## One target family at a time
  *
- * A drag used to show everything at once: eight snap markers, a line for every lane boundary on
- * every edge, a seam for every seat, and now a wash over every seat and every outlet. The
- * arbitration picked correctly, but nobody could read it. Every application that solves this
- * offers targets *where the pointer is* — VS Code lights one region, Photoshop draws one line — so
+ * Every target at once — snap markers, every lane boundary, every seam, every seat and outlet — is
+ * unreadable. Targets are offered *where the pointer is* — VS Code lights one region, Photoshop draws one line — so
  * an edge's targets appear while the dragged panel overlaps this band and not otherwise. The snap
  * markers stay, being small and the map of where the bands are.
  *
@@ -1488,12 +1480,7 @@ function overlap(a: Rect, b: Rect): number {
 /**
  * The snap a dragged panel would take: the target it is actually covering, and no other.
  *
- * This used to divide the region into thirds and answer "which band is the panel's centre in", which
- * meant a panel anywhere near an edge snapped whether or not it had reached the marker — so dropping
- * a video *near* a corner but deliberately not in it was impossible, and the eight outlines were
- * decoration rather than the rule.
- *
- * Now the drawn box is the rule: a target lights up when the panel overlaps it, and the winner is
+ * The drawn box is the rule: a target lights up when the panel overlaps it, and the winner is
  * whichever it overlaps most. Everywhere else is free positioning, which is most of the screen.
  */
 export function snapCandidate(
@@ -1604,17 +1591,12 @@ export function fitPlacement(
   /*
     Chrome measured by the caller where it could be, assumed here where it could not.
 
-    This used to be `TITLE_BAR_PX` alone, and it was wrong by eleven pixels — the titlebar's own
-    padding and border, and the frame's border — which sounds like a rounding error and is not. The
-    fit shortens the panel, so understating the chrome leaves the content that much short of what it
-    asked for; the tiles inside then become height-limited and give the difference back **on the
-    other axis, multiplied by the ratio**. Three 16:9 tiles across is a ratio of 5.33, so eleven
-    pixels of missing height came back as fifty-four pixels of empty panel down each side, while the
-    same error stacked vertically came back as four and looked perfect.
+    Small errors here are not rounding errors. The fit shortens the panel, so understating the
+    chrome leaves the content short of what it asked for; the tiles inside then become
+    height-limited and give the difference back **on the other axis, multiplied by the ratio**.
 
-    So it is measured now. The constants remain as the fallback for a caller with no element to
-    measure, and are correct as of writing — but they are a copy of something the frame decides, and
-    the eleven pixels are what a hand-maintained copy is worth over time.
+    So it is measured. The constants are the fallback for a caller with no element to measure — a
+    hand-maintained copy of something the frame decides.
   */
   const chromeX = (options.chrome?.x ?? PANEL_CHROME.x) + (aspect.insetX ?? 0);
   const chromeY = (options.chrome?.y ?? PANEL_CHROME.y) + (aspect.insetY ?? 0);
@@ -1644,7 +1626,7 @@ export function fitPlacement(
 /**
  * The rectangle a resolved box actually occupies, whatever pair of offsets it was expressed with.
  *
- * A `DockGeometry` says only enough to place the panel in CSS, and which fields that is varies by
+ * A `DockGeometry` says only enough to place the panel, in pixels, and which fields that is varies by
  * kind: a floating panel carries `left`/`top`/`width`/`height`, a right-hand displacing one carries
  * `right` and a `width` but no `left`, and a maximised one carries all four offsets and no size at
  * all. Every one of those is a valid way to describe the same box and none of them can be read as a
@@ -1657,9 +1639,7 @@ export function fitPlacement(
  * were this one function.
  */
 export function rectOf(box: DockGeometry | undefined, viewport: Viewport, fallback: FloatPlacement): Rect {
-  const num = (value?: string) => (value === undefined ? undefined : parseFloat(value));
-  const [left, right, width] = [num(box?.left), num(box?.right), num(box?.width)];
-  const [top, bottom, height] = [num(box?.top), num(box?.bottom), num(box?.height)];
+  const { left, right, width, top, bottom, height } = box ?? {};
 
   const w = width ?? (left !== undefined && right !== undefined ? viewport.width - left - right : fallback.w);
   const h = height ?? (top !== undefined && bottom !== undefined ? viewport.height - top - bottom : fallback.h);
@@ -2077,29 +2057,12 @@ export function shareSeatBox(resolved: Record<string, DockGeometry>, follows: Re
 }
 
 /**
- * The floating panels sharing one edge, in the order they sit along it — one lane, the one that
- * covers rather than displaces.
- *
- * Kept as its own name because most callers want exactly this and should not have to filter for it.
- * See {@link edgeGroups} for the arrangement rule itself.
- */
-export function columnMembers<T extends { placement: FloatPlacement }>(
-  panels: T[],
-  edge: Exclude<DockEdge, null>,
-  viewport: Viewport,
-): T[] {
-  return edgeGroups(panels, edge, viewport).find((group) => !group.displacing)?.members ?? [];
-}
-
-/**
  * Hand a span out between members that each want a base and a share of what is left.
  *
  * Flexbox, computed. Spare room after the bases goes out by grow ratio; a shortfall shrinks the bases
  * proportionally and floors each at `floor`.
  *
- * A lane pushing the content aside is drawn by real flex now (`EdgeLanes`) — panels drawn once and
- * moved (`PanelHost`) made reparenting a frame cheap, where it used to remount a call's video. This
- * still answers the same division for what is measured from the boxes rather than drawn in them: the
+ * A lane pushing the content aside is drawn by real flex (`EdgeLanes`). This answers the same division for what is measured from the boxes rather than drawn in them: the
  * drop targets, the grips between seats, a drag's origin.
  */
 function divide(bases: number[], grows: number[], available: number, floors: number[]): number[] {
@@ -2430,7 +2393,7 @@ export function resolveDock(
   if (!edge) return { edge: null, floating: true };
 
   const region = contentRegion(viewport, occupied);
-  const px = (n: number) => `${Math.round(n)}px`;
+  const px = (n: number) => Math.round(n);
 
   const placement = request.placement ?? seedPlacement(request, viewport, occupied);
 
@@ -2447,26 +2410,14 @@ export function resolveDock(
     /*
       Full screen means the whole window, less any panel that has *taken room* from it.
 
-      It used to stop short of the sidebar, the module rail and the call bar's band, on the reasoning
-      that "full screen cannot mean the whole screen while the app keeps permanent chrome over it".
-      The reasoning was right about what must not be covered and wrong about what to do with it. What
-      must not be covered is the panel's own titlebar — grip, position menu, un-maximise — because
-      that is the way out. Reserving a *band* along each edge for it protected far more than the
-      titlebar and, worse, protected the wrong shape: the rail is a short column at top-right and the
-      call bar a centred pill, so most of each reserved strip was empty and showed whatever the
-      template had behind it. A panel that covers everything except a frame of unrelated content is
-      not what anybody presses that button for.
-
-      Two things make covering everything safe now. The call bar sits at the *bottom*, where a
+      What must not be covered is the panel's own titlebar — grip, position menu, un-maximise —
+      because that is the way out. Two things make covering everything else safe. The call bar sits at the *bottom*, where a
       panel has no controls; and the module rail already drops below a maximised panel's titlebar on
       its own, through `--we-panel-chrome-top` — the band this file computes in `railBand`. So both
       pieces of chrome stay reachable, painted over the panel rather than beside it, and neither
       lands on anything the panel is recovered with.
 
-      `occupied` is ignored too. It used to be subtracted, on the reasoning that a displacing panel is
-      something the user opened and covering it loses something. What it actually produced was a
-      full-screen video with a notes sidebar still standing beside it — "full screen" that was not,
-      depending on which panels happened to displace. Full screen is the whole window, always; the
+      `occupied` is ignored too: full screen is the whole window, always; the
       other panels are hidden while it lasts (see `dockGeometry` in the shell store), not lost, and
       come back exactly where they were when it ends.
     */
@@ -2569,7 +2520,12 @@ export function resolveDock(
     : // A collapsed card alone is its titlebar tall — the same fold a lane gives it, with no lane.
       placement.collapsed
       ? COLLAPSED_PX
-      : clamp(placement.h, minH, Math.max(minH, region.height - chrome.top - DOCK_GAP_PX * 2));
+      : /*
+        The free band, not the region: bottom chrome (the corner bar, a call in progress) is where
+        the card may not draw, so a height restored taller than that still runs past it — and the
+        y clamp below cannot help, having no room left to move the box into.
+      */
+        clamp(placement.h, minH, Math.max(minH, free.height - free.top - DOCK_GAP_PX * 2));
   const origin = seat
     ? { x: seat.x, y: seat.y }
     : placement.snap
@@ -2581,10 +2537,8 @@ export function resolveDock(
     placement restored from a larger screen must not leave a panel with its controls off-screen.
 
     The clamps are the chrome bounds rather than a gap, so the bands the app's floating controls
-    occupy are closed to dragging as well as to snapping. The top was only closed to snapping, which
-    made the rule look arbitrary: the panel refused to *snap* under the call bar and then let you
-    drop it there by hand, where its own grip and menu were the parts that ended up underneath. The
-    right edge was closed to neither, which is how a panel dragged there ended up beneath the rail.
+    occupy are closed to dragging as well as to snapping — one rule for both, so a panel cannot be
+    dropped by hand where its own grip and menu would end up underneath.
   */
   const x = clamp(origin.x, free.left + DOCK_GAP_PX, Math.max(free.left, free.left + free.width - w));
   const y = clamp(origin.y, free.top, Math.max(free.top, free.height - h));
@@ -2724,17 +2678,13 @@ export function laneable(requests: DockRequest[], viewport: Viewport): { placeme
  * ones inboard — otherwise each dodges the other and they leave a gap between them.
  *
  * That exemption belongs to panels *in* that queue. A floating panel is not holding the edge, it is
- * keeping off it, so it clears every displacing lane there whatever order they registered in. Asking
- * the wrong question had an oddly specific symptom: a video snapped to the right stayed behind a
- * notes panel that opened on the same edge, while its landing markers moved correctly — because a
- * panel mid-drag has no snap, so the exemption could not fire until the moment it was dropped.
+ * keeping off it, so it clears every displacing lane there whatever order they registered in.
  *
  * ## Why the whole ordering question moved to `edgeGroups`
  *
- * This used to carry its own comparison — `order`, then registry position — and a long note about
- * why it had to be a *total* order: two panels that each believe the other is behind them both shift
- * by the other's thickness, which overlaps them in the middle and leaves a gap at the edge. Lanes
- * make that structural rather than arithmetical. `edgeGroups` returns them in one fixed sequence, and
+ * The order must be *total*: two panels that each believe the other is behind them both shift by
+ * the other's thickness, which overlaps them in the middle and leaves a gap at the edge. Lanes make
+ * that structural rather than arithmetical. `edgeGroups` returns them in one fixed sequence, and
  * "outboard of me" is a position in a list, which cannot be ambiguous the way a pairwise comparison
  * could. The rule it encodes is the same one, said once: somebody's arrangement first, then
  * everything else in the order it registered.
@@ -2744,9 +2694,8 @@ export function laneable(requests: DockRequest[], viewport: Viewport): { placeme
  */
 export function occupiedFor(requests: DockRequest[], index: number, viewport: Viewport): ContentInset {
   /*
-    Panels only. It used to start from a `chrome` inset the shell passed in, for the editor's rails
-    — which displaced content and were not docks. They are docks now, and the chrome that is left
-    does not displace anything: it moves out of a panel's way instead, or clears the panel itself.
+    Panels only. The editor's rails are docks, and the chrome that is not a dock does not displace
+    anything: it moves out of a panel's way instead, or clears the panel itself.
     See `DEFAULT_FLOAT_CHROME`.
   */
   const occupied: ContentInset = { ...NO_INSET };
@@ -2951,8 +2900,7 @@ export function displacingLanes(requests: DockRequest[], viewport: Viewport): Di
         `Math.min` outside the clamp rather than as its upper bound, because the two limits mean
         opposite things and the floor must not win. `MIN_DOCK_PX` is "a panel this thin is not worth
         having"; the remaining room is "there is no more screen". Passed as the clamp's maximum, a
-        lane with 40px left would be handed 200 and overshoot by 160 — which is the bug above, one
-        lane later.
+        lane with 40px left would be handed 200 and overshoot by 160.
       */
       const members = group.members.map((member) => member.placement);
       const wanted = laneThickness(members, edge);
@@ -2985,27 +2933,24 @@ export function displacingLanes(requests: DockRequest[], viewport: Viewport): Di
  *
  * ## Why panels are not considered
  *
- * They were, and it was dead code that could only fire when it was wrong. By the time this is asked,
- * no panel can be under the rail:
+ * By the time this is asked, no panel can be under the rail:
  *
  * - one displacing left or right has already slid it sideways, through `--we-chrome-right`;
  * - one displacing top or bottom has already pushed it down, through `--we-chrome-top`;
  * - a floating or snapped one is clamped out of its column by `DEFAULT_FLOAT_CHROME`;
  * - a maximised one covers the whole window, and the rail hides rather than dodging it.
  *
- * That last bullet was briefly a term in this function — the rail dropped below a maximised panel's
- * titlebar so it stayed reachable over the top of it. Hiding is the better answer and made the term
- * dead: full screen means the app's own furniture is gone, and the way back out is the panel's
+ * Full screen means the app's own furniture is gone, and the way back out is the panel's
  * titlebar and the Escape key. See `shellStore.panelMaximised`.
  *
  * So a panel could only ever be found here through a *disagreement* between two ways of measuring
  * one edge — a resolved box rounding where an inset does not, say — and what it reported then was
  * not a real overlap but the depth of whatever it had mismeasured, which for anything but a top-edge
- * panel is hundreds of pixels. That is how a rail asked to clear a bar 74px tall ended up parked
- * halfway down the screen.
+ * panel is hundreds of pixels.
  */
 export function railBand(viewport: Viewport, inset: ContentInset, topChrome: TopChrome = NO_TOP_CHROME): number {
   if (topChrome.height <= 0 || topChrome.width <= 0) return 0;
+  const frame = frameOf(viewport);
   // An app with no rail has nothing for the rail to dodge.
   if (frame.right <= 0) return 0;
 
@@ -3024,4 +2969,1141 @@ export function railBand(viewport: Viewport, inset: ContentInset, topChrome: Top
     top edge moves both by the same amount and the distance between them is unchanged.
   */
   return overlaps ? Math.max(0, Math.round(topChrome.height - RAIL_TOP_PX)) : 0;
+}
+
+// ── What the shell asks of the geometry ──────────────────────────────────────
+//
+// The functions below were the shell store's own arithmetic: how a lane's seats are shown, every
+// panel's resolved box once the seats, folds, strips and full screen have had their say, the lanes
+// the host draws, where a resize leaves a box, and the targets a drag is offered. Data in, data out,
+// like everything above — the store reads its signals, the registry and the screen, and hands the
+// answers to these.
+
+/** How recently each panel was touched, by dock id — the whole of which tab shows and which is on top. */
+export type Touched = Record<string, number | undefined>;
+
+/**
+ * Which of several panels is in front: the one touched most recently, else the first.
+ *
+ * The one answer to "which tab of a seat shows", asked of a lane's seat, a loose stack, a strip and a
+ * template's lane alike — the same answer {@link layerOrder} gives for which float is on top, since a
+ * seat is that question asked of a smaller set.
+ */
+export function frontOf(ids: readonly string[], touched: Touched): string {
+  return frontBy(ids, (id) => id, touched);
+}
+
+/** {@link frontOf}, for things that carry a dock id rather than being one. */
+function frontBy<T>(items: readonly T[], idOf: (item: T) => string, touched: Touched): T {
+  const at = (item: T) => touched[idOf(item)] ?? -1;
+  return items.reduce((best, item) => (at(item) > at(best) ? item : best));
+}
+
+/** The middle of a seated panel, as the target for stacking behind it — inset by a quarter on every side. */
+export function tabTarget(box: Rect): Rect {
+  return { x: box.x + box.w / 4, y: box.y + box.h / 4, w: box.w / 2, h: box.h / 2 };
+}
+
+/**
+ * The smallest box holding both — how a lane's members become the one box a new lane goes beside.
+ *
+ * A lane is a band across the edge, and the boundary a drop would take is the band's, not each
+ * panel's. Two stacked sidebars offer one line above them and one below; taken separately they
+ * offered a third down the seam between them, meaning "a new lane inside this lane", which is not a
+ * place a panel can go.
+ */
+export function unionRect(a: Rect, b: Rect): Rect {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
+/** How much of a target a dragged panel covers — the measure `snapCandidate` ranks snaps by. */
+export function overlapArea(rect: Rect, box: Rect): number {
+  return overlap(rect, box);
+}
+
+/** A placement with no edge or snap: where a panel stands while it is in the air. */
+const inTheAir = (placement: FloatPlacement): FloatPlacement => ({ ...placement, snap: null, displace: false });
+
+/**
+ * What one panel must keep clear of, by id — {@link occupiedFor} for a caller holding the pointer
+ * rather than the panel's place in the list.
+ *
+ * A tab being dragged out of a seat is asked about as the card it is becoming. `occupiedFor` exempts
+ * a displacing panel from its own lane, which is right for a panel that is staying; a tab drag
+ * writes nothing while it is under way (the tab cannot leave its seat without taking the strip and
+ * the pointer capture with it), so without this the floating snap markers on that edge were measured
+ * against a content region that still held the stack, and drawn on top of it. `carryingTab` says such
+ * a drag is under way.
+ */
+export function occupiedById(
+  requests: DockRequest[],
+  id: string | null,
+  viewport: Viewport,
+  carryingTab = false,
+): ContentInset {
+  const index = requests.findIndex((request) => request.id === id);
+  if (index === -1) return { ...NO_INSET };
+  if (!carryingTab) return occupiedFor(requests, index, viewport);
+  const leaving = requests.map((request, at) =>
+    at === index ? { ...request, placement: inTheAir(request.placement ?? seedPlacement(request, viewport)) } : request,
+  );
+  return occupiedFor(leaving, index, viewport);
+}
+
+/** How every lane is divided and shown — see {@link seatLanes}. */
+export interface LaneSeating {
+  /** A panel's seat in a lane of two seats or more, which `resolveDock` takes as its box. */
+  seats: Record<string, Rect>;
+  /** The showing panel after this one in its lane, and before it. */
+  below: Record<string, string>;
+  above: Record<string, string>;
+  axis: Record<string, 'vertical' | 'horizontal'>;
+  /** Every member of a panel's lane, by any of them. */
+  lanes: Record<string, string[]>;
+  /** A tab that is not in front of its seat. */
+  hidden: Record<string, boolean>;
+  /** A hidden tab of a lane of one seat, and the front whose resolved box it takes — see {@link shareSeatBox}. */
+  follows: Record<string, string>;
+  /** The strip a seat's front panel carries, when the seat has several. */
+  tabs: Record<string, DockTab[]>;
+  /** Whether a panel's lane has an open seat elsewhere to take a fold's room — see {@link canFold}. */
+  laneRoom: Record<string, boolean>;
+  /** The first showing member of each open displacing lane, whose titlebar offers to put the lane away. */
+  canStow: Record<string, boolean>;
+  /** Every member of a lane put away, and its share of the strip. */
+  stowed: Record<string, Rect>;
+}
+
+/** What {@link seatLanes} lays out. */
+export interface SeatingInput {
+  /** The docks, each with the placement it has now. */
+  requests: DockRequest[];
+  viewport: Viewport;
+  /** The chrome a floating panel clears — see `DEFAULT_FLOAT_CHROME`. */
+  chrome: ContentInset;
+  touched: Touched;
+  /** What each panel's tab says. A panel with none is named by its id. */
+  titles: Record<string, string>;
+}
+
+/**
+ * Every lane's division, in one walk: where each panel sits, who it shares a boundary with, which
+ * way its lane runs, which tab of each seat shows, and which lanes are put away.
+ *
+ * One walk rather than several because all of it comes from the same grouping, and walks that could
+ * disagree about which lane a panel is in would disagree about where its divider goes.
+ *
+ * - **A loose seat** (a floating stack, or one parked in a corner) has no lane to divide: one member
+ *   shows, the rest are hidden, and the one showing carries the strip. Every member already holds the
+ *   same box (see {@link followSeat}), so nothing moves as tabs are switched.
+ * - **A lane put away whole** is a strip: each seat keeps its place along the edge at the strip's
+ *   thickness, laid out as the open lane is, so opening it moves only the thickness.
+ * - **Below `NARROW_VIEWPORT_PX`** a floating lane is one seat of tabs: two cards over the content of
+ *   a phone leave nothing of either.
+ * - **A lane of one seat** is not divided; its hidden tabs follow the front's resolved box.
+ * - **Otherwise** `columnLayout` divides the lane between the showing member of each seat, its floor
+ *   the widest any member of the seat asks for (see {@link widestMin}).
+ *
+ * A fold is offered where another seat of the lane is open, or across a top or bottom lane, where a
+ * fold takes height and the lane is as thick as its tallest open member.
+ */
+export function seatLanes({ requests, viewport, chrome, touched, titles }: SeatingInput): LaneSeating {
+  const panels = laneable(requests, viewport);
+  const seating: LaneSeating = {
+    seats: {},
+    below: {},
+    above: {},
+    axis: {},
+    lanes: {},
+    hidden: {},
+    follows: {},
+    tabs: {},
+    laneRoom: {},
+    canStow: {},
+    stowed: {},
+  };
+  const idOf = (member: { index: number }) => requests[member.index].id;
+  const titleOf = (id: string) => titles[id] ?? id;
+  const stripOf = (ids: string[], front: string): DockTab[] =>
+    ids.map((id) => ({ id, title: titleOf(id), active: id === front }));
+
+  /*
+    Read from `panels`, the array the lanes are built from, not from storage: a seat-mate leaving its
+    lane with the panel being dragged is placed in the air by the caller, and re-reading it here would
+    draw it as a loose card of its own in the middle of the screen. The edge/size test is against
+    `requests`, because `laneable` flattens a closed or full-screen panel to no snap, which would read
+    as loose.
+  */
+  for (const seat of looseSeats(
+    panels
+      .filter(({ index }) => requests[index].edge && requests[index].size !== 'full')
+      .filter(({ placement }) => edgeOfSnap(placement.snap) === null),
+  )) {
+    const front = frontBy(seat, (index) => requests[index].id, touched);
+    const ids = seat.map((index) => requests[index].id);
+    for (const index of seat) seating.hidden[requests[index].id] = index !== front;
+    seating.tabs[requests[front].id] = stripOf(ids, requests[front].id);
+  }
+
+  for (const edge of EDGES) {
+    const vertical = edge === 'left' || edge === 'right';
+    for (const group of edgeGroups(panels, edge, viewport)) {
+      const ids = group.members.map(idOf);
+      // A lane's members all clear the same things — the lanes outboard of theirs.
+      const occupied = occupiedFor(requests, group.members[0].index, viewport);
+      for (const id of ids) seating.lanes[id] = ids;
+
+      if (group.displacing && group.members.every((member) => member.placement.stowed)) {
+        const box = stripBox(edge, viewport, occupied);
+        const showing = group.seats.map((seat) => frontBy(seat, idOf, touched));
+        const boxes =
+          group.seats.length < 2
+            ? [box]
+            : columnLayout(
+                showing.map((member, s) => ({
+                  ...member.placement,
+                  min: widestMin(group.seats[s].map((held) => requests[held.index].min)),
+                })),
+                edge,
+                viewport,
+                occupied,
+                chrome,
+                { displacing: true },
+              );
+        group.seats.forEach((seat, s) => {
+          for (const member of seat) seating.stowed[idOf(member)] = boxes[s];
+        });
+        continue;
+      }
+
+      const narrow = !group.displacing && viewport.width < NARROW_VIEWPORT_PX;
+      const seats = narrow ? [group.members] : group.seats;
+      const showing = seats.map((seat) => frontBy(seat, idOf, touched));
+
+      const seatOpen = showing.map((member) => !requests[member.index].placement?.collapsed);
+      seats.forEach((seat, s) => {
+        for (const member of seat) seating.laneRoom[idOf(member)] = !vertical || roomElsewhere(seatOpen, s);
+      });
+      if (group.displacing) seating.canStow[idOf(showing[0])] = true;
+
+      seats.forEach((seat, s) => {
+        if (seat.length < 2) return;
+        const front = idOf(showing[s]);
+        for (const member of seat) seating.hidden[idOf(member)] = idOf(member) !== front;
+        seating.tabs[front] = stripOf(seat.map(idOf), front);
+      });
+
+      if (showing.length < 2) {
+        const front = idOf(showing[0]);
+        for (const member of seats[0]) if (idOf(member) !== front) seating.follows[idOf(member)] = front;
+        continue;
+      }
+
+      const boxes = columnLayout(
+        showing.map((member, s) => ({
+          ...member.placement,
+          min: widestMin(seats[s].map((held) => requests[held.index].min)),
+        })),
+        edge,
+        viewport,
+        occupied,
+        chrome,
+        { displacing: group.displacing },
+      );
+      showing.forEach((member, i) => {
+        const id = idOf(member);
+        for (const mate of seats[i]) seating.seats[idOf(mate)] = boxes[i];
+        seating.axis[id] = vertical ? 'vertical' : 'horizontal';
+        const next = showing[i + 1];
+        if (next) {
+          seating.below[id] = idOf(next);
+          seating.above[idOf(next)] = id;
+        }
+      });
+    }
+  }
+  return seating;
+}
+
+/** A panel at home in a lane — see `ShellStore.laneSections`. */
+export interface LaneSection {
+  id: string;
+  open: boolean;
+  /** Its place along the lane. Two sections with the same explicit `order` share a seat, as tabs. */
+  order?: number;
+  /** Its place in that seat's strip. */
+  tab?: number;
+  /** Declared at home here, and somewhere else for now — the lane shows a placeholder with the way back. */
+  away?: boolean;
+}
+
+/** What {@link laneSectionsOf} sorts into lanes. */
+export interface LaneSectionsInput {
+  requests: DockRequest[];
+  /** The home lane each panel is declared at home in, by dock id. */
+  homes: Record<string, string | undefined>;
+  /** The dock ids the interface declares, in the order it declares them. */
+  declared: string[];
+  /** Each panel instance open: the dock of the panel it is of, and when it was opened. */
+  instances: Record<string, { of: string; opened: number }>;
+}
+
+/**
+ * What each home lane holds, by lane: every panel placed there, in order, with whether it is open —
+ * and a placeholder for one declared at home there and somewhere else for now.
+ *
+ * In order along the lane, then by `tab`; ties (tabs naming no `tab`) in the order the interface
+ * declared them, and an instance where the panel it is of is declared, after it, in the order they
+ * were opened.
+ */
+export function laneSectionsOf({
+  requests,
+  homes,
+  declared,
+  instances,
+}: LaneSectionsInput): Record<string, LaneSection[]> {
+  const byLane: Record<string, LaneSection[]> = {};
+  for (const request of requests) {
+    const placement = request.placement;
+    if (placement?.snap === 'home' && placement.home) {
+      (byLane[placement.home] ??= []).push({
+        id: request.id,
+        open: request.edge !== null,
+        ...(placement.order !== undefined ? { order: placement.order } : {}),
+        ...(placement.tab !== undefined ? { tab: placement.tab } : {}),
+      });
+      continue;
+    }
+    const home = homes[request.id];
+    if (home && request.edge !== null) (byLane[home] ??= []).push({ id: request.id, open: true, away: true });
+  }
+  const along = (section: LaneSection) => section.order ?? Number.POSITIVE_INFINITY;
+  const declaredAt = new Map(declared.map((id, index) => [id, index]));
+  const listed = (section: LaneSection) =>
+    declaredAt.get(instances[section.id]?.of ?? section.id) ?? Number.POSITIVE_INFINITY;
+  const opened = (section: LaneSection) => instances[section.id]?.opened ?? 0;
+  for (const sections of Object.values(byLane)) {
+    sections.sort(
+      (a, b) => along(a) - along(b) || (a.tab ?? 0) - (b.tab ?? 0) || listed(a) - listed(b) || opened(a) - opened(b),
+    );
+  }
+  return byLane;
+}
+
+/** A lane easing in or out of its strip — see `toggleStowLane`. */
+export interface LaneMove {
+  ids: readonly string[];
+  closing: boolean;
+  /** The contents are faded: until painted once at zero on the way in, and the whole way out. */
+  faded: boolean;
+  /** The size each was drawn at when it began to close, held while it shrinks onto the strip. */
+  sizes: Record<string, { width?: number; height?: number }>;
+}
+
+/** Where every panel is in going away together or coming back — see `ShellStore.panelsHidden`. */
+export type AwayPhase = 'shown' | 'leaving' | 'away' | 'arriving';
+
+/** What {@link resolveDocks} resolves. */
+export interface DockResolution {
+  requests: DockRequest[];
+  /** From {@link seatLanes}, over the same requests. */
+  seating: LaneSeating;
+  viewport: Viewport;
+  /** What a card clears, and what a full-screen panel pads its content by. */
+  chrome: ContentInset;
+  fullScreenChrome: ContentInset;
+  touched: Touched;
+  titles: Record<string, string>;
+  /** The panel landing in place this frame rather than travelling, or `''`. */
+  settling: string;
+  /** The tab flashing as it arrives at the front of its stack, or `''`. */
+  landedTab: string;
+  laneMove: LaneMove | null;
+  /** The panel whose resize drag has pulled its lane past `STOW_DRAG_PX`, or null. */
+  stowPending: string | null;
+  away: AwayPhase;
+  /** From {@link laneSectionsOf}. */
+  sections: Record<string, LaneSection[]>;
+  /** The sections declared `fixed`. */
+  fixed: Record<string, boolean>;
+  /** The panels a frame draws inside its edge's lane. */
+  framed: Record<string, boolean>;
+}
+
+/**
+ * Every dock's box, resolved against the room the others have left it — with whether it shows, its
+ * strip, its neighbours in its lane, its layer, and what it offers (fold, stow).
+ *
+ * Resolved as a list rather than one at a time, because a panel's position depends on its
+ * neighbours. On top of {@link resolveDock}, in order:
+ *
+ * - **Full screen** is the only panel: the rest are hidden, never unmounted. Two maximised at once is
+ *   a state a drag can leave behind; the one on top wins.
+ * - **A lane put away** has its members hidden at the strip's box, anchored to the sides the open
+ *   panel is anchored to so the frame eases between the two; while it is still shrinking it stays on
+ *   screen at the size it had, its contents faded.
+ * - **Opening out of a strip**, a panel is laid out at the box it is heading for, its contents faded.
+ * - **A hidden tab of an undivided seat** takes the front's box ({@link shareSeatBox}).
+ * - **A panel in an edge lane** the host draws is marked `inLane`.
+ * - **A template's lane** groups its sections as an edge does: consecutive ones naming the same
+ *   `order` share a seat, as tabs.
+ * - **Every panel away** is faded on the way out and in, and hidden once gone — except a section at
+ *   home in the template, which is the page's.
+ */
+export function resolveDocks(input: DockResolution): Record<string, DockGeometry> {
+  const { requests, seating, viewport, touched } = input;
+  const { seats, below, above, axis, lanes, hidden, follows, tabs, laneRoom, canStow, stowed } = seating;
+  const move = input.laneMove;
+  const pendingLane = input.stowPending ? (lanes[input.stowPending] ?? [input.stowPending]) : [];
+  const px = (n: number) => Math.round(n);
+  const placed = (request: DockRequest) => request.placement ?? seedPlacement(request, viewport);
+  const maximisedOf = (request: DockRequest) => request.size === 'full' || Boolean(placed(request).maximised);
+  const layers = layerOrder(
+    requests.map((request) => request.id),
+    touched,
+  );
+  const fullScreen = requests
+    .filter((request) => request.edge && maximisedOf(request) && !hidden[request.id])
+    .reduce<string | null>((top, request) => (top && layers[top] > layers[request.id] ? top : request.id), null);
+
+  const resolved: Record<string, DockGeometry> = {};
+  requests.forEach((request, index) => {
+    const maximised = maximisedOf(request);
+    const box = resolveDock(
+      request,
+      viewport,
+      occupiedFor(requests, index, viewport),
+      maximised ? input.fullScreenChrome : input.chrome,
+      seats[request.id],
+    );
+    const folded = Boolean(placed(request).collapsed);
+    const canCollapse = canFold(box, folded, laneRoom[request.id] ?? false);
+    const eclipsed = fullScreen !== null && request.id !== fullScreen;
+    resolved[request.id] = {
+      ...box,
+      canCollapse,
+      collapsed: canCollapse && folded,
+      hidden: eclipsed || (hidden[request.id] ?? false),
+      settling: input.settling === request.id,
+      ...(move && !move.closing && move.ids.includes(request.id)
+        ? { layoutWidth: box.width, layoutHeight: box.height, contentsFaded: move.faded }
+        : {}),
+      tabs: tabs[request.id] ?? [],
+      landedTab: input.landedTab,
+      // Empty rather than absent, so a schema condition reads a string either way.
+      below: below[request.id] ?? '',
+      above: above[request.id] ?? '',
+      laneAxis: axis[request.id] ?? '',
+      layer: layers[request.id],
+      canStow: Boolean(canStow[request.id]),
+      stowPending: pendingLane.includes(request.id),
+    };
+
+    const away = stowed[request.id];
+    if (away) {
+      const leaving = move?.closing && move.ids.includes(request.id) ? move.sizes[request.id] : undefined;
+      resolved[request.id] = {
+        edge: box.edge,
+        snap: box.snap,
+        floating: false,
+        ...(box.edge === 'right' ? { right: px(viewport.width - away.x - away.w) } : { left: px(away.x) }),
+        ...(box.edge === 'bottom' ? { bottom: px(viewport.height - away.y - away.h) } : { top: px(away.y) }),
+        width: px(away.w),
+        height: px(away.h),
+        stowed: true,
+        canStow: false,
+        canCollapse: false,
+        // A folded panel stays a bar on its way into the strip, rather than showing its contents.
+        collapsed: folded,
+        hidden: eclipsed || !leaving,
+        ...(leaving ? { layoutWidth: leaving.width, layoutHeight: leaving.height, contentsFaded: true } : {}),
+        settling: input.settling === request.id,
+        tabs: [],
+        below: '',
+        above: '',
+        laneAxis: '',
+        layer: layers[request.id],
+      };
+    }
+  });
+
+  shareSeatBox(resolved, follows);
+
+  // Its box stays the engine's: the drop targets, the grips and a drag's origin are measured from it.
+  for (const lane of [...displacingLanes(requests, viewport), ...coveringLanes(requests, viewport, input.chrome)])
+    for (const seat of lane.seats)
+      for (const member of seat) {
+        const id = requests[member.index]?.id;
+        if (id && resolved[id] && input.framed[id]) resolved[id] = { ...resolved[id], inLane: true };
+      }
+
+  for (const sections of Object.values(input.sections)) {
+    const laneSeats: string[][] = [];
+    for (const section of sections.filter((entry) => entry.open && !entry.away)) {
+      const last = laneSeats[laneSeats.length - 1];
+      const lastOrder = last ? sections.find((entry) => entry.id === last[0])?.order : undefined;
+      if (last && section.order !== undefined && lastOrder === section.order) last.push(section.id);
+      else laneSeats.push([section.id]);
+    }
+    for (const ids of laneSeats) {
+      const front = frontOf(ids, touched);
+      const strip = ids.map((id) => ({ id, title: input.titles[id] ?? id, active: id === front }));
+      for (const id of ids) {
+        if (!resolved[id]) continue;
+        resolved[id] = {
+          ...resolved[id],
+          hidden: id !== front || resolved[id].hidden,
+          tabs: id === front && ids.length > 1 ? strip : [],
+          fixed: Boolean(input.fixed[id]),
+        };
+      }
+    }
+  }
+
+  if (input.away !== 'shown') {
+    for (const [id, geometry] of Object.entries(resolved)) {
+      if (geometry.home) continue;
+      resolved[id] = { ...geometry, hidden: input.away === 'away' || geometry.hidden, awayFaded: true };
+    }
+  }
+  return resolved;
+}
+
+/** A lane pushing the content aside at one edge, as `EdgeLanes` draws it. */
+export interface EdgeLane {
+  /** Its name while it lasts — see `DisplacingLane.key`. */
+  key: string;
+  /** How far into the window it reaches: the room the content gives up for it. */
+  thickness: number;
+  /** Put away whole, to its strip. */
+  stowed: boolean;
+  seats: EdgeSeat[];
+}
+
+/**
+ * A seat of an edge lane — its panels, tabs when there are several — and its share of the lane: flex
+ * `grow 1 base`, never below `floor`. Folded, it is its titlebar.
+ */
+export interface EdgeSeat {
+  key: string;
+  ids: string[];
+  base: number;
+  grow: number;
+  floor: number;
+  folded: boolean;
+  /** A card's own size across a lane over the content; absent where a lane's thickness decides. */
+  cross?: number;
+}
+
+/** An edge's lane of cards over the content, and the room it stands in — see `coveringLanes`. */
+export interface CoveringEdgeLane extends EdgeLane {
+  box: { top: number; right: number; bottom: number; left: number };
+}
+
+/** Where each edge's lanes go, as CSS offsets from the window's sides — see `edgeLaneBox`. */
+export type EdgeLaneBoxes = Record<Exclude<DockEdge, null>, ReturnType<typeof edgeLaneBox>>;
+
+/** The lanes the host draws at the window's edges — see {@link edgeLaneLayout}. */
+export interface EdgeLaneLayout {
+  lanes: Record<Exclude<DockEdge, null>, EdgeLane[]>;
+  /** Each edge's lane of cards over the content, where it has one. */
+  covers: Partial<Record<Exclude<DockEdge, null>, CoveringEdgeLane>>;
+  boxes: EdgeLaneBoxes;
+}
+
+/**
+ * The lanes the host draws at the window's edges: every lane pushing the content aside, with its
+ * thickness (the number the inset sums) and its seats, each with its share of the lane worked out as
+ * `columnLayout` works it out, for flex to hand out — and each edge's lane of cards over the content,
+ * where it has two seats or more.
+ *
+ * A seat's share is its showing member's size and the widest floor of any member. A card's own size
+ * across a covering lane is clamped as `columnLayout` clamps it; folded across a top or bottom lane,
+ * it is its bar.
+ */
+export function edgeLaneLayout(
+  requests: DockRequest[],
+  viewport: Viewport,
+  chrome: ContentInset,
+  touched: Touched,
+): EdgeLaneLayout {
+  type Member = { placement: FloatPlacement; index: number };
+  const seatOf = (seat: Member[], along: 'w' | 'h', spanning: boolean) => {
+    const ids = seat.map((member) => requests[member.index].id);
+    const front = frontBy(seat, (member) => requests[member.index].id, touched);
+    const share = laneBase(
+      { ...front.placement, min: widestMin(seat.map((member) => requests[member.index].min)) },
+      along,
+      spanning,
+    );
+    return { seat: { key: ids.join('|'), ids, ...share, folded: Boolean(front.placement.collapsed) }, front };
+  };
+  const alongOf = (edge: Exclude<DockEdge, null>) => (edge === 'left' || edge === 'right' ? 'h' : 'w');
+  const displacing = displacingLanes(requests, viewport);
+
+  const lanes: Record<Exclude<DockEdge, null>, EdgeLane[]> = { left: [], right: [], top: [], bottom: [] };
+  for (const lane of displacing) {
+    lanes[lane.edge].push({
+      key: lane.key,
+      thickness: lane.thickness,
+      stowed: lane.stowed,
+      seats: lane.seats.map((seat) => seatOf(seat, alongOf(lane.edge), true).seat),
+    });
+  }
+
+  const covers: Partial<Record<Exclude<DockEdge, null>, CoveringEdgeLane>> = {};
+  for (const lane of coveringLanes(requests, viewport, chrome)) {
+    const vertical = lane.edge === 'left' || lane.edge === 'right';
+    covers[lane.edge] = {
+      key: `cover:${lane.edge}`,
+      thickness: 0,
+      stowed: false,
+      box: lane.box,
+      seats: lane.seats.map((members) => {
+        const { seat, front } = seatOf(members, alongOf(lane.edge), false);
+        const own = vertical ? front.placement.w : front.placement.collapsed ? COLLAPSED_PX : front.placement.h;
+        return {
+          ...seat,
+          cross: front.placement.collapsed && !vertical ? own : Math.min(Math.max(own, MIN_FLOAT_PX), lane.room),
+        };
+      }),
+    };
+  }
+
+  const all = displacing.reduce((sum, lane) => ({ ...sum, [lane.edge]: sum[lane.edge] + lane.thickness }), {
+    ...NO_INSET,
+  });
+  return {
+    lanes,
+    covers,
+    boxes: Object.fromEntries(EDGES.map((edge) => [edge, edgeLaneBox(edge, all, frameOf(viewport))])) as EdgeLaneBoxes,
+  };
+}
+
+/**
+ * How each panel is framed where it is not a window, by dock id: a panel pushing the content aside
+ * takes its edge's frame as the app declares it; one at home in a template, its lane's, flush when
+ * the lane says none; and a panel's own declaration wins wherever it is. No entry is a window.
+ */
+export function panelFramesOf(input: {
+  geometry: Record<string, Pick<DockGeometry, 'inLane' | 'floating' | 'edge'>>;
+  edges: Partial<Record<Exclude<DockEdge, null>, PanelFrame>>;
+  requests: DockRequest[];
+  laneFrames: Record<string, PanelFrame | undefined>;
+  declared: Record<string, PanelFrame | undefined>;
+}): Record<string, PanelFrame> {
+  const frames: Record<string, PanelFrame> = {};
+  for (const [id, box] of Object.entries(input.geometry))
+    if (box.inLane && !box.floating && box.edge && input.edges[box.edge]) frames[id] = input.edges[box.edge]!;
+  for (const request of input.requests) {
+    const placement = request.placement;
+    if (placement?.snap === 'home' && placement.home) frames[request.id] = input.laneFrames[placement.home] ?? 'flush';
+  }
+  for (const [id, declared] of Object.entries(input.declared)) if (declared) frames[id] = declared;
+  return frames;
+}
+
+/**
+ * Where a resize drag leaves a box: the side or corner pulled, and how far, from the box the drag
+ * began at.
+ *
+ * The edge being pulled is the one that moves: a left or top drag moves the origin by exactly what it
+ * takes off the size, pinning the opposite edge. The floor applies to the origin too, or a panel
+ * squashed past its minimum keeps sliding while its size stands still. `asked` is what the drag asked
+ * for before the floor had its say — what tells a pull past `STOW_DRAG_PX` from one that stopped at
+ * the floor.
+ */
+export function resizedBox(
+  start: Rect,
+  side: ResizeSide,
+  dx: number,
+  dy: number,
+  min: { w: number; h: number },
+): { box: Rect; asked: { w: number; h: number } } {
+  const pulls = (edge: string) => side.includes(edge);
+  let { x, y, w, h } = start;
+  if (pulls('left')) {
+    w = start.w - dx;
+    x = start.x + dx;
+  }
+  if (pulls('right')) w = start.w + dx;
+  if (pulls('top')) {
+    h = start.h - dy;
+    y = start.y + dy;
+  }
+  if (pulls('bottom')) h = start.h + dy;
+  const asked = { w, h };
+  if (w < min.w) {
+    if (pulls('left')) x = start.x + (start.w - min.w);
+    w = min.w;
+  }
+  if (h < min.h) {
+    if (pulls('top')) y = start.y + (start.h - min.h);
+    h = min.h;
+  }
+  return { box: { x, y, w, h }, asked };
+}
+
+/**
+ * Move the boundary between two panels of a lane: one gains what the other gives up, so the sum —
+ * and with it the lane's slack — is unchanged. Both floors apply at once, so pushing past either end
+ * stops the boundary rather than letting one panel eat the other.
+ */
+export function movedBoundary(
+  sizes: { top: number; bottom: number },
+  delta: number,
+  floors: { top: number; bottom: number },
+): { top: number; bottom: number } {
+  const room = sizes.top + sizes.bottom;
+  const ceiling = Math.max(floors.top, room - floors.bottom);
+  const top = Math.min(ceiling, Math.max(floors.top, sizes.top + delta));
+  return { top, bottom: room - top };
+}
+
+/**
+ * Where a panel pulled off whatever it was attached to — maximised, or pushing the content aside —
+ * lands as a card: its own card size, so the pointer keeps the same fraction along the titlebar it
+ * grabbed. Snapping the card's centre to the pointer instead reads as a sideways jump when the grab
+ * was near an end.
+ */
+export function liftedCard(placement: FloatPlacement, from: Rect, pointer: { x: number; y: number }): FloatPlacement {
+  const fraction = from.w > 0 ? (pointer.x - from.x) / from.w : 0.5;
+  return {
+    ...placement,
+    maximised: false,
+    displace: false,
+    snap: null,
+    x: pointer.x - fraction * placement.w,
+    y: pointer.y - TITLE_BAR_PX / 2,
+    w: placement.w,
+    h: placement.h,
+  };
+}
+
+/** Whether a panel is on screen as a card a drop could stack onto — see {@link stackCandidates}. */
+const stackable = (request: DockRequest, hidden: Record<string, boolean>, moving: string | null) => {
+  const placement = request.placement;
+  return (
+    Boolean(request.edge) &&
+    request.size !== 'full' &&
+    request.id !== moving &&
+    !hidden[request.id] &&
+    !placement?.maximised &&
+    edgeOfSnap(placement?.snap ?? null) === null &&
+    // Not a section at home in a lane: a lane is reached through its own drop slots, which ask its rule.
+    placement?.snap !== 'home'
+  );
+};
+
+/**
+ * The floating panels a dragged one could stack onto, by index into the requests, in registry order.
+ *
+ * One per card you can point at: the tabs stacked behind another are left out, since there is only
+ * ever one card on top to aim for and it answers for its seat. The slot and the drop both read this,
+ * so they agree on what "the third one" means.
+ */
+export function stackCandidates(
+  requests: DockRequest[],
+  hidden: Record<string, boolean>,
+  moving: string | null,
+): number[] {
+  return requests.flatMap((request, index) => (stackable(request, hidden, moving) ? [index] : []));
+}
+
+/**
+ * The seat a panel snapping to an edge takes in that edge's floating lane — see {@link seatOrder}.
+ *
+ * The mover and the seat-mates coming with it are left out of what counts as taken: a stack must be
+ * allowed to land back on the number it already holds.
+ */
+export function edgeSeatOrder(
+  requests: DockRequest[],
+  moving: readonly string[],
+  snap: SnapPoint,
+  mine: number | undefined,
+): number {
+  const taken = requests
+    .filter((request) => request.edge && request.size !== 'full' && !moving.includes(request.id))
+    .map((request) => request.placement)
+    .filter((placement) => placement?.snap === snap && !placement.displace)
+    .map((placement) => placement?.order)
+    .filter((order): order is number => order !== undefined);
+  return seatOrder(mine, taken);
+}
+
+/** The snaps a drop is refused, for the panels in `requests` — see {@link takenSnaps}. */
+export function takenSnapsOf(
+  requests: DockRequest[],
+  hidden: Record<string, boolean>,
+  moving: readonly string[],
+): SnapPoint[] {
+  return takenSnaps(
+    requests
+      .filter((request) => request.edge && request.size !== 'full' && request.placement)
+      .map((request) => ({ id: request.id, placement: request.placement!, hidden: hidden[request.id] })),
+    moving,
+  );
+}
+
+/** One place a drop could land, as `ShellStore.insertSlots` lists it. */
+export interface DropSlot {
+  index: number;
+  /** The edge — or, for a `home` slot, the name of the home lane. Empty for a stack slot, which is on neither. */
+  edge: string;
+  /**
+   * `tab` is the seat itself: land here to stack behind whatever is showing in it; `home` is a
+   * `$panels` outlet.
+   *
+   * A `tab` slot with no `edge` is a **floating** panel offered as somewhere to stack — two
+   * panels in open space are in no lane, so that drop is named by position among the floats
+   * rather than by a place on an edge.
+   */
+  mode: 'band' | 'lane' | 'tab' | 'home';
+  /** Which lane a `lane` or `tab` slot is in — its position inward from the edge, or the floating one. */
+  lane: number | 'float' | '';
+  key: string;
+  /** Where the slot's line is drawn, in viewport pixels. */
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  hit: Rect;
+}
+
+const drawnSlot = (
+  mode: DropSlot['mode'],
+  edge: string,
+  lane: DropSlot['lane'],
+  slot: { index: number; hit: Rect; line: Rect },
+  key = `${mode}:${edge}:${lane}:${slot.index}`,
+): DropSlot => ({
+  key,
+  index: slot.index,
+  lane,
+  edge,
+  mode,
+  // The line, not the target: the frame draws what these describe, and the hit box stays here.
+  top: slot.line.y,
+  left: slot.line.x,
+  width: slot.line.w,
+  height: slot.line.h,
+  hit: slot.hit,
+});
+
+/** What {@link edgeDropSlots} offers targets against. */
+export interface EdgeDropInput {
+  requests: DockRequest[];
+  /** The panel being dragged. */
+  moving: string;
+  /** Each panel's box as it is drawn, by dock id. */
+  boxes: Record<string, Rect>;
+  /** The tabs not in front of their seat — see {@link LaneSeating.hidden}. */
+  hidden: Record<string, boolean>;
+  viewport: Viewport;
+  /** What the content gives up to the panels, per edge. */
+  inset: ContentInset;
+  /** What the panel being dragged must keep clear of — see {@link occupiedById}. */
+  occupied: ContentInset;
+  /** The box being carried — the panel's own, or the outline a tab drag carries. */
+  carried: Rect | null;
+}
+
+/**
+ * Every place on the four edges a dragged panel could land, as boxes to draw — and its `key`, the four
+ * fields a drop reads back (`mode:edge:lane:position`).
+ *
+ * Per edge: a **seat** of each lane as a tab target (the whole card to aim at, its middle drawn),
+ * offered wherever the drag is, since a card is a card wherever it is; then, once what is carried has
+ * reached the edge's band, its **new-lane lines** between the displacing lanes already there, and the
+ * **seams** of each lane, displacing or floating. A lane is named by its position among the
+ * displacing lanes on the edge, or `float`. The panel being dragged is left out of every lane, so it
+ * neither offers a seat either side of itself nor holds open the lane it is leaving. A lane put away
+ * offers nothing to join, though its strip still bounds the lines beside it.
+ */
+export function edgeDropSlots(input: EdgeDropInput): DropSlot[] {
+  const { requests, moving, boxes, hidden, viewport, carried } = input;
+  const boxOf = (index: number, fallback: FloatPlacement): Rect =>
+    boxes[requests[index].id] ?? rectOf(undefined, viewport, fallback);
+  return EDGES.flatMap((edge) => {
+    const reached = Boolean(carried && nearEdge(carried, edge, viewport, input.inset[edge]));
+    // Measured in a region that still contains the lanes being described: this edge's are added back.
+    const occupied = { ...input.occupied, [edge]: 0 };
+    const groups = edgeGroups(
+      laneable(requests, viewport).filter((panel) => requests[panel.index].id !== moving),
+      edge,
+      viewport,
+    );
+    const lanes = groups
+      .filter((group) => group.displacing)
+      .map((group) => group.members.map((member) => boxOf(member.index, member.placement)).reduce(unionRect));
+    const seatRects = (group: (typeof groups)[number]) =>
+      group.seats.map((seat) => {
+        const front = seat.find((member) => !hidden[requests[member.index].id]) ?? seat[0];
+        return boxOf(front.index, front.placement);
+      });
+    let displacingLane = -1;
+    const lanesOf = groups.map((group) => (group.displacing ? ++displacingLane : ('float' as const)));
+    const joinable = (group: (typeof groups)[number]) =>
+      !(group.displacing && group.members.every((member) => member.placement.stowed));
+
+    const seatSlots = groups.flatMap((group, lane) =>
+      joinable(group)
+        ? seatRects(group).map((box, index) =>
+            drawnSlot('tab', edge, lanesOf[lane], { index, hit: box, line: tabTarget(box) }),
+          )
+        : [],
+    );
+    if (!reached) return seatSlots;
+    return [
+      ...insertionSlots(edge, lanes, viewport, occupied).map((slot) => drawnSlot('band', edge, '', slot)),
+      ...groups.flatMap((group, lane) =>
+        joinable(group)
+          ? columnSlots(edge, seatRects(group), { x: 0, y: 0, w: viewport.width, h: viewport.height }).map((slot) =>
+              drawnSlot('lane', edge, lanesOf[lane], slot),
+            )
+          : [],
+      ),
+      ...seatSlots,
+    ];
+  });
+}
+
+/**
+ * Every floating card as somewhere to stack: a tab slot with no edge, since no edge means no lane and
+ * no lane is what makes a seat loose. Keyed by position in {@link stackCandidates}, in the four-field
+ * shape the other slots use.
+ */
+export function stackDropSlots(boxes: readonly Rect[]): DropSlot[] {
+  return boxes.map((box, index) =>
+    drawnSlot('tab', '', '', { index, hit: box, line: tabTarget(box) }, `tab:::${index}`),
+  );
+}
+
+/**
+ * A home lane's targets: the seams between its sections (a row lane's run across, a column's down),
+ * or, for an empty lane, its whole box — at least 24px each way — which is how a lane gets its first
+ * section by dragging.
+ *
+ * Only once the panel has been carried to it: the outlet's box, grown by half of `EDGE_REACH_PX` on
+ * every side, stands in for an edge's band, so a lane's seams are not lit by a drag across the other
+ * side of the screen.
+ */
+export function homeDropSlots(
+  lane: string,
+  direction: 'row' | 'column',
+  sections: readonly Rect[],
+  outlet: Rect,
+  carried: Rect,
+): DropSlot[] {
+  if (overlapArea(carried, grown(outlet, EDGE_REACH_PX / 2)) <= 0) return [];
+  const slots =
+    sections.length > 0
+      ? columnSlots(direction === 'row' ? 'top' : 'left', [...sections], outlet)
+      : (() => {
+          const whole = { ...outlet, w: Math.max(outlet.w, 24), h: Math.max(outlet.h, 24) };
+          return [{ index: 0, hit: whole, line: whole }];
+        })();
+  return slots.map((slot) => drawnSlot('home', lane, '', slot, `home:${lane}::${slot.index}`));
+}
+
+/**
+ * A panel's declaration with the reader's arrangement written over the author's — what "save this
+ * arrangement as a template" writes into `meta.panels`.
+ *
+ * Only the coordinates: where it is (`home` or `snap`), where in its lane (`order`, `band`, `tab`),
+ * how it shares room (`grow`) and whether it pushes the content aside. Everything in the entry that
+ * is not a position — its node, its title, its floor — is the author's and stays.
+ */
+export function arrangedPanel(panel: TemplatePanel, placement: FloatPlacement): TemplatePanel {
+  const { home: _home, snap: _snap, order: _order, band: _band, tab: _tab, grow: _grow, ...rest } = panel;
+  const position: Partial<TemplatePanel> =
+    placement.snap === 'home' && placement.home
+      ? { home: placement.home }
+      : placement.snap
+        ? { snap: placement.snap as Exclude<SnapPoint, 'home'> }
+        : {};
+  return {
+    ...rest,
+    ...position,
+    ...(placement.order !== undefined ? { order: placement.order } : {}),
+    ...(placement.band !== undefined ? { band: placement.band } : {}),
+    ...(placement.tab !== undefined ? { tab: placement.tab } : {}),
+    ...(placement.grow !== undefined ? { grow: placement.grow } : {}),
+    ...(placement.displace ? { displace: true } : {}),
+  };
+}
+
+/*
+  ── One moment of a drag, answered whole ───────────────────────────────────────────────────────
+
+  What a drag asks at each pointer move and at the drop, each as one question: which targets are
+  free, which slots are offered, which of them the pointer means, and what a drop on a snap or onto
+  another card writes. The pieces above (the snap candidate, the taken snaps, the slots per family,
+  the arbitration between a slot and a snap, the seat order on an edge) are how these are worked out;
+  combined here rather than by the host, so the combining is part of what a second host agrees with.
+*/
+
+/** What a drag is over at one moment, as the host holds it. */
+export interface DragMoment {
+  /** Every panel and what it asks for, each with the placement it has now. */
+  requests: DockRequest[];
+  /** The panel being carried, or `null` between drags. */
+  moving: string | null;
+  /** The seat-mates riding with it, by id. */
+  seat: readonly string[];
+  /** The tabs not in front of their seat — see {@link LaneSeating.hidden}. */
+  hidden: Record<string, boolean>;
+  viewport: Viewport;
+  /** A tab is carried as an outline, out of a seat it has not left yet — see {@link occupiedById}. */
+  carryingTab: boolean;
+  /** The chrome floating panels clear. */
+  chrome: ContentInset;
+}
+
+const occupiedIn = (moment: DragMoment): ContentInset =>
+  occupiedById(moment.requests, moment.moving, moment.viewport, moment.carryingTab);
+
+/** The snaps refused to this drag: held by another card, the carried panel and its mates excepted. */
+const takenIn = (moment: DragMoment): SnapPoint[] =>
+  takenSnapsOf(moment.requests, moment.hidden, moment.moving ? [moment.moving, ...moment.seat] : []);
+
+/**
+ * The snap targets a drag is offered, as boxes to draw: the eight, measured against what the carried
+ * panel clears, less the ones another card already holds — a target drawn over the card being aimed
+ * at hides the seams and the seat behind it, and a drop there would be refused anyway.
+ */
+export function dragSnapTargets(moment: DragMoment): (Rect & { id: SnapPoint })[] {
+  const taken = takenIn(moment);
+  return snapTargetRects(moment.viewport, occupiedIn(moment), moment.chrome).filter(
+    (target) => !taken.includes(target.id),
+  );
+}
+
+/** A `$panels` outlet on screen that would take the carried panel, as the host measured it. */
+export interface HomeOutlet {
+  lane: string;
+  direction: 'row' | 'column';
+  /** The sections drawn in it, the carried one left out. */
+  sections: Rect[];
+  box: Rect;
+}
+
+/** What the slots of a drag are offered against, besides the moment. */
+export interface DragSlotsInput extends DragMoment {
+  /** Each panel's box as it is drawn, by dock id. */
+  boxes: Record<string, Rect>;
+  /** What the content gives up to the panels, per edge. */
+  inset: ContentInset;
+  /** The box being carried: the panel's own on a titlebar drag, the outline on a tab drag. */
+  carried: Rect | null;
+  /** The home lanes that would take the panel — none for a panel no interface homes in one. */
+  homes: readonly HomeOutlet[];
+}
+
+/**
+ * Every slot a drag is offered, in the order a tie between them goes: the home lanes it has been
+ * carried to, the gaps along each edge it has reached, and the floating cards it could stack onto.
+ */
+export function dragDropSlots(input: DragSlotsInput): DropSlot[] {
+  const { requests, moving, boxes, hidden, viewport, carried } = input;
+  if (!moving) return [];
+  const homes = carried
+    ? input.homes.flatMap((outlet) =>
+        homeDropSlots(outlet.lane, outlet.direction, outlet.sections, outlet.box, carried),
+      )
+    : [];
+  const edges = edgeDropSlots({
+    requests,
+    moving,
+    boxes,
+    hidden,
+    viewport,
+    inset: input.inset,
+    occupied: occupiedIn(input),
+    carried,
+  });
+  const stacks = stackDropSlots(stackCandidates(requests, hidden, moving).map((index) => boxes[requests[index].id]));
+  return [...homes, ...edges, ...stacks];
+}
+
+/** Where a drag is pointing, for the targeting question. */
+export interface DragAim extends DragMoment {
+  /** The slots on offer — {@link dragDropSlots}. */
+  slots: readonly DropSlot[];
+  pointer: { x: number; y: number };
+  /** The box the panel would have, there. */
+  rect: Rect;
+}
+
+/**
+ * Which slot or snap a drag means right now — at most one of the two, or neither.
+ *
+ * Arbitrated in two steps: the slot it means (`chooseTarget`: the pointer first, then the smallest
+ * box it is inside) and the snap it means (`snapCandidate`, refused where another card holds it),
+ * then the two weighed against each other (`snapBeatsSlot`): the more specific answer under the
+ * pointer is the one being pointed at. A slot with no snap behind it stands; a snap with no slot does.
+ */
+export function dragTarget(aim: DragAim): { insert: string | null; snap: SnapPoint | null } {
+  const { pointer, rect, viewport, chrome } = aim;
+  const slot = chooseTarget(aim.slots, pointer, rect);
+  const occupied = occupiedIn(aim);
+  const candidate = snapCandidate(rect, viewport, occupied, chrome, pointer);
+  const free = candidate && !takenIn(aim).includes(candidate) ? candidate : null;
+  const hit = snapTargetRects(viewport, occupied, chrome).find((target) => target.id === free) ?? null;
+  const snap = hit?.id ?? null;
+  const snapWins = snapBeatsSlot(hit, slot?.hit ?? null, pointer);
+  return {
+    insert: snapWins ? null : (slot?.key ?? null),
+    snap: snapWins || !slot ? snap : null,
+  };
+}
+
+/**
+ * What a drop on a snap writes for the panel that led the drag.
+ *
+ * On an edge, a card in that edge's floating lane, at the seat it held if it is free there and after
+ * the last otherwise (`edgeSeatOrder`); the loose seat key carried through the air goes, because on
+ * an edge a seat is the lane and the `order` again. In a corner, off every lane: a stack carried
+ * whole stays a stack, and a panel taken out of one does not, or parking a torn-out tab in a corner
+ * would put it straight back. Displacing is not restored either way — pulling a panel off its edge
+ * is the gesture for "stop taking room".
+ */
+export function snapDrop(
+  moment: Pick<DragMoment, 'requests' | 'seat'> & { moving: string },
+  placement: FloatPlacement,
+  snap: SnapPoint,
+): FloatPlacement {
+  const { seat: _seat, ...bare } = placement;
+  if (edgeOfSnap(snap)) {
+    const order = edgeSeatOrder(moment.requests, [moment.moving, ...moment.seat], snap, placement.order);
+    return { ...bare, snap, displace: false, order };
+  }
+  return moment.seat.length > 0 ? { ...placement, snap, displace: false } : unlaned(placement, snap);
+}
+
+/**
+ * What a drop onto the `position`th floating card a drag is offered writes, by dock id: the card it
+ * lands on names its seat when it has none — after itself, so the name survives the newcomer being
+ * dragged out again — and the newcomer joins that seat (`followSeat`). A seat already named keeps its
+ * key, so a third panel joins the stack rather than pairing off with whichever tab was showing.
+ * Empty when there is no such card.
+ */
+export function stackDrop(
+  moment: Pick<DragMoment, 'requests' | 'hidden' | 'viewport'>,
+  joiner: string,
+  position: number,
+): Record<string, FloatPlacement> {
+  const { requests, hidden, viewport } = moment;
+  const target = requests[stackCandidates(requests, hidden, joiner)[position] ?? -1];
+  const joining = requests.find((request) => request.id === joiner);
+  if (!target || !joining) return {};
+  const placed = (request: DockRequest) => request.placement ?? seedPlacement(request, viewport);
+  const held = placed(target);
+  const seat = held.seat ?? target.id;
+  return {
+    ...(held.seat === undefined ? { [target.id]: { ...held, seat } } : {}),
+    [joiner]: followSeat(placed(joining), { ...held, seat }),
+  };
 }

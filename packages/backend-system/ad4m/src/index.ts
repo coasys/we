@@ -52,8 +52,14 @@ export {
   type CompileManifestOptions,
   CORE_VOCABULARY,
   manifestToEntries,
+  moduleOfModel,
 } from './manifestCompiler';
-export { type Ad4mLifecycleOptions, createAd4mAgentSession, createAd4mDatasetLifecycle } from './lifecycleAdapter';
+export {
+  type Ad4mAgentSessionOptions,
+  type Ad4mLifecycleOptions,
+  createAd4mAgentSession,
+  createAd4mDatasetLifecycle,
+} from './lifecycleAdapter';
 export { createAd4mModelAdmin } from './modelAdminAdapter';
 export { type Ad4mRuntimeOptions, createAd4mRuntimeAdmin } from './runtimeAdminAdapter';
 export {
@@ -63,6 +69,7 @@ export {
   createAd4mSchemaPort,
 } from './backendPortsAdapter';
 export { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
+export type { Ad4mCustodyHost, Ad4mCustodyState } from './identityPort';
 export { connectToLocalExecutor, createLocalAd4mConnector, type LocalExecutorConnection } from './localExecutor';
 export { createAd4mTranscriptionPort } from './transcriptionAdapter';
 export {
@@ -79,7 +86,12 @@ export {
   runtimeSupportsInterpretation,
   transcriptScopeQuery,
 } from './interpretationAdapter';
-export { type Ad4mCapability, capabilitiesFromToken, createCapabilityCheck } from './capabilities';
+export {
+  type Ad4mCapability,
+  capabilitiesFromToken,
+  createCapabilityCheck,
+  holdsOperatorCredential,
+} from './capabilities';
 export {
   createAd4mCallPort,
   DEFAULT_CALL_CONFIG,

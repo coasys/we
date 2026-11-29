@@ -34,6 +34,7 @@
  * framework or a backend.
  */
 import type { DatasetHandle, EntityManifest } from '@we/backend-shared';
+import type { ReactivityPort } from '@we/reactivity';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { KernelName, ModuleKernels } from './kernels';
@@ -183,6 +184,13 @@ export interface PanelContribution {
   show?: string;
   /** A store key naming the action that closes it. Only with `open`. */
   close?: string;
+  /**
+   * A store key the host watches: a change while the panel is open asks for it to come forward —
+   * unhidden, unstowed, raised. An `open` flag cannot carry the ask: "still open" is no change.
+   * The call bumps a counter on every way back to the stage, which is why the value is
+   * `{@link ModuleStore.state}` rather than `action` — the ask is observed, not called.
+   */
+  reveal?: string;
   /** Ties break on module id, exactly as {@link SlotContribution.order} does. */
   order?: number;
 }
@@ -286,6 +294,11 @@ export interface ModulePart {
    * its subscriptions already live and die with it. This is for a part fed by its module's store —
    * the Feed's window, read whole and refreshed — which otherwise could not tell a page showing it
    * from nobody looking. Called once per drawing, so a part shown twice is shown until both are gone.
+   *
+   * A part with a `subject` is told which: both are called with the value its subject has where it is
+   * placed — the call a call's page is about, not only the one the module would pick — and when that
+   * value changes under a drawing, `hide` is called with the old one and `show` with the new. A part
+   * with no subject gets no argument.
    */
   whileShown?: { show: string; hide: string };
 }
@@ -556,6 +569,22 @@ export interface DatasetTarget {
   dataset?: string;
 }
 
+/**
+ * Declared operations, for a module store — the same runner a template's `ops.<ns>.<name>` reaches.
+ *
+ * Run as the signed-in agent, in one transaction, under the space's write check like any write. A
+ * module runs its own operations by its id (`polls.vote`) and WE's by `core.<name>`; the namespace is
+ * the host's to assign, so a module cannot run what it did not declare under a name it chose.
+ */
+export interface ModuleOperations {
+  /**
+   * Run one by qualified name, with its params, and answer with what it returns. `target` names the
+   * dataset as every other write here does — the space on screen when absent, and a refusal when it
+   * names one this agent does not hold. Rejects with the runner's error (`class`, `code`, `message`).
+   */
+  run(name: string, args?: Record<string, unknown>, target?: DatasetTarget): Promise<unknown>;
+}
+
 /** Where a newly created record should be attached, and nothing else. */
 export interface CreateEntityOptions extends DatasetTarget {
   /**
@@ -582,10 +611,30 @@ export interface ModuleIdentityAccess {
   fetch: (agentId: string) => void;
 }
 
+/** How a module's notice reads. */
+export type NotifyTone = 'info' | 'success' | 'warning' | 'error';
+
+/** What a notice may carry beside its sentence. */
+export interface NotifyOptions {
+  /** One thing the person can do about it, as a button on the notice. `info` and `success` only. */
+  action?: { label: string; run: () => void };
+  /** How long it stays, in ms. The host's default when absent. */
+  duration?: number;
+  /**
+   * Whose words these are, for a notice carrying somebody's message: drawn as their avatar and name
+   * above it. `id` is the agent's, which the avatar is drawn from when there is no picture.
+   */
+  from?: { name: string; avatar?: string; id?: string };
+  /** An icon in place of the tone's, for a notice that is one kind of news: `robot` for a bot's. */
+  icon?: string;
+}
+
 /** What a module gets to know about an agent. */
 export interface ModuleIdentity {
   name?: string;
   avatar?: string;
+  /** `bot` when the agent's own profile says it is one; absent when it says nothing. */
+  kind?: 'bot' | 'person';
 }
 
 /**
@@ -615,6 +664,21 @@ export interface ModuleDataset {
   avatar?: string;
 }
 
+/** See {@link ModuleStoreDeps.firstScreen}. */
+export interface ModuleFirstScreen {
+  /** This module's part is on the first screen, reading what it shows. */
+  waiting: () => void;
+  /** That first read has landed, or failed. */
+  answered: () => void;
+  /**
+   * Whether the first screen is still being waited for — false once it is up, and on a host that
+   * holds nothing. For a part that is on the first screen only sometimes (a call's Feed, which a cold
+   * boot can open straight onto): it says {@link waiting} only while this is true, so a part placed
+   * later never holds anything. Absent on an older host: treat as false.
+   */
+  held?: () => boolean;
+}
+
 /**
  * What a host lends a module's store.
  *
@@ -627,10 +691,13 @@ export interface ModuleDataset {
  * says and an install screen shows.
  */
 export interface ModuleStoreDeps {
-  /** Returns a `[read, write]` pair — Solid's `createSignal` shape, which every framework can supply. */
-  signal: <T>(initial: T) => [() => T, (next: T) => void];
-  /** Re-run `fn` when anything it reads changes — `createEffect` in Solid, `watchEffect` in Vue. */
-  effect?: (fn: () => void) => void;
+  /**
+   * Returns a `[read, write]` pair, from the host's reactivity port. The setter takes a value, never
+   * an updater: a function written is stored as the value.
+   */
+  signal: ReactivityPort['signal'];
+  /** Re-run `fn` when anything it reads changes, from the same port. */
+  effect?: ReactivityPort['effect'];
   /**
    * Register teardown for this module's store. Run when the module is unregistered, in reverse order,
    * each guarded. Through the deps bag rather than as a `destroy` key on the store, because a store
@@ -672,16 +739,45 @@ export interface ModuleStoreDeps {
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
   /**
+   * Go to the page of the space on screen that draws one of this module's parts (`<moduleId>.<name>`),
+   * as the space's own navigation goes there. Answers whether there was one: `false`, going nowhere,
+   * where the space's template draws the part on no page — and absent on a host that cannot say.
+   *
+   * For a module asked to show what it also offers as a panel. A template that gave the part a page
+   * has said where it lives, and a window over that page would be a second copy of it; where no page
+   * draws it, the panel is how the module shows it.
+   */
+  showPart?: (part: string) => boolean;
+  /**
    * This module's own settings, resolved for where the agent is right now and defaulted where nobody
    * spoke. Reactive. Secret-typed settings are absent here — read them through the `secrets` kernel.
    */
   settings?: () => Record<string, boolean | string | number>;
-  /** Say something to the person, outside this module's own surfaces. Three tones and a sentence. */
-  notify?: (tone: 'success' | 'warning' | 'error', message: string) => void;
+  /**
+   * Say something to the person, outside this module's own surfaces: a tone and a sentence, and for
+   * `info` or `success` one thing they can do about it (`action`, a button on the notice) and how
+   * long it stays (`duration`, in ms). `info` is for news rather than an outcome: something arrived.
+   */
+  notify?: (tone: NotifyTone, message: string, options?: NotifyOptions) => void;
   /** Who an agent id belongs to. */
   identities?: ModuleIdentityAccess;
+  /** Declared operations — see {@link ModuleOperations}. Absent on a host that runs none. */
+  operations?: ModuleOperations;
   /** Naming and reaching spaces. */
   datasets?: ModuleDatasetAccess;
+  /**
+   * The first screen after a cold boot — for a module whose part is what a person opened the app to
+   * read. While it is reading, the host holds back work that screen does not need (the sidebar's
+   * lists, the interpretation panel, presence, settings reads), so the one executor answers this first.
+   *
+   * Say {@link ModuleFirstScreen.waiting} as the part's first read leaves — not as the part is drawn,
+   * since a part with nothing to read must not hold anything — and {@link ModuleFirstScreen.answered}
+   * when that read lands or fails, or as soon as nothing waits on it any more (the part taken down, the
+   * store disposed): both, or neither. A module that says `waiting` and never `answered` holds the rest
+   * of the app until the host's ceiling. Absent
+   * on a host with nothing to hold; both calls after the first screen are no-ops.
+   */
+  firstScreen?: ModuleFirstScreen;
 
   /** The kernels this module declared, and no others. See `kernels.ts`. */
   kernels: Partial<ModuleKernels>;

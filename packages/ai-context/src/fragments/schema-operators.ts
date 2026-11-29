@@ -60,18 +60,39 @@ A schema is a tree of nodes. Each node can have:
 - props: An object of props for the component
 - children: An array of child nodes, strings for text, or expressions like { "$": "post.title" } (rendered as text).
 - slots: Named slots for advanced composition (optional)
+- Node props: a component prop the Component Registry types as JSX.Element (FlipCard's front and back,
+  GraphView's emptyAction) takes a NODE. Write { "props": { "front": { "type": "Card", … } } } and the
+  node is drawn, reading the same locals and names as the component around it. Any other prop holding
+  a node-shaped value is data, handed to the component as it is.
 - slot: The name of the slot this node should be rendered into (optional)
 - routes: For routing components, an array of nestable route objects (optional)
 - $localState / $queries: ephemeral state and hoisted subscriptions declared on the node (optional; see Dynamic Logic)
 - styles: Raw CSS escape hatch — Record<string, string | number> applied as inline styles on a **wrapper div** that surrounds the component. Use only for CSS that must live on a wrapper: filter, clip-path, backdrop-filter, mix-blend-mode. When present the wrapper participates in layout (no display:contents), so CSS effects apply correctly. **Important:** this is NOT the same as props.styles. If you want to apply custom CSS to a Column, Row, or Grid's own element (e.g. a background image), put it in props.styles instead — node-level styles go on a wrapper div around the component and will be hidden behind the component's own background.
 
-The ROOT node carries one more, and it is required:
+The ROOT node carries two more, and both are required:
+
+- schemaVersion: 1 — the template format it is written in. A host refuses a format newer than it
+  reads, before anything else, rather than rendering part of it. Write 1.
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
   keys: role: 'view' for a section rather than a shell (absent means shell; 'page' is an app's own
   page, which only a bundle brings and which opens with shellStore.openShellView), themeId for a theme the
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the shell pins over the content. A root node without meta is refused.
+
+- meta.requires: { profiles?, modules?, optionalModules? } — what the template needs of a host.
+  Every module it names (modules.<id>.…, a module's $part, a panel placing one) goes in one of the two
+  module lists; once requires is written, a module in neither is an error. modules is for what it
+  cannot work without: installing it where one is absent is refused, and that module cannot be
+  turned off while the template is on screen. optionalModules is for a module it uses where present
+  and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
+  install or keeps the module on.
+  profiles lists, by id, the capability profiles whose members it names (navigation, view-state,
+  layout, presence, identity, space-settings, appearance). Writing profiles declares the template
+  portable — it runs on any host with those profiles and modules — so a profile it names and does not
+  list is an error, and every store member only WE has (spaceStore.…, recordStore.…) is warned about.
+  profiles: [] is a template that needs only records, $query and ops. Leave requires out for a
+  template written for WE alone.
 
 ## Shapes the template says once: $defs and $ref
 
@@ -92,6 +113,10 @@ column arrangement that appears per person and per status. The root may carry th
 Those two render exactly what two copies of the card would. The definitions live INSIDE the
 template, so everything that will render is still in the document — nothing is fetched, and a
 template can be read as the thing it will be.
+
+A $ref whose def is not a key of the root's $defs, or one inside a definition that leads back to that
+same definition, is an error: the validator reports it, and the page draws a dashed "Missing shape"
+marker in its place (a shape that contains itself is drawn once, with the marker where it closes).
 
 **You will meet these; you rarely need to write them.** Write ordinary nodes. Shapes are hoisted
 automatically, so a thing you write out twice becomes one definition without you doing anything.
@@ -120,7 +145,7 @@ Example node:
 {
   "type": "we-button",
   "props": {
-    "onClick": { "$invoke": "routeStore.navigate", "args": ["~/"] }
+    "onClick": { "$invoke": "navigation.navigate", "args": ["~/"] }
   },
   "children": [
     { "type": "we-icon", "props": { "name": "house" } },
@@ -156,7 +181,7 @@ Non-promise (synchronous) methods are unaffected — lifecycle keys are ignored.
 Example — close modal after async submission:
 { "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):
-{ "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }, { "$invoke": "spaceStore.navigateToSpace", "args": [{ "$": "result" }] }] }
+{ "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }, { "$invoke": "navigation.navigateToSpace", "args": [{ "$": "result" }] }] }
 
 An action runs only when somebody asked for it. A press, a key, typing, a drop or a paste that reaches
 the element whose handler calls it counts as asking — and so does whatever the element does in answer,
@@ -165,7 +190,9 @@ onToggle, onFocus, onMouseEnter, onAnimationEnd, a component reporting its size.
 that stores something, publishes something or reaches a device is refused and does nothing; put it on
 the press instead. Navigating, opening and closing surfaces and editing an unsaved draft are exempt, so
 they work anywhere. onSuccess, onError and onFinally count as part of the press that started them, and
-so does onBlur on a field somebody typed into. The validator warns about a write on an event nobody causes.
+so does onBlur on a field somebody typed into. A declared operation (ops.<namespace>.<name>, see
+Declared Operations) that writes anything is a write here too; one that only reads runs anywhere. The
+validator warns about a write on an event nobody causes.
 
 Record mutations via $invoke (use these for creating/updating/deleting records):
 A RECORD is one stored thing; an ENTITY is its type. Every one of these takes the entity name first
@@ -182,7 +209,7 @@ To target another dataset: { "$invoke": "record.update", "args": ["EntityName", 
 record.delete — deletes one record:
 { "$invoke": "record.delete", "args": ["EntityName", { "$": "item.id" }] }
 
-Use dataset: 'datasetStore.rootDataset' for we-root entities (AgentSettings, ChatSession, etc.), and
+Use dataset: 'datasetStore.rootDataset' for we-root entities (AgentSettings, Template, etc.), and
 'datasetStore.personalDataset' for the agent's own content (a note, a Pocket folder). Both are chrome-tier.
 Use the default (no dataset) for space-scoped entities (Space, Signal, etc.). The same key $query
 takes, and it names the same accessors.
@@ -207,7 +234,7 @@ as tokens; an expression goes anywhere a VALUE goes — a prop, a condition, $ea
 array (rendered as text), a where value, an $invoke argument.
 
 References — what a name starts from:
-  spaceStore.members             a store member (any store in the Stores section; modules.<id>.<key> for a module)
+  identity.memberDids          a store member (any store in the Stores section; modules.<id>.<key> for a module)
   local.searchText               a $localState or $queries field; dot paths read into object fields
   post.title                     a name bound by $each / $single / $agent through "as" — the default is item
   index, prev                    $each's row position, and the previous row
@@ -221,14 +248,17 @@ A store's actions are unreachable — spaceStore.createPost reads as nothing; on
 
 Operators, in JavaScript's spelling and precedence:
   == !=                          strict equality
-  < > <= >=                      numeric comparison
+  < > <= >=                      numbers as numbers (text that is wholly a numeral counts, so '3' < '10'),
+                                 other text by Unicode code point (so ISO dates order), anything else false
   in                             list membership:  item.role in ['admin', 'moderator']
   ! && ||                        boolean logic. && and || ANSWER WITH A BOOLEAN, never with an operand,
                                  so name || 'Untitled' is true, not a name — the validator warns
   ??                             the fallback-value idiom:  local.name ?? 'Untitled' — for absent only;
                                  an empty string stays empty, so write name ? name : 'Untitled' for both
   test ? a : b                   conditional value
-  + - * / %                      arithmetic; + joins strings when either side is one; / by 0 is 0
+  + - * / %                      arithmetic; + joins strings when either side is one; anything that is
+                                 not a number — missing, a boolean, a list, non-numeral text — is 0
+                                 (so -missing is 0); / and % by 0 are 0
   \`…\${expr}…\`                    interpolation
   a.name   a[i]                  property and index reads; a missing path is undefined, never an error
   [a, b]   { key: value }        list and object literals — the where-object below is one
@@ -252,8 +282,8 @@ values may be expressions (in an expression) or tokens (in a $query):
   { field: { contains: 'text' } }          — case-insensitive substring match (strings only)
   { field: { startsWith: 'text' } }        — anchored prefix match, case-SENSITIVE
   { field: { endsWith: 'text' } }          — anchored suffix match, case-SENSITIVE
-  { field: { exists: true } }              — non-null / non-undefined presence check
-  { field: { exists: false } }             — null or undefined check
+  { field: { exists: true } }              — has a value (filter() and find() only)
+  { field: { exists: false } }             — has no value: never written, or cleared
   { field: { gte: 10, lt: 50 } }           — a range; lt, lte, gt, gte, any of them together
   { relation: { some: {…} } }              — has at least one linked record matching the clause
   { relation: { none: {…} } }              — has no linked record matching it; { none: {} } is "has none at all"
@@ -273,43 +303,44 @@ A bare list is the positive counterpart of "not" with a list, and the way to fet
 { id: ['id1', 'id2', 'id3'] }. Native in a $query. An empty list matches nothing, which is what
 "none of these" should mean.
 
-An ABSENT property is the trap worth knowing, and "not" is where a $query and filter() disagree.
+An ABSENT value matches no comparison, in a $query and in filter() and find() alike.
 
-A record that never had a property written carries no value for it — a property is stored as a
-link, so an unwritten one is simply not there. Three cases, and the middle one differs by where it
-is evaluated:
+A record that never had a field written has no value for it, and neither does one whose field was
+cleared. No comparison matches a missing value, the way none matches NULL in SQL:
 
-  { field: 'x' }             — does NOT match an absent value. Both agree.
-  { field: { not: 'x' } }    — does NOT match an absent value in a $query, on any backend: !=
-                               over an unbound value excludes the row, exactly as SQL's
-                               three-valued logic excludes NULL. Inside filter() it DOES match
-                               (undefined !== 'x'), because filter() is plain client-side
-                               comparison — so the same where-object can answer differently in
-                               the two places.
-  { field: { exists: false } } — means absent, unambiguously — but see the warning below about
-                               where it can be used.
+  { field: 'x' }               — does NOT match a record with no value
+  { field: { not: 'x' } }      — does NOT match it either: "not x" is a claim about a value
+  { field: ['a', 'b'] }        — nor does a list, or "not" with a list
+  { field: { contains: … } }   — nor a text match, even one whose text is empty; nor a range
+  { field: { exists: false } } — the one operator that asks about absence (see below for where)
 
-A declared "default" does not rescue this. The manifest's default is applied when a record is
-CONSTRUCTED, so anything created normally does carry it — but a field added to an entity after
-some records already existed reads as absent on every one of them, and the query layer never
-consults the default when filtering.
+So a task nobody is assigned to is not found by { assignee: { not: 'Ann' } }. To include it, say so:
+{ OR: [{ assignee: { not: 'Ann' } }, { assignee: { exists: false } }] } inside filter(). And a search
+box that filters a list should leave the where empty while nothing is typed, or every row without the
+field drops out of the list before anybody searches:
+{ "$": "filter(local.rows, local.search ? { name: { contains: local.search } } : {})" }
 
-CLEARING is the other way to end up with no value. Writing '' to a property that has one removes
-it: the record then reads back as the field's default — usually '' — but no $query matches it, not
-{ field: '' } and not { field: { not: 'x' } }. A '' written at CREATION, a declared default of ''
-included, is different: it is stored, and both of those match it. So a task nobody was ever
-assigned is found by { assignee: { not: 'Ann' } }, and one whose assignee was removed is not.
+A declared "default" is what a record reads back with, and what a form shows, when it has no value —
+it is not a value a query can match unless one was written. A default other than '' is written when a
+record is created normally, so those records carry it; a field added to an entity after some records
+already existed has no value on any of them.
 
-"exists" IS NOT AVAILABLE IN A $query — only inside filter(), where it is evaluated client-side.
-The backend has no such operator, so a $query using one is refused rather than run.
+CLEARING is writing '' (or null). '' always means the field has no value: written at creation, as a
+declared default of '', or as an edit, it is never stored, and the record behaves as if the field had
+never been written — no { field: '' } matches it, and no { field: { not: 'x' } } does. To find the
+records with nothing in a field, ask { field: { exists: false } } inside filter(). A required field
+cannot be cleared; the write is refused.
+
+"exists" IS NOT AVAILABLE IN A $query — only inside filter() and find(), where it is evaluated
+client-side. The backend has no such operator, so a $query using one is refused rather than run.
 
 That rules out the obvious idiom for "absent counts as the default":
 
   { OR: [ { retired: false }, { retired: { exists: false } } ] }   ← NOT usable in a $query
 
-Until the operator exists, the ways to say it are: give the field a default and write the plain
-comparison; fetch the candidates and filter() client-side, where "exists" works; or, where the field
-is a relation rather than a scalar, ask { relation: { none: {} } }, which IS native.
+The ways to say it are: give the field a default other than '' and write the plain comparison; fetch
+the candidates and filter() client-side, where "exists" works; or, where the field is a relation
+rather than a scalar, ask { relation: { none: {} } }, which IS native.
 
 startsWith/endsWith are case-sensitive where contains is not: they match structured strings against
 a known prefix (an ISO date, an id out of a URI). They are NOT native to the backend either, so a
@@ -330,16 +361,16 @@ OR/AND/NOT cost a query nothing in sort pushdown: a filter with an OR and a sort
 other.
 
 Examples:
-{ "$": "filter(spaceStore.members, { role: 'admin' })" }
-{ "$": "filter(spaceStore.members, { location: { exists: true }, handle: { contains: local.searchText } })" }
+{ "$": "filter(local.tasks, { status: 'done' })" }
+{ "$": "filter(identity.profiles, { location: { exists: true }, handle: { contains: local.searchText } })" }
 { "$": "filter(local.dayEvents, { startDate: { startsWith: cell.date } }, 2)" }        — the first two only
 { "$": "filter(local.tasks, { dueDate: { gte: local.weekStart, lt: local.weekEnd } })" }
 { "$": "find(local.signalTypes, { slug: 'like' }).id" }                                — undefined when nothing matches
 { "$": "count(local.rows) > 0 && local.searchText != ''" }
 { "$": "item.author == me.did ? 'mine' : 'theirs'" }
-{ "$": "\`\${count(spaceStore.members)} \${plural(count(spaceStore.members), 'Member', 'Members')}\`" }
-{ "$": "spaceStore.members.filter(m, m.did != me.did).map(m, m.handle).join(', ')" }
-{ "$": "post.author in spaceStore.mutedDids" }
+{ "$": "\`\${count(identity.memberDids)} \${plural(count(identity.memberDids), 'Member', 'Members')}\`" }
+{ "$": "identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m && m.did != me.did).map(m, m.handle).join(', ')" }
+{ "$": "post.author in identity.mutedDids" }
 
 Rules:
 - An expression naming event/arg/result at the TOP LEVEL of an $invoke's args, or as a $setLocal
@@ -376,7 +407,7 @@ the template was not written for. Put the query inside an $each over a list of m
 the row:
 {
   "type": "$each",
-  "props": { "items": { "$": "shapeStore.extractionTargets" }, "as": "target" },
+  "props": { "items": { "$": "shapeStore.interpretationCandidates" }, "as": "target" },
   "children": [{
     "type": "Column",
     "$queries": { "found": { "entity": { "$": "target" }, "order": { "createdAt": "asc" } } },
@@ -398,7 +429,7 @@ are on this canvas", or anything whose total or emptiness you need to read above
 {
   "$queries": {
     "produced": {
-      "entity": { "$": "shapeStore.extractionCandidates" },
+      "entity": { "$": "shapeStore.interpretationCandidates" },
       "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "local.callId" } },
       "order": { "createdAt": "desc" },
       "limit": 50
@@ -618,12 +649,16 @@ Call function: { "$callLocal": "fieldName" } — event handler that calls the fu
   The field must be declared as type: 'function' and set via $setLocal.
   Example: { "onClick": { "$callLocal": "onConfirm" } }
 State is created on mount and destroyed on unmount. Nested $localState declarations merge, inner fields shadow outer.
+Scope is where a node is WRITTEN, not where it is drawn: a route sees the $localState and $queries of
+the node that lists it and every node above it (the template root's included), and a panel's node in
+meta.panels sees the root's. A field written in a route or a panel is the same field the root reads.
+Nothing declared between a node and its { "type": "$routes" } outlet reaches the routes.
 Local values can be used in $invoke args: { "$invoke": "store.method", "args": [{ "$": "local.name" }] }
 
 Object-typed local state (consolidating related scalar fields):
 When several related fields share a common condition on their initial values (e.g. all null/empty when a store value is absent), prefer a single "object" field seeded from the store, then read sub-fields with dot-notation and write with merge.
 Example — location object (replaces 5 separate scalar fields with conditional initials):
-  "$localState": { "location": { "type": "object", "initial": { "$": "spaceStore.currentSpace.location" } } }
+  "$localState": { "location": { "type": "object", "initial": { "$": "spaceSettings.currentSpace.location" } } }
   Read:  { "$": "local.location.latitude" }, { "$": "local.location.city" }
   Write (picker confirm): { "$setLocal": "location", "value": { "$": "event.detail" } }
   Write (partial edit):   { "$setLocal": "location", "merge": { "city": { "$": "event.detail" } } }
@@ -789,7 +824,7 @@ Block-level structures use "type" starting with "$" for dynamic rendering of sch
 
 Each loop:
 { "type": "$each", "props": { "items": { "$": "storeName.arrayProperty" }, "as": "itemName" }, "children": [ ... ] }
-Renders children once for each item. The "as" name becomes a name expressions read — { "$": "itemName.title" }. Defaults to "item" — omit "as" unless you need a different name.
+Renders all of its children once for each item, in order — a row may be several nodes, and needs no box around them unless the layout wants one. The "as" name becomes a name expressions read — { "$": "itemName.title" }. Defaults to "item" — omit "as" unless you need a different name.
 
 Each row also gets two names describing its position in the list:
 - index — the 0-based position.
@@ -811,9 +846,19 @@ which is what a feed wants, and why absent must not read as "same as the last it
 
 Both shadow in a nested $each, exactly as the item does: the inner index restarts at 0.
 
+**Give a row an "id" and it keeps its place.** When every item of a store's list is a plain object
+with an id of its own, a row whose record changes is updated where it is: its $localState, whatever
+is typed into it and the page's scroll position all survive. A row is drawn afresh only when it
+moves, since its index and prev are handed to it when it is drawn. Items without ids, or with an id
+two of them share, are matched by identity instead, so a list that is rebuilt as new objects redraws
+every row on every change. A store that derives a list should give each row an id. A $query's rows
+are kept by id already.
+
 Conditional rendering:
 { "type": "$if", "props": { "condition": ..., "then": { ... }, "else": { ... } } }
-Renders "then" node if condition is truthy, else renders "else" node.
+Renders "then" node if condition is truthy, else renders "else" node. It takes no children — they
+would never be drawn, so the validator refuses them; several nodes go in "then" as one node with no
+type holding them.
 Supports enterTransition / exitTransition for CSS animations when the node mounts/unmounts.
 TransitionConfig = TransitionEffect | TransitionEffect[]
 TransitionEffect = { type: 'fade'|'slide'|'scale'|'reveal'|'pulse', duration?: ms, easing?: string, delay?: ms, direction?: 'left'|'right'|'up'|'down', distance?: string, axis?: 'block'|'inline' }
@@ -836,9 +881,9 @@ the first frame reads as a jump, however smooth the size change is.
 A reveal in an exitTransition also decides when the node unmounts — the node stays mounted for the
 longest effect in the config, so the collapse finishes before the content is removed.
 
-Viewport / mount / condition animation (child always in DOM):
-{ "type": "$animate", "props": { "condition"?: SchemaProp, "scrollReveal"?: true | number, "scrollLeave"?: true | number, "scrollPast"?: string, "enterTransition"?: TransitionConfig, "exitTransition"?: TransitionConfig }, "children": [<node>] }
-The child is always mounted. fade/slide/scale are CSS transitions (opacity/transform); reveal animates the element's own size; pulse is a real CSS @keyframes loop — use this for scroll-reveal effects.
+Viewport / mount / condition animation (children always in DOM):
+{ "type": "$animate", "props": { "condition"?: SchemaProp, "scrollReveal"?: true | number, "scrollLeave"?: true | number, "scrollPast"?: string, "enterTransition"?: TransitionConfig, "exitTransition"?: TransitionConfig }, "children": [<node>, …] }
+The children are always mounted, and move as one. fade/slide/scale are CSS transitions (opacity/transform); reveal animates the element's own size; pulse is a real CSS @keyframes loop — use this for scroll-reveal effects.
 Do NOT use $animate when the child should be absent from the DOM. Use $if for conditional DOM presence.
 For an open/close that must NOT destroy what is inside it — a section holding a scroll position, a
 half-typed field, or a live subscription a collapsed row shouldn't tear down — use $animate with
@@ -865,7 +910,7 @@ scrollPast: "element-id" watches a sentinel element (by DOM id) go past the $ani
   then wrap the mini-profile in $animate with scrollPast pointing to that sentinel's id.
   scrollPast is mutually exclusive with scrollReveal/scrollLeave.
 Without condition or a scroll trigger, the enterTransition runs once on mount.
-Only one child node is supported.
+Every child is drawn, inside the one animated wrapper.
 Example (condition-driven disclosure — a collapsible group whose rows hold live store bindings and
 must not resubscribe every time it opens):
 {
@@ -948,7 +993,8 @@ Module slot outlet:
 Renders whatever other feature modules have contributed to that anchor, in order. Only meaningful
 inside a module's own chrome: the module declares the anchor name in its \`anchors\` list and marks
 where contributions land with this. Resolves to nothing when no module has contributed — no empty
-container, no gap. Templates have no use for it; chrome is the host's and the modules', not a
-template's.
+container, no gap. A template may not write one: chrome is the host's and the modules', not a
+template's, so in a template it has nothing to resolve it — the validator refuses it, and the page
+would draw an "Unknown component" marker. Place the module's part with $part instead.
 `;
 }

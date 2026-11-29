@@ -1,5 +1,7 @@
 import type { HostFileSaver } from '@we/design-utils';
 
+import type { PlatformPort } from './port';
+
 export type { HostFileSaver };
 
 export interface AppConfig {
@@ -148,9 +150,14 @@ export interface ExecutorSettings {
 }
 
 export interface ExecutorHost {
-  getSettings(): Promise<ExecutorSettings>;
+  /**
+   * Settings the host keeps and passes to the backend at startup. Absent where the backend keeps
+   * them in its own config file, which the settings page reaches through
+   * `RuntimeAdminPort.executorConfig` instead (Electron).
+   */
+  getSettings?(): Promise<ExecutorSettings>;
   /** Written immediately; takes effect the next time the backend starts. */
-  setSettings(settings: Partial<ExecutorSettings>): Promise<ExecutorSettings>;
+  setSettings?(settings: Partial<ExecutorSettings>): Promise<ExecutorSettings>;
   /**
    * Start the backend over, so written settings take effect.
    *
@@ -172,13 +179,18 @@ export interface ExecutorHost {
 /**
  * Where the host is running, and what that implies for locating things.
  *
+ * It is a {@link PlatformPort} too: the environment the stores run in (storage, the address, the
+ * window, the drawn document) is part of where the app is running, so the app that says it supplies
+ * it, and the stores take this one object as `platform`. A browser renderer spreads
+ * `createBrowserPlatform()` into its adapter; a host that is not a browser supplies its own.
+ *
  * Deliberately knows nothing about the data layer — obtaining a client is `BackendConnector`'s job
  * (`shared/backend/types.ts`). The two were one interface until they proved to vary independently:
  * `resolveAppUrl` differs per platform, `connect()` differs per data layer, and a host picks each
  * without reference to the other. The practical symptom was that this file imported `@coasys/ad4m`
  * purely for a return type, so every host that wanted `isDesktop` also named the data layer.
  */
-export interface PlatformAdapter {
+export interface PlatformAdapter extends PlatformPort {
   // Resolve app URL for iframes (platform-specific)
   // - Dev mode: Returns devServer URL (http://localhost:PORT)
   // - Production: Platform-specific resolution
@@ -229,47 +241,6 @@ export interface PlatformAdapter {
    * that needs it is the one the OS did not take.
    */
   screenSources?: ScreenSourceHost;
-
-  /**
-   * The person's master key, kept by the host's custody service behind its own window.
-   *
-   * Present only on the desktop shell that has one (Tauri). The app never receives a word, a
-   * passphrase or a key through it: it asks the host to open a step, the host's identity window
-   * runs it, and the app learns the outcome and reads public state again. Absent everywhere else,
-   * where Settings shows the key log and the devices but offers no change to them.
-   */
-  identity?: IdentityHost;
-}
-
-/** A change to the identity the host's identity window can run. */
-export type IdentityStep = { kind: 'create' } | { kind: 'add-device' } | { kind: 'revoke'; keyId: string };
-
-/** How a step ended. */
-export type IdentityStepOutcome = 'done' | 'cancelled' | 'failed';
-
-/** What the custody service may tell the main window: public facts, never a secret. */
-export interface CustodyPublic {
-  /** The identity this computer's custody holds a master key for, or `null`. */
-  did: string | null;
-  /** The index of the master key held here, if one is. */
-  holdsMaster: { index: number } | null;
-  /** How the custody is unlocked on this computer: the OS prompt, or a passphrase it asks for. */
-  unlock: 'touch-id-or-password' | 'passphrase' | null;
-  /**
-   * Why no identity step can run on this computer, in words a person reads — the executor reports
-   * no identity store (`identity.status.store` is null: its network names none), or one it trusts
-   * no key for (a store URL given without its key), so it would refuse everything it publishes.
-   * Absent or null when steps can run, and while the executor is not answering yet.
-   */
-  blocked?: string | null;
-}
-
-export interface IdentityHost {
-  /** Opens the identity window on `step`; resolves when the step ends there. */
-  open(step: IdentityStep): Promise<IdentityStepOutcome>;
-  publicState(): Promise<CustodyPublic>;
-  /** Called when the custody's public state changes. Returns the unsubscribe. */
-  onCustodyChanged?(listener: (state: CustodyPublic) => void): () => void;
 }
 
 /** One thing that could be shared, as the host describes it. */

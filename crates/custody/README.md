@@ -19,6 +19,13 @@ keychain beside it asks for none — and only a new key goes to the keychain or 
 when this build can use one. Nothing moves on its own; a key kept on both sides, or a store that
 cannot say whether it holds one, is refused rather than guessed at.
 
+The folder is shared; the macOS keychain is not, in practice. A key in the data-protection keychain
+is readable only by a build signed with the same `keychain-access-groups` entitlement. The Electron
+sidecar carries none, so it reads only the sealed files: a key a signed Tauri build put in the
+keychain is not usable from the Electron app, and the identity it belongs to cannot be changed
+there. A key in a sealed file opens from either app with its passphrase. On Linux both apps reach
+the same Secret Service.
+
 The crate runs the identity client's flows — make the identity, add a device, revoke one — and
 reaches the executor only over its RPC with the admin credential. It is its own crate so nothing of
 it links the executor; `tests/boundary.rs` keeps it so. No Windows: the desktop apps start there
@@ -54,13 +61,22 @@ step can wait for minutes while `cancel` and `publicState` are answered. When st
 step is cancelled and the process exits 0, so it never outlives its host; a bad configuration exits 2.
 Log lines go to stderr and carry no secret.
 
+**What is wiped, and what is not.** The master key, the seed and the words are held in `Secret`s and
+`Zeroizing` buffers inside this crate, wiped when the step that made them ends. A word or a passphrase
+the person types is copied before it gets here — by the window, the host's IPC, the JSON line and
+serde — and those copies are not this crate's to wipe; it moves each into a `Secret` on arrival, so it
+keeps no copy of its own past the step.
+
 ## The identity store
 
 **The network names its identity store, not WE.** The executor's bootstrap seed carries
 `identityStore: { url, keys }` — the store's URL and the keys that sign its heads — and the
 executor uses that store unless it is given another. WE holds no store URL or key of its own; the
 mainnet seed names `https://store.ad4m.dev` and its key, so an ordinary build makes, links and
-revokes identities with no configuration.
+revokes identities with no configuration. An account set up before seeds carried `identityStore`
+keeps its old `mainnet_seed.seed` (both apps run `init` only when there is none); the executor
+reads a seed without the field as its compiled-in network's store, so that account needs nothing
+either.
 
 A build on another store passes it to the executor as two settings, named as the executor's own CLI
 names them: `AD4M_IDENTITY_STORE_URL` (where the store is) and `AD4M_IDENTITY_STORE_KEYS` (its
@@ -85,7 +101,7 @@ AD4M_IDENTITY_STORE_URL=<store url> AD4M_IDENTITY_STORE_KEYS=<store key> pnpm el
 **What store the executor uses, and whether it trusts it, is the executor's answer:**
 `identity.status` reports `store: { url, trusted } | null`. The custody service asks it before every
 step and for its public state (`status_and_store`, `trusted_store` in `src/service.rs`), in the Tauri
-app and the sidecar alike; it restates no rule of the executor's. Add a device names `store.url` in
+app and the sidecar alike; it restates no rule of the executor's. Link a device names `store.url` in
 its offer link, which the claiming device publishes through.
 
 **With no store, or one the executor trusts no key for, nothing can make or change an identity, and
@@ -108,7 +124,7 @@ computer, so an account only finishes — or reports — an incept that lists it
 key. An incept that can never be published is not retried forever: one whose executor already
 speaks for another identity is forgotten, and one the store refused for good (its key already in a
 key log, a different log under its identifier, an event it calls invalid) is shown with its cause
-when the person next makes an identity, with "Discard it" to forget it. Discarding forgets the
+when the person next makes an identity, with "Discard" to forget it. Discarding forgets the
 incept only; the master key stays where it rests.
 
 ## Testing
@@ -129,11 +145,16 @@ cargo test --config "$P.ad4m-identity-client.path=\"$A/ad4m-identity-client\"" \
 ```
 
 The end-to-end test runs the three flows against a real identity-store and two real executors; see
-the header of `tests/live.rs` for what it needs:
+the header of `tests/live.rs` for what it needs. The executors are the one every WE live test runs
+(`scripts/ad4m-executor.mjs --path`: `AD4M_EXECUTOR`, else the pinned download). `AD4M_REPO` names an
+ad4m checkout only for the identity-store binary and its `tests/js` language directories:
 
 ```sh
+pnpm e2e custody-live          # from the repository root
 CUSTODY_LIVE=1 AD4M_REPO=<ad4m> cargo test --features cheap-kdf --test live -- --nocapture
 ```
+
+It is a live contract test; `docs/testing/e2e.md` places it among the others.
 
 In the Tauri app build the generated `Cargo.toml` patches this crate's ad4m crates to the seed's
 checkout (`apps/we-tauri/src-tauri/Cargo.toml.template`), so there is one ad4m in the binary.

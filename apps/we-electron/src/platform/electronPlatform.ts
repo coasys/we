@@ -22,19 +22,14 @@ export const electronPlatform = createDesktopPlatform({
     remove: (id) => window.electron.removeAccount(id),
     applySelection: () => window.electron.applyAccountSelection(),
   },
-  // The executor is a child process here, so restarting it leaves the window in place.
+  // The executor is a child process here, so restarting it leaves the window in place. Its settings
+  // are its own config file, which the settings page writes through `runtime.setConfig`, so the
+  // host keeps none.
   executor: {
-    getSettings: () => window.electron.getExecutorSettings(),
-    setSettings: (settings) => window.electron.setExecutorSettings(settings),
     restart: () => window.electron.restartExecutor(),
     chooseFile: (options) => window.electron.chooseFile(options),
   },
   saveFile: (file) => window.electron.saveFile(file),
-  /*
-    The preload's bridge is the host itself: the main process opens the identity window, runs the
-    step through the custody sidecar, and answers `open` with how it ended. Absent on Windows.
-  */
-  identity: window.electron.identity,
   /*
     Only reached on a machine whose OS has no picker of its own — the main process asks, and it only
     asks where Electron did not use the system picker. See `askRendererForScreenSource` there.

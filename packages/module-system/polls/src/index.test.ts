@@ -10,13 +10,13 @@ import { pollOptions, tally } from './functions';
 import { createModule, pollsModule } from './index';
 
 describe('the polls module', () => {
-  it('is backend- and framework-agnostic, and asks for one kernel', () => {
+  it('is backend- and framework-agnostic, and asks for no kernel', () => {
     expect(pollsModule.manifest.requires?.backends).toBeUndefined();
     expect(pollsModule.manifest.requires?.frameworks).toBeUndefined();
-    expect(pollsModule.manifest.requires?.kernels).toEqual(['records']);
+    expect(pollsModule.manifest.requires?.kernels).toBeUndefined();
     expect(checkModuleCompatibility(pollsModule, { backend: 'inmemory', framework: 'react' }).compatible).toBe(true);
     expect(checkModuleCompatibility(pollsModule, { backend: 'ad4m', framework: 'solid', kernels: [] }).compatible).toBe(
-      false,
+      true,
     );
   });
 
@@ -38,7 +38,7 @@ describe('the polls module', () => {
   });
 
   it('is described to a person as storage in the space and nothing else alarming', () => {
-    expect(moduleCapabilities(pollsModule)).toEqual(['kernel:records', 'storage:space']);
+    expect(moduleCapabilities(pollsModule)).toEqual(['storage:space']);
   });
 
   it('publishes what its card reads and keeps nothing hidden it does not need to', () => {
@@ -60,54 +60,6 @@ describe('the polls module', () => {
 
   it('exports the one factory shape the generated registry imports', () => {
     expect(createModule({ components: {} })).toBe(pollsModule);
-  });
-});
-
-describe('tally with a vote still in flight', () => {
-  const mine = { poll: 'p1', author: 'did:me', option: 'coffee' };
-
-  it('counts the held vote, so the bars move on the press', () => {
-    // Without it the bars sit still for a round trip and the press reads as having failed — the
-    // vote is written, and the tally beside it is the only thing that could say so.
-    const rows = tally({ votes: [], options: 'tea,coffee', pending: mine });
-    expect(rows.find((row) => row.option === 'coffee')?.count).toBe(1);
-    expect(rows.find((row) => row.option === 'tea')?.count).toBe(0);
-  });
-
-  it('counts it in PLACE of this agent’s stored vote, never as well', () => {
-    /*
-      The case a naive overlay gets wrong. Changing a vote from tea to coffee leaves the tea row in
-      the query result for a round trip; adding the held vote on top makes the total two for one
-      person, so every share is wrong and both bars are drawn from a number nobody voted for.
-    */
-    const rows = tally({
-      votes: [
-        { author: 'did:me', option: 'tea' },
-        { author: 'did:them', option: 'tea' },
-      ],
-      options: 'tea,coffee',
-      pending: mine,
-    });
-    expect(rows.find((row) => row.option === 'tea')?.count).toBe(1);
-    expect(rows.find((row) => row.option === 'coffee')?.count).toBe(1);
-    expect(rows.reduce((sum, row) => sum + row.count, 0)).toBe(2);
-  });
-
-  it('leaves everybody else alone', () => {
-    const rows = tally({
-      votes: [
-        { author: 'did:a', option: 'tea' },
-        { author: 'did:b', option: 'tea' },
-      ],
-      options: 'tea,coffee',
-      pending: mine,
-    });
-    expect(rows.find((row) => row.option === 'tea')?.count).toBe(2);
-  });
-
-  it('ignores a pending that is not a vote — pure and total, like the rest', () => {
-    const rows = tally({ votes: [{ author: 'did:a', option: 'tea' }], options: 'tea', pending: { poll: 'p1' } });
-    expect(rows.find((row) => row.option === 'tea')?.count).toBe(1);
   });
 });
 

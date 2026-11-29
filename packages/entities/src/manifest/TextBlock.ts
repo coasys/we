@@ -5,7 +5,7 @@ import type { CoreEntityDef } from './defs';
  *
  * `text` is canonical — the one string search, transcripts, the notes module and the AI read.
  * Inline structure lives beside it in `marks`, as standoff annotations (see `@we/block-shared`'s
- * `marks.ts`): a JSON array of `{ start, end, type, ...data }` ranges over the text, offsets in
+ * `marks.ts`): a list of `{ start, end, type, ...data }` ranges over the text, offsets in
  * Unicode code points. **A block with `text` and no `marks` is one unmarked span**, so a writer
  * that knows nothing about marks — a transcriber, a plain textarea — produces a well-formed block.
  * The same holds for the structural fields: a block with only `text` is a paragraph.
@@ -40,13 +40,27 @@ export const TextBlock: CoreEntityDef = {
       align: { type: 'string', predicate: 'we://align', default: '' },
       /** `rtl` when set. */
       direction: { type: 'string', predicate: 'we://direction', default: '' },
-      /** The block's words, and the one string search, transcripts, notes and the AI all read. */
-      text: { type: 'string', predicate: 'we://text', default: '', control: 'textarea' },
       /**
-       * Inline structure over `text`, as standoff annotations — a JSON array of
-       * `{ start, end, type, ...data }` ranges, offsets in Unicode **code points**, empty string for
-       * none. Types are `strong`, `em`, `underline`, `strike`, `code`, `link` (with `href`),
-       * `nodeLink` and `mention` (with `did`).
+       * The block's words, and the one string search, transcripts, notes and the AI all read.
+       *
+       * A line typed into a conversation is drawn as markdown — by a person or a bot, with no flag
+       * saying so, as chat apps draw every message. What a bot writes is markdown already: `- ` lists,
+       * numbered steps, paragraphs. A transcribed line is drawn as said. The markdown stays here as
+       * written, and the drawing is derived (`lineContent` in `@we/messages`).
+       */
+      text: {
+        type: 'string',
+        predicate: 'we://text',
+        default: '',
+        control: 'textarea',
+        interpretationHint:
+          'In a conversation, drawn as markdown: headings, lists, emphasis, inline code, code blocks and links render. A line is read in a narrow column, so short paragraphs and lists read better than one long block; put paths, hashes and commands in inline code. A mention is a mention mark over @Name in marks, its offsets counted in text as stored, markdown included.',
+      },
+      /**
+       * Inline structure over `text`, as standoff annotations — a list of
+       * `{ start, end, type, ...data }` ranges, offsets in Unicode **code points**, absent for none.
+       * Types are `strong`, `em`, `underline`, `strike`, `code`, `link` (with `href`), `nodeLink` and
+       * `mention` (with `did`).
        *
        * A block with `text` and no `marks` is one unmarked span, which is what makes a writer that
        * knows nothing about marks — a transcriber, a plain textarea — produce a well-formed block.
@@ -55,7 +69,7 @@ export const TextBlock: CoreEntityDef = {
        * relation beside it: a mention is also a `we://mention` link on the root, which is where
        * "who is named in this post" is answered.
        */
-      marks: { type: 'json', predicate: 'we://marks', default: '' },
+      marks: { type: 'json', predicate: 'we://marks' },
       /**
        * How this text came to be — empty for an ordinary block, and one of three words inside a
        * transcript.
