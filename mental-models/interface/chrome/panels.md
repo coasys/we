@@ -22,7 +22,8 @@ A **panel** is a surface that a module, the editor or a template opens beside th
 5. Who moves for whom: chrome at an edge moves inward for a displacing panel; a floating panel clears the chrome itself; nothing moves for a floating panel. The rail moves down to clear the call bar (`railBand`).
 6. The shell publishes the result as CSS variables (`--we-chrome-<edge>`, `--we-chrome-rail-width`, `--we-panel-chrome-top`). Chrome reads these variables and does not calculate them again (`chromeInsets.test.ts`).
 7. A template declares its panels in `meta.panels`. An entry with `home: '<outlet name>'` starts inline in that `$panels` outlet. The semantic validator gives an error for a `$panels` inside a panel's node, so a panel lane holds sections and a section holds no panel lane.
-8. `shellStore.openPanel(panel, inputs)` opens one more instance of a template's panel. `saveLayout` and `applyLayout` keep named layouts. Each panel body starts with `panelShell` or `panelHeader` from `@we/schema-kit`.
+8. `viewState.openPanel(panel, inputs)` opens one more instance of a template's panel. `saveLayout` and `applyLayout` keep named layouts. Each panel body starts with `panelShell` or `panelHeader` from `@we/schema-kit`.
+9. `kernels/dockLayout.ts` is the set of entry points of the geometry, data in and data out, with recorded vectors (`vectors/dockLayout.json`), so another host can lay out panels as WE does.
 
 What a module declares (`panels`, `close`, `reserve`): [Contributions](../../modules/contract/contributions.md).
 
@@ -33,7 +34,8 @@ What a module declares (`panels`, `close`, `reserve`): [Contributions](../../mod
 - [dockGeometry.ts](../../../packages/app-shell/src/shared/dockGeometry.ts): the geometry rules as pure functions (`SNAP_POINTS`, `EDGES`, `FloatPlacement`, `chooseTarget`, `layerOrder`, `railBand`).
 - [packages/app-shell/src/shared/registries/](../../../packages/app-shell/src/shared/registries): [dockRegistry.ts](../../../packages/app-shell/src/shared/registries/dockRegistry.ts) (`dockRegistry`, `frameBox`), [templatePanels.ts](../../../packages/app-shell/src/shared/registries/templatePanels.ts), [homeLanes.ts](../../../packages/app-shell/src/shared/registries/homeLanes.ts), [panelInstances.ts](../../../packages/app-shell/src/shared/registries/panelInstances.ts), [shellDocks.ts](../../../packages/app-shell/src/shared/registries/shellDocks.ts), [editorDocks.ts](../../../packages/app-shell/src/shared/registries/editorDocks.ts).
 - [packages/app-shell/src/frameworks/solid/components/](../../../packages/app-shell/src/frameworks/solid/components): `PanelHost`, `PanelGroup`, `PanelLane`, `EdgeLanes`, `LaneDivider`, `PanelMotion`.
-- [ShellStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/ShellStore.tsx): the panel state and the CSS variables.
+- [kernels/dockLayout.ts](../../../packages/app-shell/src/shared/kernels/dockLayout.ts): the geometry for another host.
+- [ShellStore.ts](../../../packages/app-shell/src/shared/stores/ShellStore.ts) and its parts in [stores/shell/](../../../packages/app-shell/src/shared/stores/shell) (`docks.ts`, `arrangement.ts`, `dockStyle.ts`): the panel state and the CSS variables.
 - [panelShell.ts](../../../packages/schema-system/kit/src/layout/panelShell.ts).
 - [docs/architecture/chrome-and-panels.md](../../../docs/architecture/chrome-and-panels.md).
 

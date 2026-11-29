@@ -27,7 +27,7 @@ The **backend contract** is the set of ports in `@we/backend-shared` that every 
 | `transcription`                                                                                                            | no       | `TranscriptionPort`: lists the transcription models (`TranscriptionRecord`) and opens a stream that takes utterances and returns text    |
 | `runtime`, `models`, `languageModel`, `agents`, `interpretation`, `workflows`, `references`, `call`, `identity`, `persons` | no       | runtime administration, AI models, text generation, agents, interpretation, workflows, referrers of a value, calls, identity and persons |
 
-`BackendPortsContext` gives the adapter `selfId` and `afterFirstScreen`. The connector that builds the ports belongs to [Backend connector](../../hosts/platform/backend-connector.md). The space policy format (`policy.ts`) also lives in this package; its owner page is [Policy](../spaces/policy.md).
+`BackendPortsContext` gives the adapter `selfId` and `afterFirstScreen`. The connector that builds the ports belongs to [Backend connector](../../hosts/platform/backend-connector.md). The space policy format (`policy.ts`) also lives in this package; its owner page is [Policy](../spaces/policy.md). The format of a declared operation is in `manifest.ts`; its owner page is [Declared operations](../entities/operations/README.md). `matchesWhere` (`whereMatch.ts`) is the one JavaScript evaluator of a where-object ([Query planning](queries.md)).
 
 </details>
 

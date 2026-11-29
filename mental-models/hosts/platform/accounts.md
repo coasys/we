@@ -1,6 +1,6 @@
 # Accounts
 
-An **account** is a data directory that holds at most one agent's keys and data. A desktop target keeps a list of accounts, starts the executor against the selected one, and switches by restarting the executor. `AccountStore` is the Solid binding over `PlatformAdapter.accounts`. It reads nothing from the backend, so the boot screen can list accounts before an executor answers.
+An **account** is a data directory that holds at most one agent's keys and data. A desktop target keeps a list of accounts, starts the executor against the selected one, and switches by restarting the executor. `AccountStore` reads `PlatformAdapter.accounts`. It reads nothing from the backend, so the boot screen can list accounts before an executor answers.
 
 **Why:** The executor takes one data path at startup and keeps it until it stops, so a switch can only be a restart (`AccountHost` in `shared/platform/types.ts`). All accounts and the registry sit in one container, `<data>/we-accounts/` inside the default data directory. A rename of that one directory moves every account and its metadata together, and Electron and Tauri read the same list (`accounts.js`). The registry does not decide which accounts exist: `list()` scans the disk, and the registry adds names and pictures.
 
@@ -22,7 +22,7 @@ The web target has no `accounts`: `accountStore.canManageAccounts` is false and 
 <details><summary>Where in the code</summary>
 
 - [shared/platform/types.ts](../../../packages/app-shell/src/shared/platform/types.ts): `Account`, `AccountHost`.
-- [stores/AccountStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/AccountStore.tsx): `canManageAccounts`, `switchingTo`.
+- [shared/stores/AccountStore.ts](../../../packages/app-shell/src/shared/stores/AccountStore.ts): `canManageAccounts`, `switchingTo`.
 - [we-electron/electron/accounts.js](../../../apps/we-electron/electron/accounts.js): `createAccountRegistry`, `hasAgent`, `looksLikeAd4mData`, `pruneAbandoned`, `resolveActivePath`.
 - [we-tauri/src-tauri/src/accounts.rs](../../../apps/we-tauri/src-tauri/src/accounts.rs): `AccountRegistry`, the same registry in Rust; [commands/accounts.rs](../../../apps/we-tauri/src-tauri/src/commands/accounts.rs).
 

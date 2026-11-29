@@ -44,6 +44,8 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Capability group** (`TEMPLATE_SURFACE`, groups such as `content`, `navigation`, `space-admin`): A named set of store members that a template tier grants. A member that no granted group holds is absent from the template bag. Example: "The `appearance` capability group lets a space template choose among the agent's themes." [Template tiers](interface/templates/tiers.md)
 
+**Capability profile** (`CAPABILITY_PROFILES`, `PROFILE_HOMES`, `meta.requires.profiles`): A named set of members that any host can provide, read under its namespace, such as `navigation.params`. There are seven: `navigation`, `view-state`, `layout`, `presence`, `identity`, `space-settings` and `appearance`. A capability group still decides the grant. Example: "`navigation.viewNav` is a member of the `navigation` capability profile." [Template tiers](interface/templates/tiers.md)
+
 **Cartridge** (`packages/templates/cartridges/`): The TypeScript source of a bundle that WE ships. A build step writes the bundle file from it. Example: "Change the cartridge, then generate the bundle again." [Bundles](interface/templates/bundles.md)
 
 **Chrome** (`HOST_PARTS`, `dockGeometry.ts`, `--we-chrome-<edge>`): The app furniture around a template that stays across spaces: the sidebar, the module rail, the call bar and the editing bar. Example: "Chrome at an edge moves inward for a displacing panel." [Chrome](interface/chrome/README.md)
@@ -60,6 +62,8 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Conformance suite** (`@we/backend-conformance`, `describeBackendConformance`, `ConformanceHarness`): One suite of the backend contract's behaviour that every backend runs through its own harness. Example: "The AD4M adapter runs the conformance suite through `test:live`." [Conformance suite](data/adapters/conformance.md)
 
+**Conformance vector** (`@we/template-conformance`, `vectors/*.json`): A recorded case of the template language: an input and the output that a conforming implementation gives. The TypeScript implementation records the outputs. Example: "Another host renders each conformance vector of the render family." [Conformance](interface/renderer/conformance.md)
+
 **Content region** (`--we-chrome-left`, `-right`, `-top`, `-bottom`): The window minus the app's frame and minus each panel that displaces. The shell publishes its edges as CSS variables. Example: "The space template renders inside the content region." [Chrome](interface/chrome/README.md)
 
 **Credential field** (`CredentialField`, `credential.ts`): The host-drawn password input on the boot screen. It writes the password to `credential.ts`, and the unlock and account-setup calls read it from there, so a template never holds the password. Example: "The boot template places the credential field, and the template sees only that a password is entered." [Protected pieces](interface/chrome/protected-pieces.md)
@@ -69,6 +73,8 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 **Data source** (`RendererDataBindings`, `DataBindingDeps`, `BackendPorts.dataBindings`): The part of the backend contract that the schema renderer reads data through: `$currentDataset`, `$getEntity`, `$getEntityForDataset`, `$queryAdapter` and the other bindings that the host adds to a template's store bag. Example: "`TemplateProvider` builds the data source from the current dataset handle and the profile cache." [Data source](data/backend/data-source.md)
 
 **Dataset** (`DatasetRef`, `DatasetHandle`, `DatasetLifecyclePort`): The neutral name for one queryable data container; on AD4M it is a perspective. A `DatasetRef` pairs its id, name and shared address with an opaque handle that only the backend reads. Example: "Each space is backed by one dataset." [Dataset lifecycle](data/backend/lifecycle.md)
+
+**Declared operation** (`OperationDefinition`, `runOperation`, `registerOperations`, `CORE_OPERATIONS`): A compound write declared as data in a manifest, under a namespace (`core`, a module id or a bundle id), and run by one runner in one transaction. Example: "`deleteRecords` runs `core.deleteRecords` once." [Declared operations](data/entities/operations/README.md)
 
 **Definition** (`$defs`, `$ref`, `definitions.ts`): A node tree that a template holds once in its root `$defs` and uses at each `$ref` node. A patch inside a definition changes every use; a `split` patch gives one use its own copy. Example: "The card is one definition with six uses." [Schema nodes](interface/schema/nodes.md)
 
@@ -90,7 +96,7 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Expander** (`Expander`): A graph plugin that answers "what is next to this node" for the node kinds it claims. All expanders that claim a node run, and their results merge by address. Example: "The `collection` expander opens a collection into its children." [Protocol](modules/graph-system/protocol.md)
 
-**Expression** (`{ $: '<source>' }`, `evaluateExpression`, `ast.ts`): A prop or child value that computes a value from stores, local state and bound names with one closed grammar. A capability that the grammar lacks goes into the function library. An AD4M expression (content at a URL) keeps its AD4M meaning and is always written "AD4M expression". Example: "`{ $: 'spaceStore.viewNav' }` is an expression." [Expressions](interface/schema/expressions.md)
+**Expression** (`{ $: '<source>' }`, `evaluateExpression`, `ast.ts`): A prop or child value that computes a value from stores, local state and bound names with one closed grammar. A capability that the grammar lacks goes into the function library. An AD4M expression (content at a URL) keeps its AD4M meaning and is always written "AD4M expression". Example: "`{ $: 'navigation.viewNav' }` is an expression." [Expressions](interface/schema/expressions.md)
 
 **Feature module** (`ModuleDefinition`, `createModule(host)`): A capability that a space or an agent turns on. It is a manifest and contributions as data, plus at most one store factory as code, and it is built in through the seed. Example: "The polls feature module adds two entities, a block and a view." [Modules](modules/README.md) — not: add-on
 
@@ -110,13 +116,15 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **History** (`@we/history`, `createHistory`, `HistoryEntry`, `canvasHistory`): A private stack of this agent's own inverse writes, applied as new forward writes, in one scope. Undo puts a change back; it does not restore a snapshot. Example: "`undoCanvas` replays the last move from the canvas history." [Records](data/stores/records.md)
 
-**Hold** (`Held`, `Holds`, `Optimism.hold`): One value that the screen draws before its write comes back, by key, with the data's value at the first draw after the write as its baseline. Not the same as a module's `holds`. Example: "The hold retires when an answer later than the write arrives." [Optimism](data/stores/optimism.md)
+**Hold** (`Held`, `Holds`, `hold`): One value that the screen draws before its write comes back, by key, with the data's value at the first draw after the write as its baseline. Not the same as a module's `holds`. Example: "The hold retires when the data differs from its baseline." [Optimism](data/entities/operations/optimism.md)
 
 **Holds** (`contributes.holds`): A store key. While it is true, the module's chrome stays on screen in a space that has not enabled the module. Not the same as a hold. Example: "The call module's `holds` is `active`, so its chrome stays while the agent opens another space during a call." [Contributions](modules/contract/contributions.md)
 
 **Host part** (`HOST_PART_IDS`, `HOST_PARTS`, `{ type: '$part' }`): A piece that the host draws and an app template places by id: `host.sidebar`, `host.rail`, `host.signIn.form` and `host.signIn.accounts`. Example: "The app template places the `host.rail` host part." [Chrome](interface/chrome/README.md)
 
 **Host source** (`$sources` in the template bag, for example `arrangedBoard`, `calendarMonth`): A function that the host gives to expressions for a calculation the function library does not have. An expression call that is not a library function goes to a host source. Example: "`arrangedBoard` is the host source that calculates a board's columns." [Expressions](interface/schema/expressions.md)
+
+**Host-only member** (`hostOnlyUses`, a store name in a template such as `spaceStore.policy`): A member of the template bag that is in no capability profile, so it works only on WE's host. Example: "The validator warns about the host-only members of a portable template." [Template tiers](interface/templates/tiers.md)
 
 **Identity window** (`@we/identity-window`, `runIdentityWindow`, `IdentityTransport`, `identityWindow.js`): The separate desktop window that is the only page that runs a change to the identity. It draws the custody service's screens and sends back what the person types. Example: "The identity window shows the recovery words." [Identity window](hosts/identity/identity-window.md) — not: key window, vault window
 
@@ -146,17 +154,23 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Node operator** (`$each`, `$single`, `$if`, `$agent`, `$routes`, `$animate`, `$surface`, `$part`, `$panels`, `$slot`, `$ref`): A node whose `type` starts with `$`. It controls structure, not appearance. Example: "`$each` is the node operator for a list." [Node operators](interface/schema/operators.md)
 
-**Optimism** (`@we/optimism`, `createOptimism`, `Rules`): The package that holds values drawn before their writes come back and decides, by five rules, when to stop believing them. It is a promise about presentation, not a cache and not part of the backend contract. Example: "`RecordStore` uses optimism for card styles." [Optimism](data/stores/optimism.md)
+**Node prop** (`COMPONENT_NODE_PROPS`, `nodePropsOf`): A component prop typed as an element, such as `FlipCard`'s `front`, whose node the renderer draws and gives to the component. Example: "Write the card's back face as a node prop." [Schema nodes](interface/schema/nodes.md)
 
-**Panel** (`dockRegistry`, `PanelHost`, `meta.panels`, `shellStore.openPanel`): A surface that a module, the editor or a template opens beside the content. The host chooses where it goes, and it is floating, snapped, displacing or maximised. The code also calls it a dock. Example: "Notes open as a floating panel." [Panels](interface/chrome/panels.md) — not: flyout
+**Optimism** (`@we/optimism`, `hold`, `done`, `reconcile`, `Rules`): The package of pure functions that hold values drawn before their writes come back and decide, by five rules, when to stop believing them. It is a promise about presentation, not a cache and not part of the backend contract. Example: "A live read applies the optimism rules to each prediction it draws." [Optimism](data/entities/operations/optimism.md)
+
+**Panel** (`dockRegistry`, `PanelHost`, `meta.panels`, `viewState.openPanel`): A surface that a module, the editor or a template opens beside the content. The host chooses where it goes, and it is floating, snapped, displacing or maximised. The code also calls it a dock. Example: "Notes open as a floating panel." [Panels](interface/chrome/panels.md) — not: flyout
 
 **Panel lane** (`PanelLane`, `EdgeLanes`, `$panels`, `band`): A row of panels along one axis: a band at a window edge, or a `$panels` outlet in a template. Panels that share a place in a panel lane are a group, drawn as tabs. Example: "The template's `$panels` outlet is a panel lane." [Panels](interface/chrome/panels.md)
 
 **Personal space** (`access: 'personal'`, `createSpace`): A space whose dataset is local and not published. Example: "A personal space can still be listed in the global dataset." [Spaces](data/spaces/README.md)
 
-**Platform adapter** (`PlatformAdapter`, `webPlatform`, `electronPlatform`, `tauriPlatform`, `previewPlatform`): The object that a target gives the app shell to say where WE runs: app URLs, desktop or not, development or not, and the optional host parts such as accounts and executor settings. Example: "The web platform adapter has no `accounts`." [Platform](hosts/platform/README.md)
+**Platform adapter** (`PlatformAdapter`, `webPlatform`, `electronPlatform`, `tauriPlatform`, `previewPlatform`): The object that a target gives the app shell to say where WE runs: app URLs, desktop or not, development or not, and the optional host parts such as accounts and executor settings. It extends the platform port. Example: "The web platform adapter has no `accounts`." [Platform](hosts/platform/README.md)
+
+**Platform port** (`PlatformPort`, `createBrowserPlatform`, `createTestPlatform`, `port.ts`): What a store reaches of the place it runs: storage, the address and history, the window, animation frames, an image codec and the drawn document. A browser target answers it with `createBrowserPlatform`, and a store test with `createTestPlatform`. Example: "The theme store writes the theme on the document through the platform port." [Platform port](hosts/platform/port.md)
 
 **Policy** (`Policy`, `Permission`, `evaluate`, `policyInForce`, `createPolicyCheck`): A space's allow-list of permissions, kept as versioned `Policy` records in the space and judged at the write check. There are no deny rules; an `except` takes away. Example: "A space with no policy reads as the open policy." [Policy](data/spaces/policy.md)
+
+**Prediction** (`createPredictions`, `speculateOperation`, `withPredictions`, `withPredictedReads`): The writes that one invocation of a declared operation is predicted to make, drawn by every read until the real rows replace them by id. Example: "A card moves at once, because the read draws the prediction of `core.placeCard`." [Predictions](data/entities/operations/predictions.md)
 
 **Presence** (`PresenceState`, `createHeartbeatPresence`, `derivePeers`, `PresenceStore`): The protocol on the ephemeral port that publishes where each agent is and what it is in. Liveness is measured from the age of `updatedAt` and is never sent. Example: "Presence carries only the `agentId`; the profile comes from `$identities`." [Ephemeral and presence](data/backend/ephemeral.md)
 
@@ -168,7 +182,7 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Query IR** (`QueryIR`, `compileQuery`, `routeQuery`, `executeQueryIR`): The backend-neutral, versioned description of the data a template asks for, which each backend plans and lowers or refuses. Example: "`routeQuery` compiles the `$query` to the query IR before the adapter plans it." [Query planning](data/backend/queries.md)
 
-**Reactivity port** (`memo` in `resolveProp`, `markReactive`): The framework signal primitive that the schema semantics receive, so the semantics stay framework-neutral. The Solid renderer passes `createMemo`. Example: "A renderer for another framework supplies only its reactivity port." [Renderer](interface/renderer/README.md)
+**Reactivity port** (`ReactivityPort`, `@we/reactivity`, `solidReactivity`): The reactive primitives (`signal`, `memo`, `effect`, `untrack`, `batch`, `root`, `onCleanup`) that the prop resolvers and every store receive, so they import no framework. The Solid host supplies `solidReactivity`. Example: "A renderer for another framework supplies only its reactivity port." [Reactivity port](interface/renderer/reactivity.md)
 
 **Record** (`RecordInstance`, `RecordStore`): One stored instance of an entity. Example: "A `Placement` record holds where one card sits on one canvas." [Entities](data/entities/README.md)
 
@@ -190,7 +204,7 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Shared space** (`access: 'shared'`, `share`, `joinSpace`): A space whose dataset is published, so other agents can join it; its `Space` record's `url` is the shared id. Example: "A shared space is a neighbourhood on AD4M." [Spaces](data/spaces/README.md)
 
-**Shell template** (no `meta.role`, `{ path: '$views' }`): A template that owns a space's chrome, arrangement and route table. It marks where the space's sections go with a `$views` route. Example: "The shell template shows the nav strip from `spaceStore.viewNav`." [Templates](interface/templates/README.md)
+**Shell template** (no `meta.role`, `{ path: '$views' }`): A template that owns a space's chrome, arrangement and route table. It marks where the space's sections go with a `$views` route. Example: "The shell template shows the nav strip from `navigation.viewNav`." [Templates](interface/templates/README.md)
 
 **Sidebar** (`host.sidebar`, `core:sidebar`, `SIDEBAR_PX`): The 80px chrome strip on the left that holds the spaces, the profile and settings. Example: "Maximise the panel to hide the sidebar." [Chrome](interface/chrome/README.md) — not: left rail
 
@@ -202,7 +216,7 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Space role** (`Role`, `RoleGrant`, `ADMIN_ROLE` in `spaceRoles.ts`): A named group of members in one space, given by `RoleGrant` records. A policy permission can name it as its actor (`{ role }`). Example: "The creator holds the `admin` space role." [Policy](data/spaces/policy.md)
 
-**Store** (`*Store.tsx`, `StoreProvider`): A Solid context in `@we/app-shell` that holds reactive state and actions for one area, read by templates. Stores mount in a fixed order because each reads the stores above it. Example: "`DatasetStore` reads the ports from `SessionStore`." [Stores](data/stores/README.md)
+**Store** (`create<X>Store`, `composeStores`, `StoreRegistry`, `useStore`): A framework-neutral factory in `@we/app-shell` that holds reactive state and actions for one area, read by templates. `composeStores` builds the stores in a fixed order because each reads the stores built before it. Example: "`DatasetStore` reads the ports from `SessionStore`." [Stores](data/stores/README.md)
 
 **Store surface** (`markState`, `markAction`, `storeSurface`): The members of a module store that a template can reach as `modules.<id>.<name>`. A member is private until the store marks it, with a required `doc`. Example: "`vote` is on the polls store surface." [Store surface](modules/contract/store-surface.md)
 
@@ -210,9 +224,9 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Target** (`apps/we-web`, `apps/we-electron`, `apps/we-tauri`, `@we/app-*`): An app package that runs the app shell with a platform adapter and a backend connector. A desktop target also starts the executor and the custody service. Example: "Each target's `build` script is `we-build`." [Targets](hosts/targets/README.md) — not: wrapper app
 
-**Template** (`TemplateSchema`, root node with `meta`): A root schema node with `meta` that the renderer draws against a template bag. `meta.role` says if it is a shell, a view, an app or a page. Example: "The space renders its default template." [Templates](interface/templates/README.md)
+**Template** (`TemplateSchema`, root node with `meta` and `schemaVersion`): A root schema node with `meta` and `schemaVersion` that the renderer draws against a template bag. `meta.role` says if it is a shell, a view, an app or a page. Example: "The space renders its default template." [Templates](interface/templates/README.md)
 
-**Template bag** (`buildTemplateBag`, `templateBag`, `chromeBag`): The object of stores that a template renders against. It holds only the store members that the template's tier grants. Example: "`trustAgent` is not in the template bag of a space template." [Template tiers](interface/templates/tiers.md)
+**Template bag** (`buildTemplateBag`, `templateBag`, `chromeBag`): The object of stores and capability profile namespaces that a template renders against. It holds only the members that the template's tier grants. Example: "`trustAgent` is not in the template bag of a space template." [Template tiers](interface/templates/tiers.md)
 
 **Template query** (`$query`, `$queries`, `subscriptionPool.ts`): A `$query` token in a template: a backend-neutral question for records of one entity, which the renderer turns into a live subscription. Example: "The list's `items` is a template query for `TaskBlock` records." [Template queries](interface/renderer/queries.md)
 
@@ -224,7 +238,7 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Toolset** (`RecordToolset`, `toolsets`, `templateToolset`, `themeToolset`): A set of agent tools for one kind of record that holds nothing between calls. A host passes each call the record as it is stored at the time of the call and writes the properties the call returns. Example: "The template toolset gives `template_read`, `template_update` and `template_create`." [Agent tools](hosts/ai/agent-tools.md)
 
-**Validation context** (`ValidationContext`, `buildValidationContext`): The names that the semantic validation pass checks a template against: the components and their props, the store members, the entities, the expression functions and the host sources. Example: "The editor adds the space's shapes to the validation context." [Validation](interface/schema/validation.md)
+**Validation context** (`ValidationContext`, `buildValidationContext`): The names that the semantic validation pass checks a template against: the components and their props, the store members, the entities, the declared operations, the expression functions and the host sources. Example: "The editor adds the space's shapes to the validation context." [Validation](interface/schema/validation.md)
 
 **View** (`meta.role: 'view'`, `meta.segment`, `Space.enabledViews`): A template that renders one section of a space at one URL segment. The host expands a shell's `$views` route into one route per view. Example: "Hide the calendar view for yourself." [Views](interface/templates/views.md)
 

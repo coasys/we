@@ -31,9 +31,9 @@ A reader must be able to stop at any level and hold a correct, if coarse, pictur
 
 ## Links
 
-- Link pages with relative paths in the tree: `[Session start](../boot/session.md)`, `[Boot](../boot/README.md)`.
-- Link code with relative paths from the page to the file or directory: `[firstScreen.ts](../../../packages/app-shell/src/shared/firstScreen.ts)`. The link then always matches the commit the page sits in. Link only paths that exist.
-- No line anchors (`#L10-L20`): they go out of date. Name the symbol in backticks instead: `` `createFirstScreen` in [firstScreen.ts](../../../packages/app-shell/src/shared/firstScreen.ts) ``.
+- Link pages with relative paths from the page. From this file: [Session start](hosts/boot/session.md), [Boot](hosts/boot/README.md).
+- Link code with relative paths from the page to the file or directory. From this file: [firstScreen.ts](../packages/app-shell/src/shared/firstScreen.ts). The link then always matches the commit the page sits in. Link only paths that exist.
+- No line anchors (`#L10-L20`): they go out of date. Name the symbol in backticks instead: `createFirstScreen` in [firstScreen.ts](../packages/app-shell/src/shared/firstScreen.ts).
 - No links to issues or pull requests, unless the issue describes current behaviour and the reader needs it.
 
 ## One page

@@ -40,7 +40,7 @@ The desktop menu entry for safe mode: [Main process](../../hosts/targets/electro
 - [TemplateProvider.tsx](../../../packages/app-shell/src/frameworks/solid/providers/TemplateProvider.tsx): the prompt layer.
 - [top-layer.ts](../../../packages/design-system/3-primitives/src/shared/top-layer.ts).
 - [safeMode.ts](../../../packages/app-shell/src/shared/safeMode.ts): `safeMode`, `beginRender`, `SETTLE_MS`, `STALE_MS`, `isSafeModeChord`.
-- [TemplateStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/TemplateStore.tsx): `commitTemplate`, `leaveSafeModeInto`; [ThemeStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/ThemeStore.tsx): `allThemes`.
+- [TemplateStore.ts](../../../packages/app-shell/src/shared/stores/TemplateStore.ts): `commitTemplate`, `leaveSafeModeInto`; [ThemeStore.ts](../../../packages/app-shell/src/shared/stores/ThemeStore.ts): `allThemes`.
 - [destructiveWording.ts](../../../packages/app-shell/src/shared/destructiveWording.ts): `describeDestructive`.
 - [docs/architecture/protected-pieces.md](../../../docs/architecture/protected-pieces.md).
 

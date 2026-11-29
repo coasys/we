@@ -24,6 +24,6 @@ The **ephemeral port** carries transient agent-to-agent state that is lossy, las
 - [packages/backend-system/shared/src/ephemeral.ts](../../../packages/backend-system/shared/src/ephemeral.ts): `EphemeralPort`, `EphemeralScope`, `EphemeralChannel`, `EphemeralCapabilities`, `planEphemeral`, `createInMemoryEphemeralPort`, `InMemoryBus`.
 - [packages/backend-system/shared/src/presence.ts](../../../packages/backend-system/shared/src/presence.ts): `PresenceState`, `Focus`, `Activity`, `Availability`, `Liveness`, `Peer`, `derivePeers`, `createHeartbeatPresence`, `PresenceSource`.
 - [packages/backend-system/ad4m/src/ad4mEphemeralAdapter.ts](../../../packages/backend-system/ad4m/src/ad4mEphemeralAdapter.ts): `createAd4mEphemeralPort`, `ad4mEphemeralCapabilities`.
-- [packages/app-shell/src/frameworks/solid/stores/PresenceStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/PresenceStore.tsx): the Solid binding over presence.
+- [packages/app-shell/src/shared/stores/PresenceStore.ts](../../../packages/app-shell/src/shared/stores/PresenceStore.ts): the store over presence.
 
 </details>

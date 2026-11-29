@@ -24,7 +24,7 @@ Terms: [Glossary](GLOSSARY.md).
  target: web │ Electron │ Tauri │ preview          [Hosts]   feature modules, blocks,
    │ platform adapter + backend connector                     graph plugins, elements
    ▼                                                              │
- app shell: PlatformProvider ─► App ─► StoreProvider ◄────────────┘
+ app shell: PlatformProvider ─► App ─► BootController ◄───────────┘
    │                                       │
    ▼                                       ▼
  template (JSON schema) ── rendered against ── stores           [Interface] [Data]
@@ -47,14 +47,15 @@ Terms: [Glossary](GLOSSARY.md).
 
 - [apps/](../apps/): the targets (web, Electron, Tauri), the preview host and the playgrounds.
 - [packages/app-shell/](../packages/app-shell/): the app shell, its stores and registries.
-- [packages/schema-system/](../packages/schema-system/), [packages/design-system/](../packages/design-system/), [packages/templates/](../packages/templates/), [packages/editor/](../packages/editor/): schemas, components, templates and the editor.
+- [packages/reactivity-system/](../packages/reactivity-system/): the reactivity port that the stores are written against, and its Solid implementation.
+- [packages/schema-system/](../packages/schema-system/), [packages/design-system/](../packages/design-system/), [packages/templates/](../packages/templates/), [packages/editor/](../packages/editor/): schemas and their expression language (`schema-system/expressions`), components, templates and the editor.
 - [packages/module-system/](../packages/module-system/), [packages/block-system/](../packages/block-system/), [packages/graph-system/](../packages/graph-system/): modules, blocks and the graph engine.
 - [packages/entities/](../packages/entities/), [packages/backend-system/](../packages/backend-system/): the entities and the backend contract with its adapters.
 - [packages/](../packages/): the other packages, among them `ai-context`, `agent-tools`, `identity-window`, `cli`, `e2e` and `csp`.
 - [crates/custody/](../crates/custody/): the desktop custody service.
 - [we-seed.json](../we-seed.json), [seed-examples/](../seed-examples/), [bundles/](../bundles/): the default seed, example seeds and app bundles.
-- [scripts/](../scripts/): workspace scripts (seed validation, the executor download, `pnpm e2e`).
-- [docs/](../docs/): the architecture docs and the guides; [VISION.md](../VISION.md): the reasons for WE.
+- [scripts/](../scripts/): workspace scripts (seed validation, the executor download, the neutral-store check, `pnpm e2e`).
+- [docs/](../docs/): the architecture docs and the guides; [docs/spec/](../docs/spec/README.md): the specifications of templates, declared operations and capability profiles; [VISION.md](../VISION.md): the reasons for WE.
 
 </details>
 
@@ -72,6 +73,8 @@ Terms: [Glossary](GLOSSARY.md).
       - [Component registry](interface/renderer/component-registry.md)
       - [Template queries](interface/renderer/queries.md)
       - [Foreign elements](interface/renderer/foreign-elements.md)
+      - [Reactivity port](interface/renderer/reactivity.md)
+      - [Conformance](interface/renderer/conformance.md)
     - [Templates](interface/templates/README.md)
       - [Fragments](interface/templates/fragments.md)
       - [Views](interface/templates/views.md)
@@ -130,6 +133,11 @@ Terms: [Glossary](GLOSSARY.md).
       - [Entity proxies](data/entities/proxies.md)
       - [Write path](data/entities/writes.md)
       - [Relations](data/entities/relations.md)
+      - [Declared operations](data/entities/operations/README.md)
+        - [Runner](data/entities/operations/runner.md)
+        - [Effects](data/entities/operations/effects.md)
+        - [Predictions](data/entities/operations/predictions.md)
+        - [Optimism](data/entities/operations/optimism.md)
     - [Backend contract](data/backend/README.md)
       - [Data source](data/backend/data-source.md)
       - [Dataset lifecycle](data/backend/lifecycle.md)
@@ -144,7 +152,6 @@ Terms: [Glossary](GLOSSARY.md).
       - [Session store](data/stores/session.md)
       - [Datasets](data/stores/datasets.md)
       - [Records](data/stores/records.md)
-      - [Optimism](data/stores/optimism.md)
       - [Clocks](data/stores/clocks.md)
     - [Spaces](data/spaces/README.md)
       - [Creating and sharing](data/spaces/create.md)
@@ -161,6 +168,7 @@ Terms: [Glossary](GLOSSARY.md).
       - [Backend connector](hosts/platform/backend-connector.md)
       - [Accounts](hosts/platform/accounts.md)
       - [Embedded apps](hosts/platform/embedded-apps.md)
+      - [Platform port](hosts/platform/port.md)
     - [Targets](hosts/targets/README.md)
       - [Web](hosts/targets/web.md)
       - [Electron](hosts/targets/electron/README.md)

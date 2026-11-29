@@ -1,6 +1,6 @@
 # Fragments
 
-A **fragment** is a TypeScript function that takes one options object and returns plain schema nodes, for example `emptyState(opts)` or `taskBoard(opts)`. A template calls it when the template is written. The stored template holds only the nodes it returned. `@we/schema-kit` holds fragments that name no store. `@we/template-kit` holds fragments that read WE's own stores, such as `spaceStore` and `profileStore`.
+A **fragment** is a TypeScript function that takes one options object and returns plain schema nodes, for example `emptyState(opts)` or `taskBoard(opts)`. A template calls it when the template is written. The stored template holds only the nodes it returned. `@we/schema-kit` holds fragments that name no store. `@we/template-kit` holds fragments that read WE's own stores (`profileStore`, `runtimeStore`, `datasetStore`) or members such as `identity.mutedDids`, and it re-exports all of `@we/schema-kit`.
 
 **Why:** Templates that are copied from templates drift apart. A fragment holds one decision, such as what an empty state says while a query loads, so every template that uses it stays the same. The rule is "code owns only what data cannot express": arrangement is a fragment, focus and the top layer are a primitive, measurement is a component, and computation is an expression function (`templates/kit/CONVENTIONS.md`).
 

@@ -2,7 +2,7 @@
 
 An **embedded app** is a separate AD4M app that the seed lists under `apps` and that WE shows in a `we-iframe`. `initializeIntegrations` turns each entry into a module that contributes one embed. The **app bridge** then gives the frame the executor connection: the port and token on desktop, or a proxy over `postMessage` on web.
 
-**Why:** An embedded app is registered as a module, so the module registry gates, refuses and reports it like any other module. Its manifest requires the `ad4m` backend, so a host without that backend refuses it at registration with a reason (`shared/initializeIntegrations.ts`). The app bridge starts before the first `await` in `SessionStore`, so it receives a frame's request during a slow connect too. The bridge answers only frames from an origin that a registered embed names (`moduleRegistry.embeds()`), so a frame from any other URL gets no connection.
+**Why:** An embedded app is registered as a module, so the module registry gates, refuses and reports it like any other module. Its manifest requires the `ad4m` backend, so a host without that backend refuses it at registration with a reason (`shared/initializeIntegrations.ts`). `BootController` starts the app bridge right after it composes the stores and before any boot work that waits, so the bridge receives a frame's request during a slow connect too. The bridge answers only frames from an origin that a registered embed names (`moduleRegistry.embeds()`), so a frame from any other URL gets no connection.
 
 **Parent:** [Platform](README.md)
 

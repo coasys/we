@@ -15,7 +15,7 @@ Whether a module runs here is four answers that intersect: the deployment regist
 | Enabled (community, this space) | `Space.enabledModules`           | The seed's modules that do not say `enabled: false` (`defaultEnabledModules`) |
 | Muted (agent, this space)       | `SpacePreference.mutedModules`   | Nothing muted                                                                 |
 
-`resolveEnabledModules(raw, fallback)` reads a stored list. Unset means "not decided", not "none", and malformed JSON falls back with a warning.
+`resolveEnabledModules(stored, fallback)` reads a stored list. Unset means "not decided", not "none", and a value that is not a list falls back with a warning.
 
 ```
 activeModules = (enabled ∩ installed − muted)  ∪  (agent-scoped modules that are installed)
@@ -31,8 +31,8 @@ An **agent-scoped module** (`manifest.scope: 'agent'`, such as notes and Pocket)
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx): `installedModules`, `enabledModules`, `mutedModulesFor`, `activeModules`, `moduleLaunchers`, `moduleInstallSettings`.
-- [packages/app-shell/src/frameworks/solid/stores/space/enabledModules.ts](../../../packages/app-shell/src/frameworks/solid/stores/space/enabledModules.ts): `resolveEnabledModules`, `registeredModules`, `defaultEnabledModules`.
+- [packages/app-shell/src/shared/stores/space/modules.ts](../../../packages/app-shell/src/shared/stores/space/modules.ts): the modules part of `SpaceStore`, with `installedModules`, `enabledModules`, `mutedModulesFor`, `activeModules`, `moduleLaunchers`, `moduleInstallSettings`.
+- [packages/app-shell/src/shared/stores/space/enabledModules.ts](../../../packages/app-shell/src/shared/stores/space/enabledModules.ts): `resolveEnabledModules`, `registeredModules`, `defaultEnabledModules`.
 - [packages/app-shell/src/shared/seedModules.ts](../../../packages/app-shell/src/shared/seedModules.ts): `seedModuleIds`, `seedDefaultEnabledModules`.
 - [packages/app-shell/src/shared/registries/moduleRegistry.ts](../../../packages/app-shell/src/shared/registries/moduleRegistry.ts): `gateOnSpace`, `isCommunityDecided`, `launchersOf`.
 - [docs/architecture/chrome-and-panels.md](../../../docs/architecture/chrome-and-panels.md): the rail and the docks.

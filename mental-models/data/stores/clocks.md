@@ -14,7 +14,7 @@ A **clock** (`@we/clock`) is a moment that something shows, plus the playback th
 4. While it plays, a clock moves every animation frame and tells listeners with cause `'tick'`. Every other change has cause `'change'`. `throttle(clock, ms, cb)` listens at a lower rate but hears every `'change'` at once.
 5. `ClockStore` subscribes through `throttle` at 200 ms. Its `ClockView` adds `atIso`, `fromIso`, `toIso`, `atLabel`, `ticks`, `progress` and `canPlay`, because a schema has no dates. Its actions are `play`, `pause`, `toggle`, `seek`, `seekProgress`, `setSpeed`, `setLoop` and `configure`.
 
-The registry in `shared/clocks.ts` is the one that templates (through `clockStore`), modules (through the `clocks` kernel, [Kernels](../../modules/contract/kernels.md)) and the globe (through its `clocks` prop, [Globe](../../modules/bundled/space-tools/globe.md)) use.
+`composeStores` makes the registry on the platform's frames (`createAppClocks`) and lends it (`provideAppClocks`). Templates (through `clockStore`), modules (through the `clocks` kernel, [Kernels](../../modules/contract/kernels.md)) and the globe (through its `clocks` prop, [Globe](../../modules/bundled/space-tools/globe.md)) use it.
 
 </details>
 
@@ -23,7 +23,7 @@ The registry in `shared/clocks.ts` is the one that templates (through `clockStor
 - [packages/clock/src/clock.ts](../../../packages/clock/src/clock.ts): `Clock`, `ClockState`, `ClockCause`, `ClockSettings`, `ClockScheduler`, `throttle`.
 - [packages/clock/src/registry.ts](../../../packages/clock/src/registry.ts): `ClockRegistry`.
 - [packages/clock/src/ticks.ts](../../../packages/clock/src/ticks.ts), [time.ts](../../../packages/clock/src/time.ts): `clockTicks`, `momentLabel`, `parseDuration`, `toIso`, `toTime`, `utcDay`, `DAY`.
-- [packages/app-shell/src/shared/clocks.ts](../../../packages/app-shell/src/shared/clocks.ts): `clockRegistry`.
-- [packages/app-shell/src/frameworks/solid/stores/ClockStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/ClockStore.tsx): `ClockStore`, `ClockView`.
+- [packages/app-shell/src/shared/clocks.ts](../../../packages/app-shell/src/shared/clocks.ts): `createAppClocks`, `provideAppClocks`, `appClocks`.
+- [packages/app-shell/src/shared/stores/ClockStore.ts](../../../packages/app-shell/src/shared/stores/ClockStore.ts): `ClockStore`, `ClockView`.
 
 </details>

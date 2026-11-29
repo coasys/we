@@ -23,6 +23,8 @@ The **query IR** (`QueryIR`) is the backend-neutral, versioned description of th
 
 - `executeQueryIR(query, dataset)` is the reference engine: filter, sort, paginate, hydrate relations and aggregate over in-memory rows. The in-memory adapter runs on it.
 - A query whose `entity` is a list is a union. `combineEntityRows` merges the per-entity answers; `unionByFanOut` makes one handle over several.
+- `matchesWhere` is the one JavaScript evaluator of a where-object: the reference engine, the in-memory `$query` and the expression functions `filter` and `find` use it. An absent value matches no comparison except `exists`.
+- `startsWith` and `endsWith` are case-sensitive; `contains` is not.
 - `validateQueryIR` checks the IR shape (Zod). `validateQueryAgainstManifest` checks the names against a manifest.
 
 </details>
@@ -34,6 +36,7 @@ The **query IR** (`QueryIR`) is the backend-neutral, versioned description of th
 - [packages/backend-system/shared/src/queryCapabilities.ts](../../../packages/backend-system/shared/src/queryCapabilities.ts): `AdapterCapabilities`, `Disposition`, `CapabilityGap`, `QueryPlan`, `planQuery`.
 - [packages/backend-system/shared/src/queryRouting.ts](../../../packages/backend-system/shared/src/queryRouting.ts): `routeQuery`, `QueryRouting`, `QueryDiagnostic`.
 - [packages/backend-system/shared/src/queryEngine.ts](../../../packages/backend-system/shared/src/queryEngine.ts): `executeQueryIR`, `InMemoryDataset`.
+- [packages/backend-system/shared/src/whereMatch.ts](../../../packages/backend-system/shared/src/whereMatch.ts): `matchesWhere`, `filterMatches`, `compareValue`, `isAbsent`.
 - [packages/backend-system/shared/src/queryUnion.ts](../../../packages/backend-system/shared/src/queryUnion.ts): `combineEntityRows`, `unionByFanOut`.
 - [packages/backend-system/shared/src/queryValidation.ts](../../../packages/backend-system/shared/src/queryValidation.ts): `validateQueryAgainstManifest`.
 - [packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx): the caller of `routeQuery`.

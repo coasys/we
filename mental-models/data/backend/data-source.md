@@ -14,6 +14,7 @@ The **data source** is the part of the contract that the schema renderer reads d
 4. `EntityClass.query` returns a `LiveQuery<Page<T>>`. `Page` holds `results` and an optional `totalCount`.
 5. A `LiveQuery` has `first`, `getSnapshot`, `subscribe` and `dispose`. A `Snapshot` has `status` (`loading`, `ready`, `error`), `data`, `error` and `initial`. The snapshot object changes only when the result or the status changes.
 6. The host adds its own bindings beside the adapter's, such as `$onError`, which shows a failure as a toast.
+7. The host wraps the data bindings with `withPredictedReads`, so every `$query` draws this agent's [predictions](../entities/operations/predictions.md).
 
 `createLiveQuery`, `combineLiveQueries` and `mapLiveQuery` build, merge and transform live queries. How the renderer uses these bindings belongs to [Renderer](../../interface/renderer/README.md) and [Queries](../../interface/renderer/queries.md).
 

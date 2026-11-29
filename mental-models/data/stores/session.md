@@ -19,7 +19,7 @@ The boot state, the boot flow and the sign-in step belong to [Session](../../hos
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/frameworks/solid/stores/SessionStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/SessionStore.tsx): `SessionStore`, `onSessionUnlocked`.
+- [packages/app-shell/src/shared/stores/SessionStore.ts](../../../packages/app-shell/src/shared/stores/SessionStore.ts): `SessionStore`, `onSessionUnlocked`.
 - [packages/app-shell/src/shared/backend/types.ts](../../../packages/app-shell/src/shared/backend/types.ts): `BackendConnector`, `BackendInitResult`.
 - [packages/backend-system/shared/src/lifecycle.ts](../../../packages/backend-system/shared/src/lifecycle.ts): `AgentSessionPort` (`status`, `signUp`, `signIn`, `signOut`, `me`).
 

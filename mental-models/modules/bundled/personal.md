@@ -20,6 +20,7 @@ The notes module (`@we/module-notes`) and the Pocket (`@we/module-pocket`) are a
 
 - Entities `PocketFolder` (name, icon, color, root, `folders`, `items`) and `PocketItem` (`ref` and its parts `entity`, `datasetKey`, `recordId`, and a label, icon, thumbnail and source as they were at gather time).
 - A gather is an address and a note of how the thing looked. The post is not copied, and its document is read and then dropped. A second gather of a held reference is a move.
+- The writes are declared operations in `POCKET_MANIFEST`: `rootFolder`, `gather`, `refile` and `removeFolder`. The store runs them in the personal space with `agentData.run` (`pocket.gather`).
 - The store marks four chrome members as public (`open`, `toggle`, `close`, `show`). All other members are private, so a space's template cannot write into the agent's personal space.
 - `holds: 'open'`: the panel stays on screen while it is open.
 
@@ -30,7 +31,7 @@ Organising notes into folders is the Pocket's job. A note goes into it by drag, 
 <details><summary>Where in the code</summary>
 
 - [packages/module-system/notes/src/index.ts](../../../packages/module-system/notes/src/index.ts), [entities.ts](../../../packages/module-system/notes/src/entities.ts), [store.ts](../../../packages/module-system/notes/src/store.ts): `notesModule`, `NOTES_MANIFEST`, `NOTE_PREDICATES`, `share`.
-- [packages/module-system/pocket/src/index.ts](../../../packages/module-system/pocket/src/index.ts), [entities.ts](../../../packages/module-system/pocket/src/entities.ts), [store.ts](../../../packages/module-system/pocket/src/store.ts): `pocketModule`, `POCKET_MANIFEST`, `createPocketStore`.
+- [packages/module-system/pocket/src/index.ts](../../../packages/module-system/pocket/src/index.ts), [entities.ts](../../../packages/module-system/pocket/src/entities.ts), [store.ts](../../../packages/module-system/pocket/src/store.ts): `pocketModule`, `POCKET_MANIFEST` with its operations, `createPocketStore`.
 - How an agent-scoped module is active everywhere: [Enablement](../registry/enablement.md).
 - The personal space itself (`we-personal`): [Datasets](../../data/stores/datasets.md).
 

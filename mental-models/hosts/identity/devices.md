@@ -18,8 +18,8 @@ Two app-shell stores show the identity in the app. `IdentityStore` reads the ide
 
 <details><summary>Where in the code</summary>
 
-- [IdentityStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/IdentityStore.tsx): `IdentityStore`, `startWithoutIdentity`, `needsFirstRun`.
-- [DeviceStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/DeviceStore.tsx): `DeviceStore`, `addDevice`, `revoke`.
+- [IdentityStore.ts](../../../packages/app-shell/src/shared/stores/IdentityStore.ts): `IdentityStore`, `startWithoutIdentity`, `needsFirstRun`.
+- [DeviceStore.ts](../../../packages/app-shell/src/shared/stores/DeviceStore.ts): `DeviceStore`, `addDevice`, `revoke`.
 - [identityRows.ts](../../../packages/app-shell/src/shared/identityRows.ts): `KeyLogRow`, `DeviceRow`, `keyLogRows`, `deviceRows`.
 - [templateSurface.ts](../../../packages/app-shell/src/shared/registries/templateSurface.ts): the `keys` and `devices` groups.
 - The `IdentityPort` contract: [Backend contract](../../data/backend/README.md).

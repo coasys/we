@@ -12,6 +12,7 @@ An **entity** is a type of stored thing (`Space`, `TextBlock`, `Signal`); a **re
 - [Entity proxies](proxies.md): `defineEntity`, the entity registry, and the entities registered for one dataset.
 - [Write path](writes.md): the write check, the transaction runner and the file store that a backend registers.
 - [Relations](relations.md): the three ways to connect two records, containment, and AI model provenance.
+- [Declared operations](operations/README.md): compound writes as data, run by one runner and drawn before they land.
 
 <details><summary>How it works</summary>
 

@@ -10,7 +10,7 @@ An **adapter** implements the [backend contract](../backend/README.md) for one b
 
 - [AD4M adapter](ad4m.md): `createAd4mBackendPorts`, the AD4M classes, SDNA install, the query adapter and the patches on `Ad4mModel`.
 - [In-memory adapter](inmemory.md): `createInMemoryBackend`, `createInMemoryBackendPorts`, and the reference query adapter.
-- [Conformance suite](conformance.md): `describeBackendConformance`, the harness, known gaps.
+- [Conformance suite](conformance.md): `describeBackendConformance`, the harness, the operation and query vectors, known gaps.
 
 <details><summary>How it works</summary>
 
@@ -22,6 +22,7 @@ An **adapter** implements the [backend contract](../backend/README.md) for one b
 | sharing        | `publish`/`join` on neighbourhoods                                                     | simulated: `publish` mints an `inmemory://` URI    |
 | ephemeral      | `createAd4mEphemeralPort`                                                              | `createInMemoryEphemeralPort`                      |
 | shapes         | `createAd4mShapeStore` (SHACL)                                                         | `createJsonShapeStore` (`Shape` records)           |
+| transactions   | `runAd4mTransaction`                                                                   | `runInMemoryTransaction`                           |
 
 The host picks the adapter through its [backend connector](../../hosts/platform/backend-connector.md).
 

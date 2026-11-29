@@ -11,7 +11,7 @@ The preview host (`@we/app-preview`) runs the app shell over `@we/backend-inmemo
 1. `?fixture=<id>` picks a bundled fixture, and the default is the first one. `?fixtureUrl=` loads a fixture from the same origin.
 2. `?templateUrl=` loads a template from the same origin, for example the one that `we-render` serves. If it does not load, the host stops and writes the reason on `__wePreview`, and does not draw the fixture's own template.
 3. `?route=` overrides the start route. `?bare=1` with a template draws only that template's node for the route (`bareNode` in `bare.ts`), without the shell.
-4. Else it renders `PlatformProvider` with `previewPlatform` and `inMemoryConnector`, then `StoreProvider`, `PreviewBootstrap`, `TemplateProvider` and the toasts. `PreviewBootstrap` selects the fixture's space and navigates to its route after the boot.
+4. Else it renders `PlatformProvider` with `previewPlatform` and `inMemoryConnector`, then `BootController`, `PreviewBootstrap`, `TemplateProvider` and the toasts. `PreviewBootstrap` selects the fixture's space and navigates to its route after the boot.
 5. `previewPlatform` has no `accounts` and no `executor`, which is the same shape as the web target.
 
 Port 3100 in development.

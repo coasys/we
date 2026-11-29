@@ -27,7 +27,8 @@ How a space's sections resolve from `enabledViews` belongs to [Views](../../inte
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx): `SpaceStore`, `loadSpaces`, `readSpaceRows`, `members`.
+- [packages/app-shell/src/shared/stores/SpaceStore.ts](../../../packages/app-shell/src/shared/stores/SpaceStore.ts): `createSpaceStore`, the one surface over its parts in [space/](../../../packages/app-shell/src/shared/stores/space).
+- [space/spaces.ts](../../../packages/app-shell/src/shared/stores/space/spaces.ts): `loadSpaces`, `readSpaceRows`. [space/details.ts](../../../packages/app-shell/src/shared/stores/space/details.ts): `members`.
 - [packages/entities/src/manifest/Space.ts](../../../packages/entities/src/manifest/Space.ts): the `Space` entity.
 - [packages/app-shell/src/shared/spaceSync.ts](../../../packages/app-shell/src/shared/spaceSync.ts): `syncSpaceToParent`, `removeSpaceFromParent`, `spaceSelfWhere`, `isSpaceSelf`.
 - [docs/architecture/views.md](../../../docs/architecture/views.md): `enabledViews` and `SpacePreference.hiddenViews`.

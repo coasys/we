@@ -12,7 +12,8 @@ An **entity proxy** is the object that `@we/entities` exports for each entity na
 2. A call on the proxy (`Space.create(dataset, data)`) resolves `getEntity('Space')` and forwards. The instances that come back are the backend's own.
 3. A dataset can also carry entities that are not WE-native: foreign SDNA, or the space's own shapes. `registerDynamicEntities(datasetId, models)` replaces the dataset's map. `mergeDynamicEntities` adds to it.
 4. `getEntityForDataset(name, dataset)` prefers the global (native) class, and falls back to the dataset's map. It returns `undefined` instead of throwing.
-5. `getEntityPredicates`, `getEntityTargetClass` and `getEntityNameByTargetClass` read a class's generated shape.
+5. With predictions bound, a proxy's `query`, `findAll` and `findOne` draw this agent's pending writes ([Predictions](operations/predictions.md)).
+6. `getEntityPredicates`, `getEntityTargetClass` and `getEntityNameByTargetClass` read a class's generated shape.
 
 The typed static surface of a proxy is `EntityStatic<T>`: `create`, `findAll`, `findOne`, `update`, `delete`, `count`, `query`.
 

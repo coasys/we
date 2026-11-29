@@ -30,7 +30,7 @@ The web target passes no custody host, and the port then offers reads only (`cre
 
 - [crates/custody/](../../../crates/custody/) and its [README.md](../../../crates/custody/README.md).
 - [packages/identity-window/](../../../packages/identity-window/).
-- [IdentityStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/IdentityStore.tsx), [DeviceStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/DeviceStore.tsx).
+- [IdentityStore.ts](../../../packages/app-shell/src/shared/stores/IdentityStore.ts), [DeviceStore.ts](../../../packages/app-shell/src/shared/stores/DeviceStore.ts).
 - [identityPort.ts](../../../packages/backend-system/ad4m/src/identityPort.ts): `Ad4mCustodyHost`, `Ad4mCustodyState`; the `IdentityPort` contract: [Backend contract](../../data/backend/README.md).
 
 </details>

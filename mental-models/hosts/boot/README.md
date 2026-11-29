@@ -1,6 +1,6 @@
 # Boot
 
-Boot takes the app shell from a blank page to a signed-in session with its first space open. `PlatformProvider` registers what the seed names, `App` mounts the stores in a fixed order, `SessionStore` connects through the backend connector and sets the **boot state**, and `BootController` loads the person's data after the session unlocks.
+Boot takes the app shell from a blank page to a signed-in session with its first space open. `PlatformProvider` registers what the seed names, `App` mounts `BootController`, which composes the stores in a fixed order, `SessionStore` connects through the backend connector and sets the **boot state**, and the boot sequence (`startBoot`) loads the person's data after the session unlocks.
 
 **Why:** All targets boot through the same `App`, so the error boundary, the stores and the boot order exist in one place and not once per target (the comment on `App` in `App.tsx`). The connection is one call, `BackendConnector.initialize`, so the app shell does not know which data layer it boots against.
 
@@ -8,8 +8,8 @@ Boot takes the app shell from a blank page to a signed-in session with its first
 
 ## Parts
 
-- [Providers](providers.md): `PlatformProvider`, `initializeIntegrations`, `App` and the store order.
-- [Session start](session.md): the boot states, the sign-in steps and `BootController`.
+- [Providers](providers.md): `PlatformProvider`, `initializeIntegrations`, `App` and `BootController`.
+- [Session start](session.md): the boot states, the sign-in steps and the post-unlock load.
 - [First screen](first-screen.md): the moment the first page is drawn, and the work that waits for it.
 - [Build freshness](build-freshness.md): how a tab finds out that a newer build is deployed.
 
@@ -17,13 +17,13 @@ Boot takes the app shell from a blank page to a signed-in session with its first
 
 ```
 PlatformProvider ─ initializeIntegrations(platform, seed)        (sync, before render)
-App ─ ErrorBoundary ─ StoreProvider ─ TemplateProvider, LiveViewHost, ToastContainer
-          │
+App ─ ErrorBoundary ─ BootController ─ TemplateProvider, LiveViewHost, ToastContainer
+          │  composeStores(...)
           ├─ SessionStore.initialise ── firstScreen.hold()
           │      backend.initialize(ctx) ─► session.status()
           │      no agent ─► 'createAgent' │ locked ─► 'login' │ unlocked ─► load
           │
-          └─ BootController (on unlock)
+          └─ startBoot (on unlock)
                  refreshMe ─► readDatasets ─► prepareSpaceAt ─► system datasets + opening space
                  ─► loadDatasets ─► subscribeToChanges ─► markReady ─► navigate
 ```
@@ -35,9 +35,10 @@ App ─ ErrorBoundary ─ StoreProvider ─ TemplateProvider, LiveViewHost, Toas
 <details><summary>Where in the code</summary>
 
 - [App.tsx](../../../packages/app-shell/src/frameworks/solid/App.tsx): `App`, `installStaleBuildReload`, `watchForNewBuild`.
-- [providers/](../../../packages/app-shell/src/frameworks/solid/providers/): `PlatformProvider`, `StoreProvider`, `BootController`, `TemplateProvider`.
+- [providers/](../../../packages/app-shell/src/frameworks/solid/providers/): `PlatformProvider`, `BootController`, `TemplateProvider`, `EditorHostAdapter`.
+- [shared/composeStores.ts](../../../packages/app-shell/src/shared/composeStores.ts): `composeStores`, `startBoot`.
 - [index.ts](../../../packages/app-shell/src/frameworks/solid/index.ts): what a target imports from `@we/app-shell`, and the design-system styles it loads.
-- [stores/SessionStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/SessionStore.tsx): `BootState`, `initialise`.
+- [shared/stores/SessionStore.ts](../../../packages/app-shell/src/shared/stores/SessionStore.ts): `BootState`, `initialise`.
 - The stores themselves: [Stores](../../data/stores/README.md).
 
 </details>

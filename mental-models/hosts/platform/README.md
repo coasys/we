@@ -1,6 +1,6 @@
 # Platform
 
-A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says where WE runs and what the host can do there. The **backend connector** (`BackendConnector`) says how WE reaches its data. The platform adapter has four optional parts: `accounts`, `executor`, `saveFile` and `screenSources`. The web target omits all four, and the code that uses each part detects whether it is there.
+A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says where WE runs and what the host can do there. The **backend connector** (`BackendConnector`) says how WE reaches its data. The platform adapter extends the [platform port](port.md), which the stores read. It has four optional parts: `accounts`, `executor`, `saveFile` and `screenSources`. The web target omits all four, and the code that uses each part detects whether it is there.
 
 **Why:** `PlatformAdapter` names no data layer, so code that reads `isDesktop` does not import a backend. Electron and Tauri differ only in how a call crosses the process boundary and in their port map, so `createDesktopPlatform` holds the rest once.
 
@@ -8,6 +8,7 @@ A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says 
 
 ## Parts
 
+- [Platform port](port.md): storage, the address, the window and the document, as the stores reach them.
 - [Backend connector](backend-connector.md): the one call that connects: ad4m-connect on web, a local executor on desktop, a guest link.
 - [Accounts](accounts.md): local accounts as data directories, and switching between them.
 - [Embedded apps](embedded-apps.md): seed apps in a `we-iframe`, and the app bridge that gives them the executor.
@@ -16,6 +17,7 @@ A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says 
 
 | `PlatformAdapter` member    | Web                                              | Electron, Tauri                                                    |
 | --------------------------- | ------------------------------------------------ | ------------------------------------------------------------------ |
+| the `PlatformPort` members  | `createBrowserPlatform()`                        | `createBrowserPlatform()`, spread by `createDesktopPlatform`       |
 | `platform`, `isDesktop`     | `'web'`, `false`                                 | `'electron'` or `'tauri'`, `true`                                  |
 | `resolveAppUrl(app, isDev)` | the dev server, else `webUrl` or `dist`          | the dev server, else `http://localhost:<portMap[app.id]>`          |
 | `accounts: AccountHost`     | absent                                           | list, create, select, remove, `applySelection`                     |
@@ -30,6 +32,7 @@ A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says 
 <details><summary>Where in the code</summary>
 
 - [shared/platform/types.ts](../../../packages/app-shell/src/shared/platform/types.ts): `PlatformAdapter`, `AppConfig`, `AccountHost`, `ExecutorHost`, `ExecutorSettings`, `ScreenSourceHost`.
+- [shared/platform/port.ts](../../../packages/app-shell/src/shared/platform/port.ts): `PlatformPort`.
 - [shared/platform/desktop.ts](../../../packages/app-shell/src/shared/platform/desktop.ts): `createDesktopPlatform`.
 - [shared/backend/types.ts](../../../packages/app-shell/src/shared/backend/types.ts): `BackendConnector`, `BackendInitResult`.
 - The adapters: [webPlatform.ts](../../../apps/we-web/src/platform/webPlatform.ts), [electronPlatform.ts](../../../apps/we-electron/src/platform/electronPlatform.ts), [tauriPlatform.ts](../../../apps/we-tauri/src/platform/tauriPlatform.ts), [previewPlatform.ts](../../../apps/we-preview/src/platform/previewPlatform.ts).

@@ -27,7 +27,9 @@ A `ModuleDefinition` has three fields: a `manifest` (who the module is and what 
 | `requires.kernels`                         | The kernels the store receives. A kernel not named here is absent from `deps.kernels`.                                                                                                    |
 | `requires.permissions`                     | `ModulePermission`: `microphone`, `camera`, `screen-share`, `notifications`, `network:<host>`, `data:<name>`. Settings → Modules shows these in the module's capability list.             |
 
-`createStore(deps: ModuleStoreDeps)` runs once, at registration. `deps` injects reactivity (`signal`, `effect`, `onDispose`), the space context (`dataset`, `datasetUri`, `spaceRoot`, `selfId`), host services (`notify`, `identities`, `showPart`, `settings`, `firstScreen`, the call on screen) and the kernels. A store that uses `deps.signal` imports no framework.
+`createStore(deps: ModuleStoreDeps)` runs once, at registration. `deps` injects reactivity (`signal` and `effect` from the host's reactivity port in `@we/reactivity`, and `onDispose`), the space context (`dataset`, `datasetUri`, `spaceRoot`, `selfId`), host services (`notify`, `identities`, `datasets`, `showPart`, `settings`, `firstScreen`, the call on screen), `operations` and the kernels. A store that uses `deps.signal` imports no framework.
+
+`deps.operations.run(name, args, target)` runs a [declared operation](../../data/entities/operations/README.md) as the signed-in agent, in one transaction, under the space's write check. A module runs its own operations by its id (`polls.vote`) and WE's by `core.<name>`. The feed and polls stores write through it ([Feed](../bundled/feed.md), [Polls](../bundled/space-tools/polls.md)). In the personal space, a store runs an operation through the `agentData` kernel's `run` ([Kernels](kernels.md)).
 
 The contract also exports two small async helpers that several stores use: `coalesceByKey` (one run per key, at most one more queued) and `latest` (an earlier async call can see that a later one overtook it). `DEV_FEATURES` and `devToolsEnabled` say whether a build shows developer affordances, such as the synthetic call peers.
 
@@ -35,10 +37,11 @@ The contract also exports two small async helpers that several stores use: `coal
 
 <details><summary>Where in the code</summary>
 
-- [packages/module-system/shared/src/module.ts](../../../packages/module-system/shared/src/module.ts): `ModuleDefinition`, `ModuleManifest`, `ModuleRequirements`, `ModuleContributions`, `ModuleStoreDeps`, `ModuleHost`, `defineModule`, `seedCapabilityToModule`.
+- [packages/module-system/shared/src/module.ts](../../../packages/module-system/shared/src/module.ts): `ModuleDefinition`, `ModuleManifest`, `ModuleRequirements`, `ModuleContributions`, `ModuleStoreDeps`, `ModuleOperations`, `ModuleHost`, `defineModule`, `seedCapabilityToModule`.
 - [packages/module-system/shared/src/coalesce.ts](../../../packages/module-system/shared/src/coalesce.ts), [latest.ts](../../../packages/module-system/shared/src/latest.ts), [devFeatures.ts](../../../packages/module-system/shared/src/devFeatures.ts), [devTools.ts](../../../packages/module-system/shared/src/devTools.ts): the helpers.
 - [packages/module-system/shared/README.md](../../../packages/module-system/shared/README.md): the contract package, with an example module.
 - [packages/module-system/README.md](../../../packages/module-system/README.md): the package list.
 - [docs/guides/writing-a-module.md](../../../docs/guides/writing-a-module.md): the author's guide.
+- [docs/spec/operations/](../../../docs/spec/operations/README.md): the declared operation format and how it runs; [the decision record](../../../docs/architecture/decisions/2026-11-23-compound-writes-are-declared-operations.md).
 
 </details>

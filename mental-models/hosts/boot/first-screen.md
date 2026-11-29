@@ -21,8 +21,8 @@ The gate holds once. A later space switch does not close it. A host that never c
 <details><summary>Where in the code</summary>
 
 - [shared/firstScreen.ts](../../../packages/app-shell/src/shared/firstScreen.ts): `FirstScreen`, `createFirstScreen`, `FIRST_SCREEN_CEILING_MS`.
-- [frameworks/solid/firstScreen.ts](../../../packages/app-shell/src/frameworks/solid/firstScreen.ts): `firstScreen`, the one gate per app, over a Solid signal.
-- [stores/SessionStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/SessionStore.tsx): `firstScreen.hold()` and `afterFirstScreen`.
+- [frameworks/solid/firstScreen.ts](../../../packages/app-shell/src/frameworks/solid/firstScreen.ts): `firstScreen`, the one gate per app, over `solidReactivity.signal`.
+- [shared/stores/SessionStore.ts](../../../packages/app-shell/src/shared/stores/SessionStore.ts): `firstScreen.hold()` and `afterFirstScreen`.
 - [layouts/TemplateLayout.tsx](../../../packages/app-shell/src/frameworks/solid/layouts/TemplateLayout.tsx): `firstScreen.drawn()`.
 - [module-system/feed/src/feedStore.ts](../../../packages/module-system/feed/src/feedStore.ts): `waiting()` and `answered()`; `ModuleStoreDeps.firstScreen` in [module-system/shared/src/module.ts](../../../packages/module-system/shared/src/module.ts).
 

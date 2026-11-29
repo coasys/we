@@ -24,7 +24,7 @@ A **shape** is an entity that a space defines for itself. It is stored once, in 
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/frameworks/solid/stores/ShapeStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/ShapeStore.tsx): `ShapeStore`, `adoptShape`, `spaceShapes`, the wizard and the hint editor.
+- [packages/app-shell/src/shared/stores/ShapeStore.ts](../../../packages/app-shell/src/shared/stores/ShapeStore.ts): `ShapeStore`, `adoptShape`, `spaceShapes`, the wizard and the hint editor.
 - [packages/backend-system/shared/src/shapes.ts](../../../packages/backend-system/shared/src/shapes.ts): `ShapeStore` (the port), `StoredShape`, `ShapeInput`.
 - [packages/entities/src/shapeStore.ts](../../../packages/entities/src/shapeStore.ts): `createJsonShapeStore`.
 - [packages/backend-system/ad4m/src/nativeShapes.ts](../../../packages/backend-system/ad4m/src/nativeShapes.ts), [shapeCodec.ts](../../../packages/backend-system/ad4m/src/shapeCodec.ts): `createAd4mShapeStore` and the annotations.

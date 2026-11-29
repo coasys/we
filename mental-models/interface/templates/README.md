@@ -11,7 +11,7 @@ A **template** is a root schema node with `meta`. Its `meta.role` says which of 
 - [Fragments](fragments.md): `@we/schema-kit` and `@we/template-kit`, the authoring-time functions that expand to plain nodes.
 - [Views](views.md): sections of a space, the `$views` marker, and the three lists that decide which sections a space shows.
 - [Bundles](bundles.md): a whole app (app template, templates, pages, themes, record types) as one `we-bundle` file.
-- [Template tiers](tiers.md): the capability groups, the template bag, and the acceptance check.
+- [Template tiers](tiers.md): the capability groups, the capability profiles, the template bag, and the acceptance check.
 - [Editor](editor.md): `@we/editor`, the surface for editing templates and themes, and its `EditorHost` contract.
 
 <details><summary>How it works</summary>
@@ -38,7 +38,7 @@ A **template** is a root schema node with `meta`. Its `meta.role` says which of 
 - [packages/templates/](../../../packages/templates): the template packages; see its [README.md](../../../packages/templates/README.md).
 - [templateRegistry.ts](../../../packages/app-shell/src/shared/registries/templateRegistry.ts), [bundledTemplates.generated.ts](../../../packages/app-shell/src/shared/registries/bundledTemplates.generated.ts): the built-in templates.
 - [appTemplates.ts](../../../packages/app-shell/src/shared/registries/appTemplates.ts): `DEFAULT_APP_ID`, `appTemplateRegistry`, `resolveAppTemplate`.
-- [TemplateStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/TemplateStore.tsx): the store that loads, switches, saves and installs templates.
+- [TemplateStore.ts](../../../packages/app-shell/src/shared/stores/TemplateStore.ts): the store that loads, switches, saves and installs templates.
 - [packages/app-shell/scripts/generateTemplateRegistry.mjs](../../../packages/app-shell/scripts/generateTemplateRegistry.mjs): the generator.
 
 </details>

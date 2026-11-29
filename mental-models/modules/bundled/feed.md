@@ -16,9 +16,11 @@ The feed module (`@we/module-feed`) shows everything said and written in a space
 
 - The `feed` panel (order 92, right edge).
 - The part `feedView`, a page of the feed.
-- The part `callFeed`, the feed of one call. Its subject is `routeStore.params.call` by default.
+- The part `callFeed`, the feed of one call. Its subject is `navigation.params.call` by default.
 
 Both parts use `whileShown`, so the feed reads only while it is on screen.
+
+**Writes:** a typed line is a `TextBlock` with `source: 'typed'`, written through the `records` kernel. A reply is the declared operation `feed.reply` (`FEED_MANIFEST`), which the store runs through `deps.operations`. It makes the line a response to the line it answers, adds the mentions from its marks, and calls `core.thread` with the thread subject that `records.threadSubject` returns. The module declares no entities of its own.
 
 **Settings:** `timelineOrder` and `botNotices` (agent level), and `showCallTranscripts` (agent-in-space, default false), because spoken lines can hide typed messages in a space with many calls.
 
@@ -36,6 +38,7 @@ Both parts use `whileShown`, so the feed reads only while it is on screen.
 
 - [packages/module-system/feed/src/index.ts](../../../packages/module-system/feed/src/index.ts): `feedModule`, its parts, panel and settings.
 - [packages/module-system/feed/src/feed.ts](../../../packages/module-system/feed/src/feed.ts): `readFeedWindow`, `MAX_CALL_SPAN_MS`, the activity rows.
+- [packages/module-system/feed/src/operations.ts](../../../packages/module-system/feed/src/operations.ts): `FEED_MANIFEST`, with the `reply` operation.
 - [packages/module-system/feed/src/feedStore.ts](../../../packages/module-system/feed/src/feedStore.ts), [store.ts](../../../packages/module-system/feed/src/store.ts): the store.
 - [packages/module-system/feed/src/botWatch.ts](../../../packages/module-system/feed/src/botWatch.ts): bot notices.
 - [packages/module-system/messages/src/](../../../packages/module-system/messages/src): `source.ts`, `thread.ts`, `messageLine.ts`.

@@ -29,7 +29,7 @@
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/frameworks/solid/stores/DatasetStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/DatasetStore.tsx): `DatasetStore`, `switchDataset`, `initSystemDatasets`, `initRootDataset`, `initPersonalDataset`, `trackDataset`.
+- [packages/app-shell/src/shared/stores/DatasetStore.ts](../../../packages/app-shell/src/shared/stores/DatasetStore.ts): `DatasetStore`, `switchDataset`, `initSystemDatasets`, `initRootDataset`, `initPersonalDataset`, `trackDataset`.
 - [packages/app-shell/src/shared/systemDatasets.ts](../../../packages/app-shell/src/shared/systemDatasets.ts): `SYSTEM_DATASET_NAMES`, `SYSTEM_DATASETS`, `isSystemDataset`.
 - [packages/backend-system/shared/src/lifecycle.ts](../../../packages/backend-system/shared/src/lifecycle.ts): `DatasetLifecyclePort`, `DatasetRef`.
 

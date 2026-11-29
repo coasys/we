@@ -27,8 +27,8 @@
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx): `joinSpace`, `runJoin`, `finishJoin`, `waitForJoinedDataset`, `initializeAsWeSpace`.
-- [packages/app-shell/src/frameworks/solid/stores/space/joining.ts](../../../packages/app-shell/src/frameworks/solid/stores/space/joining.ts): `sharedIdOf`, `joinTargetOf`, `datasetAnswersTo`, `transportGaveUp`, `joinErrorMessage`, `JOIN_RECOVERY_WINDOW_MS`, `JOIN_SLOW_AFTER_MS`.
+- [packages/app-shell/src/shared/stores/space/spaces.ts](../../../packages/app-shell/src/shared/stores/space/spaces.ts): `joinSpace`, `runJoin`, `finishJoin`, `waitForJoinedDataset`, `initializeAsWeSpace`.
+- [packages/app-shell/src/shared/stores/space/joining.ts](../../../packages/app-shell/src/shared/stores/space/joining.ts): `sharedIdOf`, `joinTargetOf`, `datasetAnswersTo`, `transportGaveUp`, `joinErrorMessage`, `JOIN_RECOVERY_WINDOW_MS`, `JOIN_SLOW_AFTER_MS`.
 - [packages/backend-system/shared/src/lifecycle.ts](../../../packages/backend-system/shared/src/lifecycle.ts): `DatasetLifecyclePort.join`, `list`, `whenSynced`.
 
 </details>

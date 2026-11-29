@@ -17,7 +17,7 @@ A **view** is a template with `meta.role: 'view'` that renders one section of a 
    - a catch-all `/*` that draws `gate.notHere`, only if the shell has no catch-all at that level.
 4. When a space is open, the host redirects its bare address to its first section.
 5. `activeSections` reads the community's list with `resolveEnabledViews`, then removes the agent's hidden views. An unset list means "not decided", not "none", and the seed's order applies. The stored order is the navigation order. An id that this build does not have is left out of the resolved list but kept in the stored list.
-6. A shell reads `spaceStore.viewNav` for its navigation, which is the same resolved list.
+6. A shell reads `navigation.viewNav` for its navigation, which is the same resolved list.
 7. Each view root gets `data-we-view` and `data-we-view-name`, so the editor can find the boundary of a view.
 
 The `Space` and `SpacePreference` records: [Spaces](../../data/spaces/README.md).
@@ -27,7 +27,7 @@ The `Space` and `SpacePreference` records: [Spaces](../../data/spaces/README.md)
 <details><summary>Where in the code</summary>
 
 - [viewRoutes.ts](../../../packages/schema-system/shared/src/viewRoutes.ts): `VIEWS_MARKER`, `SPACE_ROUTE_PATH`, `ResolvedView`, `ViewGate`, `expandViewRoutes`, `hasViewsMarker`.
-- [viewResolution.ts](../../../packages/app-shell/src/shared/viewResolution.ts): `resolveEnabledViews`, `preserveUnknownViews`, `parseIdList`, `routableSections`, `activeSections`, `viewSettings`.
+- [viewResolution.ts](../../../packages/app-shell/src/shared/viewResolution.ts): `resolveEnabledViews`, `preserveUnknownViews`, `idListOf`, `routableSections`, `activeSections`, `viewSettings`.
 - [packages/templates/views/src/views/](../../../packages/templates/views/src/views): `AboutView`, `BoardsView`, `CalendarView`, `CardsView`, `FluxView`, `GlobeView`, `GraphView`, `RecordPage`.
 - [viewRegistry.ts](../../../packages/app-shell/src/shared/registries/viewRegistry.ts), [packages/app-shell/scripts/generateViewRegistry.mjs](../../../packages/app-shell/scripts/generateViewRegistry.mjs).
 - [docs/architecture/views.md](../../../docs/architecture/views.md): views in depth.

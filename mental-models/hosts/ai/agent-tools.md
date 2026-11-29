@@ -13,7 +13,7 @@
 3. A tool that makes a record answers with the new record and a `Place` (`library` or `space`). The host makes the record there.
 4. `runEditSession` is one editor request: the turns, the patch tool, validation fed back to the model, and retries. `prepareTemplateRequest` builds its opening turns. `templateSession` decides what a patch may do to the template.
 5. `bundle.ts` is the entry of `dist/agent-tools.bundle.js`: one ESM file with the catalogue and the reference inside. It needs no DOM, no Node and no network, and `test:deno` runs it under Deno. A backend that offers agents runs this bundle, at the WE release it was built with.
-6. For a host that runs the conversation itself, the package also exports `runAgentConversation` and `createDataToolset` (a space's records through WE's write path). The loop offers a writing tool only with `mayWrite`, asks the person before a `confirm` call, and fences an `untrusted` answer as data.
+6. For a host that runs the conversation itself, the package also exports `runAgentConversation` and `createDataToolset` (a space's records through WE's write path). Its `list_operations` and `run_operation` tools list and run the declared operations, as the person (`invoker`). The loop offers a writing tool only with `mayWrite`, asks the person before a `confirm` call, and fences an `untrusted` answer as data.
 
 </details>
 
@@ -23,6 +23,7 @@
 - [src/templates/](../../../packages/agent-tools/src/templates/): `templateToolset.ts`, `editSession.ts` (`runEditSession`), `templateRequest.ts` (`prepareTemplateRequest`), `templateSession.ts`, `schemaPatches.ts`, `aiInfra.ts`; [src/themes/themeToolset.ts](../../../packages/agent-tools/src/themes/themeToolset.ts).
 - [src/core/conversation.ts](../../../packages/agent-tools/src/core/conversation.ts): `runAgentConversation`; [src/data/dataToolset.ts](../../../packages/agent-tools/src/data/dataToolset.ts): `createDataToolset`.
 - [src/bundle.ts](../../../packages/agent-tools/src/bundle.ts) and [scripts/deno-smoke.ts](../../../packages/agent-tools/scripts/deno-smoke.ts).
+- Declared operations: [docs/spec/operations/](../../../docs/spec/operations/README.md).
 - Depth: [README.md](../../../packages/agent-tools/README.md), [docs/architecture/agents.md](../../../docs/architecture/agents.md).
 
 </details>

@@ -12,7 +12,9 @@
 2. `timing.settle` is how long a case waits for a write to come back through a live query. `timing.quiet` is how long it watches for a push that must not occur. Both are near zero for a backend that notifies synchronously.
 3. `CONFORMANCE_CASES` names the cases in groups: `bindings.*`, `records.*`, `schema.*`, `relations.*`, `writes.checked-first`, `queries.several-entities`, `live.*`, `ephemeral.no-echo`, `references.referrers` and `workflows.*`.
 4. `TEMPLATE_QUERY_CASES` are `$query`s taken from shipped templates, routed as the renderer routes them (`routeQuery`, then `findAll`) against one seeded space. The expected answers are written by hand, and the in-memory backend is the reference for them.
-5. A case in `knownGaps` runs inverted: it passes while the gap is open and fails when the gap closes. A case in `knownIntermittent` is retried on a fresh subject.
+5. `describeOperations` runs the [declared operations](../entities/operations/README.md) vectors in `vectors/operations/`. The in-memory backend records them (`record:operations`, `record:suites`). Ids are compared exactly, because every backend derives the same ones.
+6. `describeQueryVectors` runs `vectors/query/query.json`: hand-written queries, each with the rows it must return, at a level (`QUERY_LEVELS`: `core`, `traversal`, `aggregates`, `live`, `provenance`).
+7. A case in `knownGaps` runs inverted: it passes while the gap is open and fails when the gap closes. A case in `knownOrderGaps` (operations only) runs once with lists compared as sets, which must pass, and once whole, inverted. A case in `knownIntermittent` is retried on a fresh subject.
 
 | Backend   | Where it runs                             | How                                                               |
 | --------- | ----------------------------------------- | ----------------------------------------------------------------- |
@@ -24,6 +26,10 @@
 <details><summary>Where in the code</summary>
 
 - [packages/backend-system/conformance/src/index.ts](../../../packages/backend-system/conformance/src/index.ts): `describeBackendConformance`, `ConformanceHarness`, `ConformanceSubject`, `CONFORMANCE_CASES`.
+- [packages/backend-system/conformance/src/operations.ts](../../../packages/backend-system/conformance/src/operations.ts): `describeOperations`, `OPERATION_CASES`, `CORE_OPERATION_CASES`, `OPERATION_VECTOR_SUITES`, `runVector`; [src/suites/](../../../packages/backend-system/conformance/src/suites): the effects, ids, RDF and static-check suites.
+- [packages/backend-system/conformance/src/queryVectors.ts](../../../packages/backend-system/conformance/src/queryVectors.ts): `describeQueryVectors`, `QUERY_LEVELS`.
+- [packages/backend-system/conformance/vectors/](../../../packages/backend-system/conformance/vectors): the vector files.
+- [docs/spec/operations/conformance.md](../../../docs/spec/operations/conformance.md): what an implementation of operations must pass.
 - [packages/backend-system/conformance/src/templateQueries.ts](../../../packages/backend-system/conformance/src/templateQueries.ts): `TEMPLATE_QUERY_CASES`, `describeTemplateQueries`.
 - [packages/backend-system/inmemory/tests/portsConformance.test.ts](../../../packages/backend-system/inmemory/tests/portsConformance.test.ts): the in-memory harness.
 - [packages/backend-system/ad4m/tests/live/conformance.live.ts](../../../packages/backend-system/ad4m/tests/live/conformance.live.ts): the AD4M harness and its known gaps.

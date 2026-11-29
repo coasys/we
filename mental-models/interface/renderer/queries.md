@@ -25,5 +25,6 @@ An `entity` list asks the same question of each entity and gives one list, with 
 - [subscriptionPool.ts](../../../packages/schema-system/frameworks/solid/src/subscriptionPool.ts): `acquireSubscription`, `subscriptionPoolConfig`, `resetSubscriptionPool`.
 - [propResolvers/query.ts](../../../packages/schema-system/shared/src/propResolvers/query.ts): `resolveQueryProp`.
 - [types.ts](../../../packages/schema-system/shared/src/types.ts): `QueryToken`, `QueryStateField`.
+- [docs/spec/template/query.md](../../../docs/spec/template/query.md): the `$query` token in full.
 
 </details>

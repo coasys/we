@@ -19,20 +19,20 @@ A **module setting** (`ModuleSetting`) is one value a module lets somebody decid
 
 - `resolution: 'override'` (the default): the most specific level that has a value wins.
 - `resolution: 'restrict'`: an AND across every level that has a value and the default. A `false` at any level wins, and a more specific level cannot undo it. A screen shows the row as locked (`lockedBy`). A restrict setting with the default `false` cannot be turned on.
-- An absent value is no opinion, not `false`. A stored blob that is not valid JSON also reads as no opinion, with a warning.
+- An absent value is no opinion, not `false`. A stored value that is not an object of groups also reads as no opinion, with a warning.
 - A level that a setting does not list is not consulted, even if a value is stored there.
 - A screen resolves only the levels that bind the people it speaks for (`BINDING`). The space screen reads `deployment` and `space`, so one member's private `false` does not show on the community's control.
 - A `secret` is offered at the `agent` level only and shows as a password field. `deps.settings()` leaves secrets out. The store reads one through the `secrets` kernel, which returns only this module's declared secret keys. `lintModule` warns about a secret above the agent level, or a secret without the `secrets` kernel.
 
-`SpaceStore` reads the four levels, calls `moduleRegistry.provideSettings` with `resolveGroup`, and builds the rows for the three settings screens with `settingRows`. Settings of a community-decided module that this space has off are not shown on that space's screens.
+The modules part of `SpaceStore` reads the four levels, calls `moduleRegistry.provideSettings` with `resolveGroup`, and builds the rows for the three settings screens with `settingRows`. Settings of a community-decided module that this space has off are not shown on that space's screens.
 
 </details>
 
 <details><summary>Where in the code</summary>
 
 - [packages/module-system/shared/src/module.ts](../../../packages/module-system/shared/src/module.ts): `ModuleSetting`, `SettingLevel`, `SettingResolution`.
-- [packages/app-shell/src/shared/moduleSettings.ts](../../../packages/app-shell/src/shared/moduleSettings.ts): `SETTING_LEVELS`, `BINDING`, `resolveSetting`, `resolveGroup`, `settingRows`, `parseSettings`, `writeSetting`, `clearSetting`.
-- [packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx): `settingLevels`, `spaceModuleSettings`, `myModuleSettings`, `agentModuleSettings`.
+- [packages/app-shell/src/shared/moduleSettings.ts](../../../packages/app-shell/src/shared/moduleSettings.ts): `SETTING_LEVELS`, `BINDING`, `resolveSetting`, `resolveGroup`, `settingRows`, `settingsOf`, `writeSetting`, `clearSetting`.
+- [packages/app-shell/src/shared/stores/space/modules.ts](../../../packages/app-shell/src/shared/stores/space/modules.ts): `createSpaceModules`, with `settingLevels`, `spaceModuleSettings`, `myModuleSettings`, `agentModuleSettings`.
 - [packages/app-shell/src/shared/registries/moduleRegistry.ts](../../../packages/app-shell/src/shared/registries/moduleRegistry.ts): `secretKeysOf`, the `secrets` kernel, `settingGroups`, `provideSettings`.
 - [packages/module-system/shared/src/lint.ts](../../../packages/module-system/shared/src/lint.ts): the checks on secret settings.
 

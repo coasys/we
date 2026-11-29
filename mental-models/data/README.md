@@ -8,10 +8,10 @@ The Data branch covers what WE stores and how the app reads and writes it. **Ent
 
 ## Parts
 
-- [Entities](entities/README.md): the record types, the manifest that declares them, and the write path.
+- [Entities](entities/README.md): the record types, the manifest that declares them, the write path and declared operations.
 - [Backend contract](backend/README.md): `BackendPorts`, the data source, datasets, schemas, queries and the ephemeral ports.
 - [Adapters](adapters/README.md): the AD4M and in-memory implementations of the contract, and the conformance suite.
-- [Stores](stores/README.md): the Solid stores that hold reactive state, and how a template reaches them.
+- [Stores](stores/README.md): the framework-neutral stores that hold reactive state, and how a template reaches them.
 - [Spaces](spaces/README.md): datasets that hold a `Space` record; creating, sharing, joining, their own shapes, and their policy.
 
 <details><summary>How it works</summary>
@@ -32,7 +32,8 @@ BackendPorts (lifecycle, schemas, dataBindings, ephemeral, …)  ── Backend 
 1. A host supplies a backend connector. The connector builds one `BackendPorts` object for the session.
 2. The adapter registers one class for each entity name. The proxies that `@we/entities` exports forward to those classes.
 3. The stores call the ports and the proxies. A template reaches the stores only through the members it is granted.
-4. Every record write goes through one write check, which judges the space's policy.
+4. A compound write is a declared operation, which one runner runs in one transaction.
+5. Every record write goes through one write check, which judges the space's policy.
 
 For the schema renderer and templates, see [Interface](../interface/README.md). For feature modules and their entities, see [Modules](../modules/README.md). For boot, see [Boot](../hosts/boot/README.md); for the backend connectors, see [Backend connector](../hosts/platform/backend-connector.md).
 
@@ -42,7 +43,8 @@ For the schema renderer and templates, see [Interface](../interface/README.md). 
 
 - [packages/entities/](../../packages/entities): the manifest, the neutral record types and the entity proxies.
 - [packages/backend-system/](../../packages/backend-system): the contract (`shared`), the adapters (`ad4m`, `inmemory`) and the suite (`conformance`). Its [README.md](../../packages/backend-system/README.md) explains the contract layer.
-- [packages/app-shell/src/frameworks/solid/stores/](../../packages/app-shell/src/frameworks/solid/stores): the stores.
-- [packages/optimism/](../../packages/optimism), [packages/history/](../../packages/history), [packages/clock/](../../packages/clock): framework-neutral state packages that the stores use.
+- [packages/app-shell/src/shared/stores/](../../packages/app-shell/src/shared/stores): the stores.
+- [packages/history/](../../packages/history), [packages/clock/](../../packages/clock): framework-neutral state packages that the stores use.
+- [packages/optimism/](../../packages/optimism): the lifecycle that predictions apply to a drawn write.
 
 </details>

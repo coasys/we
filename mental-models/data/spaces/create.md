@@ -16,7 +16,8 @@
 4. `writeSpaceStructure` writes the space collection (`Space.root`, a `CollectionBlock` in `feed` mode) and then the starter's records and landmarks.
 5. `writeAdminGrant` and `writeStartingPolicy` ([Policy](policy.md)).
 6. `datasetStore.trackDataset`, and the space goes into `mySpaces`.
-7. `shared`: `share` runs without a wait. `personal` and `listed`: `listInGlobal` runs at once.
+7. A starter from an app sets the space up for that app (`setUpNewSpaceForApp`): its record types, workflows and sections. This runs before sharing.
+8. `shared`: `share` runs without a wait. `personal` and `listed`: `listInGlobal` runs at once.
 
 `share(space, task)`:
 
@@ -33,7 +34,7 @@
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx](../../../packages/app-shell/src/frameworks/solid/stores/SpaceStore.tsx): `createSpace`, `addSpaceToDataset`, `writeSpaceStructure`, `share`, `shareSpace`, `listInGlobal`, `removeSpace`.
+- [packages/app-shell/src/shared/stores/space/spaces.ts](../../../packages/app-shell/src/shared/stores/space/spaces.ts): `createSpace`, `setUpNewSpaceForApp`, `addSpaceToDataset`, `writeSpaceStructure`, `share`, `shareSpace`, `listInGlobal`, `removeSpace`.
 - [packages/app-shell/src/shared/spaceSync.ts](../../../packages/app-shell/src/shared/spaceSync.ts): `syncSpaceToParent`, `removeSpaceFromParent`.
 - [packages/backend-system/shared/src/lifecycle.ts](../../../packages/backend-system/shared/src/lifecycle.ts): `DatasetLifecyclePort.create`, `publish`, `sharingOptions`.
 

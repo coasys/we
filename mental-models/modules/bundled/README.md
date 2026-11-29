@@ -24,7 +24,7 @@ The bundled modules are the module packages in `packages/module-system/` that WE
 | `live`       | space | presence, ephemeral, view                                 | chrome     |
 | `notes`      | agent | agentData, records                                        | chrome     |
 | `pocket`     | agent | agentData                                                 | chrome     |
-| `polls`      | space | records                                                   | content    |
+| `polls`      | space | — (writes through `deps.operations`)                      | content    |
 | `globe`      | space | —                                                         | capability |
 | `graph`      | space | —                                                         | capability |
 | `flux`       | space | — (requires the `ad4m` backend)                           | capability |

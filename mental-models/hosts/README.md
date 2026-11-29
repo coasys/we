@@ -22,8 +22,9 @@ A **target** runs WE. It gives the app shell a **platform adapter** (where WE ru
    ▼
  PlatformProvider ── initializeIntegrations(seed): slots, embedded apps, feature modules
    ▼
- App ── ErrorBoundary ─► StoreProvider ─► TemplateProvider (renders the live template)
+ App ── ErrorBoundary ─► BootController ─► TemplateProvider (renders the live template)
    │                         │
+   │                         │ composeStores
    │                         └─ SessionStore.initialise ─► backend.initialize(ctx)
    │                                                        │
    ▼                                                        ▼
@@ -32,14 +33,15 @@ A **target** runs WE. It gives the app shell a **platform adapter** (where WE ru
 ```
 
 1. The target renders `PlatformProvider` with the seed, its platform adapter and its backend connector ([Platform](platform/README.md)).
-2. `App` mounts the stores. `SessionStore` calls the connector once, and the boot state picks the boot screen's step ([Boot](boot/README.md)).
-3. After the session unlocks, `BootController` loads the datasets and opens the first space.
+2. `App` mounts `BootController`, which composes the stores. `SessionStore` calls the connector once, and the boot state picks the boot screen's step ([Boot](boot/README.md)).
+3. After the session unlocks, `startBoot` loads the datasets and opens the first space.
 
 </details>
 
 <details><summary>Where in the code</summary>
 
-- [packages/app-shell/src/frameworks/solid/](../../packages/app-shell/src/frameworks/solid/): `App`, the providers, the stores, the app bridge.
+- [packages/app-shell/src/frameworks/solid/](../../packages/app-shell/src/frameworks/solid/): `App`, the providers, Solid's binding of the stores (`useStore`), the app bridge.
+- [packages/app-shell/src/shared/composeStores.ts](../../packages/app-shell/src/shared/composeStores.ts): the store composition and the boot sequence.
 - [packages/app-shell/src/shared/platform/](../../packages/app-shell/src/shared/platform/) and [shared/backend/](../../packages/app-shell/src/shared/backend/): the two contracts a target fills.
 - [apps/](../../apps/): the targets and the playgrounds.
 - [crates/custody/](../../crates/custody/) and [packages/identity-window/](../../packages/identity-window/): desktop master-key custody and its window.

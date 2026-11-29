@@ -23,9 +23,10 @@
 4. If the id is registered already, `unregister` it first, so a hot reload does not make two of everything.
 5. `createStore(depsFor(...))`: the deps get only the kernels that the manifest names, a per-module `onDispose`, `settings` and the `secrets` kernel. Presence publishes are checked against the declared `activities` (in development only). Media publishes record which module publishes.
 6. The store goes into `moduleStores[id]`, which is `modules.<id>` for the renderer.
-7. Each slot goes into `slotRegistry`, wrapped in `gateOnSpace`. Each panel goes into `dockRegistry` (for geometry) and into `slotRegistry` at `dock-right` (for its frame).
+7. `registerOperations(id, …)` registers the declared operations of the module's entities manifest under its id, with its entities.
+8. Each slot goes into `slotRegistry`, wrapped in `gateOnSpace`. Each panel goes into `dockRegistry` (for geometry) and into `slotRegistry` at `dock-right` (for its frame).
 
-Entities are compiled later, on the first dataset install (`declaredEntities`), and the module's blocks are registered then (`registerModuleBlocks`), because a block registration carries the compiled class. `unregister` removes the slots, panels, entities and blocks, then runs the store's disposers in reverse order.
+Entities are compiled later, on the first dataset install (`declaredEntities`), and the module's blocks are registered then (`registerModuleBlocks`), because a block registration carries the compiled class. `unregister` removes the slots, panels, operations, entities and blocks, then runs the store's disposers in reverse order.
 
 Embedded apps from the seed's `apps` list also register here ([Embedded apps](../../hosts/platform/embedded-apps.md)). After the seed's modules register, `danglingAnchors()` warns about slots on anchors that no module opens.
 
