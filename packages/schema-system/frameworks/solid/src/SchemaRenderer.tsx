@@ -41,8 +41,10 @@ import {
   createMemo,
   createSignal,
   For,
+  getOwner,
   JSX,
   onCleanup,
+  runWithOwner,
   Show,
   untrack,
   useContext,
@@ -813,18 +815,36 @@ export function RenderSchema(
     */
     return (
       <PassScopeContext.Provider value={holder}>
-        {untrack(() =>
-          RenderNode({
+        {untrack(() => {
+          /*
+            The pass's children are built once, by the pass, and kept for as long as it lives.
+
+            They are a router's outlet, and the router hands over the same element at every read: it
+            belongs to whoever first draws it. Read where the outlet is placed — the page side of a
+            shell's `$if` on `?view=canvas` — and that branch owned it, so switching to canvas disposed
+            the outlet and switching back drew the dead one, still showing whatever page was open when
+            it died, at an address that named another. Still built at the place it is drawn, so the
+            routes nested here see this pass's scope; only the owner is the pass's.
+          */
+          const owner = getOwner();
+          let built = false;
+          let outlet: JSX.Element;
+          return RenderNode({
             node,
             stores: props.stores,
             registry: props.registry,
             context: withScope(props.context ?? {}, scope),
             publishScope: publish,
             get children() {
-              return props.children;
+              if (!built) {
+                built = true;
+                // eslint-disable-next-line solid/reactivity -- built once, under the pass; see above
+                outlet = runWithOwner(owner, () => props.children);
+              }
+              return outlet;
             },
-          }),
-        )}
+          });
+        })}
       </PassScopeContext.Provider>
     );
   });
