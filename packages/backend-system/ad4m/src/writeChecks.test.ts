@@ -11,6 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installWriteChecks } from './writeChecks';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 const written = vi.fn();
 
 class FakeModel {
@@ -69,13 +76,13 @@ beforeEach(() => {
   written.mockReset();
   writes = [];
   refuse = () => false;
-  registerEntityWriteCheck(async (write) => {
+  useWriteCheck(async (write) => {
     writes.push(write);
     if (refuse(write)) throw new Error('refused');
   });
 });
 
-afterEach(() => registerEntityWriteCheck(null));
+afterEach(() => releaseWriteCheck());
 
 const loaded = () => {
   const note = new FakeModel('n-1');

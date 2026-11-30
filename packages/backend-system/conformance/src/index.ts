@@ -849,7 +849,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           const Collection = model('CollectionBlock');
           const asked: EntityWrite[] = [];
           let refuse: (write: EntityWrite) => boolean = () => false;
-          registerEntityWriteCheck((write) => {
+          const releaseWriteCheck = registerEntityWriteCheck((write) => {
             if (write.entity !== 'CollectionBlock') return;
             asked.push(write);
             if (refuse(write)) throw new Error(`refused ${write.kind}`);
@@ -879,7 +879,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
             expect(rows.map((r) => r.kind).sort()).toEqual(['post', 'text']);
             expect(rows.find((r) => r.id === post.id)?.children).toEqual([]);
           } finally {
-            registerEntityWriteCheck(null);
+            releaseWriteCheck();
           }
         },
       );

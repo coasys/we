@@ -80,7 +80,9 @@ read cannot be told from one that is not a space, and its write is not judged.
 
 `@we/entities` holds one **write check**, which the host registers (`registerEntityWriteCheck`). Every
 backend asks it from its own write path before a create, an edit, a delete, or a relation add or
-remove. A refused write rejects with a `PolicyRefusal` and writes nothing.
+remove. A refused write rejects with a `PolicyRefusal` and writes nothing. Registering returns the
+taking away, which removes that check and no other: the newest check still registered is the one
+asked, so a composition ending after a newer one began leaves the newer one's in place.
 
 An add to a single-valued relation (a `@HasOne`, `maxCount` 1) replaces its member, so it needs both
 `<Entity>.<relation>.add` and `.remove`, even when the relation is empty: the model's snapshot does not

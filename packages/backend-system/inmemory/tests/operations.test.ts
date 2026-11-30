@@ -19,6 +19,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createInMemoryBackendPorts } from '../src/lifecycle';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 const AGENT = 'did:test:me';
 
 const children = (of: string) => ({
@@ -256,7 +263,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   unregisterOperations('test');
-  registerEntityWriteCheck(null);
+  releaseWriteCheck();
   vi.restoreAllMocks();
 });
 
@@ -740,7 +747,7 @@ describe('static errors at run time', () => {
 
 describe('the write check', () => {
   it('a refused write fails the operation as refused, with the reason, and nothing lands', async () => {
-    registerEntityWriteCheck((write) => {
+    useWriteCheck((write) => {
       if (write.kind === 'add')
         throw Object.assign(new Error('Members may not arrange boards.'), { name: 'PolicyRefusal' });
     });
@@ -758,7 +765,7 @@ describe('the write check', () => {
 describe('the write check, against what the operation has staged', () => {
   /** Anyone may create; only a record's author may edit it — the narrowest policy that tells. */
   const authorOnly = (told: unknown[]) =>
-    registerEntityWriteCheck(async (write) => {
+    useWriteCheck(async (write) => {
       if (write.kind !== 'edit') return;
       const record = await write.record?.();
       told.push(record);
@@ -776,7 +783,7 @@ describe('the write check, against what the operation has staged', () => {
   });
 
   it('rolls the whole operation back when the policy refuses that update', async () => {
-    registerEntityWriteCheck((write) => {
+    useWriteCheck((write) => {
       if (write.kind === 'edit') throw Object.assign(new Error('Nobody may edit.'), { name: 'PolicyRefusal' });
     });
     const error = await failure(run('writeTwice'));

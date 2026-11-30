@@ -153,6 +153,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await expect(Role.create(handle, { slug: 'steward', name: 'Steward' })).resolves.toBeTruthy();
   });
 
+  it('keeps a newer composition’s write check when an older one ends', async () => {
+    const older = await build();
+    const newer = await build();
+    await enter(newer, 'ds-p');
+    // Compositions do not end in the order they began: the older one going must take only its own.
+    older.dispose();
+    const handle = (await newer.h.datasets.get('ds-a')).handle;
+    const failing = failRead('Policy');
+    await expect(Role.create(handle, { slug: 'steward', name: 'Steward' })).rejects.toMatchObject({
+      refusal: { reason: 'unreadable' },
+    });
+    failing.mockRestore();
+    // And once the newer one ends too, nothing it registered is left asking.
+    newer.dispose();
+    const failingAgain = failRead('Policy');
+    await expect(Role.create(handle, { slug: 'warden', name: 'Warden' })).resolves.toBeTruthy();
+    failingAgain.mockRestore();
+  });
+
   const failRead = (entity: string) =>
     vi
       .spyOn(getEntity(entity) as unknown as { findAll: (...a: unknown[]) => Promise<unknown> }, 'findAll')

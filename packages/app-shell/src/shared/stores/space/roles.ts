@@ -590,7 +590,9 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     personOf,
     space: governedSpace,
   });
-  registerEntityWriteCheck(async (write) => {
+  // Taken away by this composition alone: a newer one's check, registered before this one ends,
+  // stays the one asked.
+  const unregisterWriteCheck = registerEntityWriteCheck(async (write) => {
     try {
       await policyCheck(write);
     } catch (error) {
@@ -600,7 +602,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
       throw error;
     }
   });
-  onCleanup(() => registerEntityWriteCheck(null));
+  onCleanup(unregisterWriteCheck);
 
   async function setPolicyPreset(preset: PolicyPreset): Promise<void> {
     const chosen = POLICY_PRESETS[preset];

@@ -1958,7 +1958,7 @@ export async function runVector(
     version: vector.manifest.version,
   });
   const undo = interleave(subject.dataset, vector, inbound(vector.concurrent ?? []));
-  registerEntityWriteCheck(policyCheck(context.policy, agent));
+  const releaseWriteCheck = registerEntityWriteCheck(policyCheck(context.policy, agent));
   let outcome: OperationVector['outcome'];
   try {
     const result = await runOperation(`${VECTOR_NAMESPACE}.${vector.operation}`, inbound(vector.args), {
@@ -1976,7 +1976,7 @@ export async function runVector(
     if (!isOperationError(error)) throw error;
     outcome = { error: { class: error.class, code: error.code } };
   } finally {
-    registerEntityWriteCheck(null);
+    releaseWriteCheck();
     undo();
     unregisterOperations(VECTOR_NAMESPACE);
   }

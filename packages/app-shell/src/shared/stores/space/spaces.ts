@@ -605,8 +605,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     }
     return { arriving: true };
   }
-  registerIdentityDomain(identityDomain);
-  onCleanup(() => registerIdentityDomain(null));
+  onCleanup(registerIdentityDomain(identityDomain));
 
   async function addSpaceToDataset(
     dataset: DatasetProxy,

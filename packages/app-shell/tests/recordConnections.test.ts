@@ -15,6 +15,13 @@ import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
 import { testOperations, testPredictions } from './support/operations';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 /** Hold every write until `land`, as a round trip would; put back after each test. */
 function holdWrites(): () => void {
   let land!: () => void;
@@ -72,7 +79,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   afterEach(() => {
-    registerEntityWriteCheck(null);
+    releaseWriteCheck();
     registerTransactionRunner(runInMemoryTransaction);
     testPredictions.clear();
     for (const dispose of disposers.splice(0)) dispose();
@@ -108,7 +115,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('never draws a line whose write is refused, and says so to the caller', async () => {
     const connections = build();
-    registerEntityWriteCheck((write) => {
+    useWriteCheck((write) => {
       if (write.entity === 'Relationship' && write.kind === 'create')
         throw Object.assign(new Error('refused'), { name: 'PolicyRefusal' });
     });
