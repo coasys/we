@@ -94,9 +94,9 @@ lists to each other.
 a space template runs, so a template's own "are you sure?" in front of one is a second question about
 the same click. Call the action from the control; the validator warns about a `we-modal` that
 confirms one. What the template's dialog used to say, the host says: `describeDestructive` writes the
-question, and for a `deleteCollection` it first counts what goes with the record (`collectionFacts`
-— whether it is a reply, and how many responses sit under it), so "Delete this reply and the 3
-responses under it?" comes from the data rather than from the template. Chrome is judged without
+question from the action and its arguments, never from the template. Taking back one's own post
+(`core.deletePost`) is not destructive and is not asked about: it removes only what its author wrote,
+and is refused when somebody else has built on the post. Chrome is judged without
 this rule (`asHostChrome`): its bag has no host prompt in front of it, so its own dialog is the
 only question.
 

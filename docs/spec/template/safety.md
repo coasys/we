@@ -137,8 +137,8 @@ undone, or only at cost: a delete, a removal, a trust), in a confirmation the ho
 words, and MUST NOT run the action when the person declines. Declined, the action answers as a
 refused one does: no value, and `onSuccess` does not run.
 
-- The question is written from the request and from the data, never from the template: what is
-  deleted, and what goes with it, counted by the host.
+- The question is written from the request, never from the template: what is deleted, in the
+  host's words.
 - A declared operation is destructive when its effect summary is
   ([Operations: permission and confirmation](../operations/execution.md#permission-and-confirmation)).
 - Being destructive is a flag on a member, across groups, so the confirmation holds whatever the
@@ -156,7 +156,6 @@ Pinned by (the refusals): safety vectors `safety.confirm.declined`, `safety.conf
 `safety.confirm.not-for-ordinary-writes`; [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts)
 ("destructive actions": refused by the host without the template knowing how),
 [`destructiveDialog.test.ts`](../../../packages/app-shell/tests/destructiveDialog.test.ts),
-[`destructiveFacts.test.ts`](../../../packages/app-shell/tests/destructiveFacts.test.ts),
 [`operationSurface.test.ts`](../../../packages/app-shell/tests/operationSurface.test.ts).
 
 ## Elements and URLs

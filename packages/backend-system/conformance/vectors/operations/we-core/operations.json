@@ -4606,6 +4606,2537 @@
       }
     },
     {
+      "id": "core-create-post-in-container",
+      "note": "core.createPost in a collection: its child, after what is there, with its blocks under it in document order and a collection block’s own blocks under that",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "createPost": {
+            "description": "Write a composed document — a post, a message or a reply — with its blocks, in a collection or in response to a record, threaded under its subject.",
+            "params": {
+              "root": {
+                "type": "object",
+                "required": true,
+                "description": "The root’s own fields: kind, mode, and what it stores about its blocks (editorState, textContent), plus where a copy came from."
+              },
+              "blocks": {
+                "type": "list",
+                "required": true,
+                "description": "The blocks in document order, each { key, entity, fields, parent } — parent the planned id of the collection block it is in, absent at the top level."
+              },
+              "mentions": {
+                "type": "list",
+                "description": "The DIDs the document mentions."
+              },
+              "container": {
+                "type": "string",
+                "description": "The collection it is a child of."
+              },
+              "respondsTo": {
+                "type": "string",
+                "description": "The record it answers."
+              },
+              "thread": {
+                "type": "string",
+                "description": "The subject of the thread it joins — respondsTo, or the first record above it that is not itself a response."
+              },
+              "threadEntity": {
+                "type": "string",
+                "description": "The thread subject’s entity."
+              },
+              "generatedBy": {
+                "type": "string",
+                "description": "The ModelRun that wrote it, when a model did."
+              }
+            },
+            "errors": {
+              "twoPlaces": "A post goes in a collection or answers a record, not both."
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "!(container && respondsTo)"
+                  },
+                  "error": "twoPlaces"
+                }
+              },
+              {
+                "create": {
+                  "as": "post",
+                  "entity": "CollectionBlock",
+                  "fields": {
+                    "$": "generatedBy ? merge(root, { mentions: mentions ?? [], generatedBy: generatedBy }) : merge(root, { mentions: mentions ?? [] })"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "respondsTo"
+                    },
+                    "relation": "responses"
+                  }
+                }
+              },
+              {
+                "link": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "container"
+                  },
+                  "relation": "children",
+                  "target": {
+                    "$": "post"
+                  }
+                },
+                "when": {
+                  "$": "container"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "blocks"
+                  },
+                  "as": "block",
+                  "key": {
+                    "$": "block.key"
+                  },
+                  "steps": [
+                    {
+                      "create": {
+                        "entity": {
+                          "$": "block.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "fields": {
+                          "$": "block.fields"
+                        },
+                        "parent": {
+                          "id": {
+                            "$": "block.parent ?? post.id"
+                          },
+                          "relation": "children",
+                          "entity": "CollectionBlock"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "call": {
+                  "operation": "core.thread",
+                  "args": {
+                    "record": {
+                      "$": "post.id"
+                    },
+                    "thread": {
+                      "$": "thread"
+                    },
+                    "threadEntity": {
+                      "$": "threadEntity"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "respondsTo && thread"
+                }
+              }
+            ],
+            "returns": {
+              "$": "post.id"
+            }
+          }
+        }
+      },
+      "calls": {
+        "core.thread": {
+          "description": "Link a response from the subject of the thread it joins, so the whole discussion under a record is one read.",
+          "params": {
+            "record": {
+              "type": "string",
+              "required": true,
+              "description": "The response."
+            },
+            "thread": {
+              "type": "string",
+              "required": true,
+              "description": "The subject of the thread it joins — what it answers, or the first record above that is not itself a response."
+            },
+            "threadEntity": {
+              "type": "string",
+              "required": true,
+              "description": "The subject’s entity."
+            }
+          },
+          "steps": [
+            {
+              "link": {
+                "entity": {
+                  "$": "threadEntity"
+                },
+                "oneOf": [
+                  {
+                    "category": "blockable"
+                  },
+                  "Relationship",
+                  "Topic"
+                ],
+                "id": {
+                  "$": "thread"
+                },
+                "relation": "thread",
+                "target": {
+                  "$": "record"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:channel",
+          "fields": {
+            "kind": "channel",
+            "mode": "feed"
+          },
+          "relations": {
+            "children": ["urn:example:earlier"]
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:earlier",
+          "fields": {
+            "kind": "post"
+          }
+        }
+      ],
+      "operation": "createPost",
+      "args": {
+        "root": {
+          "kind": "post",
+          "mode": "document",
+          "textContent": "first second"
+        },
+        "blocks": [
+          {
+            "key": "0",
+            "entity": "TextBlock",
+            "fields": {
+              "text": "first"
+            }
+          },
+          {
+            "key": "1",
+            "entity": "CollectionBlock",
+            "fields": {
+              "kind": "group"
+            }
+          },
+          {
+            "key": "1.0",
+            "entity": "TextBlock",
+            "fields": {
+              "text": "second"
+            },
+            "parent": "urn:uuid:98c3d4e2-26eb-8f0f-abb7-b6e1512d1b4e"
+          }
+        ],
+        "container": "urn:example:channel"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000a8",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "textContent"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "TextBlock",
+          "fields": ["text"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:5680a98f-d914-88ba-a189-b009985f52b9"
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:channel",
+            "kind": "channel",
+            "children": ["urn:example:earlier", "urn:uuid:5680a98f-d914-88ba-a189-b009985f52b9"]
+          },
+          {
+            "id": "urn:example:earlier",
+            "kind": "post"
+          },
+          {
+            "id": "urn:uuid:5680a98f-d914-88ba-a189-b009985f52b9",
+            "kind": "post",
+            "textContent": "first second",
+            "children": [
+              "urn:uuid:d5d3ab85-7c46-86d8-8ac2-9f4003c4825d",
+              "urn:uuid:98c3d4e2-26eb-8f0f-abb7-b6e1512d1b4e"
+            ]
+          },
+          {
+            "id": "urn:uuid:98c3d4e2-26eb-8f0f-abb7-b6e1512d1b4e",
+            "kind": "group",
+            "children": ["urn:uuid:21a9fd34-23da-81c1-b69a-099e839ff0c2"]
+          }
+        ],
+        "TextBlock": [
+          {
+            "id": "urn:uuid:21a9fd34-23da-81c1-b69a-099e839ff0c2",
+            "text": "second"
+          },
+          {
+            "id": "urn:uuid:d5d3ab85-7c46-86d8-8ac2-9f4003c4825d",
+            "text": "first"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-post",
+      "note": "core.updatePost edits a block’s changed field, makes the new block in its collection, orders the post’s blocks, and deletes the one its author took out",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updatePost": {
+            "description": "Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply edited."
+              },
+              "root": {
+                "type": "object",
+                "required": true,
+                "description": "What the root stores about its blocks now: { editorState, textContent, mentions }."
+              },
+              "upserts": {
+                "type": "list",
+                "required": true,
+                "description": "Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself."
+              },
+              "orders": {
+                "type": "list",
+                "description": "Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them."
+              },
+              "removes": {
+                "type": "list",
+                "description": "Each block the author loaded and took out, { entity, id }. Only their own."
+              },
+              "loaded": {
+                "type": "object",
+                "description": "The root as the author loaded it, { editorState }: its stored document, as the backend reads it."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "stored",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "post"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "fields": {
+                    "$": "merge({ editorState: root.editorState, textContent: root.textContent }, root.mentions ? { mentions: root.mentions } : {})"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "upserts"
+                  },
+                  "as": "upsert",
+                  "key": {
+                    "$": "upsert.id ?? upsert.key"
+                  },
+                  "steps": [
+                    {
+                      "update": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "upsert.id"
+                        },
+                        "fields": {
+                          "$": "upsert.fields"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && count(keys(upsert.fields)) > 0"
+                      }
+                    },
+                    {
+                      "create": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "fields": {
+                          "$": "upsert.fields"
+                        },
+                        "parent": {
+                          "id": {
+                            "$": "upsert.parent ?? post"
+                          },
+                          "relation": "children",
+                          "entity": "CollectionBlock"
+                        }
+                      },
+                      "when": {
+                        "$": "!upsert.id"
+                      }
+                    },
+                    {
+                      "unlink": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "upsert.from"
+                        },
+                        "relation": "children",
+                        "target": {
+                          "$": "upsert.id"
+                        },
+                        "moveTo": {
+                          "$": "upsert.parent ?? post"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && upsert.from"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "orders ?? []"
+                  },
+                  "as": "order",
+                  "steps": [
+                    {
+                      "setRelation": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "order.id"
+                        },
+                        "relation": "children",
+                        "targets": {
+                          "$": "order.children"
+                        },
+                        "keep": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "removes ?? []"
+                  },
+                  "as": "removed",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "removed.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "removed.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "{ changedMeanwhile: !!loaded && (stored.editorState.data_base64 ?? stored.editorState) != (loaded.editorState.data_base64 ?? loaded.editorState) }"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document",
+            "textContent": "one two"
+          },
+          "relations": {
+            "children": ["urn:example:one", "urn:example:two"]
+          }
+        },
+        {
+          "entity": "TextBlock",
+          "id": "urn:example:one",
+          "fields": {
+            "text": "one"
+          }
+        },
+        {
+          "entity": "TextBlock",
+          "id": "urn:example:two",
+          "fields": {
+            "text": "two"
+          }
+        }
+      ],
+      "operation": "updatePost",
+      "args": {
+        "post": "urn:example:post",
+        "root": {
+          "editorState": "[]",
+          "textContent": "new one, edited"
+        },
+        "upserts": [
+          {
+            "id": "urn:example:one",
+            "entity": "TextBlock",
+            "fields": {
+              "text": "one, edited"
+            }
+          },
+          {
+            "key": "0",
+            "entity": "TextBlock",
+            "fields": {
+              "text": "new"
+            }
+          }
+        ],
+        "orders": [
+          {
+            "id": "urn:example:post",
+            "children": ["urn:uuid:25b303d6-958f-876e-8287-42e2ba2bcab3", "urn:example:one"]
+          }
+        ],
+        "removes": [
+          {
+            "entity": "TextBlock",
+            "id": "urn:example:two"
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000a9",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "textContent"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "TextBlock",
+          "fields": ["text"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": {
+          "changedMeanwhile": false
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "textContent": "new one, edited",
+            "children": ["urn:uuid:25b303d6-958f-876e-8287-42e2ba2bcab3", "urn:example:one"]
+          }
+        ],
+        "TextBlock": [
+          {
+            "id": "urn:example:one",
+            "text": "one, edited"
+          },
+          {
+            "id": "urn:uuid:25b303d6-958f-876e-8287-42e2ba2bcab3",
+            "text": "new"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-post-changed-meanwhile",
+      "note": "core.updatePost on a root whose document somebody else saved since the author loaded it still saves, and answers that it changed meanwhile",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updatePost": {
+            "description": "Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply edited."
+              },
+              "root": {
+                "type": "object",
+                "required": true,
+                "description": "What the root stores about its blocks now: { editorState, textContent, mentions }."
+              },
+              "upserts": {
+                "type": "list",
+                "required": true,
+                "description": "Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself."
+              },
+              "orders": {
+                "type": "list",
+                "description": "Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them."
+              },
+              "removes": {
+                "type": "list",
+                "description": "Each block the author loaded and took out, { entity, id }. Only their own."
+              },
+              "loaded": {
+                "type": "object",
+                "description": "The root as the author loaded it, { editorState }: its stored document, as the backend reads it."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "stored",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "post"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "fields": {
+                    "$": "merge({ editorState: root.editorState, textContent: root.textContent }, root.mentions ? { mentions: root.mentions } : {})"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "upserts"
+                  },
+                  "as": "upsert",
+                  "key": {
+                    "$": "upsert.id ?? upsert.key"
+                  },
+                  "steps": [
+                    {
+                      "update": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "upsert.id"
+                        },
+                        "fields": {
+                          "$": "upsert.fields"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && count(keys(upsert.fields)) > 0"
+                      }
+                    },
+                    {
+                      "create": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "fields": {
+                          "$": "upsert.fields"
+                        },
+                        "parent": {
+                          "id": {
+                            "$": "upsert.parent ?? post"
+                          },
+                          "relation": "children",
+                          "entity": "CollectionBlock"
+                        }
+                      },
+                      "when": {
+                        "$": "!upsert.id"
+                      }
+                    },
+                    {
+                      "unlink": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "upsert.from"
+                        },
+                        "relation": "children",
+                        "target": {
+                          "$": "upsert.id"
+                        },
+                        "moveTo": {
+                          "$": "upsert.parent ?? post"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && upsert.from"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "orders ?? []"
+                  },
+                  "as": "order",
+                  "steps": [
+                    {
+                      "setRelation": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "order.id"
+                        },
+                        "relation": "children",
+                        "targets": {
+                          "$": "order.children"
+                        },
+                        "keep": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "removes ?? []"
+                  },
+                  "as": "removed",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "removed.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "removed.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "{ changedMeanwhile: !!loaded && (stored.editorState.data_base64 ?? stored.editorState) != (loaded.editorState.data_base64 ?? loaded.editorState) }"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document",
+            "editorState": "[\"theirs\"]"
+          }
+        }
+      ],
+      "operation": "updatePost",
+      "args": {
+        "post": "urn:example:post",
+        "root": {
+          "editorState": "[\"theirs\",\"mine\"]",
+          "textContent": "theirs and mine"
+        },
+        "upserts": [],
+        "loaded": {
+          "editorState": "[\"as loaded\"]"
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000aa",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "textContent"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": {
+          "changedMeanwhile": true
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "textContent": "theirs and mine"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-post-unchanged-meanwhile",
+      "note": "core.updatePost on a root whose document is the one the author loaded answers that it did not change meanwhile",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updatePost": {
+            "description": "Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply edited."
+              },
+              "root": {
+                "type": "object",
+                "required": true,
+                "description": "What the root stores about its blocks now: { editorState, textContent, mentions }."
+              },
+              "upserts": {
+                "type": "list",
+                "required": true,
+                "description": "Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself."
+              },
+              "orders": {
+                "type": "list",
+                "description": "Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them."
+              },
+              "removes": {
+                "type": "list",
+                "description": "Each block the author loaded and took out, { entity, id }. Only their own."
+              },
+              "loaded": {
+                "type": "object",
+                "description": "The root as the author loaded it, { editorState }: its stored document, as the backend reads it."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "stored",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "post"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "fields": {
+                    "$": "merge({ editorState: root.editorState, textContent: root.textContent }, root.mentions ? { mentions: root.mentions } : {})"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "upserts"
+                  },
+                  "as": "upsert",
+                  "key": {
+                    "$": "upsert.id ?? upsert.key"
+                  },
+                  "steps": [
+                    {
+                      "update": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "upsert.id"
+                        },
+                        "fields": {
+                          "$": "upsert.fields"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && count(keys(upsert.fields)) > 0"
+                      }
+                    },
+                    {
+                      "create": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "fields": {
+                          "$": "upsert.fields"
+                        },
+                        "parent": {
+                          "id": {
+                            "$": "upsert.parent ?? post"
+                          },
+                          "relation": "children",
+                          "entity": "CollectionBlock"
+                        }
+                      },
+                      "when": {
+                        "$": "!upsert.id"
+                      }
+                    },
+                    {
+                      "unlink": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "upsert.from"
+                        },
+                        "relation": "children",
+                        "target": {
+                          "$": "upsert.id"
+                        },
+                        "moveTo": {
+                          "$": "upsert.parent ?? post"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && upsert.from"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "orders ?? []"
+                  },
+                  "as": "order",
+                  "steps": [
+                    {
+                      "setRelation": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "order.id"
+                        },
+                        "relation": "children",
+                        "targets": {
+                          "$": "order.children"
+                        },
+                        "keep": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "removes ?? []"
+                  },
+                  "as": "removed",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "removed.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "removed.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "{ changedMeanwhile: !!loaded && (stored.editorState.data_base64 ?? stored.editorState) != (loaded.editorState.data_base64 ?? loaded.editorState) }"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document",
+            "editorState": "[\"as loaded\"]"
+          }
+        }
+      ],
+      "operation": "updatePost",
+      "args": {
+        "post": "urn:example:post",
+        "root": {
+          "editorState": "[\"as loaded\",\"mine\"]",
+          "textContent": "mine"
+        },
+        "upserts": [],
+        "loaded": {
+          "editorState": "[\"as loaded\"]"
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000b1",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "textContent"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": {
+          "changedMeanwhile": false
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "textContent": "mine"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-post-not-asked",
+      "note": "core.updatePost not told what the author loaded answers that it did not change meanwhile",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updatePost": {
+            "description": "Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply edited."
+              },
+              "root": {
+                "type": "object",
+                "required": true,
+                "description": "What the root stores about its blocks now: { editorState, textContent, mentions }."
+              },
+              "upserts": {
+                "type": "list",
+                "required": true,
+                "description": "Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself."
+              },
+              "orders": {
+                "type": "list",
+                "description": "Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them."
+              },
+              "removes": {
+                "type": "list",
+                "description": "Each block the author loaded and took out, { entity, id }. Only their own."
+              },
+              "loaded": {
+                "type": "object",
+                "description": "The root as the author loaded it, { editorState }: its stored document, as the backend reads it."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "stored",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "post"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "fields": {
+                    "$": "merge({ editorState: root.editorState, textContent: root.textContent }, root.mentions ? { mentions: root.mentions } : {})"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "upserts"
+                  },
+                  "as": "upsert",
+                  "key": {
+                    "$": "upsert.id ?? upsert.key"
+                  },
+                  "steps": [
+                    {
+                      "update": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "upsert.id"
+                        },
+                        "fields": {
+                          "$": "upsert.fields"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && count(keys(upsert.fields)) > 0"
+                      }
+                    },
+                    {
+                      "create": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "fields": {
+                          "$": "upsert.fields"
+                        },
+                        "parent": {
+                          "id": {
+                            "$": "upsert.parent ?? post"
+                          },
+                          "relation": "children",
+                          "entity": "CollectionBlock"
+                        }
+                      },
+                      "when": {
+                        "$": "!upsert.id"
+                      }
+                    },
+                    {
+                      "unlink": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "upsert.from"
+                        },
+                        "relation": "children",
+                        "target": {
+                          "$": "upsert.id"
+                        },
+                        "moveTo": {
+                          "$": "upsert.parent ?? post"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && upsert.from"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "orders ?? []"
+                  },
+                  "as": "order",
+                  "steps": [
+                    {
+                      "setRelation": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "order.id"
+                        },
+                        "relation": "children",
+                        "targets": {
+                          "$": "order.children"
+                        },
+                        "keep": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "removes ?? []"
+                  },
+                  "as": "removed",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "removed.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "removed.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "{ changedMeanwhile: !!loaded && (stored.editorState.data_base64 ?? stored.editorState) != (loaded.editorState.data_base64 ?? loaded.editorState) }"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document"
+          }
+        }
+      ],
+      "operation": "updatePost",
+      "args": {
+        "post": "urn:example:post",
+        "root": {
+          "editorState": "[]",
+          "textContent": "mine"
+        },
+        "upserts": []
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000ab",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "textContent"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": {
+          "changedMeanwhile": false
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "textContent": "mine"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-post-not-mine-to-remove",
+      "note": "core.updatePost refuses to take out a block somebody else wrote, as notOwn, and saves nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updatePost": {
+            "description": "Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply edited."
+              },
+              "root": {
+                "type": "object",
+                "required": true,
+                "description": "What the root stores about its blocks now: { editorState, textContent, mentions }."
+              },
+              "upserts": {
+                "type": "list",
+                "required": true,
+                "description": "Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself."
+              },
+              "orders": {
+                "type": "list",
+                "description": "Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them."
+              },
+              "removes": {
+                "type": "list",
+                "description": "Each block the author loaded and took out, { entity, id }. Only their own."
+              },
+              "loaded": {
+                "type": "object",
+                "description": "The root as the author loaded it, { editorState }: its stored document, as the backend reads it."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "stored",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "post"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "fields": {
+                    "$": "merge({ editorState: root.editorState, textContent: root.textContent }, root.mentions ? { mentions: root.mentions } : {})"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "upserts"
+                  },
+                  "as": "upsert",
+                  "key": {
+                    "$": "upsert.id ?? upsert.key"
+                  },
+                  "steps": [
+                    {
+                      "update": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "upsert.id"
+                        },
+                        "fields": {
+                          "$": "upsert.fields"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && count(keys(upsert.fields)) > 0"
+                      }
+                    },
+                    {
+                      "create": {
+                        "entity": {
+                          "$": "upsert.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "fields": {
+                          "$": "upsert.fields"
+                        },
+                        "parent": {
+                          "id": {
+                            "$": "upsert.parent ?? post"
+                          },
+                          "relation": "children",
+                          "entity": "CollectionBlock"
+                        }
+                      },
+                      "when": {
+                        "$": "!upsert.id"
+                      }
+                    },
+                    {
+                      "unlink": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "upsert.from"
+                        },
+                        "relation": "children",
+                        "target": {
+                          "$": "upsert.id"
+                        },
+                        "moveTo": {
+                          "$": "upsert.parent ?? post"
+                        }
+                      },
+                      "when": {
+                        "$": "upsert.id && upsert.from"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "orders ?? []"
+                  },
+                  "as": "order",
+                  "steps": [
+                    {
+                      "setRelation": {
+                        "entity": "CollectionBlock",
+                        "id": {
+                          "$": "order.id"
+                        },
+                        "relation": "children",
+                        "targets": {
+                          "$": "order.children"
+                        },
+                        "keep": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "removes ?? []"
+                  },
+                  "as": "removed",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "removed.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "removed.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "{ changedMeanwhile: !!loaded && (stored.editorState.data_base64 ?? stored.editorState) != (loaded.editorState.data_base64 ?? loaded.editorState) }"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document",
+            "textContent": "theirs"
+          },
+          "relations": {
+            "children": ["urn:example:theirs"]
+          }
+        },
+        {
+          "entity": "TextBlock",
+          "id": "urn:example:theirs",
+          "fields": {
+            "text": "theirs"
+          }
+        }
+      ],
+      "operation": "updatePost",
+      "args": {
+        "post": "urn:example:post",
+        "root": {
+          "editorState": "[]",
+          "textContent": ""
+        },
+        "upserts": [],
+        "removes": [
+          {
+            "entity": "TextBlock",
+            "id": "urn:example:theirs"
+          }
+        ]
+      },
+      "invoker": "did:example:visitor",
+      "invocationId": "00000000-0000-4000-8000-0000000000ac",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "textContent"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "TextBlock",
+          "fields": ["text"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notOwn"
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "textContent": "theirs",
+            "children": ["urn:example:theirs"]
+          }
+        ],
+        "TextBlock": [
+          {
+            "id": "urn:example:theirs",
+            "text": "theirs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-delete-post",
+      "note": "core.deletePost deletes the invoker’s post and its blocks, with their own reaction on it, and leaves another post",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "deletePost": {
+            "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply."
+              },
+              "parts": {
+                "type": "list",
+                "description": "Its blocks as the caller holds them, each { entity, id }."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "errors": {
+              "othersBuiltOnIt": "Others have replied to this, or are on or reacted to something in it. Delete it as a moderator, or ask them first."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "replies",
+                  "entity": "CollectionBlock",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "responses",
+                    "anchorId": {
+                      "$": "post"
+                    }
+                  },
+                  "where": {
+                    "author": {
+                      "not": {
+                        "$": "invoker"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "find": {
+                  "as": "involved",
+                  "entity": "Involvement",
+                  "where": {
+                    "node": {
+                      "$": "concat([post], (parts ?? []).map(p, p.id))"
+                    },
+                    "author": {
+                      "not": {
+                        "$": "invoker"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(replies) == 0 && count(involved) == 0"
+                  },
+                  "error": "othersBuiltOnIt"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "concat([post], (parts ?? []).map(p, p.id))"
+                  },
+                  "as": "node",
+                  "key": {
+                    "$": "node"
+                  },
+                  "steps": [
+                    {
+                      "find": {
+                        "as": "reactions",
+                        "entity": "Signal",
+                        "scope": {
+                          "anchor": "WeNode",
+                          "via": "signals",
+                          "anchorId": {
+                            "$": "node"
+                          }
+                        },
+                        "where": {
+                          "author": {
+                            "not": {
+                              "$": "invoker"
+                            }
+                          }
+                        },
+                        "limit": 1
+                      }
+                    },
+                    {
+                      "check": {
+                        "condition": {
+                          "$": "count(reactions) == 0"
+                        },
+                        "error": "othersBuiltOnIt"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "parts ?? []"
+                  },
+                  "as": "part",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "part.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "part.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "delete": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "own": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document"
+          },
+          "relations": {
+            "children": ["urn:example:line", "urn:example:group"],
+            "signals": ["urn:example:liked"]
+          }
+        },
+        {
+          "entity": "TextBlock",
+          "id": "urn:example:line",
+          "fields": {
+            "text": "line"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:group",
+          "fields": {
+            "kind": "group"
+          }
+        },
+        {
+          "entity": "Signal",
+          "id": "urn:example:liked",
+          "fields": {
+            "signalTypeId": "urn:example:like",
+            "value": 1
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:other-post",
+          "fields": {
+            "kind": "post"
+          }
+        }
+      ],
+      "operation": "deletePost",
+      "args": {
+        "post": "urn:example:post",
+        "parts": [
+          {
+            "entity": "TextBlock",
+            "id": "urn:example:line"
+          },
+          {
+            "entity": "CollectionBlock",
+            "id": "urn:example:group"
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000ad",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "TextBlock",
+          "fields": ["text"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:other-post",
+            "kind": "post"
+          }
+        ],
+        "TextBlock": []
+      }
+    },
+    {
+      "id": "core-delete-post-replied",
+      "note": "core.deletePost refuses a post somebody else has replied to, as othersBuiltOnIt, and deletes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "deletePost": {
+            "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply."
+              },
+              "parts": {
+                "type": "list",
+                "description": "Its blocks as the caller holds them, each { entity, id }."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "errors": {
+              "othersBuiltOnIt": "Others have replied to this, or are on or reacted to something in it. Delete it as a moderator, or ask them first."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "replies",
+                  "entity": "CollectionBlock",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "responses",
+                    "anchorId": {
+                      "$": "post"
+                    }
+                  },
+                  "where": {
+                    "author": {
+                      "not": {
+                        "$": "invoker"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "find": {
+                  "as": "involved",
+                  "entity": "Involvement",
+                  "where": {
+                    "node": {
+                      "$": "concat([post], (parts ?? []).map(p, p.id))"
+                    },
+                    "author": {
+                      "not": {
+                        "$": "invoker"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(replies) == 0 && count(involved) == 0"
+                  },
+                  "error": "othersBuiltOnIt"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "concat([post], (parts ?? []).map(p, p.id))"
+                  },
+                  "as": "node",
+                  "key": {
+                    "$": "node"
+                  },
+                  "steps": [
+                    {
+                      "find": {
+                        "as": "reactions",
+                        "entity": "Signal",
+                        "scope": {
+                          "anchor": "WeNode",
+                          "via": "signals",
+                          "anchorId": {
+                            "$": "node"
+                          }
+                        },
+                        "where": {
+                          "author": {
+                            "not": {
+                              "$": "invoker"
+                            }
+                          }
+                        },
+                        "limit": 1
+                      }
+                    },
+                    {
+                      "check": {
+                        "condition": {
+                          "$": "count(reactions) == 0"
+                        },
+                        "error": "othersBuiltOnIt"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "parts ?? []"
+                  },
+                  "as": "part",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "part.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "part.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "delete": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "own": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document"
+          },
+          "relations": {
+            "responses": ["urn:example:reply"]
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:reply",
+          "fields": {
+            "kind": "reply",
+            "mode": "document"
+          }
+        }
+      ],
+      "operation": "deletePost",
+      "args": {
+        "post": "urn:example:post",
+        "parts": []
+      },
+      "invoker": "did:example:visitor",
+      "invocationId": "00000000-0000-4000-8000-0000000000ae",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["responses"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "othersBuiltOnIt"
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "responses": ["urn:example:reply"]
+          },
+          {
+            "id": "urn:example:reply",
+            "kind": "reply"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-delete-post-involved",
+      "note": "core.deletePost refuses a post with somebody else on one of its blocks, as othersBuiltOnIt, and deletes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "deletePost": {
+            "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply."
+              },
+              "parts": {
+                "type": "list",
+                "description": "Its blocks as the caller holds them, each { entity, id }."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "errors": {
+              "othersBuiltOnIt": "Others have replied to this, or are on or reacted to something in it. Delete it as a moderator, or ask them first."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "replies",
+                  "entity": "CollectionBlock",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "responses",
+                    "anchorId": {
+                      "$": "post"
+                    }
+                  },
+                  "where": {
+                    "author": {
+                      "not": {
+                        "$": "invoker"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "find": {
+                  "as": "involved",
+                  "entity": "Involvement",
+                  "where": {
+                    "node": {
+                      "$": "concat([post], (parts ?? []).map(p, p.id))"
+                    },
+                    "author": {
+                      "not": {
+                        "$": "invoker"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(replies) == 0 && count(involved) == 0"
+                  },
+                  "error": "othersBuiltOnIt"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "concat([post], (parts ?? []).map(p, p.id))"
+                  },
+                  "as": "node",
+                  "key": {
+                    "$": "node"
+                  },
+                  "steps": [
+                    {
+                      "find": {
+                        "as": "reactions",
+                        "entity": "Signal",
+                        "scope": {
+                          "anchor": "WeNode",
+                          "via": "signals",
+                          "anchorId": {
+                            "$": "node"
+                          }
+                        },
+                        "where": {
+                          "author": {
+                            "not": {
+                              "$": "invoker"
+                            }
+                          }
+                        },
+                        "limit": 1
+                      }
+                    },
+                    {
+                      "check": {
+                        "condition": {
+                          "$": "count(reactions) == 0"
+                        },
+                        "error": "othersBuiltOnIt"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "parts ?? []"
+                  },
+                  "as": "part",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "part.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "part.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "delete": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "own": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document"
+          },
+          "relations": {
+            "children": ["urn:example:task"]
+          }
+        },
+        {
+          "entity": "TaskBlock",
+          "id": "urn:example:task",
+          "fields": {
+            "title": "Fix the gate",
+            "status": "todo"
+          }
+        },
+        {
+          "entity": "InvolvementType",
+          "id": "urn:example:assignee",
+          "fields": {
+            "name": "Assignee",
+            "slug": "assignee"
+          }
+        },
+        {
+          "entity": "Involvement",
+          "id": "urn:example:on-it",
+          "fields": {
+            "agent": "did:example:ana",
+            "kind": "assignee",
+            "node": "urn:example:task"
+          }
+        }
+      ],
+      "operation": "deletePost",
+      "args": {
+        "post": "urn:example:post",
+        "parts": [
+          {
+            "entity": "TaskBlock",
+            "id": "urn:example:task"
+          }
+        ]
+      },
+      "invoker": "did:example:visitor",
+      "invocationId": "00000000-0000-4000-8000-0000000000af",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "TaskBlock",
+          "fields": ["title"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "othersBuiltOnIt"
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "children": ["urn:example:task"]
+          }
+        ],
+        "TaskBlock": [
+          {
+            "id": "urn:example:task",
+            "title": "Fix the gate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-delete-post-reacted",
+      "note": "core.deletePost refuses a post with somebody else’s reaction on one of its blocks, as othersBuiltOnIt, and deletes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "deletePost": {
+            "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply."
+              },
+              "parts": {
+                "type": "list",
+                "description": "Its blocks as the caller holds them, each { entity, id }."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "errors": {
+              "othersBuiltOnIt": "Others have replied to this, or are on or reacted to something in it. Delete it as a moderator, or ask them first."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "replies",
+                  "entity": "CollectionBlock",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "responses",
+                    "anchorId": {
+                      "$": "post"
+                    }
+                  },
+                  "where": {
+                    "author": {
+                      "not": {
+                        "$": "invoker"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "find": {
+                  "as": "involved",
+                  "entity": "Involvement",
+                  "where": {
+                    "node": {
+                      "$": "concat([post], (parts ?? []).map(p, p.id))"
+                    },
+                    "author": {
+                      "not": {
+                        "$": "invoker"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(replies) == 0 && count(involved) == 0"
+                  },
+                  "error": "othersBuiltOnIt"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "concat([post], (parts ?? []).map(p, p.id))"
+                  },
+                  "as": "node",
+                  "key": {
+                    "$": "node"
+                  },
+                  "steps": [
+                    {
+                      "find": {
+                        "as": "reactions",
+                        "entity": "Signal",
+                        "scope": {
+                          "anchor": "WeNode",
+                          "via": "signals",
+                          "anchorId": {
+                            "$": "node"
+                          }
+                        },
+                        "where": {
+                          "author": {
+                            "not": {
+                              "$": "invoker"
+                            }
+                          }
+                        },
+                        "limit": 1
+                      }
+                    },
+                    {
+                      "check": {
+                        "condition": {
+                          "$": "count(reactions) == 0"
+                        },
+                        "error": "othersBuiltOnIt"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "parts ?? []"
+                  },
+                  "as": "part",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "part.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "part.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "delete": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "own": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document"
+          },
+          "relations": {
+            "children": ["urn:example:line"]
+          }
+        },
+        {
+          "entity": "TextBlock",
+          "id": "urn:example:line",
+          "fields": {
+            "text": "line"
+          },
+          "relations": {
+            "signals": ["urn:example:liked"]
+          }
+        },
+        {
+          "entity": "Signal",
+          "id": "urn:example:liked",
+          "fields": {
+            "signalTypeId": "urn:example:like",
+            "value": 1
+          }
+        }
+      ],
+      "operation": "deletePost",
+      "args": {
+        "post": "urn:example:post",
+        "parts": [
+          {
+            "entity": "TextBlock",
+            "id": "urn:example:line"
+          }
+        ]
+      },
+      "invoker": "did:example:visitor",
+      "invocationId": "00000000-0000-4000-8000-0000000000b0",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "TextBlock",
+          "fields": ["text"],
+          "relations": ["signals"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "othersBuiltOnIt"
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:post",
+            "kind": "post",
+            "children": ["urn:example:line"]
+          }
+        ],
+        "TextBlock": [
+          {
+            "id": "urn:example:line",
+            "text": "line",
+            "signals": ["urn:example:liked"]
+          }
+        ]
+      }
+    },
+    {
       "id": "core-move-card",
       "note": "core.moveCard leaves one column, joins the other where it was dropped, and takes a bound column’s state",
       "manifest": {

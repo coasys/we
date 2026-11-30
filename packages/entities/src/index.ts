@@ -160,5 +160,5 @@ export { defineEntity } from './entityProxy';
 
 export * from './operations';
 export { COMPOSE_CARD_POST } from './manifest/operations/canvas';
-export { postBlockId, THREAD_SUBJECTS } from './manifest/operations/content';
+export { postBlockId, postEditBlockId, THREAD_SUBJECTS } from './manifest/operations/content';
 export * from './predictions';

@@ -2385,6 +2385,36 @@
           "optional": true
         },
         {
+          "name": "kind",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "container",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "respondsTo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "post",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "onSaved",
+          "type": "((post: string) => void)",
+          "optional": true
+        },
+        {
+          "name": "onSaveFailed",
+          "type": "((message: string) => void)",
+          "optional": true
+        },
+        {
           "name": "onReady",
           "type": "((api: { save: () => void; submit: () => void; focus: () => void; }) => void)",
           "optional": true
@@ -8339,12 +8369,9 @@
         "joinSpace",
         "initializeAsWeSpace",
         "removeSpace",
-        "createPost",
-        "updatePost",
         "setAttending",
         "markRead",
         "uploadFile",
-        "deleteCollection",
         "updateSpaceMeta",
         "setModuleEnabled",
         "setSpaceModuleSetting",
@@ -8381,12 +8408,10 @@
         "copyGuestLink": "navigation",
         "copyShareLink": "navigation",
         "createInvolvementType": "signals",
-        "createPost": "content",
         "createRole": "space-settings",
         "createSpace": "space-admin",
         "createTaskState": "signals",
         "defaultSharing": "space-admin",
-        "deleteCollection": "content",
         "exportCallTranscript": "content",
         "exportInterpretationLog": "content",
         "firstScreenOpen": "content",
@@ -8440,24 +8465,20 @@
         "taskWorkflowEnabled": "content",
         "unreadNodeIds": "content",
         "updateInvolvementType": "signals",
-        "updatePost": "content",
         "updateSpaceMeta": "space-settings",
         "updateTaskState": "signals",
         "uploadFile": "content"
       },
-      "destructive": ["removeSpace", "deleteCollection"],
+      "destructive": ["removeSpace"],
       "needsArgs": [
         "createSpace",
         "shareSpace",
         "joinSpace",
         "initializeAsWeSpace",
         "removeSpace",
-        "createPost",
-        "updatePost",
         "setAttending",
         "markRead",
         "uploadFile",
-        "deleteCollection",
         "updateSpaceMeta",
         "setModuleEnabled",
         "setSpaceModuleSetting",
@@ -11603,6 +11624,32 @@
       }
     },
     {
+      "name": "core.deletePost",
+      "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+      "params": {
+        "post": {
+          "type": "string",
+          "required": true,
+          "description": "The post, message or reply."
+        },
+        "parts": {
+          "type": "list",
+          "description": "Its blocks as the caller holds them, each { entity, id }."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["deleteOwn"]
+        },
+        "categories": {
+          "blockable": ["deleteOwn"]
+        },
+        "bulk": true,
+        "destructive": false
+      }
+    },
+    {
       "name": "core.deleteRecords",
       "description": "Delete several records of any type, for everyone, as one act. Not undoable.",
       "params": {
@@ -12896,6 +12943,50 @@
         },
         "categories": {},
         "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.updatePost",
+      "description": "Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.",
+      "params": {
+        "post": {
+          "type": "string",
+          "required": true,
+          "description": "The post, message or reply edited."
+        },
+        "root": {
+          "type": "object",
+          "required": true,
+          "description": "What the root stores about its blocks now: { editorState, textContent, mentions }."
+        },
+        "upserts": {
+          "type": "list",
+          "required": true,
+          "description": "Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself."
+        },
+        "orders": {
+          "type": "list",
+          "description": "Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them."
+        },
+        "removes": {
+          "type": "list",
+          "description": "Each block the author loaded and took out, { entity, id }. Only their own."
+        },
+        "loaded": {
+          "type": "object",
+          "description": "The root as the author loaded it, { editorState }: its stored document, as the backend reads it."
+        }
+      },
+      "returns": true,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["add:children", "edit", "move:children"]
+        },
+        "categories": {
+          "blockable": ["create", "deleteOwn", "edit"]
+        },
+        "bulk": true,
         "destructive": false
       }
     },

@@ -66,6 +66,7 @@ import {
   canvasSeedOptions,
   CARD_LOCALS,
   CHANGED,
+  deletePost,
   emptyState,
   field,
   FLOWS_LOCALS,
@@ -1646,8 +1647,8 @@ const callsPanel: SchemaNode = {
                                 focusProps: { opacity: 1 },
                                 transition: 'opacity 200 ease-in-out',
                                 /*
-                                  No `confirmModal`: the host raises its own in front of every
-                                  destructive store action, and a panel is guarded like any other
+                                  No `confirmModal`: your own call is taken back unasked, and the
+                                  host raises its own in front of a moderator's delete, and a panel is guarded like any other
                                   part of the template. Grants — and the guard with them — follow
                                   *authorship*, not render site: `TemplatePanelBody` draws this
                                   content with the space bag inside a chrome-authored frame. A
@@ -1656,16 +1657,12 @@ const callsPanel: SchemaNode = {
                                 */
                                 onClick: [
                                   { $setLocal: 'deletingIsCurrent', value: { $: `call.id == (${CALL_EXPR})` } },
-                                  {
-                                    $invoke: 'spaceStore.deleteCollection',
-                                    args: [{ $: 'call.id' }],
-                                    // Only when the record just deleted is the one every other
-                                    // surface is reading. Deleting some other call must not move you
-                                    // off the one you are looking at.
-                                    onSuccess: [
-                                      { $if: { condition: { $: 'local.deletingIsCurrent' }, then: openLiveCall } },
-                                    ],
-                                  },
+                                  // Moving on only when the record just deleted is the one every
+                                  // other surface is reading. Deleting some other call must not move
+                                  // you off the one you are looking at.
+                                  deletePost({ post: 'call.id' }, [
+                                    { $if: { condition: { $: 'local.deletingIsCurrent' }, then: openLiveCall } },
+                                  ]),
                                 ],
                               },
                               children: [{ type: 'we-icon', props: { name: 'trash' } }],

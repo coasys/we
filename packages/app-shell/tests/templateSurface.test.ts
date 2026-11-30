@@ -190,7 +190,6 @@ describe('what the space tier can reach', () => {
   it('can still render and take part in a space', () => {
     for (const path of [
       'spaceSettings.currentSpace',
-      'spaceStore.createPost',
       'workflowStore.moveRecord',
       'identity.memberDids',
       'spaceStore.unreadNodeIds',
@@ -267,7 +266,7 @@ describe('destructive actions', () => {
     const removed: string[] = [];
     const asked: string[] = [];
     const bag = buildTemplateBag(
-      { spaceStore: { removeSpace: (id: string) => removed.push(id), createPost: () => removed.push('post') } },
+      { spaceStore: { removeSpace: (id: string) => removed.push(id), markRead: () => removed.push('read') } },
       {
         grants: CHROME_TIER,
         onDestructive: (path) => {
@@ -279,13 +278,13 @@ describe('destructive actions', () => {
 
     const spaceStore = bag.spaceStore as Record<string, (arg: string) => unknown>;
     spaceStore.removeSpace('space-1');
-    spaceStore.createPost('x');
+    spaceStore.markRead('x');
 
     // The guard is consulted for the destructive one and nothing else, and refusing means the
     // method never runs — the template gets `REFUSED`, which `$invoke` treats as the nothing any
     // action it cannot reach answers.
     expect(asked).toEqual(['spaceStore.removeSpace']);
-    expect(removed).toEqual(['post']);
+    expect(removed).toEqual(['read']);
   });
 });
 

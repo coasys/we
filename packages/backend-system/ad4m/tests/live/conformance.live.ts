@@ -69,6 +69,10 @@ describeBackendConformance('AD4M', {
       'the live executor cannot write a file-format field (Space.avatar): no file-storage language, or one whose script throws on the write',
     'operations.core-clear-space-image':
       'the live executor cannot write the picture the case starts from (Space.coverImage): no file-storage language, or one whose script throws on the write',
+    // The same gap read back: with no file-storage language the document is stored as the quoted
+    // text it was handed, so the stored copy the operation compares never equals the one loaded.
+    'operations.core-update-post-unchanged-meanwhile':
+      'the live executor cannot store a file-format field (CollectionBlock.editorState): the document reads back as the quoted text it was handed, never as the one the author loaded',
   },
   // Each of these still runs with its lists compared as sets, and must pass that way; only the
   // order is inverted.
@@ -88,6 +92,8 @@ describeBackendConformance('AD4M', {
     // coasys/ad4m#1936.
     'operations.core-create-record-relations':
       'an inline entry linked between two existing ones in one transaction reads back in code-point order, not the order written, whenever their links share a millisecond (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
+    'operations.core-create-post-in-container':
+      "a post's blocks, made under it in one transaction, read back in code-point order, not document order, whenever their links share a millisecond (coasys/ad4m#1304, fixed by coasys/ad4m#1936)",
   },
   knownIntermittent: {
     // Seen in 3 of 10 runs, only ever on the first post in a fresh perspective: the first two
@@ -98,5 +104,7 @@ describeBackendConformance('AD4M', {
     // Their order gaps (`knownOrderGaps`) show only in some runs: see there.
     'operations.core-create-record-relations':
       'the order its members read back in is wrong in some runs only (coasys/ad4m#1304)',
+    'operations.core-create-post-in-container':
+      'the order its blocks read back in is wrong in some runs only (coasys/ad4m#1304)',
   },
 });

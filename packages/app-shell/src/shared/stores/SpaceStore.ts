@@ -46,14 +46,7 @@ import { createSpaceOnScreen } from './space/onScreen';
 import { composeWriteCheck, createSpaceRoles } from './space/roles';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
-import type {
-  CreatePostOptions,
-  LauncherRow,
-  SpaceListEntry,
-  SpaceMetaUpdate,
-  StarterOption,
-  TaskStateView,
-} from './space/types';
+import type { LauncherRow, SpaceListEntry, SpaceMetaUpdate, StarterOption, TaskStateView } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceWrites } from './space/writes';
 import { createTaskStateWorkflow, type TaskStateWorkflow } from './workflow/taskStateWorkflow';
@@ -255,24 +248,6 @@ export interface SpaceStore {
   /** Remove a space: clears its global-discovery listing (when authored by this agent) and
    * removes the backing dataset. */
   removeSpace: (uuid: string) => Promise<void>;
-  /**
-   * Create a composed artifact from editor state — a post, a channel message, a reply.
-   *
-   * One action for all three because they differ only in `kind` and where they attach; the
-   * composer, the blob, the search index and the mention edges are identical. See
-   * {@link CreatePostOptions}. Keeps its name because a post is the default and renaming it would
-   * churn every existing template for no gain.
-   */
-  /**
-   * Create a composed artifact, and return its id.
-   *
-   * The id is what makes "and then do something with it" possible from a schema — placing a new card
-   * where somebody double-clicked, scrolling to it, selecting it — since `$invoke`'s `onSuccess`
-   * reads the resolved value as `$result`. Written by `core.createPost`, which answers with the post's
-   * id; a reply is threaded in the same write.
-   */
-  createPost: (json: unknown, options?: CreatePostOptions) => Promise<string | undefined>;
-  updatePost: (postId: string, json: unknown) => Promise<void>;
   /** Make sure a container has a board, but only once it holds a task. What extraction calls. */
   ensureBoardFor: (collectionId: string, dataset?: string) => Promise<string>;
   /** Give the space's own board a column for a newly named state. Host wiring, called by createTaskState. */
@@ -346,15 +321,6 @@ export interface SpaceStore {
    * block composer simply could not accept an upload.
    */
   uploadFile: (file: File, name?: string) => Promise<string | null>;
-  /**
-   * Delete a `CollectionBlock` and everything inside it, recursively.
-   *
-   * Named for the collection rather than the post because the operation never knew the difference:
-   * it is `deleteBlocks` on a root id, and a call record, a notes collection and a post are the same
-   * shape. It was `deletePost`, which meant a second surface wanting this had to either call an
-   * action named for somebody else's noun or duplicate it.
-   */
-  deleteCollection: (collectionId: string) => Promise<void>;
   /**
    * What the space's record stores for a picture the person chose, sized for the field; for
    * `ops.core.setSpaceImage` to write. Stores nothing itself.

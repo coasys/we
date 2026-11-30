@@ -70,7 +70,7 @@ board and the columns should go.
 live — loose in the space, or as a call's children — and the column holds an ordered list of them.
 Deleting the column therefore cannot reach a card, by construction rather than by any code being
 careful. Before `arranges` existed a column's cards sat in its `children`, and the only thing saying
-"these are not owned" was `kind: 'column'`, a free label registered nowhere. `deleteCollection` on a
+"these are not owned" was `kind: 'column'`, a free label registered nowhere. A recursive delete of a
 call whose board held a card from elsewhere would have deleted that card. A fact that changes what
 code may do to a record travels with the record, or the link — the same argument the `mode` field
 makes — and this is that fact, on the link.

@@ -17,8 +17,7 @@
  *   (`updateSpaceMeta`), the space's own board gaining a column and interpretation learning the new
  *   state (`createTaskState`), reading again a vocabulary nothing follows live (the task-state and
  *   involvement-kind admin), the canvas's undo history (`deleteRecords`);
- * - or it takes what a template holds rather than what the operation takes (`createPost`, the
- *   composer's document);
+ * - or it takes what a template holds rather than what the operation takes;
  * - or a read the operation's replacement answers later or in another order: the space's root
  *   collection, which the store seeds at first paint, and the task states and kinds of involvement,
  *   which the store orders and normalises and a `$query` does not.

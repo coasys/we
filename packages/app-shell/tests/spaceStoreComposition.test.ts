@@ -125,7 +125,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'taskStates',
       'involvementTypes',
       'unreadNodeIds',
-      'createPost',
       'members',
       'spaceList',
       'exportCallTranscript',

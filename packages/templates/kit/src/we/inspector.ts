@@ -512,8 +512,7 @@ const composedContent: SchemaNode = {
           title: 'Note',
           saveLabel: 'Save',
           editorState: { $: COMPOSED },
-          // `arg` second: `updatePost(postId, json)`.
-          saveAction: { $invoke: 'spaceStore.updatePost', args: [{ $: 'row.id' }, { $: 'arg' }] },
+          writes: { post: { $: 'row.id' } },
         }),
       ],
     },

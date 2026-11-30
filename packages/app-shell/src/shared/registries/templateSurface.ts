@@ -598,9 +598,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     memberDids: state('identity'),
     // The host's own join of the two below; a template joins them itself.
     members: WIRING,
-    createPost: action('content'),
-    updatePost: action('content'),
-    deleteCollection: destructive('content'),
     setAttending: action('content'),
     readMarkers: state('content'),
     markRead: action('content'),
@@ -889,7 +886,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // ── 'content', not 'space-settings' ──
     // The neighbouring store defines what a "Sighting" *is*, which is the community shaping its own
     // container. Creating one is writing a record, which is the same act as posting — so it belongs
-    // in the tier every template can reach, beside `spaceStore.createPost`.
+    // in the tier every template can reach, beside `ops.core.createPost`.
     creatableEntities: state('content'),
     kinds: state('content'),
     plumbingClasses: state('content'),

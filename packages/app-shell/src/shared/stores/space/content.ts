@@ -1,20 +1,12 @@
 /**
- * What people make in a space: posts and replies, the boards that arrange its work, files, and where
- * content with no other home lives. Part of `SpaceStore` — see `../SpaceStore.ts`.
+ * What people make in a space: the boards that arrange its work, files, and where content with no
+ * other home lives. Part of `SpaceStore` — see `../SpaceStore.ts`.
  *
- * The writes themselves are the block layer's (`writePost`, `reconcileBlocks`) and the boards'
- * (`shared/boards.ts`); what is here is which dataset, as whom, and what is said when one fails.
+ * A post is written by the composer itself, through `core.createPost`, `core.updatePost` and
+ * `core.deletePost` (see `shared/composerWrites.ts`); what is here is the boards' host writes
+ * (`shared/boards.ts`), uploads, and the space's own collection as a home for content.
  */
-import type { ContentInput } from '@we/block-shared';
-import {
-  contentHash,
-  decodeEditorState,
-  deleteBlocks,
-  isContentDocument,
-  reconcileBlocks,
-  writePost,
-} from '@we/block-shared';
-import { CollectionBlock, compressImageToFileData, type DatasetProxy, dataURIToFileData } from '@we/entities';
+import { compressImageToFileData, type DatasetProxy, dataURIToFileData } from '@we/entities';
 
 import { createBoardActions } from '../../boards';
 import { fileAsDataURI } from '../../fileDataURI';
@@ -25,7 +17,6 @@ import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 import type { SpaceNavigation } from './navigation';
 import type { SpaceTaskStates } from './taskStates';
-import type { CreatePostOptions } from './types';
 
 export interface SpaceContentDeps extends SpaceContext {
   navigation: { members: Pick<SpaceNavigation['members'], 'root' | 'landmarks'> };
@@ -36,63 +27,6 @@ export interface SpaceContentDeps extends SpaceContext {
 export function createSpaceContent(deps: SpaceContentDeps) {
   const { toasts, sessionStore: session, datasetStore, navigation, taskStates } = deps;
   const { root: spaceRoot, landmarks: spaceLandmarks } = navigation.members;
-
-  async function createPost(json: unknown, options: CreatePostOptions = {}): Promise<string | undefined> {
-    const p = datasetStore.currentDataset()?.handle;
-    const me = session.me()?.did;
-    if (!p || !me) return;
-
-    // The anchor is what makes one action serve every composed artifact. A post has none — it sits
-    // in the space. A message names its channel through `children`; a reply names whatever it
-    // answers through `responses`. Both arrive from a schema as ids, which is all a template
-    // has, and both are `$each`/route values rather than anything the store could derive.
-    // With no anchor named, a post goes in the space collection — the space's top level — rather than
-    // nowhere. Read at the call, not destructured as a default, so a space entered after this store
-    // was built still gets its own.
-    const { kind = 'post', relation = 'children' } = options;
-    const parentId = options.parentId ?? (spaceRoot() || undefined);
-
-    // The action arrives from a schema as unknown; the composer produced it, so it is a content
-    // document. The writes, threading a reply included, are `core.createPost`'s, as an agent's are.
-    return writePost(p, json as ContentInput, {
-      invoker: me,
-      kind,
-      ...(parentId && (relation === 'responses' ? { respondsTo: parentId } : { container: parentId })),
-    });
-  }
-
-  async function updatePost(postId: string, json: unknown): Promise<void> {
-    const p = datasetStore.currentDataset()?.handle;
-    if (!p) return;
-    const existingRoot = await CollectionBlock.findOne(p, { where: { id: postId } });
-    if (!existingRoot) return;
-    const document = json as ContentInput;
-
-    // Somebody else may have saved this post while it was open here. A peer-to-peer store cannot
-    // refuse the second writer — a write that has not arrived is invisible — so what it can do is
-    // notice: the document carries a hash of the content as loaded, and the stored blob says what
-    // is there now. Their blocks survive the save either way (reconcileBlocks keeps what the author
-    // never loaded); a paragraph both agents edited resolves to whichever write is later, and that
-    // is the one thing worth saying out loud.
-    const loadedHash = isContentDocument(document) ? document.baseHash : undefined;
-    const storedHash = loadedHash ? contentHash(decodeEditorState(existingRoot.editorState) ?? []) : undefined;
-    const changedMeanwhile = !!loadedHash && !!storedHash && loadedHash !== storedHash;
-
-    await reconcileBlocks(p, existingRoot, document);
-
-    if (changedMeanwhile) {
-      toasts.warning(
-        'This post was changed by someone else while you were editing. Your version of anything you both changed was kept.',
-        8000,
-      );
-    }
-  }
-
-  async function deleteCollection(collectionId: string): Promise<void> {
-    const p = datasetStore.currentDataset()?.handle;
-    if (!p) return;
-    await deleteBlocks(p, collectionId);
-  }
 
   /**
    * The dataset a board write means: the one named, or the space on screen.
@@ -161,13 +95,7 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     }
   }
 
-  const members: Pick<
-    SpaceStore,
-    'createPost' | 'updatePost' | 'deleteCollection' | 'uploadFile' | 'ensureBoardFor' | 'addStateToSpaceBoard'
-  > = {
-    createPost,
-    updatePost,
-    deleteCollection,
+  const members: Pick<SpaceStore, 'uploadFile' | 'ensureBoardFor' | 'addStateToSpaceBoard'> = {
     uploadFile,
     ...boards,
   };

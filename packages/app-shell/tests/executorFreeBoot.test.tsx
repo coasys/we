@@ -5463,8 +5463,26 @@ describe('what a collection interprets', () => {
 
 // ── Responses, filed and deleted ──────────────────────────────────────────────
 
+/**
+ * A post written the way the composer writes one — `core.createPost`, as the person signed in — in the
+ * collection named, the space's own by default, or in response to a record.
+ */
+function writeAs(
+  stores: Stores,
+  handle: never,
+  text: string,
+  where: { kind?: string; container?: string; respondsTo?: string } = {},
+) {
+  const document = [{ _type: 'block', style: 'normal', children: [{ _type: 'span', text }] }] as ContentInput;
+  return writePost(handle, document, {
+    invoker: stores.session.me()!.did!,
+    kind: where.kind ?? 'post',
+    ...(where.respondsTo ? { respondsTo: where.respondsTo } : { container: where.container ?? stores.spaces.root() }),
+  });
+}
+
 describe('a post and what was said under it', () => {
-  it('a delete takes the replies, at any depth, and leaves a call about it', async () => {
+  it('taking back a post leaves the replies to it, and a call about it, where they are', async () => {
     registerCoreBlocks();
     const stores = mountShell();
     await ready(stores);
@@ -5474,20 +5492,11 @@ describe('a post and what was said under it', () => {
     await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
     const handle = ref.handle as never;
     const root = stores.spaces.root();
-    const doc = (text: string) => [{ _type: 'block', style: 'normal', children: [{ _type: 'span', text }] }];
 
     // A post, a reply, a reply to the reply — written the way the discussion writes them.
-    const post = (await stores.spaces.createPost(doc('the post')))!;
-    const reply = (await stores.spaces.createPost(doc('a reply'), {
-      kind: 'reply',
-      parentId: post,
-      relation: 'responses',
-    }))!;
-    const nested = (await stores.spaces.createPost(doc('and another'), {
-      kind: 'reply',
-      parentId: reply,
-      relation: 'responses',
-    }))!;
+    const post = await writeAs(stores, handle, 'the post');
+    const reply = await writeAs(stores, handle, 'a reply', { kind: 'reply', respondsTo: post });
+    const nested = await writeAs(stores, handle, 'and another', { kind: 'reply', respondsTo: reply });
     // And a call held about the post — a response too, threaded the same way.
     const call = await CollectionBlock.create(
       handle,
@@ -5512,14 +5521,19 @@ describe('a post and what was said under it', () => {
     expect(before).toContain(post);
     for (const id of [reply, nested, call.id]) expect(before).not.toContain(id);
 
-    await stores.spaces.deleteCollection(post);
+    const [block] = (await row(post))?.children ?? [];
+    await runOperation(
+      'core.deletePost',
+      { post, parts: [{ entity: 'TextBlock', id: block }] },
+      { dataset: handle, invoker: stores.session.me()!.did! },
+    );
 
     expect(await row(post)).toBeNull();
-    expect(await row(reply)).toBeNull();
-    expect(await row(nested)).toBeNull();
     // Nothing left pointing at the post from where it lived.
     expect((await row(root))?.children ?? []).not.toContain(post);
-    // The call is a conversation of its own, and outlives what it was about.
+    // What was said under it is its sayers': a reply is never taken with the post it answered.
+    expect(await row(reply)).not.toBeNull();
+    expect(await row(nested)).not.toBeNull();
     expect(await row(call.id)).not.toBeNull();
   }, 15000);
 });
@@ -5529,7 +5543,6 @@ describe('a post and what was said under it', () => {
   surfaces that ask "what was said in this room" derive the answer from the subject.
 */
 describe('where a response was said', () => {
-  const doc = (text: string) => [{ _type: 'block', style: 'normal', children: [{ _type: 'span', text }] }];
   const row = async (handle: never, id: string) =>
     (await CollectionBlock.findOne(handle, { where: { id } } as never)) as unknown as {
       thread?: string[];
@@ -5560,16 +5573,12 @@ describe('where a response was said', () => {
       { kind: 'channel', mode: 'feed' } as never,
       { parent: { id: stores.spaces.root(), relation: 'children', entity: 'CollectionBlock' } } as never,
     );
-    const post = (await stores.spaces.createPost(doc('the post'), { parentId: channel.id }))!;
+    const post = await writeAs(stores, handle, 'the post', { container: channel.id });
 
     // This member reads the channel, then somebody comments on the post.
     await stores.spaces.markRead(channel.id);
     await new Promise((resolve) => setTimeout(resolve, 10));
-    const comment = (await stores.spaces.createPost(doc('a comment'), {
-      kind: 'reply',
-      parentId: post,
-      relation: 'responses',
-    }))!;
+    const comment = await writeAs(stores, handle, 'a comment', { kind: 'reply', respondsTo: post });
 
     // In the post's thread, and a child of nothing: the channel holds the post alone.
     await vi.waitFor(async () => expect((await row(handle, post))?.thread ?? []).toEqual([comment]));
@@ -5597,7 +5606,7 @@ describe('where a response was said', () => {
       { parent: { id: root, relation: 'children', entity: 'CollectionBlock' } } as never,
     );
     // A call held about a post is a response to the post — in its thread, and a child of nothing.
-    const post = (await stores.spaces.createPost(doc('the post')))!;
+    const post = await writeAs(stores, handle, 'the post');
     const about = await CollectionBlock.create(
       handle,
       { kind: 'call', mode: 'feed', title: 'About the post' } as never,

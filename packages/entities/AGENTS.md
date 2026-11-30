@@ -585,6 +585,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a TaskState
 
+- ops.core.deletePost — Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.
+  Params: post: string (required) — The post, message or reply.; parts: list — Its blocks as the caller holds them, each { entity, id }.
+  Returns: nothing
+  Writes: deletes the invoker’s own CollectionBlock; deletes the invoker’s own any block type (may write many records in one call)
+
 - ops.core.deleteRecords — Delete several records of any type, for everyone, as one act. Not undoable.
   Params: records: list (required) — Each { entity, id }.
   Returns: nothing
@@ -804,6 +809,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: slug: string (required) — The kind’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored.; appliesTo: string — The entities it is offered on, comma-separated; empty for all.
   Returns: nothing
   Writes: edits a InvolvementType
+
+- ops.core.updatePost — Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.
+  Params: post: string (required) — The post, message or reply edited.; root: object (required) — What the root stores about its blocks now: { editorState, textContent, mentions }.; upserts: list (required) — Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself.; orders: list — Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them.; removes: list — Each block the author loaded and took out, { entity, id }. Only their own.; loaded: object — The root as the author loaded it, { editorState }: its stored document, as the backend reads it.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; edits a CollectionBlock; moves between holders through CollectionBlock.children; creates any block type; deletes the invoker’s own any block type; edits any block type (may write many records in one call)
 
 - ops.core.updateSpaceMeta — Change what a space is called and says about itself, whether it is listed, and where it is — a new place replaces the old, and none takes it away.
   Params: space: string (required) — The space record’s id.; name: string; description: string; discovery: string — listed or hidden.; location: object — { latitude, longitude, name?, city?, country?, countryCode? }, to set the place.; clearLocation: boolean — Take the place away.

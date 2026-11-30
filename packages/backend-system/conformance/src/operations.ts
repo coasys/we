@@ -1718,6 +1718,280 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'TextBlock', fields: ['text'], relations: [] },
     ],
   },
+  {
+    id: 'core-create-post-in-container',
+    note: 'core.createPost in a collection: its child, after what is there, with its blocks under it in document order and a collection block’s own blocks under that',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:channel',
+        fields: { kind: 'channel', mode: 'feed' },
+        relations: { children: ['urn:example:earlier'] },
+      },
+      { entity: 'CollectionBlock', id: 'urn:example:earlier', fields: { kind: 'post' } },
+    ],
+    operation: 'createPost',
+    args: {
+      root: { kind: 'post', mode: 'document', textContent: 'first second' },
+      blocks: [
+        { key: '0', entity: 'TextBlock', fields: { text: 'first' } },
+        { key: '1', entity: 'CollectionBlock', fields: { kind: 'group' } },
+        {
+          key: '1.0',
+          entity: 'TextBlock',
+          fields: { text: 'second' },
+          parent: 'urn:uuid:98c3d4e2-26eb-8f0f-abb7-b6e1512d1b4e',
+        },
+      ],
+      container: 'urn:example:channel',
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000a8',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  /*
+    An edit of a post: what changed, what was added, the order, what the author took out — and
+    whether somebody else saved the root's document since it was loaded: changed, unchanged, and not
+    asked.
+  */
+  {
+    id: 'core-update-post',
+    note: 'core.updatePost edits a block’s changed field, makes the new block in its collection, orders the post’s blocks, and deletes the one its author took out',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document', textContent: 'one two' },
+        relations: { children: ['urn:example:one', 'urn:example:two'] },
+      },
+      { entity: 'TextBlock', id: 'urn:example:one', fields: { text: 'one' } },
+      { entity: 'TextBlock', id: 'urn:example:two', fields: { text: 'two' } },
+    ],
+    operation: 'updatePost',
+    args: {
+      post: 'urn:example:post',
+      root: { editorState: '[]', textContent: 'new one, edited' },
+      upserts: [
+        { id: 'urn:example:one', entity: 'TextBlock', fields: { text: 'one, edited' } },
+        { key: '0', entity: 'TextBlock', fields: { text: 'new' } },
+      ],
+      orders: [
+        {
+          id: 'urn:example:post',
+          children: ['urn:uuid:25b303d6-958f-876e-8287-42e2ba2bcab3', 'urn:example:one'],
+        },
+      ],
+      removes: [{ entity: 'TextBlock', id: 'urn:example:two' }],
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000a9',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-update-post-changed-meanwhile',
+    note: 'core.updatePost on a root whose document somebody else saved since the author loaded it still saves, and answers that it changed meanwhile',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document', editorState: '["theirs"]' },
+      },
+    ],
+    operation: 'updatePost',
+    args: {
+      post: 'urn:example:post',
+      root: { editorState: '["theirs","mine"]', textContent: 'theirs and mine' },
+      upserts: [],
+      loaded: { editorState: '["as loaded"]' },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000aa',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: [] }],
+  },
+  {
+    id: 'core-update-post-unchanged-meanwhile',
+    note: 'core.updatePost on a root whose document is the one the author loaded answers that it did not change meanwhile',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document', editorState: '["as loaded"]' },
+      },
+    ],
+    operation: 'updatePost',
+    args: {
+      post: 'urn:example:post',
+      root: { editorState: '["as loaded","mine"]', textContent: 'mine' },
+      upserts: [],
+      loaded: { editorState: '["as loaded"]' },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000b1',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: [] }],
+  },
+  {
+    id: 'core-update-post-not-asked',
+    note: 'core.updatePost not told what the author loaded answers that it did not change meanwhile',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'CollectionBlock', id: 'urn:example:post', fields: { kind: 'post', mode: 'document' } }],
+    operation: 'updatePost',
+    args: { post: 'urn:example:post', root: { editorState: '[]', textContent: 'mine' }, upserts: [] },
+    invocationId: '00000000-0000-4000-8000-0000000000ab',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: [] }],
+  },
+  {
+    id: 'core-update-post-not-mine-to-remove',
+    note: 'core.updatePost refuses to take out a block somebody else wrote, as notOwn, and saves nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document', textContent: 'theirs' },
+        relations: { children: ['urn:example:theirs'] },
+      },
+      { entity: 'TextBlock', id: 'urn:example:theirs', fields: { text: 'theirs' } },
+    ],
+    operation: 'updatePost',
+    args: {
+      post: 'urn:example:post',
+      root: { editorState: '[]', textContent: '' },
+      upserts: [],
+      removes: [{ entity: 'TextBlock', id: 'urn:example:theirs' }],
+    },
+    invoker: 'did:example:visitor',
+    invocationId: '00000000-0000-4000-8000-0000000000ac',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  /*
+    Taking back one's own post, and the three ways somebody else can have built on one. A refused
+    case is invoked by somebody other than whoever seeded the dataset, so everything in it is another
+    person's — and it is the check, not the own delete, that has to say no.
+  */
+  {
+    id: 'core-delete-post',
+    note: 'core.deletePost deletes the invoker’s post and its blocks, with their own reaction on it, and leaves another post',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { children: ['urn:example:line', 'urn:example:group'], signals: ['urn:example:liked'] },
+      },
+      { entity: 'TextBlock', id: 'urn:example:line', fields: { text: 'line' } },
+      { entity: 'CollectionBlock', id: 'urn:example:group', fields: { kind: 'group' } },
+      { entity: 'Signal', id: 'urn:example:liked', fields: { signalTypeId: 'urn:example:like', value: 1 } },
+      { entity: 'CollectionBlock', id: 'urn:example:other-post', fields: { kind: 'post' } },
+    ],
+    operation: 'deletePost',
+    args: {
+      post: 'urn:example:post',
+      parts: [
+        { entity: 'TextBlock', id: 'urn:example:line' },
+        { entity: 'CollectionBlock', id: 'urn:example:group' },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000ad',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-delete-post-replied',
+    note: 'core.deletePost refuses a post somebody else has replied to, as othersBuiltOnIt, and deletes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { responses: ['urn:example:reply'] },
+      },
+      { entity: 'CollectionBlock', id: 'urn:example:reply', fields: { kind: 'reply', mode: 'document' } },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [] },
+    invoker: 'did:example:visitor',
+    invocationId: '00000000-0000-4000-8000-0000000000ae',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind'], relations: ['responses'] }],
+  },
+  {
+    id: 'core-delete-post-involved',
+    note: 'core.deletePost refuses a post with somebody else on one of its blocks, as othersBuiltOnIt, and deletes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { children: ['urn:example:task'] },
+      },
+      { entity: 'TaskBlock', id: 'urn:example:task', fields: { title: 'Fix the gate', status: 'todo' } },
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:on-it',
+        fields: { agent: 'did:example:ana', kind: 'assignee', node: 'urn:example:task' },
+      },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [{ entity: 'TaskBlock', id: 'urn:example:task' }] },
+    invoker: 'did:example:visitor',
+    invocationId: '00000000-0000-4000-8000-0000000000af',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TaskBlock', fields: ['title'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-delete-post-reacted',
+    note: 'core.deletePost refuses a post with somebody else’s reaction on one of its blocks, as othersBuiltOnIt, and deletes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { children: ['urn:example:line'] },
+      },
+      {
+        entity: 'TextBlock',
+        id: 'urn:example:line',
+        fields: { text: 'line' },
+        relations: { signals: ['urn:example:liked'] },
+      },
+      { entity: 'Signal', id: 'urn:example:liked', fields: { signalTypeId: 'urn:example:like', value: 1 } },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [{ entity: 'TextBlock', id: 'urn:example:line' }] },
+    invoker: 'did:example:visitor',
+    invocationId: '00000000-0000-4000-8000-0000000000b0',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: ['signals'] },
+    ],
+  },
   /*
     A board and a canvas: a drop that moves a card and takes its column's state, a column removed
     without losing its cards, and a card's placement written once with a duplicate cleared.

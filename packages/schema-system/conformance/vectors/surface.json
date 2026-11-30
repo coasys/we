@@ -970,19 +970,6 @@
     "spaceStore.members": {
       "wiring": true
     },
-    "spaceStore.createPost": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.updatePost": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.deleteCollection": {
-      "group": "content",
-      "kind": "action",
-      "destructive": true
-    },
     "spaceStore.setAttending": {
       "group": "content",
       "kind": "action"
@@ -3654,6 +3641,10 @@
       "group": "space-settings",
       "chosen": []
     },
+    "core.deletePost": {
+      "group": "content",
+      "chosen": ["blockable"]
+    },
     "core.deleteRecords": {
       "group": "content",
       "chosen": ["any"],
@@ -3844,6 +3835,10 @@
     "core.updateInvolvementType": {
       "group": "space-settings",
       "chosen": []
+    },
+    "core.updatePost": {
+      "group": "content",
+      "chosen": ["blockable"]
     },
     "core.updateSpaceMeta": {
       "group": "space-settings",

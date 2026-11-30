@@ -1,7 +1,7 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
 import { buildStrangerBag } from '@shared/bundles/appTier';
+import { createComposerWrites } from '@shared/composerWrites';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
-import { collectionFacts } from '@shared/destructiveFacts';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
 import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
@@ -789,17 +789,9 @@ export default function TemplateProvider() {
   */
   /*
     The host's confirmation, in front of a destructive action from anything a stranger wrote — a space
-    template, an installed app, its sign-in screen. What a delete takes with it is counted by the host,
-    from the data, while it asks.
+    template, an installed app, its sign-in screen, in the host's own words.
   */
-  const confirmDestructive = (path: string, args: unknown[]) =>
-    shellStore.requestDestructive(
-      path,
-      args,
-      path === 'spaceStore.deleteCollection'
-        ? collectionFacts(datasetStore.currentDataset()?.handle, typeof args[0] === 'string' ? args[0] : '')
-        : undefined,
-    );
+  const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
   const strangerBag = (grants: readonly CapabilityGroup[]) => buildStrangerBag(stores, grants, confirmDestructive);
 
   const templateBag = strangerBag(SPACE_TIER);
@@ -1579,6 +1571,17 @@ export default function TemplateProvider() {
         if (!profile) void profileStore.fetchProfile(did);
         return profile ? { name: profile.name || undefined, avatar: profile.avatar || undefined } : undefined;
       }}
+      // How a composer writes a post itself, planned there and run as every operation here is: the
+      // template only says where the post goes and what happens once it is saved.
+      writes={createComposerWrites({
+        operations,
+        invoker: () => sessionStore.me()?.did,
+        policy: () => spaceStore.policy(),
+        taskStates: () => spaceStore.taskStates(),
+        taskWorkflowEnabled: () => spaceStore.taskWorkflowEnabled(),
+        moveRecord: (workflow, record, move) => workflowStore.moveRecord(workflow, record, move),
+        toasts: toastService,
+      })}
     >
       <BlockDisplayOverrides overrides={moduleBlockDisplays()}>
         <VisualEditorProvider value={visualEditorCtx}>

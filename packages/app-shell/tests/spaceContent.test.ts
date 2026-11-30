@@ -1,11 +1,11 @@
 /**
- * The space store's content part: a post with no anchor goes in the space collection, a reply is
- * threaded under what it answers, content made on the space's own canvas lives in that collection,
- * and a file is stored and named by its URL.
+ * The space store's content part: content made on the space's own canvas lives in the space's
+ * collection, and a file is stored and named by its URL. A post is the composer's to write — see
+ * `postComposer.test.ts`.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { type ContentBlock, contentHash, decodeEditorState, registerCoreBlocks } from '@we/block-shared';
+import { registerCoreBlocks } from '@we/block-shared';
 import { CollectionBlock, Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -15,7 +15,6 @@ import type { TaskStateView } from '../src/shared/stores/space/types';
 import { reactivityPorts } from './support/engines';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
-const paragraph = (text: string): ContentBlock => ({ _type: 'block', text });
 const ids = (value: unknown) =>
   (Array.isArray(value) ? value : []).map((v) => (typeof v === 'string' ? v : (v as { id: string }).id));
 
@@ -57,24 +56,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     return { h, content, setRoot, setOffered };
   }
-
-  it('puts a post with no anchor in the space collection, and a reply under what it answers', async () => {
-    const { h, content, setRoot } = await build();
-    const handle = (await h.datasets.get('ds-a')).handle;
-    const root = await CollectionBlock.create(handle, { kind: 'space' });
-    setRoot(root.id);
-    const post = await content.members.createPost([paragraph('First')]);
-    expect(post).toBeTruthy();
-    expect(ids((await CollectionBlock.findOne(handle, { where: { id: root.id } }))?.children)).toContain(post);
-    const reply = await content.members.createPost([paragraph('Agreed')], {
-      kind: 'reply',
-      parentId: post,
-      relation: 'responses',
-    });
-    expect(ids((await CollectionBlock.findOne(handle, { where: { id: post! } }))?.responses)).toEqual([reply]);
-    await content.members.deleteCollection(reply!);
-    expect(await CollectionBlock.findOne(handle, { where: { id: reply! } })).toBeFalsy();
-  });
 
   it('tells the record layer that what is made on the space’s canvas lives in its collection', async () => {
     const { setRoot, content } = await build();
@@ -125,26 +106,5 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const call = await CollectionBlock.create(handle, { kind: 'call' });
     expect(await content.members.ensureBoardFor(call.id)).toBe('');
     expect(content.moduleHostServices.ensureBoardFor).toBe(content.members.ensureBoardFor);
-  });
-
-  it('saves an edit to a post, and says so when somebody else changed it meanwhile', async () => {
-    const { h, content } = await build();
-    const post = await content.members.createPost([paragraph('First')]);
-    // The hash of the post as an editor would have loaded it: the blocks it stores.
-    const loaded = async () => contentHash(decodeEditorState((await read(h, post!))?.editorState) ?? []);
-    await content.members.updatePost(post!, {
-      _type: 'document',
-      blocks: [paragraph('First, edited')],
-      baseHash: await loaded(),
-    });
-    expect(h.toasts.said).toEqual([]);
-    // Loaded as something the post no longer holds: the save still lands, and the person is told.
-    await content.members.updatePost(post!, {
-      _type: 'document',
-      blocks: [paragraph('Second')],
-      baseHash: contentHash([paragraph('What was there before')]),
-    });
-    expect(h.toasts.said).toHaveLength(1);
-    expect(h.toasts.said[0]).toMatch(/^warning: .*changed by someone else/);
   });
 });
