@@ -1566,7 +1566,25 @@ describe('a canvas over another record’s members', () => {
     ]);
     expect(asked.filter((a) => a.entities.includes('Placement')).map((a) => a.anchor)).toEqual(['canvas-1']);
     // Where each came from rides in the read the canvas makes anyway.
-    expect(asked.find((a) => a.anchor === 'root')?.include).toMatchObject({ extractedFrom: true });
+    expect(asked.find((a) => a.anchor === 'root')?.include).toMatchObject({ extractedFrom: { select: ['id'] } });
+  });
+
+  /*
+    A card draws its source and its maker as ids, so it asks for nothing else. Asked for whole, every
+    card carried its source record with that record's relation lists — a call's list of everything
+    extracted from it, repeated on each of those cards: 84 KB a card where the card itself was 0.4 KB,
+    growing as cards × cards per call.
+  */
+  it('asks for where each card came from and what made it by id alone, placed or not', async () => {
+    const { asked, ctx } = spaceContext();
+    await canvasSeed().seed({ ...options, madeBy: 'generatedBy' }, ctx);
+    const byId = { extractedFrom: { select: ['id'] }, generatedBy: { select: ['id'] } };
+
+    expect(asked.find((a) => a.anchor === 'root')?.include).toMatchObject(byId);
+    const placements = asked.find((a) => a.entities.includes('Placement'))?.include as {
+      node: { include: Record<string, unknown> };
+    };
+    expect(placements.node.include).toMatchObject(byId);
   });
 
   it('says which run made a card, placed or not, and nothing for a card a person made', async () => {
