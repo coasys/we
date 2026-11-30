@@ -6,7 +6,6 @@
 import type { EntityManifest, OneOfEntry, OperationDefinition } from '@we/backend-shared';
 import {
   getEntity,
-  inlineRecordId,
   isOperationError,
   OperationError,
   registerEntityWriteCheck,
@@ -592,20 +591,24 @@ describe('any record type', () => {
 });
 
 describe('core.createRecord', () => {
-  it('makes the records filled in inline first, by the ids the host planned, and points the new one at them', async () => {
-    const invocationId = crypto.randomUUID();
-    const place = await inlineRecordId(invocationId, 'location.0');
+  it('makes the records filled in inline inside the operation, and points the new one at them', async () => {
     const id = (await runOperation(
       'core.createRecord',
       {
         entity: 'EventBlock',
-        fields: { title: 'Dawn walk', startDate: '2026-10-10', location: place },
-        inline: [{ key: 'location.0', entity: 'LocationBlock', fields: { name: 'Ham Wall' } }],
+        fields: { title: 'Dawn walk', startDate: '2026-10-10' },
+        relations: [
+          {
+            name: 'location',
+            many: false,
+            entries: [{ key: 'new-1', entity: 'LocationBlock', fields: { name: 'Ham Wall' } }],
+          },
+        ],
       },
-      { dataset, invoker: AGENT, invocationId },
+      { dataset, invoker: AGENT },
     )) as string;
     const [event] = await getEntity('EventBlock').findAll(dataset, { where: { id }, include: { location: true } });
-    expect((event as unknown as { location: Row }).location).toMatchObject({ id: place, name: 'Ham Wall' });
+    expect((event as unknown as { location: Row }).location).toMatchObject({ name: 'Ham Wall' });
   });
 });
 

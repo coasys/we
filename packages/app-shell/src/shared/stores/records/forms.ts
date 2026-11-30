@@ -14,7 +14,7 @@
  * written until the form saves, as one declared operation, inline records included.
  */
 import { namePropertyOf } from '@we/backend-shared';
-import { compressImageToFileData, dataURIToFileData, type ImageCodec, inlineRecordId } from '@we/entities';
+import { compressImageToFileData, dataURIToFileData, type ImageCodec } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
@@ -39,7 +39,6 @@ import {
   writeFieldValue,
 } from '../../shapes/recordDraft';
 import type { PendingLink, RecordStore } from '../RecordStore';
-import type { RecordCanvas } from './canvas';
 import type { RecordConnections } from './connections';
 import { type RecordContext, RELATIONSHIP } from './context';
 import type { RecordKinds } from './kinds';
@@ -47,13 +46,10 @@ import type { RecordKinds } from './kinds';
 export interface RecordFormsDeps extends RecordContext {
   kinds: Pick<RecordKinds, 'creatableEntities' | 'schemaFor' | 'entityClass' | 'relationTarget'>;
   connections: Pick<RecordConnections, 'connect' | 'keyFor'>;
-  canvas: Pick<RecordCanvas, 'writePlacement'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
   /** How a picture filled into a file field is scaled down and encoded before it is stored. */
   images: ImageCodec;
-  /** A fresh id for each write, so its parts are one invocation — the platform's. */
-  randomId: () => string;
 }
 
 export type RecordForms = Pick<
@@ -90,8 +86,6 @@ export type RecordForms = Pick<
 
 export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   const { reactivity, toasts, datasetStore, sessionStore: session, kinds, connections, contentHome, images } = deps;
-  // Named apart from the canvas a form is aimed at, which the save reads as `canvas`.
-  const placing = deps.canvas;
   const { creatableEntities, schemaFor, entityClass, relationTarget } = kinds;
 
   const [recordDraft, setRecordDraft] = distinctSignal<RecordDraft | null>(reactivity, null);
@@ -391,32 +385,33 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   }
 
   /**
-   * A saved record's relations as the create writes them, with the records filled in inline listed
-   * to be made in the same write: each relation as a list of ids (a to-one as one), an inline record
-   * named by the id the operation will give it (`inlineRecordId`), so the record can point at it
-   * before either exists.
+   * A saved record's relations as the create writes them. One holding only records that exist goes in
+   * with the fields, as ids (a to-one as one), as it always could. One with a record filled in inline
+   * goes as the operation's `relations`, every entry in its order, so the operation makes the inline
+   * ones and links each where it stands — nothing here has to know an id before it exists.
    */
-  async function relationFields(
-    draft: RecordDraft,
-    invocationId: string,
-  ): Promise<{ relations: Record<string, string[]>; inline: { key: string; entity: string; fields: unknown }[] }> {
-    const relations: Record<string, string[]> = {};
-    const inline: { key: string; entity: string; fields: unknown }[] = [];
+  function relationFields(draft: RecordDraft): {
+    ids: Record<string, string[]>;
+    relations: { name: string; many: boolean; entries: unknown[] }[];
+  } {
+    const ids: Record<string, string[]> = {};
+    const relations: { name: string; many: boolean; entries: unknown[] }[] = [];
     for (const field of draft.fields) {
       if (field.control !== 'relation' || !field.entries.length) continue;
-      const ids: string[] = [];
-      for (const [index, entry] of field.entries.entries()) {
-        if (entry.id) {
-          ids.push(entry.id);
-          continue;
-        }
-        const key = `${field.name}.${index}`;
-        inline.push({ key, entity: entry.entity, fields: entry.fields ?? {} });
-        ids.push(await inlineRecordId(invocationId, key));
+      const entries = field.many ? field.entries : field.entries.slice(0, 1);
+      if (entries.every((entry) => entry.id)) {
+        ids[field.name] = entries.map((entry) => entry.id!);
+        continue;
       }
-      if (ids.length) relations[field.name] = field.many ? ids : [ids[0]];
+      relations.push({
+        name: field.name,
+        many: field.many,
+        entries: entries.map((entry) =>
+          entry.id ? { id: entry.id } : { key: entry.key, entity: entry.entity, fields: entry.fields ?? {} },
+        ),
+      });
     }
-    return { relations, inline };
+    return { ids, relations };
   }
 
   /** Takes `unknown` for the reason `openRecordForm` does — a picker's event can arrive here. */
@@ -563,12 +558,13 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
         record is `core.createRecord`, over whichever entity the form chose from any model the space
         has.
       */
-      const invocationId = deps.randomId();
-      const { relations, inline } = await relationFields(draft, invocationId);
+      const { ids, relations } = relationFields(draft);
+      // Placed only where somebody chose a point, in the same write — see `core.createRecord`.
+      const at = pendingPoint();
       const invoker = session.me()?.did;
       if (!invoker) throw new Error('Sign in to make this.');
       const run = (name: string, args: Record<string, unknown>) =>
-        deps.operations.invoke(name, args, { dataset: dataset.handle, invoker, invocationId });
+        deps.operations.invoke(name, args, { dataset: dataset.handle, invoker });
       const createdId = link
         ? await run('core.connectRecords', {
             source: link.sourceId,
@@ -582,30 +578,20 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
               fields.label,
             ),
             ...(relationshipKind() ? { kind: relationshipKind() } : {}),
-            fields: { ...fields, ...relations },
+            fields: { ...fields, ...ids },
             ...(home ? { home } : {}),
-            ...(inline.length ? { inline } : {}),
+            ...(relations.length ? { relations } : {}),
           })
         : await run('core.createRecord', {
             entity: draft.entity,
-            fields: { ...fields, ...relations },
+            fields: { ...fields, ...ids },
             ...(home ? { home } : {}),
-            ...(inline.length ? { inline } : {}),
+            ...(relations.length ? { relations } : {}),
+            // No undo entry, for `dropOnCanvas`'s reason: this is a record being *made*, and undoing
+            // it by unplacing would leave the new record behind rather than putting anything back.
+            ...(canvas && at ? { canvas, at } : {}),
           });
       const created = { id: typeof createdId === 'string' ? createdId : '' };
-
-      /*
-        Placed only where somebody chose a point, and after the record exists.
-
-        After, because a placement points at something and placing first would leave a coordinate for
-        nothing. Only-where-chosen, because a record with no placement is *unplaced* — the layout
-        parks it in a tray in view, which is a state a person can see and act on. Writing `(0, 0)`
-        instead dressed "nobody said" up as an answer, and put the card at the world origin.
-      */
-      const at = pendingPoint();
-      // No undo entry, for `dropOnCanvas`'s reason: this is a record being *made*, and undoing it by
-      // unplacing would leave the new record behind rather than putting anything back.
-      if (canvas && at && created?.id) await placing.writePlacement(canvas, created.id, draft.entity, at.x, at.y);
 
       reactivity.batch(() => {
         setLastCreatedId(created?.id ?? '');

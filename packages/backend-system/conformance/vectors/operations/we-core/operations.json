@@ -162,6 +162,95 @@
       },
       "blockable": true
     },
+    "EventBlock": {
+      "properties": {
+        "allDay": {
+          "type": "boolean",
+          "default": false
+        },
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "endDate": {
+          "type": "string",
+          "default": ""
+        },
+        "occurrence": {
+          "type": "string",
+          "default": ""
+        },
+        "startDate": {
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        "version": {
+          "type": "number",
+          "default": 0
+        }
+      },
+      "relations": {
+        "extractedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "extracted"
+        },
+        "generatedBy": {
+          "target": "ModelRun",
+          "cardinality": "one"
+        },
+        "inThread": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "thread"
+        },
+        "location": {
+          "target": "LocationBlock",
+          "cardinality": "one"
+        },
+        "mentions": {
+          "target": "",
+          "cardinality": "many"
+        },
+        "partOf": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "children"
+        },
+        "participants": {
+          "target": "",
+          "cardinality": "many"
+        },
+        "respondsTo": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "responses"
+        },
+        "responses": {
+          "target": "",
+          "cardinality": "many"
+        },
+        "runs": {
+          "target": "ModelRun",
+          "cardinality": "many"
+        },
+        "signals": {
+          "target": "Signal",
+          "cardinality": "many"
+        },
+        "thread": {
+          "target": "",
+          "cardinality": "many"
+        }
+      },
+      "blockable": true
+    },
     "Involvement": {
       "properties": {
         "agent": {
@@ -2071,13 +2160,35 @@
                         "entity": "Involvement",
                         "id": {
                           "$": "row"
+                        },
+                        "own": "agent"
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && !on && agent == invoker"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "held"
+                  },
+                  "as": "row",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Involvement",
+                        "id": {
+                          "$": "row"
                         }
                       }
                     }
                   ]
                 },
                 "when": {
-                  "$": "!first(kinds).reflexive && !on"
+                  "$": "!first(kinds).reflexive && !on && agent != invoker"
                 }
               }
             ]
@@ -2232,6 +2343,2002 @@
             "agent": "did:example:ana",
             "kind": "assignee",
             "node": "urn:example:task"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-own-involvement-off",
+      "note": "core.setOwnInvolvement off removes the invoker’s own involvement of the kind, and leaves another person’s on the same record",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setOwnInvolvement": {
+            "description": "Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.",
+            "params": {
+              "node": {
+                "type": "string",
+                "required": true,
+                "description": "The record."
+              },
+              "kind": {
+                "type": "string",
+                "required": true,
+                "description": "The InvolvementType’s slug."
+              },
+              "on": {
+                "type": "boolean",
+                "required": true,
+                "description": "The state wanted, so pressing twice cannot undo itself."
+              }
+            },
+            "serial": {
+              "$": "'involve own ' + node + ' ' + kind"
+            },
+            "errors": {
+              "unknownKind": "That is not a kind of involvement this space has."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "kinds",
+                  "entity": "InvolvementType",
+                  "where": {
+                    "slug": {
+                      "$": "kind"
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(kinds) > 0"
+                  },
+                  "error": "unknownKind"
+                }
+              },
+              {
+                "call": {
+                  "operation": "core.respond",
+                  "args": {
+                    "node": {
+                      "$": "node"
+                    },
+                    "kind": {
+                      "$": "on ? kind : null"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "first(kinds).reflexive"
+                }
+              },
+              {
+                "find": {
+                  "as": "held",
+                  "entity": "Involvement",
+                  "where": {
+                    "agent": {
+                      "$": "invoker"
+                    },
+                    "kind": {
+                      "$": "kind"
+                    },
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive"
+                }
+              },
+              {
+                "create": {
+                  "entity": "Involvement",
+                  "fields": {
+                    "agent": {
+                      "$": "invoker"
+                    },
+                    "kind": {
+                      "$": "kind"
+                    },
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && on && count(held) == 0"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "held"
+                  },
+                  "as": "row",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Involvement",
+                        "id": {
+                          "$": "row"
+                        },
+                        "own": "agent"
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && !on"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {
+        "core.respond": {
+          "description": "Give the invoker’s own answer to a record — going, maybe, not going — replacing any answer they gave before; with no kind, withdraw it.",
+          "params": {
+            "node": {
+              "type": "string",
+              "required": true,
+              "description": "The record answered."
+            },
+            "kind": {
+              "type": "string",
+              "description": "A reflexive InvolvementType’s slug; absent withdraws the answer."
+            }
+          },
+          "serial": {
+            "$": "'answer ' + node"
+          },
+          "errors": {
+            "notAnAnswer": "That is not an answer anybody can give to this."
+          },
+          "steps": [
+            {
+              "find": {
+                "as": "answers",
+                "entity": "InvolvementType",
+                "where": {
+                  "reflexive": true
+                }
+              }
+            },
+            {
+              "check": {
+                "condition": {
+                  "$": "!kind || kind in answers.map(t, t.slug)"
+                },
+                "error": "notAnAnswer"
+              }
+            },
+            {
+              "find": {
+                "as": "held",
+                "entity": "Involvement",
+                "where": {
+                  "agent": {
+                    "$": "invoker"
+                  },
+                  "kind": {
+                    "$": "answers.map(t, t.slug)"
+                  },
+                  "node": {
+                    "$": "node"
+                  }
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": {
+                  "$": "held.filter(r, r.kind != kind)"
+                },
+                "as": "stale",
+                "steps": [
+                  {
+                    "delete": {
+                      "entity": "Involvement",
+                      "id": {
+                        "$": "stale"
+                      },
+                      "own": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "create": {
+                "entity": "Involvement",
+                "fields": {
+                  "agent": {
+                    "$": "invoker"
+                  },
+                  "kind": {
+                    "$": "kind"
+                  },
+                  "node": {
+                    "$": "node"
+                  }
+                }
+              },
+              "when": {
+                "$": "kind && !held.exists(r, r.kind == kind)"
+              }
+            }
+          ]
+        }
+      },
+      "dataset": [
+        {
+          "entity": "InvolvementType",
+          "id": "urn:example:assignee",
+          "fields": {
+            "name": "Assignee",
+            "slug": "assignee"
+          }
+        },
+        {
+          "entity": "Involvement",
+          "id": "urn:example:mine",
+          "fields": {
+            "agent": "did:example:invoker",
+            "kind": "assignee",
+            "node": "urn:example:task"
+          }
+        },
+        {
+          "entity": "Involvement",
+          "id": "urn:example:anas",
+          "fields": {
+            "agent": "did:example:ana",
+            "kind": "assignee",
+            "node": "urn:example:task"
+          }
+        }
+      ],
+      "operation": "setOwnInvolvement",
+      "args": {
+        "node": "urn:example:task",
+        "kind": "assignee",
+        "on": false
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000099",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Involvement",
+          "fields": ["agent", "kind"],
+          "relations": ["node"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Involvement": [
+          {
+            "id": "urn:example:anas",
+            "agent": "did:example:ana",
+            "kind": "assignee",
+            "node": "urn:example:task"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-own-involvement-on",
+      "note": "core.setOwnInvolvement on puts the invoker on the record, and nobody else",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setOwnInvolvement": {
+            "description": "Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.",
+            "params": {
+              "node": {
+                "type": "string",
+                "required": true,
+                "description": "The record."
+              },
+              "kind": {
+                "type": "string",
+                "required": true,
+                "description": "The InvolvementType’s slug."
+              },
+              "on": {
+                "type": "boolean",
+                "required": true,
+                "description": "The state wanted, so pressing twice cannot undo itself."
+              }
+            },
+            "serial": {
+              "$": "'involve own ' + node + ' ' + kind"
+            },
+            "errors": {
+              "unknownKind": "That is not a kind of involvement this space has."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "kinds",
+                  "entity": "InvolvementType",
+                  "where": {
+                    "slug": {
+                      "$": "kind"
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(kinds) > 0"
+                  },
+                  "error": "unknownKind"
+                }
+              },
+              {
+                "call": {
+                  "operation": "core.respond",
+                  "args": {
+                    "node": {
+                      "$": "node"
+                    },
+                    "kind": {
+                      "$": "on ? kind : null"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "first(kinds).reflexive"
+                }
+              },
+              {
+                "find": {
+                  "as": "held",
+                  "entity": "Involvement",
+                  "where": {
+                    "agent": {
+                      "$": "invoker"
+                    },
+                    "kind": {
+                      "$": "kind"
+                    },
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive"
+                }
+              },
+              {
+                "create": {
+                  "entity": "Involvement",
+                  "fields": {
+                    "agent": {
+                      "$": "invoker"
+                    },
+                    "kind": {
+                      "$": "kind"
+                    },
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && on && count(held) == 0"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "held"
+                  },
+                  "as": "row",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Involvement",
+                        "id": {
+                          "$": "row"
+                        },
+                        "own": "agent"
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && !on"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {
+        "core.respond": {
+          "description": "Give the invoker’s own answer to a record — going, maybe, not going — replacing any answer they gave before; with no kind, withdraw it.",
+          "params": {
+            "node": {
+              "type": "string",
+              "required": true,
+              "description": "The record answered."
+            },
+            "kind": {
+              "type": "string",
+              "description": "A reflexive InvolvementType’s slug; absent withdraws the answer."
+            }
+          },
+          "serial": {
+            "$": "'answer ' + node"
+          },
+          "errors": {
+            "notAnAnswer": "That is not an answer anybody can give to this."
+          },
+          "steps": [
+            {
+              "find": {
+                "as": "answers",
+                "entity": "InvolvementType",
+                "where": {
+                  "reflexive": true
+                }
+              }
+            },
+            {
+              "check": {
+                "condition": {
+                  "$": "!kind || kind in answers.map(t, t.slug)"
+                },
+                "error": "notAnAnswer"
+              }
+            },
+            {
+              "find": {
+                "as": "held",
+                "entity": "Involvement",
+                "where": {
+                  "agent": {
+                    "$": "invoker"
+                  },
+                  "kind": {
+                    "$": "answers.map(t, t.slug)"
+                  },
+                  "node": {
+                    "$": "node"
+                  }
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": {
+                  "$": "held.filter(r, r.kind != kind)"
+                },
+                "as": "stale",
+                "steps": [
+                  {
+                    "delete": {
+                      "entity": "Involvement",
+                      "id": {
+                        "$": "stale"
+                      },
+                      "own": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "create": {
+                "entity": "Involvement",
+                "fields": {
+                  "agent": {
+                    "$": "invoker"
+                  },
+                  "kind": {
+                    "$": "kind"
+                  },
+                  "node": {
+                    "$": "node"
+                  }
+                }
+              },
+              "when": {
+                "$": "kind && !held.exists(r, r.kind == kind)"
+              }
+            }
+          ]
+        }
+      },
+      "dataset": [
+        {
+          "entity": "InvolvementType",
+          "id": "urn:example:assignee",
+          "fields": {
+            "name": "Assignee",
+            "slug": "assignee"
+          }
+        }
+      ],
+      "operation": "setOwnInvolvement",
+      "args": {
+        "node": "urn:example:task",
+        "kind": "assignee",
+        "on": true
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-00000000009a",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Involvement",
+          "fields": ["agent", "kind"],
+          "relations": ["node"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Involvement": [
+          {
+            "id": "urn:uuid:959041af-869b-8c7c-a8b9-0f6c55805c99",
+            "agent": "did:example:invoker",
+            "kind": "assignee",
+            "node": "urn:example:task"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-involvement-own-off",
+      "note": "core.setInvolvement taking the invoker off removes their own involvement through the own branch",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setInvolvement": {
+            "description": "Put somebody on a record as one of the space’s kinds of involvement, or take them off. A kind that is somebody’s own answer is given only by them, and replaces their last.",
+            "params": {
+              "node": {
+                "type": "string",
+                "required": true,
+                "description": "The record they are on."
+              },
+              "agent": {
+                "type": "string",
+                "required": true,
+                "description": "Who, as a DID."
+              },
+              "kind": {
+                "type": "string",
+                "required": true,
+                "description": "The InvolvementType’s slug."
+              },
+              "on": {
+                "type": "boolean",
+                "required": true,
+                "description": "The state wanted, so pressing twice cannot undo itself."
+              }
+            },
+            "serial": {
+              "$": "'involve ' + node + ' ' + agent + ' ' + kind"
+            },
+            "errors": {
+              "unknownKind": "That is not a kind of involvement this space has.",
+              "notYours": "Only the person it is about can give that answer."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "kinds",
+                  "entity": "InvolvementType",
+                  "where": {
+                    "slug": {
+                      "$": "kind"
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(kinds) > 0"
+                  },
+                  "error": "unknownKind"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "!first(kinds).reflexive || agent == invoker"
+                  },
+                  "error": "notYours"
+                }
+              },
+              {
+                "call": {
+                  "operation": "core.respond",
+                  "args": {
+                    "node": {
+                      "$": "node"
+                    },
+                    "kind": {
+                      "$": "on ? kind : null"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "first(kinds).reflexive"
+                }
+              },
+              {
+                "find": {
+                  "as": "held",
+                  "entity": "Involvement",
+                  "where": {
+                    "agent": {
+                      "$": "agent"
+                    },
+                    "kind": {
+                      "$": "kind"
+                    },
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive"
+                }
+              },
+              {
+                "create": {
+                  "entity": "Involvement",
+                  "fields": {
+                    "agent": {
+                      "$": "agent"
+                    },
+                    "kind": {
+                      "$": "kind"
+                    },
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && on && count(held) == 0"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "held"
+                  },
+                  "as": "row",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Involvement",
+                        "id": {
+                          "$": "row"
+                        },
+                        "own": "agent"
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && !on && agent == invoker"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "held"
+                  },
+                  "as": "row",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Involvement",
+                        "id": {
+                          "$": "row"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && !on && agent != invoker"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {
+        "core.respond": {
+          "description": "Give the invoker’s own answer to a record — going, maybe, not going — replacing any answer they gave before; with no kind, withdraw it.",
+          "params": {
+            "node": {
+              "type": "string",
+              "required": true,
+              "description": "The record answered."
+            },
+            "kind": {
+              "type": "string",
+              "description": "A reflexive InvolvementType’s slug; absent withdraws the answer."
+            }
+          },
+          "serial": {
+            "$": "'answer ' + node"
+          },
+          "errors": {
+            "notAnAnswer": "That is not an answer anybody can give to this."
+          },
+          "steps": [
+            {
+              "find": {
+                "as": "answers",
+                "entity": "InvolvementType",
+                "where": {
+                  "reflexive": true
+                }
+              }
+            },
+            {
+              "check": {
+                "condition": {
+                  "$": "!kind || kind in answers.map(t, t.slug)"
+                },
+                "error": "notAnAnswer"
+              }
+            },
+            {
+              "find": {
+                "as": "held",
+                "entity": "Involvement",
+                "where": {
+                  "agent": {
+                    "$": "invoker"
+                  },
+                  "kind": {
+                    "$": "answers.map(t, t.slug)"
+                  },
+                  "node": {
+                    "$": "node"
+                  }
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": {
+                  "$": "held.filter(r, r.kind != kind)"
+                },
+                "as": "stale",
+                "steps": [
+                  {
+                    "delete": {
+                      "entity": "Involvement",
+                      "id": {
+                        "$": "stale"
+                      },
+                      "own": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "create": {
+                "entity": "Involvement",
+                "fields": {
+                  "agent": {
+                    "$": "invoker"
+                  },
+                  "kind": {
+                    "$": "kind"
+                  },
+                  "node": {
+                    "$": "node"
+                  }
+                }
+              },
+              "when": {
+                "$": "kind && !held.exists(r, r.kind == kind)"
+              }
+            }
+          ]
+        }
+      },
+      "dataset": [
+        {
+          "entity": "InvolvementType",
+          "id": "urn:example:assignee",
+          "fields": {
+            "name": "Assignee",
+            "slug": "assignee"
+          }
+        },
+        {
+          "entity": "Involvement",
+          "id": "urn:example:mine",
+          "fields": {
+            "agent": "did:example:invoker",
+            "kind": "assignee",
+            "node": "urn:example:task"
+          }
+        }
+      ],
+      "operation": "setInvolvement",
+      "args": {
+        "node": "urn:example:task",
+        "agent": "did:example:invoker",
+        "kind": "assignee",
+        "on": false
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-00000000009b",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Involvement",
+          "fields": ["agent", "kind"],
+          "relations": ["node"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Involvement": []
+      }
+    },
+    {
+      "id": "core-set-involvement-other-off",
+      "note": "core.setInvolvement taking somebody else off removes their involvement through the plain branch",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setInvolvement": {
+            "description": "Put somebody on a record as one of the space’s kinds of involvement, or take them off. A kind that is somebody’s own answer is given only by them, and replaces their last.",
+            "params": {
+              "node": {
+                "type": "string",
+                "required": true,
+                "description": "The record they are on."
+              },
+              "agent": {
+                "type": "string",
+                "required": true,
+                "description": "Who, as a DID."
+              },
+              "kind": {
+                "type": "string",
+                "required": true,
+                "description": "The InvolvementType’s slug."
+              },
+              "on": {
+                "type": "boolean",
+                "required": true,
+                "description": "The state wanted, so pressing twice cannot undo itself."
+              }
+            },
+            "serial": {
+              "$": "'involve ' + node + ' ' + agent + ' ' + kind"
+            },
+            "errors": {
+              "unknownKind": "That is not a kind of involvement this space has.",
+              "notYours": "Only the person it is about can give that answer."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "kinds",
+                  "entity": "InvolvementType",
+                  "where": {
+                    "slug": {
+                      "$": "kind"
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(kinds) > 0"
+                  },
+                  "error": "unknownKind"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "!first(kinds).reflexive || agent == invoker"
+                  },
+                  "error": "notYours"
+                }
+              },
+              {
+                "call": {
+                  "operation": "core.respond",
+                  "args": {
+                    "node": {
+                      "$": "node"
+                    },
+                    "kind": {
+                      "$": "on ? kind : null"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "first(kinds).reflexive"
+                }
+              },
+              {
+                "find": {
+                  "as": "held",
+                  "entity": "Involvement",
+                  "where": {
+                    "agent": {
+                      "$": "agent"
+                    },
+                    "kind": {
+                      "$": "kind"
+                    },
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive"
+                }
+              },
+              {
+                "create": {
+                  "entity": "Involvement",
+                  "fields": {
+                    "agent": {
+                      "$": "agent"
+                    },
+                    "kind": {
+                      "$": "kind"
+                    },
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && on && count(held) == 0"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "held"
+                  },
+                  "as": "row",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Involvement",
+                        "id": {
+                          "$": "row"
+                        },
+                        "own": "agent"
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && !on && agent == invoker"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "held"
+                  },
+                  "as": "row",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Involvement",
+                        "id": {
+                          "$": "row"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!first(kinds).reflexive && !on && agent != invoker"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {
+        "core.respond": {
+          "description": "Give the invoker’s own answer to a record — going, maybe, not going — replacing any answer they gave before; with no kind, withdraw it.",
+          "params": {
+            "node": {
+              "type": "string",
+              "required": true,
+              "description": "The record answered."
+            },
+            "kind": {
+              "type": "string",
+              "description": "A reflexive InvolvementType’s slug; absent withdraws the answer."
+            }
+          },
+          "serial": {
+            "$": "'answer ' + node"
+          },
+          "errors": {
+            "notAnAnswer": "That is not an answer anybody can give to this."
+          },
+          "steps": [
+            {
+              "find": {
+                "as": "answers",
+                "entity": "InvolvementType",
+                "where": {
+                  "reflexive": true
+                }
+              }
+            },
+            {
+              "check": {
+                "condition": {
+                  "$": "!kind || kind in answers.map(t, t.slug)"
+                },
+                "error": "notAnAnswer"
+              }
+            },
+            {
+              "find": {
+                "as": "held",
+                "entity": "Involvement",
+                "where": {
+                  "agent": {
+                    "$": "invoker"
+                  },
+                  "kind": {
+                    "$": "answers.map(t, t.slug)"
+                  },
+                  "node": {
+                    "$": "node"
+                  }
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": {
+                  "$": "held.filter(r, r.kind != kind)"
+                },
+                "as": "stale",
+                "steps": [
+                  {
+                    "delete": {
+                      "entity": "Involvement",
+                      "id": {
+                        "$": "stale"
+                      },
+                      "own": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "create": {
+                "entity": "Involvement",
+                "fields": {
+                  "agent": {
+                    "$": "invoker"
+                  },
+                  "kind": {
+                    "$": "kind"
+                  },
+                  "node": {
+                    "$": "node"
+                  }
+                }
+              },
+              "when": {
+                "$": "kind && !held.exists(r, r.kind == kind)"
+              }
+            }
+          ]
+        }
+      },
+      "dataset": [
+        {
+          "entity": "InvolvementType",
+          "id": "urn:example:assignee",
+          "fields": {
+            "name": "Assignee",
+            "slug": "assignee"
+          }
+        },
+        {
+          "entity": "Involvement",
+          "id": "urn:example:anas",
+          "fields": {
+            "agent": "did:example:ana",
+            "kind": "assignee",
+            "node": "urn:example:task"
+          }
+        }
+      ],
+      "operation": "setInvolvement",
+      "args": {
+        "node": "urn:example:task",
+        "agent": "did:example:ana",
+        "kind": "assignee",
+        "on": false
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-00000000009c",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Involvement",
+          "fields": ["agent", "kind"],
+          "relations": ["node"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Involvement": []
+      }
+    },
+    {
+      "id": "core-create-record-relations",
+      "note": "core.createRecord makes the inline entry of a to-many between the existing ones, in the order given, inside its home",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "createRecord": {
+            "description": "Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.",
+            "params": {
+              "entity": {
+                "type": "string",
+                "required": true,
+                "description": "Its entity."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id."
+              },
+              "relations": {
+                "type": "list",
+                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+              },
+              "home": {
+                "type": "string",
+                "description": "The collection it is made inside."
+              },
+              "canvas": {
+                "type": "string",
+                "description": "The canvas it is placed on, with at."
+              },
+              "at": {
+                "type": "object",
+                "description": "Where on the canvas, { x, y }. Without one it is unplaced, in the tray."
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": {
+                    "$": "entity"
+                  },
+                  "oneOf": [
+                    {
+                      "category": "any"
+                    }
+                  ],
+                  "fields": {
+                    "$": "fields"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "home"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "relations ?? []"
+                  },
+                  "as": "rel",
+                  "key": {
+                    "$": "rel.name"
+                  },
+                  "steps": [
+                    {
+                      "forEach": {
+                        "in": {
+                          "$": "rel.entries"
+                        },
+                        "as": "entry",
+                        "key": {
+                          "$": "entry.id ?? entry.key"
+                        },
+                        "steps": [
+                          {
+                            "create": {
+                              "as": "inl",
+                              "entity": {
+                                "$": "entry.entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "fields": {
+                                "$": "entry.fields ?? {}"
+                              }
+                            },
+                            "when": {
+                              "$": "!entry.id"
+                            }
+                          },
+                          {
+                            "link": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "made.id"
+                              },
+                              "relation": {
+                                "$": "rel.name"
+                              },
+                              "target": {
+                                "$": "entry.id ?? inl.id"
+                              }
+                            },
+                            "when": {
+                              "$": "rel.many"
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "made.id"
+                              },
+                              "fields": {
+                                "$": "put({}, rel.name, entry.id ?? inl.id)"
+                              }
+                            },
+                            "when": {
+                              "$": "!rel.many"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "create": {
+                  "entity": "Placement",
+                  "fields": {
+                    "nodeType": {
+                      "$": "entity"
+                    },
+                    "x": {
+                      "$": "at.x"
+                    },
+                    "y": {
+                      "$": "at.y"
+                    },
+                    "node": {
+                      "$": "made.id"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "canvas"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  }
+                },
+                "when": {
+                  "$": "canvas && at"
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:home",
+          "fields": {
+            "kind": "folder"
+          }
+        },
+        {
+          "entity": "TaskBlock",
+          "id": "urn:example:a",
+          "fields": {
+            "title": "A",
+            "status": "todo"
+          }
+        },
+        {
+          "entity": "TaskBlock",
+          "id": "urn:example:c",
+          "fields": {
+            "title": "C",
+            "status": "todo"
+          }
+        }
+      ],
+      "operation": "createRecord",
+      "args": {
+        "entity": "CollectionBlock",
+        "fields": {
+          "kind": "list",
+          "title": "Reading"
+        },
+        "home": "urn:example:home",
+        "relations": [
+          {
+            "name": "arranges",
+            "many": true,
+            "entries": [
+              {
+                "id": "urn:example:a"
+              },
+              {
+                "key": "new-1",
+                "entity": "TaskBlock",
+                "fields": {
+                  "title": "B",
+                  "status": "todo"
+                }
+              },
+              {
+                "id": "urn:example:c"
+              }
+            ]
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-00000000009d",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "title"],
+          "relations": ["arranges", "children"]
+        },
+        {
+          "entity": "TaskBlock",
+          "fields": ["title"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:d7b0b32c-f309-8961-a2a5-0cf098cada94"
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:home",
+            "kind": "folder",
+            "children": ["urn:uuid:d7b0b32c-f309-8961-a2a5-0cf098cada94"]
+          },
+          {
+            "id": "urn:uuid:d7b0b32c-f309-8961-a2a5-0cf098cada94",
+            "kind": "list",
+            "title": "Reading",
+            "arranges": ["urn:example:a", "urn:uuid:d97de1c3-a550-8c2b-b07b-6d15dada1edd", "urn:example:c"]
+          }
+        ],
+        "TaskBlock": [
+          {
+            "id": "urn:example:a",
+            "title": "A"
+          },
+          {
+            "id": "urn:example:c",
+            "title": "C"
+          },
+          {
+            "id": "urn:uuid:d97de1c3-a550-8c2b-b07b-6d15dada1edd",
+            "title": "B"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-create-record-placed",
+      "note": "core.createRecord writes an inline to-one as an edit of the new record, and places it on the canvas at the point given",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "createRecord": {
+            "description": "Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.",
+            "params": {
+              "entity": {
+                "type": "string",
+                "required": true,
+                "description": "Its entity."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id."
+              },
+              "relations": {
+                "type": "list",
+                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+              },
+              "home": {
+                "type": "string",
+                "description": "The collection it is made inside."
+              },
+              "canvas": {
+                "type": "string",
+                "description": "The canvas it is placed on, with at."
+              },
+              "at": {
+                "type": "object",
+                "description": "Where on the canvas, { x, y }. Without one it is unplaced, in the tray."
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "made",
+                  "entity": {
+                    "$": "entity"
+                  },
+                  "oneOf": [
+                    {
+                      "category": "any"
+                    }
+                  ],
+                  "fields": {
+                    "$": "fields"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "home"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "relations ?? []"
+                  },
+                  "as": "rel",
+                  "key": {
+                    "$": "rel.name"
+                  },
+                  "steps": [
+                    {
+                      "forEach": {
+                        "in": {
+                          "$": "rel.entries"
+                        },
+                        "as": "entry",
+                        "key": {
+                          "$": "entry.id ?? entry.key"
+                        },
+                        "steps": [
+                          {
+                            "create": {
+                              "as": "inl",
+                              "entity": {
+                                "$": "entry.entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "fields": {
+                                "$": "entry.fields ?? {}"
+                              }
+                            },
+                            "when": {
+                              "$": "!entry.id"
+                            }
+                          },
+                          {
+                            "link": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "made.id"
+                              },
+                              "relation": {
+                                "$": "rel.name"
+                              },
+                              "target": {
+                                "$": "entry.id ?? inl.id"
+                              }
+                            },
+                            "when": {
+                              "$": "rel.many"
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "made.id"
+                              },
+                              "fields": {
+                                "$": "put({}, rel.name, entry.id ?? inl.id)"
+                              }
+                            },
+                            "when": {
+                              "$": "!rel.many"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "create": {
+                  "entity": "Placement",
+                  "fields": {
+                    "nodeType": {
+                      "$": "entity"
+                    },
+                    "x": {
+                      "$": "at.x"
+                    },
+                    "y": {
+                      "$": "at.y"
+                    },
+                    "node": {
+                      "$": "made.id"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "canvas"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  }
+                },
+                "when": {
+                  "$": "canvas && at"
+                }
+              }
+            ],
+            "returns": {
+              "$": "made.id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:canvas",
+          "fields": {
+            "kind": "canvas"
+          }
+        }
+      ],
+      "operation": "createRecord",
+      "args": {
+        "entity": "EventBlock",
+        "fields": {
+          "title": "Dawn walk",
+          "startDate": "2026-10-10"
+        },
+        "home": "urn:example:canvas",
+        "relations": [
+          {
+            "name": "location",
+            "many": false,
+            "entries": [
+              {
+                "key": "new-1",
+                "entity": "LocationBlock",
+                "fields": {
+                  "name": "Ham Wall"
+                }
+              }
+            ]
+          }
+        ],
+        "canvas": "urn:example:canvas",
+        "at": {
+          "x": 120,
+          "y": 80
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-00000000009e",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "EventBlock",
+          "fields": ["title"],
+          "relations": ["location"]
+        },
+        {
+          "entity": "LocationBlock",
+          "fields": ["name"],
+          "relations": []
+        },
+        {
+          "entity": "Placement",
+          "fields": ["nodeType", "x", "y"],
+          "relations": ["node"]
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:0b4b6bb0-4505-847b-a0a4-58a389c2a217"
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:canvas",
+            "kind": "canvas",
+            "children": [
+              "urn:uuid:0b4b6bb0-4505-847b-a0a4-58a389c2a217",
+              "urn:uuid:78f16b21-ec8f-8437-af8f-3a99ccc5eced"
+            ]
+          }
+        ],
+        "EventBlock": [
+          {
+            "id": "urn:uuid:0b4b6bb0-4505-847b-a0a4-58a389c2a217",
+            "title": "Dawn walk",
+            "location": "urn:uuid:d2596c88-417e-886c-bfca-3c9e9c22744a"
+          }
+        ],
+        "LocationBlock": [
+          {
+            "id": "urn:uuid:d2596c88-417e-886c-bfca-3c9e9c22744a",
+            "name": "Ham Wall"
+          }
+        ],
+        "Placement": [
+          {
+            "id": "urn:uuid:78f16b21-ec8f-8437-af8f-3a99ccc5eced",
+            "nodeType": "EventBlock",
+            "x": 120,
+            "y": 80,
+            "node": "urn:uuid:0b4b6bb0-4505-847b-a0a4-58a389c2a217"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-connect-records-inline",
+      "note": "core.connectRecords makes a record filled in inline for one of the connection’s relations, and points the connection at it",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "connectRecords": {
+            "description": "Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.",
+            "params": {
+              "source": {
+                "type": "string",
+                "required": true,
+                "description": "The record the connection runs from."
+              },
+              "sourceType": {
+                "type": "string",
+                "description": "Its entity."
+              },
+              "target": {
+                "type": "string",
+                "required": true,
+                "description": "The record it runs to."
+              },
+              "targetType": {
+                "type": "string",
+                "description": "Its entity."
+              },
+              "key": {
+                "type": "string",
+                "description": "The connection’s dedup key, from both ends’ titles and its label."
+              },
+              "kind": {
+                "type": "string",
+                "description": "The RelationshipType it is one of."
+              },
+              "fields": {
+                "type": "object",
+                "description": "Anything else it says — a label, a description."
+              },
+              "home": {
+                "type": "string",
+                "description": "A collection to make it inside."
+              },
+              "relations": {
+                "type": "list",
+                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "housed",
+                  "entity": "Relationship",
+                  "fields": {
+                    "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: key, relationshipTypeId: kind, source: source, target: target })"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "home"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  }
+                },
+                "when": {
+                  "$": "home"
+                }
+              },
+              {
+                "create": {
+                  "as": "loose",
+                  "entity": "Relationship",
+                  "fields": {
+                    "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: key, relationshipTypeId: kind, source: source, target: target })"
+                  }
+                },
+                "when": {
+                  "$": "!home"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "relations ?? []"
+                  },
+                  "as": "rel",
+                  "key": {
+                    "$": "rel.name"
+                  },
+                  "steps": [
+                    {
+                      "forEach": {
+                        "in": {
+                          "$": "rel.entries"
+                        },
+                        "as": "entry",
+                        "key": {
+                          "$": "entry.id ?? entry.key"
+                        },
+                        "steps": [
+                          {
+                            "create": {
+                              "as": "inl",
+                              "entity": {
+                                "$": "entry.entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "fields": {
+                                "$": "entry.fields ?? {}"
+                              }
+                            },
+                            "when": {
+                              "$": "!entry.id"
+                            }
+                          },
+                          {
+                            "link": {
+                              "entity": "Relationship",
+                              "id": {
+                                "$": "(housed ?? loose).id"
+                              },
+                              "relation": {
+                                "$": "rel.name"
+                              },
+                              "target": {
+                                "$": "entry.id ?? inl.id"
+                              }
+                            },
+                            "when": {
+                              "$": "rel.many"
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": "Relationship",
+                              "id": {
+                                "$": "(housed ?? loose).id"
+                              },
+                              "fields": {
+                                "$": "put({}, rel.name, entry.id ?? inl.id)"
+                              }
+                            },
+                            "when": {
+                              "$": "!rel.many"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "(housed ?? loose).id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "TaskBlock",
+          "id": "urn:example:a",
+          "fields": {
+            "title": "A",
+            "status": "todo"
+          }
+        },
+        {
+          "entity": "TaskBlock",
+          "id": "urn:example:b",
+          "fields": {
+            "title": "B",
+            "status": "todo"
+          }
+        }
+      ],
+      "operation": "connectRecords",
+      "args": {
+        "source": "urn:example:a",
+        "sourceType": "TaskBlock",
+        "target": "urn:example:b",
+        "targetType": "TaskBlock",
+        "key": "a-b",
+        "fields": {
+          "label": "needs"
+        },
+        "relations": [
+          {
+            "name": "generatedBy",
+            "many": false,
+            "entries": [
+              {
+                "key": "new-1",
+                "entity": "ModelRun",
+                "fields": {
+                  "kind": "connect",
+                  "model": "a model"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-00000000009f",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Relationship",
+          "fields": ["label", "connection"],
+          "relations": ["source", "target", "generatedBy"]
+        },
+        {
+          "entity": "ModelRun",
+          "fields": ["kind", "model"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:6b67a0a9-ebf5-8713-9e4d-b588d6ac5aa7"
+      },
+      "records": {
+        "Relationship": [
+          {
+            "id": "urn:uuid:6b67a0a9-ebf5-8713-9e4d-b588d6ac5aa7",
+            "label": "needs",
+            "connection": "a-b",
+            "source": "urn:example:a",
+            "target": "urn:example:b",
+            "generatedBy": "urn:uuid:708f1d3e-b1c8-81e8-829d-24f384e5018e"
+          }
+        ],
+        "ModelRun": [
+          {
+            "id": "urn:uuid:708f1d3e-b1c8-81e8-829d-24f384e5018e",
+            "kind": "connect",
+            "model": "a model"
           }
         ]
       }

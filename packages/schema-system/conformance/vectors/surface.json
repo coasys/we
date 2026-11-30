@@ -3670,10 +3670,6 @@
       "group": "content",
       "chosen": ["any"]
     },
-    "core.createRecords": {
-      "group": "content",
-      "chosen": ["any"]
-    },
     "core.createRelationshipType": {
       "group": "space-settings",
       "chosen": []
@@ -3814,6 +3810,10 @@
       "group": "agent",
       "chosen": [],
       "destructive": true
+    },
+    "core.setOwnInvolvement": {
+      "group": "content",
+      "chosen": []
     },
     "core.setSpaceDefaultTemplate": {
       "group": "space-settings",

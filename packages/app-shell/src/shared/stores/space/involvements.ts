@@ -153,11 +153,13 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
   }
 
   /**
-   * Put somebody on a record, or take them off — `core.setInvolvement`, invoked as every operation
-   * is, so the tick is drawn before it lands and presses on one pair are written in order.
+   * Put somebody on a record, or take them off — invoked as every operation is, so the tick is drawn
+   * before it lands and presses on one pair are written in order. Oneself through
+   * `core.setOwnInvolvement`, which only ever takes back what the invoker gave; anybody else through
+   * `core.setInvolvement`.
    *
    * A store action rather than a template's `ops.core.setInvolvement`, for one reason: taking
-   * somebody off deletes an involvement another member may have made, so the operation is
+   * somebody else off deletes an involvement another member may have made, so that operation is
    * destructive by its effect summary, and a template invoking it would be asked to confirm every
    * untick. Invoked from here it is not, as assigning never was.
    */
@@ -165,10 +167,11 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
     const p = datasetStore.currentDataset()?.handle;
     const me = session.me()?.did;
     if (!p || !me || !nodeId || !agent || !kind) return;
+    const own = agent === me;
     await deps.operations
       .invoke(
-        'core.setInvolvement',
-        { node: nodeId, agent, kind, on },
+        own ? 'core.setOwnInvolvement' : 'core.setInvolvement',
+        own ? { node: nodeId, kind, on } : { node: nodeId, agent, kind, on },
         { dataset: p, invoker: me, notify: (message) => toasts.error(message), failure: 'Could not save that' },
       )
       .catch(() => undefined);

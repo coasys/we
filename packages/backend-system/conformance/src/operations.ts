@@ -1379,6 +1379,180 @@ const CORE_CASES: OperationCase[] = [
     invokedAt: AT,
     observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
   },
+  /*
+    Coming off a record oneself is taking back what one gave: an own delete, which leaves anybody
+    else's involvement of the same kind where it is.
+  */
+  {
+    id: 'core-set-own-involvement-off',
+    note: 'core.setOwnInvolvement off removes the invoker’s own involvement of the kind, and leaves another person’s on the same record',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:mine',
+        fields: { agent: VECTOR_INVOKER, kind: 'assignee', node: 'urn:example:task' },
+      },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:anas',
+        fields: { agent: 'did:example:ana', kind: 'assignee', node: 'urn:example:task' },
+      },
+    ],
+    operation: 'setOwnInvolvement',
+    args: { node: 'urn:example:task', kind: 'assignee', on: false },
+    invocationId: '00000000-0000-4000-8000-000000000099',
+    invokedAt: AT,
+    observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
+  },
+  {
+    id: 'core-set-own-involvement-on',
+    note: 'core.setOwnInvolvement on puts the invoker on the record, and nobody else',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+    ],
+    operation: 'setOwnInvolvement',
+    args: { node: 'urn:example:task', kind: 'assignee', on: true },
+    invocationId: '00000000-0000-4000-8000-00000000009a',
+    invokedAt: AT,
+    observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
+  },
+  {
+    id: 'core-set-involvement-own-off',
+    note: 'core.setInvolvement taking the invoker off removes their own involvement through the own branch',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:mine',
+        fields: { agent: VECTOR_INVOKER, kind: 'assignee', node: 'urn:example:task' },
+      },
+    ],
+    operation: 'setInvolvement',
+    args: { node: 'urn:example:task', agent: VECTOR_INVOKER, kind: 'assignee', on: false },
+    invocationId: '00000000-0000-4000-8000-00000000009b',
+    invokedAt: AT,
+    observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
+  },
+  {
+    id: 'core-set-involvement-other-off',
+    note: 'core.setInvolvement taking somebody else off removes their involvement through the plain branch',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:anas',
+        fields: { agent: 'did:example:ana', kind: 'assignee', node: 'urn:example:task' },
+      },
+    ],
+    operation: 'setInvolvement',
+    args: { node: 'urn:example:task', agent: 'did:example:ana', kind: 'assignee', on: false },
+    invocationId: '00000000-0000-4000-8000-00000000009c',
+    invokedAt: AT,
+    observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
+  },
+  /*
+    A record made with its relations: the records filled in inline for them made inside the
+    operation, each entry where it stands among the existing ones, a to-one written as an edit, and
+    the new record placed on a canvas in the same write.
+  */
+  {
+    id: 'core-create-record-relations',
+    note: 'core.createRecord makes the inline entry of a to-many between the existing ones, in the order given, inside its home',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'CollectionBlock', id: 'urn:example:home', fields: { kind: 'folder' } },
+      { entity: 'TaskBlock', id: 'urn:example:a', fields: { title: 'A', status: 'todo' } },
+      { entity: 'TaskBlock', id: 'urn:example:c', fields: { title: 'C', status: 'todo' } },
+    ],
+    operation: 'createRecord',
+    args: {
+      entity: 'CollectionBlock',
+      fields: { kind: 'list', title: 'Reading' },
+      home: 'urn:example:home',
+      relations: [
+        {
+          name: 'arranges',
+          many: true,
+          entries: [
+            { id: 'urn:example:a' },
+            { key: 'new-1', entity: 'TaskBlock', fields: { title: 'B', status: 'todo' } },
+            { id: 'urn:example:c' },
+          ],
+        },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-00000000009d',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'title'], relations: ['arranges', 'children'] },
+      { entity: 'TaskBlock', fields: ['title'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-create-record-placed',
+    note: 'core.createRecord writes an inline to-one as an edit of the new record, and places it on the canvas at the point given',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'CollectionBlock', id: 'urn:example:canvas', fields: { kind: 'canvas' } }],
+    operation: 'createRecord',
+    args: {
+      entity: 'EventBlock',
+      fields: { title: 'Dawn walk', startDate: '2026-10-10' },
+      home: 'urn:example:canvas',
+      relations: [
+        {
+          name: 'location',
+          many: false,
+          entries: [{ key: 'new-1', entity: 'LocationBlock', fields: { name: 'Ham Wall' } }],
+        },
+      ],
+      canvas: 'urn:example:canvas',
+      at: { x: 120, y: 80 },
+    },
+    invocationId: '00000000-0000-4000-8000-00000000009e',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'EventBlock', fields: ['title'], relations: ['location'] },
+      { entity: 'LocationBlock', fields: ['name'], relations: [] },
+      { entity: 'Placement', fields: ['nodeType', 'x', 'y'], relations: ['node'] },
+    ],
+  },
+  {
+    id: 'core-connect-records-inline',
+    note: 'core.connectRecords makes a record filled in inline for one of the connection’s relations, and points the connection at it',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskBlock', id: 'urn:example:a', fields: { title: 'A', status: 'todo' } },
+      { entity: 'TaskBlock', id: 'urn:example:b', fields: { title: 'B', status: 'todo' } },
+    ],
+    operation: 'connectRecords',
+    args: {
+      source: 'urn:example:a',
+      sourceType: 'TaskBlock',
+      target: 'urn:example:b',
+      targetType: 'TaskBlock',
+      key: 'a-b',
+      fields: { label: 'needs' },
+      relations: [
+        {
+          name: 'generatedBy',
+          many: false,
+          entries: [{ key: 'new-1', entity: 'ModelRun', fields: { kind: 'connect', model: 'a model' } }],
+        },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-00000000009f',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Relationship', fields: ['label', 'connection'], relations: ['source', 'target', 'generatedBy'] },
+      { entity: 'ModelRun', fields: ['kind', 'model'], relations: [] },
+    ],
+  },
   {
     id: 'core-create-post-reply',
     note: 'core.createPost as a reply: in its subject’s responses and thread, a child of nothing, its block under it',
@@ -2171,7 +2345,9 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
           },
           timeout,
         );
-        it.fails(`${c.note}, in order [known gap: ${orderGap}]`, body, timeout);
+        // An order that comes out right in some runs cannot run inverted: it would flake the other way.
+        if (intermittent) it.skip(`${c.note}, in order [order wrong in some runs: ${orderGap}]`, body, timeout);
+        else it.fails(`${c.note}, in order [known gap: ${orderGap}]`, body, timeout);
       } else if (gap) it.fails(`${c.note} [known gap: ${gap}]`, body, timeout);
       // As in the main suite: retried, and each retry runs the hooks again on a fresh subject.
       else if (intermittent) it(`${c.note} [intermittent: ${intermittent}]`, { timeout, retry: 4 }, body);

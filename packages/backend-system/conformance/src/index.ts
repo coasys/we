@@ -17,7 +17,9 @@
  *
  * A gap that is only about the order something reads back in goes in `knownOrderGaps` (declared
  * operations only): the case runs once with its lists compared as sets, which must pass, and once
- * whole, inverted.
+ * whole, inverted. One that is wrong only some of the time is listed in `knownIntermittent` as
+ * well: it still runs compared as sets, which must pass, and its run in order is skipped with the
+ * reason, since inverted it would flake the other way.
  *
  * A case a backend fails only some of the time cannot run inverted — it would flake the other way —
  * so it goes in `knownIntermittent` instead, and is retried on a fresh subject. That still catches a
@@ -154,7 +156,8 @@ export interface ConformanceHarness {
    * Operation cases whose only known gap is the ORDER something reads back in, each with what is
    * wrong. Such a case runs twice: once with every list compared as a set of entries, which must
    * pass, and once whole, inverted. Listing it in `knownGaps` instead would invert the whole case,
-   * and any other way the backend got it wrong would be hidden behind the order.
+   * and any other way the backend got it wrong would be hidden behind the order. Listed in
+   * `knownIntermittent` too, the order is wrong only in some runs, and the run in order is skipped.
    */
   knownOrderGaps?: Partial<Record<OperationConformanceCase, string>>;
   /**

@@ -1,70 +1,79 @@
-import type { OneOfEntry, OperationDefinition } from '@we/backend-shared';
-
-import { callSegment, deriveRecordId, keySegment } from '../../operations/ids';
-
-/*
-  The generic record writes: what a form, an inspector or a canvas makes on whatever record is in
-  front of it — WE's own, a community's shape, a foreign app's model. No list written here could name
-  those, so each step takes the entity it is given, from any record type the dataset holds. The
-  entities that decide who may write what are outside that whatever is named: the runner refuses them.
-*/
+import type { OneOfEntry, OperationDefinition, OperationStep } from '@we/backend-shared';
 
 /** Any record type the dataset can write. */
 const ANY: OneOfEntry[] = [{ category: 'any' }];
 
-/** Where `createRecord` and `connectRecords` call `createRecords` for the records made inline: their first step. */
-export const INLINE_RECORDS: readonly string[] = ['0', callSegment('core.createRecords')];
-
-/**
- * The id a record made inline with this key gets, in the invocation with this id — so the host can
- * name it in the new record's relations before either is written, as `postBlockId` does for a post's
- * blocks. The forEach is `createRecords`' first step and the create its first.
- */
-export function inlineRecordId(invocationId: string, key: string): Promise<string> {
-  return deriveRecordId(invocationId, [...INLINE_RECORDS, '0', keySegment(key), '0']);
-}
-
-/** The inline records a form made, as `createRecord` and `connectRecords` take them. */
-export const INLINE_PARAM = {
+/** The `relations` param `createRecord` and `connectRecords` share. */
+export const RELATIONS_PARAM = {
   type: 'list',
   description:
-    'Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.',
+    'The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.',
 } as const;
 
-export const RECORD_OPERATIONS: Record<string, OperationDefinition> = {
-  createRecords: {
-    description: 'Make several records of any type at once, each keyed so its id is known before it is written.',
-    params: {
-      records: { type: 'list', required: true, description: 'Each { key, entity, fields }.' },
-    },
-    steps: [
-      {
-        forEach: {
-          in: { $: 'records' },
-          as: 'record',
-          key: { $: 'record.key' },
-          steps: [{ create: { entity: { $: 'record.entity' }, oneOf: ANY, fields: { $: 'record.fields ?? {}' } } }],
-        },
-      },
-    ],
-  },
+/** A step's entity: a named one as itself, one an expression gives from any record type. */
+function entityStep(entity: string | { $: string }, body: Record<string, unknown>) {
+  return typeof entity === 'string' ? { entity, ...body } : { entity, oneOf: ANY, ...body };
+}
 
+/**
+ * The steps that write `relations` onto the record just made: each entry in its order, an existing
+ * record by its id and one filled in inline made here first, under the entry's key, so its id derives
+ * from where it was made. A to-many takes each entry as a link, in order; a to-one is an edit of the
+ * one field, so writing it needs `edit` on the record rather than `add` and `remove`.
+ *
+ * After the record rather than before, so an inline record is made by the operation that names it
+ * and nothing outside has to know its id first.
+ */
+export function relationSteps(entity: string | { $: string }, id: { $: string }): OperationStep {
+  return {
+    forEach: {
+      in: { $: 'relations ?? []' },
+      as: 'rel',
+      key: { $: 'rel.name' },
+      steps: [
+        {
+          forEach: {
+            in: { $: 'rel.entries' },
+            as: 'entry',
+            key: { $: 'entry.id ?? entry.key' },
+            steps: [
+              {
+                create: { as: 'inl', entity: { $: 'entry.entity' }, oneOf: ANY, fields: { $: 'entry.fields ?? {}' } },
+                when: { $: '!entry.id' },
+              },
+              {
+                link: entityStep(entity, { id, relation: { $: 'rel.name' }, target: { $: 'entry.id ?? inl.id' } }),
+                when: { $: 'rel.many' },
+              },
+              {
+                update: entityStep(entity, { id, fields: { $: 'put({}, rel.name, entry.id ?? inl.id)' } }),
+                when: { $: '!rel.many' },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  } as OperationStep;
+}
+
+export const RECORD_OPERATIONS: Record<string, OperationDefinition> = {
   createRecord: {
     description:
-      'Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.',
+      'Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.',
     params: {
-      inline: INLINE_PARAM,
       entity: { type: 'string', required: true, description: 'Its entity.' },
       fields: {
         type: 'object',
         required: true,
         description: 'Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id.',
       },
+      relations: RELATIONS_PARAM,
       home: { type: 'string', description: 'The collection it is made inside.' },
+      canvas: { type: 'string', description: 'The canvas it is placed on, with at.' },
+      at: { type: 'object', description: 'Where on the canvas, { x, y }. Without one it is unplaced, in the tray.' },
     },
     steps: [
-      // First, so `inlineRecordId` names what it makes, and they exist before the record points at them.
-      { call: { operation: 'core.createRecords', args: { records: { $: 'inline ?? []' } } } },
       {
         create: {
           as: 'made',
@@ -73,6 +82,20 @@ export const RECORD_OPERATIONS: Record<string, OperationDefinition> = {
           fields: { $: 'fields' },
           parent: { id: { $: 'home' }, relation: 'children', entity: 'CollectionBlock' },
         },
+      },
+      relationSteps({ $: 'entity' }, { $: 'made.id' }),
+      /*
+        Placed in the same write it is made in, so no canvas sees a record that exists and is nowhere,
+        and only where somebody chose a point: a record with no placement is unplaced, parked in the
+        tray where a person can see it, which a coordinate nobody chose would dress up as an answer.
+      */
+      {
+        create: {
+          entity: 'Placement',
+          fields: { nodeType: { $: 'entity' }, x: { $: 'at.x' }, y: { $: 'at.y' }, node: { $: 'made.id' } },
+          parent: { id: { $: 'canvas' }, relation: 'children', entity: 'CollectionBlock' },
+        },
+        when: { $: 'canvas && at' },
       },
     ],
     returns: { $: 'made.id' },

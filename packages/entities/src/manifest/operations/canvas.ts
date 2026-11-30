@@ -1,7 +1,7 @@
 import type { OperationDefinition, OperationParam } from '@we/backend-shared';
 
 import { callSegment } from '../../operations/ids';
-import { INLINE_PARAM } from './records';
+import { RELATIONS_PARAM, relationSteps } from './records';
 
 /*
   The writes behind a canvas: where a card sits and how it looks (a Placement under the canvas), how
@@ -184,7 +184,7 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
 
   connectRecords: {
     description:
-      'Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.',
+      'Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.',
     params: {
       source: { type: 'string', required: true, description: 'The record the connection runs from.' },
       sourceType: { type: 'string', description: 'Its entity.' },
@@ -194,11 +194,9 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
       kind: { type: 'string', description: 'The RelationshipType it is one of.' },
       fields: { type: 'object', description: 'Anything else it says — a label, a description.' },
       home: { type: 'string', description: 'A collection to make it inside.' },
-      inline: INLINE_PARAM,
+      relations: RELATIONS_PARAM,
     },
     steps: [
-      // First, so `inlineRecordId` names what it makes, and they exist before the connection points at them.
-      { call: { operation: 'core.createRecords', args: { records: { $: 'inline ?? []' } } } },
       {
         create: {
           as: 'housed',
@@ -220,6 +218,7 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
         },
         when: { $: '!home' },
       },
+      relationSteps('Relationship', { $: '(housed ?? loose).id' }),
     ],
     returns: { $: '(housed ?? loose).id' },
   },

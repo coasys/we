@@ -233,6 +233,11 @@ made of:
 | `core-upsert-signal`           | `upsertSignal`      | With no reaction yet, makes one under the record and answers with its id.                                    |
 | `core-respond-replaces`        | `respond`           | Removes the invoker's earlier answer on this record only, and makes the new one.                             |
 | `core-set-involvement-to-one`  | `setInvolvement`    | Finds the pair on this record by its to-one in a `where`, and writes the new record's `node` as one id.      |
+| `core-set-involvement-own-off` | `setInvolvement`    | Taking the invoker off goes through the `own` delete; taking somebody else off through the plain one.        |
+| `core-set-own-involvement-off` | `setOwnInvolvement` | Removes only the invoker's own involvement of the kind, with an `own` delete, so it is not destructive.      |
+| `core-create-record-relations` | `createRecord`      | Makes an inline entry of a to-many inside the operation, between the existing ones, in the order given.      |
+| `core-create-record-placed`    | `createRecord`      | Writes an inline to-one as an edit of the new record, and places it on a canvas at the point given.          |
+| `core-connect-records-inline`  | `connectRecords`    | Makes a record filled in inline for one of the connection's relations, and points the connection at it.      |
 | `core-create-post-reply`       | `createPost`        | A reply: in its subject's responses and thread, a child of nothing, its block under it. Calls `core.thread`. |
 | `core-move-card`               | `moveCard`          | A card leaves one column, joins another where dropped, and takes the bound column's state.                   |
 | `core-remove-board-column`     | `removeBoardColumn` | A column's cards go to the board, and the column is deleted, never a card.                                   |

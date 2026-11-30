@@ -147,8 +147,9 @@ the read widened. So the runner rewrites the evaluated where first:
 1. The entity is resolved, and `id` is evaluated to an id.
 2. If the record exists (made or read by this operation, or committed), it is deleted in the
    operation's transaction. If it does not, the step does nothing: the state asked for already holds.
-   With `own`, a record that exists, that this operation did not create, and whose `author` is not
-   `invoker` fails with precondition `notOwn` instead.
+   With `own`, a record that exists, that this operation did not create, and that is not the
+   invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is not
+   `invoker`; with a field's name, one whose value of that field is not `invoker`.
 3. Result: no value.
 
 ### `link` and `unlink`
@@ -539,7 +540,7 @@ way; the fault is in the definition or the call.
 | `ambiguous`       | A `find` with `one` matched more than one record.                                                                  |
 | `alreadyLinked`   | A strict `link`'s target is already a member.                                                                      |
 | `notLinked`       | A strict `unlink`'s target is not a member.                                                                        |
-| `notOwn`          | A `delete` with `own` named a record somebody other than the invoker made.                                         |
+| `notOwn`          | A `delete` with `own` named a record that is not the invoker's: made by somebody else, or about somebody else.     |
 | `recordExists`    | A `create`'s derived id is already held: most often a replay, or the same identity made again.                     |
 | `expectChanged`   | An `expect` find's answer changed before commit.                                                                   |
 | `refused`         | The write check refused a write.                                                                                   |

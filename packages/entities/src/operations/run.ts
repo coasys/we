@@ -422,8 +422,12 @@ async function runStep(
       // Deleting what is not there is the state asked for, as the contract's own delete has it.
       const instance = await instanceOf(run, entity, id, step, { optional: true });
       // A record made earlier in this operation is the invoker's; one read is theirs when it says so.
-      if (instance && body.own && !run.created.has(id) && instance.author !== run.invoker)
-        throw preconditionError('notOwn', `${entity} ${id} was made by somebody else`, step);
+      if (instance && body.own && !run.created.has(id) && !isInvoker(run, ownerOf(instance, body.own)))
+        throw preconditionError(
+          'notOwn',
+          body.own === true ? `${entity} ${id} was made by somebody else` : `${entity} ${id} is about somebody else`,
+          step,
+        );
       if (instance) await instance.delete(run.batchId);
       run.instances.delete(id);
       return undefined;
@@ -726,6 +730,19 @@ function statics(run: Run, entity: string, step: string): Statics {
 /** The class an entity is reached by: the view's, else the backend's. */
 function entityIn(run: Run, entity: string): unknown {
   return run.view ? run.view.entity(entity, run.dataset) : getEntityForDataset(entity, run.dataset);
+}
+
+/**
+ * Whether a value names the invoker: the one place the runner asks "is this me", for an `own` delete.
+ * A key is its own person here, so it is the invoker's key and nothing else.
+ */
+function isInvoker(run: Run, value: unknown): boolean {
+  return value === run.invoker;
+}
+
+/** Whom an `own` delete asks a record to be the invoker's: who made it, or who the field it names is about. */
+function ownerOf(instance: Instance, own: unknown): unknown {
+  return typeof own === 'string' ? instance[own] : instance.author;
 }
 
 /** The instance a write reaches a record through: the one a step held, else the committed record. */

@@ -534,7 +534,7 @@ export interface RecordStoreDeps {
   /** The space's own models, which it offers forms and displays for beside WE's. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
   /** How a picture filled into a form is scaled down and encoded before it is stored. */
-  platform: Pick<PlatformPort, 'images' | 'randomId'>;
+  platform: Pick<PlatformPort, 'images'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: RecordContext['operations'];
 }
@@ -563,10 +563,8 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     ...context,
     kinds,
     connections,
-    canvas: onCanvas,
     contentHome,
     images: deps.platform.images,
-    randomId: () => deps.platform.randomId(),
   });
   const drops = createRecordDrops({ ...context, kinds, canvas: onCanvas, contentHome });
 

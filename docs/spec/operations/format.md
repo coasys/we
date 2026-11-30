@@ -250,16 +250,18 @@ Edits one record's fields.
 
 ### `delete`
 
-| Key      | Required                    | Value                                    |
-| -------- | --------------------------- | ---------------------------------------- |
-| `entity` | yes                         | An entity.                               |
-| `oneOf`  | with an expression `entity` | See [Chosen entities](#chosen-entities). |
-| `id`     | yes                         | A value giving the record or its id.     |
-| `own`    | no                          | `true`: only a record the invoker made.  |
+| Key      | Required                    | Value                                                                                             |
+| -------- | --------------------------- | ------------------------------------------------------------------------------------------------- |
+| `entity` | yes                         | An entity.                                                                                        |
+| `oneOf`  | with an expression `entity` | See [Chosen entities](#chosen-entities).                                                          |
+| `id`     | yes                         | A value giving the record or its id.                                                              |
+| `own`    | no                          | `true`: only a record the invoker made. A field's name: only a record whose field is the invoker. |
 
-`own` is what taking back one's own contribution says (a reaction withdrawn, an answer replaced): the
-run refuses to delete a record somebody else made, and the [effect summary](execution.md#the-effect-summary)
-does not count the step as destructive.
+`own` is what taking back one's own part says (a reaction withdrawn, an answer replaced, oneself
+taken off a task): the run refuses to delete a record that is not the invoker's, and the
+[effect summary](execution.md#the-effect-summary) does not count the step as destructive. `true`
+asks who made the record. A field's name asks who the record is about, whoever made it: an
+involvement somebody else put the invoker on is still the invoker's to come off.
 
 ### `link` and `unlink`
 

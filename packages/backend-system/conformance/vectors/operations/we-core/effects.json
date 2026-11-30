@@ -432,7 +432,7 @@
       "id": "effects.core-connectRecords",
       "note": "WE’s core.connectRecords",
       "operation": {
-        "description": "Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.",
+        "description": "Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.",
         "params": {
           "source": { "type": "string", "required": true, "description": "The record the connection runs from." },
           "sourceType": { "type": "string", "description": "Its entity." },
@@ -445,13 +445,12 @@
           "kind": { "type": "string", "description": "The RelationshipType it is one of." },
           "fields": { "type": "object", "description": "Anything else it says — a label, a description." },
           "home": { "type": "string", "description": "A collection to make it inside." },
-          "inline": {
+          "relations": {
             "type": "list",
-            "description": "Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key."
+            "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
           }
         },
         "steps": [
-          { "call": { "operation": "core.createRecords", "args": { "records": { "$": "inline ?? []" } } } },
           {
             "create": {
               "as": "housed",
@@ -472,12 +471,56 @@
               }
             },
             "when": { "$": "!home" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "relations ?? []" },
+              "as": "rel",
+              "key": { "$": "rel.name" },
+              "steps": [
+                {
+                  "forEach": {
+                    "in": { "$": "rel.entries" },
+                    "as": "entry",
+                    "key": { "$": "entry.id ?? entry.key" },
+                    "steps": [
+                      {
+                        "create": {
+                          "as": "inl",
+                          "entity": { "$": "entry.entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "fields": { "$": "entry.fields ?? {}" }
+                        },
+                        "when": { "$": "!entry.id" }
+                      },
+                      {
+                        "link": {
+                          "entity": "Relationship",
+                          "id": { "$": "(housed ?? loose).id" },
+                          "relation": { "$": "rel.name" },
+                          "target": { "$": "entry.id ?? inl.id" }
+                        },
+                        "when": { "$": "rel.many" }
+                      },
+                      {
+                        "update": {
+                          "entity": "Relationship",
+                          "id": { "$": "(housed ?? loose).id" },
+                          "fields": { "$": "put({}, rel.name, entry.id ?? inl.id)" }
+                        },
+                        "when": { "$": "!rel.many" }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
           }
         ],
         "returns": { "$": "(housed ?? loose).id" }
       },
       "summary": {
-        "entities": { "CollectionBlock": ["add:children"], "Relationship": ["create"] },
+        "entities": { "CollectionBlock": ["add:children"], "Relationship": ["add:*", "create", "edit"] },
         "categories": { "any": ["create"] },
         "bulk": true,
         "destructive": false
@@ -711,22 +754,26 @@
       "id": "effects.core-createRecord",
       "note": "WE’s core.createRecord",
       "operation": {
-        "description": "Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.",
+        "description": "Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.",
         "params": {
-          "inline": {
-            "type": "list",
-            "description": "Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key."
-          },
           "entity": { "type": "string", "required": true, "description": "Its entity." },
           "fields": {
             "type": "object",
             "required": true,
             "description": "Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id."
           },
-          "home": { "type": "string", "description": "The collection it is made inside." }
+          "relations": {
+            "type": "list",
+            "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+          },
+          "home": { "type": "string", "description": "The collection it is made inside." },
+          "canvas": { "type": "string", "description": "The canvas it is placed on, with at." },
+          "at": {
+            "type": "object",
+            "description": "Where on the canvas, { x, y }. Without one it is unplaced, in the tray."
+          }
         },
         "steps": [
-          { "call": { "operation": "core.createRecords", "args": { "records": { "$": "inline ?? []" } } } },
           {
             "create": {
               "as": "made",
@@ -735,44 +782,75 @@
               "fields": { "$": "fields" },
               "parent": { "id": { "$": "home" }, "relation": "children", "entity": "CollectionBlock" }
             }
+          },
+          {
+            "forEach": {
+              "in": { "$": "relations ?? []" },
+              "as": "rel",
+              "key": { "$": "rel.name" },
+              "steps": [
+                {
+                  "forEach": {
+                    "in": { "$": "rel.entries" },
+                    "as": "entry",
+                    "key": { "$": "entry.id ?? entry.key" },
+                    "steps": [
+                      {
+                        "create": {
+                          "as": "inl",
+                          "entity": { "$": "entry.entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "fields": { "$": "entry.fields ?? {}" }
+                        },
+                        "when": { "$": "!entry.id" }
+                      },
+                      {
+                        "link": {
+                          "entity": { "$": "entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "id": { "$": "made.id" },
+                          "relation": { "$": "rel.name" },
+                          "target": { "$": "entry.id ?? inl.id" }
+                        },
+                        "when": { "$": "rel.many" }
+                      },
+                      {
+                        "update": {
+                          "entity": { "$": "entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "id": { "$": "made.id" },
+                          "fields": { "$": "put({}, rel.name, entry.id ?? inl.id)" }
+                        },
+                        "when": { "$": "!rel.many" }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "create": {
+              "entity": "Placement",
+              "fields": {
+                "nodeType": { "$": "entity" },
+                "x": { "$": "at.x" },
+                "y": { "$": "at.y" },
+                "node": { "$": "made.id" }
+              },
+              "parent": { "id": { "$": "canvas" }, "relation": "children", "entity": "CollectionBlock" }
+            },
+            "when": { "$": "canvas && at" }
           }
         ],
         "returns": { "$": "made.id" }
       },
       "summary": {
-        "entities": { "CollectionBlock": ["add:children"] },
-        "categories": { "any": ["create"] },
+        "entities": { "CollectionBlock": ["add:children"], "Placement": ["create"] },
+        "categories": { "any": ["add:*", "create", "edit"] },
         "bulk": true,
         "destructive": false
       },
-      "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
-    },
-    {
-      "id": "effects.core-createRecords",
-      "note": "WE’s core.createRecords",
-      "operation": {
-        "description": "Make several records of any type at once, each keyed so its id is known before it is written.",
-        "params": { "records": { "type": "list", "required": true, "description": "Each { key, entity, fields }." } },
-        "steps": [
-          {
-            "forEach": {
-              "in": { "$": "records" },
-              "as": "record",
-              "key": { "$": "record.key" },
-              "steps": [
-                {
-                  "create": {
-                    "entity": { "$": "record.entity" },
-                    "oneOf": [{ "category": "any" }],
-                    "fields": { "$": "record.fields ?? {}" }
-                  }
-                }
-              ]
-            }
-          }
-        ]
-      },
-      "summary": { "entities": {}, "categories": { "any": ["create"] }, "bulk": true, "destructive": false },
       "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
     },
     {
@@ -1960,9 +2038,17 @@
             "forEach": {
               "in": { "$": "held" },
               "as": "row",
+              "steps": [{ "delete": { "entity": "Involvement", "id": { "$": "row" }, "own": "agent" } }]
+            },
+            "when": { "$": "!first(kinds).reflexive && !on && agent == invoker" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "held" },
+              "as": "row",
               "steps": [{ "delete": { "entity": "Involvement", "id": { "$": "row" } } }]
             },
-            "when": { "$": "!first(kinds).reflexive && !on" }
+            "when": { "$": "!first(kinds).reflexive && !on && agent != invoker" }
           }
         ]
       },
@@ -2169,6 +2255,65 @@
         "destructive": true
       },
       "permission": { "group": "agent", "chosen": [], "destructive": true, "writes": true }
+    },
+    {
+      "id": "effects.core-setOwnInvolvement",
+      "note": "WE’s core.setOwnInvolvement",
+      "operation": {
+        "description": "Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.",
+        "params": {
+          "node": { "type": "string", "required": true, "description": "The record." },
+          "kind": { "type": "string", "required": true, "description": "The InvolvementType’s slug." },
+          "on": {
+            "type": "boolean",
+            "required": true,
+            "description": "The state wanted, so pressing twice cannot undo itself."
+          }
+        },
+        "serial": { "$": "'involve own ' + node + ' ' + kind" },
+        "errors": { "unknownKind": "That is not a kind of involvement this space has." },
+        "steps": [
+          { "find": { "as": "kinds", "entity": "InvolvementType", "where": { "slug": { "$": "kind" } }, "limit": 1 } },
+          { "check": { "condition": { "$": "count(kinds) > 0" }, "error": "unknownKind" } },
+          {
+            "call": {
+              "operation": "core.respond",
+              "args": { "node": { "$": "node" }, "kind": { "$": "on ? kind : null" } }
+            },
+            "when": { "$": "first(kinds).reflexive" }
+          },
+          {
+            "find": {
+              "as": "held",
+              "entity": "Involvement",
+              "where": { "agent": { "$": "invoker" }, "kind": { "$": "kind" }, "node": { "$": "node" } }
+            },
+            "when": { "$": "!first(kinds).reflexive" }
+          },
+          {
+            "create": {
+              "entity": "Involvement",
+              "fields": { "agent": { "$": "invoker" }, "kind": { "$": "kind" }, "node": { "$": "node" } }
+            },
+            "when": { "$": "!first(kinds).reflexive && on && count(held) == 0" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "held" },
+              "as": "row",
+              "steps": [{ "delete": { "entity": "Involvement", "id": { "$": "row" }, "own": "agent" } }]
+            },
+            "when": { "$": "!first(kinds).reflexive && !on" }
+          }
+        ]
+      },
+      "summary": {
+        "entities": { "Involvement": ["create", "deleteOwn"] },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
+      },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-setSpaceDefaultTemplate",

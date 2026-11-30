@@ -545,10 +545,10 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to its parent.responses; adds to CollectionBlock.children; creates a CollectionBlock; creates a Placement; adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type; creates any block type (may write many records in one call)
 
-- ops.core.connectRecords — Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.
-  Params: source: string (required) — The record the connection runs from.; sourceType: string — Its entity.; target: string (required) — The record it runs to.; targetType: string — Its entity.; key: string — The connection’s dedup key, from both ends’ titles and its label.; kind: string — The RelationshipType it is one of.; fields: object — Anything else it says — a label, a description.; home: string — A collection to make it inside.; inline: list — Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.
+- ops.core.connectRecords — Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.
+  Params: source: string (required) — The record the connection runs from.; sourceType: string — Its entity.; target: string (required) — The record it runs to.; targetType: string — Its entity.; key: string — The connection’s dedup key, from both ends’ titles and its label.; kind: string — The RelationshipType it is one of.; fields: object — Anything else it says — a label, a description.; home: string — A collection to make it inside.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.
   Returns: a value, read in onSuccess as result
-  Writes: adds to CollectionBlock.children; creates a Relationship; creates any record type (may write many records in one call)
+  Writes: adds to CollectionBlock.children; adds to any relation of a Relationship; creates a Relationship; edits a Relationship; creates any record type (may write many records in one call)
 
 - ops.core.createBoard — Make a board with a column for each state given, in that order; optionally inside a collection and gathering from a record.
   Params: title: string (required) — What the board is called.; states: list (required) — The slugs of the states to make a column for, in order, each once.; parent: string — A collection to put the board in. Left loose when the collection is not there.; gathers: string — The record the board draws its work from. Omit for a board showing only what is put on it.
@@ -565,15 +565,10 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to its parent.responses; adds to CollectionBlock.children; creates a CollectionBlock; adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type; creates any block type (may write many records in one call)
 
-- ops.core.createRecord — Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.
-  Params: inline: list — Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.; entity: string (required) — Its entity.; fields: object (required) — Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id.; home: string — The collection it is made inside.
+- ops.core.createRecord — Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.
+  Params: entity: string (required) — Its entity.; fields: object (required) — Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.; home: string — The collection it is made inside.; canvas: string — The canvas it is placed on, with at.; at: object — Where on the canvas, { x, y }. Without one it is unplaced, in the tray.
   Returns: a value, read in onSuccess as result
-  Writes: adds to CollectionBlock.children; creates any record type (may write many records in one call)
-
-- ops.core.createRecords — Make several records of any type at once, each keyed so its id is known before it is written.
-  Params: records: list (required) — Each { key, entity, fields }.
-  Returns: nothing
-  Writes: creates any record type (may write many records in one call)
+  Writes: adds to CollectionBlock.children; creates a Placement; adds to any relation of any record type; creates any record type; edits any record type (may write many records in one call)
 
 - ops.core.createRelationshipType — Name a kind of connection between two records, refused when the space already has one by that name.
   Params: name: string (required) — What the connection is called.; slug: string — The identifier everything holding it stores. Derived from the name when not given.; description: string; icon: string; color: string; inverseName: string — What it is called read from the other end.; directed: boolean
@@ -734,6 +729,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: space: string (required) — The space’s dataset id.; group: string (required) — The module or capability the setting belongs to.; key: string (required) — The setting.; value: json — The answer; absent withdraws it, so the level has no opinion again.
   Returns: a value, read in onSuccess as result
   Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
+
+- ops.core.setOwnInvolvement — Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.
+  Params: node: string (required) — The record.; kind: string (required) — The InvolvementType’s slug.; on: boolean (required) — The state wanted, so pressing twice cannot undo itself.
+  Returns: nothing
+  Writes: creates a Involvement; deletes the invoker’s own Involvement (may write many records in one call)
 
 - ops.core.setSpaceDefaultTemplate — Choose the template members see when they open the space.
   Params: space: string (required) — The space record’s id.; template: string (required) — The template’s id, as the host lists it; empty leaves the choice to each member’s own default.

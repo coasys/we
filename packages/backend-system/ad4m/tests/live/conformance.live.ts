@@ -81,6 +81,13 @@ describeBackendConformance('AD4M', {
     // the order written, over 20 local runs. Delete this once a pin includes coasys/ad4m#1936.
     'operations.relation-order':
       'a link onto an ordered relation writes no order entry, so four children linked in one transaction read back in store order, not the order written (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
+    // The same gap, where the members are added in one transaction and their links share a
+    // millisecond only in some runs, so the order is wrong only in some runs: these are listed in
+    // `knownIntermittent` too, and their run in order is skipped. Measured on the executor this pin
+    // names, a run of five attempts still failed all five. Delete these once a pin includes
+    // coasys/ad4m#1936.
+    'operations.core-create-record-relations':
+      'an inline entry linked between two existing ones in one transaction reads back in code-point order, not the order written, whenever their links share a millisecond (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
   },
   knownIntermittent: {
     // Seen in 3 of 10 runs, only ever on the first post in a fresh perspective: the first two
@@ -88,5 +95,8 @@ describeBackendConformance('AD4M', {
     // this once a pin includes it.
     'relations.ordered-read':
       'the first ordered write after the space SDNA is installed sometimes reads back with its first two members swapped (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
+    // Their order gaps (`knownOrderGaps`) show only in some runs: see there.
+    'operations.core-create-record-relations':
+      'the order its members read back in is wrong in some runs only (coasys/ad4m#1304)',
   },
 });

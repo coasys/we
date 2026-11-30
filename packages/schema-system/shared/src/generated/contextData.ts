@@ -5823,7 +5823,7 @@ export const contextData: ContextData = {
     {
       name: 'core.connectRecords',
       description:
-        'Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.',
+        'Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.',
       params: {
         source: { type: 'string', required: true, description: 'The record the connection runs from.' },
         sourceType: { type: 'string', description: 'Its entity.' },
@@ -5833,15 +5833,15 @@ export const contextData: ContextData = {
         kind: { type: 'string', description: 'The RelationshipType it is one of.' },
         fields: { type: 'object', description: 'Anything else it says — a label, a description.' },
         home: { type: 'string', description: 'A collection to make it inside.' },
-        inline: {
+        relations: {
           type: 'list',
           description:
-            'Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.',
+            'The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.',
         },
       },
       returns: true,
       effects: {
-        entities: { CollectionBlock: ['add:children'], Relationship: ['create'] },
+        entities: { CollectionBlock: ['add:children'], Relationship: ['add:*', 'create', 'edit'] },
         categories: { any: ['create'] },
         bulk: true,
         destructive: false,
@@ -5941,35 +5941,30 @@ export const contextData: ContextData = {
     {
       name: 'core.createRecord',
       description:
-        'Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.',
+        'Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.',
       params: {
-        inline: {
-          type: 'list',
-          description:
-            'Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.',
-        },
         entity: { type: 'string', required: true, description: 'Its entity.' },
         fields: {
           type: 'object',
           required: true,
           description: 'Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id.',
         },
+        relations: {
+          type: 'list',
+          description:
+            'The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.',
+        },
         home: { type: 'string', description: 'The collection it is made inside.' },
+        canvas: { type: 'string', description: 'The canvas it is placed on, with at.' },
+        at: { type: 'object', description: 'Where on the canvas, { x, y }. Without one it is unplaced, in the tray.' },
       },
       returns: true,
       effects: {
-        entities: { CollectionBlock: ['add:children'] },
-        categories: { any: ['create'] },
+        entities: { CollectionBlock: ['add:children'], Placement: ['create'] },
+        categories: { any: ['add:*', 'create', 'edit'] },
         bulk: true,
         destructive: false,
       },
-    },
-    {
-      name: 'core.createRecords',
-      description: 'Make several records of any type at once, each keyed so its id is known before it is written.',
-      params: { records: { type: 'list', required: true, description: 'Each { key, entity, fields }.' } },
-      returns: false,
-      effects: { entities: {}, categories: { any: ['create'] }, bulk: true, destructive: false },
     },
     {
       name: 'core.createRelationshipType',
@@ -6456,6 +6451,18 @@ export const contextData: ContextData = {
         bulk: true,
         destructive: true,
       },
+    },
+    {
+      name: 'core.setOwnInvolvement',
+      description:
+        'Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.',
+      params: {
+        node: { type: 'string', required: true, description: 'The record.' },
+        kind: { type: 'string', required: true, description: 'The InvolvementType’s slug.' },
+        on: { type: 'boolean', required: true, description: 'The state wanted, so pressing twice cannot undo itself.' },
+      },
+      returns: false,
+      effects: { entities: { Involvement: ['create', 'deleteOwn'] }, categories: {}, bulk: true, destructive: false },
     },
     {
       name: 'core.setSpaceDefaultTemplate',

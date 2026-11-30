@@ -569,11 +569,12 @@ export interface DeleteStep {
   oneOf?: OneOfEntry[];
   id: OperationValue;
   /**
-   * Only a record the invoker made: the run refuses (`notOwn`) to delete one somebody else made. So
-   * the step takes back the invoker's own contribution and nobody else's, and the effect summary does
-   * not count it as destructive.
+   * Only the invoker's own record: with `true`, one the invoker made; with a field's name, one that
+   * field says is about the invoker, whoever made it — an involvement somebody else put them on. The
+   * run refuses (`notOwn`) any other. So the step takes back the invoker's own part and nobody else's,
+   * and the effect summary does not count it as destructive.
    */
-  own?: boolean;
+  own?: boolean | string;
 }
 
 export interface LinkStep {
@@ -813,7 +814,7 @@ const operationStepSchema: z.ZodType<OperationStep> = z.lazy(() =>
         entity: z.union([z.string(), expressionToken]),
         oneOf,
         id: present,
-        own: z.boolean().optional(),
+        own: z.union([z.boolean(), z.string().min(1)]).optional(),
       }),
     }),
     z.strictObject({ ...guard, link: linkBody }),
