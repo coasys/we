@@ -2,7 +2,7 @@
  * A workflow as a template draws it: lanes of labelled steps, each step's requirements as words, and a
  * record's walk — computed here, from the definition, so a schema arranges values and decides nothing.
  *
- * Framework-neutral and pure, like `workflowLanes.ts` and `workflowDraft.ts` beside it; `WorkflowStore` is the
+ * Framework-neutral and pure, like `workflowDraft.ts` beside it and the lanes kernel (`kernels/workflowLanes.ts`); `WorkflowStore` is the
  * Solid binding that feeds these the live definition and the records going through it.
  */
 import type {
@@ -17,10 +17,10 @@ import type {
 import { allowedMoves, approvalsFor, evidenceFor } from '@we/backend-shared';
 
 import { subjectOfEvidence } from './evidenceSubjects';
+import { finalStates, toLanes, walkOf, type WorkflowLanes, type WorkflowSequenceRule } from './kernels/workflowLanes';
 import { selfDids } from './personProfile';
 import { modelLabel } from './shapes/recordDisplay';
 import { stateLabelOf } from './workflowDraft';
-import { finalStates, toLanes, walkOf, type WorkflowLanes, type WorkflowSequenceRule } from './workflowLanes';
 import { subjectLabel, type SubjectName } from './workflowSubjects';
 
 /** The role task states and the workflow editor both write: holders of an involvement kind on the record. */

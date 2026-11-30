@@ -6,7 +6,7 @@
  * (`watches.ts`), and the space's task states as a workflow (`taskStateWorkflow.ts`) — compiled,
  * installed and moved on the board — which the space store builds, since it compiles the space's task
  * states and its members are `spaceStore`'s. This file is the rest: the store over three
- * framework-neutral files: `shared/workflowLanes.ts` (a workflow as a main line,
+ * framework-neutral files: `shared/kernels/workflowLanes.ts` (a workflow as a main line,
  * branches and a sequence rule), `shared/workflowDraft.ts` (every edit to a workflow being written) and
  * `shared/workflowViews.ts` (lanes, requirements and a record's walk, in words). Everything a schema shows
  * is computed there; this file decides only *when* — which workflow is open, what is being watched, and
@@ -46,6 +46,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { distinctSignal } from '../distinctSignal';
 import { evidenceSubjectOf } from '../evidenceSubjects';
 import type { FirstScreen } from '../firstScreen';
+import { toLanes, type WorkflowSequenceRule } from '../kernels/workflowLanes';
 import { modelLabel } from '../shapes/recordDisplay';
 import { stableList } from '../stableList';
 import { TASK_WORKFLOW } from '../taskWorkflow';
@@ -61,7 +62,6 @@ import {
   type WorkflowDraft,
   type WorkflowPreset,
 } from '../workflowDraft';
-import { toLanes, type WorkflowSequenceRule } from '../workflowLanes';
 import { subjectLabel, type SubjectName, subjectTitleOf } from '../workflowSubjects';
 import {
   approvalsRule,

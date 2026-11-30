@@ -9,6 +9,8 @@
  */
 import { writeFileSync } from 'node:fs';
 
+import type { WorkflowDefinition } from '@we/backend-shared';
+
 import { arrangeBoard, type BoardArrangementInput } from '../src/shared/kernels/boardArrangement';
 import { connectionKey } from '../src/shared/kernels/connectionKey';
 import * as dockLayout from '../src/shared/kernels/dockLayout';
@@ -20,6 +22,7 @@ import {
   orderTaskStates,
   type TaskStateOrderInput,
 } from '../src/shared/kernels/vocabularyOrder';
+import { finalStates, toDefinition, toLanes, walkOf, type WorkflowLanes } from '../src/shared/kernels/workflowLanes';
 import { askScenario, dockLayoutScenarios } from './dockLayoutCases';
 
 const out = (name: string) => new URL(`../src/shared/kernels/vectors/${name}.json`, import.meta.url);
@@ -463,6 +466,121 @@ writeFileSync(
   out('recordCatalog'),
   `${JSON.stringify(
     catalogCases.map((c) => ({ name: c.name, input: c.input, output: asJson(recordCatalog(c.input)) })),
+    null,
+    2,
+  )}\n`,
+);
+
+// ── Workflow lanes ────────────────────────────────────────────────────────────
+
+const workflowBase = { name: 'Review', entities: ['TaskBlock'], hint: 'How a change is reviewed.' };
+const step = (name: string) => ({ name });
+const move = (from: string, to: string, name?: string) => ({ from, to, ...(name ? { name } : {}) });
+
+/** A main line, a branch that rejoins, a branch that ends, and one move nothing else covers. */
+const branched: WorkflowLanes = {
+  rule: 'next',
+  lanes: [
+    { states: ['draft', 'review', 'approved', 'published'] },
+    { states: ['changes'], leaves: 'review', rejoins: 'review' },
+    { states: ['withdrawn'], leaves: 'draft' },
+  ],
+  exceptions: [move('published', 'draft', 'reopen')],
+};
+const definitions: { name: string; definition: WorkflowDefinition }[] = [
+  {
+    name: 'a straight line',
+    definition: {
+      ...workflowBase,
+      states: ['todo', 'doing', 'done'].map(step),
+      transitions: [move('todo', 'doing'), move('doing', 'done')],
+    },
+  },
+  {
+    name: 'a line with a way back',
+    definition: {
+      ...workflowBase,
+      states: ['todo', 'doing', 'done'].map(step),
+      transitions: [move('todo', 'doing'), move('doing', 'done'), move('doing', 'todo')],
+    },
+  },
+  {
+    name: 'every state to every other',
+    definition: {
+      ...workflowBase,
+      states: ['a', 'b', 'c'].map(step),
+      transitions: [move('a', 'b'), move('a', 'c'), move('b', 'a'), move('b', 'c'), move('c', 'a'), move('c', 'b')],
+    },
+  },
+  {
+    name: 'branches that rejoin and end, and an exception',
+    definition: toDefinition(workflowBase, branched, { approved: { hint: 'Two people agree.' } }),
+  },
+  {
+    name: 'a hand-written definition that does not read back as lanes',
+    definition: {
+      ...workflowBase,
+      states: ['b', 'a', 'c'].map(step),
+      transitions: [move('a', 'b'), move('b', 'c'), move('c', 'b')],
+    },
+  },
+  { name: 'no states at all', definition: { ...workflowBase, states: [], transitions: [] } },
+];
+
+const walkCases: { name: string; state: string | null }[] = [
+  { name: 'not started', state: null },
+  { name: 'on the main line', state: 'approved' },
+  { name: 'on a branch that rejoins', state: 'changes' },
+  { name: 'on a branch that ends', state: 'withdrawn' },
+  { name: 'in a state the definition no longer has', state: 'gone' },
+];
+const branchedDefinition = toDefinition(workflowBase, branched, {});
+
+writeFileSync(
+  out('workflowLanes'),
+  `${JSON.stringify(
+    [
+      {
+        name: 'toDefinition: branches that rejoin and end, and an exception',
+        fn: 'toDefinition',
+        input: { base: workflowBase, model: branched, states: { approved: { hint: 'Two people agree.' } } },
+        output: asJson(toDefinition(workflowBase, branched, { approved: { hint: 'Two people agree.' } })),
+      },
+      {
+        name: 'toDefinition: every state to every other, whatever the lanes say',
+        fn: 'toDefinition',
+        input: {
+          base: { name: 'Board', entities: ['TaskBlock'] },
+          model: { rule: 'any', lanes: [{ states: ['a', 'b', 'c'] }], exceptions: [move('a', 'b', 'duplicate')] },
+          states: {},
+        },
+        output: asJson(
+          toDefinition(
+            { name: 'Board', entities: ['TaskBlock'] },
+            { rule: 'any', lanes: [{ states: ['a', 'b', 'c'] }], exceptions: [move('a', 'b', 'duplicate')] },
+            {},
+          ),
+        ),
+      },
+      ...definitions.map((c) => ({
+        name: `toLanes: ${c.name}`,
+        fn: 'toLanes',
+        input: { definition: c.definition },
+        output: asJson(toLanes(c.definition)),
+      })),
+      ...definitions.map((c) => ({
+        name: `finalStates: ${c.name}`,
+        fn: 'finalStates',
+        input: { definition: c.definition },
+        output: finalStates(c.definition),
+      })),
+      ...walkCases.map((c) => ({
+        name: `walkOf: ${c.name}`,
+        fn: 'walkOf',
+        input: { definition: branchedDefinition, model: branched, state: c.state },
+        output: asJson(walkOf(branchedDefinition, branched, c.state)),
+      })),
+    ],
     null,
     2,
   )}\n`,

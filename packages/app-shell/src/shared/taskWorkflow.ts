@@ -49,8 +49,8 @@ import type {
 import { allowedMoves, itemFor, trace, tracing } from '@we/backend-shared';
 
 import { approvalCount, evidenceOf } from './kernels/vocabularyOrder';
+import { toDefinition } from './kernels/workflowLanes';
 import { selfDids } from './personProfile';
-import { toDefinition } from './workflowLanes';
 import { involvementRole } from './workflowViews';
 
 /** The workflow's name in the dataset. One per space: the space's own task states. */

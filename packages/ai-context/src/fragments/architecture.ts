@@ -179,8 +179,8 @@ that declares \`backends: ['ad4m']\` — nothing else. See \`docs/architecture/p
   InterpretationStore over \`stores/interpretation/\` (what a space extracts, and the extraction runtime).
   Composed once by \`composeStores\` (\`shared/composeStores.ts\`, which \`BootController\` calls); components reach them with \`useStore\` (the Solid binding,
   \`frameworks/solid/stores/\`).
-- Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout, vocabulary order, record catalog)
-  → \`packages/app-shell/src/shared/kernels/\`, each with recorded vectors; block flattening is
+- Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout,
+  vocabulary order, record catalog, workflow lanes) → \`packages/app-shell/src/shared/kernels/\`, each with recorded vectors; block flattening is
   \`flattenBlocks\` in \`@we/block-shared\`.
 - App shell / registries → \`packages/app-shell/src/\`.
 - Built-in templates (data) → \`packages/templates/\`.
