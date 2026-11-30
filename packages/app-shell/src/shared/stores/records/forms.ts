@@ -14,11 +14,10 @@
  * written until the form saves, as one declared operation, inline records included.
  */
 import { namePropertyOf } from '@we/backend-shared';
-import { compressImageToFileData, dataURIToFileData, type ImageCodec } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
-import { fileAsDataURI } from '../../fileDataURI';
+import { type FileTable, type FileToken, isFileToken, type PickedFile, tokensIn } from '../../fileTable';
 import { imagePropertyOf } from '../../shapes/recordDraft';
 import {
   asEntityName,
@@ -48,8 +47,11 @@ export interface RecordFormsDeps extends RecordContext {
   connections: Pick<RecordConnections, 'connect' | 'keyFor'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
-  /** How a picture filled into a file field is scaled down and encoded before it is stored. */
-  images: ImageCodec;
+  /**
+   * The composition's held files. A file field holds a token from it; the save's invocation reads the
+   * file, and lets it go once the save has landed. A draft thrown away lets go of what it held.
+   */
+  files: Pick<FileTable, 'hold' | 'release'>;
 }
 
 export type RecordForms = Pick<
@@ -84,8 +86,13 @@ export type RecordForms = Pick<
   | 'saveRecord'
 >;
 
+/** A picked file as a page holds one: a blob with a name. Read as a shape, so no DOM type is named. */
+function isPickedFile(value: unknown): value is PickedFile {
+  return typeof Blob !== 'undefined' && value instanceof Blob && typeof (value as { name?: unknown }).name === 'string';
+}
+
 export function createRecordForms(deps: RecordFormsDeps): RecordForms {
-  const { reactivity, toasts, datasetStore, sessionStore: session, kinds, connections, contentHome, images } = deps;
+  const { reactivity, toasts, datasetStore, sessionStore: session, kinds, connections, contentHome, files } = deps;
   const { creatableEntities, schemaFor, entityClass, relationTarget } = kinds;
 
   const [recordDraft, setRecordDraft] = distinctSignal<RecordDraft | null>(reactivity, null);
@@ -127,6 +134,8 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   */
   function openRecordForm(entity?: unknown): void {
     const named = asEntityName(entity);
+    discard(reactivity.untrack(recordDraft));
+    discard(reactivity.untrack(relationDraft));
     reactivity.batch(() => {
       setRecordErrors([]);
       setRecordDraft(null);
@@ -160,6 +169,7 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
       toasts.error(`A ${found.label.toLowerCase()} is written in the composer, not a form.`);
       return;
     }
+    discard(reactivity.untrack(recordDraft));
     reactivity.batch(() => {
       setRecordErrors([]);
       setRecordDraft(
@@ -207,37 +217,51 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   /**
    * Write a control's value into whichever draft it belongs to.
    *
-   * A file control reports a `File` (or a list of one), which is read here into the payload the
-   * file-storage language takes — compressed first when it is a picture, as every other upload in
-   * WE is. Asynchronous, and written into the draft that is open when it finishes, so a form closed
-   * in the meantime is not written into. A file-backed model that also asks for a `name` has it
-   * filled from the file when nobody has typed one.
+   * A file control reports a token for the file it was handed (`fileTable.ts`), or a list of one.
+   * The token is what the draft holds and what the save sends: the operation's invocation reads the
+   * file, as it does for every caller, so nothing here reads or compresses one. A file field given
+   * another file lets go of the one it held. A `File` itself — from a page whose control nobody
+   * answered — is held here first, and written into the draft that is open when that finishes. A
+   * file-backed model that also asks for a `name` has it filled from the file when nobody has typed one.
    */
   function writeInto(draft: Accessor<RecordDraft | null>, name: string, value: unknown): void {
-    const file: unknown = Array.isArray(value) ? value[0] : value;
-    if (typeof File === 'undefined' || !(file instanceof File)) {
-      writeFieldValue(draft(), name, value === null || value === undefined ? '' : (value as RecordFieldValue));
-      countDraftEdit();
+    const picked: unknown = Array.isArray(value) ? value[0] : value;
+    if (isFileToken(picked)) {
+      writeFile(draft(), name, picked);
       return;
     }
-    const opened = draft();
-    void readFile(file)
-      .then((payload) => {
-        if (draft() !== opened) return;
-        writeFieldValue(opened, name, payload);
-        countDraftEdit();
-        const named = opened?.fields.find((field) => field.name === 'name' && field.control === 'text');
-        if (named && typeof named.value === 'string' && !named.value.trim()) named.value = file.name;
-      })
-      .catch((error) => {
-        console.error('RecordStore: reading a file failed', error);
-        toasts.error('Could not read that file.');
-      });
+    if (isPickedFile(picked)) {
+      const opened = draft();
+      void files
+        .hold(picked)
+        .then((token) => {
+          if (draft() === opened) writeFile(opened, name, token);
+          else files.release([token.fileToken]);
+        })
+        .catch((error: unknown) => {
+          console.error('RecordStore: holding a file failed', error);
+          toasts.error(error instanceof Error ? error.message : 'Could not read that file.');
+        });
+      return;
+    }
+    const before = draft()?.fields.find((field) => field.name === name)?.value;
+    if (isFileToken(before)) files.release([before.fileToken]);
+    writeFieldValue(draft(), name, value === null || value === undefined ? '' : (value as RecordFieldValue));
+    countDraftEdit();
   }
 
-  async function readFile(file: File): Promise<RecordFieldValue> {
-    if (file.type.startsWith('image/')) return compressImageToFileData(images, file, file.name);
-    return dataURIToFileData(await fileAsDataURI(file), file.name);
+  function writeFile(draft: RecordDraft | null, name: string, token: FileToken): void {
+    const before = draft?.fields.find((field) => field.name === name)?.value;
+    if (isFileToken(before) && before.fileToken !== token.fileToken) files.release([before.fileToken]);
+    writeFieldValue(draft, name, token);
+    countDraftEdit();
+    const named = draft?.fields.find((field) => field.name === 'name' && field.control === 'text');
+    if (named && typeof named.value === 'string' && !named.value.trim()) named.value = token.name;
+  }
+
+  /** Let go of every file a draft holds — in its fields and in the records filled in for its relations. */
+  function discard(draft: RecordDraft | null): void {
+    if (draft) files.release(tokensIn(draft.fields.map((field) => [field.value, field.entries.map((e) => e.fields)])));
   }
 
   function setRelationLocation(field: string, detail: unknown): void {
@@ -275,23 +299,27 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
     const found = relation ? schemaFor(relation.target) : undefined;
     const property = found ? imagePropertyOf(found.schema) : '';
     const picked: unknown = Array.isArray(file) ? file[0] : file;
-    if (!relation || !property || typeof File === 'undefined' || !(picked instanceof File)) return;
+    if (!relation || !property || !(isFileToken(picked) || isPickedFile(picked))) return;
     try {
-      const payload = (await readFile(picked)) as { data_base64: string; file_type: string; name: string };
+      // Held like any picked file, so the save's invocation reads it and the chip draws its preview.
+      const token = isFileToken(picked) ? picked : await files.hold(picked);
       const current = recordDraft();
-      if (!current) return;
+      if (!current) {
+        files.release([token.fileToken]);
+        return;
+      }
       setRecordDraft(
         withRelationEntry(current, field, {
           key: `new-${++entrySeq}`,
-          label: picked.name,
+          label: token.name,
           entity: relation.target,
-          fields: { [property]: payload },
-          preview: `data:${payload.file_type};base64,${payload.data_base64}`,
+          fields: { [property]: token },
+          ...(token.preview ? { preview: token.preview } : {}),
         }),
       );
     } catch (error) {
       console.error('RecordStore: reading an image failed', error);
-      toasts.error('Could not read that image.');
+      toasts.error(error instanceof Error ? error.message : 'Could not read that image.');
     }
   }
 
@@ -348,6 +376,7 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   }
 
   function cancelRelationForm(): void {
+    discard(reactivity.untrack(relationDraft));
     reactivity.batch(() => {
       setRelationDraft(null);
       setRelationErrors([]);
@@ -381,7 +410,10 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
 
   function removeRelationEntry(field: string, key: string): void {
     const current = recordDraft();
-    if (current) setRecordDraft(withoutRelationEntry(current, field, key));
+    if (!current) return;
+    const entry = relationFieldOf(field)?.entries.find((candidate) => candidate.key === key);
+    if (entry) files.release(tokensIn(entry.fields));
+    setRecordDraft(withoutRelationEntry(current, field, key));
   }
 
   /**
@@ -496,7 +528,10 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
     return recordDraftChanged(draft);
   });
 
+  /** Throws the draft away, and lets go of the files it held: nothing will save them now. */
   function cancelRecordForm(): void {
+    discard(reactivity.untrack(recordDraft));
+    discard(reactivity.untrack(relationDraft));
     reactivity.batch(() => {
       setRecordDraft(null);
       setRelationDraft(null);

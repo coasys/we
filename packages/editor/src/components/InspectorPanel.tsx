@@ -1825,7 +1825,7 @@ function BgImagePicker(props: {
                     </Row>
                   }
                 >
-                  <we-file-upload accept="image/*" on:change={handleFileInputChange} width="100%">
+                  <we-file-upload raw accept="image/*" on:change={handleFileInputChange} width="100%">
                     <we-icon name="image" color="text-muted" size="lg" />
                     <we-text color="text-muted" fontSize="200">
                       Drop an image or click to browse

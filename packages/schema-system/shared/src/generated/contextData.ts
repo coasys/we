@@ -202,12 +202,16 @@ export const contextData: ContextData = {
     {
       tagName: 'we-file-upload',
       className: 'FileUpload',
+      description:
+        'A place to drop or browse for files.\n\nA picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`\nreports what the host answered: a `{ fileToken, name, type, size, preview? }` per file, a list when\n`multiple`, one or null otherwise. The bytes stay with the host, and an operation invoked with the\ntoken reads them. A file the host refuses (too large to store) is left out, and the refusal is said\nhere, under the control it was picked in.\n\nWhere no host answers — a page with the design system alone — and where `raw` is set, `change`\nreports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,\nsuch as an editor inserting an image it draws at once.',
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'accept', type: 'string', optional: false, default: "''" },
         { name: 'multiple', type: 'boolean', optional: false, default: 'false' },
         { name: 'disabled', type: 'boolean', optional: false, default: 'false' },
         { name: 'name', type: 'string', optional: false, default: "''" },
+        { name: 'raw', type: 'boolean', optional: false, default: 'false' },
+        { name: 'files', type: 'File[]', optional: false },
       ],
     },
     {

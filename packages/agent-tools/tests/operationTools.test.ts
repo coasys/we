@@ -4,7 +4,7 @@
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import type { OperationDefinition } from '@we/backend-shared';
-import { getEntity, registerOperations, unregisterOperations } from '@we/entities';
+import { getEntity, registerOperations, runOperation, unregisterOperations } from '@we/entities';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createDataToolset } from '../src/data/dataToolset';
@@ -57,7 +57,7 @@ beforeEach(async () => {
 
 afterEach(() => unregisterOperations('demo'));
 
-const tools = () => createDataToolset({ dataset, invoker: 'did:test:me' });
+const tools = () => createDataToolset({ dataset, invoker: 'did:test:me', invoke: runOperation });
 
 describe('the operation tools', () => {
   it('are offered beside the record tools', () => {

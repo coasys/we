@@ -288,6 +288,7 @@ import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate'
 import { agentDataKernel } from '../src/shared/agentData';
 import { NO_STARTER } from '../src/shared/bundles/bundleStarter';
 import { startBoot } from '../src/shared/composeStores';
+import { createFileTable } from '../src/shared/fileTable';
 import { createModuleStoreDeps, provideModuleHostServices } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
 import { decideSafeMode } from '../src/shared/safeMode';
@@ -387,7 +388,7 @@ function mountShell(): Stores {
       sessionStore,
       datasetStore,
       shapeStore,
-      platform,
+      files: createFileTable(platform),
     });
     const { store: profileStore, lends: profileLends } = createProfileStore({
       reactivity: solidReactivity,

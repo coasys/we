@@ -34,7 +34,6 @@ import {
   isOperationError,
   operationCatalog,
   type OperationCatalogEntry,
-  runOperation,
   withInterpretationDefaults,
 } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -73,7 +72,6 @@ interface RecordModel {
   findOne(dataset: unknown, query: Record<string, unknown>): Promise<Record<string, unknown> | null>;
   findAll(dataset: unknown, query: Record<string, unknown>): Promise<Record<string, unknown>[]>;
   create(dataset: unknown, fields: Record<string, unknown>, options?: Record<string, unknown>): Promise<{ id: string }>;
-  update(dataset: unknown, id: string, fields: Record<string, unknown>): Promise<unknown>;
   delete(dataset: unknown, id: string): Promise<unknown>;
 }
 
@@ -97,12 +95,25 @@ export interface DataToolsetOptions {
    */
   run?: string;
   /**
-   * The agent the conversation acts as — the person, by their id. Declared operations run as them —
-   * `run_operation`, a post, and a record whose creation has rules — through the same runner a
-   * template's press reaches, so the space's write check judges every write as it would theirs.
+   * The agent the conversation acts as — the person, by their id. Declared operations run as them,
+   * so the space's write check judges every write as it would theirs.
    */
   invoker: string;
+  /**
+   * How the host runs a declared operation — its own invocation, the one a template's press reaches:
+   * queued behind the person's own presses on the same `serial` key, drawn before it lands, its args
+   * prepared as every caller's are, and an entity chosen at call time judged as the host judges one.
+   * `run_operation`, `update_record` and a `create_record` whose creation has rules go through it.
+   */
+  invoke: DataToolsetInvoke;
 }
+
+/** The host's way to run a declared operation, as far as these tools call it. */
+export type DataToolsetInvoke = (
+  name: string,
+  args: Record<string, unknown>,
+  options: { dataset: unknown; invoker: string },
+) => Promise<unknown>;
 
 /**
  * Entities whose creation has rules a bare create would skip, and the declared operation that holds
@@ -395,7 +406,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     const params = through.args(fields, on);
     if (typeof params === 'string') return { text: params };
     try {
-      const made = await runOperation(through.operation, params, { dataset, invoker: options.invoker });
+      const made = await options.invoke(through.operation, params, { dataset, invoker: options.invoker });
       // An operation answers with the id of what it made, or with the record.
       const id = typeof made === 'string' ? made : (made as { id?: unknown } | undefined)?.id;
       return typeof id === 'string'
@@ -419,7 +430,13 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     const problem = fieldsProblem(entry, fields);
     if (problem) return { text: problem };
     const before = options.run ? await Model.findOne(dataset, { where: { id } }) : null;
-    await Model.update(dataset, id, fields);
+    try {
+      // The app's own edit, so the write is queued, drawn and judged as a person's edit is.
+      await options.invoke('core.editRecord', { entity: name, id, fields }, { dataset, invoker: options.invoker });
+    } catch (error) {
+      if (isOperationError(error)) return { text: `Error: The ${name} was not changed: ${error.message}` };
+      throw error;
+    }
     if (before) await recordAmendments(name, id, before, fields);
     return {
       text: `Changed ${name} ${id}: ${Object.keys(fields).join(', ')}.`,
@@ -519,7 +536,7 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     if (args.args !== undefined && !isObject(args.args))
       return { text: 'Error: `args` is an object of the operation’s params.' };
     try {
-      const returned = await runOperation(name, isObject(args.args) ? args.args : {}, {
+      const returned = await options.invoke(name, isObject(args.args) ? args.args : {}, {
         dataset,
         invoker: options.invoker,
       });

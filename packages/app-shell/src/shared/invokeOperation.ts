@@ -30,6 +30,23 @@
  * key in the same dataset run one after another (see `serialKey`). Two presses of one reaction both
  * reading before either wrote is how one person came to be listed twice under one type.
  *
+ * ## Prepared once, in press order
+ *
+ * What a caller hands over is not always what the operation reads: a file control's token stands for
+ * a file this composition holds, and the operation is given the file's `FileData`. The composition
+ * says how in its adapter (`InvocationAdapter.prepareArgs`). `invoke` starts that preparation once,
+ * as one shared promise, and enqueues the speculation and the real run straight away, in the order
+ * the invocations were made; each queued work waits for the preparation as its first step. So a big
+ * picture pressed before a small one on the same `serial` key still runs first, though the small one
+ * was ready sooner. A preparation that fails fails the invocation, and its speculation draws nothing.
+ *
+ * The serial key is worked out from the args as the caller gave them, which is what lets the run be
+ * queued before anything is prepared: a key is a few params naming what is written to, never a file.
+ *
+ * Once the real run has succeeded, the adapter's `landed` is told the args as they were given — the
+ * file table lets go of the files the run carried. A run that failed tells it nothing, so the caller
+ * can try again with the same tokens.
+ *
  * ## Said when it fails
  *
  * With `notify`, a failure reaches the person once, as `operationFailureMessage` says it: an error
@@ -101,6 +118,24 @@ function after<K, T>(tails: Map<K, Promise<unknown>>, key: K, work: () => Promis
   return run;
 }
 
+/**
+ * What a composition does around every invocation, whoever made it. Both are optional, and absent
+ * the args go to the runner as they came.
+ */
+export interface InvocationAdapter {
+  /**
+   * The args as the operation reads them, from the args as the caller gave them — a file token
+   * replaced with the file. Run once per invocation, before both the speculation and the real run;
+   * failing, it fails the invocation.
+   */
+  prepareArgs?(args: Record<string, unknown> | undefined): Promise<Record<string, unknown> | undefined>;
+  /**
+   * After the real run has succeeded, with the args as the caller gave them. Never after a failure,
+   * and never for a run that was not real. Anything it throws is logged: the operation succeeded.
+   */
+  landed?(args: Record<string, unknown> | undefined): void;
+}
+
 /** How a composition runs declared operations, and the predictions they draw into. */
 export interface Operations {
   /** Run a declared operation as the host runs every one — see the file's note. */
@@ -114,7 +149,10 @@ export interface Operations {
  * own speculations, over the predictions it is given — the composition's. Two compositions never
  * queue behind each other, and never draw each other's pending writes.
  */
-export function createOperations(predictions: Predictions = createPredictions()): Operations {
+export function createOperations(
+  predictions: Predictions = createPredictions(),
+  adapter: InvocationAdapter = {},
+): Operations {
   /** The tail of each queue, by dataset and key. */
   const queues = new Map<string, Promise<unknown>>();
   /** The tail of each dataset's speculations. */
@@ -134,11 +172,18 @@ export function createOperations(predictions: Predictions = createPredictions())
       ...(admitChosen ? { admitChosen } : {}),
     };
     let settled = false;
+    /*
+      Started here, once, and awaited inside each queued work rather than before queueing it: what is
+      queued is queued in the order the invocations were made, however long each one's preparation
+      takes. The rejection is handled where each work awaits it; this keeps an unawaited one quiet.
+    */
+    const prepared = adapter.prepareArgs ? adapter.prepareArgs(args) : Promise.resolve(args);
+    prepared.catch(() => undefined);
 
     // Drawn as soon as it is predicted, which does not wait for any queue the real run joins.
     void after(speculations, datasetKey(dataset), async () => {
       try {
-        const { writes } = await speculateOperation(name, args, { ...invocation, predictions });
+        const { writes } = await speculateOperation(name, await prepared, { ...invocation, predictions });
         if (!settled) predictions.predict(dataset, invocation.invocationId, writes);
       } catch {
         // A run that would fail draws nothing; the real run says why.
@@ -146,8 +191,9 @@ export function createOperations(predictions: Predictions = createPredictions())
     });
 
     const real = async () => {
+      const ready = await prepared;
       await options.before?.();
-      return runOperation(name, args, invocation);
+      return runOperation(name, ready, invocation);
     };
     const key = serialKey(name, args);
     try {
@@ -156,6 +202,11 @@ export function createOperations(predictions: Predictions = createPredictions())
         : after(queues, `${String(datasetKey(dataset))}\u0000${key}`, real));
       settled = true;
       predictions.landed(invocation.invocationId);
+      try {
+        adapter.landed?.(args);
+      } catch (error) {
+        console.error(`${name}: the host's work after it landed failed`, error);
+      }
       return result;
     } catch (error) {
       settled = true;

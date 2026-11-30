@@ -77,7 +77,10 @@ Declared operations are WE's in the same sense. A vote, a board with its columns
 blocks: which records such a write makes and how they link is a WE convention, and an operation is
 that convention written down as data ([capabilities-and-surfaces.md](capabilities-and-surfaces.md)).
 So the data toolset offers them as `list_operations` and `run_operation`, and runs them through the
-same runner a template's press reaches, with the person as invoker. `create_record` does too, for an
+`invoke` its host injects — the host's own `operations.invoke`, the one a template's press reaches —
+with the person as invoker, so an agent's write is queued behind the person's own presses and drawn
+before it lands. `update_record` is the app's own `core.editRecord` through the same `invoke`, and
+answers a refusal with the write check's reason. `create_record` does too, for an
 entity whose creation has rules: a reaction goes through `core.upsertSignal` (one per person per
 type) and an involvement through `core.setInvolvement`, by a table in the toolset mapping each such
 entity to its operation, so an agent's record meets the rules a person's press does. The tool lists what each

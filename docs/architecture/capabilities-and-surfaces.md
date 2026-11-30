@@ -96,6 +96,23 @@ So two compositions in one process never wait on, or draw, each other's writes.
   run one after another, whatever called them.
 - **It says a failure once**: an error the operation declares in its own words, a refusal not at all
   (the write check said it), anything else in the caller's.
+- **It reads the files an invocation carries.** An operation's params are closed types, so it sees a
+  file only as `FileData` JSON. A file control (`we-file-upload`) hands what is picked to the
+  composition's file table (`fileTable.ts`, answered from the document through `@we/design-utils`'
+  `fileHold`) and reports a token, `{ fileToken, name, type, size, preview? }`: plain data a template
+  holds and passes on, with nothing to read the bytes with. The table refuses a file too large to
+  store where it was picked (a picture over 25 MB, anything else over 7 MB, since a file travels as
+  base64 inside a request the backend limits to 10 MB), re-encodes a picture through the platform's
+  codec, and makes the token's `preview` from that re-encoded copy. The runner's adapter
+  (`createOperations(predictions, { prepareArgs, landed })`) replaces each token with its file's
+  `FileData` once per invocation, before the speculation and the real run, which are still queued in
+  press order and wait for it; a token whose file is gone fails with "That file is no longer
+  available. Pick it again." A held file is let go once a run carrying it succeeds, or when the
+  draft holding it is thrown away, and after an hour nothing used it; a failed save keeps it.
+
+Every caller goes through `operations.invoke`, an agent included: WE's own conversation runs
+`run_operation`, `update_record` and a `create_record` with rules through the `invoke` its host
+injects into the data toolset, so an agent's write queues behind the person's own presses.
 
 A store action that wraps an operation is kept only for host work around it that data cannot do:
 asking a workflow, settling a staged suggestion, keeping an undo history, an upload. See the

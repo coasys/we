@@ -2274,6 +2274,7 @@ export function ThemePanel() {
                   )}
                 </For>
                 <we-file-upload
+                  raw
                   accept=".woff2,.woff,.ttf,.otf"
                   on:change={(e: CustomEvent) => {
                     const file = (Array.isArray(e.detail) ? e.detail[0] : e.detail) as File | undefined;

@@ -9,8 +9,9 @@
  */
 import { composeStores } from '@shared/composeStores';
 import { toastService } from '@we/components/solid';
+import { answerFileHolds } from '@we/design-utils';
 import { solidReactivity } from '@we/reactivity-solid';
-import type { ParentProps } from 'solid-js';
+import { onCleanup, type ParentProps } from 'solid-js';
 
 import { credential } from '../credential';
 import { firstScreen } from '../firstScreen';
@@ -52,6 +53,13 @@ export function BootController(props: ParentProps) {
     serverUrl: sessionStore.serverUrl,
     agentUnlocked: () => sessionStore.bootState() === 'ready' || sessionStore.bootState() === 'finishing',
   });
+
+  /*
+    A file picked anywhere in the app is held by this composition, and its control reports the token
+    (`fileTable.ts`). Answered at the document because a control is wherever a template put it, a
+    modal in the top layer included.
+  */
+  onCleanup(answerFileHolds(document, (file) => stores.files.hold(file)));
 
   return (
     <StoreRegistryContext.Provider value={stores}>

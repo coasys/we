@@ -1,8 +1,8 @@
 /**
  * The record store's forms part on its own: a draft opened on a model and typed into in place, a save
  * refused for what is missing and made as one write when it is not, a form aimed at a canvas placing
- * what it makes in that write, a record filled in inline made with it, and a drawn line opening the
- * connection form.
+ * what it makes in that write, a record filled in inline made with it, a picked picture stored as the
+ * re-encoded copy its token holds, and a drawn line opening the connection form.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
@@ -13,6 +13,8 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createFileTable, FILE_UNAVAILABLE, type FileTable } from '../src/shared/fileTable';
+import { createOperations } from '../src/shared/invokeOperation';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import type { SpaceShapeView } from '../src/shared/shapes/spaceShapes';
 import { createRecordConnections } from '../src/shared/stores/records/connections';
@@ -20,13 +22,13 @@ import { canvasChildren, operationRunner } from '../src/shared/stores/records/co
 import { createRecordForms, type RecordForms } from '../src/shared/stores/records/forms';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations } from './support/operations';
+import { testPredictions } from './support/operations';
 
 const CANVAS = 'canvas-1';
 
 /** A community's own model, with a place filled in inline and a list of tasks it was seen with. */
 const SIGHTING: EntitySchema = {
-  properties: { title: { type: 'string', required: true } },
+  properties: { title: { type: 'string', required: true }, photo: { type: 'string', format: 'file' } },
   relations: {
     place: { target: 'LocationBlock', cardinality: 'one' },
     seenWith: { target: 'TaskBlock', cardinality: 'many', ordered: true },
@@ -52,8 +54,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   let handle: unknown;
   let said: string[];
+  let files: FileTable;
 
   function build(): RecordForms {
+    // The composition's runner over its file table, as `composeStores` makes them.
+    files = createFileTable(createTestPlatform());
+    const testOperations = createOperations(testPredictions, {
+      prepareArgs: files.prepareArgs,
+      landed: files.releaseIn,
+    });
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
     let forms!: RecordForms;
     disposers.push(
@@ -82,7 +91,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           kinds,
           connections,
           contentHome: (c) => c,
-          images: createTestPlatform().images,
+          files,
         });
       }),
     );
@@ -179,6 +188,37 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(sighting.seenWith).toEqual([a.id, made.id, c.id]);
     const rows = await model('Placement').findAll(handle, { parent: canvasChildren(CANVAS) });
     expect(rows.map((row) => row.node)).toEqual([sighting.id]);
+  });
+
+  it('stores a picked picture as the copy its token holds, and lets the file go once saved', async () => {
+    const forms = build();
+    const token = await files.hold(new File([new Uint8Array([1, 2, 3])], 'heron.jpg', { type: 'image/jpeg' }));
+    // What a template is handed: a name, a size and a picture of the re-encoded copy, never the bytes.
+    expect(token).toMatchObject({ name: 'heron.jpg', type: 'image/jpeg', size: 3 });
+    expect(token.preview).toBe('data:image/png;base64,AQID');
+    forms.openRecordForm('Sighting');
+    forms.setRecordField('title', 'Heron');
+    forms.setRecordField('photo', token);
+    await forms.saveRecord();
+    expect(forms.recordErrors()).toEqual([]);
+    const [sighting] = await model('Sighting').findAll(handle);
+    expect(sighting.photo).toMatchObject({ file_type: 'image/png', data_base64: 'AQID' });
+    await expect(files.prepareArgs({ photo: token })).rejects.toThrow(FILE_UNAVAILABLE);
+  });
+
+  it('keeps a picked file through a refused save, and lets it go when the form is thrown away', async () => {
+    const forms = build();
+    const token = await files.hold(new File(['notes'], 'notes.txt', { type: 'text/plain' }));
+    expect(token.preview).toBeUndefined();
+    forms.openRecordForm('Sighting');
+    forms.setRecordField('photo', token);
+    await forms.saveRecord();
+    expect(forms.recordErrors().length).toBeGreaterThan(0);
+    await expect(files.prepareArgs({ photo: token })).resolves.toEqual({
+      photo: { name: 'notes.txt', file_type: 'text/plain', data_base64: btoa('notes') },
+    });
+    forms.cancelRecordForm();
+    await expect(files.prepareArgs({ photo: token })).rejects.toThrow(FILE_UNAVAILABLE);
   });
 
   it('opens the connection form on a drawn line, and forgets the line when closed', () => {

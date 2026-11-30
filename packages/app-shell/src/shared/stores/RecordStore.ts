@@ -34,9 +34,9 @@ import type { HistoryState } from '@we/history';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { type BringInItem } from '../bringIn';
+import type { FileTable } from '../fileTable';
 import { hostSlot } from '../hostSlot';
 import { type CreatableEntity } from '../kernels/recordCatalog';
-import type { PlatformPort } from '../platform/port';
 import { type TypePresentation } from '../shapes/presentation';
 import { fieldEditValue, type RecordDisplay } from '../shapes/recordDisplay';
 import { type RecordDraft } from '../shapes/recordDraft';
@@ -533,8 +533,8 @@ export interface RecordStoreDeps {
   datasetStore: RecordDatasets;
   /** The space's own models, which it offers forms and displays for beside WE's. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
-  /** How a picture filled into a form is scaled down and encoded before it is stored. */
-  platform: Pick<PlatformPort, 'images'>;
+  /** The composition's held files: what a form's file fields hold, and what it lets go of. */
+  files: Pick<FileTable, 'hold' | 'release'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: RecordContext['operations'];
 }
@@ -564,7 +564,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     kinds,
     connections,
     contentHome,
-    images: deps.platform.images,
+    files: deps.files,
   });
   const drops = createRecordDrops({ ...context, kinds, canvas: onCanvas, contentHome });
 
