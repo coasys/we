@@ -96,6 +96,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           ...h.ctx,
           currentSpace: onScreen,
           taskStates: states.taskStates,
+          taskStatesRead: states.taskStatesRead,
           writes,
           canAdministerCurrentSpace: () => admin.yes,
           taskWorkflowLive: live,

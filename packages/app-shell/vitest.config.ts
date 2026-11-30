@@ -72,6 +72,7 @@ const STORE_TESTS = [
   'tests/spaceRolesPart.test.ts',
   'tests/spaceStoreComposition.test.ts',
   'tests/spaceTaskStates.test.ts',
+  'tests/taskMoves.test.ts',
   'tests/taskStateWorkflow.test.ts',
   'tests/spaceTemplateChoosing.test.ts',
   'tests/spaceUnread.test.ts',

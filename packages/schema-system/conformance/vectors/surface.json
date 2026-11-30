@@ -3845,6 +3845,10 @@
       "chosen": [],
       "destructive": true
     },
+    "core.setTaskState": {
+      "group": "content",
+      "chosen": []
+    },
     "core.setTaskStateRetired": {
       "group": "space-settings",
       "chosen": []

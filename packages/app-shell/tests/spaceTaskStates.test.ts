@@ -5,7 +5,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { Space, TaskState } from '@we/entities';
+import { RoleGrant, Space, TaskState } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -13,7 +13,7 @@ import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spac
 import { createSpaceTaskStates, type SpaceTaskStates } from '../src/shared/stores/space/taskStates';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
-import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
@@ -141,9 +141,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(built.states.members.taskStates().map((s) => s.slug)).toEqual(['done', 'to-do']);
   });
 
+  // What moving into a state asks for is whoever administers the space's to change (`core.updateTaskState`).
+  const administer = async (built: Awaited<ReturnType<typeof build>>) =>
+    RoleGrant.create((await built.h.datasets.get('ds-a')).handle, { role: 'admin', agent: ME });
+
   it('changes a state it has — its name, what it counts as, the agreement it asks for — and keeps its slug', async () => {
     const built = await build();
     await enter(built, 'ds-a');
+    await administer(built);
     await built.states.members.createTaskState({ name: 'Review', semantic: 'active' });
     await built.states.members.updateTaskState('review', { name: 'In review', semantic: 'blocked', approvals: 2 });
     expect(built.states.members.taskStates()).toMatchObject([
@@ -151,9 +156,28 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ]);
   });
 
+  it('lets a member rename a state, sending none of what it asks for when that is unchanged', async () => {
+    const built = await build();
+    await enter(built, 'ds-a');
+    await administer(built);
+    await built.states.members.createTaskState({ name: 'Review', semantic: 'active' });
+    await built.states.members.updateTaskState('review', { approvals: 2 });
+    const handle = (await built.h.datasets.get('ds-a')).handle;
+    for (const grant of (await RoleGrant.findAll(handle)) as RoleGrant[]) await RoleGrant.delete(handle, grant.id);
+    // A form sends every field it shows; the approvals left as they were are not a change of them.
+    await built.states.members.updateTaskState('review', { name: 'In review', approvals: 2, approverKind: '' });
+    expect(built.states.members.taskStates()).toMatchObject([{ slug: 'review', name: 'In review', approvals: 2 }]);
+    await built.states.members.updateTaskState('review', { approvals: 3 });
+    expect(built.h.toasts.said).toEqual([
+      'error: Only whoever administers this space can change what moving work needs.',
+    ]);
+    expect(built.states.members.taskStates()).toMatchObject([{ approvals: 2 }]);
+  });
+
   it('adds what a state asks to be there first, and takes it away again by position', async () => {
     const built = await build();
     await enter(built, 'ds-a');
+    await administer(built);
     await built.states.members.createTaskState({ name: 'Done', semantic: 'done' });
     await built.states.members.addTaskStateEvidence('done', { entity: 'comment', via: 'responses', min: 1 });
     await built.states.members.addTaskStateEvidence('done', { entity: 'file', min: 2 });

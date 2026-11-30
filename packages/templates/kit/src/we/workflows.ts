@@ -690,7 +690,7 @@ const recordRow: SchemaNode = {
                         variant: 'soft',
                         onClick: {
                           $invoke: 'workflowStore.moveRecord',
-                          args: [{ $: `${OPEN}.name` }, { $: 'rec.record' }, { $: 'move.to' }],
+                          args: [{ $: `${OPEN}.name` }, { $: 'rec.record' }, { to: { $: 'move.to' } }],
                         },
                       },
                       children: [text('Agree')],
@@ -723,7 +723,7 @@ const recordRow: SchemaNode = {
                     variant: 'ghost',
                     onClick: {
                       $invoke: 'workflowStore.moveRecord',
-                      args: [{ $: `${OPEN}.name` }, { $: 'rec.record' }, { $: 'to.name' }],
+                      args: [{ $: `${OPEN}.name` }, { $: 'rec.record' }, { to: { $: 'to.name' } }],
                     },
                   },
                   children: [text({ $: 'to.label' })],
@@ -1522,7 +1522,7 @@ const inspectorMoves: SchemaNode = {
                     variant: 'soft',
                     onClick: {
                       $invoke: 'workflowStore.moveRecord',
-                      args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }, { $: 'ask.to' }],
+                      args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }, { to: { $: 'ask.to' } }],
                     },
                   },
                   children: [text('Agree')],
@@ -1553,7 +1553,7 @@ const inspectorMoves: SchemaNode = {
                     variant: 'ghost',
                     onClick: {
                       $invoke: 'workflowStore.moveRecord',
-                      args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }, { $: 'to.name' }],
+                      args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }, { to: { $: 'to.name' } }],
                     },
                   },
                   children: [text({ $: 'to.label' })],

@@ -21,9 +21,10 @@
  * Each through `workflow/watches.ts`, which the board's watch of the task-state workflow goes through too,
  * so a workflow two of them follow is watched once.
  *
- * The task-state workflow is listed and shown, but it is the board's: it is written from the space's
- * task states and moved on the board, so it is never edited, started or moved from here
- * (`managedBy: 'task-states'`).
+ * The task-state workflow is listed and shown, but it is written from the space's task states, so it is
+ * never edited or started from here (`managedBy: 'task-states'`). A task is moved through it with
+ * `moveRecord` like any record — the board, the inspector and an agent all ask the same way — and the
+ * task-state part writes the task's state once the move has happened.
  *
  * ## Who may change what
  *
@@ -49,7 +50,7 @@ import type { FirstScreen } from '../firstScreen';
 import { toLanes, type WorkflowSequenceRule } from '../kernels/workflowLanes';
 import { modelLabel } from '../shapes/recordDisplay';
 import { stableList } from '../stableList';
-import { TASK_WORKFLOW } from '../taskWorkflow';
+import { type MoveOutcome, readMoveResult, type RecordMove, TASK_WORKFLOW } from '../taskWorkflow';
 import type { Toasts } from '../toasts';
 import * as draftEdits from '../workflowDraft';
 import {
@@ -205,7 +206,12 @@ export interface WorkflowStore {
   loadHistory: (record: string) => Promise<void>;
 
   startWorkflow: (workflow: string, recordId: string) => Promise<void>;
-  moveRecord: (workflow: string, recordId: string, to: string, note?: string) => Promise<string>;
+  /**
+   * Ask for a record to move through a workflow, answering what the ask came to. For the space's task
+   * workflow it is the one way a task's state changes: the move is asked for, and once it has happened
+   * the task's state is written — with its place on a board when `move` says which column it joins.
+   */
+  moveRecord: (workflow: string, recordId: string, move: RecordMove) => Promise<MoveOutcome>;
   withdrawRecord: (workflow: string, recordId: string) => Promise<void>;
 
   newWorkflow: (preset: WorkflowPreset, label: string, entities?: string[]) => Promise<void>;
@@ -290,11 +296,11 @@ export interface WorkflowSpace {
 /**
  * The parts the workflow store is composed over that are built before it: the composition's one watch
  * per workflow, and the space's task-state workflow, which the space store builds (see
- * `workflow/taskStateWorkflow.ts`) and whose archive list this reads.
+ * `workflow/taskStateWorkflow.ts`): this reads its archive list, and moves and withdraws a task through it.
  */
 export interface WorkflowStoreParts {
   watches: Pick<WorkflowWatches, 'follow' | 'views'>;
-  taskWorkflow: Pick<TaskStateWorkflow, 'archivedWorkflows'>;
+  taskWorkflow: Pick<TaskStateWorkflow, 'archivedWorkflows' | 'moveTask' | 'withdrawTask'>;
 }
 
 export interface WorkflowStoreDeps {
@@ -721,7 +727,8 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   });
 
   const writable = (workflow: string) => {
-    if (workflow === TASK_WORKFLOW) throw new Error('Tasks move through their states on the board');
+    // Written from the space's task states, and entered by a task's first move: never saved, started or deleted here.
+    if (workflow === TASK_WORKFLOW) throw new Error('The task workflow is written from the space’s task states');
     const p = port();
     const h = handle();
     if (!p || !h) throw new Error('This space has no workflows');
@@ -739,12 +746,21 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     }
   }
 
-  async function moveRecord(workflow: string, recordId: string, to: string, note?: string): Promise<string> {
-    let outcome: string;
+  async function moveRecord(workflow: string, recordId: string, move: RecordMove): Promise<MoveOutcome> {
+    const to = move?.to;
+    if (!to) throw new Error('A move says where to');
+    // The task workflow's own: asked, then written as it happened — see `workflow/taskStateWorkflow.ts`.
+    if (workflow === TASK_WORKFLOW) return taskWorkflow.moveTask(recordId, move);
+    let outcome: MoveOutcome;
     try {
       const { p, h } = writable(workflow);
-      const result = await p.move(h, workflow, recordId, to, note ? { note } : undefined);
-      outcome = result.outcome === 'refused' ? result.reason : result.outcome;
+      const options = {
+        ...(move.from ? { from: move.from } : {}),
+        ...(move.note ? { note: move.note } : {}),
+      };
+      outcome = readMoveResult(
+        await p.move(h, workflow, recordId, to, Object.keys(options).length ? options : undefined),
+      );
     } catch (error) {
       console.error('WorkflowStore: could not ask for that move', error);
       toasts.error('Could not ask for that move');
@@ -755,11 +771,12 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     if (outcome === 'unmet') toasts.error(why ?? 'Not yet — what that step asks for is not there');
     else if (outcome === 'not-allowed') toasts.error(why ?? 'It cannot move there from where it is');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
-    else if (outcome === 'pending') toasts.info('Still being counted — it will move when it has');
+    else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
     return outcome;
   }
 
   async function withdrawRecord(workflow: string, recordId: string): Promise<void> {
+    if (workflow === TASK_WORKFLOW) return taskWorkflow.withdrawTask(recordId);
     try {
       const { p, h } = writable(workflow);
       await p.withdraw(h, workflow, recordId);

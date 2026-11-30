@@ -21,7 +21,7 @@ import { hostSlot } from '../../hostSlot';
 import { orderTaskStates } from '../../kernels/vocabularyOrder';
 import { perSpace } from '../../perSpace';
 import { stableList } from '../../stableList';
-import { approvalsOf, storeTaskStateEvidence } from '../../taskWorkflow';
+import { approvalsOf, needsAgreement, readTaskStateEvidence, storeTaskStateEvidence } from '../../taskWorkflow';
 import { evidenceLabel } from '../../workflowViews';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
@@ -66,6 +66,12 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
 
   const [ownTaskStates, setOwnTaskStates] = reactivity.signal<TaskState[]>([]);
   const [taskStatesLoaded, setTaskStatesLoaded] = distinctSignal(reactivity, false);
+  /*
+    Whether the space on screen's states have been read, rather than answered empty because they could
+    not be: a board draws no columns either way, but what asks for agreement is unknown until a read
+    succeeds, and the write check refuses a change of a task's state until it does.
+  */
+  const [taskStatesRead, setTaskStatesRead] = distinctSignal(reactivity, false);
   const [taskStateOrder, setTaskStateOrder] = reactivity.signal<string[]>([]);
 
   /*
@@ -89,7 +95,10 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
       await schemas.ensure(dataset, TaskState);
       return TaskState.findAll(dataset);
     },
-    apply: (records) => applyTaskStates(records),
+    apply: (records) => {
+      applyTaskStates(records);
+      setTaskStatesRead(true);
+    },
     empty: () => setOwnTaskStates([]),
     loaded: setTaskStatesLoaded,
     emptyOnFailure: true,
@@ -120,6 +129,7 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   */
   ownStates.each(({ handle: { dataset, schemas: ports } }) => {
     setTaskStatesLoaded(false);
+    setTaskStatesRead(false);
     followLive(
       reactivity,
       async (current) => {
@@ -140,6 +150,7 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
               console.warn('SpaceStore: could not read task states', error);
             }
             setTaskStatesLoaded(true);
+            setTaskStatesRead(true);
           }),
         stored: { read: () => TaskState.findAll(dataset), apply: applyTaskStates },
         // The states held are the previous space's (this effect runs per space), so a list that could
@@ -148,6 +159,7 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
           batch(() => {
             if (!loaded) setOwnTaskStates([]);
             setTaskStatesLoaded(true);
+            setTaskStatesRead(loaded);
           }),
       },
     );
@@ -285,7 +297,20 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   async function syncTaskStateHint(): Promise<void> {
     const dataset = datasetStore.currentDataset()?.handle;
     const ports = session.backendPorts()?.schemas;
-    const offered = untrack(offeredTaskStates);
+    /*
+      Only the states a task may simply be put in. A pass's writes are the backend's own, made past the
+      write check, so a state that asks for agreement is not offered to it at all: work a conversation
+      says is done is suggested in a state that asks for nothing, and somebody asks for the rest.
+    */
+    const offered = untrack(offeredTaskStates).filter(
+      (state) =>
+        !needsAgreement({
+          slug: state.slug,
+          approvals: state.approvals,
+          approverKind: state.approverKind,
+          evidence: readTaskStateEvidence(storeTaskStateEvidence(state.evidence)),
+        }),
+    );
     if (!dataset || !ports || !untrack(ownTaskStates).length || !offered.length) return;
     const list = offered.map((state) => `"${state.slug}"`).join(', ');
     /*
@@ -370,7 +395,10 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
    * clears where an absent key leaves a field alone.
    *
    * Normalised here: the approvals into their range, and the evidence form's keys ("comment") into
-   * requirements as the state stores them.
+   * requirements as the state stores them. What moving into the state asks for is sent only where it
+   * changes: only whoever administers the space may change it (`core.updateTaskState` checks), and a
+   * form sends every field it shows, so a member renaming a state would otherwise be refused for
+   * approvals they left as they were.
    */
   async function updateTaskState(
     slug: string,
@@ -385,6 +413,15 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     },
   ): Promise<void> {
     if (!slug || !updates) return;
+    const held = untrack(taskStates).find((state) => state.slug === slug);
+    const approvals = updates.approvals === undefined ? undefined : approvalsOf({ slug, approvals: updates.approvals });
+    // None at all is stored as nothing, which is a clear.
+    const evidence = Array.isArray(updates.evidence)
+      ? (storeTaskStateEvidence(
+          updates.evidence.map((requirement) => ({ ...requirement, ...evidenceSubjectOf(requirement.entity) })),
+        ) ?? '')
+      : undefined;
+    const heldEvidence = held ? (storeTaskStateEvidence(held.evidence) ?? '') : undefined;
     await changeTaskState(
       'updateTaskState',
       {
@@ -393,14 +430,10 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
         icon: updates.icon,
         color: updates.color,
         semantic: updates.semantic,
-        approverKind: updates.approverKind,
-        approvals: updates.approvals === undefined ? undefined : approvalsOf({ slug, approvals: updates.approvals }),
-        // None at all is stored as nothing, which is a clear.
-        evidence: Array.isArray(updates.evidence)
-          ? (storeTaskStateEvidence(
-              updates.evidence.map((requirement) => ({ ...requirement, ...evidenceSubjectOf(requirement.entity) })),
-            ) ?? '')
-          : undefined,
+        approverKind:
+          held && (updates.approverKind ?? '') === (held.approverKind ?? '') ? undefined : updates.approverKind,
+        approvals: held && approvals === approvalsOf({ slug, approvals: held.approvals }) ? undefined : approvals,
+        evidence: held && JSON.stringify(evidence) === JSON.stringify(heldEvidence) ? undefined : evidence,
       },
       'Could not save that change',
     );
@@ -483,7 +516,14 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     removeTaskStateEvidence,
   };
 
-  return { members, taskStates, offeredTaskStates, provideSpaceBoard: spaceBoard.provide, vocabularies };
+  return {
+    members,
+    taskStates,
+    taskStatesRead,
+    offeredTaskStates,
+    provideSpaceBoard: spaceBoard.provide,
+    vocabularies,
+  };
 }
 
 export type SpaceTaskStates = ReturnType<typeof createSpaceTaskStates>;

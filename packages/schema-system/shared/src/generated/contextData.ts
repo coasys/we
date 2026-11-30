@@ -5702,7 +5702,8 @@ export const contextData: ContextData = {
     },
     {
       name: 'core.addTaskStateEvidence',
-      description: 'Add one requirement to what a state asks to be there before work moves into it.',
+      description:
+        'Add one requirement to what a state asks to be there before work moves into it. Only whoever administers the space may.',
       params: {
         slug: { type: 'string', required: true, description: 'The state’s slug.' },
         requirement: {
@@ -6245,7 +6246,8 @@ export const contextData: ContextData = {
     },
     {
       name: 'core.removeTaskStateEvidence',
-      description: 'Take one requirement, by its position, out of what a state asks to be there first.',
+      description:
+        'Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.',
       params: {
         slug: { type: 'string', required: true, description: 'The state’s slug.' },
         index: { type: 'number', required: true, description: 'Its position in the list, from 0.' },
@@ -6575,6 +6577,17 @@ export const contextData: ContextData = {
       },
     },
     {
+      name: 'core.setTaskState',
+      description:
+        'Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.',
+      params: {
+        task: { type: 'string', required: true, description: 'The task.' },
+        state: { type: 'string', required: true, description: 'The state’s slug.' },
+      },
+      returns: false,
+      effects: { entities: { TaskBlock: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
       name: 'core.setTaskStateRetired',
       description: 'Withdraw a state from use, or bring it back, leaving the work in it as it is.',
       params: {
@@ -6695,7 +6708,7 @@ export const contextData: ContextData = {
     {
       name: 'core.updateTaskState',
       description:
-        'Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.',
+        'Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.',
       params: {
         slug: { type: 'string', required: true, description: 'The state’s slug.' },
         name: { type: 'string', description: 'A new name; empty or absent keeps the old one.' },

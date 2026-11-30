@@ -106,6 +106,14 @@ export interface DataToolsetOptions {
    * `run_operation`, `update_record` and a `create_record` whose creation has rules go through it.
    */
   invoke: DataToolsetInvoke;
+  /**
+   * Ask for a record to move through one of the space's workflows — the host's own ask, the one a
+   * person's drag or Agree press makes, answering what it came to (moved, waiting …). For a task it is
+   * how its state changes where a state asks for agreement: the task's status is written once the move
+   * has happened, and a write of it straight into such a state is refused. The ask counts as the
+   * person's vote, so the tool asks them first. Absent: the tool is not offered.
+   */
+  moveRecord?: (workflow: string, record: string, move: { to: string }) => Promise<string>;
 }
 
 /** The host's way to run a declared operation, as far as these tools call it. */
@@ -497,6 +505,19 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
     return { text: `Defined ${defined}. Records of it can be made once the space has taken it in.` };
   };
 
+  const moveRecord = async (args: Record<string, unknown>): Promise<SessionAnswer> => {
+    const workflow = str(args.workflow);
+    const record = str(args.record);
+    const to = str(args.to);
+    if (!workflow || !record || !to) return { text: 'Error: `workflow`, `record` and `to` are all needed.' };
+    try {
+      const outcome = await options.moveRecord!(workflow, record, { to });
+      return { text: `Asked for ${record} to move to ${to}: ${outcome}.` };
+    } catch (error) {
+      return { text: `Error: The move was not asked for: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  };
+
   /** One operation as the model reads it: what it does, what it takes, what it may write. */
   const operationLines = (entry: OperationCatalogEntry): string[] => {
     const params = Object.entries(entry.params);
@@ -682,6 +703,29 @@ export function createDataToolset(options: DataToolsetOptions): SessionToolset {
       },
       run: runDeclared,
     },
+    ...(options.moveRecord
+      ? [
+          {
+            name: 'move_record',
+            description:
+              'Ask for a record to move to another state of a workflow — "TaskStates" for a task’s state. Where the state asks for several people to agree, this is the person’s vote and the record moves once enough have asked; it answers moved, waiting, not-allowed, unmet, stalled or slow. A task’s status written with update_record into such a state is refused, so move it with this. The person is asked first.',
+            parameters: {
+              type: 'object',
+              properties: {
+                workflow: { type: 'string', description: 'The workflow’s name; "TaskStates" for a task.' },
+                record: { type: 'string', description: 'The record, by id.' },
+                to: { type: 'string', description: 'The state to move it to, by its slug.' },
+              },
+              required: ['workflow', 'record', 'to'],
+            },
+            writes: true,
+            // A vote counts toward people agreeing, so it is cast only once the person says yes.
+            confirm: (args: Record<string, unknown>) =>
+              `Ask for ${str(args.record) || 'this record'} to move to ${str(args.to) || 'that state'}? This counts as your vote.`,
+            run: moveRecord,
+          },
+        ]
+      : []),
     ...(options.defineModel
       ? [
           {

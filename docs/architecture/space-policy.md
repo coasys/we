@@ -103,6 +103,20 @@ through the record, which is an edit.) For the same reason, setting a relation's
   record acted on only when the permission needs it, for an author to compare or a field to hold. A
   refusal is shown in a toast as well as rejected, so a store that swallows its own errors still tells
   the person why nothing happened.
+- **A task's agreement.** The same check holds one rule beside the policy: a write setting a task's
+  state into a state that asks for agreement, past the space's workflow, is refused with the reason
+  `needs-agreement` ("Moving this to Review needs agreement. Ask for the move instead."), and while the
+  space's states cannot be read, a write changing a task's state is refused as `unreadable`. The move
+  is asked for instead, and the state is written once it has happened (see
+  [boards.md](./boards.md), "When a state asks for agreement"). The space store composes the two rules
+  into the one check the composition registers.
+- **What agreement asks for.** The policy check refuses, to anybody who does not administer the space,
+  a write changing what moving work into a task state asks for — a `TaskState`'s `approvals`,
+  `approverKind` or `evidence`, the space's `taskWorkflowRule` — and a delete of a `TaskState`, under
+  every preset (`AGREEMENT_FIELDS` in `spacePolicy.ts`). Beside the policy rather than in it, since a
+  policy only ever allows: under `open`, where a member may edit anything, a member could otherwise
+  lower a state's approvals, move their task and put them back. An edit giving those fields the values
+  they hold already passes, so a rename that sends the whole state is a rename.
 - **Templates.** `spaceStore.policy` is the policy in force, with each permission as a sentence.
   `can({ policy: spaceStore.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
@@ -127,6 +141,14 @@ out from what it writes, is for.
   or handing out roles stays an act somebody makes on its own, where it can be seen for what it is,
   and never a step inside something else. Reading them is allowed, so a `check` may ask what the
   policy says.
+- **What moving work into a task state asks for** — its approvals, whose approval counts, what must be
+  there first — is changed only by whoever administers the space, which the write check holds for
+  every write (see "What agreement asks for" above): an operation's, `core.editRecord`'s, `core.deleteRecords`'s
+  or a raw one. `core.updateTaskState` (when given any of those), `core.addTaskStateEvidence` and
+  `core.removeTaskStateEvidence` also read the invoker's `admin` grant inside the operation and fail
+  with `notAdmin` without a standing one, so they say why before anything is tried, and a host running
+  them with no write check of WE's holds the rule as well. The grant names a person and the invoker is
+  the key they write with, so this holds where a person is one key.
 - **A second write to a record made earlier in the same operation** must be judged against the record
   as the operation has staged it, with its real author, on every backend. That is a rule each backend
   keeps in its write path, not something the runner passes in: a caller-supplied "record as it stands"

@@ -433,16 +433,17 @@ template may ask of a host about panels is the `layout` host contract
 entry points and their vectors are for a host that wants WE's arrangement, not a rule for one that
 does not.
 
-| Kernel            | Where                                                  | What it answers                                                                                                         | Vectors                                  |
-| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Board arrangement | `app-shell/src/shared/kernels/boardArrangement.ts`     | which cards each column of a board shows, in what order, and what is left over                                          | `kernels/vectors/boardArrangement.json`  |
-| Tree ranks        | `app-shell/src/shared/kernels/treeRanks.ts`            | where a card sits in a tree read as arranged (`seatInRow`), and whether a drop would put it inside itself (`isUnder`)   | `kernels/vectors/treeRanks.json`         |
-| Connection key    | `app-shell/src/shared/kernels/connectionKey.ts`        | the key a drawn connection is deduplicated by, which an interpretation pass matches                                     | `kernels/vectors/connectionKey.json`     |
-| Dock layout       | `app-shell/src/shared/kernels/dockLayout.ts`           | what `DOCK_LAYOUT_ENTRY_POINTS` names: where a panel is placed, the seated layout, a drag's targets, what a drop writes | `kernels/vectors/dockLayout.json`        |
-| Vocabulary order  | `app-shell/src/shared/kernels/vocabularyOrder.ts`      | a space's task states and kinds of involvement, normalised and in one order, and which of them are offered              | `kernels/vectors/vocabularyOrder.json`   |
-| Record catalog    | `app-shell/src/shared/kernels/recordCatalog.ts`        | the kinds of record a space can make and show, how each is shown, the classes it declares and what may be extracted     | `kernels/vectors/recordCatalog.json`     |
-| Workflow lanes    | `app-shell/src/shared/kernels/workflowLanes.ts`        | a stored workflow read back as lanes and compiled to a definition, its final steps, and a record's walk through it      | `kernels/vectors/workflowLanes.json`     |
-| Block flattening  | `flattenBlocks` in `@we/block-shared` (`src/kernels/`) | a composed document as the ordered rows a post is written as, each keyed to its parent                                  | `src/kernels/vectors/flattenBlocks.json` |
+| Kernel            | Where                                                  | What it answers                                                                                                           | Vectors                                  |
+| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Board arrangement | `app-shell/src/shared/kernels/boardArrangement.ts`     | which cards each column of a board shows, in what order, and what is left over                                            | `kernels/vectors/boardArrangement.json`  |
+| Tree ranks        | `app-shell/src/shared/kernels/treeRanks.ts`            | where a card sits in a tree read as arranged (`seatInRow`), and whether a drop would put it inside itself (`isUnder`)     | `kernels/vectors/treeRanks.json`         |
+| Connection key    | `app-shell/src/shared/kernels/connectionKey.ts`        | the key a drawn connection is deduplicated by, which an interpretation pass matches                                       | `kernels/vectors/connectionKey.json`     |
+| Dock layout       | `app-shell/src/shared/kernels/dockLayout.ts`           | what `DOCK_LAYOUT_ENTRY_POINTS` names: where a panel is placed, the seated layout, a drag's targets, what a drop writes   | `kernels/vectors/dockLayout.json`        |
+| Vocabulary order  | `app-shell/src/shared/kernels/vocabularyOrder.ts`      | a space's task states and kinds of involvement, normalised and in one order, and which of them are offered                | `kernels/vectors/vocabularyOrder.json`   |
+| Record catalog    | `app-shell/src/shared/kernels/recordCatalog.ts`        | the kinds of record a space can make and show, how each is shown, the classes it declares and what may be extracted       | `kernels/vectors/recordCatalog.json`     |
+| Workflow lanes    | `app-shell/src/shared/kernels/workflowLanes.ts`        | a stored workflow read back as lanes and compiled to a definition, its final steps, and a record's walk through it        | `kernels/vectors/workflowLanes.json`     |
+| Task status write | `app-shell/src/shared/kernels/taskStatusWrite.ts`      | whether a write may set a record's state where the space's states ask for agreement, beside the policy in the write check | `kernels/vectors/taskStatusWrite.json`   |
+| Block flattening  | `flattenBlocks` in `@we/block-shared` (`src/kernels/`) | a composed document as the ordered rows a post is written as, each keyed to its parent                                    | `src/kernels/vectors/flattenBlocks.json` |
 
 The vectors are recorded from the code (`pnpm --filter @we/app-shell record:kernels`,
 `pnpm --filter @we/block-shared record:kernels`) and a test replays each file, so changing a kernel's

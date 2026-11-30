@@ -421,6 +421,24 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
     ],
   },
 
+  setTaskState: {
+    description:
+      'Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.',
+    params: {
+      task: { type: 'string', required: true, description: 'The task.' },
+      state: { type: 'string', required: true, description: 'The state’s slug.' },
+    },
+    // The queue a board's move of the same card is in, so a state written here and a drag land in order.
+    serial: { $: "'card ' + task" },
+    steps: [
+      { find: { as: 'found', entity: 'TaskBlock', where: { id: { $: 'task' } }, one: true } },
+      {
+        update: { entity: 'TaskBlock', id: { $: 'task' }, fields: { status: { $: 'state' } } },
+        when: { $: 'found.status != state' },
+      },
+    ],
+  },
+
   addTaskToColumn: {
     description:
       'Make a task in a column: parented to the collection the board gathers from where there is one, arranged into the column, in the state given.',

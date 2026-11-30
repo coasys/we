@@ -56,12 +56,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           taskStates: {
             offeredTaskStates: offered,
-            boardWorkflow: {
-              enabled: () => false,
-              needsAgreement: () => false,
-              stateOf: () => undefined,
-              move: () => Promise.resolve('moved'),
-              entryFor: (to) => to,
+            // As the task workflow moves a task in a space whose states ask for nothing: written at once.
+            boardTasks: {
+              asks: () => false,
+              entryFor: (slug) => slug,
+              move: async (task, move) => {
+                await h.ctx.runCore('moveCard', { to: move.column, from: move.leave, card: task, ids: move.ids });
+                return 'moved';
+              },
             },
           },
         });

@@ -34,7 +34,7 @@ export interface SpaceContentDeps extends SpaceContext {
     'reloadSpaceStructure'
   >;
   /** The states a person is offered, and the workflow a board moves a task through. */
-  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'> & Pick<TaskStateWorkflow, 'boardWorkflow'>;
+  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'> & Pick<TaskStateWorkflow, 'boardTasks'>;
 }
 
 export function createSpaceContent(deps: SpaceContentDeps) {
@@ -123,8 +123,8 @@ export function createSpaceContent(deps: SpaceContentDeps) {
 
     The store stays their **surface**: a template names `spaceStore.moveCardToColumn`, and where the
     implementation sits is not a template author's business. Only a few things reach outside the
-    module, and they arrive as arguments — which dataset, what the community's states are and whether
-    they ask for agreement, and how a failure reaches the person who caused it.
+    module, and they arrive as arguments — which dataset, what the community's states are, how a task
+    moves between them, and how a failure reaches the person who caused it.
   */
   const boards = createBoardActions({
     operations: deps.operations,
@@ -133,25 +133,8 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     offeredStates: () => taskStates.offeredTaskStates(),
     notify: (message) => toasts.error(message),
     landmarksChanged: () => void reloadSpaceStructure(),
-    workflow: taskStates.boardWorkflow,
-    /*
-      A staged suggestion for one property, dropped — see `BoardDeps.resolveSuggestion`. Checked
-      against the proposal list first rather than rejected blind, since a reject on a record with no
-      overlay is refused, and most moves are of cards nobody proposed. Best-effort throughout: the
-      move is the thing that matters, and a suggestion that survives is visible on the card.
-    */
-    resolveSuggestion: async (recordId, property) => {
-      const port = session.backendPorts()?.interpretation;
-      const dataset = datasetStore.currentDataset()?.handle;
-      if (!port || !dataset) return;
-      try {
-        const pending = await port.proposals(dataset);
-        if (!pending.some((proposal) => proposal.id === recordId && property in proposal.values)) return;
-        await port.reject(dataset, recordId, property);
-      } catch (error) {
-        console.warn('SpaceStore: could not settle a staged suggestion before a move', error);
-      }
-    },
+    // A task's move is the task workflow's: asked for where its state asks for agreement, and written as it happened.
+    tasks: taskStates.boardTasks,
   });
 
   /*

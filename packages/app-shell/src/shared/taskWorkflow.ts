@@ -268,11 +268,33 @@ export function taskMoveCard(
  * - `slow` — the backend had not answered in time. Not a failure: it usually carries on, and the board
  *   catches up when it does.
  */
-export type TaskMoveOutcome =
-  'moved' | 'already-there' | 'waiting' | 'already-approved' | 'not-allowed' | 'unmet' | 'stalled' | 'slow' | null;
+export type TaskMoveOutcome = MoveOutcome | null;
+
+/** What asking for a move through any workflow came to — see {@link TaskMoveOutcome}. */
+export type MoveOutcome =
+  'moved' | 'already-there' | 'waiting' | 'already-approved' | 'not-allowed' | 'unmet' | 'stalled' | 'slow';
+
+/**
+ * A move asked for: where to, and — for a record of the task workflow — what to arrange alongside it.
+ *
+ * - `from`: where the record stands, for a workflow that has not seen it yet. Absent: where the
+ *   workflow has it, else what the record's state field holds.
+ * - `column`, `leave`, `ids`: the board the move was made on — the column it joins, the column it
+ *   leaves and the joined column's order with the record where it was dropped. Given, the record's
+ *   state and its place on the board are written together, as one move (`core.moveCard`).
+ * - `note`: a word with the ask, where the backend keeps one.
+ */
+export interface RecordMove {
+  to: string;
+  from?: string;
+  ids?: string[];
+  column?: string;
+  leave?: string;
+  note?: string;
+}
 
 /** A move's result in the board's words. */
-export function readMoveResult(result: MoveResult): Exclude<TaskMoveOutcome, null> {
+export function readMoveResult(result: MoveResult): MoveOutcome {
   switch (result.outcome) {
     case 'moved':
       return result.moves.length ? 'moved' : 'already-there';
@@ -311,6 +333,8 @@ export interface TaskWorkflowActions {
   withdraw: (taskId: string) => Promise<number>;
   /** The state a task made into a column that asks for agreement starts in instead. */
   entryFor: (to: string) => string;
+  /** Whether the space's rule lets a task move from one state to another, as far as anybody can tell before asking. */
+  allows: (from: string, to: string) => boolean;
 }
 
 export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowActions {
@@ -320,6 +344,11 @@ export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowA
   function entryFor(to: string): string {
     const states = deps.states();
     return (states.find((s) => !needsAgreement(s)) ?? states.find((s) => s.slug !== to) ?? states[0])?.slug ?? to;
+  }
+
+  function allows(from: string, to: string): boolean {
+    const workflow = definition();
+    return !workflow || from === to || allowedMoves(workflow, from).includes(to);
   }
 
   /**
@@ -348,8 +377,7 @@ export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowA
       space's, every member holds it, and the answer would be the same after a round trip — which a
       board would spend drawing the card in a column it is about to leave again.
     */
-    const workflow = definition();
-    if (workflow && known.has(from) && from !== to && !allowedMoves(workflow, from).includes(to)) return 'not-allowed';
+    if (known.has(from) && !allows(from, to)) return 'not-allowed';
     const result = await port.move(dataset, TASK_WORKFLOW, taskId, to, { from: known.has(from) ? from : entryFor(to) });
     return readMoveResult(result);
   }
@@ -361,5 +389,5 @@ export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowA
     return port.withdraw(dataset, TASK_WORKFLOW, taskId);
   }
 
-  return { enabled, move, withdraw, entryFor };
+  return { enabled, move, withdraw, entryFor, allows };
 }

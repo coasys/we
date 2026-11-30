@@ -1611,6 +1611,97 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'TaskBlock', fields: ['title', 'status'], relations: [] },
     ],
   },
+  /*
+    A task's state written where there is no board to arrange it on: once, and only when it moves.
+  */
+  {
+    id: 'core-set-task-state',
+    note: 'core.setTaskState writes the state a move through the workflow left a task in',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'TaskBlock', id: 'urn:example:a', fields: { title: 'A', status: 'todo' } }],
+    operation: 'setTaskState',
+    args: { task: 'urn:example:a', state: 'review' },
+    invocationId: '00000000-0000-4000-8000-0000000000a0',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskBlock', fields: ['title', 'status'], relations: [] }],
+  },
+  /*
+    What moving work into a state asks for is changed only by whoever administers the space, whatever
+    the space's policy lets members edit: a member could otherwise lower a state's approvals, move
+    their own task, and put them back. A rename asks no such thing.
+  */
+  {
+    id: 'core-update-task-state-not-admin',
+    note: 'core.updateTaskState changing a state’s approvals fails as notAdmin for an invoker who holds no admin grant, and changes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 1 },
+    invocationId: '00000000-0000-4000-8000-0000000000a1',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-revoked-admin',
+    note: 'core.updateTaskState changing what a state asks to be there fails as notAdmin for an invoker whose admin grant was revoked',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      {
+        entity: 'RoleGrant',
+        id: 'urn:example:grant',
+        fields: { role: 'admin', agent: VECTOR_INVOKER, revokedAt: '2026-01-01T00:00:00.000Z' },
+      },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approverKind: '' },
+    invocationId: '00000000-0000-4000-8000-0000000000a2',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approverKind'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-rename',
+    note: 'core.updateTaskState renaming a state needs no admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', name: 'In review', color: 'orange' },
+    invocationId: '00000000-0000-4000-8000-0000000000a3',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'slug', 'color'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-admin',
+    note: 'core.updateTaskState changing a state’s approvals succeeds for an invoker holding a standing admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: VECTOR_INVOKER } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invocationId: '00000000-0000-4000-8000-0000000000a4',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-add-task-state-evidence-not-admin',
+    note: 'core.addTaskStateEvidence fails as notAdmin for an invoker who holds no admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:done', fields: { name: 'Done', slug: 'done', semantic: 'done' } },
+    ],
+    operation: 'addTaskStateEvidence',
+    args: { slug: 'done', requirement: { entity: 'CollectionBlock', via: 'responses' } },
+    invocationId: '00000000-0000-4000-8000-0000000000a5',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'evidence'], relations: [] }],
+  },
   {
     id: 'core-remove-board-column',
     note: 'core.removeBoardColumn hands the column’s cards to the board and deletes the column, never a card',

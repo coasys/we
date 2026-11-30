@@ -126,6 +126,35 @@ const settingWritten = (settings: string) => {
   return `count(keys(${group})) > 0 ? put(${settings}, group, ${group}) : pick(${settings}, without(keys(${settings}), group))`;
 };
 
+/*
+  What moving work into a state asks for — its approvals, whose approval counts, what must be there
+  first — decides whether a move needs agreement at all. So only whoever administers the space may
+  change it: under a policy where every member may edit anything, a member could otherwise lower a
+  state's approvals, move their task, and put them back. The host's write check holds that for every
+  write; it is checked here too, inside the operation, so the operation says why before anything is
+  tried, and a host running it with no such check holds the rule as well. Reading the grants is
+  allowed; an operation never writes them.
+
+  A grant names a person, and the invoker is the key they speak from, so this holds where a person is
+  one key.
+*/
+const ADMIN_ONLY = { notAdmin: 'Only whoever administers this space can change what moving work needs.' };
+
+/** The invoker's standing grants of `admin`, and the check refusing an invoker with none. */
+const adminOnly = (when?: string): OperationStep[] => [
+  {
+    find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin', agent: { $: 'invoker' } } },
+    ...(when ? { when: { $: when } } : {}),
+  },
+  {
+    check: { condition: { $: 'adminGrants.exists(g, !g.revokedAt)' }, error: 'notAdmin' },
+    ...(when ? { when: { $: when } } : {}),
+  },
+];
+
+/** Whether an update of a state is given anything about what moving into it asks for. */
+const CHANGES_AGREEMENT = '(approvals ?? approverKind ?? evidence ?? null) != null';
+
 const spaceParam: OperationParam = { type: 'string', required: true, description: 'The space record’s id.' };
 const uuidParam: OperationParam = { type: 'string', required: true, description: 'The space’s dataset id.' };
 const fallbackParam: OperationParam = {
@@ -188,7 +217,7 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
   },
   updateTaskState: {
     description:
-      'Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.',
+      'Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.',
     params: {
       slug: { type: 'string', required: true, description: 'The state’s slug.' },
       name: { type: 'string', description: 'A new name; empty or absent keeps the old one.' },
@@ -204,9 +233,10 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       },
       evidence: { type: 'json', description: 'What must be there first, as the state stores it; empty clears it.' },
     },
-    errors: { unknownState: 'This space has no state by that slug.' },
+    errors: { unknownState: 'This space has no state by that slug.', ...ADMIN_ONLY },
     steps: [
       ...bySlug('TaskState', 'unknownState'),
+      ...adminOnly(CHANGES_AGREEMENT),
       editBySlug('TaskState', {
         icon: { $: 'icon' },
         color: { $: 'color' },
@@ -219,7 +249,8 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     ],
   },
   addTaskStateEvidence: {
-    description: 'Add one requirement to what a state asks to be there before work moves into it.',
+    description:
+      'Add one requirement to what a state asks to be there before work moves into it. Only whoever administers the space may.',
     params: {
       slug: { type: 'string', required: true, description: 'The state’s slug.' },
       requirement: {
@@ -228,9 +259,10 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
         description: 'One requirement as the state stores it: { entity, where?, via?, min? }.',
       },
     },
-    errors: { unknownState: 'This space has no state by that slug.' },
+    errors: { unknownState: 'This space has no state by that slug.', ...ADMIN_ONLY },
     steps: [
       ...bySlug('TaskState', 'unknownState'),
+      ...adminOnly(),
       ...onNamed((id) => [
         {
           update: {
@@ -243,14 +275,16 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     ],
   },
   removeTaskStateEvidence: {
-    description: 'Take one requirement, by its position, out of what a state asks to be there first.',
+    description:
+      'Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.',
     params: {
       slug: { type: 'string', required: true, description: 'The state’s slug.' },
       index: { type: 'number', required: true, description: 'Its position in the list, from 0.' },
     },
-    errors: { unknownState: 'This space has no state by that slug.' },
+    errors: { unknownState: 'This space has no state by that slug.', ...ADMIN_ONLY },
     steps: [
       ...bySlug('TaskState', 'unknownState'),
+      ...adminOnly(),
       ...onNamed((id) => {
         const kept = `concat(slice(${id}.evidence, 0, index), slice(${id}.evidence, index + 1))`;
         // None left is no requirement at all, stored as nothing rather than as an empty list.

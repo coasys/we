@@ -348,42 +348,62 @@ restarting in the first column. How a backend does that is its own: the AD4M ada
 state no board shows and places the run out of it. A task made straight into a column that asks for
 agreement starts in the first column that does not, and asks.
 
+**A task's state changes through one ask.** The drop, the Approve and Withdraw on a card, an agent
+acting for somebody, and Keep on a suggestion all call `workflowStore.moveRecord('TaskStates', task, { to, … })`. It runs one move of one card at a time,
+in the order they were asked for (`stores/workflow/taskStateWorkflow.ts`): it waits while the space's
+states have not been read, refuses a move the rule forbids before sending anything, settles a staged
+suggestion for the task's state, asks the workflow, and only once the move has happened writes the
+state. A move made on a board passes the column it joins, the column it leaves and where it was dropped,
+and then the state and the arrangement are one write, `core.moveCard`; without a board the state is
+written alone, by `core.setTaskState`. A move that is waiting writes nothing, so nothing is drawn ahead
+of it. The outcome is said once, there.
+
+**The write check refuses the rest.** Beside the space's policy, the one write check every backend asks
+before a write holds a rule of its own (`taskStatusWrite`, a kernel with recorded vectors): a create or an
+edit that sets a task's state into a state asking for agreement, past the workflow, is refused with
+"Moving this to Review needs agreement. Ask for the move instead." It matches the field whose declaration
+names the `taskState` vocabulary, not the entity's name, so a model a community defines with such a
+field is held to it too. It reads only what the host holds — never the workflow port — so it answers
+the same while an operation is worked out ahead of its run as in the run. It believes a move happened
+where the workflow's watch has the task in that state, or where this agent's own ask just made it
+happen and the watch has not reported on the task since; any later report about the task is believed
+instead, so somebody else's move cannot leave a stale "agreed" behind. While the space's states have not
+been read, or could not be, a write changing a task's state is refused as unreadable, as the policy
+refuses what it cannot judge: a read that has not answered must not count as "nothing asks".
+
+**What moving into a state asks for is changed only by whoever administers the space.** Otherwise, where
+the policy lets every member edit anything, a member could lower a state's approvals, write the state,
+and put them back. So `core.updateTaskState` (when it is given approvals, an approver kind or evidence),
+`core.addTaskStateEvidence` and `core.removeTaskStateEvidence` read the invoker's admin grant inside the
+operation and fail with `notAdmin` without one. The gate is in the operation, so it holds under every
+preset and for every caller of it; a rename or a colour needs no admin. The grant names a person and the
+invoker is the key they write with, so this holds where a person is one key, as the policy does.
+
+**A suggestion is kept by asking.** A pass's writes and a backend's own `accept` of a staged suggestion are
+made by the backend, and on a backend whose accept commits the staged values itself they never reach the
+write check. So the host's one wrapper of `accept` (`interpretation.accept` in `moduleHostServices`) is the
+only guard there: where the staged values put a task into a state asking for agreement, it keeps the
+other values, asks for the move as whoever pressed Keep, and drops the staged state only once the ask has
+answered, so a failed ask leaves the suggestion where it was. A record the suggestion makes is kept
+property by property, standing where it would have started until the move happens. And the hint a pass
+is given offers only the states that ask for nothing. This covers this app's Keep and its passes; another
+app's accept is unguarded, as `peers` enforcement says.
+
+**Undoing a move is a move.** A task's move is undone by asking for the move back through `moveRecord`,
+never by writing the old state: a raw write of `status` back into a state that asks for agreement is
+refused like any other, and one out of it would leave the workflow and the state disagreeing.
+
 **What this does and does not protect.** A move nobody agreed to is one nobody's board shows. How far
 a rule holds beyond that is the backend's to say, and it says so in `WorkflowCapabilities.enforcement`.
 On a peer-to-peer backend (`peers`) the rules are data in the space like everything else, and a member
 with a modified client can still rewrite them or write `status` directly — which other surfaces would
 then show: a board a group moves forward together, not enforcement. A backend with one authority
-(`server`) can refuse such a write outright. Either way, writing `status` past the workflow is something
-every surface that reads `status` has to live with until it moves through the workflow too.
+(`server`) can refuse such a write outright. The write check holds for every writer in this app; a write
+made by other software is judged by nothing but that software.
 
-**Not built yet:** other writers of `status` — the inspector, interpretation's suggestions — still write
-it directly in a space with a workflow, so such an edit shows everywhere except the board. Routing them
-through the workflow is the natural next step.
-
-## Boards a person does not create
-
-- **Everything** — the space's own board, gathering from the space collection and named by the
-  space's `board` role. A new space's starter writes it, with a column per state the starter seeds;
-  in a space whose starter made none, it is made the first time somebody presses "make a board".
-- **A call's board** — gathering from the call, parented to it so an anchored Boards view lists it,
-  and pointed at by the call's `board`. Made by **the first interpretation pass that leaves the call
-  holding a task** — not when somebody opens the route.
-
-Neither is created on a route mounting. Writing records into a space everybody shares as a side
-effect of navigating would have every member who opened the tab racing to create the same board; a
-pass runs on exactly one node, and Everything is made once, by the person creating the space or by a
-deliberate click.
-
-The rule for a call's board is "once it holds a task" rather than "once a pass produced anything", so
-an events-only call does not get an empty kanban nobody can explain. `InterpretationResult` carries
-ids and no types, so one query decides it — after an LLM round trip, where its cost is nothing. See
-`ensureBoardFor`, reached through the host's pass-settled hook, which names a collection and nothing
-else like every other member of that surface.
-
-Two people clicking at the same moment on two nodes still create two records — there is no
-coordination point — but only one is ever _the_ board, because `CollectionBlock.board` is
-single-valued and converges, and two `board` roles resolve to the newest. The loser is indistinguishable from a board
-somebody made, which is a harmless outcome rather than one needing a rule nobody would remember.
+The move and the write are two acts. If the write fails after the move happened, the workflow is ahead
+of `status`, and the board, which reads the workflow first, still draws the card where it is; `status`
+can lag a real move, but never claim one nobody agreed to.
 
 ## Rules that are easy to break
 
@@ -444,15 +464,15 @@ module writing `tag: 'transcript'` into `TextBlock.style`. Which board is canoni
 
 ## Where the pieces are
 
-| Piece              | File                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The board fragment | `packages/templates/kit/src/we/taskBoard.ts`                                                                                                                                                                                                                                                                                                                                                                                             |
-| The working out    | `packages/app-shell/src/shared/kernels/boardArrangement.ts` (the pure kernel, with recorded vectors) and `packages/app-shell/src/shared/sources/arrangedBoard.ts` (people, workflow, vocabulary)                                                                                                                                                                                                                                         |
-| The view           | `packages/templates/views/src/views/BoardsView/index.ts`                                                                                                                                                                                                                                                                                                                                                                                 |
-| The writes         | Declared operations in `packages/entities/src/manifest/operations/boards.ts` (`core.createBoard`, `core.openBoardFor`, `core.ensureBoardFor`, `core.moveCard` …); the host around them — what is drawn ahead, a workflow's agreement — in `packages/app-shell/src/shared/boards.ts`, surfaced on `spaceStore`. A template makes a board and adds or renames a column through the operation itself, since nothing is drawn ahead of those |
-| The vocabulary     | `packages/entities/src/manifest/TaskState.ts`, and Settings → Vocabulary                                                                                                                                                                                                                                                                                                                                                                 |
-| Who is on the work | `packages/entities/src/manifest/Involvement.ts` and `InvolvementType.ts`; the writes in `packages/app-shell/src/shared/involvements.ts`; the read in `sources/involvement.ts`; the filter in `packages/templates/kit/src/we/peopleFilter.ts`                                                                                                                                                                                             |
-| Agreement          | `packages/app-shell/src/shared/taskWorkflow.ts` (what task states mean as a workflow), the workflow port in `packages/backend-system/shared/src/workflows.ts`, and its AD4M and in-memory implementations                                                                                                                                                                                                                                |
-| The order splice   | `packages/app-shell/src/shared/shapes/subsetOrder.ts`                                                                                                                                                                                                                                                                                                                                                                                    |
-| The anchor         | `packages/templates/kit/src/we/anchor.ts`                                                                                                                                                                                                                                                                                                                                                                                                |
-| The showcase       | `packages/templates/showcase/src/TrelloTemplate.schema.ts` — the same fragment, over posts, as lanes                                                                                                                                                                                                                                                                                                                                     |
+| Piece              | File                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The board fragment | `packages/templates/kit/src/we/taskBoard.ts`                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The working out    | `packages/app-shell/src/shared/kernels/boardArrangement.ts` (the pure kernel, with recorded vectors) and `packages/app-shell/src/shared/sources/arrangedBoard.ts` (people, workflow, vocabulary)                                                                                                                                                                                                                                                             |
+| The view           | `packages/templates/views/src/views/BoardsView/index.ts`                                                                                                                                                                                                                                                                                                                                                                                                     |
+| The writes         | Declared operations in `packages/entities/src/manifest/operations/boards.ts` (`core.createBoard`, `core.openBoardFor`, `core.ensureBoardFor`, `core.moveCard` …); the host around them — what is drawn ahead, handing a task's move to the task workflow — in `packages/app-shell/src/shared/boards.ts`, surfaced on `spaceStore`. A template makes a board and adds or renames a column through the operation itself, since nothing is drawn ahead of those |
+| The vocabulary     | `packages/entities/src/manifest/TaskState.ts`, and Settings → Vocabulary                                                                                                                                                                                                                                                                                                                                                                                     |
+| Who is on the work | `packages/entities/src/manifest/Involvement.ts` and `InvolvementType.ts`; the writes in `packages/app-shell/src/shared/involvements.ts`; the read in `sources/involvement.ts`; the filter in `packages/templates/kit/src/we/peopleFilter.ts`                                                                                                                                                                                                                 |
+| Agreement          | `packages/app-shell/src/shared/taskWorkflow.ts` (what task states mean as a workflow), `packages/app-shell/src/shared/stores/workflow/taskStateWorkflow.ts` (the one ask, and the rule beside the policy in the write check), `packages/app-shell/src/shared/kernels/taskStatusWrite.ts` (the rule, with recorded vectors), and the workflow port in `packages/backend-system/shared/src/workflows.ts` with its implementations                              |
+| The order splice   | `packages/app-shell/src/shared/shapes/subsetOrder.ts`                                                                                                                                                                                                                                                                                                                                                                                                        |
+| The anchor         | `packages/templates/kit/src/we/anchor.ts`                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| The showcase       | `packages/templates/showcase/src/TrelloTemplate.schema.ts` — the same fragment, over posts, as lanes                                                                                                                                                                                                                                                                                                                                                         |

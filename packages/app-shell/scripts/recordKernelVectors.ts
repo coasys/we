@@ -15,6 +15,7 @@ import { arrangeBoard, type BoardArrangementInput } from '../src/shared/kernels/
 import { connectionKey } from '../src/shared/kernels/connectionKey';
 import * as dockLayout from '../src/shared/kernels/dockLayout';
 import { recordCatalog, type RecordCatalogInput } from '../src/shared/kernels/recordCatalog';
+import { taskStatusRefusal, type TaskStatusWriteInput } from '../src/shared/kernels/taskStatusWrite';
 import { isUnder, rowFor, type RowInput, seatInRow } from '../src/shared/kernels/treeRanks';
 import {
   type InvolvementKindOrderInput,
@@ -581,6 +582,110 @@ writeFileSync(
         output: asJson(walkOf(branchedDefinition, branched, c.state)),
       })),
     ],
+    null,
+    2,
+  )}\n`,
+);
+
+// ── Task status writes ────────────────────────────────────────────────────────
+
+const agreementStates = {
+  status: 'enabled' as const,
+  states: [
+    { slug: 'todo', name: 'To do', needsAgreement: false },
+    { slug: 'doing', name: 'Doing', needsAgreement: false },
+    { slug: 'review', name: 'Review', needsAgreement: true },
+    { slug: 'done', name: 'Done', needsAgreement: true },
+  ],
+};
+const statusEdit = (status: string, extra: Partial<TaskStatusWriteInput> = {}): TaskStatusWriteInput => ({
+  action: 'TaskBlock.edit',
+  kind: 'edit',
+  data: { status },
+  before: { status: 'todo', title: 'Ship it' },
+  stateField: 'status',
+  workflow: agreementStates,
+  agreed: undefined,
+  ...extra,
+});
+const statusCreate = (status: string, extra: Partial<TaskStatusWriteInput> = {}): TaskStatusWriteInput => ({
+  action: 'TaskBlock.create',
+  kind: 'create',
+  data: { title: 'Ship it', status },
+  before: null,
+  stateField: 'status',
+  workflow: agreementStates,
+  agreed: undefined,
+  ...extra,
+});
+
+const taskStatusCases: { name: string; input: TaskStatusWriteInput }[] = [
+  {
+    name: 'disabled: an edit into any state passes',
+    input: statusEdit('done', { workflow: { status: 'disabled' } }),
+  },
+  {
+    name: 'unknown: an edit that changes the state is refused as unreadable',
+    input: statusEdit('doing', { workflow: { status: 'unknown' } }),
+  },
+  {
+    name: 'unknown: an edit of another field passes',
+    input: statusEdit('todo', { data: { title: 'Ship it today' }, workflow: { status: 'unknown' } }),
+  },
+  {
+    name: 'unknown: re-writing the state the record holds passes',
+    input: statusEdit('todo', { workflow: { status: 'unknown' } }),
+  },
+  {
+    name: 'unknown: a create with a state is refused as unreadable',
+    input: statusCreate('todo', { workflow: { status: 'unknown' } }),
+  },
+  { name: 'enabled: a create at a state that asks for nothing passes', input: statusCreate('todo') },
+  { name: 'enabled: a create into a state that asks for agreement is refused', input: statusCreate('review') },
+  { name: 'enabled: an edit of another field passes', input: statusEdit('todo', { data: { title: 'Ship it today' } }) },
+  { name: 'enabled: an edit to the state the record holds passes', input: statusEdit('todo') },
+  {
+    name: 'enabled: an edit back to an agreement state the record already holds passes',
+    input: statusEdit('review', { before: { status: 'review' } }),
+  },
+  { name: 'enabled: an edit into a state that asks for nothing passes', input: statusEdit('doing') },
+  { name: 'enabled: an edit into an agreement state nobody agreed to is refused', input: statusEdit('review') },
+  {
+    name: 'enabled: an edit into the agreement state the workflow has the record in passes',
+    input: statusEdit('review', { agreed: 'review' }),
+  },
+  {
+    name: 'enabled: an edit into an agreement state the workflow has the record elsewhere is refused',
+    input: statusEdit('review', { agreed: 'doing' }),
+  },
+  {
+    name: 'enabled: a state that asks only for something to be there still asks',
+    input: statusEdit('proof', {
+      workflow: { status: 'enabled', states: [{ slug: 'proof', name: 'Proven', needsAgreement: true }] },
+    }),
+  },
+  { name: 'enabled: a state the space does not have asks for nothing', input: statusEdit('archived') },
+  { name: 'enabled: clearing the state passes', input: statusEdit('') },
+  {
+    name: 'an entity with no state field: every write passes',
+    input: statusEdit('review', { action: 'CollectionBlock.edit', stateField: null }),
+  },
+  {
+    name: 'a state field by another name is the one judged',
+    input: {
+      ...statusEdit('review'),
+      action: 'Ticket.edit',
+      data: { stage: 'review' },
+      before: { stage: 'todo' },
+      stateField: 'stage',
+    },
+  },
+];
+
+writeFileSync(
+  out('taskStatusWrite'),
+  `${JSON.stringify(
+    taskStatusCases.map((c) => ({ name: c.name, input: c.input, output: taskStatusRefusal(c.input) })),
     null,
     2,
   )}\n`,

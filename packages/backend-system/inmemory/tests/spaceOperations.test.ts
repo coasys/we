@@ -61,7 +61,11 @@ describe('task states', () => {
     expect(await errorOf(run('createTaskState', { name: 'Blocked' }))).toBe('precondition:slugTaken');
   });
 
+  // What moving into a state asks for is whoever administers the space's to change.
+  const administer = () => model('RoleGrant').create(dataset, { role: 'admin', agent: ME });
+
   it('edits the record a slug names, keeping the name when none is given and ignoring an unknown meaning', async () => {
+    await administer();
     await model('TaskState').create(dataset, { name: 'Doing', slug: 'doing', semantic: 'active' });
     await run('updateTaskState', { slug: 'doing', name: ' ', color: 'red', semantic: 'nonsense', approvals: 2 });
     expect((await all('TaskState')).map((s) => [s.name, s.color, s.semantic, s.approvals])).toEqual([
@@ -74,7 +78,22 @@ describe('task states', () => {
     expect(await errorOf(run('updateTaskState', { slug: 'nope', name: 'x' }))).toBe('precondition:unknownState');
   });
 
+  it('lets only whoever administers the space change what moving into a state asks for', async () => {
+    await model('TaskState').create(dataset, { name: 'Doing', slug: 'doing', semantic: 'active' });
+    expect(await errorOf(run('updateTaskState', { slug: 'doing', approvals: 2 }))).toBe('precondition:notAdmin');
+    expect(await errorOf(run('updateTaskState', { slug: 'doing', evidence: '' }))).toBe('precondition:notAdmin');
+    expect(
+      await errorOf(run('addTaskStateEvidence', { slug: 'doing', requirement: { entity: 'CollectionBlock' } })),
+    ).toBe('precondition:notAdmin');
+    expect(await errorOf(run('removeTaskStateEvidence', { slug: 'doing', index: 0 }))).toBe('precondition:notAdmin');
+    // A rename, a colour and a meaning ask nothing of who moves work.
+    await run('updateTaskState', { slug: 'doing', name: 'Underway', color: 'red', semantic: 'blocked' });
+    expect(await all('TaskState')).toMatchObject([{ name: 'Underway', color: 'red', semantic: 'blocked' }]);
+    expect((await all('TaskState'))[0]?.approvals ?? 1).toBe(1);
+  });
+
   it('adds and removes evidence requirements, and stores none as nothing', async () => {
+    await administer();
     await run('createTaskState', { name: 'Done', semantic: 'done' });
     await run('addTaskStateEvidence', { slug: 'done', requirement: { entity: 'CollectionBlock', via: 'responses' } });
     await run('addTaskStateEvidence', { slug: 'done', requirement: { entity: 'ImageBlock', min: 2 } });

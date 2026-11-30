@@ -510,7 +510,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: adds to CollectionBlock.children; creates a CollectionBlock
 
-- ops.core.addTaskStateEvidence — Add one requirement to what a state asks to be there before work moves into it.
+- ops.core.addTaskStateEvidence — Add one requirement to what a state asks to be there before work moves into it. Only whoever administers the space may.
   Params: slug: string (required) — The state’s slug.; requirement: object (required) — One requirement as the state stores it: { entity, where?, via?, min? }.
   Returns: nothing
   Writes: edits a TaskState
@@ -655,7 +655,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: adds to CollectionBlock.arranges; adds to CollectionBlock.children; deletes a CollectionBlock; removes from CollectionBlock.arranges; removes from CollectionBlock.children (destructive)
 
-- ops.core.removeTaskStateEvidence — Take one requirement, by its position, out of what a state asks to be there first.
+- ops.core.removeTaskStateEvidence — Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.
   Params: slug: string (required) — The state’s slug.; index: number (required) — Its position in the list, from 0.
   Returns: nothing
   Writes: edits a TaskState
@@ -770,6 +770,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a SpacePreference; deletes a SpacePreference; edits a SpacePreference (may write many records in one call, destructive)
 
+- ops.core.setTaskState — Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.
+  Params: task: string (required) — The task.; state: string (required) — The state’s slug.
+  Returns: nothing
+  Writes: edits a TaskBlock
+
 - ops.core.setTaskStateRetired — Withdraw a state from use, or bring it back, leaving the work in it as it is.
   Params: slug: string (required) — The state’s slug.; retired: boolean (required) — Withdrawn from use, or brought back.
   Returns: nothing
@@ -805,7 +810,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: creates a LocationBlock; deletes a LocationBlock; edits a Space (destructive)
 
-- ops.core.updateTaskState — Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.
+- ops.core.updateTaskState — Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.
   Params: slug: string (required) — The state’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; anything else is ignored.; approvals: number — How many must agree to a move into it.; approverKind: string — The involvement kind whose holders’ approval counts; empty for anybody’s.; evidence: json — What must be there first, as the state stores it; empty clears it.
   Returns: nothing
   Writes: edits a TaskState

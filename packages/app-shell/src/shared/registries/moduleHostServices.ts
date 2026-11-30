@@ -113,6 +113,17 @@ export interface ModuleHostServices {
    */
   call?: CallKernel;
   interpretation?: InterpretationPort;
+  /**
+   * Keep a staged suggestion that would put a record into a state asking for agreement, by asking for
+   * the move — published by the task workflow. Answers `undefined` for a suggestion it does not concern,
+   * which is then kept as it is. See `interpretation.accept` below.
+   */
+  keepWithAgreement?: (
+    dataset: DatasetHandle,
+    id: string,
+    property: string | undefined,
+    port: InterpretationPort,
+  ) => Promise<boolean | undefined>;
   languageModel?: LanguageModelPort;
   /** Where a module's `notify` lands — a toast, in this host. */
   notify?: (tone: NotifyTone, message: string, options?: NotifyOptions) => void;
@@ -675,10 +686,19 @@ export function createModuleStoreDeps(
         if (collection && services.proposalsForCollection) return services.proposalsForCollection(dataset, collection);
         return services.interpretation.proposals(dataset);
       },
+      /*
+        The one way a module keeps a suggestion. A staged state that asks for agreement is not kept: the
+        move is asked for, as the person pressing Keep, and the staged value dropped once the ask has
+        answered (`keepWithAgreement`). This is the only guard there is on a backend whose accept
+        commits the staged values itself, without asking the write check every other write goes
+        through — and it covers only this app's Keep, which is as far as a rule kept by members'
+        software reaches.
+      */
       accept: async (id, property, target) => {
         const dataset = targeted(target);
         if (!dataset || !services.interpretation) return false;
-        return services.interpretation.accept(dataset, id, property);
+        const kept = await services.keepWithAgreement?.(dataset, id, property, services.interpretation);
+        return kept ?? services.interpretation.accept(dataset, id, property);
       },
       reject: async (id, property, target) => {
         const dataset = targeted(target);

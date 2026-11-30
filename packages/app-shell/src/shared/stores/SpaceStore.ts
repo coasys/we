@@ -34,6 +34,7 @@ import type { AppDataset } from './DatasetStore';
 import { createSpaceExtraction, type SpaceExtraction, type SpaceExtractionDeps } from './interpretation/extraction';
 import type { ProfileStore } from './ProfileStore';
 import type { ContentHomes } from './RecordStore';
+import type { ShapeStore } from './ShapeStore';
 import { createCallExports } from './space/callExports';
 import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
@@ -42,7 +43,7 @@ import { createSpaceInvolvements } from './space/involvements';
 import { createSpaceModules, type SpaceModulesDeps } from './space/modules';
 import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigation';
 import { createSpaceOnScreen } from './space/onScreen';
-import { createSpaceRoles } from './space/roles';
+import { composeWriteCheck, createSpaceRoles } from './space/roles';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
 import type {
@@ -647,7 +648,9 @@ export interface SpaceStoreDeps {
   operations: SpaceContext['operations'];
   profileStore: SpaceDetailsDeps['profileStore'] & Pick<ProfileStore, 'didsOf'>;
   routeStore: SpaceListDeps['routeStore'] & SpaceNavigationDeps['routeStore'];
-  shapeStore: SpaceListDeps['shapeStore'] & SpaceExtractionDeps['shapeStore'];
+  shapeStore: SpaceListDeps['shapeStore'] &
+    SpaceExtractionDeps['shapeStore'] &
+    Partial<Pick<ShapeStore, 'spaceShapes'>>;
   shellStore: SpaceNavigationDeps['shellStore'] & SpaceModulesDeps['shellStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
@@ -677,9 +680,12 @@ export interface SpaceStoreLends {
   contentHomes: ContentHomes;
   /** What each module's settings resolve to here, for the module registry. */
   moduleSettings: (group: string) => Record<string, SettingValue>;
-  /** What the space lends modules: where the agent is, and a board's hook. */
+  /** What the space lends modules: where the agent is, a board's hook, and keeping a suggestion that asks for agreement. */
   moduleHostServices: ModuleHostServices;
-  /** Whether a write is allowed, asked by every backend before it writes. */
+  /**
+   * Whether a write is allowed, asked by every backend before it writes: the space's policy, and the
+   * agreement its task states ask for.
+   */
   writeCheck: EntityWriteCheck;
   /** How a dataset's identity domain is found, for the operations that derive ids within it. */
   identityDomain: (dataset: unknown) => Promise<IdentityDomain>;
@@ -800,6 +806,8 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...ctx,
     currentSpace: onScreen.currentSpace,
     taskStates: taskStates.taskStates,
+    taskStatesRead: taskStates.taskStatesRead,
+    shapes: shapeStore.spaceShapes,
     writes,
     canAdministerCurrentSpace,
     taskWorkflowLive: host.taskWorkflowLive,
@@ -819,7 +827,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const content = createSpaceContent({
     ...ctx,
     navigation,
-    taskStates: { offeredTaskStates: taskStates.offeredTaskStates, boardWorkflow: taskWorkflow.boardWorkflow },
+    taskStates: { offeredTaskStates: taskStates.offeredTaskStates, boardTasks: taskWorkflow.boardTasks },
   });
   taskStates.provideSpaceBoard(content.members.addStateToSpaceBoard);
 
@@ -867,6 +875,12 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     now: () => platform.now(),
   });
 
+  /*
+    The one check every backend asks before a write: the space's policy, then the agreement its task
+    states ask for — two rules, composed here and registered once by the composition (`wireHost`).
+  */
+  const writeCheck = composeWriteCheck(toasts, [roles.policyCheck, taskWorkflow.agreementCheck]);
+
   const store: SpaceStore = {
     ...spaces.members,
     ...navigation.members,
@@ -897,8 +911,9 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       moduleHostServices: {
         ...navigation.moduleHostServices,
         ...content.moduleHostServices,
+        ...taskWorkflow.moduleHostServices,
       },
-      writeCheck: roles.writeCheck,
+      writeCheck,
       identityDomain: spaces.identityDomain,
     },
     parts: { taskWorkflow, extraction },

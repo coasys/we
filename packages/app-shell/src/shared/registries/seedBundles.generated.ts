@@ -5619,7 +5619,7 @@ export const seedBundles: Bundle[] = [
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
-                                                                                  { $: 'ask.to' },
+                                                                                  { to: { $: 'ask.to' } },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5670,7 +5670,7 @@ export const seedBundles: Bundle[] = [
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
-                                                                                  { $: 'to.name' },
+                                                                                  { to: { $: 'to.name' } },
                                                                                 ],
                                                                               },
                                                                             },
@@ -27883,7 +27883,7 @@ export const seedBundles: Bundle[] = [
                                                                                     args: [
                                                                                       { $: 'workflowStore.open.name' },
                                                                                       { $: 'rec.record' },
-                                                                                      { $: 'move.to' },
+                                                                                      { to: { $: 'move.to' } },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -27935,7 +27935,7 @@ export const seedBundles: Bundle[] = [
                                                                                 args: [
                                                                                   { $: 'workflowStore.open.name' },
                                                                                   { $: 'rec.record' },
-                                                                                  { $: 'to.name' },
+                                                                                  { to: { $: 'to.name' } },
                                                                                 ],
                                                                               },
                                                                             },

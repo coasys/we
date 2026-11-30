@@ -117,7 +117,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           shapeStore: { spaceShapes: adoptedShapes } as never,
           parts: {
             watches: createWorkflowWatches({ reactivity, sessionStore, datasetStore }),
-            taskWorkflow: { archivedWorkflows: () => [] },
+            taskWorkflow: {
+              archivedWorkflows: () => [],
+              moveTask: () => Promise.resolve('moved'),
+              withdrawTask: () => Promise.resolve(),
+            },
           },
         });
       }),
@@ -231,7 +235,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await vi.waitFor(() => expect(store.workflows().find((f) => f.name === 'live')?.running).toBe(1));
       await workflowPort.start(dataset, 'live', 'l2');
       await vi.waitFor(() => expect(store.workflows().find((f) => f.name === 'live')?.running).toBe(2));
-      await store.moveRecord('live', 'l1', 'published');
+      await store.moveRecord('live', 'l1', { to: 'published' });
       await vi.waitFor(() => expect(store.workflows().find((f) => f.name === 'live')?.running).toBe(1));
     });
   });
@@ -255,7 +259,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await vi.waitFor(() => expect(store.startable().map((f) => f.name)).toContain('staged'));
       await store.startWorkflow('staged', 'a1');
       await store.startWorkflow('staged', 'a2');
-      await store.moveRecord('staged', 'a1', 'review');
+      await store.moveRecord('staged', 'a1', { to: 'review' });
       await workflowPort.start(dataset, 'staged', 'a3', { at: 'published' });
 
       const staged = () => store.active().filter((row) => row.workflow === 'staged');
@@ -370,7 +374,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.open()?.records[0]?.title).toBe('Record m1');
 
       // The run moving is the next time the list changes; the record is looked for again then.
-      await store.moveRecord('memos', 'm1', 'published');
+      await store.moveRecord('memos', 'm1', { to: 'published' });
       await vi.waitFor(() => expect(store.open()?.records[0]?.title).toBe('Rent is due'));
     });
   });

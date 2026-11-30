@@ -5765,7 +5765,7 @@
                                                                               "args": [
                                                                                 { "$": "inWorkflow.workflow" },
                                                                                 { "$": "row.id" },
-                                                                                { "$": "ask.to" }
+                                                                                { "to": { "$": "ask.to" } }
                                                                               ]
                                                                             }
                                                                           },
@@ -5820,7 +5820,7 @@
                                                                               "args": [
                                                                                 { "$": "inWorkflow.workflow" },
                                                                                 { "$": "row.id" },
-                                                                                { "$": "to.name" }
+                                                                                { "to": { "$": "to.name" } }
                                                                               ]
                                                                             }
                                                                           },
@@ -25744,7 +25744,7 @@
                                                                                   "args": [
                                                                                     { "$": "workflowStore.open.name" },
                                                                                     { "$": "rec.record" },
-                                                                                    { "$": "move.to" }
+                                                                                    { "to": { "$": "move.to" } }
                                                                                   ]
                                                                                 }
                                                                               },
@@ -25803,7 +25803,7 @@
                                                                               "args": [
                                                                                 { "$": "workflowStore.open.name" },
                                                                                 { "$": "rec.record" },
-                                                                                { "$": "to.name" }
+                                                                                { "to": { "$": "to.name" } }
                                                                               ]
                                                                             }
                                                                           },

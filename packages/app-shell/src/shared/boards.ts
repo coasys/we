@@ -12,15 +12,15 @@
  * reason a column's arrangement is a relation rather than a `position` scalar on each card.
  *
  * What *is* here is everything a backend cannot be asked: which list to store (the visible order,
- * then the hints the screen no longer shows), what a drop means (up to three writes, the third
- * conditional on whether the target column names a state), the invariants only WE knows (a board's
+ * then the hints the screen no longer shows), what a drop means (a move of a task's state where the
+ * column names one, an arrangement alone where it does not), the invariants only WE knows (a board's
  * children are columns; a board says what it gathers), and when a shared record is allowed to come
  * into being.
  *
  * **The writes themselves are declared operations** (`core.createBoard`, `core.moveCard` … in
  * `@we/entities`' manifest), so every host, an agent and a template make the same ones. What stays
- * here is what only this host can do around them: ask a workflow, settle a staged suggestion, read
- * the space's landmarks, and say a failure in a toast. Each is invoked as the host invokes every
+ * here is what only this host can do around them: hand a task's move to the task workflow, read the
+ * space's landmarks, and say a failure in a toast. Each is invoked as the host invokes every
  * operation, so what it writes is drawn before it lands; arranging a column and ordering a board's
  * columns are a template's own `ops.core.arrangeColumn` and `ops.core.reorderBoardColumns`.
  *
@@ -28,13 +28,14 @@
  * acting, what the community's states are, and how a failure reaches a person — arrive as
  * `BoardDeps` rather than as imports.
  */
+import { isPolicyRefusal } from '@we/backend-shared';
 import { CollectionBlock, type DatasetProxy, getEntityForDataset, type TaskBlock } from '@we/entities';
 
 import { heldRecord } from './heldFirst';
 import type { Operations } from './invokeOperation';
 import { spliceSubsetOrder } from './shapes/subsetOrder';
 import { readSpaceLandmarks, readSpaceRoot } from './spaceLandmarks';
-import type { TaskMoveOutcome } from './taskWorkflow';
+import type { MoveOutcome, RecordMove } from './taskWorkflow';
 
 /** What the board actions need from the app around them. */
 export interface BoardDeps {
@@ -57,40 +58,23 @@ export interface BoardDeps {
   /** The space's landmarks changed — a board was made the space's — so whatever holds them reads again. */
   landmarksChanged?: () => void;
   /**
-   * Drop a staged suggestion for one property of one record, if extraction left one there.
-   *
-   * A proposed task carries the model's `status` on its overlay until somebody presses Keep, and Keep
-   * copies every staged value onto the record. So a card dragged to Doing and *then* kept jumped back
-   * to To do: the older suggestion overwrote the decision a person had just made with a drag. A human
-   * write to a property is a decision about any suggestion for it, and this is how the board says so
-   * before it writes. Optional, since a host without extraction has nothing to settle.
+   * How a task moves between states — the task workflow's (`stores/workflow/taskStateWorkflow.ts`), the
+   * one way a task's state changes. A drop into a column bound to a state is a move of the card's state
+   * with the board's arrangement alongside, asked for where the state asks for agreement and written
+   * as one transaction once it happens. Optional: without one, a drop writes the arrangement and the
+   * state directly, as a space whose states ask for nothing would.
    */
-  resolveSuggestion?: (recordId: string, property: string) => Promise<void>;
-  /**
-   * The space's task workflow, where its states ask for agreement — see `taskWorkflow.ts`.
-   *
-   * With one, a drop into a bound column *asks* for the card's new state rather than writing it: the
-   * move happens, and the arrangement and `status` are written as before, only once enough people
-   * have asked; otherwise the card stays where it was and its card says what it is waiting on.
-   * Optional, and a space whose states ask for nothing behaves exactly as if it were absent.
-   */
-  workflow?: BoardWorkflow;
+  tasks?: BoardTasks;
 }
 
-/** What the board needs from a task workflow. */
-export interface BoardWorkflow {
-  /** Whether the space's states run as a workflow at all. */
-  enabled: () => boolean;
-  /** Whether a drop into this state waits for agreement, so nothing should be drawn ahead of it. */
-  needsAgreement: (slug: string) => boolean;
-  /** The state a task's run is in, where it has one. */
-  stateOf: (taskId: string) => string | undefined;
-  /** Ask for a move. `null` means the space has no workflow after all, and the caller writes the state. */
-  move: (taskId: string, from: string, to: string) => Promise<TaskMoveOutcome>;
+/** What the board asks of the task workflow — see {@link BoardDeps.tasks}. */
+export interface BoardTasks {
+  /** Whether a task dropped or made into this state has to ask for it first. */
+  asks: (slug: string) => boolean;
   /** The state a task made into a column that asks for agreement starts in instead. */
-  entryFor: (to: string) => string;
-  /** Why a move was refused, in a sentence naming the rule — `null` to say it plainly. */
-  explain?: (from: string, to: string, outcome: TaskMoveOutcome) => string | null;
+  entryFor: (slug: string) => string;
+  /** Ask for a move, and write it as it happened, the board's arrangement with it. */
+  move: (task: string, move: RecordMove) => Promise<MoveOutcome>;
 }
 
 /** The board actions, as the store exposes them. */
@@ -113,21 +97,16 @@ export interface BoardActions {
 const taskEntity = (dataset: DatasetProxy) => getEntityForDataset('TaskBlock', dataset) as typeof TaskBlock | undefined;
 
 export function createBoardActions(deps: BoardDeps): BoardActions {
-  const { dataset, offeredStates, notify, resolveSuggestion, workflow } = deps;
+  const { dataset, offeredStates, notify, tasks } = deps;
 
   /**
    * Run one of the board operations as the signed-in agent, in the dataset given — the way the host
    * runs every operation, so what it writes is drawn before it lands.
    */
-  async function run<T>(
-    name: string,
-    args: Record<string, unknown>,
-    p: DatasetProxy,
-    before?: () => Promise<unknown>,
-  ): Promise<T> {
+  async function run<T>(name: string, args: Record<string, unknown>, p: DatasetProxy): Promise<T> {
     const invoker = deps.invoker();
     if (!invoker) throw new Error(`${name}: nobody is signed in`);
-    return (await deps.operations.invoke(name, args, { dataset: p, invoker, ...(before ? { before } : {}) })) as T;
+    return (await deps.operations.invoke(name, args, { dataset: p, invoker })) as T;
   }
 
   /** The states a new board gets a column for: the community's order, each slug once. */
@@ -271,24 +250,25 @@ export function createBoardActions(deps: BoardDeps): BoardActions {
   /**
    * Move a card from one column to another.
    *
-   * Up to three writes, because up to three things change. The card leaves one column's `arranges`
-   * and joins another's — position, which is this board's business alone. And **if the column it
-   * joins is bound to a state, the card's `status` is written too**, which every other surface
-   * reads: that is what makes "done is done" true rather than true-on-this-board. A lane writes no
-   * status, deliberately. All three are `core.moveCard`, one transaction, drawn on every surface
-   * before it lands — the target's order and the card's state together, so the card is never drawn
-   * in neither column.
+   * The card leaves one column's `arranges` and joins another's — position, which is this board's
+   * business alone. And **if the column it joins is bound to a state, the card's `status` is written
+   * too**, which every other surface reads: that is what makes "done is done" true rather than
+   * true-on-this-board. A lane writes no status, deliberately. Either way it is `core.moveCard`, one
+   * transaction, drawn on every surface before it lands — the target's order and the card's state
+   * together, so the card is never drawn in neither column.
    *
    * `orderedIds` is where it lands, and without it a drop would only ever append. `we-sortable`
    * reports the target zone's whole new order alongside the move, so the card can be seated exactly
    * where it was dropped. `columnOrder` is the target column's whole order, for a drop into a column
    * showing only part of itself (see `spliceSubsetOrder`).
    *
-   * ## Why this is a store action and not a template's operation call
+   * ## Why a task's drop goes through the task workflow
    *
-   * Two things around the write only the host can do: a staged suggestion for the card's state is
-   * settled first, so a later Keep cannot overwrite the drag; and where the space's states run as a
-   * workflow the drop *asks* for the move, and only a move that happened is written.
+   * A task's state changes in one place (`BoardDeps.tasks`): a staged suggestion for it is settled
+   * first, so a later Keep cannot overwrite the drag; and where the space's states ask for agreement
+   * the drop *asks* for the move, and only a move that happened is written — the arrangement with it.
+   * One that is waiting leaves the board as it was; its card shows the question. Nothing was drawn
+   * ahead of it, so there is nothing to take back.
    */
   async function moveCardToColumn(
     fromColumnId: string,
@@ -333,46 +313,15 @@ export function createBoardActions(deps: BoardDeps): BoardActions {
             taskEntity(p)?.findOne(p, { where: { id: cardId } }),
           )
         : null;
-      // The drag decides the state; a staged suggestion for it, if there is one, is superseded rather
-      // than left to overwrite this the moment somebody presses Keep. Before the write, so the two
-      // cannot race — and after the drop is drawn, since nothing on screen waits for it.
-      const settle = task && resolveSuggestion ? () => resolveSuggestion(cardId, 'status') : undefined;
-      /*
-        Where the space's states run as a workflow, the drop asks rather than writes. Only a move that
-        happened goes on to the write below — the arrangement, and `status` as the mirror every other
-        surface reads. One that is waiting leaves the board as it was; its card shows the question.
-        Nothing was drawn ahead of it, so there is nothing to take back.
-      */
-      if (task && to.slug && workflow?.enabled()) {
-        if (settle) await settle();
-        const status = (task as { status?: unknown }).status;
-        const current = workflow.stateOf(cardId) ?? (typeof status === 'string' ? status : '');
-        const outcome = await workflow.move(cardId, current, to.slug);
-        /*
-          Already there counts as moved: the write below puts `status` and the arrangement where the
-          run already is, which is what every other surface should say. Only the column this board
-          draws from the run may lag, until the backend next re-derives it — so the person is told.
-        */
-        if (outcome === 'already-there') notify('That card was already there — its column will catch up');
-        else if (outcome !== null && outcome !== 'moved') {
-          if (outcome === 'stalled') notify('That card is stuck between two moves — one of them has to be withdrawn');
-          if (outcome === 'slow') notify('The node is still counting that vote — the card will move when it has');
-          if (outcome === 'unmet' || outcome === 'not-allowed') {
-            const why = workflow.explain?.(current, to.slug, outcome);
-            notify(
-              why ??
-                (outcome === 'unmet'
-                  ? 'Not yet — what that column asks for is not there'
-                  : 'That card cannot move there from where it is'),
-            );
-          }
-          return;
-        }
-        await run('core.moveCard', { to: to.id, from: from?.id, card: cardId, ids: dropped }, p);
+      if (task && to.slug && tasks) {
+        // Says what it came to, and its own failure, itself.
+        await tasks.move(cardId, { to: to.slug, column: to.id, leave: from?.id, ids: dropped }).catch(() => undefined);
         return;
       }
-      await run('core.moveCard', { to: to.id, from: from?.id, card: cardId, ids: dropped }, p, settle);
+      await run('core.moveCard', { to: to.id, from: from?.id, card: cardId, ids: dropped }, p);
     } catch (error) {
+      // A refused write is said by the write check, once; anything else here.
+      if (isPolicyRefusal(error)) return;
       console.error('SpaceStore: could not move that card', error);
       notify('Could not move that card');
     }
@@ -401,15 +350,18 @@ export function createBoardActions(deps: BoardDeps): BoardActions {
         a way round the question. The task starts in the first state that asks for nothing, and asks
         for this one straight away, so it appears where the rest of the waiting work does, saying so.
       */
-      const asking = Boolean(column.slug && workflow?.enabled() && workflow.needsAgreement(column.slug));
-      const initial = asking && workflow ? workflow.entryFor(column.slug) : column.slug;
+      const asking = Boolean(column.slug && tasks?.asks(column.slug));
+      const initial = asking && tasks ? tasks.entryFor(column.slug) : column.slug;
       const taskId = await run<string>(
         'core.addTaskToColumn',
         { column: column.id, title, status: initial || undefined, anchor: anchorId || undefined, arrange: !asking },
         p,
       );
-      if (asking && workflow && taskId && initial) await workflow.move(taskId, initial, column.slug);
+      // Asked for with the column, so the task joins it as it enters the state. The move says what it came to.
+      if (asking && tasks && taskId && initial)
+        await tasks.move(taskId, { to: column.slug, from: initial, column: column.id }).catch(() => undefined);
     } catch (error) {
+      if (isPolicyRefusal(error)) return;
       console.error('SpaceStore: could not add that task', error);
       notify('Could not add that task');
     }

@@ -97,8 +97,14 @@ being written, and the presets) and
 for whoever administers the space; anybody may start a workflow on a record, ask for a move and take back
 their own ask. Archived workflows are listed on the space (`Space.archivedWorkflows`).
 
-The task-state workflow is listed and shown read-only: it is written from the space's task states and
-moved on the board.
+The task-state workflow is listed and shown read-only: it is written from the space's task states. A
+record moves through any workflow by `moveRecord(workflow, record, { to, … })`, which answers what the ask
+came to (`moved`, `waiting`, `not-allowed` …), and `withdrawRecord` takes back the viewer's own ask. For
+the task-state workflow `moveRecord` is the one way a task's state changes: the board, Approve, an agent
+and Keep on a suggestion all call it, and once the move has happened it writes the task's `status` —
+with the board's arrangement in the same write when the move was made on a board. A write of `status`
+straight into a state that asks for agreement is refused by the write check (see
+[boards.md](./boards.md), "When a state asks for agreement").
 
 ## Drawn as a graph
 

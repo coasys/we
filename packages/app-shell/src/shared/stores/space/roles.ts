@@ -130,6 +130,25 @@ export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceS
   await Policy.create(dataset, { document: POLICY_PRESETS[preset].policy });
 }
 
+/**
+ * The one check every backend asks before a write, made of the rules a space keeps — its policy, and
+ * the agreement its task states ask for — asked in order. A refusal is said here, once, for every
+ * write, so a store that swallows its own errors still tells the person why nothing happened.
+ */
+export function composeWriteCheck(
+  toasts: Pick<SpaceContext['toasts'], 'error'>,
+  rules: EntityWriteCheck[],
+): EntityWriteCheck {
+  return async (write) => {
+    try {
+      for (const rule of rules) await rule(write);
+    } catch (error) {
+      if (isPolicyRefusal(error)) toasts.error(error.message);
+      throw error;
+    }
+  };
+}
+
 export function createSpaceRoles(deps: SpaceRolesDeps) {
   const { reactivity, platform, toasts, sessionStore: session, datasetStore, spaces, onScreen } = deps;
   const { memo, effect, untrack, batch } = reactivity;
@@ -577,21 +596,11 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     space: governedSpace,
   });
   /*
-    The check every backend asks before a write. Returned, and registered by the composition
-    (`wireHost`), which takes it away again when the composition ends — and only it: a newer
+    The check every backend asks before a write, as far as the space's policy goes. The space store
+    composes it with the task workflow's agreement rule (`composeWriteCheck`) into the one check the
+    composition registers (`wireHost`), which takes it away again when the composition ends — and only it: a newer
     composition's check, registered before this one ends, stays the one asked.
   */
-  const writeCheck: EntityWriteCheck = async (write) => {
-    try {
-      await policyCheck(write);
-    } catch (error) {
-      // Said here, once, for every write — a store that swallows its own errors still tells the person
-      // why nothing happened.
-      if (isPolicyRefusal(error)) toasts.error(error.message);
-      throw error;
-    }
-  };
-
   async function setPolicyPreset(preset: PolicyPreset): Promise<void> {
     const chosen = POLICY_PRESETS[preset];
     if (!chosen) return;
@@ -632,7 +641,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     setPolicyPreset,
   };
 
-  return { members, writeCheck };
+  return { members, policyCheck };
 }
 
 export type SpaceRoles = ReturnType<typeof createSpaceRoles>;
