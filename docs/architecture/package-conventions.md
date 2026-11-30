@@ -439,6 +439,7 @@ does not.
 | Tree ranks        | `app-shell/src/shared/kernels/treeRanks.ts`            | where a card sits in a tree read as arranged (`seatInRow`), and whether a drop would put it inside itself (`isUnder`)   | `kernels/vectors/treeRanks.json`         |
 | Connection key    | `app-shell/src/shared/kernels/connectionKey.ts`        | the key a drawn connection is deduplicated by, which an interpretation pass matches                                     | `kernels/vectors/connectionKey.json`     |
 | Dock layout       | `app-shell/src/shared/kernels/dockLayout.ts`           | what `DOCK_LAYOUT_ENTRY_POINTS` names: where a panel is placed, the seated layout, a drag's targets, what a drop writes | `kernels/vectors/dockLayout.json`        |
+| Vocabulary order  | `app-shell/src/shared/kernels/vocabularyOrder.ts`      | a space's task states and kinds of involvement, normalised and in one order, and which of them are offered              | `kernels/vectors/vocabularyOrder.json`   |
 | Block flattening  | `flattenBlocks` in `@we/block-shared` (`src/kernels/`) | a composed document as the ordered rows a post is written as, each keyed to its parent                                  | `src/kernels/vectors/flattenBlocks.json` |
 
 The vectors are recorded from the code (`pnpm --filter @we/app-shell record:kernels`,

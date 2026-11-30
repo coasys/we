@@ -5,27 +5,15 @@
 import { defaultSpaceStarter } from '@we/schema-shared';
 
 import weSeed from '../../../we-seed.json';
-import { type InvolvementTypeView, parseAppliesTo, resolveInvolvementTypes } from '../src/shared/involvements';
+import type { InvolvementTypeView } from '../src/shared/involvements';
+import { orderInvolvementKinds } from '../src/shared/kernels/vocabularyOrder';
 import type { WeSeedFile } from '../src/types/seed';
 
 const records = defaultSpaceStarter((weSeed as unknown as WeSeedFile).spaceStarters)?.records ?? [];
 
 /** The involvement kinds a new space is seeded with, resolved as `spaceStore.involvementTypes` would. */
-export const SEEDED_INVOLVEMENT_TYPES: InvolvementTypeView[] = resolveInvolvementTypes(
-  records
+export const SEEDED_INVOLVEMENT_TYPES: InvolvementTypeView[] = orderInvolvementKinds({
+  kinds: records
     .filter((record) => record.entity === 'InvolvementType')
-    .map((record) => {
-      const f = record.fields as Record<string, unknown>;
-      return {
-        id: String(record.fields?.slug),
-        name: String(f.name),
-        slug: String(f.slug),
-        semantic: f.semantic as InvolvementTypeView['semantic'],
-        reflexive: Boolean(f.reflexive),
-        appliesTo: parseAppliesTo(f.appliesTo),
-        icon: String(f.icon ?? ''),
-        color: String(f.color ?? ''),
-        retired: false,
-      };
-    }),
-);
+    .map((record) => ({ ...(record.fields as Record<string, unknown>), id: String(record.fields?.slug) })),
+}).kinds;

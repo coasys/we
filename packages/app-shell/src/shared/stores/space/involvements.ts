@@ -13,17 +13,11 @@
 import { CollectionBlock, type InvolvementSemantic, InvolvementType, SignalType } from '@we/entities';
 
 import { distinctSignal } from '../../distinctSignal';
-import { isoOf } from '../../interpretation/callExport';
-import {
-  INVOLVEMENT_SEMANTICS,
-  type InvolvementTypeView,
-  parseAppliesTo,
-  resolveInvolvementTypes,
-} from '../../involvements';
+import type { InvolvementTypeView } from '../../involvements';
+import { orderInvolvementKinds, parseAppliesTo } from '../../kernels/vocabularyOrder';
 import { selfDids } from '../../personProfile';
 import { perSpace } from '../../perSpace';
 import type { SignalOrder } from '../../signalOrder';
-import { deriveSlug } from '../../utils';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 
@@ -36,13 +30,10 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
   const { reactivity, toasts, sessionStore: session, datasetStore, runCore, reportOperation, signalOrder } = deps;
   const { memo, effect, untrack } = reactivity;
 
-  const [ownInvolvementTypes, setOwnInvolvementTypes] = reactivity.signal<InvolvementTypeView[]>([]);
+  const [ownInvolvementTypes, setOwnInvolvementTypes] = reactivity.signal<InvolvementType[]>([]);
   const [involvementTypesLoaded, setInvolvementTypesLoaded] = distinctSignal(reactivity, false);
 
-  const stamp = (r: InvolvementType) =>
-    isoOf((r as unknown as { timestamp?: unknown; createdAt?: unknown }).timestamp ?? r.createdAt);
-
-  // The space's own kinds, for the space on screen. A failed read empties them, and answers.
+  // The space's own kinds, for the space on screen, as stored. A failed read empties them, and answers.
   const ownKinds = perSpace(reactivity, {
     store: 'SpaceStore',
     what: 'involvement types',
@@ -58,22 +49,7 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
       await schemas.ensure(dataset, InvolvementType);
       return await InvolvementType.findAll(dataset);
     },
-    apply: (records) =>
-      setOwnInvolvementTypes(
-        [...records]
-          .sort((a, b) => stamp(a).localeCompare(stamp(b)))
-          .map((r) => ({
-            id: r.id,
-            name: r.name || r.slug,
-            slug: r.slug || deriveSlug(r.name || ''),
-            semantic: INVOLVEMENT_SEMANTICS.includes(r.semantic) ? r.semantic : 'responsible',
-            reflexive: Boolean(r.reflexive),
-            appliesTo: parseAppliesTo(r.appliesTo),
-            icon: r.icon || '',
-            color: r.color || '',
-            retired: Boolean(r.retired),
-          })),
-      ),
+    apply: (records) => setOwnInvolvementTypes([...records]),
     empty: () => setOwnInvolvementTypes([]),
     loaded: setInvolvementTypesLoaded,
     emptyOnFailure: true,
@@ -98,7 +74,13 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
     });
   });
 
-  const involvementTypes = memo<InvolvementTypeView[]>(() => resolveInvolvementTypes(ownInvolvementTypes()));
+  /*
+    The kinds this space uses, as screens read them — normalised and ordered by the vocabulary kernel
+    (`kernels/vocabularyOrder.ts`): by what each means, then by slug and id.
+  */
+  const involvementTypes = memo<InvolvementTypeView[]>(
+    () => orderInvolvementKinds({ kinds: ownInvolvementTypes() }).kinds,
+  );
   const offeredInvolvementTypes = memo<InvolvementTypeView[]>(() => involvementTypes().filter((kind) => !kind.retired));
 
   /**

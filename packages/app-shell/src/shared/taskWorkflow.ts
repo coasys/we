@@ -48,15 +48,13 @@ import type {
 } from '@we/backend-shared';
 import { allowedMoves, itemFor, trace, tracing } from '@we/backend-shared';
 
+import { approvalCount, evidenceOf } from './kernels/vocabularyOrder';
 import { selfDids } from './personProfile';
 import { toDefinition } from './workflowLanes';
 import { involvementRole } from './workflowViews';
 
 /** The workflow's name in the dataset. One per space: the space's own task states. */
 export const TASK_WORKFLOW = 'TaskStates';
-
-/** How many approvals a state may ask for. Past this a number is a typo, not a policy. */
-export const MAX_APPROVALS = 20;
 
 /** What the workflow needs to know about one task state. */
 export interface TaskStateRule {
@@ -74,34 +72,16 @@ export type TaskWorkflowRule = '' | 'next' | 'next-and-back';
 /**
  * `TaskState.evidence` as stored — a list of `{ entity, where?, via?, min? }` — read into evidence
  * requirements. Anything unreadable is no evidence requirement at all rather than an error: a state a
- * peer wrote badly still has to load.
+ * peer wrote badly still has to load. The reading is the vocabulary kernel's (`evidenceOf`).
  */
 export function readTaskStateEvidence(stored: unknown): EvidenceRequirement[] {
-  if (!Array.isArray(stored)) return [];
-  return stored.flatMap((raw): EvidenceRequirement[] => {
-    if (!raw || typeof raw !== 'object') return [];
-    const entry = raw as { entity?: unknown; via?: unknown; min?: unknown; where?: unknown };
-    if (typeof entry.entity !== 'string' || !entry.entity) return [];
-    const min = typeof entry.min === 'number' && entry.min >= 1 ? Math.floor(entry.min) : undefined;
-    return [
-      {
-        kind: 'evidence',
-        entity: entry.entity,
-        ...(whereOf(entry.where) ? { where: whereOf(entry.where) } : {}),
-        ...(typeof entry.via === 'string' && entry.via ? { via: { relation: entry.via } } : {}),
-        ...(min && min !== 1 ? { min } : {}),
-      },
-    ];
-  });
-}
-
-/** Conditions a stored evidence requirement carries, when they are plain values — anything else reads as none. */
-function whereOf(raw: unknown): Record<string, string | number | boolean> | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
-  const kept = Object.entries(raw as Record<string, unknown>).filter((e): e is [string, string | number | boolean] =>
-    ['string', 'number', 'boolean'].includes(typeof e[1]),
-  );
-  return kept.length ? Object.fromEntries(kept) : undefined;
+  return evidenceOf(stored).map((row) => ({
+    kind: 'evidence',
+    entity: row.entity,
+    ...(row.where ? { where: row.where } : {}),
+    ...(row.via ? { via: { relation: row.via } } : {}),
+    ...(row.min !== 1 ? { min: row.min } : {}),
+  }));
 }
 
 /** Evidence requirements as `TaskState.evidence` stores them. `null` for none, so a state without any stores nothing. */
@@ -132,10 +112,9 @@ interface StoredEvidence {
   min?: number;
 }
 
-/** A state's approvals, normalised: a whole number from 1 to {@link MAX_APPROVALS}. */
+/** A state's approvals, normalised: a whole number from 1 to the most a state may ask for (`approvalCount`). */
 export function approvalsOf(state: TaskStateRule | undefined): number {
-  const n = Math.floor(Number(state?.approvals ?? 1));
-  return Number.isFinite(n) ? Math.min(MAX_APPROVALS, Math.max(1, n)) : 1;
+  return approvalCount(state?.approvals);
 }
 
 /**

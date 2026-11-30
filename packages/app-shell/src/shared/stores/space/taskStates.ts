@@ -18,10 +18,10 @@ import { distinctSignal } from '../../distinctSignal';
 import { evidenceSubjectOf } from '../../evidenceSubjects';
 import { followLive } from '../../followLive';
 import { hostSlot } from '../../hostSlot';
+import { orderTaskStates } from '../../kernels/vocabularyOrder';
 import { perSpace } from '../../perSpace';
 import { stableList } from '../../stableList';
-import { approvalsOf, readTaskStateEvidence, storeTaskStateEvidence } from '../../taskWorkflow';
-import { deriveSlug } from '../../utils';
+import { approvalsOf, storeTaskStateEvidence } from '../../taskWorkflow';
 import { evidenceLabel } from '../../workflowViews';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
@@ -64,7 +64,7 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   const addStateToSpaceBoard = (slug: string, name: string) =>
     spaceBoard.need('SpaceStore: the space board (provideSpaceBoard)')(slug, name);
 
-  const [ownTaskStates, setOwnTaskStates] = reactivity.signal<TaskStateView[]>([]);
+  const [ownTaskStates, setOwnTaskStates] = reactivity.signal<TaskState[]>([]);
   const [taskStatesLoaded, setTaskStatesLoaded] = distinctSignal(reactivity, false);
   const [taskStateOrder, setTaskStateOrder] = reactivity.signal<string[]>([]);
 
@@ -101,29 +101,12 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
    */
   const loadTaskStates = (quiet = false) => ownStates.reload({ quiet });
 
-  /** The space's state records, as the store holds them — from a read, or from what a watch pushed. */
+  /**
+   * The space's state records, as the store holds them — from a read, or from what a watch pushed.
+   * Held as stored; the vocabulary kernel normalises and orders them (`taskStates` below).
+   */
   function applyTaskStates(rows: TaskState[]): void {
-    setOwnTaskStates(
-      rows.map((r: TaskState) => ({
-        id: r.id,
-        name: r.name || r.slug,
-        slug: r.slug || deriveSlug(r.name || ''),
-        semantic: r.semantic || 'open',
-        color: r.color || '',
-        icon: r.icon || '',
-        retired: Boolean(r.retired),
-        // A record written before these existed has neither: one approval, from anybody.
-        approvals: approvalsOf({ slug: '', approvals: r.approvals }),
-        approverKind: r.approverKind || '',
-        evidence: readTaskStateEvidence(r.evidence).map((g) => ({
-          entity: g.entity,
-          ...(g.where ? { where: g.where } : {}),
-          via: g.via && 'relation' in g.via ? g.via.relation : '',
-          min: g.min ?? 1,
-          label: evidenceLabel(g),
-        })),
-      })),
-    );
+    setOwnTaskStates([...rows]);
   }
 
   /*
@@ -224,9 +207,11 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
    * "To do" renamed to "Backlog" is one state with one slug, and every task holding `todo` follows it.
    *
    * Ordered by the community's own arrangement where it has one, and otherwise by semantic — what is
-   * coming, what is happening, what is stuck, what is finished, what was dropped. That is the only
-   * ordering that means anything across communities, and a position number on each state would be a
-   * scalar two people editing at once break — see the note on `TaskState`.
+   * coming, what is happening, what is stuck, what is finished, what was dropped — then by slug and id,
+   * so every host draws the same order. That is the only ordering that means anything across
+   * communities, and a position number on each state would be a scalar two people editing at once
+   * break — see the note on `TaskState`. The rules, and the defaults a record without a field reads
+   * as, are the vocabulary kernel's (`kernels/vocabularyOrder.ts`).
    *
    * A state that has not changed keeps its object, matched by slug: the renderer keys `$each` rows by
    * reference, and a fresh object per state per recompute remounted every row — the flash — and with
@@ -234,29 +219,20 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
    */
   const taskStates = stableList<TaskStateView>(
     reactivity,
-    () => {
-      const states = [...ownTaskStates()];
-      /*
-        The community's own order where it has one, and what a state *counts as* where it has not.
-
-        Position hints over a membership, one more time: a state the order does not mention is not
-        dropped, it follows the ones it does — which is what lets a newly named state appear at all
-        without anybody having to arrange the columns first.
-      */
-      const chosen = taskStateOrder();
-      // Reading order for a state nobody has positioned: what is coming, what is happening, what is
-      // stuck, what is finished, what was dropped. An unrecognised value sorts first, with the
-      // outstanding work, which is where something nobody can read belongs.
-      const rank: Record<string, number> = { open: 0, active: 1, blocked: 2, done: 3, cancelled: 4 };
-      const at = (state: TaskStateView) => {
-        const i = chosen.indexOf(state.id);
-        return i === -1 ? Number.POSITIVE_INFINITY : i;
-      };
-      return states.sort((a, b) => {
-        if (at(a) !== at(b)) return at(a) < at(b) ? -1 : 1;
-        return (rank[a.semantic] ?? 0) - (rank[b.semantic] ?? 0);
-      });
-    },
+    () =>
+      orderTaskStates({ states: ownTaskStates(), order: taskStateOrder() }).states.map((state) => ({
+        ...state,
+        evidence: state.evidence.map((requirement) => ({
+          ...requirement,
+          label: evidenceLabel({
+            kind: 'evidence',
+            entity: requirement.entity,
+            ...(requirement.where ? { where: requirement.where } : {}),
+            ...(requirement.via ? { via: { relation: requirement.via } } : {}),
+            min: requirement.min,
+          }),
+        })),
+      })),
     (state) => state.slug,
     sameState,
   );

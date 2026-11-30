@@ -13,6 +13,12 @@ import { arrangeBoard, type BoardArrangementInput } from '../src/shared/kernels/
 import { connectionKey } from '../src/shared/kernels/connectionKey';
 import * as dockLayout from '../src/shared/kernels/dockLayout';
 import { isUnder, rowFor, type RowInput, seatInRow } from '../src/shared/kernels/treeRanks';
+import {
+  type InvolvementKindOrderInput,
+  orderInvolvementKinds,
+  orderTaskStates,
+  type TaskStateOrderInput,
+} from '../src/shared/kernels/vocabularyOrder';
 import { askScenario, dockLayoutScenarios } from './dockLayoutCases';
 
 const out = (name: string) => new URL(`../src/shared/kernels/vectors/${name}.json`, import.meta.url);
@@ -207,6 +213,132 @@ writeFileSync(
     2,
   )}\n`,
 );
+// ── Vocabulary order ──────────────────────────────────────────────────────────
+
+const todo = { id: 's-todo', slug: 'todo', name: 'To do', semantic: 'open' };
+const doing = { id: 's-doing', slug: 'doing', name: 'Doing', semantic: 'active' };
+const stuck = { id: 's-stuck', slug: 'stuck', name: 'Stuck', semantic: 'blocked' };
+const done = { id: 's-done', slug: 'done', name: 'Done', semantic: 'done' };
+const parked = { id: 's-parked', slug: 'parked', name: 'Parked', semantic: 'cancelled', retired: true };
+
+const taskStateCases: { name: string; input: TaskStateOrderInput }[] = [
+  {
+    name: 'orderTaskStates: no order, so by what each counts as',
+    input: { states: [parked, done, stuck, doing, todo] },
+  },
+  {
+    name: 'orderTaskStates: the community order, whole',
+    input: { states: [todo, doing, done, parked], order: ['s-done', 's-parked', 's-todo', 's-doing'] },
+  },
+  {
+    name: 'orderTaskStates: a partial order, the rest after it by what each counts as',
+    input: { states: [todo, doing, stuck, done], order: ['s-done', 's-gone', 's-doing'] },
+  },
+  {
+    name: 'orderTaskStates: states counting the same, by slug then id',
+    input: {
+      states: [
+        { id: 'b', slug: 'review', semantic: 'active' },
+        { id: 'a', slug: 'review', semantic: 'active' },
+        { id: 'c', slug: 'building', semantic: 'active' },
+        { id: 'd', slug: 'Zebra', semantic: 'active' },
+      ],
+    },
+  },
+  {
+    name: 'orderTaskStates: defaults for what a record does not hold',
+    input: {
+      states: [
+        { id: 'n1', name: 'In Review!' },
+        { id: 'n2', slug: 'odd', semantic: 'paused', approvals: 0, approverKind: 3, color: null },
+        { id: 'n3', slug: 'gate', name: 'Gate', semantic: 'done', approvals: 99.7, approverKind: 'reviewer' },
+        {
+          id: 'n4',
+          slug: 'proof',
+          semantic: 'done',
+          evidence: [
+            { entity: 'TextBlock', via: 'responses', min: 2.5 },
+            { entity: 'CollectionBlock', where: { kind: 'reply', bad: { nested: true } }, min: 0 },
+            { via: 'responses' },
+            null,
+          ],
+        },
+        { id: 'n5', slug: 'text-evidence', evidence: '[{"entity":"TextBlock"}]' },
+      ],
+    },
+  },
+  {
+    name: 'orderTaskStates: a retired state is listed and not offered',
+    input: { states: [todo, parked, done] },
+  },
+];
+
+const shepherd = { id: 'k-shepherd', slug: 'shepherd', name: 'Shepherd', semantic: 'reviewing' };
+const involvementCases: { name: string; input: InvolvementKindOrderInput }[] = [
+  {
+    name: 'orderInvolvementKinds: by what each means, then slug, then id',
+    input: {
+      kinds: [
+        { id: 'k-going', slug: 'going', name: 'Going', semantic: 'committed', reflexive: true },
+        shepherd,
+        { id: 'k-no', slug: 'not-going', name: 'Not going', semantic: 'declined', reflexive: true },
+        { id: 'k-rev-2', slug: 'reviewer', name: 'Reviewer', semantic: 'reviewing' },
+        { id: 'k-rev-1', slug: 'reviewer', name: 'Second reviewer', semantic: 'reviewing' },
+        { id: 'k-assignee', slug: 'assignee', name: 'Assignee', semantic: 'responsible' },
+        { id: 'k-maybe', slug: 'maybe', name: 'Maybe', semantic: 'interested', reflexive: true },
+      ],
+    },
+  },
+  {
+    name: 'orderInvolvementKinds: appliesTo as a list, as a comma string, and empty',
+    input: {
+      kinds: [
+        { id: 'k-1', slug: 'assignee', appliesTo: ['TaskBlock', ' EventBlock', ''] },
+        { id: 'k-2', slug: 'going', semantic: 'committed', appliesTo: 'EventBlock, CollectionBlock,' },
+        { id: 'k-3', slug: 'watcher', semantic: 'interested', appliesTo: [] },
+        { id: 'k-4', slug: 'helper', semantic: 'interested', appliesTo: '' },
+      ],
+    },
+  },
+  {
+    name: 'orderInvolvementKinds: a kind with no slug is left out, one whose name gives one is not',
+    input: {
+      kinds: [
+        { id: 'k-none', name: '' },
+        { id: 'k-symbols', name: '!!!' },
+        { id: 'k-named', name: 'Second Pair of Eyes', semantic: 'something else' },
+        shepherd,
+      ],
+    },
+  },
+  {
+    name: 'orderInvolvementKinds: a retired kind is listed and not offered',
+    input: { kinds: [shepherd, { id: 'k-old', slug: 'owner', semantic: 'responsible', retired: true }] },
+  },
+];
+
+writeFileSync(
+  out('vocabularyOrder'),
+  `${JSON.stringify(
+    [
+      ...taskStateCases.map((c) => ({
+        name: c.name,
+        fn: 'orderTaskStates',
+        input: c.input,
+        output: asJson(orderTaskStates(c.input)),
+      })),
+      ...involvementCases.map((c) => ({
+        name: c.name,
+        fn: 'orderInvolvementKinds',
+        input: c.input,
+        output: asJson(orderInvolvementKinds(c.input)),
+      })),
+    ],
+    null,
+    2,
+  )}\n`,
+);
+
 // ── Dock layout ───────────────────────────────────────────────────────────────
 
 const kernel = dockLayout as unknown as Record<string, (...args: unknown[]) => unknown>;
