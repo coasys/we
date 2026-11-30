@@ -11,8 +11,9 @@
  * `scope` — not a round-trip case (`irToFlatQuery` defers it to the adapter), so it's covered by the
  * `scope`→predicate resolution tests in the production adapter's own suite.
  */
-import { compileQuery, type FlatQuery, irToFlatQuery } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
+
+import { compileQuery, type FlatQuery, irToFlatQuery } from '../src';
 
 // Fully-neutral-expressible real query shapes (token values concretised).
 const SUPPORTED: { name: string; query: FlatQuery }[] = [

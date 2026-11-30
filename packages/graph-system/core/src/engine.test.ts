@@ -793,6 +793,29 @@ describe('following the data', () => {
       }
     });
 
+    /*
+      Leaving a canvas while it loads disposes the engine with a read still out. That load used to
+      finish afterwards and hand its watches to a graph nobody was looking at, which `dispose` had
+      already emptied: on a large canvas, live reads held over a gigabyte for the rest of the session.
+    */
+    it('leaves nothing open when it is disposed while a load is still reading', async () => {
+      vi.useFakeTimers();
+      try {
+        const graph = readsThroughWatches({ delay: 1000 });
+        const loading = graph.engine.start();
+        await vi.advanceTimersByTimeAsync(10);
+        graph.engine.dispose();
+        await vi.advanceTimersByTimeAsync(5000);
+        await loading;
+
+        // The watch the load had opened is stopped, and the read it asked after `dispose` opened none.
+        expect(graph.log).toEqual(['watchRead Post', 'query Note']);
+        expect(graph.stopped).toEqual(['Post']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('opens nothing more on a refresh, whose reads are watched already', async () => {
       const graph = readsThroughWatches();
       await graph.engine.start();
