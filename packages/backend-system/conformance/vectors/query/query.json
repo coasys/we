@@ -2392,6 +2392,54 @@
       }
     },
     {
+      "id": "query.traversal.scope-in-to-one",
+      "level": "traversal",
+      "note": "direction in through the result's own to-one: what points at these anchors through a single-valued relation",
+      "query": {
+        "entity": "Book",
+        "scope": {
+          "anchor": "Person",
+          "via": "writtenBy",
+          "anchorId": ["urn:example:ann", "urn:example:bob"],
+          "direction": "in"
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:dune"
+          },
+          {
+            "id": "urn:example:emma"
+          }
+        ]
+      }
+    },
+    {
+      "id": "query.traversal.scope-in-to-one-and-where",
+      "level": "traversal",
+      "note": "direction in and a where on the same field are both applied: the where narrows the anchors, it does not replace them",
+      "query": {
+        "entity": "Book",
+        "where": {
+          "writtenBy": ["urn:example:ann", "urn:example:abe"]
+        },
+        "scope": {
+          "anchor": "Person",
+          "via": "writtenBy",
+          "anchorId": ["urn:example:ann", "urn:example:bob"],
+          "direction": "in"
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:dune"
+          }
+        ]
+      }
+    },
+    {
       "id": "query.traversal.scope-where",
       "level": "traversal",
       "note": "where narrows a walked result",
