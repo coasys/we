@@ -16,6 +16,7 @@ import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { createAppearance } from '../src/shared/stores/appearance';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createTemplateApp } from '../src/shared/stores/template/app';
 import type { TemplateContext } from '../src/shared/stores/template/context';
 import { createTemplateLibrary } from '../src/shared/stores/template/library';
@@ -275,7 +276,18 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
         safe: decideSafeMode(ctx.platform),
       });
       const app = createTemplateApp({ ...ctx, themes, library, screen });
-      return { library, screen, writes: createTemplateWrites({ ...ctx, routeStore, library, screen, app }) };
+      return {
+        library,
+        screen,
+        writes: createTemplateWrites({
+          ...ctx,
+          routeStore,
+          library,
+          screen,
+          app,
+          prompts: createHostPrompts(reactivity),
+        }),
+      };
     });
     const builtIn = library.builtInTemplates[0];
     expect(await writes.members.saveTemplateAs(builtIn)).toBe(true);

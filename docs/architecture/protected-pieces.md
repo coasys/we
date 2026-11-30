@@ -62,7 +62,7 @@ drawing its own sign-in screen relies on that, so `?safe` must keep working befo
 
 ## The safety prompts
 
-`core:consentPrompt`, `consentSecret`, `installPrompt`, `destructivePrompt`, `screenSource` and
+`core:consentPrompt`, `consentSecret`, `installPrompt`, `bundlePrompt`, `destructivePrompt`, `screenSource` and
 `removeAccount` ask a person a question whose answer protects them. Three things keep them the
 host's:
 
@@ -81,6 +81,14 @@ host's:
 
 The prompt layer knows a prompt is open by looking at its own DOM, so **a new safety prompt is one
 more id in `PROTECTED_SLOTS`** and gets all three.
+
+What each prompt is waiting on is held in one place too: the host's prompts
+(`app-shell/src/shared/stores/prompts.ts`), keyed by the same ids, built first in `composeStores` and
+handed to each store that raises one. The members a dialog reads stay where they were
+(`runtimeStore.pendingConsent`, `templateStore.pendingInstall`, `shellStore.pendingDestructive`, …),
+and the store raising a prompt still decides when it is raised and what answering does; none of them
+holds a prompt's state of its own. So the new id also gets its state there, and a test holds the two
+lists to each other.
 
 **A template does not ask first.** The host's delete prompt is in front of every destructive action
 a space template runs, so a template's own "are you sure?" in front of one is a second question about

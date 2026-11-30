@@ -48,6 +48,8 @@ const STORE_TESTS = [
   'tests/recordTree.test.ts',
   'tests/routeStore.test.ts',
   'tests/routerState.test.ts',
+  'tests/runtimeParts.test.ts',
+  'tests/runtimeStore.test.ts',
   'tests/sessionStore.test.ts',
   'tests/shapeStore.test.ts',
   'tests/shellArrangement.test.ts',
@@ -104,12 +106,11 @@ const SOLID_TESTS = [
   'tests/executorFreeBoot.test.tsx',
   /*
     Store tests that still need a DOM. Each store is on the platform port; what these reach is not:
-    runtime, presence, bundle and template stores import modules outside shared/stores (safe mode,
+    presence, bundle and template stores import modules outside shared/stores (safe mode,
     the boot snapshot, the device's app) that read storage themselves; the theme store's CSS goes
     through the sanitiser, which parses it with the browser's own CSS parser. The overlay router's test is about the window's history
     being left alone, so the window is its subject.
   */
-  'tests/runtimeStore.test.ts',
   'tests/presenceStore.test.ts',
   'tests/bundleStore.test.ts',
   'tests/themeStore.test.ts',

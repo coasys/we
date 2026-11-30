@@ -8,8 +8,8 @@
  * it could answer, so it is not asked one: the step offers only what this connection can do, and
  * Skip, and is absent when Skip would be the only thing on it.
  */
-import { createPersisted } from './persisted';
-import type { PlatformStorage } from './platform/port';
+import { createPersisted } from '../../persisted';
+import type { PlatformStorage } from '../../platform/port';
 
 /** The ways to get AI the step can offer, in the order it offers them. */
 export type AiSetupOption = 'local' | 'server' | 'skip';

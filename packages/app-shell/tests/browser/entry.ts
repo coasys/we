@@ -70,6 +70,7 @@ import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
 
 import { createBrowserPlatform } from '../../src/shared/platform/browser';
+import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
 import { operationsHold, operationsInvoke, operationsLand, operationsProbe } from './operationsProbe';
 import { type Scenario, scenarios } from './scenarios';
@@ -1158,6 +1159,7 @@ function withShellStore(build: (shellStore: ShellStore) => JSX.Element): JSX.Ele
     reactivity: solidReactivity,
     platform: createBrowserPlatform(),
     host: shellHost,
+    prompts: createHostPrompts(solidReactivity),
   });
   return createComponent(StoreRegistryContext.Provider, {
     value: { shellStore },

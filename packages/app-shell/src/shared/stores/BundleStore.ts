@@ -47,6 +47,7 @@ import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
 import type { DatasetStore } from './DatasetStore';
+import type { HostPrompts } from './prompts';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
 import type { TemplateStore } from './TemplateStore';
@@ -203,6 +204,18 @@ export interface BundleStoreDeps {
   spaceStore: BundleSpaces;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now'>;
+  /** The host's safety prompts, where an app read from a file waits for a person's answer. */
+  prompts: Pick<HostPrompts, 'cell'>;
+}
+
+/** An app read from a file and judged, waiting in the host's prompt for a person's answer. */
+export interface HeldBundleInstall {
+  bundle: Bundle;
+  view: PendingBundleInstall;
+  /** What confirming agrees to, kept on the install record. */
+  grant: BundleGrant;
+  /** The file's digest, kept on the install record. */
+  digest: string;
 }
 
 export function createBundleStore(deps: BundleStoreDeps): BundleStore {
@@ -239,14 +252,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     writeBootSnapshot(platform.storage, did, snapshot);
   });
 
-  const [pending, setPending] = signal<{
-    bundle: Bundle;
-    view: PendingBundleInstall;
-    /** What confirming agrees to, kept on the install record. */
-    grant: BundleGrant;
-    /** The file's digest, kept on the install record. */
-    digest: string;
-  } | null>(null);
+  const [pending, setPending] = deps.prompts.cell('core:bundlePrompt');
   const [busy, setBusy] = distinctSignal(reactivity, false);
 
   const installedList = () => readInstalledBundles(datasetStore.agentSettings()?.installedBundles);

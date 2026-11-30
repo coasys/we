@@ -71,12 +71,10 @@ let executorHost: ExecutorHost | undefined;
 let platform: TestPlatform;
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
-import {
-  createRuntimeStore,
-  executorConfigRows,
-  parsePeerInfos,
-  type RuntimeStore,
-} from '../src/shared/stores/RuntimeStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
+import { executorConfigRows } from '../src/shared/stores/runtime/executor';
+import { parsePeerInfos } from '../src/shared/stores/runtime/network';
+import { createRuntimeStore, type RuntimeStore } from '../src/shared/stores/RuntimeStore';
 import { reactivityPorts } from './support/engines';
 
 const build = (): RuntimeStore =>
@@ -86,6 +84,7 @@ const build = (): RuntimeStore =>
     sessionStore: sessionStub as never,
     shellStore: shellStub as never,
     platform: { ...platform, executor: executorHost },
+    prompts: createHostPrompts(reactivity),
   });
 
 function mount(): RuntimeStore {

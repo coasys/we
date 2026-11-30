@@ -27,6 +27,7 @@ import { provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, SPACE_TIER } from '../src/shared/registries/templateSurface';
 import { createChatStore } from '../src/shared/stores/ChatStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
 import { createShellStore } from '../src/shared/stores/ShellStore';
 import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
@@ -89,7 +90,12 @@ function mount() {
   /** The space tier's bag — what a synced template's calls go through. */
   let bag!: { viewState: Pick<ShellStore, 'openPanel'> };
   const { container } = render(() => {
-    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+    store = createShellStore({
+      reactivity: solidReactivity,
+      platform: createBrowserPlatform(),
+      host: shellHost,
+      prompts: createHostPrompts(solidReactivity),
+    });
     store.provideAgentDid(() => 'did:test:me');
     bag = buildTemplateBag({ shellStore: store } as never, { grants: SPACE_TIER }) as never;
     // `TemplatePanelBody` renders with the interface's own grants — this bag, in the test.

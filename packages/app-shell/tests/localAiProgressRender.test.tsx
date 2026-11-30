@@ -44,6 +44,7 @@ const sessionStub = {
 // The settings page is open, so the store reads local AI and listens for progress.
 const shellStub = { activeShellView: () => 'settings' };
 
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createRuntimeStore } from '../src/shared/stores/RuntimeStore';
 
 const hardware: LocalAiHardware = {
@@ -138,6 +139,7 @@ function renderSection(node: SchemaNode = aiSection, refuse?: LocalAiPort['insta
       sessionStore: sessionStub as never,
       shellStore: shellStub as never,
       platform: { executor: undefined } as never,
+      prompts: createHostPrompts(solidReactivity),
     });
     install = store.installLocalAi;
     // The bag the settings overlay renders against: chrome tier, members as the template sees them.

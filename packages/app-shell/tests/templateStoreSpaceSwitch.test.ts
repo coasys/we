@@ -17,6 +17,7 @@ import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { createAppearance } from '../src/shared/stores/appearance';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createTemplateStore, type TemplateStore } from '../src/shared/stores/TemplateStore';
 import { liveRows } from './liveRows';
 import { appearanceOf } from './support/spaceAppearance';
@@ -124,6 +125,7 @@ describe.each(hosts)('the template store across a switch of space, under %s', (_
         themes: themeStub as never,
         appearance,
         routeStore: routeStub as never,
+        prompts: createHostPrompts(reactivity),
       }));
       appearance.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'A', defaultTemplateId: named() }]));
     });

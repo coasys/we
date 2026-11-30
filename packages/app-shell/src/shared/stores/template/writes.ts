@@ -23,6 +23,7 @@ import {
   describeRefusal,
   missingRequiredModules,
 } from '../../templateAcceptance';
+import type { HostPrompts } from '../prompts';
 import type { RouteStore } from '../RouteStore';
 import type { PendingInstall, TemplateStore } from '../TemplateStore';
 import type { TemplateApp } from './app';
@@ -68,6 +69,8 @@ export interface TemplateWritesDeps extends TemplateContext {
   >;
   screen: Pick<TemplateScreen, 'onScreen' | 'commitTemplate'>;
   app: Pick<TemplateApp, 'setAppTemplate' | 'deploymentAppId'>;
+  /** Where a marketplace install waits for a person's answer: the host's install prompt. */
+  prompts: Pick<HostPrompts, 'cell'>;
 }
 
 export function createTemplateWrites(deps: TemplateWritesDeps) {
@@ -437,7 +440,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     datasetOf: (id) => datasetStore.datasets().find((d) => d.id === id)?.handle,
     me: () => session.me()?.dids ?? session.me()?.did,
     judge: judgeListing,
-    asks: true,
+    asks: deps.prompts.cell('core:installPrompt'),
     confirmNote: (request) =>
       request.blocked.length ? 'Installed, but parts of this template are not allowed to run here' : undefined,
     apply: (request, destination) =>

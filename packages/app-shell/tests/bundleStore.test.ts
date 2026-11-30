@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { type BundleSpaceRow, type BundleStore, createBundleStore } from '../src/shared/stores/BundleStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { reactivityPorts } from './support/engines';
 
 provideSeed({ name: 'test', modules: [] } as never);
@@ -68,6 +69,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         store = createBundleStore({
           reactivity,
           platform,
+          prompts: createHostPrompts(reactivity),
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
           sessionStore: { me: () => ({ id: DID, did: DID }), backendPorts: () => null },
           datasetStore: {

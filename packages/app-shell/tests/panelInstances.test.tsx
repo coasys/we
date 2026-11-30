@@ -18,6 +18,7 @@ import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { provideChromeBag, provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
 import { createShellStore } from '../src/shared/stores/ShellStore';
 
@@ -50,7 +51,12 @@ afterEach(() => {
 function mount() {
   let store!: ShellStore;
   const { container } = render(() => {
-    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+    store = createShellStore({
+      reactivity: solidReactivity,
+      platform: createBrowserPlatform(),
+      host: shellHost,
+      prompts: createHostPrompts(solidReactivity),
+    });
     // The store keeps instances under a DID — as SessionStore provides it in the app.
     store.provideAgentDid(() => 'did:test:me');
     release.push(provideChromeBag(buildTemplateBag({ shellStore: store } as never, { grants: CHROME_TIER }) as never));

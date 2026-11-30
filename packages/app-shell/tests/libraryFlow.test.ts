@@ -9,9 +9,11 @@
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { distinctSignal } from '../src/shared/distinctSignal';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import {
   createLibraryFlow,
+  type HeldInstall,
   type InstallDestination,
   type LibraryEntity,
   type LibraryFlow,
@@ -102,7 +104,8 @@ describe.each(reactivityPorts)('the library flow under %s', (_name, makePort) =>
             listing.content === 'broken'
               ? { refused: 'That widget is broken' }
               : { listingId: listing.id, content: listing.content, destination },
-          asks,
+          // Where the kind asks, the judgement waits in a cell of the caller's, as the host's prompt does.
+          asks: asks ? distinctSignal<HeldInstall<Judged> | null>(reactivity, null) : undefined,
           confirmNote: (judged) => (judged.content === 'partial' ? 'Some of it will not run' : undefined),
           apply: async (judged, destination) => {
             applied.push({ judged, destination, loading: reactivity.untrack(flow.operationLoading) });

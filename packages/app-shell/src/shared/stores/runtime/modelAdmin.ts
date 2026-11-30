@@ -1,11 +1,14 @@
 /**
- * The runtime store's AI half: the models the backend runs, the servers they run on, AI installed on
- * the node's own machine, and a first run's AI step.
+ * Model administration, over `ModelAdminPort`: the models the backend runs, the servers they run on,
+ * AI installed on the node's own machine, and a first run's AI step. Part of `RuntimeStore` — see
+ * `../RuntimeStore.ts`.
  *
- * One of the runtime store's jobs, written apart because it is most of the store and shares only two
- * things with the rest: the call runner (one error slot, one record of what is in flight, for every
- * control on the settings pages) and the settings page being open. Both are handed in. What it
- * builds is spread into the runtime store, so templates reach it as `runtimeStore.*` as before.
+ * Administration, not use: what a model is asked goes through the backend's language model port,
+ * which modules reach through their host services. This part only sets models up.
+ *
+ * It shares two things with the runtime-admin parts: the call runner (one error slot, one record of
+ * what is in flight, for every control on the settings pages) and the settings page being open. Both
+ * are handed in.
  *
  * The rules — what a row says, which models fill which role, how progress folds — are plain
  * functions in `aiModelDraft.ts` and `localAiView.ts`; this file decides when they are asked.
@@ -24,15 +27,9 @@ import type {
 } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 
-import {
-  type AiSetupAnswer,
-  aiSetupOptions as aiSetupOptionsFor,
-  offersAiStep,
-  readAiSetupAnswer,
-  recordAiSetupAnswer,
-} from '../aiSetupStep';
-import { distinctSignal } from '../distinctSignal';
-import type { PlatformPort } from '../platform/port';
+import { distinctSignal } from '../../distinctSignal';
+import type { PlatformPort } from '../../platform/port';
+import type { RuntimeSession, RuntimeShell, RuntimeStore } from '../RuntimeStore';
 import {
   AI_SERVICES,
   type AiEndpointForm,
@@ -61,8 +58,15 @@ import {
   toModelDraft,
   withService,
 } from './aiModelDraft';
+import {
+  type AiSetupAnswer,
+  aiSetupOptions as aiSetupOptionsFor,
+  offersAiStep,
+  readAiSetupAnswer,
+  recordAiSetupAnswer,
+} from './aiSetupStep';
+import type { RuntimeCalls } from './calls';
 import { describeLocalAi, isManaged, type LocalAiView, reduceProgress } from './localAiView';
-import type { RuntimeCalls, RuntimeSession, RuntimeShell, RuntimeStore } from './RuntimeStore';
 
 /**
  * How long a first run waits to hear what AI the node has before deciding whether to ask about it.
@@ -70,8 +74,8 @@ import type { RuntimeCalls, RuntimeSession, RuntimeShell, RuntimeStore } from '.
  */
 const AI_STEP_READ_MS = 5000;
 
-/** The runtime store's members this half provides. */
-export type RuntimeAi = Pick<
+/** The runtime store's members this part provides. */
+export type ModelAdmin = Pick<
   RuntimeStore,
   | 'canManageAi'
   | 'canConfigureAi'
@@ -132,17 +136,17 @@ export type RuntimeAi = Pick<
   | 'finishAiSetup'
 >;
 
-export interface RuntimeAiDeps {
+export interface ModelAdminDeps {
   reactivity: ReactivityPort;
   /** The runtime store's call runner, shared so one error slot and one in-flight list serve the page. */
-  calls: RuntimeCalls;
+  calls: Pick<RuntimeCalls, 'run' | 'pending' | 'error'>;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
   /** Where the node's answer to the setup step is kept, and the timer bounding how long it is asked. */
   platform: Pick<PlatformPort, 'storage' | 'timers'>;
 }
 
-export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
+export function createModelAdmin(deps: ModelAdminDeps): ModelAdmin {
   const { reactivity, platform } = deps;
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
   const { run, pending, error } = deps.calls;
@@ -150,7 +154,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
   const shell = deps.shellStore;
   // Every write skips a value the signal already holds, so a reader wakes only for a change.
   const signal = <T>(initial: T) => distinctSignal(reactivity, initial);
-  const modelAdmin = () => session.backendPorts()?.models;
+  const modelPort = () => session.backendPorts()?.models;
 
   // The port's records, kept raw: the views below are derived, so an event that changes one record
   // re-describes it without another round trip.
@@ -171,7 +175,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
    */
   const [serverPulls, setServerPulls] = signal<{ endpointId: string; model: string }[]>([]);
 
-  const canManageAi = memo(() => !!modelAdmin()?.list);
+  const canManageAi = memo(() => !!modelPort()?.list);
   /**
    * Whether the models can be *changed*, not merely listed.
    *
@@ -179,9 +183,9 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
    * `UPDATE`/`DELETE` — the backend's own boundary, not ours. Read and write used to be one flag, so the
    * whole section vanished on a node that was perfectly happy to answer what models it runs.
    */
-  const canConfigureAi = memo(() => !!modelAdmin()?.add);
-  const canDiscoverAiModels = memo(() => !!modelAdmin()?.discover);
-  const canManageAiEndpoints = memo(() => !!modelAdmin()?.endpoints);
+  const canConfigureAi = memo(() => !!modelPort()?.add);
+  const canDiscoverAiModels = memo(() => !!modelPort()?.discover);
+  const canManageAiEndpoints = memo(() => !!modelPort()?.endpoints);
 
   const aiModels = memo(() => aiModelRecords().map((model) => describeModel(model, aiEndpointRecords())));
   const aiEndpoints = memo(() => aiEndpointRecords().map((endpoint) => describeEndpoint(endpoint, aiModelRecords())));
@@ -191,7 +195,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
       .filter((found) => !aiEndpointRecords().some((e) => sameServer(e.baseUrl, found.baseUrl)))
       .map(describeDetected),
   );
-  const recommendations = () => modelAdmin()?.recommended?.() ?? { models: [], installLinks: [] };
+  const recommendations = () => modelPort()?.recommended?.() ?? { models: [], installLinks: [] };
   const aiInstallLinks = () => recommendations().installLinks;
 
   const formEndpoint = () => aiEndpointRecords().find((e) => e.id === aiForm()?.endpointId);
@@ -245,7 +249,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
     const form = aiForm();
     const endpoint = formEndpoint();
     const model = form?.remoteModel.trim() ?? '';
-    if (!model || endpoint?.kind !== 'ollama' || !modelAdmin()?.pullModel || aiPull()) return false;
+    if (!model || endpoint?.kind !== 'ollama' || !modelPort()?.pullModel || aiPull()) return false;
     // A pull the server is still running — one whose call timed out here — is not started twice.
     const downloading =
       aiModelRecords().some(
@@ -282,7 +286,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
   });
 
   // ── Local AI ──────────────────────────────────────────────────────────────────
-  const localPort = () => modelAdmin()?.local;
+  const localPort = () => modelPort()?.local;
   const canUseLocalAi = memo(() => !!localPort()?.plan);
   // The operator's flag: the adapter offers `install` only to a connection holding the node's
   // operator credential, which the executor requires for all four local AI writes. A grant is never
@@ -410,7 +414,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
   */
   effect(() => {
     if (!aiShown()) return;
-    const port = modelAdmin();
+    const port = modelPort();
     const stopModels = port?.onModelStatus?.((event) =>
       untrack(() => {
         const pull = aiPull();
@@ -462,7 +466,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
 
   /** The models and the endpoints they run on, read together so a row never names an endpoint the list lacks. */
   async function loadAiModels(): Promise<void> {
-    const port = modelAdmin();
+    const port = modelPort();
     const loaded = await run('loadAiModels', () =>
       Promise.all([port?.list?.(), port?.endpoints?.() ?? Promise.resolve(undefined)]),
     );
@@ -482,7 +486,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
    */
   async function refreshAiModels(): Promise<void> {
     try {
-      const models = await modelAdmin()?.list?.();
+      const models = await modelPort()?.list?.();
       if (models) setAiModelRecords(models);
     } catch {
       // The rows keep what they last said; the next event or reload tries again.
@@ -490,7 +494,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
   }
 
   async function loadAiTasks(): Promise<void> {
-    const tasks = await run('loadAiTasks', () => modelAdmin()?.tasks?.());
+    const tasks = await run('loadAiTasks', () => modelPort()?.tasks?.());
     if (tasks.ok && tasks.value) setAiTasks(tasks.value);
   }
 
@@ -546,7 +550,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
   /** Asks the open form's endpoint which models it serves, then fills an empty model field. */
   async function discoverAiModels(): Promise<void> {
     const endpointId = aiForm()?.endpointId;
-    const port = modelAdmin();
+    const port = modelPort();
     if (!endpointId || !port?.discover) return;
     const found = await run('discoverAiModels', () => port.discover?.({ endpointId }));
     if (!found.ok || !found.value) return;
@@ -574,7 +578,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
    */
   async function pullAiModel(): Promise<void> {
     const form = aiForm();
-    const port = modelAdmin();
+    const port = modelPort();
     const model = form?.remoteModel.trim();
     if (!form?.endpointId || !model || !port?.pullModel || aiPull()) return;
     setAiPull({ endpointId: form.endpointId, model, progress: 0 });
@@ -597,7 +601,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
     const draft = toModelDraft(form);
     const opening = aiFormOpening;
     const saved = await run('saveAiModel', () =>
-      form.id ? modelAdmin()?.update?.(form.id, draft) : modelAdmin()?.add?.(draft),
+      form.id ? modelPort()?.update?.(form.id, draft) : modelPort()?.add?.(draft),
     );
     // The form stays open on failure, holding what was typed — the error slot above it says why.
     if (!saved.ok) return;
@@ -606,21 +610,21 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
   }
 
   async function removeAiModel(id: string): Promise<void> {
-    if ((await run('removeAiModel', () => modelAdmin()?.remove?.(id))).ok) await loadAiModels();
+    if ((await run('removeAiModel', () => modelPort()?.remove?.(id))).ok) await loadAiModels();
   }
 
   async function setDefaultAiModel(id: string): Promise<void> {
-    if ((await run('setDefaultAiModel', () => modelAdmin()?.setDefault?.(id))).ok) await loadAiModels();
+    if ((await run('setDefaultAiModel', () => modelPort()?.setDefault?.(id))).ok) await loadAiModels();
   }
 
   async function removeAiTask(id: string): Promise<void> {
-    if ((await run('removeAiTask', () => modelAdmin()?.removeTask?.(id))).ok) await loadAiTasks();
+    if ((await run('removeAiTask', () => modelPort()?.removeTask?.(id))).ok) await loadAiTasks();
   }
 
   // ── AI endpoints ───────────────────────────────────────────────────────────────
 
   async function detectAiEndpoints(): Promise<void> {
-    const found = await run('detectAiEndpoints', () => modelAdmin()?.detectEndpoints?.());
+    const found = await run('detectAiEndpoints', () => modelPort()?.detectEndpoints?.());
     if (found.ok && found.value) setAiDetected(found.value);
   }
 
@@ -632,7 +636,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
       aiEndpointRecords().map((e) => e.name),
     );
     const added = await run('addDetectedEndpoint', () =>
-      modelAdmin()?.addEndpoint?.({ name, kind: found.kind, baseUrl: found.baseUrl }),
+      modelPort()?.addEndpoint?.({ name, kind: found.kind, baseUrl: found.baseUrl }),
     );
     if (!added.ok) return;
     if (added.value) await fillRoles(added.value);
@@ -646,7 +650,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
    * person's to choose in the model form.
    */
   async function fillRoles(endpoint: AiEndpoint): Promise<void> {
-    const port = modelAdmin();
+    const port = modelPort();
     if (!port?.discover || !port.add) return;
     const listed = await run('addDetectedEndpoint', async () => {
       const [served, existing] = await Promise.all([port.discover?.({ endpointId: endpoint.id }), port.list?.()]);
@@ -695,7 +699,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
     const draft = toEndpointDraft(form, endpointName(form, others));
     const opening = aiEndpointFormOpening;
     const saved = await run('saveAiEndpoint', () =>
-      form.id ? modelAdmin()?.updateEndpoint?.(form.id, draft) : modelAdmin()?.addEndpoint?.(draft),
+      form.id ? modelPort()?.updateEndpoint?.(form.id, draft) : modelPort()?.addEndpoint?.(draft),
     );
     if (!saved.ok) return;
     if (opening === aiEndpointFormOpening) setAiEndpointForm(null);
@@ -705,7 +709,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
   /** A managed server goes with local AI (`removeLocalAi`); the backend refuses it here anyway. */
   async function removeAiEndpoint(id: string): Promise<void> {
     if (isManaged(aiEndpointRecords(), id)) return;
-    if ((await run('removeAiEndpoint', () => modelAdmin()?.removeEndpoint?.(id))).ok) await loadAiModels();
+    if ((await run('removeAiEndpoint', () => modelPort()?.removeEndpoint?.(id))).ok) await loadAiModels();
   }
 
   // ── Local AI ───────────────────────────────────────────────────────────────────
@@ -757,7 +761,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
 
   async function refreshAiEndpointsAndModels(): Promise<void> {
     try {
-      const port = modelAdmin();
+      const port = modelPort();
       const [models, endpoints] = await Promise.all([port?.list?.(), port?.endpoints?.()]);
       batch(() => {
         if (models) setAiModelRecords(models);
@@ -830,7 +834,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
     };
     const answered = readAiSetupAnswer(nodeKey(), platform.storage) !== null;
     if (!offersAiStep({ ...abilities, models: 0, localInstalled: false, answered })) return false;
-    const port = modelAdmin();
+    const port = modelPort();
     const read = Promise.all([port?.list?.() ?? Promise.resolve([]), localPort()?.status?.() ?? Promise.resolve(null)]);
     let timer: unknown;
     const known = await Promise.race([

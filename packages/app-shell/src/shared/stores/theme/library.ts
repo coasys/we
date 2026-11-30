@@ -304,7 +304,6 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     datasetOf: (id) => datasetStore.datasets().find((d) => d.id === id)?.handle,
     me: () => session.me()?.dids ?? session.me()?.did,
     judge: (listing) => listing,
-    asks: false,
     apply: installTheme,
   });
 

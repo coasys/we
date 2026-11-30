@@ -9,6 +9,7 @@ import type { SafeModeState } from '../safeMode';
 import type { Toasts } from '../toasts';
 import type { Appearance } from './appearance';
 import type { AppDataset } from './DatasetStore';
+import type { HostPrompts } from './prompts';
 import type { RouteStore } from './RouteStore';
 import type { SessionStore } from './SessionStore';
 import { createTemplateApp } from './template/app';
@@ -336,6 +337,8 @@ export interface TemplateStoreDeps {
    * draws anything is built, and handed to every one that asks — see `safeMode.ts`.
    */
   safe: SafeModeState;
+  /** The host's safety prompts, where a marketplace install waits for a person's answer. */
+  prompts: Pick<HostPrompts, 'cell'>;
 }
 
 /**
@@ -379,7 +382,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStoreWithR
   const sync = createTemplateSync({ ...ctx, library, screen });
 
   // Every write of a template record.
-  const writes = createTemplateWrites({ ...ctx, routeStore, library, screen, app });
+  const writes = createTemplateWrites({ ...ctx, routeStore, library, screen, app, prompts: deps.prompts });
 
   const store: TemplateStore = {
     ...library.members,

@@ -49,6 +49,7 @@ import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
+import { createHostPrompts } from './stores/prompts';
 import { createRecordStore } from './stores/RecordStore';
 import { createRouteStore } from './stores/RouteStore';
 import { createRuntimeStore } from './stores/RuntimeStore';
@@ -108,12 +109,18 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   reactivity.onCleanup(provideAppClocks(clocks));
   reactivity.onCleanup(() => clocks.dispose());
   const clockStore = createClockStore({ reactivity, clocks });
-  const shellStore = createShellStore({ reactivity, platform, host: deps.shellHost });
+  /*
+    Depends on nothing: what every safety prompt is waiting on — a delete, a screen to share, an
+    app's consent request, an install, an account's removal — held in one place and handed to each
+    store that raises one.
+  */
+  const prompts = createHostPrompts(reactivity);
+  const shellStore = createShellStore({ reactivity, platform, host: deps.shellHost, prompts });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
   const chatStore = createChatStore({ reactivity, platform, shellStore });
   // Before the session: accounts are directories on disk, readable with no executor running. The
   // boot screen needs them while the session is still locked.
-  const accountStore = createAccountStore({ reactivity, platform });
+  const accountStore = createAccountStore({ reactivity, platform, prompts });
   // Session → Dataset → Profile is the dependency spine: everything after reads them.
   const sessionStore = createSessionStore({
     reactivity,
@@ -125,7 +132,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
   // live before anything can mount an embedded app that asks for credentials.
-  const runtimeStore = createRuntimeStore({ reactivity, toasts, platform, sessionStore, shellStore });
+  const runtimeStore = createRuntimeStore({ reactivity, toasts, platform, sessionStore, shellStore, prompts });
   // Beside Runtime and for the same reason: they read only the port bundle and the host's custody.
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
@@ -188,6 +195,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     appearance,
     routeStore,
     safe,
+    prompts,
   });
   const themeStore = createThemeStore({
     reactivity,
@@ -280,6 +288,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     shapeStore,
     spaceStore,
     platform,
+    prompts,
   });
 
   /*

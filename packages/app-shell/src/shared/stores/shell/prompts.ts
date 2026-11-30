@@ -2,12 +2,15 @@
  * The prompts the host raises itself, in host chrome a template cannot restyle: which screen to share
  * when the OS draws no picker, and the confirmation every destructive action a template names asks
  * for. Part of `ShellStore` — see `../ShellStore.ts`.
+ *
+ * What each dialog shows is held by the host's prompts (`../prompts.ts`), with every other safety
+ * prompt's; this part decides when they are raised and what answering does.
  */
-import { type ScreenSource } from '@shared/platform/types';
 import { type ReactivityPort } from '@we/reactivity';
 
 import { describeDestructive, type DestructiveFacts } from '../../destructiveWording';
-import { type PendingDestructive, type ShellStore, type ShellStoreDeps } from '../ShellStore';
+import { type HostPrompts } from '../prompts';
+import { type ShellStore, type ShellStoreDeps } from '../ShellStore';
 
 /** How long the host waits for what a delete takes with it before asking without it. */
 const FACTS_WAIT_MS = 500;
@@ -15,9 +18,9 @@ const FACTS_WAIT_MS = 500;
 export function createShellPrompts(deps: {
   reactivity: ReactivityPort;
   platform: Pick<ShellStoreDeps['platform'], 'screenSources' | 'timers'>;
+  prompts: Pick<HostPrompts, 'cell'>;
 }) {
-  const { reactivity } = deps;
-  const { signal, onCleanup } = reactivity;
+  const { onCleanup } = deps.reactivity;
   /*
     Which screen to share, when the OS will not ask.
 
@@ -30,7 +33,7 @@ export function createShellPrompts(deps: {
     capability where it is needed, and Electron only *asks* on the branch the system picker did not
     take. So an empty list here is the ordinary state, and the prompt is simply never raised.
   */
-  const [pendingScreenSources, setPendingScreenSources] = signal<ScreenSource[]>([]);
+  const [pendingScreenSources, setPendingScreenSources] = deps.prompts.cell('core:screenSource');
   const screens = deps.platform.screenSources;
   if (screens) {
     const stop = screens.onRequest((sources) => setPendingScreenSources(sources));
@@ -48,7 +51,7 @@ export function createShellPrompts(deps: {
     setPendingScreenSources([]);
     screens?.choose(sourceId);
   }
-  const [pendingDestructive, setPendingDestructive] = signal<PendingDestructive | null>(null);
+  const [pendingDestructive, setPendingDestructive] = deps.prompts.cell('core:destructivePrompt');
   /** Resolves the promise `requestDestructive` handed back. Null when no question is outstanding. */
   let answerDestructive: ((ok: boolean) => void) | null = null;
 

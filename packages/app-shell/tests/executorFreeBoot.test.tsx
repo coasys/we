@@ -300,6 +300,7 @@ import { createAppStore } from '../src/shared/stores/AppStore';
 import { createChatStore } from '../src/shared/stores/ChatStore';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
 import { createProfileStore, type ProfileStore } from '../src/shared/stores/ProfileStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { createRouteStore } from '../src/shared/stores/RouteStore';
 import { createRuntimeStore, type RuntimeStore } from '../src/shared/stores/RuntimeStore';
@@ -336,13 +337,14 @@ function mountShell(): Stores {
     const platform = { ...createBrowserPlatform(), ...usePlatform() };
     const backend = useBackend();
     const routeStore = createRouteStore({ reactivity: solidReactivity, platform });
-    const shellStore = createShellStore({ reactivity: solidReactivity, platform, host: shellHost });
+    const prompts = createHostPrompts(solidReactivity);
+    const shellStore = createShellStore({ reactivity: solidReactivity, platform, host: shellHost, prompts });
     // The signed-in DID is handed to Chat as well as Shell, so the chat store is built where the
     // composition builds it.
     const chatStore = createChatStore({ reactivity: solidReactivity, platform, shellStore });
     // The mocked platform supplies no `accounts`, so this is built in its web-degraded form — which
     // is what the profile write-through has to tolerate.
-    const accountStore = createAccountStore({ reactivity: solidReactivity, platform });
+    const accountStore = createAccountStore({ reactivity: solidReactivity, platform, prompts });
     const sessionStore = createSessionStore({
       reactivity: solidReactivity,
       platform,
@@ -358,6 +360,7 @@ function mountShell(): Stores {
       platform,
       sessionStore,
       shellStore,
+      prompts,
     });
     const { store: datasetStore, lends: datasetLends } = createDatasetStore({
       reactivity: solidReactivity,
@@ -418,6 +421,7 @@ function mountShell(): Stores {
       appearance,
       routeStore,
       safe,
+      prompts,
     });
     createThemeStore({
       predictions: testPredictions,

@@ -11,13 +11,19 @@ import { shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
 import { createShellStore } from '../src/shared/stores/ShellStore';
 
 function mountShellStore(): ShellStore {
   let store!: ShellStore;
   render(() => {
-    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+    store = createShellStore({
+      reactivity: solidReactivity,
+      platform: createBrowserPlatform(),
+      host: shellHost,
+      prompts: createHostPrompts(solidReactivity),
+    });
     return null;
   });
   return store;
@@ -111,7 +117,12 @@ describe('a home lane folding', () => {
   function mountLane() {
     let store!: ShellStore;
     const { container } = render(() => {
-      store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+      store = createShellStore({
+        reactivity: solidReactivity,
+        platform: createBrowserPlatform(),
+        host: shellHost,
+        prompts: createHostPrompts(solidReactivity),
+      });
       return (
         <StoreRegistryContext.Provider value={{ shellStore: store }}>
           <PanelLane lane="side" width="280px" resize="end" />

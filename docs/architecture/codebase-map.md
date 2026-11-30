@@ -74,9 +74,10 @@ state to schemas. The renderer, the design system and the module contract never 
 
 The stores are in `app-shell/src/shared/stores/`, every one written against the reactivity port, and
 `composeStores` (`shared/composeStores.ts`, called by `BootController`) composes them once, each given
-the stores it reads. The four largest are an
+the stores it reads. The five largest are an
 interface and a composition over parts, one per job (`stores/space/`, `stores/shell/`,
-`stores/records/`, `stores/template/`), so a template still reads `spaceStore.x`. Components reach them with
+`stores/records/`, `stores/template/`, `stores/runtime/`), so a template still reads `spaceStore.x`.
+What every safety prompt is waiting on is held once, by the host's prompts (`stores/prompts.ts`). Components reach them with
 `useStore` (`frameworks/solid/stores/`, the only Solid piece). The pure algorithms a second host has
 to agree with — board arrangement, tree ranks, connection keys, the dock layout, block flattening —
 are kernels with recorded vectors (`app-shell/src/shared/kernels/`, `flattenBlocks` in

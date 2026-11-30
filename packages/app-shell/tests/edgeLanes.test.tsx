@@ -17,6 +17,7 @@ import { DOCK_FRAME_ATTR, dockFrame, dockRegistry, registerHostDockStore } from 
 import { provideChromeBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
 import { createShellStore } from '../src/shared/stores/ShellStore';
 
@@ -53,7 +54,12 @@ afterEach(() => {
 function mount() {
   let store!: ShellStore;
   render(() => {
-    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+    store = createShellStore({
+      reactivity: solidReactivity,
+      platform: createBrowserPlatform(),
+      host: shellHost,
+      prompts: createHostPrompts(solidReactivity),
+    });
     release.push(provideChromeBag(buildTemplateBag({ shellStore: store } as never, { grants: CHROME_TIER }) as never));
     return (
       <StoreRegistryContext.Provider value={{ shellStore: store }}>

@@ -31,6 +31,7 @@ import type { PlatformAdapter, ScreenSource } from '../platform/types';
 import type { AppFrameState } from '../registries/appFrame';
 import type { LaneFrames } from '../registries/homeLanes';
 import type { PanelInstance, PanelInstances } from '../registries/panelInstances';
+import type { HostPrompts } from './prompts';
 import { createShellArrangement } from './shell/arrangement';
 import { createShellDockDrag } from './shell/dockDrag';
 import { createShellDocks } from './shell/docks';
@@ -70,6 +71,8 @@ export interface ShellStoreDeps {
       'storage' | 'location' | 'viewport' | 'listen' | 'frame' | 'document' | 'timers' | 'now' | 'elapsed'
     >;
   host: ShellHostState;
+  /** The host's safety prompts, where the screen picker's and the delete prompt's state is held. */
+  prompts: Pick<HostPrompts, 'cell'>;
 }
 
 /** A destructive action a template asked for, as the host's own dialog puts it. */
@@ -681,7 +684,7 @@ export interface ShellStore {
 export function createShellStore(deps: ShellStoreDeps): ShellStore {
   const { reactivity, platform } = deps;
   const views = createShellViews({ reactivity, platform });
-  const prompts = createShellPrompts({ reactivity, platform });
+  const prompts = createShellPrompts({ reactivity, platform, prompts: deps.prompts });
   const arrangement = createShellArrangement({ reactivity, platform, host: deps.host });
   const docks = createShellDocks({ reactivity, platform, host: deps.host, views, arrangement });
   const drag = createShellDockDrag({ reactivity, platform, arrangement, docks });

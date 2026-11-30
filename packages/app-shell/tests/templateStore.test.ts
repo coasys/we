@@ -21,6 +21,7 @@ import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { createAppearance } from '../src/shared/stores/appearance';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createTemplateStore, type TemplateStore } from '../src/shared/stores/TemplateStore';
 import { appearanceOf } from './support/spaceAppearance';
 import { createVueReactivity } from './support/vueReactivity';
@@ -118,6 +119,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
           routeStore: { navigate: (to: string) => void navigated.push(to), segments: () => [] },
           themes: { allThemes: () => [], setDefaultTheme: async () => true },
           appearance,
+          prompts: createHostPrompts(reactivity),
         }));
         appearance.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'space' }]));
       }),
