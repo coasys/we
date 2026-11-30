@@ -12,7 +12,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { ensureNodeIds, hasViewsMarker } from '@we/schema-shared';
 
 import type { LiveTemplates } from '../../liveTemplate';
-import { beginRender, decideSafeMode, leaveSafeMode } from '../../safeMode';
+import { beginRender, leaveSafeMode, type SafeModeState } from '../../safeMode';
 import { createTemplateDrafts } from '../../templateDrafts';
 import type { RouteStore } from '../RouteStore';
 import type { TemplateStore } from '../TemplateStore';
@@ -27,6 +27,11 @@ export interface TemplateScreenDeps extends TemplateContext {
    */
   liveTemplates: LiveTemplates;
   routeStore: Pick<RouteStore, 'navigate' | 'segments'>;
+  /**
+   * Whether this page is in safe mode: decided once for the composition, before the first store that
+   * draws anything is built, and handed to every one that asks — see `safeMode.ts`.
+   */
+  safe: SafeModeState;
   library: Pick<
     TemplateLibrary,
     'builtInTemplates' | 'shellTemplates' | 'allTemplates' | 'loading' | 'isBuiltInTemplateId'
@@ -51,11 +56,8 @@ export function createTemplateScreen(deps: TemplateScreenDeps) {
     Every other route into `currentTemplate` ensures. This one is a raw clone, so the boot template
     was the one tree in the app that could not be edited visually.
   */
-  /*
-    Decided now, before anything is committed: the address, the tab's memory and the record of a
-    render that never finished are all read before the first template could run. See `safeMode.ts`.
-  */
-  const safe = decideSafeMode(platform);
+  // Decided before anything is committed, and before the theme store's library read it too.
+  const { safe } = deps;
 
   const initialTemplate = deepClone(
     builtInTemplates.find((t) => t.id === 'launcher') || builtInTemplates[0] || emptyTemplate,

@@ -76,6 +76,8 @@ const STORE_TESTS = [
   'tests/spaceWrites.test.ts',
   'tests/templateDrafts.test.ts',
   'tests/templateParts.test.ts',
+  'tests/themeParts.test.ts',
+  'tests/appearance.test.ts',
   'tests/templateStoreSpaceSwitch.test.ts',
   'tests/treeRelation.test.ts',
   'tests/treeUndo.test.ts',

@@ -176,7 +176,18 @@ vi.mock('../src/shared/stores/TemplateStore', async () => {
   const [inUse, setInUse] = createSignal<AppInUse>({ id: 'we-app' });
   app.use = setInUse;
   return {
-    createTemplateStore: ({ datasetStore: datasets }: { datasetStore: DatasetStore }) => {
+    createTemplateStore: ({
+      datasetStore: datasets,
+      appearance,
+    }: {
+      datasetStore: DatasetStore;
+      appearance: {
+        spaces: () => { uuid?: string; url?: string; defaultTemplateId?: string }[];
+        lent: () => {
+          setOverride: (datasetId: string, which: 'template' | 'theme', id: string) => Promise<void>;
+        } | null;
+      };
+    }) => {
       /*
         A signal behind the property, so a template put up and one repainted both read — the
         real store is a Solid store for the same reason.
@@ -197,10 +208,6 @@ vi.mock('../src/shared/stores/TemplateStore', async () => {
         operation paints only through this path, so a double that could not follow would hide the
         publish-to-repaint contract from every test below.
       */
-      let appearance: {
-        spaces: () => { uuid?: string; url?: string; defaultTemplateId?: string }[];
-        setOverride: (datasetId: string, which: 'template' | 'theme', id: string) => Promise<void>;
-      } = { spaces: () => [], setOverride: async () => {} };
       let followed: { id: string; named: string | undefined } | null = null;
       // The real choose sequences overlapping follows, through the same per-space tracker, and
       // re-reads the record after the preference read — a stale choose must not paint an older
@@ -233,17 +240,14 @@ vi.mock('../src/shared/stores/TemplateStore', async () => {
         })();
       });
 
-      return {
+      const store = {
         appTemplate: inUse,
-        provideSpaceAppearance: (lent: never) => {
-          appearance = lent;
-        },
         /*
           The real store's override, modelled: written through the space store's lent writer, and a
           named template painted at once while its space is on screen.
         */
         setSpaceTemplateOverride: async (id: string, datasetId: string) => {
-          await appearance.setOverride(datasetId, 'template', id);
+          await appearance.lent()?.setOverride(datasetId, 'template', id);
           const template = app.templates.list.find((t) => t.id === id);
           if (template && datasets.currentDataset()?.id === datasetId) setCurrent(template as never);
         },
@@ -255,11 +259,13 @@ vi.mock('../src/shared/stores/TemplateStore', async () => {
         defaultTemplateId: () => 'default',
         replaceTemplate: (t: never) => setCurrent(t),
       };
+      return { store, appTheme: () => undefined };
     },
   };
 });
 
 vi.mock('../src/shared/stores/ThemeStore', () => ({
+  createThemeParts: () => ({ library: { allThemes: () => [] }, choice: { setDefaultTheme: async () => true } }),
   createThemeStore: () => ({
     allThemes: () => [],
     defaultThemeId: () => 'default',
@@ -268,7 +274,6 @@ vi.mock('../src/shared/stores/ThemeStore', () => ({
     replaceTheme: () => {},
     restorePersonalTheme: () => {},
     clearSpaceTheme: () => {},
-    provideSpaceAppearance: () => {},
   }),
 }));
 
@@ -285,10 +290,12 @@ import { NO_STARTER } from '../src/shared/bundles/bundleStarter';
 import { startBoot } from '../src/shared/composeStores';
 import { createModuleStoreDeps, provideModuleHostServices } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { writeSpaceLandmark } from '../src/shared/spaceLandmarks';
 import { COMMUNITY_POLICY } from '../src/shared/spacePolicy';
 import { createAccountStore } from '../src/shared/stores/AccountStore';
+import { createAppearance } from '../src/shared/stores/appearance';
 import { createAppStore } from '../src/shared/stores/AppStore';
 import { createChatStore } from '../src/shared/stores/ChatStore';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
@@ -301,7 +308,7 @@ import { createShapeStore, type ShapeStore } from '../src/shared/stores/ShapeSto
 import { createShellStore } from '../src/shared/stores/ShellStore';
 import { createSpaceStore, type SpaceStore } from '../src/shared/stores/SpaceStore';
 import { createTemplateStore } from '../src/shared/stores/TemplateStore';
-import { createThemeStore } from '../src/shared/stores/ThemeStore';
+import { createThemeParts, createThemeStore } from '../src/shared/stores/ThemeStore';
 import { testOperations, testPredictions } from './support/operations';
 
 provideSeed({ name: 'test', modules: [] } as never);
@@ -388,23 +395,40 @@ function mountShell(): Stores {
       accountStore,
       platform,
     });
-    const themeStore = createThemeStore({
-      predictions: testPredictions,
+    // In the composition's order: the theme parts, the appearance part both stores read, the
+    // template store, then the rest of the theme store.
+    const safe = decideSafeMode(platform);
+    const themeParts = createThemeParts({
       reactivity: solidReactivity,
       platform,
       toasts: toastService,
       sessionStore,
       datasetStore,
+      safe,
     });
-    const templateStore = createTemplateStore({
+    const appearance = createAppearance({ reactivity: solidReactivity, datasetStore });
+    const { store: templateStore, appTheme } = createTemplateStore({
       reactivity: solidReactivity,
       platform,
       toasts: toastService,
       liveTemplates: solidLiveTemplates,
       sessionStore,
       datasetStore,
-      themeStore,
+      themes: { allThemes: themeParts.library.allThemes, setDefaultTheme: themeParts.choice.setDefaultTheme },
+      appearance,
       routeStore,
+      safe,
+    });
+    createThemeStore({
+      predictions: testPredictions,
+      reactivity: solidReactivity,
+      platform,
+      toasts: toastService,
+      datasetStore,
+      parts: themeParts,
+      appearance,
+      templateStore,
+      appTheme,
     });
     const appStore = createAppStore({ reactivity: solidReactivity });
     const { store: spaceStore, lends } = createSpaceStore({
@@ -434,8 +458,7 @@ function mountShell(): Stores {
       current: () => templateStore.currentTemplate,
       save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
     });
-    templateStore.provideSpaceAppearance(lends.appearance);
-    themeStore.provideSpaceAppearance(lends.appearance);
+    appearance.provideSpaceAppearance(lends.appearance);
     appStore.provideInstalledModules(lends.installedModules);
     shellStore.provideSpaceGate(lends.spaceGate);
     shellStore.provideModuleGate(lends.moduleGate);

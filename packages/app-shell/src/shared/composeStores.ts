@@ -5,7 +5,7 @@
  * reactivity port, and the platform the app supplied) and the stores it reads passed in as
  * arguments, in an order that is the dependency graph: nothing is built before what it reads. An
  * upward dependency — a store that needs one built after it — is lent later through a method
- * (`templateStore.provideSpaceAppearance`, `appStore.provideInstalledModules`), never by reordering.
+ * (`appearance.provideSpaceAppearance`, `appStore.provideInstalledModules`), never by reordering.
  * The store lending returns what it lends (`createSpaceStore`'s `lends`), and every hand-over — with
  * every registration a store needs in a registry below them all — is made by {@link wireHost} once
  * the stores are built, rather than inside a builder, so the bindings are visible in one place. A
@@ -34,7 +34,9 @@ import { createOperations } from './invokeOperation';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
+import { decideSafeMode } from './safeMode';
 import { createAccountStore } from './stores/AccountStore';
+import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
 import { createBundleStore } from './stores/BundleStore';
 import { createChatStore } from './stores/ChatStore';
@@ -56,7 +58,7 @@ import { createShellStore, type ShellHostState } from './stores/ShellStore';
 import { createSpaceStore, type SpaceHostState } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
 import { createTemplateStore } from './stores/TemplateStore';
-import { createThemeStore } from './stores/ThemeStore';
+import { createThemeParts, createThemeStore } from './stores/ThemeStore';
 import { createWorkflowStore } from './stores/WorkflowStore';
 import type { Toasts } from './toasts';
 import { wireHost } from './wireHost';
@@ -158,16 +160,45 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     accountStore,
     platform,
   });
-  const themeStore = createThemeStore({ reactivity, platform, toasts, sessionStore, datasetStore, predictions });
-  const templateStore = createTemplateStore({
+  /*
+    The template and theme stores read each other, so they are built in three steps rather than two.
+    The theme store's library and choice of theme come first: entering an app adopts its look, so the
+    template store reads the themes the agent has and sets their default. Then the part both read for
+    which template and which theme apply in a space — lent the spaces later, by `wireHost`. Then the
+    template store, and after it the rest of the theme store, which reads the app's theme and the
+    template on screen. Nothing is lent back between them.
+  */
+  /*
+    Whether this page is in safe mode, decided once and before anything is drawn: the address, the
+    tab's memory and the record of a render that never finished are read before the first template
+    could run. The theme store's library and the template store are handed the one answer, so they
+    cannot disagree, whatever either does before the other is built.
+  */
+  const safe = decideSafeMode(platform);
+  const themeParts = createThemeParts({ reactivity, platform, toasts, sessionStore, datasetStore, safe });
+  const appearance = createAppearance({ reactivity, datasetStore });
+  const { store: templateStore, appTheme } = createTemplateStore({
     reactivity,
     platform,
     toasts,
     liveTemplates,
     sessionStore,
     datasetStore,
-    themeStore,
+    themes: { allThemes: themeParts.library.allThemes, setDefaultTheme: themeParts.choice.setDefaultTheme },
+    appearance,
     routeStore,
+    safe,
+  });
+  const themeStore = createThemeStore({
+    reactivity,
+    platform,
+    toasts,
+    datasetStore,
+    predictions,
+    parts: themeParts,
+    appearance,
+    templateStore,
+    appTheme,
   });
   /** What the editing session edits — the editor's plumbing, reached by its host adapter. */
   const editTarget = createEditTarget({ reactivity, templateStore });
@@ -257,6 +288,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   */
   wireHost({
     reactivity,
+    appearance,
     stores: {
       appStore,
       chatStore,

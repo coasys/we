@@ -34,10 +34,12 @@
  * Kept in `sessionStorage` once decided, so navigating inside the app and reloading stay safe, and
  * a second tab opened normally is not. Leaving clears it and reloads.
  *
- * Kept there from the first decision on, too: every reader in the page — the theme store, the
- * template store — decides through the platform it was given, and the second finds the first's
- * answer remembered. Nothing is held in this module, so two compositions in one process each decide
- * over their own storage.
+ * A composition decides once, before it builds the first store that draws anything, and hands the
+ * answer to every store that asks — the theme store's library and the template store. Only an ON is
+ * remembered for the tab, since an OFF remembered would outlive a reload that should find a hang, so
+ * two readers deciding separately could disagree: a render begun between them reads as one that
+ * died. Nothing is held in this module, so two compositions in one process each decide over their
+ * own storage.
  */
 import { createPersisted, parsedOr } from './persisted';
 import type { PlatformPort } from './platform/port';
@@ -145,12 +147,12 @@ const unfinished = (record: RenderRecord, tab: string, now: number): boolean =>
   record.tab === tab || now - record.at > STALE_MS;
 
 /**
- * Whether this page is in safe mode. The first decision in a page is remembered for the tab, so
- * every later one in it gives the same answer.
+ * Whether this page is in safe mode. A decision to be in it is remembered for the tab, so a reload
+ * stays in it.
  *
- * The first call must come before any template is committed — the theme and template stores make
- * it as they are created. Reads the address, then the tab's memory, then the record of a render that
- * never finished; strips `?safe` from the address so the app's own routing never sees it.
+ * Called once per composition, before any template is committed — `composeStores` makes it before
+ * the stores that draw are built. Reads the address, then the tab's memory, then the record of a
+ * render that never finished; strips `?safe` from the address so the app's own routing never sees it.
  */
 export function decideSafeMode(
   platform: Pick<SafeModePlatform, 'location' | 'history' | 'storage' | 'sessionStorage' | 'now'>,

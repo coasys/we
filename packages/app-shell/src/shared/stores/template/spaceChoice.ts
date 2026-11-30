@@ -12,7 +12,7 @@ import { latestBy } from '@shared/latestBy';
 import type { AppDataset } from '@shared/stores/DatasetStore';
 import { AGENT_DEFAULT, FOLLOW_SPACE, SpacePreference, SpaceTemplatePreference } from '@we/entities';
 
-import { overrideOptions, overrideTemplateId, type SpaceAppearance } from '../../spaceAppearance';
+import type { Appearance } from '../appearance';
 import type { TemplateStore } from '../TemplateStore';
 import type { TemplateApp } from './app';
 import { signalOn, type TemplateContext } from './context';
@@ -21,6 +21,8 @@ import type { TemplateScreen } from './screen';
 import { createSpaceRecordWait } from './spaceRecordWait';
 
 export interface TemplateSpaceChoiceDeps extends TemplateContext {
+  /** The spaces' records and this agent's overrides, through the part the theme store shares. */
+  appearance: Pick<Appearance, 'lent' | 'spaces' | 'templateFor' | 'overrideOptions'>;
   library: Pick<
     TemplateLibrary,
     'allTemplates' | 'preloadSpaceTemplates' | 'clearSpaceTemplates' | 'spaceTemplateCache' | 'defaultTemplateId'
@@ -30,7 +32,7 @@ export interface TemplateSpaceChoiceDeps extends TemplateContext {
 }
 
 export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
-  const { reactivity, toasts, platform, library, screen, app } = deps;
+  const { reactivity, toasts, platform, appearance, library, screen, app } = deps;
   const { memo, effect, untrack } = reactivity;
   const signal = signalOn(reactivity);
   const datasetStore = deps.datasetStore;
@@ -40,11 +42,10 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
 
   /*
     The spaces' records and this agent's overrides are the space store's, which is composed after
-    this one (it depends on template preloading) and lends them, keeping the dependency one-way.
-    Nothing is lent only before the space store exists, when no space can be open.
+    this one (it depends on template preloading) and lends them to the appearance part, keeping the
+    dependency one-way. Nothing is lent only before the space store exists, when no space can be open.
   */
-  const [appearance, setAppearance] = signal<SpaceAppearance | null>(null);
-  const spaceLookup = () => appearance()?.spaces() ?? [];
+  const spaceLookup = appearance.spaces;
 
   function resolveSpaceFor(dataset: AppDataset) {
     const allKnownSpaces = spaceLookup();
@@ -321,28 +322,19 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
   });
 
   /** The template a space's override names for this agent, `''` when it names none. */
-  const overriddenTemplateFor = (datasetId: string): string => {
-    const lent = appearance();
-    if (!lent) return '';
-    return overrideTemplateId(
-      lent.overrideFor(datasetId).template,
-      lent.spaceFor(datasetId)?.defaultTemplateId,
-      defaultTemplateId(),
-    );
-  };
+  const overriddenTemplateFor = (datasetId: string): string => appearance.templateFor(datasetId, defaultTemplateId());
 
-  const templateOverrideOptions = memo(() => {
-    const byId = (id: string) => allTemplates().find((t) => t.id === id)?.meta?.name;
-    const space = appearance()?.spaceFor(datasetStore.currentDataset()?.id ?? '');
-    return overrideOptions({
+  const templateOverrideOptions = memo(() =>
+    appearance.overrideOptions({
       choices: allTemplates().map((t) => ({ label: t.meta?.name || t.id || '', value: t.id || '' })),
-      spaceDefaultName: byId(space?.defaultTemplateId ?? ''),
-      agentDefaultName: byId(defaultTemplateId()),
-    });
-  });
+      nameOf: (id) => allTemplates().find((t) => t.id === id)?.meta?.name,
+      spaceDefault: 'defaultTemplateId',
+      agentDefault: defaultTemplateId(),
+    }),
+  );
 
   async function setSpaceTemplateOverride(templateId: string, spaceUuid?: string): Promise<void> {
-    const lent = untrack(appearance);
+    const lent = untrack(appearance.lent);
     const datasetId = spaceUuid ?? datasetStore.currentDataset()?.id;
     if (!lent || !datasetId) return;
     await lent.setOverride(datasetId, 'template', templateId);
@@ -353,7 +345,6 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
   }
 
   const members = {
-    provideSpaceAppearance: (lent: SpaceAppearance) => setAppearance(lent),
     templateOverrideOptions,
     setSpaceTemplateOverride,
     spaceTemplatePending,

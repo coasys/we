@@ -812,9 +812,9 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   );
 
   /*
-    The template and theme stores are composed before this one and cannot read it — they are lent the
-    spaces' records and this agent's overrides, which they resolve which template and theme apply
-    from (see `spaceAppearance.ts`). The overrides are this agent's own, written to the root dataset.
+    The template and theme stores are composed before this one and cannot read it — the appearance
+    part they share is lent the spaces' records and this agent's overrides, which it resolves which
+    template and theme apply from (see `appearance.ts`). The overrides are this agent's own, written to the root dataset.
     Returned, and handed over by `composeStores`.
   */
   const appearance: SpaceAppearance = {

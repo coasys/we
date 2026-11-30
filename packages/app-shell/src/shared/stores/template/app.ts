@@ -37,25 +37,27 @@ import { type CapabilityGroup, PRE_SIGN_IN_TIER } from '../../registries/templat
 import { leaveSafeMode } from '../../safeMode';
 import { acceptTemplate } from '../../templateAcceptance';
 import type { AppBrand, TemplateStore } from '../TemplateStore';
-import type { ThemeStore } from '../ThemeStore';
+import type { ThemeChoice } from '../theme/choice';
+import type { ThemeLibrary } from '../theme/library';
 import { signalOn, type TemplateContext } from './context';
 import type { TemplateLibrary } from './library';
 import type { TemplateScreen } from './screen';
 
 export interface TemplateAppDeps extends TemplateContext {
-  themeStore: Pick<ThemeStore, 'allThemes' | 'provideTemplates' | 'setDefaultTheme'>;
+  /** The themes the agent has, and their default — the theme store's parts built ahead of this one. */
+  themes: Pick<ThemeLibrary, 'allThemes'> & Pick<ThemeChoice, 'setDefaultTheme'>;
   library: Pick<TemplateLibrary, 'allTemplates' | 'bootSnapshot' | 'libraryLoaded' | 'isApp' | 'isPage'>;
-  screen: Pick<TemplateScreen, 'safe' | 'draftOf' | 'onScreen'>;
+  screen: Pick<TemplateScreen, 'safe' | 'draftOf'>;
 }
 
 export function createTemplateApp(deps: TemplateAppDeps) {
-  const { reactivity, toasts, platform, themeStore, library, screen } = deps;
+  const { reactivity, toasts, platform, themes, library, screen } = deps;
   const { memo, effect } = reactivity;
   const signal = signalOn(reactivity);
   const session = deps.sessionStore;
   const datasetStore = deps.datasetStore;
   const { allTemplates, bootSnapshot, libraryLoaded, isApp, isPage } = library;
-  const { safe, draftOf, onScreen } = screen;
+  const { safe, draftOf } = screen;
 
   /** The app the agent's settings name, or the one the snapshot remembers until they arrive. */
   const chosenApp = () => {
@@ -117,8 +119,8 @@ export function createTemplateApp(deps: TemplateAppDeps) {
       is the app's suggestion made once, not a setting it keeps imposing.
     */
     const app = ownApps().find((t) => t.id === id) ?? appTemplateRegistry[id];
-    const theme = templateThemeIds(app?.meta).find((themeId) => themeStore.allThemes().some((t) => t.id === themeId));
-    if (saved && theme) await themeStore.setDefaultTheme(theme);
+    const theme = templateThemeIds(app?.meta).find((themeId) => themes.allThemes().some((t) => t.id === themeId));
+    if (saved && theme) await themes.setDefaultTheme(theme);
     return saved;
   }
   async function leaveSafeModeInto(appId: string): Promise<void> {
@@ -174,29 +176,28 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     );
   };
 
-  themeStore.provideTemplates({
-    // The app's first theme stands in for the agent's default until they choose one — see `resolveAppTheme`.
-    appTheme: () =>
-      resolveAppTheme({
-        safe: safe.on,
-        settled: settled(),
-        appThemeIds: templateThemeIds(appTemplate().meta),
-        known: (id) => themeStore.allThemes().some((t) => t.id === id),
-        device: rememberedApp,
-      }),
-    // Whose suggested theme a space's theme resolution reads.
-    onScreen,
-  });
+  /**
+   * The app's first theme, which stands in for the agent's default until they choose one — see
+   * `resolveAppTheme`. Read by the theme store, composed after this one.
+   */
+  const appTheme = () =>
+    resolveAppTheme({
+      safe: safe.on,
+      settled: settled(),
+      appThemeIds: templateThemeIds(appTemplate().meta),
+      known: (id) => themes.allThemes().some((t) => t.id === id),
+      device: rememberedApp,
+    });
 
   // Kept for the next boot's sign-in screen, once the app in use is known rather than guessed.
   effect(() => {
     if (!settled() || safe.on) return;
     // In the app's order, its default first: that is what the next sign-in screen wears.
-    const themes = templateThemeIds(appTemplate().meta).flatMap((id) => {
-      const theme = themeStore.allThemes().find((t) => t.id === id);
+    const worn = templateThemeIds(appTemplate().meta).flatMap((id) => {
+      const theme = themes.allThemes().find((t) => t.id === id);
       return theme ? [theme] : [];
     });
-    writeDeviceApp(platform.storage, deviceAppOf(face(), themes));
+    writeDeviceApp(platform.storage, deviceAppOf(face(), worn));
   });
 
   // The window's name and icon, and the name code that is not a template reads.
@@ -273,7 +274,7 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     leaveSafeModeInto,
   } satisfies Partial<TemplateStore>;
 
-  return { members, appSpaceTemplateId, setAppTemplate, deploymentAppId };
+  return { members, appSpaceTemplateId, setAppTemplate, deploymentAppId, appTheme };
 }
 
 export type TemplateApp = ReturnType<typeof createTemplateApp>;

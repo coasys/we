@@ -158,8 +158,8 @@ describe('every hand-over, made by the composition', () => {
         provideSpaceGate: lend('shell.spaceGate'),
         provideModuleGate: lend('shell.moduleGate'),
       },
-      templateStore: { provideSpaceAppearance: lend('template.appearance') },
-      themeStore: { provideSpaceAppearance: lend('theme.appearance'), allThemes: () => [] },
+      templateStore: {},
+      themeStore: { allThemes: () => [] },
     } as unknown as HostWiring['stores'];
     const none = { moduleHostServices: {} };
 
@@ -167,6 +167,7 @@ describe('every hand-over, made by the composition', () => {
     const dispose = reactivity.root(() =>
       wireHost({
         reactivity,
+        appearance: { provideSpaceAppearance: lend('appearance') },
         stores,
         lends: { space: lends, dataset: none, profile: none, presence: none, interpretation: none },
       }),
@@ -182,8 +183,7 @@ describe('every hand-over, made by the composition', () => {
         'shell.moduleGate',
         'shell.spaceGate',
         'shell.templateSaver',
-        'template.appearance',
-        'theme.appearance',
+        'appearance',
       ].sort(),
     );
     expect(released).toEqual([]);

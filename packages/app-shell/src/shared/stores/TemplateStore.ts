@@ -6,8 +6,8 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import type { LiveTemplates } from '../liveTemplate';
 import type { CapabilityGroup } from '../registries/templateSurface';
 import type { SafeModeState } from '../safeMode';
-import type { SpaceAppearance } from '../spaceAppearance';
 import type { Toasts } from '../toasts';
+import type { Appearance } from './appearance';
 import type { AppDataset } from './DatasetStore';
 import type { RouteStore } from './RouteStore';
 import type { SessionStore } from './SessionStore';
@@ -18,7 +18,8 @@ import { createTemplateScreen } from './template/screen';
 import { createTemplateSpaceChoice } from './template/spaceChoice';
 import { createTemplateSync } from './template/sync';
 import { createTemplateWrites } from './template/writes';
-import type { ThemeStore } from './ThemeStore';
+import type { ThemeChoice } from './theme/choice';
+import type { ThemeLibrary } from './theme/library';
 
 export type TemplateManagementItem = {
   id: string;
@@ -107,11 +108,6 @@ export interface AppBrand {
 }
 
 export interface TemplateStore {
-  /**
-   * Lend this store the spaces' records and this agent's overrides for them, which the space store
-   * holds and is composed after this store to lend. See `spaceAppearance.ts`.
-   */
-  provideSpaceAppearance: (appearance: SpaceAppearance) => void;
   /** Options for the per-space template override picker, including a "follow the space" entry. */
   templateOverrideOptions: Accessor<{ label: string; value: string }[]>;
   /**
@@ -328,7 +324,27 @@ export interface TemplateStoreDeps {
   sessionStore: Pick<SessionStore, 'me' | 'devTools'>;
   datasetStore: TemplateDatasets;
   routeStore: Pick<RouteStore, 'navigate' | 'segments'>;
-  themeStore: Pick<ThemeStore, 'allThemes' | 'provideTemplates' | 'setDefaultTheme'>;
+  /**
+   * The themes the agent has and their default: the theme store's parts built ahead of this store,
+   * since entering an app adopts its look. The rest of the theme store is built after, and reads this.
+   */
+  themes: Pick<ThemeLibrary, 'allThemes'> & Pick<ThemeChoice, 'setDefaultTheme'>;
+  /** Which template applies in a space — the part shared with the theme store. */
+  appearance: Pick<Appearance, 'lent' | 'spaces' | 'templateFor' | 'overrideOptions'>;
+  /**
+   * Whether this page is in safe mode: decided once for the composition, before the first store that
+   * draws anything is built, and handed to every one that asks — see `safeMode.ts`.
+   */
+  safe: SafeModeState;
+}
+
+/**
+ * The store, and what the theme store composed after it reads that is not a member: the first theme
+ * the app in use names, which stands in for the agent's default until they choose one.
+ */
+export interface TemplateStoreWithReads {
+  store: TemplateStore;
+  appTheme: () => string | undefined;
 }
 
 /*
@@ -337,21 +353,27 @@ export interface TemplateStoreDeps {
   saved elsewhere reaching this one, and the writes. Each is handed what it reads of the ones before,
   so none reads a part that does not exist yet, whichever port runs the effects.
 */
-export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
-  const { reactivity, platform, toasts, sessionStore, datasetStore, routeStore, themeStore } = deps;
+export function createTemplateStore(deps: TemplateStoreDeps): TemplateStoreWithReads {
+  const { reactivity, platform, toasts, sessionStore, datasetStore, routeStore, themes, appearance } = deps;
   const ctx = { reactivity, platform, toasts, sessionStore, datasetStore };
 
   // The templates this agent has, as copies of their records, and the lists every picker draws.
   const library = createTemplateLibrary(ctx);
 
   // The template on screen, the one door into it, safe mode, switching and the boot's restore.
-  const screen = createTemplateScreen({ ...ctx, liveTemplates: deps.liveTemplates, routeStore, library });
+  const screen = createTemplateScreen({
+    ...ctx,
+    liveTemplates: deps.liveTemplates,
+    routeStore,
+    library,
+    safe: deps.safe,
+  });
 
   // The app the agent is in, and its name, mark, sign-in screen and grants.
-  const app = createTemplateApp({ ...ctx, themeStore, library, screen });
+  const app = createTemplateApp({ ...ctx, themes, library, screen });
 
   // Which template a space is shown with, and this agent's own override for it.
-  const spaceChoice = createTemplateSpaceChoice({ ...ctx, library, screen, app });
+  const spaceChoice = createTemplateSpaceChoice({ ...ctx, appearance, library, screen, app });
 
   // A template saved elsewhere reaching this agent as it is saved.
   const sync = createTemplateSync({ ...ctx, library, screen });
@@ -359,7 +381,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   // Every write of a template record.
   const writes = createTemplateWrites({ ...ctx, routeStore, library, screen, app });
 
-  return {
+  const store: TemplateStore = {
     ...library.members,
     ...screen.members,
     ...app.members,
@@ -371,4 +393,5 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       return screen.onScreen();
     },
   };
+  return { store, appTheme: app.appTheme };
 }

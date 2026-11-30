@@ -1012,8 +1012,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     activeTemplateTheme: WIRING,
     setCurrentTheme: action('appearance'),
     setDefaultTheme: action('library'),
-    provideTemplates: WIRING,
-    provideSpaceAppearance: WIRING,
     // ── the theme a space is seen in: this agent's override per space ──
     // `appearance` with the override it lists choices for: this agent's own choice for the space on
     // screen, offered from the themes they already have.
@@ -1175,7 +1173,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Install or uninstall by id, which is what the settings list's switch calls. `library`, like
     // the two actions it delegates to — marking it wiring left that switch inert.
     toggleInstalled: action('library'),
-    provideSpaceAppearance: WIRING,
     // This agent's override of the template one space shows — beside its theme twin in `themeStore`.
     templateOverrideOptions: state('appearance'),
     setSpaceTemplateOverride: hereOnly('appearance', 1),

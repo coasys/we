@@ -32,6 +32,7 @@ import { EDITOR_STORE_ID } from './registries/editorDocks';
 import { type ModuleHostServices, provideModuleHostServices } from './registries/moduleHostServices';
 import { moduleRegistry } from './registries/moduleRegistry';
 import { SHELL_DOCK_STORE_ID } from './registries/shellDocks';
+import type { Appearance } from './stores/appearance';
 import type { SpaceStoreLends } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
 import { namedThemeLookup } from './stores/ThemeStore';
@@ -47,6 +48,8 @@ export interface HostLends {
 
 export interface HostWiring {
   reactivity: Pick<ReactivityPort, 'onCleanup'>;
+  /** The part the template and theme stores share for which template and theme apply in a space. */
+  appearance: Pick<Appearance, 'provideSpaceAppearance'>;
   stores: Pick<
     StoreRegistry,
     | 'appStore'
@@ -63,7 +66,7 @@ export interface HostWiring {
 }
 
 /** Make every hand-over between the composed stores, and every registration they need. */
-export function wireHost({ reactivity, stores, lends }: HostWiring): void {
+export function wireHost({ reactivity, appearance, stores, lends }: HostWiring): void {
   const { appStore, chatStore, editorStore, recordStore, sessionStore, shapeStore, shellStore, templateStore } = stores;
   const { themeStore } = stores;
   const { space } = lends;
@@ -88,12 +91,12 @@ export function wireHost({ reactivity, stores, lends }: HostWiring): void {
 
   /*
     The space store's, to the stores composed before it. The template and theme stores read the
-    spaces and this agent's overrides (which template and theme apply), and the app store the modules
-    installed (which apps the switcher offers). The shell is told which dataset is on screen, for the
-    instances bound to one, and which modules' chrome is live there, for the room their docks take.
+    spaces and this agent's overrides (which template and theme apply), through the appearance part
+    they share, and the app store the modules installed (which apps the switcher offers). The shell is
+    told which dataset is on screen, for the instances bound to one, and which modules' chrome is live
+    there, for the room their docks take.
   */
-  templateStore.provideSpaceAppearance(space.appearance);
-  themeStore.provideSpaceAppearance(space.appearance);
+  appearance.provideSpaceAppearance(space.appearance);
   appStore.provideInstalledModules(space.installedModules);
   shellStore.provideSpaceGate(space.spaceGate);
   shellStore.provideModuleGate(space.moduleGate);

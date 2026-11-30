@@ -53,7 +53,7 @@ export function createTemplateSync(deps: TemplateSyncDeps) {
   }
 
   /**
-   * What the editor tells this store, injected the way `provideSpaceAppearance` is, since the editor is
+   * What the editor tells this store, injected the way the space store's lends are, since the editor is
    * built on this store and not the other way round: whether a template is being edited here, and
    * what to do once a change saved elsewhere has been put into it.
    */

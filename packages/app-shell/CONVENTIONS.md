@@ -49,10 +49,13 @@ record:kernels`; prettier the JSON after, except `dockLayout.json`). See
   upward hand-overs (`provideSpaceAppearance`, `provideInstalledModules`,
   `provideTemplateSaver`, `provideSpaceGate` / `provideModuleGate`,
   `provideAgentDid`, `provideVocabularies` / `provideContentHomes`,
-  `provideInterpretationEnroller`, and, still made inside the editor and
-  template stores' builders, `registerHistoryCallbacks`,
-  `provideEditingProbe` and `provideTemplates`) are tolerated debt, not a
-  pattern to extend.
+  `provideInterpretationEnroller`, and, still made inside the editor
+  store's builder, `registerHistoryCallbacks` and `provideEditingProbe`) are
+  tolerated debt, not a pattern to extend. Two stores that read each other
+  are split at the parts instead: the theme store's library and choice of
+  theme are built before the template store, the `appearance` part both
+  read for which template and theme apply in a space beside them, and the
+  rest of the theme store after (`composeStores`).
 - A store never hands another store something, or registers with a registry
   every store sits above (the module host services, the host dock stores, the
   module settings reader, the named-theme lookup, the entity write check, the

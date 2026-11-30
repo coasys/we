@@ -13,7 +13,9 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
+import { createAppearance } from '../src/shared/stores/appearance';
 import { createTemplateApp } from '../src/shared/stores/template/app';
 import type { TemplateContext } from '../src/shared/stores/template/context';
 import { createTemplateLibrary } from '../src/shared/stores/template/library';
@@ -101,7 +103,7 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
   }
 
   const routeStore = { navigate: (to: string) => void navigated.push(to), segments: () => [] };
-  const themeStore = { allThemes: () => [], provideTemplates: () => {}, setDefaultTheme: async () => true };
+  const themes = { allThemes: () => [], setDefaultTheme: async () => true };
 
   const stored = (dataset: unknown, schema: TemplateSchema) =>
     Template.create(dataset, {
@@ -161,7 +163,13 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     const { screen } = await built(() => {
       const library = createTemplateLibrary(ctx);
       return {
-        screen: createTemplateScreen({ ...ctx, liveTemplates: plainLiveTemplates(reactivity), routeStore, library }),
+        screen: createTemplateScreen({
+          ...ctx,
+          liveTemplates: plainLiveTemplates(reactivity),
+          routeStore,
+          library,
+          safe: decideSafeMode(ctx.platform),
+        }),
       };
     });
     screen.replaceTemplate(shell('loose', 'Loose'));
@@ -180,9 +188,8 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     await stored(handles.root, shell('my-app', 'My app', { role: 'app', themeId: 'dark' }));
     const { ctx } = context();
     const adopted: string[] = [];
-    const themes = {
+    const appThemes = {
       allThemes: () => [{ id: 'dark' }] as never,
-      provideTemplates: () => {},
       setDefaultTheme: async (id: string) => (adopted.push(id), true),
     };
     const { app } = await built(() => {
@@ -192,8 +199,9 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
         liveTemplates: plainLiveTemplates(reactivity),
         routeStore,
         library,
+        safe: decideSafeMode(ctx.platform),
       });
-      return { app: createTemplateApp({ ...ctx, themeStore: themes, library, screen }) };
+      return { app: createTemplateApp({ ...ctx, themes: appThemes, library, screen }) };
     });
     expect(app.members.appTemplateOptions().map((option) => option.value)).toContain('my-app');
     expect(app.members.appTemplateId()).not.toBe('my-app');
@@ -214,10 +222,12 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
         liveTemplates: plainLiveTemplates(reactivity),
         routeStore,
         library,
+        safe: decideSafeMode(ctx.platform),
       });
-      const app = createTemplateApp({ ...ctx, themeStore, library, screen });
-      const choice = createTemplateSpaceChoice({ ...ctx, library, screen, app });
-      choice.members.provideSpaceAppearance(
+      const app = createTemplateApp({ ...ctx, themes, library, screen });
+      const appearance = createAppearance({ reactivity, datasetStore: ctx.datasetStore });
+      const choice = createTemplateSpaceChoice({ ...ctx, appearance, library, screen, app });
+      appearance.provideSpaceAppearance(
         appearanceOf(reactivity, () => [{ uuid: 'space', defaultTemplateId: 'theirs' }]),
       );
       return { screen, app, choice };
@@ -243,6 +253,7 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
         liveTemplates: plainLiveTemplates(reactivity),
         routeStore,
         library,
+        safe: decideSafeMode(ctx.platform),
       });
       return createTemplateSync({ ...ctx, library, screen });
     });
@@ -261,8 +272,9 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
         liveTemplates: plainLiveTemplates(reactivity),
         routeStore,
         library,
+        safe: decideSafeMode(ctx.platform),
       });
-      const app = createTemplateApp({ ...ctx, themeStore, library, screen });
+      const app = createTemplateApp({ ...ctx, themes, library, screen });
       return { library, screen, writes: createTemplateWrites({ ...ctx, routeStore, library, screen, app }) };
     });
     const builtIn = library.builtInTemplates[0];

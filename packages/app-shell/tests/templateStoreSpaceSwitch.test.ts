@@ -14,7 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
+import { createAppearance } from '../src/shared/stores/appearance';
 import { createTemplateStore, type TemplateStore } from '../src/shared/stores/TemplateStore';
 import { liveRows } from './liveRows';
 import { appearanceOf } from './support/spaceAppearance';
@@ -41,7 +43,7 @@ const hosts: [string, () => { reactivity: ReactivityPort; liveTemplates: ReturnT
 const root = { id: 'root', name: 'root', handle: { dataset: 'root' } };
 const toasts = { info: () => {}, success: () => {}, warning: () => {}, error: () => {} };
 const sessionStub = { me: () => undefined, devTools: () => false };
-const themeStub = { allThemes: () => [], provideTemplates: () => {}, setDefaultTheme: () => {} };
+const themeStub = { allThemes: () => [], setDefaultTheme: () => {} };
 const routeStub = { navigate: () => {}, segments: () => [] };
 
 type Held<T> = { promise: Promise<T>; release: (value: T) => void };
@@ -109,17 +111,21 @@ describe.each(hosts)('the template store across a switch of space, under %s', (_
     const [named, setNamedSignal] = reactivity.signal<string | undefined>(undefined);
     setNamed = setNamedSignal;
     dispose = reactivity.root(() => {
-      store = createTemplateStore({
+      const appearance = createAppearance({ reactivity, datasetStore: datasetStub as never });
+      const platform = createTestPlatform();
+      ({ store } = createTemplateStore({
         reactivity,
-        platform: createTestPlatform(),
+        platform,
+        safe: decideSafeMode(platform),
         toasts,
         liveTemplates,
         sessionStore: sessionStub as never,
         datasetStore: datasetStub as never,
-        themeStore: themeStub as never,
+        themes: themeStub as never,
+        appearance,
         routeStore: routeStub as never,
-      });
-      store.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'A', defaultTemplateId: named() }]));
+      }));
+      appearance.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'A', defaultTemplateId: named() }]));
     });
   });
 
