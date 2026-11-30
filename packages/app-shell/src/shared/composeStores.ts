@@ -346,6 +346,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       presence: presenceLends,
       interpretation: interpretationLends,
     },
+    operations,
   });
 
   return {

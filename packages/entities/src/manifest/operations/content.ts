@@ -281,9 +281,10 @@ export const CONTENT_OPERATIONS: Record<string, OperationDefinition> = {
     Take back a composed document: its blocks and then the post, each by an own delete — so it is
     not a destructive act, and nobody is asked, when nothing in it is anybody else's.
 
-    Its blocks are the caller's to name (`parts`), as it holds them: a find takes one literal entity,
-    and a post's blocks are whichever block types the host registered. A block added since the caller
-    read is left behind, under nothing.
+    Its blocks are named to it (`parts`): a find takes one literal entity, and a post's blocks are
+    whichever block types the host registered. A caller that holds them names them; a host names them
+    for a caller that holds none, reading them before it runs. A block added since they were read is
+    left behind, under nothing.
 
     It refuses when somebody else has built on the post: a reply to it, somebody on it or on a block
     in it, a reaction to any of them. Those are theirs, and taking the post away takes away what they
@@ -296,7 +297,10 @@ export const CONTENT_OPERATIONS: Record<string, OperationDefinition> = {
       'Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.',
     params: {
       post: { type: 'string', required: true, description: 'The post, message or reply.' },
-      parts: { type: 'list', description: 'Its blocks as the caller holds them, each { entity, id }.' },
+      parts: {
+        type: 'list',
+        description: 'Its blocks, each { entity, id }; absent or empty, the host reads them before it runs.',
+      },
     },
     // Two presses of one delete run one after the other, and the second finds nothing left to do.
     serial: { $: "'post ' + post" },

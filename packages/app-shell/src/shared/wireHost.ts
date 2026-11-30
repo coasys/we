@@ -1,6 +1,7 @@
 /**
  * Every hand-over the composition makes, in one place: what a store lends a store composed before it,
- * and what the stores register with the registries below them all.
+ * what the stores register with the registries below them all, and the host's work around the
+ * operations it runs.
  *
  * A store never makes these itself. It returns what it lends (`createSpaceStore`'s `lends`, and the
  * module services the dataset, profile, presence and interpretation stores return beside themselves),
@@ -27,6 +28,7 @@ import { registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { registerNamedThemes } from '@we/schema-shared';
 
+import type { Operations } from './invokeOperation';
 import { registerHostDockStore } from './registries/dockRegistry';
 import { EDITOR_STORE_ID } from './registries/editorDocks';
 import { type ModuleHostServices, provideModuleHostServices } from './registries/moduleHostServices';
@@ -63,10 +65,12 @@ export interface HostWiring {
     | 'themeStore'
   >;
   lends: HostLends;
+  /** The composition's operation runner, which the host's work around an operation is registered with. */
+  operations: Pick<Operations, 'hostSteps'>;
 }
 
 /** Make every hand-over between the composed stores, and every registration they need. */
-export function wireHost({ reactivity, appearance, stores, lends }: HostWiring): void {
+export function wireHost({ reactivity, appearance, stores, lends, operations }: HostWiring): void {
   const { appStore, chatStore, editorStore, recordStore, sessionStore, shapeStore, shellStore, templateStore } = stores;
   const { themeStore } = stores;
   const { space } = lends;
@@ -141,4 +145,11 @@ export function wireHost({ reactivity, appearance, stores, lends }: HostWiring):
   */
   bound(registerEntityWriteCheck(space.writeCheck));
   bound(registerIdentityDomain(space.identityDomain));
+
+  /*
+    The host's work around an operation — what only this host knows before it runs, and what it does
+    once it has landed — registered against the operation's name, so it is done whoever invokes it:
+    a template, chrome, a store, a module or an agent. See `invokeOperation.ts`.
+  */
+  for (const [name, steps] of Object.entries(space.hostSteps)) bound(operations.hostSteps(name, steps));
 }

@@ -586,7 +586,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: creates a TaskState
 
 - ops.core.deletePost — Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.
-  Params: post: string (required) — The post, message or reply.; parts: list — Its blocks as the caller holds them, each { entity, id }.
+  Params: post: string (required) — The post, message or reply.; parts: list — Its blocks, each { entity, id }; absent or empty, the host reads them before it runs.
   Returns: nothing
   Writes: deletes the invoker’s own CollectionBlock; deletes the invoker’s own any block type (may write many records in one call)
 

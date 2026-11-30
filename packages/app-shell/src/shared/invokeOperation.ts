@@ -47,6 +47,27 @@
  * file table lets go of the files the run carried. A run that failed tells it nothing, so the caller
  * can try again with the same tokens.
  *
+ * ## The host's work around an operation, for every caller
+ *
+ * Some operations need work only the host can do, before or after them: what a space has while its
+ * community has not decided, which only this build knows; the spaces list and the discovery listing
+ * for a space nobody is looking at; a vocabulary nothing follows live read again; extraction told
+ * the states a task may be put in. That work is not the caller's to remember, so it is registered
+ * against the operation's name, once, by the composition (`hostSteps`, from `wireHost`), and runs
+ * whoever invokes it — a template, chrome, a store, a module or an agent:
+ *
+ * - `prepare` turns the args as the caller gave them into the args the operation reads, after the
+ *   adapter's own preparation and inside the same shared promise, so press order holds and the
+ *   speculation draws what the real run will write. Failing, it fails the invocation, and nothing is
+ *   drawn. It never changes a param a `serial` key reads: the key is worked out before it runs.
+ * - `landed` runs once the real run has succeeded, with the prepared args and the result, and is
+ *   awaited before the invocation answers, so a caller's next step sees what it did. What it throws
+ *   is logged and never reaches the caller: the operation succeeded. Never after a failure, and never
+ *   for a run that was not real.
+ *
+ * Several may be registered under one name; they run in the order they were, each `prepare` handed
+ * the last one's args. Each registration comes with its own taking away.
+ *
  * ## Said when it fails
  *
  * With `notify`, a failure reaches the person once, as `operationFailureMessage` says it: an error
@@ -136,10 +157,29 @@ export interface InvocationAdapter {
   landed?(args: Record<string, unknown> | undefined): void;
 }
 
+/** Where an invocation runs, and as whom — what a host step needs to do its work in the right place. */
+export interface HostStepContext {
+  dataset: unknown;
+  invoker: string;
+}
+
+/** The host's work around one operation, whoever invokes it — see the file's note. */
+export interface HostSteps {
+  /** The args the operation reads, from the args as the caller gave them (and the adapter prepared). */
+  prepare?(
+    args: Record<string, unknown> | undefined,
+    context: HostStepContext,
+  ): Record<string, unknown> | undefined | Promise<Record<string, unknown> | undefined>;
+  /** After the real run has succeeded, with the prepared args and what the operation answered. */
+  landed?(args: Record<string, unknown> | undefined, result: unknown, context: HostStepContext): void | Promise<void>;
+}
+
 /** How a composition runs declared operations, and the predictions they draw into. */
 export interface Operations {
   /** Run a declared operation as the host runs every one — see the file's note. */
   invoke(name: string, args: Record<string, unknown> | undefined, options: InvokeOptions): Promise<unknown>;
+  /** Register the host's work around the operation `name` (`core.updateSpaceMeta`), and answer its taking away. */
+  hostSteps(name: string, steps: HostSteps): () => void;
   /** The predictions every invocation draws into, and every read of this composition draws from. */
   predictions: Predictions;
 }
@@ -157,6 +197,17 @@ export function createOperations(
   const queues = new Map<string, Promise<unknown>>();
   /** The tail of each dataset's speculations. */
   const speculations = new Map<unknown, Promise<unknown>>();
+  /** The host's work around each operation, by name, in the order it was registered. */
+  const registered = new Map<string, HostSteps[]>();
+
+  function hostSteps(name: string, steps: HostSteps): () => void {
+    registered.set(name, [...(registered.get(name) ?? []), steps]);
+    return () => {
+      const left = (registered.get(name) ?? []).filter((each) => each !== steps);
+      if (left.length) registered.set(name, left);
+      else registered.delete(name);
+    };
+  }
 
   async function invoke(
     name: string,
@@ -177,7 +228,14 @@ export function createOperations(
       queued is queued in the order the invocations were made, however long each one's preparation
       takes. The rejection is handled where each work awaits it; this keeps an unawaited one quiet.
     */
-    const prepared = adapter.prepareArgs ? adapter.prepareArgs(args) : Promise.resolve(args);
+    const context: HostStepContext = { dataset, invoker };
+    // As registered when the invocation was made, so a step taken away meanwhile still finishes its half.
+    const steps = registered.get(name) ?? [];
+    const prepared = (adapter.prepareArgs ? adapter.prepareArgs(args) : Promise.resolve(args)).then(async (given) => {
+      let ready = given;
+      for (const step of steps) if (step.prepare) ready = await step.prepare(ready, context);
+      return ready;
+    });
     prepared.catch(() => undefined);
 
     // Drawn as soon as it is predicted, which does not wait for any queue the real run joins.
@@ -207,6 +265,16 @@ export function createOperations(
       } catch (error) {
         console.error(`${name}: the host's work after it landed failed`, error);
       }
+      // The real run succeeded, so the args were prepared: this settles at once.
+      const ready = await prepared;
+      for (const step of steps) {
+        if (!step.landed) continue;
+        try {
+          await step.landed(ready, result, context);
+        } catch (error) {
+          console.error(`${name}: the host's work after it landed failed`, error);
+        }
+      }
       return result;
     } catch (error) {
       settled = true;
@@ -220,5 +288,5 @@ export function createOperations(
     }
   }
 
-  return { invoke, predictions };
+  return { invoke, hostSteps, predictions };
 }

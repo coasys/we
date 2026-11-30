@@ -18,6 +18,7 @@ import type { ResolvedView } from '@we/schema-shared';
 
 import type { MentionRow } from '../containerActivity';
 import type { FirstScreen } from '../firstScreen';
+import type { HostSteps } from '../invokeOperation';
 import type { InvolvementTypeView } from '../involvements';
 import type { SettingRow, SettingValue } from '../moduleSettings';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
@@ -627,6 +628,11 @@ export interface SpaceStoreLends {
   writeCheck: EntityWriteCheck;
   /** How a dataset's identity domain is found, for the operations that derive ids within it. */
   identityDomain: (dataset: unknown) => Promise<IdentityDomain>;
+  /**
+   * The host's work around an operation, by its name, for the composition's invocation adapter: what
+   * only this host can do before or after it, done whoever invokes it — see `invokeOperation.ts`.
+   */
+  hostSteps: Record<string, HostSteps>;
 }
 
 /**
@@ -853,6 +859,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       },
       writeCheck,
       identityDomain: spaces.identityDomain,
+      hostSteps: { ...content.hostSteps },
     },
     parts: { taskWorkflow, extraction },
   };

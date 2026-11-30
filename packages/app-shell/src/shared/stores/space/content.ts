@@ -6,10 +6,11 @@
  * `core.deletePost` (see `shared/composerWrites.ts`); what is here is the boards' host writes
  * (`shared/boards.ts`), uploads, and the space's own collection as a home for content.
  */
-import { compressImageToFileData, type DatasetProxy, dataURIToFileData } from '@we/entities';
+import { CollectionBlock, compressImageToFileData, type DatasetProxy, dataURIToFileData } from '@we/entities';
 
 import { createBoardActions } from '../../boards';
 import { fileAsDataURI } from '../../fileDataURI';
+import type { HostSteps } from '../../invokeOperation';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { uploadOf } from '../../uploadOf';
 import type { ContentHomes } from '../RecordStore';
@@ -95,12 +96,65 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     }
   }
 
+  /*
+    Taking back a post deletes its blocks with it, and an operation cannot find them itself — a find
+    names one entity, and a post's blocks are of any. So they are named to it: a caller holding them
+    names them, and for one holding none (a thread, a list of calls, a node's detail) the host reads
+    them here, before the operation runs, so a post taken back from anywhere leaves none of its blocks
+    behind. A caller holds only the post's own children, so where one of them holds blocks of its
+    own — a collection inside the post — the host reads the whole of it instead. Read through the
+    dataset the operation runs in.
+  */
+  const hostSteps: Record<string, HostSteps> = {
+    'core.deletePost': {
+      prepare: async (args, { dataset }) => {
+        if (!args || typeof args.post !== 'string') return args;
+        const named = Array.isArray(args.parts) ? (args.parts as { entity?: unknown }[]) : [];
+        if (named.length && !named.some((part) => part?.entity === 'CollectionBlock')) return args;
+        return { ...args, parts: await postParts(dataset, args.post) };
+      },
+    },
+  };
+
   const members: Pick<SpaceStore, 'uploadFile' | 'ensureBoardFor' | 'addStateToSpaceBoard'> = {
     uploadFile,
     ...boards,
   };
 
-  return { members, moduleHostServices, contentHomes };
+  return { members, moduleHostServices, contentHomes, hostSteps };
 }
 
 export type SpaceContent = ReturnType<typeof createSpaceContent>;
+
+/**
+ * How many levels of a post's blocks are followed. `children` is a link set several people write, so a
+ * cycle in it is something two of them can make without either doing anything wrong; it ends here.
+ */
+const MAX_PART_DEPTH = 64;
+
+/**
+ * A post's blocks as `core.deletePost` takes them — `{ entity, id }` each — read from the post's
+ * children, and from the children of each collection among them, all the way down: a collection
+ * inside a post is the post's, and so is what it holds. One read per level, each block once. Replies
+ * are never children, so they are not followed.
+ */
+export async function postParts(dataset: DatasetProxy, post: string): Promise<{ entity: string; id: string }[]> {
+  const parts: { entity: string; id: string }[] = [];
+  const seen = new Set<string>([post]);
+  let level = [post];
+  for (let depth = 0; level.length && depth < MAX_PART_DEPTH; depth++) {
+    const rows = await CollectionBlock.findAll(dataset, { where: { id: level }, include: { children: true } });
+    const next: string[] = [];
+    for (const row of rows) {
+      for (const child of (row.children ?? []) as unknown[]) {
+        const { id, __subjectClass: entity } = (child ?? {}) as { id?: unknown; __subjectClass?: unknown };
+        if (typeof id !== 'string' || typeof entity !== 'string' || seen.has(id)) continue;
+        seen.add(id);
+        parts.push({ entity, id });
+        if (entity === 'CollectionBlock') next.push(id);
+      }
+    }
+    level = next;
+  }
+  return parts;
+}

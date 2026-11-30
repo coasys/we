@@ -1056,7 +1056,10 @@
         "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
         "params": {
           "post": { "type": "string", "required": true, "description": "The post, message or reply." },
-          "parts": { "type": "list", "description": "Its blocks as the caller holds them, each { entity, id }." }
+          "parts": {
+            "type": "list",
+            "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
+          }
         },
         "serial": { "$": "'post ' + post" },
         "errors": {

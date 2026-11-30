@@ -80,7 +80,7 @@ might reach, which would make a generic delete need settings permission to delet
 
 Every one of those callers reaches the runner through the host's operation runner,
 `operations.invoke` (`createOperations` in `app-shell/src/shared/invokeOperation.ts`), which does
-three things for every operation, so no store wraps one to do them. There is one runner per composed
+the same things for every operation, so no store wraps one to do them. There is one runner per composed
 store graph, made by `composeStores` with its own queues and its own predictions (`createPredictions`
 in `@we/entities`), and the stores, the renderer's bindings and the components that invoke an
 operation are handed it; the entity stand-ins draw the predictions of the composition bound to them.
@@ -110,13 +110,28 @@ So two compositions in one process never wait on, or draw, each other's writes.
   press order and wait for it; a token whose file is gone fails with "That file is no longer
   available. Pick it again." A held file is let go once a run carrying it succeeds, or when the
   draft holding it is thrown away, and after an hour nothing used it; a failed save keeps it.
+- **It does the host's work around the operation, for every caller.** What only this host can do
+  before an operation runs, or after it lands — the modules and sections a space has before its
+  community decides, the spaces list and the discovery listing for a space nobody is looking at, a
+  vocabulary nothing follows live read again, extraction told which states a task may be put in, a
+  post's blocks read for a caller that holds none — is a _host step_, registered once against the
+  operation's name (`operations.hostSteps(name, { prepare, landed })`, from `wireHost`, taken away
+  with the composition). `prepare` turns the args as given into the args the operation reads, inside
+  the same shared preparation as the files, so press order holds and the speculation draws what the
+  real run will write. `landed` runs after a real run that succeeded, with the prepared args and the
+  result, and is awaited before the invocation answers; what it throws is logged, never the
+  caller's, since the operation succeeded. So a template, WE's own settings, a module and an agent
+  invoking `core.updateSpaceMeta` all get the same follow-on work, and no store action exists only to
+  do it.
 
 Every caller goes through `operations.invoke`, an agent included: WE's own conversation runs
 `run_operation`, `update_record` and a `create_record` with rules through the `invoke` its host
 injects into the data toolset, so an agent's write queues behind the person's own presses.
 
-A store action that wraps an operation is kept only for host work around it that data cannot do:
-asking a workflow, settling a staged suggestion, keeping an undo history, an upload. See the
+A store action that wraps an operation is kept only for host work around it that is not about the
+operation alone — asking a workflow, settling a staged suggestion, keeping an undo history, an
+upload — or for a caller that names a space the way the store does. Work that belongs to the
+operation itself, whoever calls it, is a host step. See the
 [operations spec](../spec/operations/execution.md#running-speculatively) for what a host may draw.
 
 Reach for one when a store method would otherwise be a sequence of writes with a precondition

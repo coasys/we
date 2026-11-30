@@ -6231,7 +6231,7 @@
               },
               "parts": {
                 "type": "list",
-                "description": "Its blocks as the caller holds them, each { entity, id }."
+                "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
               }
             },
             "serial": {
@@ -6470,7 +6470,7 @@
               },
               "parts": {
                 "type": "list",
-                "description": "Its blocks as the caller holds them, each { entity, id }."
+                "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
               }
             },
             "serial": {
@@ -6680,7 +6680,7 @@
               },
               "parts": {
                 "type": "list",
-                "description": "Its blocks as the caller holds them, each { entity, id }."
+                "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
               }
             },
             "serial": {
@@ -6919,7 +6919,7 @@
               },
               "parts": {
                 "type": "list",
-                "description": "Its blocks as the caller holds them, each { entity, id }."
+                "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
               }
             },
             "serial": {

@@ -546,7 +546,7 @@ describe('the workshop template’s call selection', () => {
     expect(calls).toContain('ops.core.deletePost');
     expect(calls).not.toContain('Delete this call?');
     // The row's own id, not a dialog's holding pen — there is no dialog in between any more.
-    expect(calls).toContain('"args":[{"$":"{ post: call.id, parts: [] }"}]');
+    expect(calls).toContain('"args":[{"$":"{ post: call.id }"}]');
     /*
       Whether the deleted call was the one on screen is captured on the click, not asked afterwards:
       by the time the delete resolves the record is gone and the row with it, so an `onSuccess`

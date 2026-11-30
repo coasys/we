@@ -12,8 +12,8 @@ import type { SchemaProp } from '@we/schema-shared';
 
 /**
  * A post's blocks as `core.deletePost` takes them — `{ entity, id }` each — from a row whose
- * `children` are included (each carries the entity it was read as). A row read without them names
- * none, and its blocks stay behind under nothing.
+ * `children` are included (each carries the entity it was read as). A surface whose row does not
+ * hold them names none, and the host reads them before the operation runs.
  */
 export const postParts = (row: string): string =>
   `(${row}.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })`;
@@ -27,10 +27,11 @@ const MAY_DELETE_ANY = "can({ policy: spaceStore.policy, action: 'CollectionBloc
  * by either path.
  */
 export function deletePost(target: { post: string; parts?: string }, onDeleted: SchemaProp[] = []): SchemaProp {
+  // Left out when the surface holds none: the host reads the post's blocks itself then.
   const parts = target.parts ?? '[]';
   return {
     $invoke: 'ops.core.deletePost',
-    args: [{ $: `{ post: ${target.post}, parts: ${parts} }` }],
+    args: [{ $: target.parts ? `{ post: ${target.post}, parts: ${target.parts} }` : `{ post: ${target.post} }` }],
     ...(onDeleted.length && { onSuccess: onDeleted }),
     onError: [
       {
