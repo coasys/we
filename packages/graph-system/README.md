@@ -16,7 +16,7 @@ source of nodes writes an expander and nothing in the core changes.
 
 | Package               | Role                                                                                                                      | Depends on                   |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `@we/graph-protocol`  | Contracts only — addressing, expanders, layouts, renderers, behaviours, style rules, the JSON spec. Erases at build time. | nothing                      |
+| `@we/graph-protocol`  | Contracts only — addressing, expanders, layouts, renderers, behaviours, style rules, the JSON spec. Erases at build time. | `@we/query`, for types only  |
 | `@we/graph-core`      | The engine: store, expansion state, viewport, spatial index, styling, behaviours. No framework, no backend.               | protocol                     |
 | `@we/graph-expanders` | First-party expanders and seed sources.                                                                                   | protocol                     |
 | `@we/graph-layouts`   | Force (d3-force), tree, radial, grid, manual.                                                                             | protocol, d3-force           |
@@ -109,13 +109,14 @@ difference between "not here yet" and "nothing there", and without it every expa
   (`links({ source?, predicate?, target? })`) with the backend declaring its own internal predicate
   namespaces, or it will render mostly plumbing.
 
-## Backward traversal, and the one honest weak spot
+## Backward traversal
 
 "What points at this?" is half of what makes a map explorable. WE's relations are one-directional —
 the neutral manifest does not emit `reverseOf` and the query IR walks forward — so the entity expander
 asks for it through the drill-down path with `direction: 'in'`.
 
-`GraphHost` currently answers that with a **capped scan** and says so in the graph's status strip. The
-real fix is a target-side query in the AD4M adapter: `?source <predicate> <target>` is a single SPARQL
-pattern, `scope` already resolves a relation to its predicate, and the ids can be hydrated back through
-the existing `findAll` path. When that lands, `REVERSE_SCAN_LIMIT` and the scan go together.
+Like every other graph read, it is routed through the query pipeline (`createGraphDataHost` in
+`app-shell`, through `resolveRead`), and both backends answer it natively: AD4M as a target-side
+traversal, or as a filter on the record's own field where `via` is a to-one it declares; the
+in-memory engine from the same keys it walks outward. `GraphHost` answered it with a capped scan
+before, which ignored the read's own limits and could not be watched.

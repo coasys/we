@@ -81,11 +81,6 @@ describeBackendConformance('AD4M', {
     // the order written, over 20 local runs. Delete this once a pin includes coasys/ad4m#1936.
     'operations.relation-order':
       'a link onto an ordered relation writes no order entry, so four children linked in one transaction read back in store order, not the order written (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
-    // The same cause with two links, the done column then the to-do one. Over WE's own entities it
-    // read back right about half the time; over the format's neutral `Item` the tie falls to the
-    // to-do column's id every time (0 of 20 local runs right). Delete this with the entry above.
-    'operations.forEach-keys':
-      'a link onto an ordered relation writes no order entry, so two columns linked in one transaction read back in store order, not the order written (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
   },
   knownIntermittent: {
     // Seen in 3 of 10 runs, only ever on the first post in a fresh perspective: the first two
