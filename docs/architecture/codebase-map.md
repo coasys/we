@@ -62,7 +62,10 @@ WE's data layer is [AD4M](https://ad4m.dev): agent-centric, local-first, peer-to
 The Solid app (`@we/app-shell`) reaches AD4M through the **backend contract** rather than
 directly: `@we/backend-shared` declares the ports (`DataSource` + `QueryAdapter`, ephemeral,
 presence, transcription, model manifest), `@we/backend-ad4m` implements them against the executor,
-and `@we/backend-inmemory` is the reference implementation the boot tests run against.
+and `@we/backend-inmemory` is the reference implementation the boot tests run against. The query
+language the ports speak (the IR and its compiler, `QueryAdapter` and its planning, routing, live
+queries) is `@we/query`, which has no dependencies so a graph seed or a store can describe a read
+without the backend contract; `@we/backend-shared` re-exports it.
 `@we/backend-conformance` holds one suite of the contract's behaviour that every backend runs: the
 in-memory one in its ordinary tests, the AD4M one against a real executor (`test:live`).
 Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) sit above the ports and expose reactive
@@ -136,7 +139,9 @@ where a theme reaches, how to extend it and what it deliberately cannot do is
 expander/layout/behaviour contracts and address scheme), `@we/graph-core` (the neutral engine —
 store, spatial index, camera, expansion state, pointer behaviours), `@we/graph-expanders` and
 `@we/graph-layouts` (first-party plugins), and `@we/graph-solid` (the Solid adapter). Its data
-binding into the app lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`.
+binding into the app lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`, and
+its reads go through `createGraphDataHost` (`app-shell/src/shared/graphDataHost.ts`), routed to the
+backend like any `$query`.
 See `packages/graph-system/README.md` for the decisions worth knowing before changing anything.
 
 ## The two fragment kits

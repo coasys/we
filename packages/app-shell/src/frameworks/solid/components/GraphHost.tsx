@@ -20,12 +20,12 @@
 */
 import '@we/graph-solid/styles';
 
-import type { EntityClass, ParentRef, QueryOptions, RendererStores } from '@we/backend-shared';
-import { manifestEntries, trace, unionByFanOut } from '@we/backend-shared';
+import type { ReadSources, RendererStores } from '@we/backend-shared';
+import { manifestEntries, trace } from '@we/backend-shared';
 import { BlockRenderer } from '@we/block-solid';
 import { Column, Row } from '@we/components/solid';
 import { CORE_MANIFEST } from '@we/entities/manifest';
-import type { GraphNode, WatchQuery } from '@we/graph-protocol';
+import type { GraphNode } from '@we/graph-protocol';
 import { parseAddress } from '@we/graph-protocol';
 import { GraphView, type GraphViewProps } from '@we/graph-solid';
 import type { RenderProps } from '@we/schema-solid';
@@ -34,11 +34,11 @@ import { fillForSemantic } from '@we/template-kit';
 import { createComputed, createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 
+import { createGraphDataHost } from '../../../shared/graphDataHost';
 import { toEntityShape } from '../../../shared/graphEntityShape';
-import { type GraphScope, inboundAsWhere } from '../../../shared/graphScope';
-import { followRead, idsOf, readKey, readThroughWatch, wholeAnswer } from '../../../shared/graphWatch';
 import { withPredictedReads } from '../../../shared/predictedBindings';
 import { pretendPeopleAvailable } from '../../../shared/pretendPeople';
+import { moduleRegistry } from '../../../shared/registries/moduleRegistry';
 import { chromeBag } from '../../../shared/registries/templateBag';
 import { CANVAS_RECORD_CARD, type CanvasCard, canvasCard } from '../../../shared/shapes/canvasCard';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
@@ -47,22 +47,6 @@ import { useStore } from '../stores/useStore';
 import { nodeControls } from './graphControls';
 import { liveSurfaceMarks, liveSurfaceRegion, registerLiveCanvas } from './LiveView';
 import { ReactionBadge } from './ReactionBadge';
-
-/**
- * How many rows a reverse lookup will read before giving up.
- *
- * "What points at this?" has no target-side form in the ORM the query path lowers onto, so it is
- * answered by reading candidate instances and filtering them here. That is a scan, and it is capped
- * and *reported* rather than left to be discovered as slowness on a large space — the graph shows the
- * warning in its status strip.
- *
- * The real fix is a target-side query at the adapter (`?source <predicate> <target>` is one SPARQL
- * pattern, and `scope` already resolves a relation to its predicate). When that lands this constant
- * and the scan below go together.
- */
-const REVERSE_SCAN_LIMIT = 200;
-
-type ScopeRequest = GraphScope;
 
 /**
  * A card that draws its own contents, rather than its first sixty characters.
@@ -270,7 +254,13 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
     withPredictedReads(
       sessionStore.backendPorts()?.dataBindings({
         currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-        currentDatasetEntities: () => datasetStore.currentDatasetEntities(),
+        /*
+          What the query adapter resolves a graph read's scope against: `graphEntries`, the graph's
+          own list, rather than the dataset's foreign schemas alone. Core first, as the graph has
+          always read it; the template renderer orders its own list foreign first, for reasons of its
+          own (see TemplateProvider), and the two stay apart until one order is chosen for both.
+        */
+        currentDatasetEntities: () => graphEntries(),
         profiles: profileStore.profiles,
         // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
         profileFor: profileStore.profileFor,
@@ -290,7 +280,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
    * would be wasted work. Reading it as "the dataset's models" is a mistake this codebase has now
    * made three times, and here it broke two things at once. The schema map showed only the classes
    * some *other* app had written into the space — in a space with a call in it, exactly
-   * `InterpretationOverlay` and `InterpretationRun` — and `parentFor` could not resolve
+   * `InterpretationOverlay` and `InterpretationRun` — and a drill-down could not resolve
    * `CollectionBlock.children`, so no container would open into anything.
    *
    * Core first, so a foreign schema that happens to share a name cannot shadow WE's own.
@@ -316,106 +306,58 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
     return [...core, ...shapes, ...datasetStore.currentDatasetEntities().filter((entry) => !known.has(entry.name))];
   });
 
-  function modelFor(entity: string | string[], dataset?: string): EntityClass | undefined {
-    const bound = bindings();
-    if (!bound) return undefined;
-    // Dataset-scoped resolution first: a foreign shape only exists as a class synthesised for the
-    // dataset it came from, so a name-only lookup would miss exactly the models a knowledge map
-    // is most likely to be built on.
+  /**
+   * Everything a graph read can name: the manifest above, and the entities feature modules declare —
+   * a module that declares a relation and a graph that drills into it, which a read could not resolve
+   * when the list came from the manifest alone. Behind core and the space's shapes: a module may not
+   * shadow the host's vocabulary.
+   */
+  const moduleEntries = createMemo(() => {
+    const schemas = sessionStore.backendPorts()?.schemas;
+    return schemas ? moduleRegistry.entityEntries(schemas) : [];
+  });
+  const graphEntries = createMemo(() => {
+    const known = new Set(manifest().map((entry) => entry.name));
+    return [...manifest(), ...moduleEntries().filter((entry) => !known.has(entry.name))];
+  });
+
+  /**
+   * What a graph read is resolved against: the backend's query adapter and its model handles.
+   *
+   * The dataset a read names chooses the model classes — a foreign shape only exists as a class
+   * synthesised for the dataset it came from, so a name-only lookup would miss exactly the models a
+   * knowledge map is most likely to be built on. The read itself always runs on the current dataset
+   * (`handle` below): the name comes from a template's seed options, and reading the dataset it names
+   * would let a template read another space, or the host's own datasets, through a graph.
+   */
+  function sourcesFor(dataset: string | undefined): ReadSources | undefined {
+    if (!bindings()) return undefined;
     const handle =
       dataset && dataset !== datasetStore.currentDataset()?.id
         ? datasetStore.datasets().find((d) => d.id === dataset || d.sharedId === dataset)?.handle
         : datasetStore.currentDataset()?.handle;
-    const one = (name: string) => bound.$getEntityForDataset?.(name, handle) ?? bound.$getEntity?.(name);
-    if (typeof entity === 'string') return one(entity);
+    return {
+      adapter: bindings()?.$queryAdapter,
+      model: (name) => bindings()?.$getEntityForDataset?.(name, handle) ?? bindings()?.$getEntity?.(name),
+      // One read over several entities, where the backend answers that; `resolveRead` decides when.
+      union: (names) => bindings()?.$getEntitiesForDataset?.([...names], handle),
+      relations: (name) => {
+        const entry = graphEntries().find((m) => m.name === name);
+        return new Set(entry ? toEntityShape(entry).relations.map((r) => r.name) : []);
+      },
+    };
+  }
+
+  const dataHost = createGraphDataHost({
+    sources: sourcesFor,
+    handle: () => datasetStore.currentDataset()?.handle ?? null,
     /*
-      Several: one read where the backend answers that, and one per entity where it does not — the
-      same rows either way, so a seed asking for a list need not know which it got.
+      Both of a read's silences — no model, and a read the backend refused — are traced here, where
+      the reason is known: the seed only learns that its read was empty or failed. Turned on with
+      `localStorage.setItem('we:trace', 'graph')` and a reload. See `installConsoleTrace`.
     */
-    const native = bound.$getEntitiesForDataset?.(entity, handle);
-    if (native) return native;
-    const parts = entity.flatMap((name) => {
-      const Model = one(name);
-      const entry = manifest().find((m) => m.name === name);
-      const relations = new Set(entry ? toEntityShape(entry).relations.map((r) => r.name) : []);
-      return Model ? [{ entity: name, Model, relations }] : [];
-    });
-    return parts.length ? unionByFanOut(parts) : undefined;
-  }
-
-  /**
-   * A neutral read, as the ORM's options — the one translation, shared by the fetch and the watch.
-   *
-   * They must not drift: a watch follows the rows the fetch would return and compares each
-   * result with the last, so a difference between the two is a change the graph is never told about. `undefined`
-   * means the read resolves to nothing at all, which is a scope this dataset cannot name.
-   */
-  function queryOptions(request: WatchQuery): QueryOptions | undefined {
-    const { where, order, limit, offset, include, scope } = request;
-    const options: QueryOptions = {};
-    if (where) options.where = where;
-    if (order) options.order = order;
-    if (limit !== undefined) options.limit = limit;
-    if (offset !== undefined) options.offset = offset;
-    if (include) options.include = include;
-    /*
-      An inbound read through a child's own to-one is a filter on that field — native on both
-      backends, and watchable — rather than the scan `reverseLookup` falls back to. See `graphScope`.
-    */
-    const inbound = scope ? inboundAsWhere(manifest(), request.entity, scope) : undefined;
-    if (inbound) {
-      options.where = { ...(where ?? {}), ...inbound };
-    } else if (scope) {
-      const parent = parentFor(scope);
-      if (!parent) return undefined;
-      (options as Record<string, unknown>).parent = parent;
-    }
-    return options;
-  }
-
-  /** A neutral drill-down as the parent a read narrows to — the relation by name, on its entity. */
-  function parentFor(scope: ScopeRequest): ParentRef | undefined {
-    // One anchor: a list is asked anchor by anchor by `query`, and the scan answers an inbound read.
-    if (typeof scope.anchorId !== 'string' || scope.direction === 'in') return undefined;
-    const entry = manifest().find((m) => m.name === scope.anchor);
-    if (!entry?.properties.some((p) => p.name === scope.via)) return undefined;
-    return { id: scope.anchorId, relation: scope.via, entity: scope.anchor };
-  }
-
-  /**
-   * Answer "what points at this?" by reading candidates and filtering here.
-   *
-   * Deliberately explicit about being a scan: it is capped, and it tells the graph so the cost is
-   * visible in the UI rather than only in a profile.
-   */
-  async function reverseLookup(
-    entity: string,
-    scope: ScopeRequest,
-    dataset: string | undefined,
-    warn: (message: string) => void,
-  ): Promise<Record<string, unknown>[]> {
-    const model = modelFor(entity, dataset);
-    const handle = datasetStore.currentDataset()?.handle;
-    if (!model || !handle) return [];
-
-    warn(`reading what points at ${scope.anchor} by scanning up to ${REVERSE_SCAN_LIMIT} ${entity} records`);
-    const anchors = new Set(Array.isArray(scope.anchorId) ? scope.anchorId : [scope.anchorId]);
-
-    const rows = await model.findAll(handle, {
-      limit: REVERSE_SCAN_LIMIT,
-      include: { [scope.via]: true },
-    });
-
-    return (rows as Record<string, unknown>[]).filter((row) => {
-      const value = row[scope.via];
-      const targets = Array.isArray(value) ? value : value == null ? [] : [value];
-      return targets.some((target) =>
-        typeof target === 'string'
-          ? anchors.has(target)
-          : typeof target === 'object' && target !== null && anchors.has(String((target as { id?: unknown }).id)),
-      );
-    });
-  }
+    trace: (event, detail) => trace('graph', event, detail),
+  });
 
   /**
    * The canvas this graph is showing, if it is showing one — the surface a peer's mark is addressed to.
@@ -489,26 +431,6 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
     );
   });
 
-  /**
-   * The ids each read last returned, by the question it asked — what a watch on the same question
-   * compares its subscription's first answer with. See `followRead`.
-   */
-  const lastReads = new Map<string, string[]>();
-
-  /**
-   * How `query` answers a read: straight from one model, by a reverse lookup, or anchor by anchor.
-   *
-   * One answer for `query` and `watch` both, because `watch` hands its rows to the graph as the
-   * read's answer only on the first path — the other two assemble theirs, and a live query over the
-   * model is not what they return.
-   */
-  function readPath(request: { entity: string | string[]; scope?: ScopeRequest }): 'model' | 'reverse' | 'per-anchor' {
-    const { entity, scope } = request;
-    if (scope?.direction === 'in' && !inboundAsWhere(manifest(), entity, scope)) return 'reverse';
-    if (scope && scope.direction !== 'in' && Array.isArray(scope.anchorId)) return 'per-anchor';
-    return 'model';
-  }
-
   const host: GraphViewProps['host'] = {
     nodeContent: { block: BlockCard, record: RecordCard, property: PropertyCard },
     // A card's score for the reaction a tree is ordered by, and the reader's own answer — see `ReactionBadge`.
@@ -557,131 +479,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
      */
     obscured: () => shellStore.coveredInset(),
 
-    /**
-     * Tell the graph when the answer to one of its reads changes here.
-     *
-     * The same live path `$query` uses — the live query `EntityClass.query(...)` opens — which is why a
-     * post appears in the cards route the moment it is written. The graph took `findAll` instead,
-     * so it read once and never again; that is the whole difference between a map of a space and a
-     * picture of one.
-     *
-     * ## Why it subscribes to the seed's own query
-     *
-     * It used to subscribe to `{ limit: 1 }` over the type, on the reasoning that the rows are
-     * thrown away and only the notification matters. That is not what an AD4M live query
-     * is. It re-runs *its own* query on a change and compares the result, and makes a new snapshot **only
-     * when the result differs** — so a one-row probe over a type is silent for every change
-     * that leaves its single row alone. A space with one task in it already: extract a second, and
-     * the probe's answer is the same first row, so nothing fires and the board stays as loaded.
-     * The interpretation panel beside it updated, because its `$query` subscribes to its own narrower
-     * question and that question's answer really had changed — which is what made this look like a
-     * board bug rather than a notification one.
-     *
-     * So the engine hands over the read it made and this subscribes to exactly that, and the rows it
-     * covers are the same records the seed drew. The first answer's ids are compared with that read's
-     * — see `followRead`. Cost is one subscription per distinct read — four for a board — each paging
-     * exactly what the seed would have fetched anyway.
-     *
-     * ## Handing the new rows over
-     *
-     * The live query has just re-run the read to find it changed, so its rows go to the graph, which
-     * answers the same read from them on the refresh that follows rather than asking again. Only
-     * where they are exactly what `query` below returns: a read that goes straight to one model —
-     * not one `query` assembles by a reverse lookup or by asking anchor by anchor — and a page that is
-     * the whole answer. Otherwise the graph is told only that something changed.
-     */
-    watch(request, onChange) {
-      const model = modelFor(request.entity, request.dataset);
-      const handle = datasetStore.currentDataset()?.handle;
-      if (!model || !handle) {
-        // A watch that never attached is the other silence: the graph then never hears about
-        // anything, and looks exactly like a graph whose data has not changed.
-        trace('graph', 'watch:not-attached', {
-          entity: request.entity,
-          model: Boolean(model),
-          handle: Boolean(handle),
-        });
-        return () => undefined;
-      }
-
-      const options = queryOptions(request);
-      // A read whose scope cannot be resolved reads as nothing; watching it would be a subscription
-      // to a question with no answer.
-      if (!options) return () => undefined;
-      trace('graph', 'watch', { entity: request.entity, parent: (options as { parent?: { id?: string } }).parent?.id });
-
-      const key = readKey(request.entity, request.dataset, options);
-      const direct = readPath(request) === 'model';
-      return followRead(model.query(handle, options), {
-        // The read the seed made just before this watch: a first answer that differs from it is a
-        // write that landed between the two, and no callback will ever report it.
-        seen: () => lastReads.get(key),
-        onChange: (page) => {
-          const rows = direct ? wholeAnswer(page, request.limit) : undefined;
-          onChange(rows as readonly Record<string, unknown>[] | undefined);
-        },
-        // A type this backend will not subscribe to leaves the graph as loaded rather than
-        // taking it down — the same degradation every other read here makes.
-        onError: (error) => {
-          const entities = Array.isArray(request.entity) ? request.entity.join(', ') : request.entity;
-          console.warn(`[graph] cannot watch ${entities}:`, error);
-        },
-      });
-    },
-
-    /**
-     * Read through the watch that will follow the read: one live query, whose first result is the
-     * read's answer.
-     *
-     * The graph used to read with `findAll` and then open `watch` on the same question, and a live
-     * query's first act is to run its question. So every read of a graph being opened reached the
-     * backend twice, a few seconds apart on a large canvas: seconds of the backend's time spent on
-     * an answer the graph already had, with anything else asked meanwhile waiting behind it.
-     *
-     * Only where the live query's first page is exactly what `query` returns: a read straight from
-     * one model (`readPath`), and a page that is the whole answer (`wholeAnswer`). A page that is
-     * only part of one is completed with `findAll`. Other reads go through `query` and `watch` as
-     * before.
-     */
-    watchRead(request, onChange) {
-      const model = modelFor(request.entity, request.dataset);
-      const handle = datasetStore.currentDataset()?.handle;
-      const options = queryOptions(request);
-      if (!model || !handle || !options || readPath(request) !== 'model') {
-        // Watch first, then read: the watch's first answer is compared with this read, so a write
-        // landing between the two is reported rather than missed.
-        const stop = host!.watch!(request, onChange);
-        return { rows: host!.query({ ...request }), stop };
-      }
-
-      const key = readKey(request.entity, request.dataset, options);
-      // The first answer *is* this read, so there is nothing earlier to compare it with.
-      lastReads.delete(key);
-      trace('graph', 'watch', { entity: request.entity, parent: (options as { parent?: { id?: string } }).parent?.id });
-      const { rows, stop } = readThroughWatch(model.query(handle, options), {
-        limit: request.limit,
-        complete: () => model.findAll(handle, options),
-        onRead: (answer, through) => {
-          lastReads.set(key, idsOf(answer));
-          trace('graph', 'read', {
-            entity: request.entity,
-            rows: answer.length,
-            parent: (options as { parent?: { id?: string } }).parent?.id,
-            where: request.where,
-            limit: request.limit,
-            through,
-          });
-        },
-        seen: () => lastReads.get(key),
-        onChange: (page) =>
-          onChange(wholeAnswer(page, request.limit) as readonly Record<string, unknown>[] | undefined),
-        onError: (error) => {
-          const entities = Array.isArray(request.entity) ? request.entity.join(', ') : request.entity;
-          console.warn(`[graph] cannot watch ${entities}:`, error);
-        },
-      });
-      return { rows: rows as Promise<readonly Record<string, unknown>[]>, stop };
-    },
+    ...dataHost,
 
     /*
       The same `graph` scope the reads above report into, so one `we:trace` switch covers the whole
@@ -699,83 +497,6 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
     },
 
     models: () => manifest().map(toEntityShape),
-
-    async query(request) {
-      const { entity, dataset, scope, where, order, limit, offset, include } = request as {
-        entity: string | string[];
-        dataset?: string;
-        scope?: ScopeRequest;
-        where?: Record<string, unknown>;
-        order?: Record<string, 'asc' | 'desc'>;
-        limit?: number;
-        offset?: number;
-        include?: Record<string, unknown>;
-      };
-
-      const handle = datasetStore.currentDataset()?.handle;
-      if (!handle) return [];
-
-      const path = readPath({ entity, scope });
-      if (path === 'reverse' && scope) {
-        // The graph collects warnings through its own context; throwing here would take down the
-        // whole expansion for a lookup that is legitimately unavailable on some backends.
-        const warn = (message: string) => console.warn(`[graph] ${message}`);
-        if (typeof entity !== 'string') {
-          warn('cannot read what points at a record from several entities at once');
-          return [];
-        }
-        return reverseLookup(entity, scope, dataset, warn);
-      }
-      /*
-        An outbound drill from several anchors: the model layer's `parent` names one, so each is asked
-        and the answers merged. Nothing in the app asks this today — a forward relation is read with
-        `include` — but the read type allows it and a silent empty answer would be the worst reply.
-      */
-      if (path === 'per-anchor' && scope && Array.isArray(scope.anchorId)) {
-        const seen = new Set<string>();
-        const answers = await Promise.all(
-          scope.anchorId.map((anchorId) => host!.query({ ...request, scope: { ...scope, anchorId } })),
-        );
-        return answers.flat().filter((row) => {
-          const id = String(row.id);
-          if (seen.has(id)) return false;
-          seen.add(id);
-          return true;
-        });
-      }
-
-      const model = modelFor(entity, dataset);
-      /*
-        Both of these return nothing and say nothing, which is how a board comes to draw an empty
-        canvas over a space full of records. The seed cannot report them — it never learns *why* a
-        read was empty — so they are traced here, where the reason is known.
-
-        Turned on with `localStorage.setItem('we:trace', 'graph')` and a reload; every read then
-        prints its entity, the parent it asked under and how many rows came back. See
-        `installConsoleTrace`.
-      */
-      if (!model) {
-        trace('graph', 'read:no-model', { entity, dataset });
-        return [];
-      }
-
-      const options = queryOptions({ entity, dataset, where, order, limit, offset, include, scope });
-      if (!options) {
-        trace('graph', 'read:unresolved-scope', { entity, scope });
-        return [];
-      }
-
-      const rows = await model.findAll(handle, options);
-      lastReads.set(readKey(entity, dataset, options), idsOf(rows));
-      trace('graph', 'read', {
-        entity,
-        rows: rows.length,
-        parent: (options as { parent?: { id?: string } }).parent?.id,
-        where,
-        limit,
-      });
-      return rows as Record<string, unknown>[];
-    },
   };
 
   /*
