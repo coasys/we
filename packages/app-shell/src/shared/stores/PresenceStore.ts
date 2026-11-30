@@ -70,6 +70,7 @@ import {
 import type { DatasetProxy } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import type { PlatformPort } from '../platform/port';
 import { MAX_LEASES, presentAs, reconcileLeases, unionPeers, wantedUris } from '../presenceScope';
@@ -170,18 +171,15 @@ export function createPresenceStore({
   const setMyActivities = (change: (prev: MyActivities) => MyActivities) =>
     writeMyActivities(change(untrack(myActivities)));
   const activityKey = (type: string, id?: string) => `${type}:${id ?? ''}`;
-  const [focusDepth, writeFocusDepth] = signal<FocusDepth>('route');
-  const [availability, writeAvailability] = signal<'available' | 'busy' | 'away' | 'invisible'>('available');
   /*
-    Compared first. Each is published to every source when it changes, so setting what is already
-    set would send a beat about nothing; whether an equal write wakes the effects is not the port's to say.
+    Distinct: each is published to every source when it changes, so setting what is already set would
+    send a beat about nothing.
   */
-  const setFocusDepth = (depth: FocusDepth) => {
-    if (untrack(focusDepth) !== depth) writeFocusDepth(depth);
-  };
-  const setAvailabilitySignal = (value: 'available' | 'busy' | 'away' | 'invisible') => {
-    if (untrack(availability) !== value) writeAvailability(value);
-  };
+  const [focusDepth, setFocusDepth] = distinctSignal<FocusDepth>(reactivity, 'route');
+  const [availability, setAvailabilitySignal] = distinctSignal<'available' | 'busy' | 'away' | 'invisible'>(
+    reactivity,
+    'available',
+  );
 
   /** A running presence source for one space, with everything needed to shut it down again. */
   interface Lease {

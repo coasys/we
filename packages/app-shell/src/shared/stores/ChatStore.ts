@@ -28,6 +28,7 @@
  */
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { distinctSignal } from '../distinctSignal';
 import { NARROW_VIEWPORT_PX } from '../dockGeometry';
 import { APP_PANEL_SCOPE } from '../panelScope';
 import type { PlatformPort } from '../platform/port';
@@ -144,17 +145,9 @@ export function createChatStore({
 }): ChatStore {
   const { signal, effect, untrack, onCleanup } = reactivity;
 
-  const [isNarrow, writeNarrow] = signal(platform.viewport().width < NARROW_VIEWPORT_PX);
-  /*
-    Compared first: a resize fires for every pixel dragged, and only a crossing of the width is a
-    change. Whether an equal write wakes the readers is not the port's to say.
-  */
-  onCleanup(
-    platform.listen('resize', () => {
-      const narrow = platform.viewport().width < NARROW_VIEWPORT_PX;
-      if (untrack(isNarrow) !== narrow) writeNarrow(narrow);
-    }),
-  );
+  // Distinct: a resize fires for every pixel dragged, and only a crossing of the width is a change.
+  const [isNarrow, setNarrow] = distinctSignal(reactivity, platform.viewport().width < NARROW_VIEWPORT_PX);
+  onCleanup(platform.listen('resize', () => setNarrow(platform.viewport().width < NARROW_VIEWPORT_PX)));
 
   const [sheet, setSheet] = signal<ChatInputs | null>(null);
 

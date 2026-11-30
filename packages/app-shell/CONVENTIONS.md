@@ -65,6 +65,11 @@ record:kernels`; prettier the JSON after, except `dockLayout.json`). See
   registration and no other, and the composition hands it to its cleanup —
   more than one composition can be alive at once, and they do not end in the
   order they began.
+- A mechanism several stores need is written once in `src/shared/` and used, not written again:
+  `distinctSignal` for a write that skips what is held, `latest` / `latestBy` for the newest of
+  overlapping calls (per key), `followLive` for a live query, `perSpace` for a copy of what the
+  space on screen holds, `stableList` for a derived list whose rows keep their identity, and
+  `createPersisted` for a value kept in the platform's storage.
 - A store's public surface is schema-facing API. Every state member and
   action is reachable from templates through an expression or `$invoke`, interpreted into
   the generated reference by `@we/ai-context` — so name members for template

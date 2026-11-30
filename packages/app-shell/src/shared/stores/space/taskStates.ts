@@ -20,6 +20,8 @@ import { distinctSignal } from '../../distinctSignal';
 import { evidenceSubjectOf } from '../../evidenceSubjects';
 import { followLive } from '../../followLive';
 import { hostSlot } from '../../hostSlot';
+import { perSpace } from '../../perSpace';
+import { stableList } from '../../stableList';
 import {
   approvalsOf,
   compileTaskWorkflow,
@@ -106,37 +108,38 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     null,
   );
 
+  /*
+    The space's own states, for the space on screen. A failed read empties the list and answers it:
+    a space whose states cannot be read draws boards with no columns, rather than waiting forever.
+  */
+  const ownStates = perSpace(reactivity, {
+    store: 'SpaceStore',
+    what: 'task states',
+    space: () => {
+      const dataset = datasetStore.currentDataset();
+      const schemas = session.backendPorts()?.schemas;
+      return dataset?.handle && schemas && datasetStore.isWeSpace()
+        ? { id: dataset.id, handle: { dataset: dataset.handle, schemas } }
+        : undefined;
+    },
+    read: async ({ dataset, schemas }) => {
+      // Every space predates this entity, so none of them have its shape installed. `ensure` is the
+      // diff-first idempotent path — a read in the common case — and the same step `loadShapes`
+      // takes for exactly this reason.
+      await schemas.ensure(dataset, TaskState);
+      return TaskState.findAll(dataset);
+    },
+    apply: (records) => applyTaskStates(records),
+    empty: () => setOwnTaskStates([]),
+    loaded: setTaskStatesLoaded,
+    emptyOnFailure: true,
+  });
+
   /**
    * Read the space's own states. `quiet` for a re-read after somebody changed one: the list is
    * already on screen, and dropping back to "not loaded" would flash every surface gated on it.
    */
-  async function loadTaskStates(quiet = false): Promise<void> {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const uuid = datasetStore.currentDataset()?.id;
-    const ports = session.backendPorts()?.schemas;
-    if (!dataset || !ports || !datasetStore.isWeSpace()) {
-      batch(() => {
-        setOwnTaskStates([]);
-        setTaskStatesLoaded(true);
-      });
-      return;
-    }
-    if (!quiet) setTaskStatesLoaded(false);
-    try {
-      // Every space predates this entity, so none of them have its shape installed. `ensure` is the
-      // diff-first idempotent path — a read in the common case — and the same step `loadShapes`
-      // takes for exactly this reason.
-      await ports.ensure(dataset, TaskState);
-      const records = await TaskState.findAll(dataset);
-      if (datasetStore.currentDataset()?.id !== uuid) return; // navigated away while loading
-      applyTaskStates(records);
-    } catch (error) {
-      console.warn('SpaceStore: could not read task states', error);
-      if (datasetStore.currentDataset()?.id === uuid) setOwnTaskStates([]);
-    } finally {
-      if (datasetStore.currentDataset()?.id === uuid) setTaskStatesLoaded(true);
-    }
-  }
+  const loadTaskStates = (quiet = false) => ownStates.reload({ quiet });
 
   /** The space's state records, as the store holds them — from a read, or from what a watch pushed. */
   function applyTaskStates(rows: TaskState[]): void {
@@ -172,15 +175,7 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     The watch starts after `ensure`, which installs the entity's shape on a space that predates it —
     a query against a shape the dataset does not hold has nothing to watch.
   */
-  effect(() => {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const weSpace = datasetStore.isWeSpace();
-    const ports = session.backendPorts()?.schemas;
-    if (!dataset || !weSpace || !ports) {
-      // Nothing to follow: the list is empty, and answered.
-      untrack(() => void loadTaskStates());
-      return;
-    }
+  ownStates.each(({ handle: { dataset, schemas: ports } }) => {
     setTaskStatesLoaded(false);
     followLive(
       reactivity,
@@ -264,13 +259,6 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   });
 
   /**
-   * The row objects the list rendered last time, by slug, so a recompute hands back the same object
-   * for a state that has not changed. The renderer keys `$each` rows by reference: a fresh object per
-   * state per recompute remounted every row — the flash — and with it the sortable's own bookkeeping.
-   */
-  let renderedTaskStates = new Map<string, TaskStateView>();
-
-  /**
    * The states this space uses, as screens read them.
    *
    * "To do" renamed to "Backlog" is one state with one slug, and every task holding `todo` follows it.
@@ -279,39 +267,39 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
    * coming, what is happening, what is stuck, what is finished, what was dropped. That is the only
    * ordering that means anything across communities, and a position number on each state would be a
    * scalar two people editing at once break — see the note on `TaskState`.
+   *
+   * A state that has not changed keeps its object, matched by slug: the renderer keys `$each` rows by
+   * reference, and a fresh object per state per recompute remounted every row — the flash — and with
+   * it the sortable's own bookkeeping.
    */
-  const taskStates = memo<TaskStateView[]>(() => {
-    const states = [...ownTaskStates()];
-    /*
-      The community's own order where it has one, and what a state *counts as* where it has not.
+  const taskStates = stableList<TaskStateView>(
+    reactivity,
+    () => {
+      const states = [...ownTaskStates()];
+      /*
+        The community's own order where it has one, and what a state *counts as* where it has not.
 
-      Position hints over a membership, one more time: a state the order does not mention is not
-      dropped, it follows the ones it does — which is what lets a newly named state appear at all
-      without anybody having to arrange the columns first.
-    */
-    const chosen = taskStateOrder();
-    // Reading order for a state nobody has positioned: what is coming, what is happening, what is
-    // stuck, what is finished, what was dropped. An unrecognised value sorts first, with the
-    // outstanding work, which is where something nobody can read belongs.
-    const rank: Record<string, number> = { open: 0, active: 1, blocked: 2, done: 3, cancelled: 4 };
-    const at = (state: TaskStateView) => {
-      const i = chosen.indexOf(state.id);
-      return i === -1 ? Number.POSITIVE_INFINITY : i;
-    };
-    const sorted = states.sort((a, b) => {
-      if (at(a) !== at(b)) return at(a) < at(b) ? -1 : 1;
-      return (rank[a.semantic] ?? 0) - (rank[b.semantic] ?? 0);
-    });
-    const next = new Map<string, TaskStateView>();
-    const stable = sorted.map((state) => {
-      const previous = renderedTaskStates.get(state.slug);
-      const view = previous && sameState(previous, state) ? previous : state;
-      next.set(state.slug, view);
-      return view;
-    });
-    renderedTaskStates = next;
-    return stable;
-  });
+        Position hints over a membership, one more time: a state the order does not mention is not
+        dropped, it follows the ones it does — which is what lets a newly named state appear at all
+        without anybody having to arrange the columns first.
+      */
+      const chosen = taskStateOrder();
+      // Reading order for a state nobody has positioned: what is coming, what is happening, what is
+      // stuck, what is finished, what was dropped. An unrecognised value sorts first, with the
+      // outstanding work, which is where something nobody can read belongs.
+      const rank: Record<string, number> = { open: 0, active: 1, blocked: 2, done: 3, cancelled: 4 };
+      const at = (state: TaskStateView) => {
+        const i = chosen.indexOf(state.id);
+        return i === -1 ? Number.POSITIVE_INFINITY : i;
+      };
+      return states.sort((a, b) => {
+        if (at(a) !== at(b)) return at(a) < at(b) ? -1 : 1;
+        return (rank[a.semantic] ?? 0) - (rank[b.semantic] ?? 0);
+      });
+    },
+    (state) => state.slug,
+    sameState,
+  );
 
   /** The states a person should be offered — the same list, without the withdrawn ones. */
   const offeredTaskStates = memo<TaskStateView[]>(() => taskStates().filter((s) => !s.retired));
@@ -326,17 +314,18 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     The same list while the rules read the same, so a rename or a colour wakes nothing that follows
     the workflow.
   */
-  let heldRules: TaskStateRule[] = [];
-  const taskWorkflowRules = memo<TaskStateRule[]>(() => {
-    const rules = taskStates().map((s) => ({
-      slug: s.slug,
-      approvals: s.approvals,
-      approverKind: s.approverKind,
-      evidence: readTaskStateEvidence(storeTaskStateEvidence(s.evidence)),
-    }));
-    if (JSON.stringify(rules) !== JSON.stringify(heldRules)) heldRules = rules;
-    return heldRules;
-  });
+  const taskWorkflowRules = stableList<TaskStateRule>(
+    reactivity,
+    () =>
+      taskStates().map((s) => ({
+        slug: s.slug,
+        approvals: s.approvals,
+        approverKind: s.approverKind,
+        evidence: readTaskStateEvidence(storeTaskStateEvidence(s.evidence)),
+      })),
+    (rule) => rule.slug,
+    (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  );
   const taskWorkflowRule = memo<TaskWorkflowRule>(() => {
     const rule = currentSpace()?.taskWorkflowRule ?? '';
     return rule === 'next' || rule === 'next-and-back' ? rule : '';
@@ -500,12 +489,11 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   }
 
   // The same list while the names read the same, so a push that changes something else wakes nothing.
-  let heldArchived: string[] = [];
-  const archivedWorkflows = memo<string[]>(() => {
-    const names = idListOf(currentSpace()?.archivedWorkflows);
-    if (names.join('\u0000') !== heldArchived.join('\u0000')) heldArchived = names;
-    return heldArchived;
-  });
+  const archivedWorkflows = stableList(
+    reactivity,
+    () => idListOf(currentSpace()?.archivedWorkflows),
+    (name) => name,
+  );
 
   /**
    * Put a workflow away or bring it back — `core.setWorkflowArchived`, cached and republished the

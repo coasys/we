@@ -24,6 +24,7 @@ import { isCommunityDecided, moduleRegistry, moduleStores, moduleSurface } from 
 import { defaultViewOrder, viewRegistry } from '../../registries/viewRegistry';
 import { getSeed } from '../../seedRegistry';
 import { overrideTemplateId } from '../../spaceAppearance';
+import { stableList } from '../../stableList';
 import {
   activeSections,
   idListOf,
@@ -42,6 +43,14 @@ import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
 import type { LauncherRow } from './types';
 import type { SpaceWrites } from './writes';
+
+const sameLauncher = (a: LauncherRow, b: LauncherRow) =>
+  a.id === b.id &&
+  a.icon === b.icon &&
+  a.label === b.label &&
+  a.active === b.active &&
+  a.busy === b.busy &&
+  a.concealed === b.concealed;
 
 export interface SpaceModulesDeps extends SpaceContext {
   templateStore: Pick<TemplateStore, 'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate'>;
@@ -625,23 +634,21 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   };
 
   /**
-   * The rows the rail was last handed, so a recompute that changes nothing about a button hands back
-   * the same object.
-   *
-   * The rail draws these through `$each`, which keys rows by reference, and this memo now reads the
-   * shell's dock geometry to answer `concealed` — geometry that changes on every frame of a drag and on
-   * every tab flash. Fresh objects each time rebuilt every rail button under the pointer, so a hovered
-   * button lost its hover fill and got it back: a flicker for as long as anything on screen moved.
-   */
-  let lastLaunchers: LauncherRow[] = [];
-  /**
    * What the module rail renders: one entry per enabled module that declares a launcher.
    *
    * Reads `moduleStores` so `active` tracks the module's own state — the notes tab highlights while
    * its panel is open, the call tab while you are in a call. A module with no `activeWhen` is simply
    * never highlighted.
+   *
+   * A button that has not changed keeps its row object. The rail draws these through `$each`, which
+   * keys rows by reference, and the rows read the shell's dock geometry to answer `concealed` —
+   * geometry that changes on every frame of a drag and on every tab flash. Fresh objects each time
+   * rebuilt every rail button under the pointer, so a hovered button lost its hover fill and got it
+   * back: a flicker for as long as anything on screen moved.
    */
-  const moduleLaunchers = memo(() => {
+  const moduleLaunchers = stableList(reactivity, launcherRows, (row) => row.id, sameLauncher);
+
+  function launcherRows(): LauncherRow[] {
     const on = new Set(activeModules());
     const rows: LauncherRow[] = moduleRegistry
       .all()
@@ -690,18 +697,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
           });
         return [...panels, ...launchers];
       });
-    const same = (a: LauncherRow, b: LauncherRow) =>
-      a.id === b.id &&
-      a.icon === b.icon &&
-      a.label === b.label &&
-      a.active === b.active &&
-      a.busy === b.busy &&
-      a.concealed === b.concealed;
-    const stable = rows.map((row) => lastLaunchers.find((previous) => same(previous, row)) ?? row);
-    if (stable.length !== lastLaunchers.length || stable.some((row, i) => row !== lastLaunchers[i]))
-      lastLaunchers = stable;
-    return lastLaunchers;
-  });
+    return rows;
+  }
 
   /**
    * Whether a panel is open and nobody can see it — behind another tab of its stack, folded to its

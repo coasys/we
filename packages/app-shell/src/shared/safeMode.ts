@@ -39,6 +39,7 @@
  * answer remembered. Nothing is held in this module, so two compositions in one process each decide
  * over their own storage.
  */
+import { createPersisted, parsedOr } from './persisted';
 import type { PlatformPort } from './platform/port';
 
 export type SafeModeReason = 'asked' | 'unfinished-render';
@@ -88,36 +89,53 @@ export type SafeModePlatform = Pick<
 
 type Storages = Pick<PlatformPort, 'storage' | 'sessionStorage'>;
 
-function write(storage: PlatformPort['storage'], key: string, value: string | null): void {
-  if (value === null) storage.removeItem(key);
-  else storage.setItem(key, value);
-}
+const isRecord = (r: unknown): r is RenderRecord => {
+  if (!r || typeof r !== 'object') return false;
+  const { id, tab, at } = r as { id?: unknown; tab?: unknown; at?: unknown };
+  return typeof id === 'string' && typeof tab === 'string' && typeof at === 'number';
+};
+
+/** The render records every tab shares; none kept is the key taken away. */
+const renders = (platform: Storages) =>
+  createPersisted<RenderRecord[]>(
+    platform.storage,
+    RENDERING_KEY,
+    (stored) => {
+      const parsed = parsedOr(stored, []);
+      return Array.isArray(parsed) ? parsed.filter(isRecord) : [];
+    },
+    (records) => (records.length ? JSON.stringify(records) : null),
+  );
+
+/** What this tab remembers deciding, or null when it decided nothing yet (or it was left). */
+const decided = (platform: Pick<Storages, 'sessionStorage'>) =>
+  createPersisted<SafeModeState | null>(
+    platform.sessionStorage,
+    SESSION_KEY,
+    // A record from something else under the same key is treated as not there.
+    (stored) => parsedOr(stored, null) as SafeModeState | null,
+    (state) => (state ? JSON.stringify(state) : null),
+  );
 
 function renderingNow(platform: Storages): RenderRecord[] {
-  const raw = platform.storage.getItem(RENDERING_KEY);
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return (parsed as unknown[]).filter((r): r is RenderRecord => {
-      if (!r || typeof r !== 'object') return false;
-      const { id, tab, at } = r as { id?: unknown; tab?: unknown; at?: unknown };
-      return typeof id === 'string' && typeof tab === 'string' && typeof at === 'number';
-    });
-  } catch {
-    return [];
-  }
+  return renders(platform).read();
 }
 function setRendering(platform: Storages, records: RenderRecord[]): void {
-  write(platform.storage, RENDERING_KEY, records.length ? JSON.stringify(records) : null);
+  renders(platform).write(records);
 }
 
 /** This tab's id, made on first use and kept in `sessionStorage` so a reload is the same tab. */
 function thisTab(platform: Storages): string {
-  let tab = platform.sessionStorage.getItem(TAB_KEY) ?? '';
+  const kept = createPersisted(
+    platform.sessionStorage,
+    TAB_KEY,
+    (stored) => stored ?? '',
+    (tab) => tab,
+  );
+  let tab = kept.read();
   if (!tab) {
     tab = Math.random().toString(36).slice(2);
-    write(platform.sessionStorage, TAB_KEY, tab);
+    kept.write(tab);
   }
   return tab;
 }
@@ -150,15 +168,8 @@ export function decideSafeMode(
     return remember(platform, { on: true, reason: 'asked', template: '' });
   }
 
-  const remembered = platform.sessionStorage.getItem(SESSION_KEY);
-  if (remembered) {
-    try {
-      const state = JSON.parse(remembered) as SafeModeState;
-      if (state?.on) return { on: true, reason: state.reason ?? 'asked', template: state.template ?? '' };
-    } catch {
-      // A record from something else under the same key. Treated as not there.
-    }
-  }
+  const remembered = decided(platform).read();
+  if (remembered?.on) return { on: true, reason: remembered.reason ?? 'asked', template: remembered.template ?? '' };
 
   const now = platform.now();
   const tab = thisTab(platform);
@@ -177,19 +188,19 @@ export function decideSafeMode(
 }
 
 function remember(platform: Storages, state: SafeModeState): SafeModeState {
-  write(platform.sessionStorage, SESSION_KEY, JSON.stringify(state));
+  decided(platform).write(state);
   return state;
 }
 
 /** Reload into safe mode. What the key and the menu do. */
 export function enterSafeMode(platform: Pick<SafeModePlatform, 'sessionStorage' | 'reload'>): void {
-  write(platform.sessionStorage, SESSION_KEY, JSON.stringify({ on: true, reason: 'asked', template: '' }));
+  decided(platform).write({ on: true, reason: 'asked', template: '' });
   platform.reload();
 }
 
 /** Leave safe mode and reload with what was chosen. */
 export function leaveSafeMode(platform: Pick<SafeModePlatform, 'storage' | 'sessionStorage' | 'reload'>): void {
-  write(platform.sessionStorage, SESSION_KEY, null);
+  decided(platform).write(null);
   const tab = thisTab(platform);
   setRendering(
     platform,

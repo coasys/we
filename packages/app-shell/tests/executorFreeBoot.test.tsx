@@ -172,7 +172,7 @@ const app = vi.hoisted(() => ({
 vi.mock('../src/shared/stores/TemplateStore', async () => {
   const { createSignal, createEffect } = await import('solid-js');
   const { SpacePreference, AGENT_DEFAULT, FOLLOW_SPACE } = await import('@we/entities');
-  const { latestPerSpace } = await import('../src/shared/stores/latestPerSpace');
+  const { latestBy } = await import('../src/shared/latestBy');
   const [inUse, setInUse] = createSignal<AppInUse>({ id: 'we-app' });
   app.use = setInUse;
   return {
@@ -205,7 +205,7 @@ vi.mock('../src/shared/stores/TemplateStore', async () => {
       // The real choose sequences overlapping follows, through the same per-space tracker, and
       // re-reads the record after the preference read — a stale choose must not paint an older
       // record over a newer follow's answer.
-      const chooseLatestFor = latestPerSpace();
+      const chooseLatestFor = latestBy<string>();
       const namedNow = (ds: { id: string; sharedId?: string | null }) =>
         appearance.spaces().find((s) => (ds.sharedId ? s.url === ds.sharedId : s.uuid === ds.id))?.defaultTemplateId;
       createEffect(() => {

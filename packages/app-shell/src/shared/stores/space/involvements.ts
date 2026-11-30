@@ -21,6 +21,7 @@ import {
   resolveInvolvementTypes,
 } from '../../involvements';
 import { selfDids } from '../../personProfile';
+import { perSpace } from '../../perSpace';
 import type { SignalOrder } from '../../signalOrder';
 import { deriveSlug } from '../../utils';
 import type { SpaceStore } from '../SpaceStore';
@@ -33,30 +34,31 @@ export interface SpaceInvolvementsDeps extends SpaceContext {
 
 export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
   const { reactivity, toasts, sessionStore: session, datasetStore, runCore, reportOperation, signalOrder } = deps;
-  const { memo, effect, untrack, batch } = reactivity;
+  const { memo, effect, untrack } = reactivity;
 
   const [ownInvolvementTypes, setOwnInvolvementTypes] = reactivity.signal<InvolvementTypeView[]>([]);
   const [involvementTypesLoaded, setInvolvementTypesLoaded] = distinctSignal(reactivity, false);
 
-  async function loadInvolvementTypes(): Promise<void> {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const uuid = datasetStore.currentDataset()?.id;
-    const ports = session.backendPorts()?.schemas;
-    if (!dataset || !ports || !datasetStore.isWeSpace()) {
-      batch(() => {
-        setOwnInvolvementTypes([]);
-        setInvolvementTypesLoaded(true);
-      });
-      return;
-    }
-    setInvolvementTypesLoaded(false);
-    try {
+  const stamp = (r: InvolvementType) =>
+    isoOf((r as unknown as { timestamp?: unknown; createdAt?: unknown }).timestamp ?? r.createdAt);
+
+  // The space's own kinds, for the space on screen. A failed read empties them, and answers.
+  const ownKinds = perSpace(reactivity, {
+    store: 'SpaceStore',
+    what: 'involvement types',
+    space: () => {
+      const dataset = datasetStore.currentDataset();
+      const schemas = session.backendPorts()?.schemas;
+      return dataset?.handle && schemas && datasetStore.isWeSpace()
+        ? { id: dataset.id, handle: { dataset: dataset.handle, schemas } }
+        : undefined;
+    },
+    read: async ({ dataset, schemas }) => {
       // Every space predates the entity; `ensure` is the diff-first install the task states use.
-      await ports.ensure(dataset, InvolvementType);
-      const records = (await InvolvementType.findAll(dataset)) as InvolvementType[];
-      if (datasetStore.currentDataset()?.id !== uuid) return;
-      const stamp = (r: InvolvementType) =>
-        isoOf((r as unknown as { timestamp?: unknown; createdAt?: unknown }).timestamp ?? r.createdAt);
+      await schemas.ensure(dataset, InvolvementType);
+      return await InvolvementType.findAll(dataset);
+    },
+    apply: (records) =>
       setOwnInvolvementTypes(
         [...records]
           .sort((a, b) => stamp(a).localeCompare(stamp(b)))
@@ -71,14 +73,12 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
             color: r.color || '',
             retired: Boolean(r.retired),
           })),
-      );
-    } catch (error) {
-      console.warn('SpaceStore: could not read involvement types', error);
-      if (datasetStore.currentDataset()?.id === uuid) setOwnInvolvementTypes([]);
-    } finally {
-      if (datasetStore.currentDataset()?.id === uuid) setInvolvementTypesLoaded(true);
-    }
-  }
+      ),
+    empty: () => setOwnInvolvementTypes([]),
+    loaded: setInvolvementTypesLoaded,
+    emptyOnFailure: true,
+  });
+  const loadInvolvementTypes = () => ownKinds.reload();
 
   /*
     Per space on screen. Followed on what the read itself asks of — the dataset, whether it is one of

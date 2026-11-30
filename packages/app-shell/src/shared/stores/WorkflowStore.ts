@@ -40,6 +40,7 @@ import { distinctSignal } from '../distinctSignal';
 import { evidenceSubjectOf } from '../evidenceSubjects';
 import type { FirstScreen } from '../firstScreen';
 import { modelLabel } from '../shapes/recordDisplay';
+import { stableList } from '../stableList';
 import { TASK_WORKFLOW } from '../taskWorkflow';
 import type { Toasts } from '../toasts';
 import * as draftEdits from '../workflowDraft';
@@ -414,14 +415,14 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     The names, as the same list while they read the same: the watches below follow it, and a list
     rebuilt on every move anybody makes would close and open every watch each time.
   */
-  let startableHeld: string[] = [];
-  const startableNames = memo(() => {
-    const names = workflows()
-      .filter((f) => !f.archived && !f.managedBy)
-      .map((f) => f.name);
-    if (names.join('\u0000') !== startableHeld.join('\u0000')) startableHeld = names;
-    return startableHeld;
-  });
+  const startableNames = stableList(
+    reactivity,
+    () =>
+      workflows()
+        .filter((f) => !f.archived && !f.managedBy)
+        .map((f) => f.name),
+    (name) => name,
+  );
 
   const startable = memo(() => {
     const defs = definitions();

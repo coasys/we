@@ -6,6 +6,7 @@
 import { type FloatPlacement } from '@shared/dockGeometry';
 import { type PanelInstance } from '@shared/registries/panelInstances';
 
+import { createPersisted, type Persisted, storedRecord } from '../../persisted';
 import type { PlatformStorage } from '../../platform/port';
 
 /**
@@ -75,15 +76,8 @@ export function bandLegacyOrder(placements: Record<string, FloatPlacement>): Rec
   );
 }
 
-export function loadPlacements(storage: PlatformStorage): Record<string, FloatPlacement> {
-  try {
-    const raw = storage.getItem(PLACEMENTS_KEY);
-    const parsed = raw ? (JSON.parse(raw) as Record<string, FloatPlacement>) : {};
-    return parsed && typeof parsed === 'object' ? bandLegacyOrder(stripLegacyThickness(parsed)) : {};
-  } catch {
-    return {};
-  }
-}
+const decodePlacements = (stored: string | null): Record<string, FloatPlacement> =>
+  bandLegacyOrder(stripLegacyThickness(storedRecord<FloatPlacement>(stored)));
 
 /**
  * The write, deferred to the end of the frame.
@@ -100,22 +94,20 @@ export function loadPlacements(storage: PlatformStorage): Record<string, FloatPl
  * event loop and nothing has to reason about how long the tail is. Coalescing means a drag of 300
  * frames writes once when it settles.
  */
-export function placementWriter(storage: PlatformStorage): (placements: Record<string, FloatPlacement>) => void {
+export function placementWriter(
+  placements: Persisted<Record<string, FloatPlacement>>,
+): (placements: Record<string, FloatPlacement>) => void {
   // The composition's own: two shells in one process each keep their own pending write.
   let pending: Record<string, FloatPlacement> | null = null;
   const flush = () => {
-    const placements = pending;
+    const next = pending;
     pending = null;
-    if (!placements) return;
-    try {
-      storage.setItem(PLACEMENTS_KEY, JSON.stringify(placements));
-    } catch {
-      // A full or disabled store costs the user their layout next boot, and nothing else.
-    }
+    // A full or disabled store costs the user their layout next boot, and nothing else.
+    if (next) placements.write(next);
   };
-  return (placements) => {
+  return (next) => {
     const first = pending === null;
-    pending = placements;
+    pending = next;
     if (first) queueMicrotask(flush);
   };
 }
@@ -131,23 +123,6 @@ export function placementWriter(storage: PlatformStorage): (placements: Record<s
  * was showing. Written straight through rather than coalesced: a click is one write, not a drag.
  */
 export const ACTIVATION_KEY = 'we-local:shell.dockActivation';
-
-export function loadActivation(storage: PlatformStorage): Record<string, number> {
-  try {
-    const parsed = JSON.parse(storage.getItem(ACTIVATION_KEY) ?? '{}') as unknown;
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveActivation(storage: PlatformStorage, activation: Record<string, number>): void {
-  try {
-    storage.setItem(ACTIVATION_KEY, JSON.stringify(activation));
-  } catch {
-    // Lost stacking order on next boot, and nothing else.
-  }
-}
 
 /**
  * Named arrangements, by template scope and then by name — see `saveLayout`.
@@ -184,71 +159,43 @@ export const INSTANCES_KEY = 'we-local:shell.panelInstances';
 /*
  * Instances are kept under the agent's DID: an app-scope chat carries a dataset id, and a
  * logout that does not reload hands the screen to the next agent — unkeyed, they would see the
- * last one's. `load`/`save` take the DID; it is provided once the session knows who is signed in.
+ * last one's. Read and written with the DID, which is provided once the session knows who is signed in.
  */
-export function loadInstances(storage: PlatformStorage, did: string): Record<string, Record<string, PanelInstance>> {
-  try {
-    const parsed = JSON.parse(storage.getItem(INSTANCES_KEY) ?? '{}') as unknown;
-    const perAgent =
-      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as Record<string, Record<string, Record<string, PanelInstance>>>)
-        : {};
-    const mine = perAgent[did];
-    return mine && typeof mine === 'object' && !Array.isArray(mine) ? mine : {};
-  } catch {
-    return {};
-  }
+/** One agent's instances, out of everybody's. */
+export function instancesOf(
+  perAgent: Record<string, Record<string, Record<string, PanelInstance>>>,
+  did: string,
+): Record<string, Record<string, PanelInstance>> {
+  const mine = perAgent[did];
+  return mine && typeof mine === 'object' && !Array.isArray(mine) ? mine : {};
 }
 
-export function saveInstances(
-  storage: PlatformStorage,
+/** Everybody's instances with one agent's replaced — and that agent left out when they have none. */
+export function withInstances(
+  perAgent: Record<string, Record<string, Record<string, PanelInstance>>>,
   did: string,
   all: Record<string, Record<string, PanelInstance>>,
-): void {
-  try {
-    const parsed = JSON.parse(storage.getItem(INSTANCES_KEY) ?? '{}') as unknown;
-    const perAgent =
-      parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...(parsed as Record<string, unknown>) } : {};
-    if (Object.keys(all).length) perAgent[did] = all;
-    else delete perAgent[did];
-    storage.setItem(INSTANCES_KEY, JSON.stringify(perAgent));
-  } catch {
-    // The instances open now stay open; a reload starts without them.
-  }
-}
-
-export function loadLanes(storage: PlatformStorage): Record<string, LaneState> {
-  try {
-    const parsed = JSON.parse(storage.getItem(LANES_KEY) ?? '{}') as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, LaneState>) : {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveLanes(storage: PlatformStorage, lanes: Record<string, LaneState>): void {
-  try {
-    storage.setItem(LANES_KEY, JSON.stringify(lanes));
-  } catch {
-    // A lane back at its template's width on next boot, and nothing else.
-  }
+): Record<string, Record<string, Record<string, PanelInstance>>> {
+  const next = { ...perAgent };
+  if (Object.keys(all).length) next[did] = all;
+  else delete next[did];
+  return next;
 }
 
 export type SavedLayouts = Record<string, Record<string, SavedLayout>>;
 
-export function loadLayouts(storage: PlatformStorage): SavedLayouts {
-  try {
-    const parsed = JSON.parse(storage.getItem(LAYOUTS_KEY) ?? '{}') as unknown;
-    return parsed && typeof parsed === 'object' ? (parsed as SavedLayouts) : {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveLayouts(storage: PlatformStorage, layouts: SavedLayouts): void {
-  try {
-    storage.setItem(LAYOUTS_KEY, JSON.stringify(layouts));
-  } catch {
-    // Lost named layouts on next boot, and nothing else.
-  }
+/**
+ * Every key the shell keeps on this device, over the composition's own storage. A value that cannot
+ * be read is the same as none: nobody has moved anything yet, and every panel falls back to its
+ * module's bid. A write the storage refuses costs that value on the next boot, and nothing else —
+ * lost stacking, a lane back at its template's width, a named layout gone.
+ */
+export function shellStorage(storage: PlatformStorage) {
+  return {
+    placements: createPersisted(storage, PLACEMENTS_KEY, decodePlacements),
+    activation: createPersisted(storage, ACTIVATION_KEY, storedRecord<number>),
+    layouts: createPersisted(storage, LAYOUTS_KEY, storedRecord<Record<string, SavedLayout>>),
+    lanes: createPersisted(storage, LANES_KEY, storedRecord<LaneState>),
+    instances: createPersisted(storage, INSTANCES_KEY, storedRecord<Record<string, Record<string, PanelInstance>>>),
+  };
 }

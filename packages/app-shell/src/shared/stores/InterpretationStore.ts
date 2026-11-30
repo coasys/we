@@ -39,6 +39,7 @@ import {
 import type { DatasetProxy } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { watchPassRecord } from '../interpretation/activityView';
 import type { PlatformPort } from '../platform/port';
@@ -215,12 +216,9 @@ export function createInterpretationStore({
     feature for the round trip it takes to answer, on every space change, including on every node
     that can interpret perfectly well.
   */
-  const [capable, writeCapable] = signal(true);
-  // Compared first: it is reset to true on every space change, nearly always from true, and modules
-  // read it inside derived values. Whether an equal write wakes them is not the port's to say.
-  const setCapable = (value: boolean) => {
-    if (untrack(capable) !== value) writeCapable(value);
-  };
+  // Distinct: it is reset to true on every space change, nearly always from true, and modules read
+  // it inside derived values.
+  const [capable, setCapable] = distinctSignal(reactivity, true);
   /*
     Bumped whenever the staged suggestions in this space may have changed, by anybody.
 

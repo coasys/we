@@ -27,6 +27,7 @@ import { datasetOfHandle } from '../../datasetIdentity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
 import { selfDids } from '../../personProfile';
+import { perSpace } from '../../perSpace';
 import {
   createPolicyCheck,
   type GovernedSpace,
@@ -215,30 +216,35 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     });
   });
 
-  async function reloadRoles(): Promise<void> {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const uuid = datasetStore.currentDataset()?.id;
-    if (!dataset || !datasetStore.isWeSpace()) {
-      batch(() => {
-        setRoleRows([]);
-        setGrantRows([]);
-        setRolesLoaded(true);
-      });
-      return;
-    }
-    try {
-      const [roles, grants] = await Promise.all([Role.findAll(dataset), RoleGrant.findAll(dataset)]);
-      if (datasetStore.currentDataset()?.id !== uuid) return;
-      batch(() => {
-        applyRoles(roles);
-        applyGrants(grants);
-        setRolesLoaded(true);
-      });
-    } catch (error) {
-      // Not loaded on a failed read: the write check then reads the roles itself, and refuses while it can't.
-      console.warn('SpaceStore: could not read the space’s roles', error);
-    }
-  }
+  /** The space on screen, when it is one of WE's — the one the roles and the policy are read from. */
+  const weSpaceOnScreen = () => {
+    const dataset = datasetStore.currentDataset();
+    return dataset?.handle && datasetStore.isWeSpace() ? { id: dataset.id, handle: dataset.handle } : undefined;
+  };
+
+  /*
+    The space's roles and grants, for the space on screen. Not loaded on a failed read: the write
+    check then reads the roles itself, and refuses while it can't. A re-read after a change leaves
+    them loaded meanwhile.
+  */
+  const rolesHere = perSpace(reactivity, {
+    store: 'SpaceStore',
+    what: 'the space’s roles',
+    space: weSpaceOnScreen,
+    read: (dataset) => Promise.all([Role.findAll(dataset), RoleGrant.findAll(dataset)]),
+    apply: ([roles, grants]) => {
+      applyRoles(roles);
+      applyGrants(grants);
+    },
+    empty: () => {
+      setRoleRows([]);
+      setGrantRows([]);
+    },
+    loaded: setRolesLoaded,
+    emptyOnFailure: false,
+    quiet: true,
+  });
+  const reloadRoles = () => rolesHere.reload();
 
   /** The space's role records, as the store holds them — from a read, or from what a watch pushed. */
   function applyRoles(roles: Role[]): void {
@@ -250,20 +256,13 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     setGrantRows(grantRowsOf(grants));
   }
 
-  effect(() => {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const weSpace = datasetStore.isWeSpace();
+  rolesHere.each(({ handle: dataset }) => {
     batch(() => {
       setRoleRows([]);
       setGrantRows([]);
       setRolesLoaded(false);
     });
     const schemas = session.backendPorts()?.schemas;
-    if (!dataset || !weSpace) {
-      // Nothing to follow: no roles, and answered.
-      void untrack(reloadRoles);
-      return;
-    }
     // A space made before roles existed has neither entity installed; `ensure` is the diff-first
     // install the kinds of involvement use.
     const installed = (async () => {
@@ -414,42 +413,29 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     );
   }
 
-  async function reloadPolicy(): Promise<void> {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const uuid = datasetStore.currentDataset()?.id;
-    if (!dataset || !datasetStore.isWeSpace()) {
-      batch(() => {
-        setPolicyRows([]);
-        setPolicyLoaded(true);
-      });
-      return;
-    }
-    // Loaded only with the versions in: while they cannot be read, the write check reads them itself.
-    try {
-      const versions = await readPolicyVersions(dataset);
-      if (datasetStore.currentDataset()?.id !== uuid) return;
-      batch(() => {
-        setPolicyRows(versions);
-        setPolicyLoaded(true);
-      });
-    } catch (error) {
-      console.warn('SpaceStore: could not read the space’s policy', error);
-    }
-  }
+  /*
+    The space's policy, for the space on screen. Loaded only with the versions in: while they cannot
+    be read, the write check reads them itself.
+  */
+  const policyHere = perSpace(reactivity, {
+    store: 'SpaceStore',
+    what: 'the space’s policy',
+    space: weSpaceOnScreen,
+    read: readPolicyVersions,
+    apply: setPolicyRows,
+    empty: () => setPolicyRows([]),
+    loaded: setPolicyLoaded,
+    emptyOnFailure: false,
+    quiet: true,
+  });
+  const reloadPolicy = () => policyHere.reload();
 
-  effect(() => {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const weSpace = datasetStore.isWeSpace();
+  policyHere.each(({ handle: dataset }) => {
     batch(() => {
       setPolicyRows([]);
       setPolicyLoaded(false);
     });
     const schemas = session.backendPorts()?.schemas;
-    if (!dataset || !weSpace) {
-      // Nothing to follow: no versions, and answered.
-      void untrack(reloadPolicy);
-      return;
-    }
     followLive(
       reactivity,
       async (current) => {

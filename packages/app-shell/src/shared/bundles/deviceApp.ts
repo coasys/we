@@ -23,6 +23,7 @@
 import type { ThemeData } from '@we/entities';
 import type { BundleBrand, SchemaNode } from '@we/schema-shared';
 
+import { createPersisted, parsedOr } from '../persisted';
 import type { PlatformStorage } from '../platform/port';
 
 const KEY = 'we:device-app';
@@ -38,29 +39,24 @@ export interface DeviceApp {
   themes?: ThemeData[];
 }
 
+const keptApp = (store: PlatformStorage) =>
+  createPersisted<DeviceApp | null>(store, KEY, (stored) => {
+    const parsed = parsedOr(stored, null) as Partial<DeviceApp> | null;
+    return parsed?.v === VERSION && typeof parsed.bundleId === 'string' ? (parsed as DeviceApp) : null;
+  });
+
 export function readDeviceApp(store: PlatformStorage): DeviceApp | null {
-  const raw = store.getItem(KEY);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as Partial<DeviceApp>;
-    if (parsed.v !== VERSION || typeof parsed.bundleId !== 'string') return null;
-    return parsed as DeviceApp;
-  } catch {
-    return null;
-  }
+  return keptApp(store).read();
 }
 
-/** Keep what the app in use looks like for the next boot. Written only when it changed. */
+/**
+ * Keep what the app in use looks like for the next boot. Written only when it changed. Full or
+ * refused, the next boot draws WE's sign-in screen, which is what it did before this.
+ */
 export function writeDeviceApp(store: PlatformStorage, app: Omit<DeviceApp, 'v'>): void {
-  const next = JSON.stringify({ v: VERSION, ...app });
-  if (store.getItem(KEY) === next) return;
-  try {
-    store.setItem(KEY, next);
-  } catch {
-    // Full or refused: the next boot draws WE's sign-in screen, which is what it did before this.
-  }
+  keptApp(store).write({ v: VERSION, ...app });
 }
 
 export function forgetDeviceApp(store: PlatformStorage): void {
-  store.removeItem(KEY);
+  keptApp(store).forget();
 }

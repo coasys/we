@@ -14,6 +14,7 @@ import { appSpaceTemplate, followedTemplateId } from '@shared/bundles/display';
 import { displaySourceOf, readInstalledBundles } from '@shared/bundles/installedBundles';
 import { bootScreenTemplate, placesCredentialField } from '@shared/bundles/judgeBundle';
 import { offeredInPickers } from '@shared/devOnlyOffers';
+import { latestBy } from '@shared/latestBy';
 import {
   appChoiceToKeep,
   appTemplateRegistry,
@@ -29,7 +30,6 @@ import { devOnlyTemplateIds, templateRegistry } from '@shared/registries/templat
 import { profileTemplate, settingsTemplate } from '@shared/schemas';
 import { getSeed } from '@shared/seedRegistry';
 import { type AppDataset, canonicalSpaceId } from '@shared/stores/DatasetStore';
-import { latestPerSpace } from '@shared/stores/latestPerSpace';
 import { createLibraryFlow, type InstallDestination, type LibraryEntity } from '@shared/stores/libraryFlow';
 import { createSpaceRecordWait } from '@shared/stores/spaceRecordWait';
 import { createSpaceTemplateChoosing } from '@shared/stores/spaceTemplateChoosing';
@@ -49,6 +49,7 @@ import {
   SpaceTemplatePreference,
   Template,
 } from '@we/entities';
+import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { SchemaNode, TemplateMeta, TemplateSchema } from '@we/schema-shared';
 import { ensureNodeIds, hasViewsMarker, TEMPLATE_SCHEMA_VERSION, templateThemeIds } from '@we/schema-shared';
@@ -1044,21 +1045,21 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   }
 
   /**
-   * Which space's templates were last asked to be put in the lists. A read that was started for one
+   * The newest call to put a space's templates in the lists. A read that was started for one
    * space and answers after another's was asked for is cached but not placed — placed, it would
    * replace the newer space's templates with its own, and a choice for the newer space naming an id
-   * both define would be applied from the wrong one. It is a turn count rather than "is the dataset
+   * both define would be applied from the wrong one. It is the newest call rather than "is the dataset
    * current" because a preload puts a space's templates in place *before* the switch to it.
    */
-  let spaceTemplateTurn = 0;
+  const spaceTemplateTurn = latest();
 
   /** Load templates from a space's dataset, merge into allTemplates, and populate the cache */
   async function loadSpaceTemplates(dataset: AppDataset): Promise<void> {
-    const turn = ++spaceTemplateTurn;
+    const stillNewest = spaceTemplateTurn.begin();
     clearSpaceTemplates();
     try {
       const read = await readSpaceTemplates(dataset);
-      if (turn === spaceTemplateTurn) placeSpaceTemplates(dataset, read);
+      if (stillNewest()) placeSpaceTemplates(dataset, read);
       else spaceTemplateCache.set(dataset.id, read);
     } catch (error) {
       console.error('TemplateStore: loadSpaceTemplates error', error);
@@ -1092,7 +1093,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     if (inFlight) return inFlight;
     const cached = spaceTemplateCache.get(dataset.id);
     if (cached) {
-      spaceTemplateTurn++;
+      spaceTemplateTurn.cancel();
       clearSpaceTemplates();
       if (cached.schemas.length > 0) {
         cached.models.forEach((model, id) => spaceTemplateMap.set(id, model));
@@ -1332,7 +1333,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     space: a choose still reading for the space just left must not stale the one for the space the
     user is in now.
   */
-  const chooseLatestFor = latestPerSpace();
+  const chooseLatestFor = latestBy<string>();
 
   /**
    * Which template this space shows, from what has already been read — its record, this agent's

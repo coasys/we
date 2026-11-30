@@ -28,6 +28,7 @@
  */
 import type { ReactivityPort } from '@we/reactivity';
 
+import { distinctSignal } from '../distinctSignal';
 import type { PlatformTimers } from '../platform/port';
 
 export const SPACE_RECORD_PATIENCE_MS = 30_000;
@@ -60,16 +61,10 @@ export function createSpaceRecordWait(deps: SpaceRecordWaitDeps): {
   wait: (datasetId: string) => void;
   waiting: () => string | null;
 } {
-  const { signal, effect, untrack, batch, onCleanup } = deps.reactivity;
-  const [waiting, writeWaiting] = signal<string | null>(null);
-  const [graceOver, writeGraceOver] = signal(false);
-  // Compared first: `stop` and `wait` rewrite both on every call, mostly with what they hold.
-  const setWaiting = (id: string | null) => {
-    if (untrack(waiting) !== id) writeWaiting(id);
-  };
-  const setGraceOver = (over: boolean) => {
-    if (untrack(graceOver) !== over) writeGraceOver(over);
-  };
+  const { effect, untrack, batch, onCleanup } = deps.reactivity;
+  // Distinct: `stop` and `wait` rewrite both on every call, mostly with what they hold.
+  const [waiting, setWaiting] = distinctSignal<string | null>(deps.reactivity, null);
+  const [graceOver, setGraceOver] = distinctSignal(deps.reactivity, false);
   let patience: unknown;
   let grace: unknown;
   let choosing = false;
