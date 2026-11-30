@@ -136,7 +136,6 @@ describe('every hand-over, made by the composition', () => {
       moduleGate: () => true,
       vocabularies: () => undefined,
       contentHomes: { forCanvas: (canvas: string) => canvas, root: () => '' },
-      interpretationEnroller: () => Promise.resolve(),
       moduleSettings: () => ({}),
       moduleHostServices: {},
       writeCheck: () => {},
@@ -169,7 +168,13 @@ describe('every hand-over, made by the composition', () => {
         reactivity,
         appearance: { provideSpaceAppearance: lend('appearance') },
         stores,
-        lends: { space: lends, dataset: none, profile: none, presence: none, interpretation: none },
+        lends: {
+          space: lends,
+          dataset: none,
+          profile: none,
+          presence: none,
+          interpretation: { ...none, interpretationEnroller: () => Promise.resolve() },
+        },
       }),
     );
     expect(calls.sort()).toEqual(

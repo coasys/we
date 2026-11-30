@@ -436,7 +436,11 @@ function mountShell(): Stores {
       appTheme,
     });
     const appStore = createAppStore({ reactivity: solidReactivity });
-    const { store: spaceStore, lends } = createSpaceStore({
+    const {
+      store: spaceStore,
+      lends,
+      parts,
+    } = createSpaceStore({
       operations: testOperations,
       reactivity: solidReactivity,
       platform,
@@ -470,10 +474,12 @@ function mountShell(): Stores {
     shellStore.provideModuleGate(lends.moduleGate);
     onCleanup(recordStore.provideVocabularies(lends.vocabularies));
     onCleanup(recordStore.provideContentHomes(lends.contentHomes));
-    onCleanup(shapeStore.provideInterpretationEnroller(lends.interpretationEnroller));
+    onCleanup(shapeStore.provideInterpretationEnroller(parts.extraction.interpretationEnroller));
     onCleanup(provideModuleHostServices(datasetLends.moduleHostServices));
     onCleanup(provideModuleHostServices(profileLends.moduleHostServices));
     onCleanup(provideModuleHostServices(lends.moduleHostServices));
+    // The extraction runtime, which the interpretation store lends: that store is not built here.
+    onCleanup(provideModuleHostServices(parts.extraction.moduleHostServices));
     onCleanup(moduleRegistry.provideSettings(lends.moduleSettings));
     onCleanup(registerEntityWriteCheck(lends.writeCheck));
     onCleanup(registerIdentityDomain(lends.identityDomain));

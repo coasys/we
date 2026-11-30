@@ -1,8 +1,15 @@
 /**
  * What a space extracts: whether a new collection starts out interpreted as it grows and for which
  * models, each asked-about collection's own answer followed live, the space's standing watch on the
- * messages typed straight into it, and the extraction runtime modules reach. Part of `SpaceStore` —
- * see `../SpaceStore.ts`.
+ * messages typed straight into it, and the extraction runtime modules reach. Part of the
+ * interpretation store — see `../InterpretationStore.ts`.
+ *
+ * **Built inside the space store.** It reads the space store's parts (the spaces held, the space on
+ * screen and its own collection, how a setting on a space is written, who administers it), and the
+ * `spaceStore` members that front it (`autoInterpret`, `setInterpretationTarget` …) are where templates
+ * read them. So the space store builds it after those parts and returns it; the composition hands it
+ * to the interpretation store, built after, which lends the extraction runtime to modules and the
+ * model wizard's enrolment to the shape store, and reads whether a collection is interpreted from it.
  *
  * The space's defaults are columns on its record (`autoInterpret`, `extractionTargets`); a collection
  * holds a copy of its own, made when it was (see `collectionInterpretation` in `@we/entities`).
@@ -23,12 +30,12 @@ import { updatingSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
 import { isSpaceSelf, spaceSelfWhere } from '../../spaceSync';
 import type { ShapeStore } from '../ShapeStore';
+import type { SpaceContext } from '../space/context';
+import type { SpaceNavigation } from '../space/navigation';
+import type { SpaceList } from '../space/spaces';
+import type { SpaceWrites } from '../space/writes';
 import type { SpaceStore } from '../SpaceStore';
-import type { SpaceContext } from './context';
-import { createInterpretationRuntime } from './interpretationRuntime';
-import type { SpaceNavigation } from './navigation';
-import type { SpaceList } from './spaces';
-import type { SpaceWrites } from './writes';
+import { createInterpretationRuntime } from './runtime';
 
 /** What a collection's extraction settings are read from — see `autoInterpretFor`. */
 const COLLECTION_SETTINGS_FIELDS = ['autoExtract', 'extractionTargets'] as const;
@@ -513,7 +520,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
   return {
     members,
     collectionInterpretationFor,
-    // The extraction runtime modules reach — registered by the composition (`wireHost`).
+    // The extraction runtime modules reach — lent by the interpretation store, registered by `wireHost`.
     moduleHostServices: interpretation.services,
     interpretationEnroller,
   };

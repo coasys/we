@@ -6,9 +6,10 @@
  * Several jobs over one surface. Each is a part of its own under `space/`, a factory over the
  * reactivity port; this file is the surface they are composed into — which the generated context and
  * the template surface read every `*Store` interface from — and the composition, built once by
- * `composeStores`. One part it builds belongs to the workflow store (`workflow/taskStateWorkflow.ts`):
- * it compiles the space's task states, and this surface fronts it, so it is built here and returned in
- * `parts` for the composition to hand on.
+ * `composeStores`. Two parts it builds belong to stores composed after it — the task-state workflow
+ * (`workflow/taskStateWorkflow.ts`) and what the space extracts (`interpretation/extraction.ts`): each
+ * reads the parts here and this surface fronts it, so it is built here and returned in `parts` for the
+ * composition to hand on.
  */
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, InvolvementSemantic, MutedAgent, Space } from '@we/entities';
@@ -30,13 +31,13 @@ import type { LocationData } from '../spaceSync';
 import type { TaskWorkflowLive } from '../taskWorkflowLive';
 import type { Toasts } from '../toasts';
 import type { AppDataset } from './DatasetStore';
+import { createSpaceExtraction, type SpaceExtraction, type SpaceExtractionDeps } from './interpretation/extraction';
 import type { ProfileStore } from './ProfileStore';
 import type { ContentHomes } from './RecordStore';
 import { createCallExports } from './space/callExports';
 import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
 import { createSpaceDetails, type SpaceDetailsDeps } from './space/details';
-import { createSpaceExtraction, type SpaceExtractionDeps } from './space/extraction';
 import { createSpaceInvolvements } from './space/involvements';
 import { createSpaceModules, type SpaceModulesDeps } from './space/modules';
 import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigation';
@@ -674,11 +675,9 @@ export interface SpaceStoreLends {
   vocabularies: (vocabulary: string) => string[] | undefined;
   /** Where content made on a canvas, or with no other home, lives — for the record store. */
   contentHomes: ContentHomes;
-  /** A model wizard's "let AI create these", for the shape store. */
-  interpretationEnroller: (entity: string) => Promise<void>;
   /** What each module's settings resolve to here, for the module registry. */
   moduleSettings: (group: string) => Record<string, SettingValue>;
-  /** What the space lends modules: where the agent is, the extraction runtime, a board's hook. */
+  /** What the space lends modules: where the agent is, and a board's hook. */
   moduleHostServices: ModuleHostServices;
   /** Whether a write is allowed, asked by every backend before it writes. */
   writeCheck: EntityWriteCheck;
@@ -693,6 +692,8 @@ export interface SpaceStoreLends {
 export interface SpaceStoreParts {
   /** The space's task states as a workflow — the workflow store's part, see `workflow/taskStateWorkflow.ts`. */
   taskWorkflow: TaskStateWorkflow;
+  /** What the space extracts — the interpretation store's part, see `interpretation/extraction.ts`. */
+  extraction: SpaceExtraction;
 }
 
 /** The space store, what it lends, and the parts it builds for the stores after it. */
@@ -773,7 +774,11 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     modules,
   });
 
-  // What each space extracts, and the extraction runtime modules reach.
+  /*
+    What each space extracts, and the extraction runtime modules reach — the interpretation store's
+    part, built here because it reads the parts above and the members it fronts are `spaceStore`'s.
+    Returned, and handed to the interpretation store by the composition.
+  */
   const extraction = createSpaceExtraction({
     ...ctx,
     shapeStore,
@@ -888,16 +893,14 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       moduleGate: modules.moduleGate,
       vocabularies: taskStates.vocabularies,
       contentHomes: content.contentHomes,
-      interpretationEnroller: extraction.interpretationEnroller,
       moduleSettings: modules.moduleSettings,
       moduleHostServices: {
         ...navigation.moduleHostServices,
-        ...extraction.moduleHostServices,
         ...content.moduleHostServices,
       },
       writeCheck: roles.writeCheck,
       identityDomain: spaces.identityDomain,
     },
-    parts: { taskWorkflow },
+    parts: { taskWorkflow, extraction },
   };
 }

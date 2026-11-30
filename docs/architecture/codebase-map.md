@@ -78,7 +78,9 @@ the stores it reads. The five largest are an
 interface and a composition over parts, one per job (`stores/space/`, `stores/shell/`,
 `stores/records/`, `stores/template/`, `stores/runtime/`), so a template still reads `spaceStore.x`.
 The workflow store is composed over `stores/workflow/`: one watch per workflow, built before the space
-store, and the space's task states as a workflow, which the space store builds and fronts.
+store, and the space's task states as a workflow, which the space store builds and fronts. The
+interpretation store is composed over `stores/interpretation/`: what each space extracts and the
+extraction runtime, which the space store builds and fronts too.
 What every safety prompt is waiting on is held once, by the host's prompts (`stores/prompts.ts`). Components reach them with
 `useStore` (`frameworks/solid/stores/`, the only Solid piece). The pure algorithms a second host has
 to agree with — board arrangement, tree ranks, connection keys, the dock layout, block flattening —

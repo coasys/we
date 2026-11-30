@@ -43,7 +43,7 @@ export interface HostLends {
   dataset: { moduleHostServices: ModuleHostServices };
   profile: { moduleHostServices: ModuleHostServices };
   presence: { moduleHostServices: ModuleHostServices };
-  interpretation: { moduleHostServices: ModuleHostServices };
+  interpretation: { moduleHostServices: ModuleHostServices; interpretationEnroller: (entity: string) => Promise<void> };
 }
 
 export interface HostWiring {
@@ -104,14 +104,15 @@ export function wireHost({ reactivity, appearance, stores, lends }: HostWiring):
   // space's canvas, or with no other home, goes in the space's collection.
   bound(recordStore.provideVocabularies(space.vocabularies));
   bound(recordStore.provideContentHomes(space.contentHomes));
-  // Ticking "let AI create these" in the model wizard is the space on screen saying yes.
-  bound(shapeStore.provideInterpretationEnroller(space.interpretationEnroller));
+  // Ticking "let AI create these" in the model wizard is the space on screen saying yes — the
+  // interpretation store's, which holds what the space extracts.
+  bound(shapeStore.provideInterpretationEnroller(lends.interpretation.interpretationEnroller));
 
   /*
     What feature modules borrow, one slice from each store that holds a part of it: the current
     dataset and the backend's ports, the people a module may name and the way to tell somebody
-    something, where the agent is and the extraction runtime, the activity slice of presence, and
-    interpretation's progress. Registered rather than imported, so a module never names a host store.
+    something, where the agent is, the activity slice of presence, and interpretation's progress and
+    the extraction runtime. Registered rather than imported, so a module never names a host store.
   */
   bound(provideModuleHostServices(lends.dataset.moduleHostServices));
   bound(provideModuleHostServices(lends.profile.moduleHostServices));

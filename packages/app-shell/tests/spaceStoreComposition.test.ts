@@ -10,7 +10,12 @@ import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SpaceAppearance } from '../src/shared/spaceAppearance';
-import { createSpaceStore, type SpaceStore, type SpaceStoreLends } from '../src/shared/stores/SpaceStore';
+import {
+  createSpaceStore,
+  type SpaceStore,
+  type SpaceStoreLends,
+  type SpaceStoreParts,
+} from '../src/shared/stores/SpaceStore';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { createTaskWorkflowLive } from '../src/shared/taskWorkflowLive';
 import { reactivityPorts } from './support/engines';
@@ -28,6 +33,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     store: SpaceStore;
     lent: { appearance: SpaceAppearance[] };
     lends: SpaceStoreLends;
+    parts: SpaceStoreParts;
     go: Setter<string>;
     dispose: () => void;
   }
@@ -43,12 +49,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const lent = { appearance: [] as SpaceAppearance[] };
     let store!: SpaceStore;
     let lends!: SpaceStoreLends;
+    let parts!: SpaceStoreParts;
     let go!: Setter<string>;
     const dispose = reactivity.root(() => {
       const [path, setPath] = reactivity.signal('/');
       go = setPath;
       const segments = () => path().split('/').filter(Boolean);
-      ({ store, lends } = createSpaceStore({
+      ({ store, lends, parts } = createSpaceStore({
         operations: testOperations,
         workflowWatches: createWorkflowWatches({
           reactivity,
@@ -104,7 +111,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       lent.appearance.push(lends.appearance);
     });
     disposers.push(dispose);
-    return { h, store, lent, lends, go, dispose };
+    return { h, store, lent, lends, parts, go, dispose };
   }
 
   it('builds whole, with every part’s members on the one store', async () => {
@@ -138,17 +145,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       lends.spaceGate,
       lends.moduleGate,
       lends.vocabularies,
-      lends.interpretationEnroller,
       lends.moduleSettings,
       lends.writeCheck,
       lends.identityDomain,
       lends.contentHomes.forCanvas,
       lends.moduleHostServices.spaceRoot,
       lends.moduleHostServices.ensureBoardFor,
-      lends.moduleHostServices.interpretationTargets,
     ]) {
       expect(lent).toBeTypeOf('function');
     }
+  });
+
+  it('returns the parts it builds for the stores after it, whose members it fronts', async () => {
+    const { store, parts } = await build();
+    // The extraction runtime and the wizard's enrolment are the interpretation store's to lend.
+    expect(parts.extraction.moduleHostServices.interpretationTargets).toBeTypeOf('function');
+    expect(parts.extraction.interpretationEnroller).toBeTypeOf('function');
+    expect(store.autoInterpret).toBe(parts.extraction.members.autoInterpret);
+    expect(store.approveTaskMove).toBe(parts.taskWorkflow.members.approveTaskMove);
+    expect(parts.taskWorkflow.archivedWorkflows).toBe(store.archivedWorkflows);
   });
 
   it('answers the spaces list from the parts that own its columns', async () => {

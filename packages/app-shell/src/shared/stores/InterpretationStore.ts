@@ -21,6 +21,15 @@
  * `label` and `elapsed` are strings, computed in the store. A schema has no arithmetic and no date
  * formatting, so "0:42" and "Found 3 tasks" are unreachable from a template — the same reason
  * `runtimeStore.aiModels` carries `statusText` and `themeStore` builds its own view models.
+ *
+ * ## What the space extracts
+ *
+ * Composed over one part built before it, under `interpretation/`: what each space extracts and the
+ * extraction runtime that runs its passes (`extraction.ts`, over `runtime.ts`). The space store builds
+ * that part, because it reads the space store's parts and `spaceStore` fronts its members
+ * (`autoInterpret`, `setInterpretationTarget` …); this store lends what it holds — the runtime to
+ * modules, and the model wizard's "let AI create these" to the shape store — and reads from it whether
+ * a collection is interpreted as it grows.
  */
 import type {
   BackendPorts,
@@ -46,6 +55,7 @@ import type { PlatformPort } from '../platform/port';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
 import { formatJson } from '../sources/formatJson';
 import { holdSubscription } from '../utils';
+import type { SpaceExtraction } from './interpretation/extraction';
 import type { ProfileStore } from './ProfileStore';
 
 /** What the interpretation store reads of the stores it is built from. */
@@ -59,7 +69,12 @@ export interface InterpretationStoreDeps {
   };
   datasetStore: { currentDataset: Accessor<{ handle: DatasetProxy } | null> };
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
-  spaceStore: { autoInterpret: Accessor<boolean>; autoInterpretFor: (collectionId: string) => boolean };
+  /** The parts it is composed over that are built before it: what the space extracts. */
+  parts: {
+    extraction: {
+      members: Pick<SpaceExtraction['members'], 'autoInterpret' | 'autoInterpretFor'>;
+    } & Pick<SpaceExtraction, 'moduleHostServices' | 'interpretationEnroller'>;
+  };
   /** The clock elapsed time is counted on, and the timers that tick it. */
   platform: Pick<PlatformPort, 'now' | 'timers'>;
 }
@@ -188,10 +203,13 @@ function labelFor(phase: InterpretationPhase, name: string, mine: boolean, count
 /** How long a burst of staged-suggestion changes is gathered before modules are told to re-read. */
 const PROPOSALS_COALESCE_MS = 250;
 
-/** The interpretation store, and what it lends: the services modules borrow of it, registered by the composition. */
+/**
+ * The interpretation store, and what it lends, registered by the composition: the services modules
+ * borrow of it, and the shape store's way to enrol a model in what the space extracts.
+ */
 export interface InterpretationStoreWithLends {
   store: InterpretationStore;
-  lends: { moduleHostServices: ModuleHostServices };
+  lends: { moduleHostServices: ModuleHostServices; interpretationEnroller: (entity: string) => Promise<void> };
 }
 
 export function createInterpretationStore({
@@ -200,9 +218,10 @@ export function createInterpretationStore({
   sessionStore: session,
   datasetStore,
   profileStore,
-  spaceStore,
+  parts,
   platform,
 }: InterpretationStoreDeps): InterpretationStoreWithLends {
+  const { extraction } = parts;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const { timers } = platform;
 
@@ -503,7 +522,9 @@ export function createInterpretationStore({
       space's default, which is what a surface asking "does this space do this at all" wants.
     */
     autoInterpretEnabled: (collectionId?: string) =>
-      collectionId ? spaceStore.autoInterpretFor(collectionId) : spaceStore.autoInterpret(),
+      collectionId ? extraction.members.autoInterpretFor(collectionId) : extraction.members.autoInterpret(),
+    // The extraction runtime: what a pass asks for, where it files what it finds, and the standing watch.
+    ...extraction.moduleHostServices,
   };
 
   const runningCount = memo(() => activity().filter((row) => row.running).length);
@@ -529,5 +550,5 @@ export function createInterpretationStore({
       ]),
   };
 
-  return { store, lends: { moduleHostServices } };
+  return { store, lends: { moduleHostServices, interpretationEnroller: extraction.interpretationEnroller } };
 }

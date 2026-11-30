@@ -232,9 +232,10 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   */
   const workflowWatches = createWorkflowWatches({ reactivity, sessionStore, datasetStore });
   /*
-    The space store builds one part of a store composed after it, because that part reads the space's
-    own parts and `spaceStore`'s members front it: the task-state workflow, which compiles the space's
-    task states. It comes back beside the store and is handed on below, never lent back.
+    The space store builds a part of each of two stores composed after it, because each reads the
+    space's own parts and `spaceStore`'s members front it: the task-state workflow, which compiles the
+    space's task states, and what the space extracts. They come back beside the store and are handed
+    on below, never lent back.
   */
   const {
     store: spaceStore,
@@ -274,14 +275,15 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   // Beside presence, and for the same reasons: it follows the current dataset, reads the same
   // ephemeral port, and has to outlive the panel that started a pass — a call bar is still showing
-  // an extraction after the transcript panel closes.
+  // an extraction after the transcript panel closes. Over what the space extracts, which the space
+  // store built.
   const { store: interpretationStore, lends: interpretationLends } = createInterpretationStore({
     reactivity,
     firstScreen,
     sessionStore,
     datasetStore,
     profileStore,
-    spaceStore,
+    parts: { extraction: spaceParts.extraction },
     platform,
   });
   /*
