@@ -440,6 +440,7 @@ does not.
 | Connection key    | `app-shell/src/shared/kernels/connectionKey.ts`        | the key a drawn connection is deduplicated by, which an interpretation pass matches                                     | `kernels/vectors/connectionKey.json`     |
 | Dock layout       | `app-shell/src/shared/kernels/dockLayout.ts`           | what `DOCK_LAYOUT_ENTRY_POINTS` names: where a panel is placed, the seated layout, a drag's targets, what a drop writes | `kernels/vectors/dockLayout.json`        |
 | Vocabulary order  | `app-shell/src/shared/kernels/vocabularyOrder.ts`      | a space's task states and kinds of involvement, normalised and in one order, and which of them are offered              | `kernels/vectors/vocabularyOrder.json`   |
+| Record catalog    | `app-shell/src/shared/kernels/recordCatalog.ts`        | the kinds of record a space can make and show, how each is shown, the classes it declares and what may be extracted     | `kernels/vectors/recordCatalog.json`     |
 | Block flattening  | `flattenBlocks` in `@we/block-shared` (`src/kernels/`) | a composed document as the ordered rows a post is written as, each keyed to its parent                                  | `src/kernels/vectors/flattenBlocks.json` |
 
 The vectors are recorded from the code (`pnpm --filter @we/app-shell record:kernels`,

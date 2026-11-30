@@ -12,6 +12,7 @@ import { writeFileSync } from 'node:fs';
 import { arrangeBoard, type BoardArrangementInput } from '../src/shared/kernels/boardArrangement';
 import { connectionKey } from '../src/shared/kernels/connectionKey';
 import * as dockLayout from '../src/shared/kernels/dockLayout';
+import { recordCatalog, type RecordCatalogInput } from '../src/shared/kernels/recordCatalog';
 import { isUnder, rowFor, type RowInput, seatInRow } from '../src/shared/kernels/treeRanks';
 import {
   type InvolvementKindOrderInput,
@@ -334,6 +335,134 @@ writeFileSync(
         output: asJson(orderInvolvementKinds(c.input)),
       })),
     ],
+    null,
+    2,
+  )}\n`,
+);
+
+// ── Record catalog ────────────────────────────────────────────────────────────
+
+/*
+  A small core in place of WE's manifest, so each case reads on its own: a task with a form and a
+  status drawn from a community vocabulary, a text block made in the composer, a divider that can be
+  shown and not made, a connection, and the space itself.
+*/
+const catalogCore = {
+  entities: {
+    TaskBlock: {
+      blockable: true,
+      extractable: true,
+      interpretationHint: 'A piece of work somebody said will be done.',
+      description: 'Something to do',
+      authoring: { fields: ['title', 'status'] },
+      properties: {
+        title: { type: 'string', required: true },
+        status: { type: 'string', options: ['todo', 'doing', 'done'], vocabulary: 'taskState' },
+        notes: { type: 'string', control: 'textarea' },
+      },
+      relations: {},
+    },
+    TextBlock: { blockable: true, composed: true, properties: { text: { type: 'string' } }, relations: {} },
+    DividerBlock: { blockable: true, properties: {}, relations: {} },
+    Relationship: {
+      extractable: true,
+      properties: { label: { type: 'string' }, key: { type: 'string', identity: true } },
+      relations: {},
+    },
+    Space: { properties: { name: { type: 'string' } }, relations: {} },
+  },
+  icons: { TaskBlock: 'check-square', TextBlock: 'text-t' },
+} as unknown as RecordCatalogInput['core'];
+
+const sightingShape = {
+  name: 'Sighting',
+  icon: 'binoculars',
+  description: 'Something seen',
+  problems: [],
+  manifest: {
+    version: '1',
+    entities: {
+      Sighting: {
+        extractable: true,
+        properties: { place: { type: 'string' }, photo: { type: 'string', format: 'file' } },
+        relations: {},
+      },
+    },
+  },
+} as unknown as NonNullable<RecordCatalogInput['shapes']>[number];
+
+const foreignEntry = (name: string, interpretationHint?: string) =>
+  ({
+    name,
+    targetClass: `https://example.org/${name}`,
+    properties: [
+      { name: 'title', type: 'string' },
+      { name: 'link', type: 'uri' },
+      { name: 'owner', type: 'string', relatedEntity: 'Person' },
+    ],
+    ...(interpretationHint ? { interpretationHint } : {}),
+  }) as unknown as NonNullable<RecordCatalogInput['declared']>[number];
+
+const catalogCases: { name: string; input: RecordCatalogInput }[] = [
+  { name: 'core only', input: { core: catalogCore } },
+  {
+    name: "a space model shadowing a core name, beside a module's model and a shape that did not stand",
+    input: {
+      core: catalogCore,
+      modules: { PollBlock: { blockable: true, properties: { question: { type: 'string' } }, relations: {} } },
+      shapes: [
+        sightingShape,
+        {
+          name: 'TaskBlock',
+          icon: 'kanban',
+          problems: [],
+          manifest: {
+            version: '1',
+            entities: { TaskBlock: { properties: { summary: { type: 'string' } }, relations: {} } },
+          },
+        },
+        { name: 'Broken', icon: '', problems: ['definition document missing or unreadable'], manifest: null },
+      ] as RecordCatalogInput['shapes'],
+      registered: ['PollBlock'],
+    },
+  },
+  {
+    name: 'a foreign class with and without an interpretation hint, and WE plumbing the dataset holds',
+    input: {
+      core: catalogCore,
+      declared: [foreignEntry('Recipe', 'A dish somebody describes.'), foreignEntry('Channel'), foreignEntry('Space')],
+    },
+  },
+  {
+    name: 'a shadowed foreign class',
+    input: {
+      core: catalogCore,
+      shapes: [sightingShape],
+      declared: [foreignEntry('Recipe', 'A dish.'), foreignEntry('TaskBlock'), foreignEntry('Sighting')],
+      registered: ['Recipe'],
+    },
+  },
+  {
+    name: "presentation layered: the space's key over each model's own",
+    input: {
+      core: catalogCore,
+      shapes: [sightingShape],
+      typeStyles: {
+        TaskBlock: { display: { summary: 'notes' }, controls: { title: 'textarea' } },
+        Sighting: { display: { title: 'place', media: 'photo' }, authoring: ['place'] },
+      },
+    },
+  },
+  {
+    name: "TaskBlock.status with the community's own states",
+    input: { core: catalogCore, vocabularies: { taskState: ['backlog', 'doing', 'blocked', 'shipped'] } },
+  },
+];
+
+writeFileSync(
+  out('recordCatalog'),
+  `${JSON.stringify(
+    catalogCases.map((c) => ({ name: c.name, input: c.input, output: asJson(recordCatalog(c.input)) })),
     null,
     2,
   )}\n`,

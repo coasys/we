@@ -41,6 +41,7 @@ import type { BundleRecordType } from '@we/schema-shared';
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
 import { distinctSignal } from '../distinctSignal';
 import { hostSlot } from '../hostSlot';
+import { interpretationCandidatesOf } from '../kernels/recordCatalog';
 import type { PlatformPort } from '../platform/port';
 import {
   declaredHintsOf,
@@ -74,7 +75,7 @@ import {
   nameOptionsOf,
 } from '../shapes/shapeWizard';
 import {
-  interpretationCandidatesOf,
+  CORE_CATALOG,
   knownEntityNames as knownEntityNamesOf,
   type RelationshipTargetOption,
   relationshipTargetOptions,
@@ -408,7 +409,12 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // What could be interpreted in this space — see `interpretationCandidatesOf`.
   const candidatesRead = memo(() =>
-    interpretationCandidatesOf(spaceShapes(), datasetStore.currentDatasetEntities(), getRegisteredEntityNames()),
+    interpretationCandidatesOf(
+      CORE_CATALOG,
+      spaceShapes(),
+      datasetStore.currentDatasetEntities(),
+      getRegisteredEntityNames(),
+    ),
   );
   effect(() => {
     const { shadowed } = candidatesRead();
@@ -451,7 +457,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       foreign.map((m) => m.name),
     );
     return {
-      candidates: interpretationCandidatesOf(shapes, foreign, getRegisteredEntityNames()).candidates,
+      candidates: interpretationCandidatesOf(CORE_CATALOG, shapes, foreign, getRegisteredEntityNames()).candidates,
       installed: allForeign.map((m) => m.name),
     };
   }

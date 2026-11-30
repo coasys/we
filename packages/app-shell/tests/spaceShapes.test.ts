@@ -5,10 +5,11 @@
 import type { EntityManifest, StoredShape } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
+import { interpretationCandidatesOf } from '../src/shared/kernels/recordCatalog';
 import { draftMember, draftToManifest, emptyShapeDraft } from '../src/shared/shapes/shapeDraft';
 import {
   BLOCK_ICONS,
-  interpretationCandidatesOf,
+  CORE_CATALOG,
   knownEntityNames,
   relationshipTargetOptions,
   shapeViewsOf,
@@ -78,6 +79,7 @@ describe('shapeViewsOf', () => {
 describe('interpretationCandidatesOf', () => {
   it('lists core vocabulary first, then extractable models, then the space’s own classes', () => {
     const { candidates, shadowed } = interpretationCandidatesOf(
+      CORE_CATALOG,
       [
         { name: 'Sighting', manifest: manifestOf('Sighting', { extractable: true }) },
         { name: 'Diary', manifest: manifestOf('Diary') },
@@ -97,6 +99,7 @@ describe('interpretationCandidatesOf', () => {
 
   it('does not offer a class of the space’s whose name WE already has, and says it is shadowed', () => {
     const { candidates, shadowed } = interpretationCandidatesOf(
+      CORE_CATALOG,
       [],
       [{ name: 'Recipe', interpretationHint: 'x' }],
       ['Recipe'],
@@ -107,6 +110,7 @@ describe('interpretationCandidatesOf', () => {
 
   it('names a model once when it is named after core vocabulary', () => {
     const { candidates } = interpretationCandidatesOf(
+      CORE_CATALOG,
       [{ name: 'TaskBlock', manifest: manifestOf('TaskBlock', { extractable: true }) }],
       [],
       [],

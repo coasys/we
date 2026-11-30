@@ -353,3 +353,11 @@ export function fieldEditValue(kind: DisplayKind | undefined, value: unknown): u
   else if (typeof raw === 'number' || typeof raw === 'boolean' || typeof raw === 'bigint') next = String(raw);
   return typeof next === 'number' && Number.isNaN(next) ? undefined : next;
 }
+
+/**
+ * The property an extraction prompt names a record by — its dedup key, which the backend lists an
+ * existing entry under as `title` — or its display name where it declares none.
+ */
+export function titleFieldOf(schema: EntitySchema): string {
+  return Object.entries(schema.properties).find(([, spec]) => spec.identity)?.[0] ?? namePropertyOf(schema);
+}

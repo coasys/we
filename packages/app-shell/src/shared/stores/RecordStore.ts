@@ -35,8 +35,8 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { type BringInItem } from '../bringIn';
 import { hostSlot } from '../hostSlot';
+import { type CreatableEntity } from '../kernels/recordCatalog';
 import type { PlatformPort } from '../platform/port';
-import { type CreatableEntity } from '../shapes/creatableKinds';
 import { type TypePresentation } from '../shapes/presentation';
 import { fieldEditValue, type RecordDisplay } from '../shapes/recordDisplay';
 import { type RecordDraft } from '../shapes/recordDraft';

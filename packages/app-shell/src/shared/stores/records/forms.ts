@@ -19,7 +19,7 @@ import type { Accessor } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
 import { fileAsDataURI } from '../../fileDataURI';
-import { imagePropertyOf } from '../../shapes/creatableKinds';
+import { imagePropertyOf } from '../../shapes/recordDraft';
 import {
   asEntityName,
   creationPath,
