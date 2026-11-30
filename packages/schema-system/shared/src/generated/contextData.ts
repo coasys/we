@@ -5081,16 +5081,7 @@ export const contextData: ContextData = {
       ],
       panels: [{ name: 'stage', title: 'Call', hostOwned: false }],
       launchers: [{ key: 'call', label: 'Start call' }],
-      settings: [
-        {
-          key: 'iceServers',
-          label: 'ICE servers',
-          description:
-            'Where calls look for NAT traversal, one per line — stun:host:port, or turn:user:password@host:port for a relay. Empty uses public STUN, which cannot connect every pair of networks. A JSON array of RTCIceServer objects is also accepted.',
-          type: 'string',
-          levels: ['deployment', 'space', 'agent'],
-        },
-      ],
+      settings: [],
       activities: {
         call: {
           id: 'string',

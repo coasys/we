@@ -6,6 +6,7 @@
  * - Passes 'mesh' when the config says mesh, and an SFU mode as 'sfu' — never 'auto'
  * - Falls back to 'mesh' when the config read fails
  * - Lets a running call's topology override the space's
+ * - Hands the session the executor's ICE servers, inside the config it read
  *
  * Policy:
  * - Reads config via `sfuConfig(neighbourhoodUrl)`, and falls back to defaults when that fails
@@ -112,27 +113,25 @@ describe('createSession', () => {
     });
   });
 
-  it('passes the ICE servers the call module chose, in the SDK shape', async () => {
-    // The browser's shape allows one URL as a string; the SDK's is always a list.
-    const ds = mockDataset();
-    ds._nhProxy.sfuConfig.mockRejectedValue(new Error('config unavailable'));
+  it.each(['mesh', 'designated'] as const)(
+    "hands a %s session the executor's ICE servers, and no list of its own",
+    async (configured) => {
+      // The SDK reads them off `sfuConfig`. An `iceServers` option beside it would be an app's choice.
+      const config: CallConfig = {
+        ...mode(configured),
+        iceServers: [{ urls: ['turn:relay.example.org:3478'], username: 'alice', credential: 's3cret' }],
+      };
+      const ds = mockDataset({ sfuConfig: config });
 
-    await createAd4mCallPort().createSession(ds as never, 'call-5', {
-      iceServers: [
-        { urls: 'turn:relay.example.org:3478', username: 'alice', credential: 's3cret' },
-        { urls: ['stun:a.example.org', 'stun:b.example.org'] },
-      ],
-    });
+      await createAd4mCallPort().createSession(ds as never, 'call-5');
 
-    expect(ds._nhProxy.createSession).toHaveBeenCalledWith('call-5', {
-      neighbourhoodUrl: 'neighbourhood://test-space',
-      topology: 'mesh',
-      iceServers: [
-        { urls: ['turn:relay.example.org:3478'], username: 'alice', credential: 's3cret' },
-        { urls: ['stun:a.example.org', 'stun:b.example.org'] },
-      ],
-    });
-  });
+      expect(ds._nhProxy.createSession).toHaveBeenCalledWith('call-5', {
+        neighbourhoodUrl: 'neighbourhood://test-space',
+        topology: configured === 'mesh' ? 'mesh' : 'sfu',
+        sfuConfig: config,
+      });
+    },
+  );
 });
 
 describe('configurable', () => {
