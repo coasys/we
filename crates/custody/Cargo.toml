@@ -27,11 +27,11 @@ cheap-kdf = []
 # the two agree. For a local ad4m checkout, override with
 #   cargo test --config 'patch."https://github.com/coasys/ad4m".ad4m-identity-client.path="<ad4m>/ad4m-identity-client"' …
 # (and the same for ad4m-identity-core, ad4m-client and ad4m-ldk), as `crates/custody/README.md` says.
-ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "86d97d83d9bbf86b3fe52bd19bda473eb0b5e643", features = ["ws"] }
-ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "86d97d83d9bbf86b3fe52bd19bda473eb0b5e643", features = ["build", "words"] }
-ad4m-client = { git = "https://github.com/coasys/ad4m", rev = "86d97d83d9bbf86b3fe52bd19bda473eb0b5e643" }
+ad4m-identity-client = { git = "https://github.com/coasys/ad4m", rev = "ebdc0f9cf1acb14b51b00cb7906994f9682aef4e", features = ["ws"] }
+ad4m-identity-core = { git = "https://github.com/coasys/ad4m", rev = "ebdc0f9cf1acb14b51b00cb7906994f9682aef4e", features = ["build", "words"] }
+ad4m-client = { git = "https://github.com/coasys/ad4m", rev = "ebdc0f9cf1acb14b51b00cb7906994f9682aef4e" }
 # The request box's types (`DeviceRequest`, `DeviceRequestBody`) the holder answers and a device posts.
-ad4m-ldk = { git = "https://github.com/coasys/ad4m", rev = "86d97d83d9bbf86b3fe52bd19bda473eb0b5e643" }
+ad4m-ldk = { git = "https://github.com/coasys/ad4m", rev = "ebdc0f9cf1acb14b51b00cb7906994f9682aef4e" }
 # `io-std` and `io-util`: the sidecar's lines on stdin and stdout.
 tokio = { version = "1", features = ["rt", "sync", "macros", "time", "io-std", "io-util"] }
 serde = { version = "1", features = ["derive"] }
