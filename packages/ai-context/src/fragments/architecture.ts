@@ -93,7 +93,8 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 | \`@we/expressions\` | schema-system/expressions | The expression language: grammar, checker, evaluator and the core function library, with the subset an operation may call (\`CORE_FUNCTIONS\`); depends only on the backend contract | **Agnostic** |
 | \`@we/schema-shared\` | schema-system/shared | Schema semantics: prop resolvers, validation, indexer, registry types | **Agnostic** |
 | \`@we/schema-solid\` | schema-system/frameworks/solid | The schema renderer (walks the tree, mounts components) | Solid (thin adapter) |
-| \`@we/backend-shared\` | backend-system/shared | The backend contract: \`DataSource\`, query IR + engine, ephemeral, presence & transcription ports, model manifest | **Agnostic** |
+| \`@we/query\` | packages/query | The query language: the IR, the flat syntax and its compiler, capability planning, routing (\`routeQuery\`), \`where\` semantics, the reference engine, live queries. No runtime dependencies, so a graph seed or a store can name a read without the backend contract | **Agnostic** |
+| \`@we/backend-shared\` | backend-system/shared | The backend contract: \`DataSource\`, model handles, ephemeral, presence & transcription ports, model manifest; re-exports \`@we/query\` | **Agnostic** |
 | \`@we/backend-ad4m\` | backend-system/ad4m | The AD4M adapter: query adapter, ports, agent identity, SDNA install — and the AD4M model classes, generated from @we/entities' manifest (src/models) | Agnostic |
 | \`@we/backend-inmemory\` | backend-system/inmemory | In-memory adapter — the reference implementation, and how stores test without an executor | Agnostic |
 | \`@we/backend-conformance\` | backend-system/conformance | One suite of the contract's behaviour every backend runs, with each backend's known gaps listed and run inverted | Agnostic |
@@ -179,7 +180,8 @@ that declares \`backends: ['ad4m']\` — nothing else. See \`docs/architecture/p
 - App shell / registries → \`packages/app-shell/src/\`.
 - Built-in templates (data) → \`packages/templates/\`.
 - The editing surface → \`packages/editor/src/\`.
-- The backend contract (ports, query IR) → \`packages/backend-system/shared/src/\`.
+- The query language (IR, compiler, planning, routing, live queries) → \`packages/query/src/\`.
+- The backend contract (ports, model handles) → \`packages/backend-system/shared/src/\`.
 - AD4M wiring (query adapter, SDNA install, agent identity) → \`packages/backend-system/ad4m/src/\`.
 - The feature-module contract → \`packages/module-system/shared/src/module.ts\`; a module → \`packages/module-system/<id>/\`.
 - Data models (Space, blocks) → \`packages/entities/src/\` (see packages/entities/CONVENTIONS.md).

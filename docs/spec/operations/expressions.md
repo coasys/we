@@ -391,8 +391,8 @@ Implemented by: [`lexer.ts`](../../../packages/schema-system/expressions/src/lex
 [`check.ts`](../../../packages/schema-system/expressions/src/check.ts) (`functions: 'core'`),
 [`functions.ts`](../../../packages/schema-system/expressions/src/functions.ts) (`CORE_FUNCTIONS`),
 [`where.ts`](../../../packages/schema-system/expressions/src/where.ts),
-[`whereMatch.ts`](../../../packages/backend-system/shared/src/whereMatch.ts),
-[`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts) (`leafFilter`).
+[`whereMatch.ts`](../../../packages/query/src/whereMatch.ts),
+[`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts) (`leafFilter`).
 Pinned by: [`expressions.test.ts`](../../../packages/schema-system/expressions/src/expressions.test.ts)
 ("parsing and printing", "evaluation", "the functions a declared operation builds its writes with",
 "the core subset"), and the cases marked `core` in the template suite's

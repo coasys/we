@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { combineEntityRows, entityNamesOf } from './queryUnion';
-import { RECORD_TYPE_KEY } from './recordContract';
+import { combineEntityRows, entityNamesOf } from './entityRows';
+import { RECORD_TYPE_KEY } from './recordType';
 
 describe('which entities a query names', () => {
   it('reads a name as one entity, not a union', () => {
