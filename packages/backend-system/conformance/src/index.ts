@@ -68,6 +68,7 @@ import {
   QUERY_VECTORS_FILE,
   type QueryLevel,
   type QueryVector,
+  type QueryVectorAnswer,
   type QueryVectorEnv,
   type QueryVectorFile,
   queryVectorManifest,
@@ -102,6 +103,7 @@ export {
   QUERY_VECTORS_FILE,
   type QueryLevel,
   type QueryVector,
+  type QueryVectorAnswer,
   type QueryVectorEnv,
   type QueryVectorFile,
   queryVectorManifest,
@@ -155,6 +157,13 @@ export interface ConformanceHarness {
    * and any other way the backend got it wrong would be hidden behind the order.
    */
   knownOrderGaps?: Partial<Record<OperationConformanceCase, string>>;
+  /**
+   * The levels of the query semantics this backend implements (`core`, `traversal`, `aggregates`,
+   * `live`, `provenance`). A query vector of a level not listed is skipped and says why, rather than
+   * run and failed: a backend that does not walk relations has no walk to get wrong. Omitted, every
+   * level — so a backend claims less by saying so, never by leaving it out.
+   */
+  queryLevels?: readonly QueryLevel[];
 }
 
 /**
@@ -529,7 +538,8 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           // is refused, with nothing written, since the record would no longer be what it was declared.
           const Task = model('TaskBlock');
           const task = await Task.create(subject.dataset, { title: 'Keep me' });
-          const refused = 'Property "title" is required and cannot be cleared';
+          // In-memory: 'Property "title" is required and cannot be cleared'. AD4M: "title (missingRequired)".
+          const refused = /title\W+.*required/i;
 
           await expect(Task.update(subject.dataset, task.id, { title: '' })).rejects.toThrow(refused);
           await expect(Task.update(subject.dataset, task.id, { title: null })).rejects.toThrow(refused);

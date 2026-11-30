@@ -73,6 +73,29 @@ const perspective = {
     stored.set(id, row);
     return Promise.resolve();
   },
+  /*
+    The SDK's one write, where `perspective.mutate` exists: a list of ops by property name. A create
+    holds its values; an update sets some, and `null` or `''` clears one.
+  */
+  mutate: (ops: { op: string; id?: string; values?: Record<string, unknown>; set?: Record<string, unknown> }[]) => {
+    const ids: string[] = [];
+    for (const op of ops) {
+      if (op.op === 'create') {
+        const id = op.id ?? `ad4m://obj/${stored.size}`;
+        stored.set(id, { ...(op.values ?? {}) });
+        ids.push(id);
+      } else if (op.op === 'update' && op.id) {
+        const row = stored.get(op.id) ?? {};
+        for (const [key, value] of Object.entries(op.set ?? {})) {
+          if (value === null || value === '') delete row[key];
+          else row[key] = value;
+        }
+        stored.set(op.id, row);
+        ids.push(op.id);
+      } else if (op.op === 'delete' && op.id) stored.delete(op.id);
+    }
+    return Promise.resolve({ ids });
+  },
   modelQuery: (_className: string, queryJson: string) => {
     const query = JSON.parse(queryJson) as { where?: { id?: string } };
     const rows = [...stored.entries()]
