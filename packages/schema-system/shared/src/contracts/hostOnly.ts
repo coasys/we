@@ -22,8 +22,18 @@ export interface HostOnlyUse {
  * has is the unknown-member check's to report, and a store a schema declares for itself in
  * `meta.stores` is its own, not the host's. A reference that does not parse names nothing, as it
  * resolves to nothing at paint; the validator reports the syntax error elsewhere.
+ *
+ * `seen`, when given, is shared across calls: an object already walked is not walked again. That is
+ * how a measurement over many schemas counts a fragment two of them embed — a settings section the
+ * Settings page and its own panel both draw — once, where it is written, rather than once per
+ * schema that holds it.
  */
-export function hostOnlyUses(schema: unknown, members: ReadonlyMap<string, ReadonlySet<string>>): HostOnlyUse[] {
+export function hostOnlyUses(
+  schema: unknown,
+  members: ReadonlyMap<string, ReadonlySet<string>>,
+  options: { seen?: WeakSet<object> } = {},
+): HostOnlyUse[] {
+  const { seen } = options;
   const counts = new Map<string, number>();
   const note = (path: string) => {
     const [store, member] = path.split('.');
@@ -36,10 +46,18 @@ export function hostOnlyUses(schema: unknown, members: ReadonlyMap<string, Reado
 
   const walk = (value: unknown): void => {
     if (Array.isArray(value)) {
+      if (seen) {
+        if (seen.has(value)) return;
+        seen.add(value);
+      }
       for (const entry of value) walk(entry);
       return;
     }
     if (!value || typeof value !== 'object') return;
+    if (seen) {
+      if (seen.has(value)) return;
+      seen.add(value);
+    }
     const node = value as Record<string, unknown>;
     if (typeof node.$invoke === 'string') note(node.$invoke);
     if (isExpressionToken(node)) {
