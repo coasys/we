@@ -208,14 +208,22 @@ const boardRoute: RouteSchema = {
           /*
             A card is a composed document like a post — same composer, same blocks. It is only a
             card because of where it is arranged: the composer writes the post loose in the space,
-            and the close handler puts it in the column that was pressed. `result` is the new id.
+            and the close handler puts it at the end of the column that was pressed. `result` is the
+            new id.
           */
           addCardModal: composerModal({
             openLocal: 'addOpen',
             title: 'New card',
             kind: KIND.post,
             saveLabel: 'Add',
-            onClose: [{ $invoke: 'spaceStore.moveCardToColumn', args: ['', { $: 'col.id' }, { $: 'result' }] }],
+            onClose: [
+              {
+                $if: {
+                  condition: { $: 'result' },
+                  then: { $invoke: 'ops.core.moveCard', args: [{ $: '{ to: col.id, card: result }' }] },
+                },
+              },
+            ],
           }),
           empty: emptyState({
             icon: 'columns',

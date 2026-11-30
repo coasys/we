@@ -22,25 +22,20 @@ import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { uploadOf } from '../../uploadOf';
 import type { ContentHomes } from '../RecordStore';
 import type { SpaceStore } from '../SpaceStore';
-import type { TaskStateWorkflow } from '../workflow/taskStateWorkflow';
 import type { SpaceContext } from './context';
 import type { SpaceNavigation } from './navigation';
 import type { SpaceTaskStates } from './taskStates';
 import type { CreatePostOptions } from './types';
 
 export interface SpaceContentDeps extends SpaceContext {
-  navigation: { members: Pick<SpaceNavigation['members'], 'root' | 'landmarks'> } & Pick<
-    SpaceNavigation,
-    'reloadSpaceStructure'
-  >;
-  /** The states a person is offered, and the workflow a board moves a task through. */
-  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'> & Pick<TaskStateWorkflow, 'boardTasks'>;
+  navigation: { members: Pick<SpaceNavigation['members'], 'root' | 'landmarks'> };
+  /** The states a person is offered — what a board the host makes is seeded from. */
+  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'>;
 }
 
 export function createSpaceContent(deps: SpaceContentDeps) {
   const { toasts, sessionStore: session, datasetStore, navigation, taskStates } = deps;
   const { root: spaceRoot, landmarks: spaceLandmarks } = navigation.members;
-  const { reloadSpaceStructure } = navigation;
 
   async function createPost(json: unknown, options: CreatePostOptions = {}): Promise<string | undefined> {
     const p = datasetStore.currentDataset()?.handle;
@@ -113,28 +108,16 @@ export function createSpaceContent(deps: SpaceContentDeps) {
   }
 
   /*
-    The board writes, from `shared/boards.ts`.
-
-    The board actions that need the host, and what they decide is the board design rather than anything about
-    this store: which list to store, what a drop means, and the invariant that a board's children are
-    columns. They live there because they are a subsystem rather than because this file is long — the
-    ordering itself is the backend's, so what is left in them is meaning, and meaning reads better
-    beside the rest of its own meaning.
-
-    The store stays their **surface**: a template names `spaceStore.moveCardToColumn`, and where the
-    implementation sits is not a template author's business. Only a few things reach outside the
-    module, and they arrive as arguments — which dataset, what the community's states are, how a task
-    moves between them, and how a failure reaches the person who caused it.
+    The board writes the host makes itself, from `shared/boards.ts`: a board for a container once
+    extraction leaves work in it, and a column on the space's own board for a state just named. A
+    template's board writes — opening the space's board, adding a task, moving and arranging cards,
+    removing a column — are its own operations and task moves.
   */
   const boards = createBoardActions({
     operations: deps.operations,
     dataset: datasetFor,
     invoker: () => session.me()?.did,
     offeredStates: () => taskStates.offeredTaskStates(),
-    notify: (message) => toasts.error(message),
-    landmarksChanged: () => void reloadSpaceStructure(),
-    // A task's move is the task workflow's: asked for where its state asks for agreement, and written as it happened.
-    tasks: taskStates.boardTasks,
   });
 
   /*
@@ -180,16 +163,7 @@ export function createSpaceContent(deps: SpaceContentDeps) {
 
   const members: Pick<
     SpaceStore,
-    | 'createPost'
-    | 'updatePost'
-    | 'deleteCollection'
-    | 'uploadFile'
-    | 'openBoardFor'
-    | 'ensureBoardFor'
-    | 'addStateToSpaceBoard'
-    | 'removeBoardColumn'
-    | 'moveCardToColumn'
-    | 'addTaskToColumn'
+    'createPost' | 'updatePost' | 'deleteCollection' | 'uploadFile' | 'ensureBoardFor' | 'addStateToSpaceBoard'
   > = {
     createPost,
     updatePost,

@@ -6,8 +6,9 @@
  *
  * **Built inside the space store.** It compiles the space's task states (the space store's
  * `stores/space/taskStates.ts`), the board drawing the space's work moves through it, and the
- * `spaceStore` members that front it (`approveTaskMove`, `setTaskWorkflowRule`, `archivedWorkflows` …)
- * are where templates read them. So the space store builds it after its task states and before its
+ * `spaceStore` members that front it (`taskWorkflowEnabled`, `setTaskWorkflowRule`, `archivedWorkflows`
+ * …) are where templates read them; a template asks for a task's move, or takes its vote back, through
+ * `workflowStore.moveRecord` and `withdrawRecord`. So the space store builds it after its task states and before its
  * content, and returns it; the composition hands it to the workflow store, built after, whose
  * `moveRecord` and `withdrawRecord` for the task workflow are this part's. Its runs are watched through
  * the composition's one watch registry (`./watches.ts`), so the workflow store's watch of the same
@@ -37,7 +38,6 @@ import { type EntityWrite, getEntityForDataset, type Space, type TaskBlock } fro
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor } from '@we/reactivity';
 
-import type { BoardTasks } from '../../boards';
 import { datasetOfHandle } from '../../datasetIdentity';
 import { heldRecord } from '../../heldFirst';
 import { taskStatusRefusal, type TaskStatusWorkflow } from '../../kernels/taskStatusWrite';
@@ -51,7 +51,6 @@ import {
   createTaskWorkflowActions,
   type MoveOutcome,
   needsAgreement,
-  openMoveOf,
   readTaskStateEvidence,
   type RecordMove,
   storeTaskStateEvidence,
@@ -593,29 +592,6 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     );
   };
 
-  const boardTasks: BoardTasks = {
-    asks,
-    entryFor: (slug) => taskWorkflow.entryFor(slug),
-    move: (task, move) => moveTask(task, move),
-  };
-
-  /**
-   * Agree with the move a task is waiting on — which is asking for the same move, so it is exactly
-   * what dragging the card there would do.
-   */
-  async function approveTaskMove(taskId: string): Promise<void> {
-    const move = openMoveOf(taskWorkflowLive.view(), taskId);
-    if (!move) return;
-    // Said already, by the move or by the write check.
-    await moveTask(taskId, { to: move.to }).catch(() => undefined);
-  }
-
-  /** Take back this agent's vote on the move a task is waiting on. */
-  async function withdrawTaskMove(taskId: string): Promise<void> {
-    // Said already.
-    await withdrawTask(taskId).catch(() => undefined);
-  }
-
   // ─── Keeping a suggestion ───────────────────────────────────────────────────
 
   /**
@@ -694,25 +670,17 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
 
   const members: Pick<
     SpaceStore,
-    | 'taskWorkflowEnabled'
-    | 'archivedWorkflows'
-    | 'setWorkflowArchived'
-    | 'setTaskWorkflowRule'
-    | 'approveTaskMove'
-    | 'withdrawTaskMove'
+    'taskWorkflowEnabled' | 'archivedWorkflows' | 'setWorkflowArchived' | 'setTaskWorkflowRule'
   > = {
     taskWorkflowEnabled,
     archivedWorkflows,
     setWorkflowArchived,
     setTaskWorkflowRule,
-    approveTaskMove,
-    withdrawTaskMove,
   };
 
   return {
     members,
     archivedWorkflows,
-    boardTasks,
     agreementCheck,
     moveTask,
     withdrawTask,

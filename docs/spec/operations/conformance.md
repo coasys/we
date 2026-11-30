@@ -232,30 +232,32 @@ suite:
 runs WE's own operations under the suite's namespace, for the shapes a community's data is mostly
 made of:
 
-| Case                                     | Operation              | What it shows                                                                                                   |
-| ---------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `core-upsert-signal`                     | `upsertSignal`         | With no reaction yet, makes one under the record and answers with its id.                                       |
-| `core-respond-replaces`                  | `respond`              | Removes the invoker's earlier answer on this record only, and makes the new one.                                |
-| `core-set-involvement-to-one`            | `setInvolvement`       | Finds the pair on this record by its to-one in a `where`, and writes the new record's `node` as one id.         |
-| `core-set-involvement-own-off`           | `setInvolvement`       | Taking the invoker off goes through the `own` delete; taking somebody else off through the plain one.           |
-| `core-set-own-involvement-off`           | `setOwnInvolvement`    | Removes only the invoker's own involvement of the kind, with an `own` delete, so it is not destructive.         |
-| `core-create-record-relations`           | `createRecord`         | Makes an inline entry of a to-many inside the operation, between the existing ones, in the order given.         |
-| `core-create-record-placed`              | `createRecord`         | Writes an inline to-one as an edit of the new record, and places it on a canvas at the point given.             |
-| `core-connect-records-inline`            | `connectRecords`       | Makes a record filled in inline for one of the connection's relations, and points the connection at it.         |
-| `core-create-post-reply`                 | `createPost`           | A reply: in its subject's responses and thread, a child of nothing, its block under it. Calls `core.thread`.    |
-| `core-move-card`                         | `moveCard`             | A card leaves one column as a move (`moveTo`), joins another where dropped, and takes the bound column's state. |
-| `core-set-task-state`                    | `setTaskState`         | Writes the state a move through the workflow left a task in, where there is no board.                           |
-| `core-update-task-state-not-admin`       | `updateTaskState`      | Changing a state's approvals fails as `notAdmin` for an invoker who holds no admin grant.                       |
-| `core-update-task-state-revoked-admin`   | `updateTaskState`      | A revoked admin grant does not count: changing an approver kind fails as `notAdmin`.                            |
-| `core-update-task-state-rename`          | `updateTaskState`      | A rename and a colour need no admin grant.                                                                      |
-| `core-update-task-state-admin`           | `updateTaskState`      | Changing a state's approvals succeeds for an invoker holding a standing admin grant.                            |
-| `core-add-task-state-evidence-not-admin` | `addTaskStateEvidence` | Adding what a state asks to be there fails as `notAdmin` for an invoker who holds no admin grant.               |
-| `core-remove-board-column`               | `removeBoardColumn`    | A column's cards go to the board, and the column is deleted, never a card.                                      |
-| `core-place-card`                        | `placeCard`            | Edits the placement a canvas draws, removes the duplicate it outranks, answers with what it held.               |
-| `core-create-task-state-taken`           | `createTaskState`      | Refuses a name whose slug a retired state still holds (`slugTaken`), and writes nothing.                        |
-| `core-mark-read-heals`                   | `markRead`             | Moves the oldest read marker to `invokedAt` and removes a doubled one.                                          |
-| `core-delete-records-any`                | `deleteRecords`        | Deletes records of two entities chosen at run time through `{ "category": "any" }`, and leaves the rest.        |
-| `core-move-under`                        | `moveUnder`            | Moves a record between holders through a relation named at run time, as one `unlink` with `moveTo`.             |
+| Case                                     | Operation              | What it shows                                                                                                        |
+| ---------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `core-upsert-signal`                     | `upsertSignal`         | With no reaction yet, makes one under the record and answers with its id.                                            |
+| `core-respond-replaces`                  | `respond`              | Removes the invoker's earlier answer on this record only, and makes the new one.                                     |
+| `core-set-involvement-to-one`            | `setInvolvement`       | Finds the pair on this record by its to-one in a `where`, and writes the new record's `node` as one id.              |
+| `core-set-involvement-own-off`           | `setInvolvement`       | Taking the invoker off goes through the `own` delete; taking somebody else off through the plain one.                |
+| `core-set-own-involvement-off`           | `setOwnInvolvement`    | Removes only the invoker's own involvement of the kind, with an `own` delete, so it is not destructive.              |
+| `core-create-record-relations`           | `createRecord`         | Makes an inline entry of a to-many inside the operation, between the existing ones, in the order given.              |
+| `core-create-record-placed`              | `createRecord`         | Writes an inline to-one as an edit of the new record, and places it on a canvas at the point given.                  |
+| `core-connect-records-inline`            | `connectRecords`       | Makes a record filled in inline for one of the connection's relations, and points the connection at it.              |
+| `core-create-post-reply`                 | `createPost`           | A reply: in its subject's responses and thread, a child of nothing, its block under it. Calls `core.thread`.         |
+| `core-move-card`                         | `moveCard`             | A card leaves one column as a move (`moveTo`), joins another where dropped, and takes the bound column's state.      |
+| `core-set-task-state`                    | `setTaskState`         | Writes the state a move through the workflow left a task in, where there is no board.                                |
+| `core-update-task-state-not-admin`       | `updateTaskState`      | Changing a state's approvals fails as `notAdmin` for an invoker who holds no admin grant.                            |
+| `core-update-task-state-revoked-admin`   | `updateTaskState`      | A revoked admin grant does not count: changing an approver kind fails as `notAdmin`.                                 |
+| `core-update-task-state-rename`          | `updateTaskState`      | A rename and a colour need no admin grant.                                                                           |
+| `core-update-task-state-admin`           | `updateTaskState`      | Changing a state's approvals succeeds for an invoker holding a standing admin grant.                                 |
+| `core-add-task-state-evidence-not-admin` | `addTaskStateEvidence` | Adding what a state asks to be there fails as `notAdmin` for an invoker who holds no admin grant.                    |
+| `core-remove-board-column`               | `removeBoardColumn`    | A column's cards go to the board, and the column is deleted, never a card.                                           |
+| `core-make-space-board`                  | `makeSpaceBoard`       | With no board landmark, a board gathering from the space collection, a column per state, and the landmark naming it. |
+| `core-make-space-board-existing`         | `makeSpaceBoard`       | With a board landmark, the board it names, and nothing written.                                                      |
+| `core-place-card`                        | `placeCard`            | Edits the placement a canvas draws, removes the duplicate it outranks, answers with what it held.                    |
+| `core-create-task-state-taken`           | `createTaskState`      | Refuses a name whose slug a retired state still holds (`slugTaken`), and writes nothing.                             |
+| `core-mark-read-heals`                   | `markRead`             | Moves the oldest read marker to `invokedAt` and removes a doubled one.                                               |
+| `core-delete-records-any`                | `deleteRecords`        | Deletes records of two entities chosen at run time through `{ "category": "any" }`, and leaves the rest.             |
+| `core-move-under`                        | `moveUnder`            | Moves a record between holders through a relation named at run time, as one `unlink` with `moveTo`.                  |
 
 ## The core-subset expression vectors
 

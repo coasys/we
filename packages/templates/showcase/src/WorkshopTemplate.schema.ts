@@ -87,6 +87,7 @@ import {
   recordFormModal,
   scopeLens,
   signalDisplay,
+  SPACE_BOARD_ARGS,
   suggestedChanges,
   SUGGESTION_STYLES,
   SUGGESTIONS_HIDDEN,
@@ -2467,7 +2468,7 @@ const kanbanRoute: RouteSchema = {
                         props: {
                           gap: '200',
                           mt: '400',
-                          onClick: { $invoke: 'spaceStore.openBoardFor', args: ['', 'Everything'] },
+                          onClick: { $invoke: 'ops.core.makeSpaceBoard', args: [{ $: SPACE_BOARD_ARGS }] },
                         },
                         children: [{ type: 'we-icon', props: { name: 'kanban' } }, 'Make a board for this space'],
                       },

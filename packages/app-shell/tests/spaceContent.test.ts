@@ -6,7 +6,7 @@
  * Run once under each reactivity port, against the in-memory backend.
  */
 import { type ContentBlock, contentHash, decodeEditorState, registerCoreBlocks } from '@we/block-shared';
-import { CollectionBlock, Space, TaskBlock } from '@we/entities';
+import { CollectionBlock, Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -32,7 +32,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     content: SpaceContent;
     setRoot: Setter<string>;
     setOffered: Setter<TaskStateView[]>;
-    reloads: { count: number };
   }
 
   async function build(): Promise<Built> {
@@ -41,7 +40,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let content!: SpaceContent;
     let setRoot!: Setter<string>;
     let setOffered!: Setter<TaskStateView[]>;
-    const reloads = { count: 0 };
     disposers.push(
       reactivity.root(() => {
         const [root, writeRoot] = reactivity.signal('');
@@ -50,28 +48,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         setOffered = writeOffered;
         content = createSpaceContent({
           ...h.ctx,
-          navigation: {
-            members: { root, landmarks: () => ({ canvas: 'canvas-of-the-space' }) as never },
-            reloadSpaceStructure: () => Promise.resolve(void reloads.count++),
-          },
-          taskStates: {
-            offeredTaskStates: offered,
-            // As the task workflow moves a task in a space whose states ask for nothing: written at once.
-            boardTasks: {
-              asks: () => false,
-              entryFor: (slug) => slug,
-              move: async (task, move) => {
-                await h.ctx.runCore('moveCard', { to: move.column, from: move.leave, card: task, ids: move.ids });
-                return 'moved';
-              },
-            },
-          },
+          navigation: { members: { root, landmarks: () => ({ canvas: 'canvas-of-the-space' }) as never } },
+          taskStates: { offeredTaskStates: offered },
         });
       }),
     );
     h.datasets.show('ds-a');
     await flush();
-    return { h, content, setRoot, setOffered, reloads };
+    return { h, content, setRoot, setOffered };
   }
 
   it('puts a post with no anchor in the space collection, and a reply under what it answers', async () => {
@@ -116,40 +100,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const columnsOf = async (h: SpaceHarness, boardId: string) =>
     Promise.all(ids((await read(h, boardId))?.children).map(async (id) => [(await read(h, id))?.slug, id] as const));
 
-  it('makes the space’s board from the states on offer, and keeps its columns with the vocabulary', async () => {
-    const { h, content, setOffered, reloads } = await build();
-    const handle = (await h.datasets.get('ds-a')).handle;
-    const root = await CollectionBlock.create(handle, { kind: 'space' });
-    await Space.create(handle, { uuid: 'ds-a', name: 'The Allotment', root: root.id });
-    setOffered([state('todo', 'To do'), state('done', 'Done')]);
-    const board = await content.members.openBoardFor();
-    expect(board).toBeTruthy();
-    expect(reloads.count).toBe(1);
-    expect((await columnsOf(h, board)).map(([slug]) => slug)).toEqual(['todo', 'done']);
-    // Pressed again, the same board, and nothing more for navigation to read.
-    expect(await content.members.openBoardFor()).toBe(board);
-    expect(reloads.count).toBe(1);
-
-    await content.members.addStateToSpaceBoard('blocked', 'Blocked');
-    const columns = await columnsOf(h, board);
-    expect(columns.map(([slug]) => slug)).toEqual(['todo', 'done', 'blocked']);
-    await content.members.removeBoardColumn(board, columns[2][1]);
-    expect((await columnsOf(h, board)).map(([slug]) => slug)).toEqual(['todo', 'done']);
-  });
-
-  it('adds a task to a column in its state, and a move between columns changes the state', async () => {
+  it('keeps the space’s board’s columns with the vocabulary', async () => {
     const { h, content, setOffered } = await build();
     const handle = (await h.datasets.get('ds-a')).handle;
     const root = await CollectionBlock.create(handle, { kind: 'space' });
-    await Space.create(handle, { uuid: 'ds-a', name: 'The Allotment', root: root.id });
+    const space = await Space.create(handle, { uuid: 'ds-a', name: 'The Allotment', root: root.id });
     setOffered([state('todo', 'To do'), state('done', 'Done')]);
-    const board = await content.members.openBoardFor();
-    const [[, todo], [, done]] = await columnsOf(h, board);
-    await content.members.addTaskToColumn(todo, 'Weed the beds');
-    const [task] = (await TaskBlock.findAll(handle, { where: { title: 'Weed the beds' } })) as TaskBlock[];
-    expect(task.status).toBe('todo');
-    await content.members.moveCardToColumn(todo, done, task.id);
-    expect((await TaskBlock.findOne(handle, { where: { id: task.id } }))?.status).toBe('done');
+    // As a template opens it.
+    const board = (await h.ctx.runCore('makeSpaceBoard', {
+      space: space.id,
+      root: root.id,
+      states: ['todo', 'done'],
+    })) as string;
+
+    await content.members.addStateToSpaceBoard('blocked', 'Blocked');
+    await content.members.addStateToSpaceBoard('todo', 'To do');
+    expect((await columnsOf(h, board)).map(([slug]) => slug)).toEqual(['todo', 'done', 'blocked']);
     expect(h.toasts.said).toEqual([]);
   });
 

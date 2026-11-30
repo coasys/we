@@ -620,10 +620,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     offeredTaskStates: state('content'),
     taskStatesLoaded: WIRING,
     /*
-      Who is on what. Reading the kinds is `content` for the reason reading states is. Giving your own
-      answer is `ops.core.respond`; assigning somebody is this store action (the operation's untick is
-      destructive by its effects), content too, as any member may drag a card. The operations refuse
-      one member answering for another themselves.
+      Who is on what. Reading the kinds is `content` for the reason reading states is. The writes are
+      operations: your own part `ops.core.setOwnInvolvement` (or `ops.core.respond` for an answer),
+      somebody else's `ops.core.setInvolvement`, which the host confirms since it can take away a part
+      another member gave. The operations refuse one member answering for another themselves.
     */
     involvementTypes: state('content'),
     offeredInvolvementTypes: state('content'),
@@ -636,35 +636,27 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     rolesLoaded: WIRING,
     // What the space's policy allows — read by any template deciding what to offer, through `can()`.
     policy: state('content'),
-    setInvolvement: action('content'),
     mutedDids: state('content'),
     mutedAgents: WIRING,
     setAgentMuted: WIRING,
     exportCallTranscript: action('content'),
     exportInterpretationLog: action('content'),
-    // A board is a collection like a call, and arranging one is content work rather than
-    // administration: any member may open one and drag cards on it.
-    openBoardFor: action('content'),
     /*
-      Extraction's hook, and host wiring rather than a template's business: a template that wanted a
-      board would call `openBoardFor`, which asks. This one *decides* — it consults whether the
-      collection holds a task and creates the board and its columns without being asked — which is
-      right for a pass that just wrote work and wrong for a schema rendering a page.
+      Extraction's hook, and host wiring rather than a template's business: a template that wants a
+      board invokes `ops.core.openBoardFor` or `ops.core.makeSpaceBoard`, which somebody asked for.
+      This one *decides* — it consults whether the collection holds a task and creates the board and
+      its columns without being asked — which is right for a pass that just wrote work and wrong for a
+      schema rendering a page.
     */
     ensureBoardFor: WIRING,
     // The other half of naming a state: the space's own board grows a column for it. Reached from
     // `createTaskState`, never from a schema, which has `ops.core.addBoardColumn` for a board it can see.
     addStateToSpaceBoard: WIRING,
-    removeBoardColumn: action('content'),
-    moveCardToColumn: action('content'),
-    approveTaskMove: action('content'),
-    withdrawTaskMove: action('content'),
     archivedWorkflows: WIRING,
     setWorkflowArchived: action('space-settings'),
     setTaskWorkflowRule: action('space-settings'),
     addTaskStateEvidence: WIRING,
     removeTaskStateEvidence: WIRING,
-    addTaskToColumn: action('content'),
 
     // ── signals ──
     setSignalTypeRetired: action('signals'),

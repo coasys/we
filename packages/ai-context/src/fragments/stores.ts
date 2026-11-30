@@ -477,10 +477,6 @@ export const storeEntries: StoreEntry[] = [
       'createPost',
       'updatePost',
       'deleteCollection',
-      'openBoardFor',
-      'removeBoardColumn',
-      'moveCardToColumn',
-      'addTaskToColumn',
       'prepareSpaceImage',
       'updateSpaceMeta',
       'setSignalTypeRetired',
@@ -488,11 +484,8 @@ export const storeEntries: StoreEntry[] = [
       'updateTaskState',
       'setTaskStateRetired',
       'reorderTaskStates',
-      'approveTaskMove',
-      'withdrawTaskMove',
       'setWorkflowArchived',
       'setTaskWorkflowRule',
-      'setInvolvement',
       'createInvolvementType',
       'createRole',
       'grantRole',
@@ -1515,14 +1508,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(postId: string, editorState: unknown): reconciles an edited post against its existing blocks — updates/reuses blocks whose id survived the edit, creates new ones, deletes ones no longer present',
       deleteCollection:
         '(collectionId: string): permanently deletes a CollectionBlock and everything inside it, recursively. Kind-agnostic — a post, a call record and a board are the same shape, so this is the one delete for all of them',
-      openBoardFor:
-        '(anchorId?: string, title?: string, dataset?: string): the board for a container \u2014 one call\u2019s, or the space\u2019s own \u2014 making it if nobody has yet. Returns its id either way. The board it makes gathers from that container, a fact the board carries in its `gathers` relation, so anything rendering it needs only the id. Call it from a click rather than on mount: creating a board writes records into a space everybody shares',
-      removeBoardColumn:
-        '(boardId: string, columnId: string): takes a column off a board \u2014 the column record only, never the work in it. A column arranges its cards rather than owning them, so nothing that walks children can reach them; on a made board they are handed to the board itself so they stay on it. They keep their state, so they reappear in another column bound to it or in the unplaced column',
-      moveCardToColumn:
-        '(fromColumnId: string, toColumnId: string, cardId: string, orderedIds?: string[], columnOrder?: string[]): moves a card between columns \u2014 and writes its state when the column it joins names one, which is what makes \u201cdone is done\u201d true on every board. A lane writes no state. One transaction, so no reader sees the card in two columns, and drawn in its new column before it lands. Pass orderedIds \u2014 we-sortable\u2019s `arg.detail.ids`, the target column\u2019s whole new order \u2014 to seat the card where it was dropped; without it the card appends. An empty fromColumnId means the card came from nowhere on this board \u2014 Unplaced, or a picker. columnOrder is the target column\u2019s whole order (arrangedBoard\u2019s contents[col].order), for a drop into a column showing only part of itself. A store action rather than ops.core.moveCard because where the space\u2019s states ask for agreement the drop asks instead of writing, and a staged suggestion for the card\u2019s state is settled first',
-      addTaskToColumn:
-        '(columnId: string, title: string, anchorId?: string): makes a task straight into a column, parented to the board\u2019s anchor when there is one so every other scoped surface finds it. A bound column also gives it that column\u2019s state',
       setSignalTypeRetired:
         '(signalTypeId: string, retired: boolean): withdraws a signal type from use, or brings it back. Never deletes the signals given with it — a signal names its type by record id while templates resolve it by slug, so DELETING a type strands every reaction ever given, and re-creating one with the same slug gets the old id back but not its mode or range, so the old reactions are read by a type that may not mean what they were given as. Retiring is the reversible version: the type stops being offered, existing counts keep working, and un-retiring brings everything back. Filter the offered list with OFFERED_SIGNAL_TYPES from @we/template-kit; leave find()-by-slug unfiltered so history still resolves',
       createTaskState:
@@ -1531,16 +1516,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(slug: string, updates: { name?, icon?, color?, semantic?, approvals?, approverKind?, evidence? }): changes a state the community already has — what it is called, the glyph and colour it is drawn with, and what the rest of the app reads it as. The counterpart createTaskState had no pair for, and the only way a state gets a colour after it is made. An empty string CLEARS a field, which is how a colour goes back to the template’s default without deleting the state. The slug is deliberately absent — every task stores it, so changing it would leave the work holding a word nothing defines; renaming is what `name` is for and it carries. `approvals` (a whole number, 1–20) and `approverKind` (an involvement kind\u2019s slug, or empty) set what agreement the state asks for, and `evidence` ({ entity, via?, min? }[], the whole list) what must be there first — the first state that asks for either turns the space\u2019s states into a workflow, see taskWorkflowEnabled. Only whoever administers the space may change those three; anybody else is refused, while a rename or a colour needs no admin. By slug, which is what a task and a screen both hold',
       setTaskStateRetired:
         '(slug: string, retired: boolean): withdraws a state from use, or brings it back. Never touches the work sitting in it — a task names its state by slug, so deleting the state would leave the work holding a word nothing defines. The same decision setSignalTypeRetired makes. By slug, which is what a task and a screen both hold',
-      approveTaskMove:
-        '(taskId: string): agrees with the move a task is waiting on — the same as dragging the card there yourself, so it counts toward the state\u2019s approvals when the agent is one whose approval counts. Offer it where arrangedBoard(…).workflow[card.id].canApprove',
-      withdrawTaskMove:
-        '(taskId: string): takes back this agent\u2019s own vote on the move a task is waiting on, never anybody else\u2019s. Offer it where arrangedBoard(…).workflow[card.id].mine',
       setTaskWorkflowRule:
         "(rule: '' | 'next' | 'next-and-back'): how a task may move between this space's states — read it as currentSpace.taskWorkflowRule ('' when unset). Only whoever administers the space; rejects otherwise",
       setWorkflowArchived:
         '(name: string, archived: boolean): puts a workflow away, or brings it back. Only whoever administers the space; rejects otherwise. Archiving never touches the records going through the workflow — offer it in place of deleting one that has any',
-      setInvolvement:
-        '(nodeId: string, agent: string, kind: string, on: boolean): puts somebody on a record as a kind one member says about another — assigning a task, asking for a review — or takes them off. `on` is the state wanted rather than a toggle, so a menu passes the opposite of the tick it shows and a double press cannot undo itself. Every copy of the pair goes on removal. A reflexive kind is routed to ops.core.respond, and refused for anybody but the agent it is about. Drawn before it lands. A store action rather than ops.core.setInvolvement because taking somebody off deletes an involvement another member made, so the operation is destructive by its effects and a template calling it would be asked to confirm every untick Pair with a DropdownMenu of toggle entries: `onSelect: { $invoke: "spaceStore.setInvolvement", args: [{ $: "card.id" }, { $: "arg.id" }, "assignee", { $: "!arg.checked" }] }`',
       createRole:
         '(config: { name, description? }): names a role this community holds — "Moderator", "Steward". Its slug is derived from the name and fixed: grants and rules hold it. A name already used is refused, in a toast. Only whoever administers the space; rejects otherwise',
       grantRole:

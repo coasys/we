@@ -142,12 +142,12 @@ they share an icon, a heading, a width and a button row:
 
 \`\`\`ts
 confirmModal({
-  open: { $: 'local.confirmRemoveOpen' },
-  close: { $setLocal: 'confirmRemoveOpen', value: false },
-  title: 'Remove this column?',
-  body: 'The cards in it stay on the board, in the state they are in.',
-  confirmLabel: 'Remove',
-  confirm: { $invoke: 'spaceStore.removeBoardColumn', args: [{ $: 'board.id' }, { $: 'column.id' }] },
+  open: { $: 'local.confirmArchiveOpen' },
+  close: { $setLocal: 'confirmArchiveOpen', value: false },
+  title: 'Archive this workflow?',
+  body: 'Its records keep going through it; it is not offered for anything new.',
+  confirmLabel: 'Archive',
+  confirm: { $invoke: 'ops.core.setWorkflowArchived', args: [{ workflow: { $: 'workflow.name' }, archived: true }] },
 })
 \`\`\`
 

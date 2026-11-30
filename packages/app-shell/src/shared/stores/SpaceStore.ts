@@ -273,28 +273,10 @@ export interface SpaceStore {
    */
   createPost: (json: unknown, options?: CreatePostOptions) => Promise<string | undefined>;
   updatePost: (postId: string, json: unknown) => Promise<void>;
-  /** The board for a container, or the space's own, making it if nobody has yet. Returns its id. */
-  openBoardFor: (anchorId?: string, title?: string, dataset?: string) => Promise<string>;
   /** Make sure a container has a board, but only once it holds a task. What extraction calls. */
   ensureBoardFor: (collectionId: string, dataset?: string) => Promise<string>;
   /** Give the space's own board a column for a newly named state. Host wiring, called by createTaskState. */
   addStateToSpaceBoard: (slug: string, name: string) => Promise<void>;
-  /** Take a column off a board. The column record only — never the work positioned in it. */
-  removeBoardColumn: (boardId: string, columnId: string) => Promise<void>;
-  /**
-   * Move a card between columns — and write its state, when the column it joins names one. A store
-   * action because a staged suggestion for the state is settled first and a workflow's state asks
-   * rather than writes; see `shared/boards.ts`.
-   */
-  moveCardToColumn: (
-    fromColumnId: string,
-    toColumnId: string,
-    cardId: string,
-    orderedIds?: string[],
-    columnOrder?: string[],
-  ) => Promise<void>;
-  /** Make a task straight into a column, parented to the board's anchor when there is one. */
-  addTaskToColumn: (columnId: string, title: string, anchorId?: string) => Promise<void>;
   /**
    * Join or leave a node's participant roster — an RSVP. Writes only this agent's own entry, which
    * is what keeps the roster conflict-free without coordination.
@@ -522,10 +504,6 @@ export interface SpaceStore {
    * moving, and the board shows what it is waiting on.
    */
   taskWorkflowEnabled: Accessor<boolean>;
-  /** Agree with the move a task is waiting on — the same as dragging it there yourself. */
-  approveTaskMove: (taskId: string) => Promise<void>;
-  /** Take back this agent's own vote on the move a task is waiting on. Never touches anybody else's. */
-  withdrawTaskMove: (taskId: string) => Promise<void>;
   /**
    * The workflows this space has put away, by name (`Space.archivedWorkflows`). An archived workflow keeps its
    * records, which still show and can still finish, but is not offered for starting on anything new.
@@ -544,12 +522,6 @@ export interface SpaceStore {
    * By slug, which is what a task and a screen both hold.
    */
   reorderTaskStates: (orderedSlugs: string[]) => Promise<void>;
-  /**
-   * Put somebody on a record, or take them off, as a kind one member says about another — assigning
-   * a task. `on` is the state wanted rather than a toggle, so a menu passes the opposite of the tick
-   * it shows. A reflexive kind is only ever the agent's own answer, and is refused for anybody else.
-   */
-  setInvolvement: (nodeId: string, agent: string, kind: string, on: boolean) => Promise<void>;
   /** Name a kind of part people can have. Refused for a slug the space already has. */
   createInvolvementType: (config: {
     name: string;
@@ -827,7 +799,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const content = createSpaceContent({
     ...ctx,
     navigation,
-    taskStates: { offeredTaskStates: taskStates.offeredTaskStates, boardTasks: taskWorkflow.boardTasks },
+    taskStates: { offeredTaskStates: taskStates.offeredTaskStates },
   });
   taskStates.provideSpaceBoard(content.members.addStateToSpaceBoard);
 

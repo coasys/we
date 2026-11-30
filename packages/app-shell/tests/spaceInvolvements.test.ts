@@ -88,7 +88,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect((await CollectionBlock.findOne(handle, { where: { id: event.id } }))?.participants ?? []).toEqual([]);
   });
 
-  it('puts somebody on a record under a kind, and takes them off', async () => {
+  it('puts somebody on a record under a kind it names, and takes them off', async () => {
     const { h, involvements } = await build();
     h.datasets.show('ds-a');
     await flush();
@@ -97,9 +97,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const task = await CollectionBlock.create(handle, { kind: 'post' });
     const rows = async () =>
       ((await Involvement.findAll(handle, {})) as Involvement[]).map((row) => [row.agent, row.kind]);
-    await involvements.members.setInvolvement(task.id, 'did:key:z6MkAnna', 'shepherd', true);
+    // As a template invokes it: the kind just named is one the operation finds.
+    const set = (on: boolean) =>
+      h.ctx.runCore('setInvolvement', { node: task.id, agent: 'did:key:z6MkAnna', kind: 'shepherd', on });
+    await set(true);
     expect(await rows()).toEqual([['did:key:z6MkAnna', 'shepherd']]);
-    await involvements.members.setInvolvement(task.id, 'did:key:z6MkAnna', 'shepherd', false);
+    await set(false);
     expect(await rows()).toEqual([]);
     expect(h.toasts.said).toEqual([]);
   });

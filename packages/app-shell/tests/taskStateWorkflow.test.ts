@@ -160,14 +160,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(built.workflow.members.archivedWorkflows()).toEqual([]);
   });
 
-  it('agrees with or withdraws from nothing, quietly, when no move is waiting', async () => {
-    const built = await build();
-    await enter(built, 'ds-a');
-    await built.workflow.members.approveTaskMove('task-1');
-    await built.workflow.members.withdrawTaskMove('task-1');
-    expect(built.h.toasts.said).toEqual([]);
-  });
-
   it('installs the task workflow and draws it on the board once its runs are watched', async () => {
     const built = await build();
     await withAgreement(built);

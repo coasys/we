@@ -1681,7 +1681,8 @@ describe('the workshop’s people', () => {
 
   it('puts who is on each card on the kanban, with a filter', () => {
     const kanban = route('/kanban');
-    expect(kanban).toContain('"$invoke":"spaceStore.setInvolvement"');
+    expect(kanban).toContain('"$invoke":"ops.core.setOwnInvolvement"');
+    expect(kanban).toContain('"$invoke":"ops.core.setInvolvement"');
     expect(kanban).toContain('"syncParam":"who"');
     expect(kanban).toContain('Group by person');
     // Where a card came from is a mark and a hovercard line, never the author's name on its face.
@@ -1897,7 +1898,13 @@ describe('the workshop inspector’s people', () => {
 
   it('names everyone on the selected record by part, with the card’s own picker', () => {
     expect(inspector).toContain('involvementMenu({ node: row.id');
-    expect(inspector).toContain('"$invoke":"spaceStore.setInvolvement"');
+    expect(inspector).toContain('"$invoke":"ops.core.setOwnInvolvement"');
+    expect(inspector).toContain('"$invoke":"ops.core.setInvolvement"');
+    // A task's state is asked for through the task workflow, never written raw.
+    expect(inspector).toContain("field.vocabulary == 'taskState'");
+    expect(inspector).toContain(
+      '"$invoke":"workflowStore.moveRecord","args":["TaskStates",{"$":"navigation.params.card"},{"$":"{ to: event.detail }"}]',
+    );
     // Your own answer is withdrawn, never somebody else's.
     expect(inspector).toContain('"$invoke":"ops.core.respond","args":[{"node":{"$":"row.id"}}]');
     expect(inspector).toContain('!holder.reflexive || holder.did in identity.ownDids');

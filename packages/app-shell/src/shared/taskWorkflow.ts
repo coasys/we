@@ -309,6 +309,15 @@ export function readMoveResult(result: MoveResult): MoveOutcome {
   }
 }
 
+/**
+ * The state a task made into a state that asks for agreement starts in instead: the first that asks
+ * for nothing, else the first that is not the one asked for. A task cannot be born where it would have
+ * had to ask to go, so it starts there and asks.
+ */
+export function entryStateFor(states: readonly TaskStateRule[], to: string): string {
+  return (states.find((s) => !needsAgreement(s)) ?? states.find((s) => s.slug !== to) ?? states[0])?.slug ?? to;
+}
+
 export interface TaskWorkflowDeps {
   /** The space's dataset, when one is on screen. */
   dataset: () => DatasetHandle | undefined;
@@ -341,10 +350,7 @@ export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowA
   const definition = () => compileTaskWorkflow(deps.states(), deps.rule?.() ?? '');
   const enabled = () => Boolean(deps.port() && definition());
 
-  function entryFor(to: string): string {
-    const states = deps.states();
-    return (states.find((s) => !needsAgreement(s)) ?? states.find((s) => s.slug !== to) ?? states[0])?.slug ?? to;
-  }
+  const entryFor = (to: string): string => entryStateFor(deps.states(), to);
 
   function allows(from: string, to: string): boolean {
     const workflow = definition();

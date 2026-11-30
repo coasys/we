@@ -6,8 +6,8 @@
  * handed and cannot substitute one it was not. The involvements and reactions themselves are not —
  * they change with every click anybody makes, so a template holds them in a live query, reads them
  * through the `involvement` host function and the record's own `signals`, and writes them straight
- * through `core.respond`, `core.upsertSignal` and `core.withdrawSignal` (and `setInvolvement` here,
- * see there), which the host draws before they land. What is drawn is a promise about the space on screen, so it is
+ * through `core.setOwnInvolvement`, `core.setInvolvement`, `core.respond`, `core.upsertSignal` and
+ * `core.withdrawSignal`, which the host draws before they land. What is drawn is a promise about the space on screen, so it is
  * dropped when that changes.
  */
 import { CollectionBlock, type InvolvementSemantic, InvolvementType, SignalType } from '@we/entities';
@@ -153,31 +153,6 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
   }
 
   /**
-   * Put somebody on a record, or take them off — invoked as every operation is, so the tick is drawn
-   * before it lands and presses on one pair are written in order. Oneself through
-   * `core.setOwnInvolvement`, which only ever takes back what the invoker gave; anybody else through
-   * `core.setInvolvement`.
-   *
-   * A store action rather than a template's `ops.core.setInvolvement`, for one reason: taking
-   * somebody else off deletes an involvement another member may have made, so that operation is
-   * destructive by its effect summary, and a template invoking it would be asked to confirm every
-   * untick. Invoked from here it is not, as assigning never was.
-   */
-  async function setInvolvement(nodeId: string, agent: string, kind: string, on: boolean): Promise<void> {
-    const p = datasetStore.currentDataset()?.handle;
-    const me = session.me()?.did;
-    if (!p || !me || !nodeId || !agent || !kind) return;
-    const own = agent === me;
-    await deps.operations
-      .invoke(
-        own ? 'core.setOwnInvolvement' : 'core.setInvolvement',
-        own ? { node: nodeId, kind, on } : { node: nodeId, agent, kind, on },
-        { dataset: p, invoker: me, notify: (message) => toasts.error(message), failure: 'Could not save that' },
-      )
-      .catch(() => undefined);
-  }
-
-  /**
    * Join or leave a node's participant roster — an event RSVP, a document's co-editor list.
    *
    * **Writes only this agent's own entry, ever.** That is not a convenience, it is what keeps
@@ -255,7 +230,6 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
     | 'involvementTypes'
     | 'offeredInvolvementTypes'
     | 'involvementTypesLoaded'
-    | 'setInvolvement'
     | 'createInvolvementType'
     | 'updateInvolvementType'
     | 'setInvolvementTypeRetired'
@@ -265,7 +239,6 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
     involvementTypes,
     offeredInvolvementTypes,
     involvementTypesLoaded,
-    setInvolvement,
     createInvolvementType,
     updateInvolvementType,
     setInvolvementTypeRetired,

@@ -1064,10 +1064,6 @@
       "group": "content",
       "kind": "state"
     },
-    "spaceStore.setInvolvement": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.mutedDids": {
       "group": "content",
       "kind": "state"
@@ -1086,31 +1082,11 @@
       "group": "content",
       "kind": "action"
     },
-    "spaceStore.openBoardFor": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.ensureBoardFor": {
       "wiring": true
     },
     "spaceStore.addStateToSpaceBoard": {
       "wiring": true
-    },
-    "spaceStore.removeBoardColumn": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.moveCardToColumn": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.approveTaskMove": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.withdrawTaskMove": {
-      "group": "content",
-      "kind": "action"
     },
     "spaceStore.archivedWorkflows": {
       "wiring": true
@@ -1128,10 +1104,6 @@
     },
     "spaceStore.removeTaskStateEvidence": {
       "wiring": true
-    },
-    "spaceStore.addTaskToColumn": {
-      "group": "content",
-      "kind": "action"
     },
     "spaceStore.setSignalTypeRetired": {
       "group": "signals",

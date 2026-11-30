@@ -1875,6 +1875,45 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'TaskBlock', fields: ['title'], relations: [] },
     ],
   },
+  /*
+    The space's own board is its board landmark. A space that has one answers it, so a second press —
+    or a second member a moment later — opens the board that is there rather than making another.
+  */
+  {
+    id: 'core-make-space-board',
+    note: 'core.makeSpaceBoard makes a board gathering from the space collection, with a column per state, and names it the space’s board landmark',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'Space', id: 'urn:example:space', fields: { name: 'Ours' } },
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'space', title: 'Ours' } },
+    ],
+    operation: 'makeSpaceBoard',
+    args: { space: 'urn:example:space', root: 'urn:example:root', states: ['todo', 'done'] },
+    invocationId: '00000000-0000-4000-8000-0000000000a6',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'title', 'slug'], relations: ['children', 'gathers'] },
+      { entity: 'SpaceLandmark', fields: ['name'], relations: ['node'] },
+    ],
+  },
+  {
+    id: 'core-make-space-board-existing',
+    note: 'core.makeSpaceBoard answers the board the space’s board landmark names, and makes nothing, when there is one',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'Space', id: 'urn:example:space', fields: { name: 'Ours' } },
+      { entity: 'CollectionBlock', id: 'urn:example:board', fields: { kind: 'board', title: 'Everything' } },
+      { entity: 'SpaceLandmark', id: 'urn:example:landmark', fields: { name: 'board', node: 'urn:example:board' } },
+    ],
+    operation: 'makeSpaceBoard',
+    args: { space: 'urn:example:space', states: ['todo', 'done'] },
+    invocationId: '00000000-0000-4000-8000-0000000000a7',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'title'], relations: ['children'] },
+      { entity: 'SpaceLandmark', fields: ['name'], relations: ['node'] },
+    ],
+  },
   {
     id: 'core-place-card',
     note: 'core.placeCard edits the placement a canvas draws, removes the duplicate it outranks, and answers with what it held',

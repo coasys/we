@@ -191,7 +191,7 @@ describe('what the space tier can reach', () => {
     for (const path of [
       'spaceSettings.currentSpace',
       'spaceStore.createPost',
-      'spaceStore.moveCardToColumn',
+      'workflowStore.moveRecord',
       'identity.memberDids',
       'spaceStore.unreadNodeIds',
       'spaceStore.myMentions',

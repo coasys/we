@@ -174,7 +174,9 @@ describe('a board read by who is on the work', () => {
   });
 
   it('draws who is on a card as one stack of three that opens the picker, and never the creator', () => {
-    expect(text).toContain('"$invoke":"spaceStore.setInvolvement"');
+    // Your own part with no question, anybody else's through the operation the host confirms.
+    expect(text).toContain('"$invoke":"ops.core.setOwnInvolvement"');
+    expect(text).toContain('"$invoke":"ops.core.setInvolvement"');
     expect(text).toContain('involvementMenu({');
     expect(text).toContain('"max":3');
     // A reviewer is told apart by the ring the host gives the part, not by a second glyph.
@@ -185,7 +187,8 @@ describe('a board read by who is on the work', () => {
       '"type":"$agent","props":{"did":{"$":"card.author"},"as":"author"},"children":[{"type":"Row","props":{"ay":"center"',
     );
     // And a board without people keeps the name the conversation said, and nothing else.
-    expect(json).not.toContain('spaceStore.setInvolvement');
+    expect(json).not.toContain('ops.core.setInvolvement');
+    expect(json).not.toContain('ops.core.setOwnInvolvement');
   });
 
   it('gives each stack a hovercard of its own, and keeps where the card came from off them', () => {
@@ -290,8 +293,11 @@ describe('selecting a card, and adding a column', () => {
 describe('a task board in a space that asks for agreement', () => {
   it('reads each card’s waiting move off the board once, and offers Approve and Withdraw on it', () => {
     expect(json).toContain('.workflow[card.id]].filter(w, w)');
-    expect(json).toContain('"$invoke":"spaceStore.approveTaskMove"');
-    expect(json).toContain('"$invoke":"spaceStore.withdrawTaskMove"');
+    // Agreeing is asking for the same move; withdrawing takes this agent's vote back.
+    expect(json).toContain(
+      '"$invoke":"workflowStore.moveRecord","args":["TaskStates",{"$":"card.id"},{"$":"{ to: wait.to }"}]',
+    );
+    expect(json).toContain('"$invoke":"workflowStore.withdrawRecord","args":["TaskStates",{"$":"card.id"}]');
     expect(json).toContain('"condition":{"$":"wait.canApprove"}');
     expect(json).toContain('"condition":{"$":"wait.mine"}');
   });

@@ -3806,13 +3806,28 @@ export const seedBundles: Bundle[] = [
                                                           },
                                                           value: { $: 'row[field.name]' },
                                                           onChange: {
-                                                            $invoke: 'recordStore.updateRecordField',
-                                                            args: [
-                                                              { $: 'navigation.params.cardType' },
-                                                              { $: 'navigation.params.card' },
-                                                              { $: 'field.name' },
-                                                              { $: 'event.detail' },
-                                                            ],
+                                                            $if: {
+                                                              condition: {
+                                                                $: "field.vocabulary == 'taskState' && (navigation.params.cardType) == 'TaskBlock'",
+                                                              },
+                                                              then: {
+                                                                $invoke: 'workflowStore.moveRecord',
+                                                                args: [
+                                                                  'TaskStates',
+                                                                  { $: 'navigation.params.card' },
+                                                                  { $: '{ to: event.detail }' },
+                                                                ],
+                                                              },
+                                                              else: {
+                                                                $invoke: 'recordStore.updateRecordField',
+                                                                args: [
+                                                                  { $: 'navigation.params.cardType' },
+                                                                  { $: 'navigation.params.card' },
+                                                                  { $: 'field.name' },
+                                                                  { $: 'event.detail' },
+                                                                ],
+                                                              },
+                                                            },
                                                           },
                                                         },
                                                       },
@@ -4778,13 +4793,28 @@ export const seedBundles: Bundle[] = [
                                                                       },
                                                                       value: { $: 'row[field.name]' },
                                                                       onChange: {
-                                                                        $invoke: 'recordStore.updateRecordField',
-                                                                        args: [
-                                                                          { $: 'navigation.params.cardType' },
-                                                                          { $: 'navigation.params.card' },
-                                                                          { $: 'field.name' },
-                                                                          { $: 'event.detail' },
-                                                                        ],
+                                                                        $if: {
+                                                                          condition: {
+                                                                            $: "field.vocabulary == 'taskState' && (navigation.params.cardType) == 'TaskBlock'",
+                                                                          },
+                                                                          then: {
+                                                                            $invoke: 'workflowStore.moveRecord',
+                                                                            args: [
+                                                                              'TaskStates',
+                                                                              { $: 'navigation.params.card' },
+                                                                              { $: '{ to: event.detail }' },
+                                                                            ],
+                                                                          },
+                                                                          else: {
+                                                                            $invoke: 'recordStore.updateRecordField',
+                                                                            args: [
+                                                                              { $: 'navigation.params.cardType' },
+                                                                              { $: 'navigation.params.card' },
+                                                                              { $: 'field.name' },
+                                                                              { $: 'event.detail' },
+                                                                            ],
+                                                                          },
+                                                                        },
                                                                       },
                                                                     },
                                                                   },
@@ -5127,13 +5157,25 @@ export const seedBundles: Bundle[] = [
                                                         $: 'involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })',
                                                       },
                                                       onSelect: {
-                                                        $invoke: 'spaceStore.setInvolvement',
-                                                        args: [
-                                                          { $: 'row.id' },
-                                                          { $: 'arg.id' },
-                                                          { $: 'arg.kind' },
-                                                          { $: '!arg.checked' },
-                                                        ],
+                                                        $if: {
+                                                          condition: { $: 'arg.id in identity.ownDids' },
+                                                          then: {
+                                                            $invoke: 'ops.core.setOwnInvolvement',
+                                                            args: [
+                                                              {
+                                                                $: '{ node: row.id, kind: arg.kind, on: !arg.checked }',
+                                                              },
+                                                            ],
+                                                          },
+                                                          else: {
+                                                            $invoke: 'ops.core.setInvolvement',
+                                                            args: [
+                                                              {
+                                                                $: '{ node: row.id, agent: arg.id, kind: arg.kind, on: !arg.checked }',
+                                                              },
+                                                            ],
+                                                          },
+                                                        },
                                                       },
                                                     },
                                                   },
@@ -5272,14 +5314,29 @@ export const seedBundles: Bundle[] = [
                                                                                     args: [{ node: { $: 'row.id' } }],
                                                                                   },
                                                                                   else: {
-                                                                                    $invoke:
-                                                                                      'spaceStore.setInvolvement',
-                                                                                    args: [
-                                                                                      { $: 'row.id' },
-                                                                                      { $: 'holder.did' },
-                                                                                      { $: 'holder.kind' },
-                                                                                      false,
-                                                                                    ],
+                                                                                    $if: {
+                                                                                      condition: {
+                                                                                        $: 'holder.did in identity.ownDids',
+                                                                                      },
+                                                                                      then: {
+                                                                                        $invoke:
+                                                                                          'ops.core.setOwnInvolvement',
+                                                                                        args: [
+                                                                                          {
+                                                                                            $: '{ node: row.id, kind: holder.kind, on: false }',
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                      else: {
+                                                                                        $invoke:
+                                                                                          'ops.core.setInvolvement',
+                                                                                        args: [
+                                                                                          {
+                                                                                            $: '{ node: row.id, agent: holder.did, kind: holder.kind, on: false }',
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                    },
                                                                                   },
                                                                                 },
                                                                               },

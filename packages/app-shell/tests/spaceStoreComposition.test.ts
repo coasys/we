@@ -126,7 +126,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'involvementTypes',
       'unreadNodeIds',
       'createPost',
-      'moveCardToColumn',
       'members',
       'spaceList',
       'exportCallTranscript',
@@ -162,7 +161,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(parts.extraction.moduleHostServices.interpretationTargets).toBeTypeOf('function');
     expect(parts.extraction.interpretationEnroller).toBeTypeOf('function');
     expect(store.autoInterpret).toBe(parts.extraction.members.autoInterpret);
-    expect(store.approveTaskMove).toBe(parts.taskWorkflow.members.approveTaskMove);
+    expect(store.setTaskWorkflowRule).toBe(parts.taskWorkflow.members.setTaskWorkflowRule);
     expect(parts.taskWorkflow.archivedWorkflows).toBe(store.archivedWorkflows);
   });
 

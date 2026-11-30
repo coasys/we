@@ -23,9 +23,10 @@
  * - **Every member with their face**, ringed in the tone their part wears on the card, so the picker
  *   and the card agree about who is reviewing.
  *
- * Each entry carries `kind`, and `checked` for a toggle — so one handler serves every row:
- * `spaceStore.setInvolvement(record, arg.id, arg.kind, !arg.checked)`. "Assign to me" is an action
- * with no `checked`, which that same handler reads as "on".
+ * Each entry carries `kind`, and `checked` for a toggle — so one handler serves every row: the
+ * viewer's own entry through `ops.core.setOwnInvolvement`, anybody else's through
+ * `ops.core.setInvolvement`, with `on: !arg.checked`. "Assign to me" is an action with no `checked`,
+ * which that same handler reads as "on".
  *
  * Holders who have left the space are still listed, from their cached profile where there is one,
  * so a card never ticks somebody the menu cannot untick.

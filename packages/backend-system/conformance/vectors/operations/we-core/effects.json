@@ -1174,7 +1174,7 @@
       "id": "effects.core-makeSpaceBoard",
       "note": "WE’s core.makeSpaceBoard",
       "operation": {
-        "description": "Make the space’s own board — gathering from the space collection, or from the space where it has none — and name it the space’s board landmark.",
+        "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.",
         "params": {
           "space": { "type": "string", "required": true, "description": "The Space record’s id." },
           "root": { "type": "string", "description": "The space collection’s id, where the space has one." },
@@ -1182,6 +1182,15 @@
           "states": { "type": "list", "required": true, "description": "The slugs to make a column for, in order." }
         },
         "steps": [
+          {
+            "find": {
+              "as": "named",
+              "entity": "SpaceLandmark",
+              "where": { "name": "board" },
+              "order": { "createdAt": "desc" },
+              "limit": 1
+            }
+          },
           {
             "call": {
               "as": "made",
@@ -1192,17 +1201,19 @@
                 "parent": { "$": "root" },
                 "gathers": { "$": "root ?? space" }
               }
-            }
+            },
+            "when": { "$": "count(named) == 0" }
           },
           {
             "create": {
               "entity": "SpaceLandmark",
               "fields": { "name": "board", "node": { "$": "made" } },
               "parent": { "id": { "$": "space" }, "relation": "landmarks", "entity": "Space" }
-            }
+            },
+            "when": { "$": "count(named) == 0" }
           }
         ],
-        "returns": { "$": "made" }
+        "returns": { "$": "count(named) > 0 ? first(named).node : made" }
       },
       "summary": {
         "entities": {

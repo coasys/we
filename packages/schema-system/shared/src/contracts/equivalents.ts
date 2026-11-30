@@ -9,8 +9,6 @@
  * after them, at the same time. Most store actions with an operation of the same name are not
  * equivalents yet, because the action does more than the operation:
  *
- * - it asks first — `moveCardToColumn` and `addTaskToColumn` ask the task workflow for agreement and
- *   write only once it is given, where `ops.core.moveCard` writes at once;
  * - it supplies what only the host knows — the modules and sections a space has before it decides
  *   (`setModuleEnabled`, `setViewEnabled`, `reorderViews`), a connection's derived key
  *   (`rekeyConnection`), a field's kind (`updateRecordField`);
@@ -19,9 +17,8 @@
  *   (`updateSpaceMeta`), the space's own board gaining a column and interpretation learning the new
  *   state (`createTaskState`), reading again a vocabulary nothing follows live (the task-state and
  *   involvement-kind admin), the canvas's undo history (`deleteRecords`);
- * - or it is not destructive where its operation is — `setInvolvement`'s untick, `removeBoardColumn` —
- *   or takes what a template holds rather than what the operation takes (`createPost`, the composer's
- *   document), or reaches a board no anchor names (`openBoardFor`);
+ * - or it takes what a template holds rather than what the operation takes (`createPost`, the
+ *   composer's document);
  * - or a read the operation's replacement answers later or in another order: the space's root
  *   collection, which the store seeds at first paint, and the task states and kinds of involvement,
  *   which the store orders and normalises and a `$query` does not.

@@ -1,9 +1,10 @@
 /**
  * A board comes into being with its columns — and the other board writes land as one each.
  *
- * Making a board, adding a column and renaming one are invoked by templates as operations, with the
- * params a template passes; the rest go through the store's board actions, which hold what is drawn
- * ahead of a write.
+ * Making a board, opening the space's own, adding, renaming and removing a column are invoked by
+ * templates as operations, with the params a template passes; the two the host makes unasked — a
+ * call's board once it holds a task, and the space board's column for a new state — go through its
+ * board actions.
  *
  * Against the in-memory backend, the reference: the writes are declared operations now, run by the
  * real runner in one transaction, so a stand-in data layer would test the stand-in. The rule that
@@ -13,9 +14,9 @@
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import { getEntity, runOperation } from '@we/entities';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { type BoardDeps, createBoardActions } from '../src/shared/boards';
+import { createBoardActions } from '../src/shared/boards';
 import { testOperations } from './support/operations';
 
 const ME = 'did:test:me';
@@ -45,17 +46,12 @@ const op = <T = unknown>(name: string, params: Record<string, unknown>) =>
   runOperation(`core.${name}`, params, { dataset: dataset as never, invoker: ME }) as Promise<T>;
 const SLUGS = STATES.map((state) => state.slug);
 
-const actions = (extra: Partial<BoardDeps> = {}) =>
+const actions = () =>
   createBoardActions({
     operations: testOperations,
     dataset: () => dataset,
     invoker: () => ME,
     offeredStates: () => STATES,
-    // A failure is said in a toast and swallowed; here it fails the test instead.
-    notify: (message) => {
-      throw new Error(message);
-    },
-    ...extra,
   });
 
 beforeEach(async () => {
@@ -113,20 +109,21 @@ describe('making a board', () => {
   it('makes the space’s own board once, gathering from the space collection, and names it by landmark', async () => {
     await model('CollectionBlock').create(dataset, { kind: 'space' }, { id: 'root' });
     await model('Space').create(dataset, { name: 'Space', root: 'root' }, { id: 'space' });
-    const landmarksChanged = vi.fn();
-    const space = actions({ landmarksChanged });
+    // As the Boards view and the workshop press it.
+    const make = () =>
+      op<string>('makeSpaceBoard', { space: 'space', root: 'root', title: 'Everything', states: SLUGS });
 
-    const boardId = await space.openBoardFor();
+    const boardId = await make();
 
     expect((await read(boardId))?.gathers).toBe('root');
     expect(ids((await read('root'))?.children)).toContain(boardId);
     expect(await columnSlugs(boardId)).toEqual(['todo', 'doing', 'done']);
     const landmarks = await model('SpaceLandmark').findAll(dataset);
     expect(landmarks).toEqual([expect.objectContaining({ name: 'board', node: boardId })]);
-    expect(landmarksChanged).toHaveBeenCalledTimes(1);
 
     // Pressed again, it is the same board — the landmark names it — and nothing more is written.
-    expect(await space.openBoardFor()).toBe(boardId);
+    expect(await make()).toBe(boardId);
+    expect(await model('CollectionBlock').findAll(dataset, { where: { kind: 'board' } })).toHaveLength(1);
     expect(await model('SpaceLandmark').findAll(dataset)).toHaveLength(1);
   });
 });
@@ -172,7 +169,7 @@ describe('a board’s columns', () => {
   it('hands a removed column’s cards to the board, and deletes only the column', async () => {
     const [todo] = ids((await read(boardId))?.children);
     await op('arrangeColumn', { column: todo, ids: ['task'] });
-    await actions().removeBoardColumn(boardId, todo);
+    await op('removeBoardColumn', { board: boardId, column: todo });
 
     const board = await read(boardId);
     expect(ids(board?.children)).not.toContain(todo);
