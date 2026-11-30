@@ -1,37 +1,25 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
-import { boardOptimism } from '@shared/boardOptimism';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { collectionFacts } from '@shared/destructiveFacts';
-import { involvementOptimism } from '@shared/involvementOptimism';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
+import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
-import { appFrame, declareAppEdges, declareAppFrame } from '@shared/registries/appFrame';
 import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
-import { buildTemplateBag, CHROME_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
+import { buildTemplateBag, CHROME_TIER, type OperationHost, SPACE_TIER } from '@shared/registries/templateSurface';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag } from '@shared/sources';
 import { readSpaceRoot } from '@shared/spaceLandmarks';
-import { workflowStateOf } from '@shared/taskWorkflow';
-import { taskWorkflowLive } from '@shared/taskWorkflowLive';
 import { landsOnRoot } from '@shared/templateLanding';
 import { copyText } from '@shared/utils';
 import { withInterpretationDefaults } from '@we/entities';
-import { completeResponse, respondsThrough } from '@we/entities';
+import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
 
-import { signalOptimism } from '../../../shared/signalOptimism';
 import { signalOrder } from '../../../shared/signalOrder';
-
-/** A relation comes back as ids or as hydrated rows; read either, the way `arrangedBoard` does. */
-const idOf = (entry: unknown): string => {
-  if (typeof entry === 'string') return entry;
-  const id = (entry as { id?: unknown } | null)?.id;
-  return typeof id === 'string' ? id : '';
-};
 
 /** The part of a registered entity class a record write by name uses. */
 interface RecordModel {
@@ -44,32 +32,9 @@ interface RecordModel {
 /** An entity's registered class by name; the registry answers untyped, but every class implements these. */
 const recordModel = (entity: string) => getEntity(entity) as unknown as RecordModel;
 
+import { templateRootDepth } from '@shared/stores/RouteStore';
+import type { Stores } from '@shared/stores/storeBag';
 import { chromeComponentRegistry, componentRegistry as registry } from '@solid/registries/componentRegistry';
-import {
-  useAccountStore,
-  useAppStore,
-  useBundleStore,
-  useChatStore,
-  useClockStore,
-  useDatasetStore,
-  useDeviceStore,
-  useEditorStore,
-  useIdentityStore,
-  useInterpretationStore,
-  usePresenceStore,
-  useProfileStore,
-  useRecordStore,
-  useRouteStore,
-  useRuntimeStore,
-  useSessionStore,
-  useShapeStore,
-  useShellStore,
-  useSpaceStore,
-  useTemplateStore,
-  useThemeStore,
-  useWorkflowStore,
-} from '@solid/stores';
-import type { Stores } from '@solid/types';
 import { Route, Router } from '@solidjs/router';
 import { manifestEntries, type RecordInstance } from '@we/backend-shared';
 import { BlockDisplayOverrides, BlockHostProvider, colorFor } from '@we/block-solid';
@@ -87,6 +52,7 @@ import {
   recordRouteBody,
   recordViewCandidates,
   SPACE_ROUTE_PATH,
+  TEMPLATE_SCHEMA_VERSION,
 } from '@we/schema-shared';
 import type { OwnerRef, VisualEditorContextValue } from '@we/schema-solid';
 import { RenderSchema, VisualEditorProvider } from '@we/schema-solid';
@@ -100,35 +66,40 @@ import { PanelHost } from '../components/PanelHost';
 import { registerRecordGhost } from '../drag/recordGhost';
 import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
-import { useEditTarget } from '../stores/editTarget';
+import { appFrame, declareAppEdges, declareAppFrame, taskWorkflowLive } from '../stores/hostState';
+import { useStore } from '../stores/useStore';
 import { buildRoutes } from '../utils/buildRoutes';
+import { usePlatform } from './PlatformProvider';
 
 export default function TemplateProvider() {
   // Stores
-  const sessionStore = useSessionStore();
-  const accountStore = useAccountStore();
-  const runtimeStore = useRuntimeStore();
-  const datasetStore = useDatasetStore();
-  const profileStore = useProfileStore();
-  const editorStore = useEditorStore();
-  const appStore = useAppStore();
-  const spaceStore = useSpaceStore();
-  const shapeStore = useShapeStore();
-  const recordStore = useRecordStore();
-  const themeStore = useThemeStore();
-  const templateStore = useTemplateStore();
+  const sessionStore = useStore('sessionStore');
+  const accountStore = useStore('accountStore');
+  const runtimeStore = useStore('runtimeStore');
+  const datasetStore = useStore('datasetStore');
+  const profileStore = useStore('profileStore');
+  const editorStore = useStore('editorStore');
+  const appStore = useStore('appStore');
+  const spaceStore = useStore('spaceStore');
+  const shapeStore = useStore('shapeStore');
+  const recordStore = useStore('recordStore');
+  const themeStore = useStore('themeStore');
+  // How this composition runs declared operations, and the predictions every read draws.
+  const operations = useStore('operations');
+  const templateStore = useStore('templateStore');
   /** What the editor edits — the app is an edit surface only while it is the target. */
-  const editTarget = useEditTarget();
-  const routeStore = useRouteStore();
-  const shellStore = useShellStore();
-  const chatStore = useChatStore();
-  const presenceStore = usePresenceStore();
-  const interpretationStore = useInterpretationStore();
-  const clockStore = useClockStore();
-  const bundleStore = useBundleStore();
-  const workflowStore = useWorkflowStore();
-  const identityStore = useIdentityStore();
-  const deviceStore = useDeviceStore();
+  const editTarget = useStore('editTarget');
+  const routeStore = useStore('routeStore');
+  const platform = usePlatform();
+  const shellStore = useStore('shellStore');
+  const chatStore = useStore('chatStore');
+  const presenceStore = useStore('presenceStore');
+  const interpretationStore = useStore('interpretationStore');
+  const clockStore = useStore('clockStore');
+  const bundleStore = useStore('bundleStore');
+  const workflowStore = useStore('workflowStore');
+  const identityStore = useStore('identityStore');
+  const deviceStore = useStore('deviceStore');
 
   // Set CSS custom properties on :root so position:fixed elements (e.g. CesiumGlobe canvas)
   // can consume the shell's own furniture without hard-coding it.
@@ -186,6 +157,32 @@ export default function TemplateProvider() {
     },
   };
 
+  /*
+    Declared operations from a template: the dataset named the way `record.create` takes one (the
+    space on screen when none is), the signed-in agent as invoker, and the bag's judgement of an
+    entity chosen at call time. Run as the host runs every operation (`operations.invoke`): drawn before
+    it lands, queued by its `serial` key, and a failure said once, so a press that did nothing never
+    does so silently; the error still reaches the template's onError.
+  */
+  const operationHost: OperationHost = {
+    run: async (name, params, options) => {
+      const invoker = sessionStore.me()?.did;
+      if (!invoker) throw new Error('Sign in to do this.');
+      // A space named by its dataset id answers only for a space this agent holds; anything else is
+      // refused rather than run in the space on screen, which is not the one asked for.
+      const named = options?.space ? datasetStore.datasets().find((d) => d.id === options.space) : undefined;
+      if (options?.space && !named) throw new Error('That space is not one you are in.');
+      const dataset = named?.handle ?? resolveDataset(options?.dataset) ?? datasetStore.currentDataset()?.handle;
+      if (!dataset) throw new Error('Open a space to do this.');
+      return operations.invoke(name, params, {
+        dataset,
+        invoker,
+        notify: (message) => toastService.error(message),
+        ...(options?.admitChosen ? { admitChosen: options.admitChosen } : {}),
+      });
+    },
+  };
+
   /**
    * The dataset a module's write means: the one it named, or the space on screen.
    *
@@ -211,10 +208,10 @@ export default function TemplateProvider() {
    * The space collection of a dataset — where its top-level records live. The space on screen
    * answers from the store; any other is read, since a call can outlive the view of its space.
    */
-  async function spaceRootOf(perspective: DatasetProxy): Promise<string> {
-    if (perspective === datasetStore.currentDataset()?.handle && spaceStore.root()) return spaceStore.root();
+  async function spaceRootOf(dataset: DatasetProxy): Promise<string> {
+    if (dataset === datasetStore.currentDataset()?.handle && spaceStore.root()) return spaceStore.root();
     try {
-      return (await readSpaceRoot(perspective))?.root ?? '';
+      return (await readSpaceRoot(dataset))?.root ?? '';
     } catch {
       return '';
     }
@@ -235,14 +232,13 @@ export default function TemplateProvider() {
   async function withCollectionDefaults(
     entity: string,
     fields: Record<string, unknown>,
-    perspective?: DatasetProxy,
+    dataset?: DatasetProxy,
   ): Promise<Record<string, unknown>> {
-    if (entity !== 'CollectionBlock' || fields.mode !== 'feed' || 'autoExtract' in fields || !perspective)
-      return fields;
+    if (entity !== 'CollectionBlock' || fields.mode !== 'feed' || 'autoExtract' in fields || !dataset) return fields;
     const space =
-      perspective === datasetStore.currentDataset()?.handle
+      dataset === datasetStore.currentDataset()?.handle
         ? spaceStore.currentSpace()
-        : await Space.findOne(perspective).catch(() => null);
+        : await Space.findOne(dataset).catch(() => null);
     return withInterpretationDefaults(entity, fields, space);
   }
 
@@ -250,27 +246,27 @@ export default function TemplateProvider() {
    * A record written as a response is linked into its thread — see `completeResponse` in `@we/entities`. Not awaited:
    * the response exists, and the press that wrote it should not wait on the thread link.
    */
-  function threadResponse(perspective: DatasetProxy, created: { id?: string } | undefined, options: unknown): void {
+  function threadResponse(dataset: DatasetProxy, created: { id?: string } | undefined, options: unknown): void {
     const subject = respondsThrough(options);
-    if (subject && created?.id) void completeResponse(perspective, created.id, subject);
+    if (subject && created?.id) void completeResponse(dataset, created.id, subject);
   }
 
   /** `record.create`, against a resolved handle rather than a store path. */
   async function createInDataset(
     entity: string,
     fields: Record<string, unknown>,
-    perspective: DatasetProxy,
+    dataset: DatasetProxy,
     rest: Record<string, unknown>,
   ) {
-    const stamped = await withCollectionDefaults(entity, fields, perspective);
-    const created = await recordModel(entity).create(perspective, stamped, Object.keys(rest).length ? rest : undefined);
-    threadResponse(perspective, created, rest);
+    const stamped = await withCollectionDefaults(entity, fields, dataset);
+    const created = await recordModel(entity).create(dataset, stamped, Object.keys(rest).length ? rest : undefined);
+    threadResponse(dataset, created, rest);
     return created;
   }
 
   /** The same, for `record.update` — `recordActions` resolves a store *path*, and a module has a handle. */
-  function updateInDataset(entity: string, id: string, fields: Record<string, unknown>, perspective: DatasetProxy) {
-    return recordModel(entity).update(perspective, id, fields);
+  function updateInDataset(entity: string, id: string, fields: Record<string, unknown>, dataset: DatasetProxy) {
+    return recordModel(entity).update(dataset, id, fields);
   }
 
   // The same capability schemas get as `record.create`, lent to module stores that must write
@@ -293,19 +289,19 @@ export default function TemplateProvider() {
         `DatasetTarget`.
       */
       createEntity: async (entity, fields, options) => {
-        const perspective = moduleTarget(options?.dataset);
-        if (!perspective) return null;
+        const dataset = moduleTarget(options?.dataset);
+        if (!dataset) return null;
         const { dataset: _dataset, topLevel, ...rest } = (options ?? {}) as Record<string, unknown>;
         if (topLevel && !rest.parent) {
-          const root = await spaceRootOf(perspective);
+          const root = await spaceRootOf(dataset);
           if (root) rest.parent = { id: root, relation: 'children', entity: 'CollectionBlock' };
         }
-        const created = (await createInDataset(entity, fields, perspective, rest)) as { id?: string } | undefined;
+        const created = (await createInDataset(entity, fields, dataset, rest)) as { id?: string } | undefined;
         // A line written with marks mentions whoever they name — see `lineMentions`.
         if (created?.id) {
           await linkNewMentions(
             getEntity(entity) as unknown as MentionWriter,
-            perspective,
+            dataset,
             entity,
             created.id,
             fields,
@@ -314,8 +310,16 @@ export default function TemplateProvider() {
         return created?.id ?? null;
       },
 
+      threadSubject: async (id, options) => {
+        const dataset = moduleTarget(options?.dataset);
+        return dataset ? threadSubject(dataset, id) : null;
+      },
+
       // A post, from a module: always the space on screen. See `RecordsKernel.documents`.
-      documents: documentAccess(() => datasetStore.currentDataset()),
+      documents: documentAccess(
+        () => datasetStore.currentDataset(),
+        () => sessionStore.me()?.did,
+      ),
 
       /*
         This agent's own records, in their personal space — the write half of
@@ -331,6 +335,12 @@ export default function TemplateProvider() {
           (await recordModel(entity).findAll(handle, query)) as unknown as Record<string, unknown>[],
         update: (handle, entity, id, fields) => updateInDataset(entity, id, fields, handle),
         remove: (handle, entity, id) => recordModel(entity).delete(handle, id),
+        run: (handle, name, args) => {
+          const invoker = sessionStore.me()?.did;
+          if (!invoker) throw new Error(`${name}: nobody is signed in`);
+          return operations.invoke(name, args, { dataset: handle, invoker });
+        },
+        invoker: () => sessionStore.me()?.did,
       }),
 
       // Add-one on a to-many relation. An instance bound to an existing base expression is enough —
@@ -340,7 +350,7 @@ export default function TemplateProvider() {
         const p = moduleTarget(options?.dataset);
         if (!p) return;
         const Model = getEntity(entity);
-        const instance = new (Model as unknown as new (perspective: unknown, base: string) => Record<string, unknown>)(
+        const instance = new (Model as unknown as new (dataset: unknown, base: string) => Record<string, unknown>)(
           p,
           id,
         );
@@ -380,6 +390,18 @@ export default function TemplateProvider() {
         await mentions
           .after()
           .catch((error: unknown) => console.warn('module host: could not move the mentions in an edited line', error));
+      },
+
+      /*
+        A declared operation from a module store: the dataset named by URI as every write here is, an
+        unresolvable name refusing rather than running elsewhere, and the signed-in agent as invoker.
+      */
+      runOperation: async (name, args, target) => {
+        const dataset = moduleTarget(target?.dataset);
+        if (!dataset) throw new Error(`${name}: no dataset to run it in`);
+        const invoker = sessionStore.me()?.did;
+        if (!invoker) throw new Error(`${name}: nobody is signed in`);
+        return operations.invoke(name, args, { dataset, invoker });
       },
 
       removeEntity: async (entity, id, options) => {
@@ -440,6 +462,12 @@ export default function TemplateProvider() {
     consoleStore,
     record: recordActions,
     /*
+      Declared operations, run as the signed-in agent. The bag hands each `ops.<ns>.<name>` this one
+      runner with its own name, classified by what it writes — see `operationNamespaces` in
+      `templateSurface.ts`.
+    */
+    ops: operationHost,
+    /*
       Copy a string, and say so. A host action rather than a store's, because what is copied is
       whatever the schema is showing — a prompt, a log, an id — and no store owns that. The toast is
       the only sign a copy happened, so it names what was copied when the caller says.
@@ -467,6 +495,11 @@ export default function TemplateProvider() {
       get: (name: string) => routeStore.params()[name],
       set: (name: string, value: string | null, options?: { push?: boolean }) =>
         routeStore.setParam(name, value, options),
+      // Where the window is, for a link drawn before the router has told the route store.
+      address: () => {
+        const path = platform.location().pathname;
+        return { path, root: templateRootDepth(path) };
+      },
     },
     // Template-facing vocabulary (templates read `$me.did`), as opposed to the renderer-facing
     // bindings below: the renderer never reads `$me` itself, it resolves like any `$store` path.
@@ -493,8 +526,7 @@ export default function TemplateProvider() {
    * what the AI layer injects as `externalEntities`, where core entities would be a duplicate of what
    * the generated reference already documents. But an adapter resolving `scope` looks `via` up in
    * this same list, so with foreign models alone a drill-down through core vocabulary could never
-   * resolve: `{ anchor: 'CollectionBlock', via: 'children' }` failed with "no such relation in the
-   * current perspective's model manifest", and every existing `scope` in the templates happened to
+   * resolve: `{ anchor: 'CollectionBlock', via: 'children' }` failed with a "no such relation" refusal, and every existing `scope` in the templates happened to
    * be on a Flux entity, so nothing had caught it.
    *
    * Merged here, at the host, rather than inside an adapter: `DataBindingDeps` is declared in
@@ -506,8 +538,7 @@ export default function TemplateProvider() {
    *
    * Module-declared entities are the third source, and were missing for the same reason core was:
    * they are in neither of the other two. A module that declares a relation and then drills into it
-   * — the Pocket, reading a folder's contents — got "no such relation in the current perspective's
-   * model manifest" on a completely correct query. Behind core, since a module may not shadow the
+   * — the Pocket, reading a folder's contents — got a "no such relation" refusal on a completely correct query. Behind core, since a module may not shadow the
    * host's vocabulary.
    */
   const moduleEntries = createMemo(() => {
@@ -516,17 +547,21 @@ export default function TemplateProvider() {
   });
   const modelsForBindings = () => [...datasetStore.currentDatasetEntities(), ...coreEntries, ...moduleEntries()];
 
+  // Every read a template makes draws the writes this agent has invoked and not yet seen land.
   const boundBindings = createMemo(() =>
-    sessionStore.backendPorts()?.dataBindings({
-      // The backend's own handle, not the shell's ref — these bindings feed model calls.
-      currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-      currentDatasetEntities: modelsForBindings,
-      profiles: profileStore.profiles,
-      // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
-      profileFor: profileStore.profileFor,
-      fetchProfile: profileStore.fetchProfile,
-      ephemeral: sessionStore.ephemeralPort,
-    }),
+    withPredictedReads(
+      sessionStore.backendPorts()?.dataBindings({
+        // The backend's own handle, not the shell's ref — these bindings feed model calls.
+        currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+        currentDatasetEntities: modelsForBindings,
+        profiles: profileStore.profiles,
+        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
+        profileFor: profileStore.profileFor,
+        fetchProfile: profileStore.fetchProfile,
+        ephemeral: sessionStore.ephemeralPort,
+      }),
+      operations.predictions,
+    ),
   );
   /*
     Computed sources a template may iterate — the `$source` registry.
@@ -534,24 +569,6 @@ export default function TemplateProvider() {
     Registered by the host beside components, for the same reason components are: a deployment
     decides what its templates can reach, and a module could contribute its own. Plain data rather
     than a memo, because a source is a pure function and there is nothing here to react to.
-  */
-  /*
-    The sources, with the board's own wrapped so it draws what has been dragged but not yet stored.
-
-    The wrap is here and not in `arrangedBoard` because that function is pure and tested as such —
-    it takes the overlay as an argument and knows nothing about where one comes from. This is the
-    only place that has both the registry and the app's state, which is the same reason the bag is
-    assembled here at all.
-
-    Two things happen per call. The overlay goes in, which is what makes a dropped card appear in its
-    new column on the tick of the drop; and the columns just drawn are reported back, which is what
-    lets the store stop standing in for an arrangement the data has caught up with. Reporting from
-    *here* rather than where the rows arrive is the rule `pendingWrites` records for the canvas: a
-    read landing is not the same moment as the thing being drawn from it, and clearing on the read
-    put the old value back for the whole window in between.
-
-    Deferred to a microtask because this runs inside a memo, and writing a signal during a render is
-    how a re-entrancy bug starts.
   */
   /*
     The host's own functions, then the ones registered modules lend — `contributes.functions`. A
@@ -572,78 +589,8 @@ export default function TemplateProvider() {
   const arrangedBoardSource = sources.arrangedBoard;
   stores.$sources = {
     ...sources,
-    arrangedBoard: (options: unknown) => {
-      const given = (options ?? {}) as { columns?: unknown; board?: unknown };
-      const workflowView = taskWorkflowLive.view();
-      const view = arrangedBoardSource({
-        ...given,
-        pending: boardOptimism.overlay(),
-        // Who is on each card, including a tick nobody's subscription has carried back yet — a
-        // filter that ignored it would dim the card somebody was just assigned to.
-        pendingInvolvements: involvementOptimism.overlay(),
-        // Where the space's states ask for agreement, a card is where its run is. See `taskWorkflow.ts`.
-        workflow: workflowView,
-      });
-
-      const rows = new Map<string, readonly string[]>();
-      const note = (record: unknown, relation: 'arranges' | 'children') => {
-        const row = record as { id?: string; arranges?: unknown; children?: unknown } | null;
-        if (!row?.id) return;
-        const value = relation === 'arranges' ? row.arranges : row.children;
-        if (Array.isArray(value)) rows.set(`${row.id}.${relation}`, value.map(idOf));
-      };
-      for (const column of (Array.isArray(given.columns) ? given.columns : []) as unknown[]) note(column, 'arranges');
-      note(given.board, 'children');
-      note(given.board, 'arranges');
-
-      // A card's state is held as an arrangement of one, so it settles through the same lookup —
-      // `<cardId>.status` against what the pool actually says the record's state is.
-      for (const record of Array.isArray((given as { records?: unknown }).records)
-        ? (given as { records: unknown[] }).records
-        : []) {
-        const row = record as { id?: string; status?: unknown } | null;
-        // Against the state the board draws — the run's where there is one — or a drop that moved a
-        // run would be held until `status` caught up, which it may never do if nobody mirrors it.
-        if (row?.id)
-          rows.set(`${row.id}.status`, [
-            workflowStateOf(workflowView, row.id) ?? (typeof row.status === 'string' ? row.status : ''),
-          ]);
-      }
-
-      queueMicrotask(() => boardOptimism.settle((id, relation) => rows.get(`${id}.${relation}`)));
-      const involvementRows = (given as { involvements?: unknown }).involvements;
-      if (Array.isArray(involvementRows)) {
-        queueMicrotask(() => involvementOptimism.settleFromRows(involvementRows));
-      }
-      return view;
-    },
-    /*
-      Who is on what, with the answers somebody gave and the data has not carried back yet — the
-      same two halves as the board above, for the same reason. The rows the view was drawn from are
-      reported, so a hold is released the moment they have overtaken it rather than when the write's
-      promise settles.
-    */
-    // The picker's ticks, from the same held answers — a member ticked in the menu stays ticked
-    // through the round trip rather than unticking for a second and ticking again.
-    involvementMenu: (options: unknown) => {
-      const given = (options ?? {}) as { rows?: unknown };
-      const entries = sources.involvementMenu({ ...given, pending: involvementOptimism.overlay() });
-      queueMicrotask(() => involvementOptimism.settleFromRows(given.rows));
-      return entries;
-    },
-    involvement: (options: unknown) => {
-      const given = (options ?? {}) as { rows?: unknown };
-      const view = sources.involvement({ ...given, pending: involvementOptimism.overlay() });
-      queueMicrotask(() => involvementOptimism.settleFromRows(given.rows));
-      return view;
-    },
-    /*
-      A record's reactions, with this agent's own newest answer in it — the same two halves again.
-
-      The rows reported are the ones the overlay was applied OVER, which is what the record's
-      subscription actually says, so a hold is released the moment the data has overtaken it rather
-      than when the write's promise settles.
-    */
+    // Where the space's states ask for agreement, a card is where its run is. See `taskWorkflow.ts`.
+    arrangedBoard: (options: unknown) => arrangedBoardSource({ ...(options ?? {}), workflow: taskWorkflowLive.view() }),
     /*
       The order a record's reactions are drawn in, settled once and then held.
 
@@ -691,29 +638,6 @@ export default function TemplateProvider() {
       */
       if (getOwner()) onCleanup(() => signalOrder.release(record));
       return typeof given.limit === 'number' && given.limit >= 0 ? all.slice(0, given.limit) : all;
-    },
-    reactions: (options: unknown) => {
-      const given = (options ?? {}) as { signals?: unknown; record?: unknown; type?: unknown; me?: unknown };
-      const list = sources.reactions({ ...given, pending: signalOptimism.overlay() });
-      /*
-        Reported for the PAIR this call was about, never for the record.
-
-        The list handed in is one type's — every surface asks per type — so it is evidence about that
-        type and nothing else. Read as evidence about the record it said "no reaction of any kind",
-        which dropped a withdrawal hold the instant any other type on the same record drew: the heart
-        came back on until the real data caught up. See `settleFromSignals`.
-      */
-      if (typeof given.record === 'string' && typeof given.type === 'string' && typeof given.me === 'string') {
-        queueMicrotask(() =>
-          signalOptimism.settleFromSignals(
-            given.record as string,
-            given.type as string,
-            given.me as string,
-            given.signals,
-          ),
-        );
-      }
-      return list;
     },
   };
 
@@ -909,6 +833,7 @@ export default function TemplateProvider() {
     the chrome keeps behaving as chrome.
   */
   const appSchema: TemplateSchema = {
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
     meta: { name: 'App', description: 'The app around every space', icon: '' },
     type: 'Column',
     props: { styles: { display: 'contents' } },
@@ -921,6 +846,7 @@ export default function TemplateProvider() {
   const appEditing = () => editTarget.target().kind === 'app';
 
   const shellSchema: TemplateSchema = {
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
     meta: { name: 'Shell', description: 'App shell chrome', icon: '' },
     type: 'Column',
     props: { styles: { display: 'contents' } },
@@ -972,6 +898,7 @@ export default function TemplateProvider() {
     behind each one, so a safety prompt added to `PROTECTED_SLOTS` is covered by being added.
   */
   const promptSchema: TemplateSchema = {
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
     meta: { name: 'Safety prompts', description: "The host's own questions", icon: '' },
     type: 'Column',
     props: { styles: { display: 'contents' } },
@@ -1069,7 +996,7 @@ export default function TemplateProvider() {
               // neighbourhood CID, and the settings page keys off the dataset id.
               onClick: {
                 $invoke: 'shellStore.openShellView',
-                args: ['settings', { $: '`/spaces/${datasetStore.currentDataset.id}`' }],
+                args: ['settings', { $: "'/spaces/space?id=' + datasetStore.currentDataset.id" }],
               },
             },
             children: [
@@ -1091,7 +1018,7 @@ export default function TemplateProvider() {
   const notHereNode = {
     type: '$if',
     props: {
-      condition: { $: 'count(spaceStore.viewNav)' },
+      condition: { $: 'count(navigation.viewNav)' },
       then: {
         type: 'Column',
         props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: '400', p: '600', bg: 'page' },
@@ -1111,9 +1038,9 @@ export default function TemplateProvider() {
             type: 'we-button',
             props: {
               variant: 'solid',
-              onClick: { $invoke: 'routeStore.navigate', args: [{ $: 'first(spaceStore.viewNav).path' }] },
+              onClick: { $invoke: 'navigation.navigate', args: [{ $: 'first(navigation.viewNav).path' }] },
             },
-            children: [{ $: '`Go to ${first(spaceStore.viewNav).label}`' }],
+            children: [{ $: '`Go to ${first(navigation.viewNav).label}`' }],
           },
         ],
       },
@@ -1437,15 +1364,24 @@ export default function TemplateProvider() {
 
   // TemplateLayout receives stores via closure — SolidJS Router requires `root` to be
   // a component type, so we wrap it to pass stores through.
-  const Layout = (props: { children?: unknown }) =>
-    TemplateLayout({
+  const Layout = (props: { children?: unknown }) => {
+    /*
+      Read once: the router's children build its route outlet on every read, so reading them again
+      would mount a second copy of the routes. And read late — where the template's root draws its
+      `$routes` outlet — so the routes are mounted inside the root's pass and see its local state and
+      shapes, as a route lexically inside the template does.
+    */
+    let outlet: { value: unknown } | undefined;
+    return TemplateLayout({
       stores: templateBag,
       chromeStores: chromeBag,
       hostStores: stores,
-      // Read once: the router's children build its route outlet on every read, so reading them again
-      // would mount a second copy of the routes.
-      children: untrack(() => props.children) as never,
+      get children() {
+        outlet ??= { value: untrack(() => props.children) };
+        return outlet.value as never;
+      },
     });
+  };
 
   // Visual editor context — lives here (above the Router) so context is available to all
   /**

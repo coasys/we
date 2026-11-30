@@ -3,7 +3,14 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { asHostChrome, buildValidationContext, validateSemantic, withEntities } from './semanticValidation';
+import type { OperationEntry } from './contextTypes';
+import {
+  asHostChrome,
+  buildValidationContext,
+  validateSemantic,
+  withEntities,
+  withOperations,
+} from './semanticValidation';
 import type { SchemaNode } from './types';
 
 // The same generated context the CLI reads, loaded the same way — this package deliberately does
@@ -118,46 +125,109 @@ describe('undeclared local writes', () => {
 
 describe('local scope across a route boundary', () => {
   /**
-   * `buildRoutes` renders each route through its own `RenderSchema` call, so a route subtree
-   * inherits no context — `$localState` and `$queries` on the template root are invisible below a
-   * `$routes` outlet. The validator used to carry the parent scope across, which made it *approve*
-   * reads that resolve to nothing: the showcase Timeline template hoisted its `signalTypes` query
-   * onto the root, validated clean, and rendered no signal controls at all.
+   * A route sees the scope of the node that lists it, lexically: the template root's `$localState`
+   * and `$queries` are readable in every route, as the renderer draws them. Not what is declared
+   * between the root and its outlet, which a route is not inside.
    *
    * The reads are in `props` because that is where the real ones were (a `count()` guard and a
    * `find()` inside a query projection).
    */
-  const template = (routes: unknown): SchemaNode =>
+  const template = (routes: unknown, children: unknown[] = [{ type: '$routes' }]): SchemaNode =>
     ({
       meta: { name: 'T', description: 'd', icon: 'bug' },
       type: 'Column',
       $queries: { signalTypes: { entity: 'SignalType' } },
       $localState: { draft: { type: 'string', initial: '' } },
-      children: [{ type: '$routes' }],
+      children,
       routes,
     }) as SchemaNode;
 
   const readsSignalTypes = { type: 'we-text', props: { text: { $: 'local.signalTypes' } } };
 
-  it('rejects a route reading a $queries entry declared on the root', () => {
+  it('accepts a route reading a $queries entry declared on the root', () => {
     const node = template([{ path: '/', type: 'Column', children: [readsSignalTypes] }]);
-    expect(messages(node, 'error').join(' ')).toMatch(/signalTypes/);
+    expect(messages(node, 'error')).toEqual([]);
   });
 
-  it('rejects a route reading a $localState field declared on the root', () => {
+  it('accepts a route reading a $localState field declared on the root', () => {
     const node = template([
       { path: '/', type: 'Column', children: [{ type: 'we-text', props: { text: { $: 'local.draft' } } }] },
     ]);
-    expect(messages(node, 'error').join(' ')).toMatch(/draft/);
+    expect(messages(node, 'error')).toEqual([]);
   });
 
-  it('accepts the same read when the route declares it itself', () => {
+  it('rejects a route reading a field declared between the root and its outlet', () => {
+    const node = template(
+      [{ path: '/', type: 'Column', children: [{ type: 'we-text', props: { text: { $: 'local.near' } } }] }],
+      [{ type: 'Column', $localState: { near: { type: 'string', initial: '' } }, children: [{ type: '$routes' }] }],
+    );
+    expect(messages(node, 'error').join(' ')).toMatch(/near/);
+  });
+
+  it('warns that a field declared on the way to the outlet belongs on the node with routes', () => {
+    const node = template(
+      [{ path: '/', type: 'Column', children: [{ type: 'we-text', props: { text: { $: 'local.near' } } }] }],
+      [
+        {
+          type: 'Column',
+          children: [
+            { type: 'Row', $queries: { far: { entity: 'SignalType' } }, children: [] },
+            { type: 'Column', $localState: { near: { type: 'string', initial: '' } }, children: [{ type: '$routes' }] },
+          ],
+        },
+      ],
+    );
+    const warnings = messages(node, 'warning').filter((message) => message.includes('$routes outlet'));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^local\.near is declared at children\[0\]\.children\[1\]/);
+    expect(warnings[0]).toContain('Move it to the node with `routes`.');
+  });
+
+  it('does not warn about a field declared beside the outlet but not on its way, nor one the route declares', () => {
+    const node = template(
+      [
+        {
+          path: '/',
+          type: 'Column',
+          $localState: { near: { type: 'string', initial: '' } },
+          children: [{ type: 'we-text', props: { text: { $: 'local.near' } } }],
+        },
+        { path: '/far', type: 'Column', children: [{ type: 'we-text', props: { text: { $: 'local.far' } } }] },
+      ],
+      [
+        { type: 'Row', $localState: { far: { type: 'string', initial: '' } }, children: [] },
+        { type: 'Column', $localState: { near: { type: 'string', initial: '' } }, children: [{ type: '$routes' }] },
+      ],
+    );
+    expect(messages(node, 'warning').filter((message) => message.includes('outlet'))).toEqual([]);
+  });
+
+  it('warns that a field a panel reads from inside the tree belongs on the root', () => {
+    const node = {
+      ...template([]),
+      routes: undefined,
+      children: [{ type: 'Column', $localState: { inner: { type: 'string', initial: '' } }, children: [] }],
+      meta: {
+        name: 'T',
+        description: 'd',
+        icon: 'bug',
+        panels: [{ id: 'side', node: { type: 'we-text', props: { text: { $: 'local.inner' } } } }],
+      },
+    } as SchemaNode;
+    const warnings = messages(node, 'warning').filter((message) => message.includes('panel'));
+    expect(warnings).toEqual([
+      expect.stringMatching(/^local\.inner is declared at children\[0\],.*Move it to the template's root\.$/),
+    ]);
+  });
+
+  it('lets a nested route read the layout route that lists it', () => {
     const node = template([
       {
-        path: '/',
+        path: '/board',
         type: 'Column',
-        $queries: { signalTypes: { entity: 'SignalType' } },
-        children: [readsSignalTypes],
+        $localState: { open: { type: 'boolean', initial: false } },
+        children: [{ type: '$routes' }],
+        routes: [{ path: '/', type: 'Row', children: [{ type: 'we-text', props: { text: { $: 'local.open' } } }] }],
       },
     ]);
     expect(messages(node, 'error')).toEqual([]);
@@ -172,6 +242,21 @@ describe('local scope across a route boundary', () => {
         children: [{ type: 'Column', children: [{ type: 'we-text', props: { text: { $: 'local.open' } } }] }],
       },
     ]);
+    expect(messages(node, 'error')).toEqual([]);
+  });
+
+  it('lets a panel read the root’s local state', () => {
+    const node = {
+      ...template([]),
+      routes: undefined,
+      children: [],
+      meta: {
+        name: 'T',
+        description: 'd',
+        icon: 'bug',
+        panels: [{ id: 'p', node: { type: 'we-text', props: { text: { $: 'local.draft' } } } }],
+      },
+    } as unknown as SchemaNode;
     expect(messages(node, 'error')).toEqual([]);
   });
 });
@@ -214,49 +299,30 @@ describe('BlockComposer save handshake', () => {
   });
 });
 
-describe('a node type that renders one child, given several', () => {
+describe('a node type that repeats or wraps its children', () => {
   /**
-   * `$each` renders `children[0]` and drops the rest in silence. `commentThread` built each row as
-   * two nodes — the reply, then the thread under it — so every level of every thread below the first
-   * was expanded, validated and never mounted, and the only symptom was a reply to a reply appearing
-   * nowhere at all.
+   * `$each` draws every child once per item and `$animate` wraps every child it holds, so several
+   * children are a row or a subject of several nodes, and nothing about them is a mistake.
    */
-  it('rejects an $each with more than one child', () => {
+  it('accepts an $each whose row is several nodes', () => {
     const node: SchemaNode = {
       type: '$each',
       props: { items: { $: 'local.rows' }, as: 'row' },
       children: [
         { type: 'we-text', children: [{ $: 'row.title' }] },
-        { type: 'we-text', children: ['dropped, silently'] },
+        { type: 'we-text', children: [{ $: 'row.body' }] },
       ],
     } as SchemaNode;
-    expect(messages(node, 'error').join(' ')).toMatch(/renders only its first child/);
+    expect(messages(node, 'error')).toEqual([]);
   });
 
-  it('rejects an $animate wrapping several', () => {
+  it('accepts an $animate wrapping several', () => {
     const node: SchemaNode = {
       type: '$animate',
       props: { scrollReveal: true },
       children: [
         { type: 'we-text', children: ['a'] },
         { type: 'we-text', children: ['b'] },
-      ],
-    } as SchemaNode;
-    expect(messages(node, 'error').join(' ')).toMatch(/renders only its first child/);
-  });
-
-  it('accepts the row wrapped in one box', () => {
-    const node: SchemaNode = {
-      type: '$each',
-      props: { items: { $: 'local.rows' }, as: 'row' },
-      children: [
-        {
-          type: 'Column',
-          children: [
-            { type: 'we-text', children: [{ $: 'row.title' }] },
-            { type: 'we-text', children: ['and everything under it'] },
-          ],
-        },
       ],
     } as SchemaNode;
     expect(messages(node, 'error')).toEqual([]);
@@ -392,7 +458,7 @@ describe('breakpoint tiers', () => {
 describe('"open" on a panel, and what a panel\'s node can read', () => {
   /*
     `open: false` places a panel without opening it — a module's without invoking its launcher (the
-    call module's joins a call), a template's own until `shellStore.openTemplatePanel` opens it: an
+    call module's joins a call), a template's own until `viewState.openTemplatePanel` opens it: an
     inspector, opened when something is chosen. It was once read only for a module's panel, and this
     validator warned that it did nothing on one the template supplies; the shell reads it for both now.
   */
@@ -413,7 +479,7 @@ describe('"open" on a panel, and what a panel\'s node can read', () => {
   });
 
   /*
-    A panel's node is told which panel it is and what it was opened with — `shellStore.openPanel`
+    A panel's node is told which panel it is and what it was opened with — `viewState.openPanel`
     opens one as many times as asked, each with inputs of its own.
   */
   it("lets a panel's node read `panel`, and nothing else", () => {
@@ -489,6 +555,43 @@ describe('space values', () => {
   });
 });
 
+/**
+ * `r: 'card'` looked like the name for a card's corners and was not one — cards are the `surface`
+ * family. It resolved to `var(--we-radius-card)`, which no theme declares, so the corners were square.
+ */
+describe('radius values', () => {
+  it('rejects a name that is neither a step nor a family, wherever it is written', () => {
+    for (const props of [
+      { r: 'card' },
+      { rtl: 'round' },
+      { hoverProps: { r: 'card' } },
+      { r: { $: "local.open ? '400' : 'card'" } },
+    ]) {
+      const errors = messages(
+        { type: 'Column', props, $localState: { open: { type: 'boolean', initial: false } } },
+        'error',
+      );
+      expect(errors, JSON.stringify(props)).toHaveLength(1);
+      expect(errors[0]).toContain('is not a radius token');
+    }
+  });
+
+  it('accepts steps, families and CSS', () => {
+    const node: SchemaNode = {
+      type: 'Column',
+      props: {
+        r: 'surface',
+        rt: 'pill',
+        rb: '400',
+        rtl: '12px',
+        rbr: 'var(--we-radius-300)',
+        mdUpProps: { r: 'control' },
+      },
+    };
+    expect(messages(node, 'error')).toEqual([]);
+  });
+});
+
 describe('a write wired to an event nobody causes', () => {
   const unasked = (node: SchemaNode) => messages(node, 'warning').filter((m) => m.includes('fires without anybody'));
   const create = { $invoke: 'record.create', args: ['TaskBlock', { title: 'x' }] };
@@ -498,7 +601,7 @@ describe('a write wired to an event nobody causes', () => {
   });
 
   it('finds the write inside a handler list and inside a lifecycle callback', () => {
-    const nested = { $invoke: 'routeStore.navigate', args: ['/'], onSuccess: [create] };
+    const nested = { $invoke: 'navigation.navigate', args: ['/'], onSuccess: [create] };
     expect(unasked({ type: 'details', props: { onToggle: [{ $setLocal: 'x', value: 1 }, nested] } })).toHaveLength(1);
   });
 
@@ -508,7 +611,7 @@ describe('a write wired to an event nobody causes', () => {
 
   it('says nothing about an action that may run unasked', () => {
     expect(
-      unasked({ type: 'img', props: { src: 'a.png', onLoad: { $invoke: 'routeStore.navigate', args: ['/'] } } }),
+      unasked({ type: 'img', props: { src: 'a.png', onLoad: { $invoke: 'navigation.navigate', args: ['/'] } } }),
     ).toEqual([]);
     expect(unasked({ type: 'Grid', props: { onArrange: { $invoke: 'modules.call.setArrangement' } } })).toEqual([]);
   });
@@ -594,6 +697,69 @@ describe('comparing an included relation as if it were an id', () => {
     expect(
       messages(listOf("count(local.events.filter(e, e.location == 'p1'))", false), 'warning').filter(included),
     ).toEqual([]);
+  });
+});
+
+describe('invoking a declared operation', () => {
+  const vote: OperationEntry = {
+    name: 'polls.vote',
+    description: 'Vote on a poll.',
+    params: { poll: { type: 'string', required: true }, choice: { type: 'number' } },
+    returns: true,
+    effects: { entities: { Vote: ['create'] }, categories: {}, bulk: false, destructive: false },
+  };
+  const clear: OperationEntry = {
+    name: 'polls.clear',
+    description: 'Clear the votes.',
+    params: {},
+    returns: false,
+    effects: { entities: { Vote: ['delete'] }, categories: {}, bulk: true, destructive: true },
+  };
+  const ctx = withOperations(context, [vote, clear]);
+  const all = (node: SchemaNode, c = ctx) => validateSemantic(node, c).errors;
+  const press = (invoke: Record<string, unknown>) =>
+    ({ type: 'we-button', props: { onClick: invoke }, children: ['Vote'] }) as SchemaNode;
+
+  it('accepts a call with its params written out', () => {
+    expect(all(press({ $invoke: 'ops.polls.vote', args: [{ poll: { $: 'local.poll' }, choice: 2 }] }))).toEqual([]);
+  });
+
+  it('refuses an operation nobody registered, with the nearest name', () => {
+    const [error] = all(press({ $invoke: 'ops.polls.vot', args: [{ poll: 'p' }] }));
+    expect(error?.severity).toBe('error');
+    expect(error?.message).toContain('Unknown operation "polls.vot"');
+    expect(error?.message).toContain('did you mean "ops.polls.vote"?');
+  });
+
+  it('refuses a param it does not declare, a missing required one and a literal of the wrong type', () => {
+    const errors = all(press({ $invoke: 'ops.polls.vote', args: [{ pol: 'p', choice: 'two' }] })).map((e) => e.message);
+    expect(errors).toEqual([
+      'ops.polls.vote has no param "pol" — did you mean "poll"; its params are poll, choice',
+      'ops.polls.vote\'s param "choice" is a number, and this call gives a string',
+      'ops.polls.vote needs the param "poll" (string), and this call does not give it',
+    ]);
+  });
+
+  it('leaves params given as one expression to the runner', () => {
+    expect(all(press({ $invoke: 'ops.polls.vote', args: [{ $: 'local.params' }] }))).toEqual([]);
+  });
+
+  it('warns about a call with no args to an operation that needs some', () => {
+    const warnings = all(press({ $invoke: 'ops.polls.vote' })).filter((e) => e.severity === 'warning');
+    expect(warnings.map((e) => e.message).join()).toContain('takes arguments');
+  });
+
+  it('counts an operation that writes as a write on an event nobody causes', () => {
+    const unasked = all({
+      type: 'img',
+      props: { src: 'a.png', onLoad: { $invoke: 'ops.polls.vote', args: [{ poll: 'p' }] } },
+    } as SchemaNode).filter((e) => e.message.includes('fires without anybody'));
+    expect(unasked).toHaveLength(1);
+  });
+
+  it('knows a destructive operation is confirmed by the host', () => {
+    expect(ctx.hostConfirmed?.has('ops.polls.clear')).toBe(true);
+    expect(ctx.hostConfirmed?.has('ops.polls.vote')).toBe(false);
   });
 });
 
@@ -702,13 +868,22 @@ describe('tokens inside the data a prop holds', () => {
     ).toEqual([]);
   });
 
-  it('does not judge a subtree a prop holds against the scope outside it', () => {
-    // A node held in a prop is rendered by its component, which may bind names the scope outside
-    // it has never heard of. Data is opened; a subtree is left to whatever renders it.
+  it('does not judge a node-shaped value in an undeclared prop against the scope outside it', () => {
+    // A prop the component does not declare as holding a node is data, handed over as it is, so
+    // the names in it are the component's business.
+    const node = template([{ type: 'GraphView', props: { tooltip: { type: 'Row', children: [{ $: 'row.title' }] } } }]);
+    expect(messages(node, 'error')).toEqual([]);
+  });
+
+  it('judges a declared node prop as a node, in the scope of the node holding it', () => {
+    // `emptyAction` is element-typed in GraphView's declaration: the renderer draws it where the
+    // graph is, so it reads what the graph reads and nothing the graph binds.
     const node = template([
       { type: 'GraphView', props: { emptyAction: { type: 'Row', children: [{ $: 'row.title' }] } } },
     ]);
-    expect(messages(node, 'error')).toEqual([]);
+    expect(messages(node, 'error').some((m) => m.includes('row'))).toBe(true);
+    const fine = template([{ type: 'GraphView', props: { emptyAction: { type: 'Row', children: ['Start'] } } }]);
+    expect(messages(fine, 'error')).toEqual([]);
   });
 });
 
@@ -753,7 +928,7 @@ describe('a record id in the path of an address', () => {
   const PUT_IN_PATH = 'A record id is put into the path';
   const go = (to: unknown, ...rest: unknown[]): SchemaNode => ({
     type: 'we-button',
-    props: { onClick: { $invoke: 'routeStore.navigate', args: [to, ...rest] } },
+    props: { onClick: { $invoke: 'navigation.navigate', args: [to, ...rest] } },
   });
   const warned = (node: SchemaNode) => messages(node, 'warning').some((m) => m.startsWith(PUT_IN_PATH));
 
@@ -779,7 +954,7 @@ describe('a record id in the path of an address', () => {
 describe('a relative path that goes nowhere useful', () => {
   const button = (to: string): SchemaNode => ({
     type: 'we-button',
-    props: { onClick: { $invoke: 'routeStore.navigate', args: [to] } },
+    props: { onClick: { $invoke: 'navigation.navigate', args: [to] } },
   });
   const template = (route: SchemaNode, chrome: SchemaNode[] = []) =>
     ({
@@ -863,5 +1038,44 @@ describe('a box shaped as a control', () => {
 
   it('says nothing about a box in the surface family', () => {
     expect(warnings(box([{ type: 'we-text', children: ['Note'] }], 'surface'))).toEqual([]);
+  });
+});
+
+describe('children that are never drawn', () => {
+  const meta = { name: 'T', description: 'd', icon: 'house' };
+
+  it('refuses children on $if, which draws then or else', () => {
+    const node = {
+      type: '$if',
+      props: { condition: true, then: { type: 'we-text', children: ['shown'] } },
+      children: [{ type: 'we-text', children: ['never'] }],
+    } as SchemaNode;
+    expect(messages(node, 'error').join(' ')).toMatch(/draws its "then" or its "else", never children/);
+  });
+
+  it('accepts an $if with then and else only', () => {
+    const node = {
+      type: '$if',
+      props: {
+        condition: true,
+        then: { type: 'we-text', children: ['a'] },
+        else: { type: 'we-text', children: ['b'] },
+      },
+    } as SchemaNode;
+    expect(messages(node, 'error')).toEqual([]);
+  });
+
+  it('refuses a $slot in a template, which has no anchors', () => {
+    const node = {
+      meta,
+      type: 'Column',
+      children: [{ type: '$slot', props: { anchor: 'call-controls' } }],
+    } as SchemaNode;
+    expect(messages(node, 'error').join(' ')).toMatch(/\$slot" \} is an outlet in a module's own chrome/);
+  });
+
+  it("accepts a $slot in a fragment, which may be a module's chrome", () => {
+    const node = { type: 'Row', children: [{ type: '$slot', props: { anchor: 'call-controls' } }] } as SchemaNode;
+    expect(messages(node, 'error')).toEqual([]);
   });
 });
