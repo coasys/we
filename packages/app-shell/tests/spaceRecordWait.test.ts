@@ -16,7 +16,7 @@ import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
-import { createSpaceRecordWait } from '../src/shared/stores/spaceRecordWait';
+import { createSpaceRecordWait } from '../src/shared/stores/template/spaceRecordWait';
 import { reactivityPorts } from './support/engines';
 
 let port: ReactivityPort = solidReactivity;

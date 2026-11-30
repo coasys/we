@@ -9,7 +9,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
-import { CHOOSING_GIVE_UP_MS, createSpaceTemplateChoosing } from '../src/shared/stores/spaceTemplateChoosing';
+import { CHOOSING_GIVE_UP_MS, createSpaceTemplateChoosing } from '../src/shared/stores/template/spaceTemplateChoosing';
 import { reactivityPorts } from './support/engines';
 
 describe.each(reactivityPorts)('a space waiting for its template, under %s', (_name, makePort) => {

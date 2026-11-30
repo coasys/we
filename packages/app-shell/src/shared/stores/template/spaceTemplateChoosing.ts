@@ -19,8 +19,8 @@
  */
 import type { ReactivityPort } from '@we/reactivity';
 
-import { distinctSignal } from '../distinctSignal';
-import type { PlatformTimers } from '../platform/port';
+import { distinctSignal } from '../../distinctSignal';
+import type { PlatformTimers } from '../../platform/port';
 
 export const CHOOSING_GIVE_UP_MS = 10_000;
 

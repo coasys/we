@@ -28,8 +28,8 @@
  */
 import type { ReactivityPort } from '@we/reactivity';
 
-import { distinctSignal } from '../distinctSignal';
-import type { PlatformTimers } from '../platform/port';
+import { distinctSignal } from '../../distinctSignal';
+import type { PlatformTimers } from '../../platform/port';
 
 export const SPACE_RECORD_PATIENCE_MS = 30_000;
 export const NO_DEFAULT_GRACE_MS = 3_000;

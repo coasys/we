@@ -36,7 +36,7 @@ contract, and product meet. These are the rules that keep it navigable.
   a store keeps lives in its factory, never at module level. Store tests take
   `createTestPlatform()` and run without a DOM (the `stores` test project).
 - A store with several jobs is one part per job (`stores/space/`,
-  `stores/shell/`, `stores/records/`), each its own factory with its own test
+  `stores/shell/`, `stores/records/`, `stores/template/`), each its own factory with its own test
   under every engine (`tests/support/engines.ts`), composed back into the one store templates read. Move a
   job between parts without changing the store's interface. A part takes the parts before it as
   `Pick`s; a need that points at a later part is a `provide*` call the composition makes once that
