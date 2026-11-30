@@ -151,7 +151,6 @@ export interface AccountStore {
   cancelRemoval: () => void;
   /** Delete the account awaiting confirmation, along with its data. */
   confirmRemoval: () => Promise<void>;
-  clearError: () => void;
 }
 
 export function createAccountStore({
@@ -379,7 +378,6 @@ export function createAccountStore({
     requestRemoval,
     cancelRemoval,
     confirmRemoval,
-    clearError: () => setError(''),
   };
 
   return store;

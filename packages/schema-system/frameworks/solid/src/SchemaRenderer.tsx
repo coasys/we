@@ -1836,6 +1836,19 @@ function RenderNode(
         }
       }
     }
+    /*
+      A template's native form never submits. Submitting sends every field to a URL — the page's own,
+      when the form names none — and that is a way out for whatever the template drew into a field,
+      past every check on what it may name. Its own onSubmit still runs: pressing Enter in a field is
+      a press like any other.
+    */
+    if (node.type === 'form') {
+      const own = attrs.onSubmit;
+      attrs.onSubmit = (event: Event) => {
+        event.preventDefault();
+        return typeof own === 'function' ? (own as (e: Event) => unknown)(event) : undefined;
+      };
+    }
     return attrs;
   });
 

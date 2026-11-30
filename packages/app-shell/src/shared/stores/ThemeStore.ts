@@ -185,8 +185,6 @@ export interface ThemeStore {
    * theme that has both sides (`ThemeOverrides.light`/`dark`); a theme with one look ignores it.
    */
   themeMode: Accessor<ThemeMode>;
-  /** The side worn right now — `themeMode`, with `system` answered by the machine. */
-  themeSide: Accessor<'light' | 'dark'>;
   /** The sides the theme on screen carries — what decides whether a Light / Dark / System choice is offered. */
   currentThemeSides: Accessor<('light' | 'dark')[]>;
   /** Choose the side, for this agent everywhere. */
@@ -304,7 +302,6 @@ export interface ThemeStore {
    * installing it for yourself. The counterpart to `templateStore.installToSpace`.
    */
   installToSpace: (marketplaceThemeId: string) => Promise<void>;
-  uninstallTheme: (themeId: string) => Promise<void>;
   deleteMarketplaceTheme: (themeId: string) => Promise<void>;
   publishToMarketplace: (options: {
     name: string;
@@ -683,10 +680,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     return datasetStore.updateAgentSettings({ displayPreferences: Object.keys(next).length ? next : null });
   }
   const themeMode = memo<ThemeMode>(() => asThemeMode(displayPreferences().colorScheme));
-  const themeSide = memo<'light' | 'dark'>(() => {
-    const mode = themeMode();
-    return mode === 'system' ? systemScheme() : mode;
-  });
   function setThemeMode(mode: ThemeMode): Promise<boolean> {
     return setDisplayPreference('colorScheme', asThemeMode(mode));
   }
@@ -1768,23 +1761,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     return model.id;
   }
 
-  async function uninstallTheme(themeId: string) {
-    const model = themeRecordMap.get(themeId);
-    const settings = datasetStore.agentSettings();
-    if (!model || !settings) return;
-    try {
-      await settings.removeInstalledThemes(model);
-      await model.delete();
-      themeRecordMap.delete(themeId);
-      setInstalledThemes(untrack(installedThemes).filter((t) => t.id !== themeId));
-      if (currentThemeId() === themeId) setCurrentTheme('light');
-      toasts.success('Theme uninstalled');
-    } catch (e) {
-      console.error('ThemeStore: uninstallTheme error', e);
-      toasts.error('Failed to uninstall theme');
-    }
-  }
-
   function publishToMarketplace(options: {
     name: string;
     description: string;
@@ -2081,7 +2057,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     themeMode,
     displayPreferences,
     setDisplayPreference,
-    themeSide,
     currentThemeSides,
     setThemeMode,
     systemThemes,
@@ -2106,7 +2081,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     installFromMarketplace,
     writeLibraryTheme,
     installToSpace,
-    uninstallTheme,
     deleteMarketplaceTheme: flow.removeListing,
     publishToMarketplace,
     publishToSpace,

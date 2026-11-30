@@ -291,7 +291,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     passwordError: state('session'),
     loginError: state('session'),
     loginLoading: state('session'),
-    createAgentError: state('session'),
+    createAgentError: WIRING,
     createAgentLoading: state('session'),
     // The person signed in. Templates read the neutral host value `me`, which every host provides.
     me: WIRING,
@@ -319,7 +319,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     login: WIRING,
     createAgent: WIRING,
     clearPasswordError: ambient('session'),
-    finishSetup: action('session'),
+    finishSetup: WIRING,
     // Decided by the runtime store from what the node has; a template leaves the step, never enters it.
     holdForAiSetup: WIRING,
     logout: action('session'),
@@ -345,29 +345,28 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canManageAccounts: state('session'),
     accounts: state('session'),
     activeAccount: state('session'),
-    hasOtherAccounts: state('session'),
-    accountsLoaded: state('session'),
+    hasOtherAccounts: WIRING,
+    accountsLoaded: WIRING,
     isFirstRun: state('session'),
     busy: state('session'),
-    switchingTo: state('session'),
-    creating: state('session'),
+    switchingTo: WIRING,
+    creating: WIRING,
     error: state('session'),
     pendingRemoval: state('session'),
-    refresh: ambient('session'),
+    refresh: WIRING,
     createAccount: action('session'),
     switchAccount: action('session'),
-    removeAccount: destructive('session'),
+    removeAccount: WIRING,
     requestRemoval: ambient('session'),
     cancelRemoval: ambient('session'),
     confirmRemoval: destructive('session'),
-    clearError: ambient('session'),
 
     // Called by ProfileStore to mirror the profile onto the locked sign-in screen.
     syncDisplay: WIRING,
   },
 
   runtimeStore: {
-    canAdminister: state('runtime-admin'),
+    canAdminister: WIRING,
     canManageTrust: state('runtime-admin'),
     canManageNetwork: state('runtime-admin'),
     canRestartNetwork: state('runtime-admin'),
@@ -410,7 +409,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     peerInfos: state('runtime-admin'),
     peerInfosReadable: state('runtime-admin'),
     pending: state('runtime-admin'),
-    loading: state('runtime-admin'),
+    loading: WIRING,
     error: state('runtime-admin'),
     canBackUp: state('runtime-admin'),
     logLevels: state('runtime-admin'),
@@ -485,24 +484,24 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   datasetStore: {
     datasets: state('navigation'),
-    orderedDatasets: state('navigation'),
+    orderedDatasets: WIRING,
     currentDataset: state('content'),
-    currentDatasetUri: state('content'),
+    currentDatasetUri: WIRING,
     currentDatasetCid: state('content'),
     currentDatasetEntities: state('content'),
     currentDatasetEntitiesLoaded: state('content'),
     isWeSpace: state('navigation'),
     joinedSpaceCids: state('navigation'),
-    datasetsLoaded: state('navigation'),
+    datasetsLoaded: WIRING,
     systemDatasetUuids: state('navigation'),
     globalSpaceConfigured: state('navigation'),
     globalSpaceId: state('navigation'),
     marketplaceConfigured: state('navigation'),
     marketplaceId: state('navigation'),
     marketplaceJoined: state('navigation'),
-    switchDataset: ambient('navigation'),
+    switchDataset: WIRING,
     reorderDatasets: action('agent'),
-    removeDataset: destructive('space-admin'),
+    removeDataset: WIRING,
 
     /*
       Agent settings and the datasets that hold them.
@@ -577,7 +576,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     didsOf: WIRING,
     ownProfile: state('identity'),
     ownProfileLoaded: state('identity'),
-    fetchProfile: ambient('identity'),
+    fetchProfile: WIRING,
     pendingAvatar: state('agent'),
     setPendingAvatar: action('agent'),
     // 'agent' rather than 'identity': needsName reports something about the viewer's own account
@@ -619,7 +618,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     landmarksLoaded: WIRING,
     taskWorkflowEnabled: state('content'),
     offeredTaskStates: state('content'),
-    taskStatesLoaded: state('content'),
+    taskStatesLoaded: WIRING,
     /*
       Who is on what. Reading the kinds is `content` for the reason reading states is. Giving your own
       answer is `ops.core.respond`; assigning somebody is this store action (the operation's untick is
@@ -628,19 +627,19 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     involvementTypes: state('content'),
     offeredInvolvementTypes: state('content'),
-    involvementTypesLoaded: state('content'),
+    involvementTypesLoaded: WIRING,
     // Who holds which standing in the space — read by any template that shows a member's badge, so
     // `content` for the reason the space's vocabulary is.
     // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
     roles: WIRING,
-    myRoles: state('content'),
-    rolesLoaded: state('content'),
+    myRoles: WIRING,
+    rolesLoaded: WIRING,
     // What the space's policy allows — read by any template deciding what to offer, through `can()`.
     policy: state('content'),
     setInvolvement: action('content'),
     mutedDids: state('content'),
-    mutedAgents: state('content'),
-    setAgentMuted: action('content'),
+    mutedAgents: WIRING,
+    setAgentMuted: WIRING,
     exportCallTranscript: action('content'),
     exportInterpretationLog: action('content'),
     // A board is a collection like a call, and arranging one is content work rather than
@@ -660,11 +659,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     moveCardToColumn: action('content'),
     approveTaskMove: action('content'),
     withdrawTaskMove: action('content'),
-    archivedWorkflows: state('content'),
+    archivedWorkflows: WIRING,
     setWorkflowArchived: action('space-settings'),
     setTaskWorkflowRule: action('space-settings'),
-    addTaskStateEvidence: action('signals'),
-    removeTaskStateEvidence: action('signals'),
+    addTaskStateEvidence: WIRING,
+    removeTaskStateEvidence: WIRING,
     addTaskToColumn: action('content'),
 
     // ── signals ──
@@ -693,7 +692,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       space id, so there is nothing to truncate.
     */
     createRole: action('space-settings'),
-    updateRole: action('space-settings'),
+    updateRole: WIRING,
     grantRole: action('space-settings'),
     revokeRole: action('space-settings'),
     setPolicyPreset: action('space-settings'),
@@ -701,8 +700,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // ── navigation ──
     spaceList: state('navigation'),
     mySpaces: state('navigation'),
-    personalSpaces: state('navigation'),
-    sharedSpaces: state('navigation'),
+    personalSpaces: WIRING,
     orderedSidebarItems: state('navigation'),
     routeSpaceUnjoined: state('navigation'),
     spacePath: state('navigation'),
@@ -712,7 +710,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     joinSpace: action('navigation'),
     navigateToSpace: ambient('navigation'),
     openRecordRef: ambient('navigation'),
-    canAdministerSpace: ambient('navigation'),
+    canAdministerSpace: WIRING,
     canAdministerCurrentSpace: state('navigation'),
     copyShareLink: action('navigation'),
     copyGuestLink: action('navigation'),
@@ -720,37 +718,27 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     moduleLaunchers: state('navigation'),
     launchModule: action('navigation'),
     /*
-      The space's sections, and the nav projection over them — both `navigation`, which is the
-      lowest tier any shell needs and deliberately so.
-
-      A shell template's entire job includes drawing the nav strip, so refusing it here would mean
-      no template could render its own sections without an elevated grant. There is nothing to
-      protect: the list is what the space already shows every member, and `spaceViews` carries the
-      view schemas the renderer is about to walk anyway.
+      The space's sections. What a template reads is the nav projection over them, `navigation.viewNav`
+      — the lowest tier any shell needs, and deliberately so: a shell's whole job includes drawing its
+      nav strip. The sections themselves, every view that could render here and the ids each section's
+      route body is gated on are the host's route-building inputs, read by the host alone.
     */
-    spaceViews: state('navigation'),
+    spaceViews: WIRING,
     viewNav: state('navigation'),
-    /*
-      Every view that could render here, as opposed to the ones this space offers.
-
-      Same tier: it is the host's route-building input rather than a secret, and a shell that wanted
-      to draw "sections you could turn on" is asking a reasonable question about its own space.
-    */
-    routableViews: state('navigation'),
-    /** The ids the community has here, which every section's own route body is gated on. */
-    enabledViewIds: state('navigation'),
-    requiredModules: state('navigation'),
+    routableViews: WIRING,
+    enabledViewIds: WIRING,
+    requiredModules: WIRING,
     missingModules: state('navigation'),
 
     // ── space-admin ──
     spaceDefaultTemplateId: state('space-settings'),
     spaceDefaultThemeId: state('space-settings'),
-    creatingSpace: state('space-admin'),
+    creatingSpace: WIRING,
     foreignSpacePrefill: state('space-settings'),
     sharingOptions: state('space-admin'),
     defaultSharing: state('space-admin'),
     starterChoices: state('space-admin'),
-    enabledModules: state('space-admin'),
+    enabledModules: WIRING,
     /*
       Reading it is `space-settings`, writing it is still admin-gated below.
 
@@ -766,16 +754,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Templates read the field off the space record: `spaceSettings.currentSpace.autoInterpret`.
     autoInterpret: WIRING,
     /*
-      `content`, not `space-settings`, and the difference is who may press it.
-
-      The space-wide default above administers the space. This is one conversation's own answer,
-      written on that collection by whoever is in it: stopping a standing pass mid-meeting is about
-      that meeting, and gating it on administering the space makes the honest response "leave the
-      call". The space's own collection is the exception, and the store refuses that one to anybody
-      who does not administer the space — `canSetInterpretationFor` says so up front.
+      One conversation's own answer to whether it is interpreted, read and written by the
+      interpretation store for the conversation on screen; no template names it.
     */
-    autoInterpretFor: ambient('content'),
-    canSetInterpretationFor: ambient('content'),
+    autoInterpretFor: WIRING,
+    canSetInterpretationFor: WIRING,
     /*
       A capability's settings, at each of the three levels a screen can edit.
 
@@ -803,7 +786,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setModuleEnabled: hereOnly('space-settings', 2),
     setAutoInterpret: hereOnly('space-settings', 1),
     setThreadMode: hereOnly('space-settings', 1),
-    setAutoInterpretFor: action('content'),
+    setAutoInterpretFor: WIRING,
     /*
       Writing one. `hereOnly` on the community setter for the reason every other community write has
       it: the space id is the last parameter, so a template that could pass one could reconfigure a
@@ -826,10 +809,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     setViewEnabled: hereOnly('space-settings', 2),
     reorderViews: hereOnly('space-settings', 1),
-    removeSpaceFromGlobal: destructive('space-admin'),
 
     // ── agent: this agent's own preferences, private to them ──
-    installedModules: state('agent'),
+    installedModules: WIRING,
     setModuleInstalled: action('agent'),
     setModuleVisible: hereOnly('space-settings', 2),
     /** Hiding a section for yourself. Private, and never removes it for anybody else. */
@@ -891,8 +873,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     cancelDiscard: ambient('space-settings'),
     toggleMemberExpanded: ambient('space-settings'),
     commitDraft: ambient('space-settings'),
-    replaceDraft: ambient('space-settings'),
-    generateShapeDraft: action('space-settings'),
+    replaceDraft: WIRING,
+    generateShapeDraft: WIRING,
     generateShapeFields: action('space-settings'),
     generateIntent: state('space-settings'),
     requestGenerateFields: action('space-settings'),
@@ -967,7 +949,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setTypeColor: action('content'),
     setSpaceTypeColor: action('content'),
     // The rest of a type's presentation in the space's key, written as the colour beside it is.
-    setSpaceTypePresentation: action('content'),
+    setSpaceTypePresentation: WIRING,
     dropOnCanvas: action('content'),
     // Writes posts into the space on screen and nowhere else; what it reads from elsewhere is only
     // what this agent already holds. A space's template offering a drop target is the product.
@@ -1013,21 +995,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     builtInThemes: state('appearance'),
     installedThemes: state('appearance'),
     spaceThemes: state('appearance'),
-    allThemes: state('appearance'),
+    allThemes: WIRING,
     currentThemeId: state('view-state'),
     currentTheme: state('view-state'),
-    defaultThemeId: state('library'),
+    defaultThemeId: WIRING,
     themeManagementList: state('library'),
-    editingTheme: state('editor'),
+    editingTheme: WIRING,
     operationLoading: state('appearance'),
-    themeScope: state('view-state'),
-    themeScopePreference: state('view-state'),
+    themeScope: WIRING,
+    themeScopePreference: WIRING,
     themeScopeGlobal: state('view-state'),
     themeScopePreviewing: state('editor'),
     // Boot timing, not a preference a template should be reading — see ThemeStore.
-    templateThemePending: state('editor'),
+    templateThemePending: WIRING,
     useTemplateTheme: state('view-state'),
-    activeTemplateTheme: state('view-state'),
+    activeTemplateTheme: WIRING,
     setCurrentTheme: action('appearance'),
     setDefaultTheme: action('library'),
     provideTemplates: WIRING,
@@ -1056,12 +1038,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setSystemTheme: action('agent'),
     themeMode: state('appearance'),
     displayPreferences: state('appearance'),
-    themeSide: state('appearance'),
     currentThemeSides: state('appearance'),
     setThemeMode: action('agent'),
     setDisplayPreference: action('agent'),
     setThemeInstalled: action('library'),
-    previewThemeScope: ambient('editor'),
+    previewThemeScope: WIRING,
     setThemeScopeGlobal: action('agent'),
     setUseTemplateTheme: action('agent'),
     /*
@@ -1081,25 +1062,24 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     cancelThemeFork: ambient('appearance'),
     // The editor tier, with `startEditing` — this is the second half of the same gesture: open the
     // theme editor, and say which role you came for. Nothing a template has any business setting.
-    focusedRole: state('editor'),
-    focusRole: ambient('editor'),
-    changeBasePreset: action('editor'),
-    updateEditingOverrides: action('editor'),
-    updateEditingCss: action('editor'),
-    updateEditingMeta: action('editor'),
-    cancelEditing: action('editor'),
+    focusedRole: WIRING,
+    focusRole: WIRING,
+    changeBasePreset: WIRING,
+    updateEditingOverrides: WIRING,
+    updateEditingCss: WIRING,
+    updateEditingMeta: WIRING,
+    cancelEditing: WIRING,
     createAndStartEditing: action('editor'),
-    saveEditingTheme: action('editor'),
-    saveEditingThemeAs: action('editor'),
+    saveEditingTheme: WIRING,
+    saveEditingThemeAs: WIRING,
     deleteTheme: destructive('library'),
     installFromMarketplace: action('library'),
     writeLibraryTheme: WIRING,
     // Into the space rather than into your account, which is why it sits a tier below its neighbour.
     installToSpace: action('space-settings'),
-    uninstallTheme: destructive('library'),
     deleteMarketplaceTheme: destructive('library'),
-    publishToMarketplace: action('library'),
-    publishToSpace: action('library'),
+    publishToMarketplace: WIRING,
+    publishToSpace: WIRING,
 
     replaceTheme: WIRING,
     registerHistoryCallbacks: WIRING,
@@ -1114,11 +1094,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   templateStore: {
-    personalTemplates: state('appearance'),
     spaceTemplates: state('appearance'),
     builtInTemplates: state('appearance'),
     myTemplates: state('library'),
-    allTemplates: state('appearance'),
+    allTemplates: WIRING,
     templateManagementList: state('library'),
     refusedTemplates: state('library'),
     switcherGroups: state('appearance'),
@@ -1126,8 +1105,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // the current id, meaningless to anything not rendering those rows.
     currentSwitcherId: state('appearance'),
     currentTemplate: state('view-state'),
-    loading: state('library'),
-    defaultTemplateId: state('library'),
+    loading: WIRING,
+    defaultTemplateId: WIRING,
     appTemplateId: state('library'),
     appTemplateOptions: state('library'),
     // Appearance, so every template can name the app it is in — WE's own, or a bundle's brand.
@@ -1142,13 +1121,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     bundlePage: WIRING,
     operationLoading: state('appearance'),
     switchTemplate: action('appearance'),
-    removeTemplate: destructive('library'),
     deleteTemplate: destructive('library'),
     writeLibraryTemplates: WIRING,
     writeSpaceTemplates: WIRING,
     deleteRefusedTemplate: destructive('library'),
-    installTemplate: action('library'),
-    uninstallTemplate: action('library'),
+    installTemplate: WIRING,
+    uninstallTemplate: WIRING,
     installFromMarketplace: action('library'),
     installToSpace: action('space-settings'),
     /*
@@ -1164,11 +1142,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     cancelInstall: ambient('library'),
     setDefaultTemplate: action('library'),
     setAppTemplate: action('library'),
-    saveTemplate: action('editor'),
-    saveTemplateAs: action('editor'),
-    publishToSpace: action('library'),
+    saveTemplate: WIRING,
+    saveTemplateAs: WIRING,
+    publishToSpace: WIRING,
     deleteMarketplaceTemplate: destructive('library'),
-    publishToMarketplace: action('library'),
+    publishToMarketplace: WIRING,
     // Queries that answer with a value, which $invoke cannot read: templateManagementList carries
     // isBuiltIn and isInstalled per row, which is the form a template can use.
     isBuiltInTemplateId: WIRING,
@@ -1228,7 +1206,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   routeStore: {
     currentPath: state('view-state'),
-    page: state('view-state'),
+    page: WIRING,
     segments: state('view-state'),
     templateSegments: state('view-state'),
     params: state('view-state'),
@@ -1356,8 +1334,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       view state is `view-state`.
     */
     dockGeometry: state('host-layout'),
-    contentInset: state('host-layout'),
-    coveredInset: state('host-layout'),
+    contentInset: WIRING,
+    coveredInset: WIRING,
     dockResizing: state('host-layout'),
     // Read by the sidebar and the module rail, which hide while a panel is maximised.
     panelMaximised: state('host-layout'),
@@ -1373,7 +1351,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     resizeDock: ambient('host-layout'),
     // The divider between two stacked panels — one number, because a boundary has one degree of
     // freedom and what one panel gains the other gives up.
-    resizeColumn: ambient('host-layout'),
+    resizeColumn: WIRING,
     endDockResize: ambient('host-layout'),
     /*
       Moving a panel, which is the same capability as resizing one and is listed for the same reason.
@@ -1391,7 +1369,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     insertSlots: state('host-layout'),
     activeInsert: state('host-layout'),
     dragGhost: state('host-layout'),
-    insertDock: action('host-layout'),
+    insertDock: WIRING,
     beginDockMove: action('host-layout'),
     raiseDock: ambient('host-layout'),
     // What a lane draws and which tab of a seat is in front — read by the lane, never by a template.
@@ -1419,19 +1397,18 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // hidden — the first is what the titlebar and the strip press, the second what the module rail
     // does on a panel that is open but out of view.
     toggleStowLane: action('host-layout'),
-    revealDock: ambient('host-layout'),
+    revealDock: WIRING,
     // The host's half of a module panel's openness. Chrome — the rail, a titlebar — is what asks.
-    openModulePanel: ambient('host-layout'),
     closeModulePanel: ambient('host-layout'),
-    toggleModulePanel: ambient('host-layout'),
+    toggleModulePanel: WIRING,
     // Every panel put away at once, which the rail's toggle reads and presses.
     panelsHidden: state('host-layout'),
     hasPanels: state('host-layout'),
     togglePanelsHidden: ambient('host-layout'),
-    breakOut: action('host-layout'),
+    breakOut: WIRING,
     returnHome: action('host-layout'),
-    stackDock: action('host-layout'),
-    insertHome: action('host-layout'),
+    stackDock: WIRING,
+    insertHome: WIRING,
     saveArrangementAsTemplate: action('host-layout'),
     // Whether a panel has been dragged away from what the interface declared, and the way back.
     layoutPinned: state('host-layout'),
@@ -1451,7 +1428,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     laneWidth: WIRING,
     setLaneWidth: WIRING,
     customisingLayout: state('host-layout'),
-    toggleCustomiseLayout: ambient('host-layout'),
+    toggleCustomiseLayout: WIRING,
     layoutNames: state('host-layout'),
     activeLayout: state('host-layout'),
     saveLayout: action('host-layout'),
@@ -1490,8 +1467,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     onlineHere: state('presence'),
     calls: state('presence'),
     available: state('presence'),
-    focusDepth: state('presence'),
-    setFocusDepth: action('agent'),
+    focusDepth: WIRING,
+    setFocusDepth: WIRING,
     setAvailability: action('presence'),
     setActivity: action('presence'),
     clearActivity: action('presence'),
@@ -1531,14 +1508,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Not `presence` like the rest: this is a fact about the node, not about who is doing what on
     // it, and a template reads it for the same reason it reads any other "can this host do X" —
     // to decide whether to offer a control at all.
-    capable: state('content'),
-    activity: state('presence'),
+    capable: WIRING,
+    activity: WIRING,
     runningCount: state('presence'),
-    hasActivity: state('presence'),
+    hasActivity: WIRING,
     runningPasses: state('presence'),
-    settledPasses: state('presence'),
-    settledCount: state('presence'),
-    dismissSettled: ambient('view-state'),
+    settledPasses: WIRING,
+    dismissSettled: WIRING,
   },
 
   /*
@@ -1565,24 +1541,23 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     will be signed and asks for the unlock — so a host dialog in front of it would be a second question.
   */
   identityStore: {
-    available: state('keys'),
+    available: WIRING,
     canChange: state('keys'),
     changeBlocked: state('keys'),
     status: state('keys'),
     statusLoaded: state('keys'),
     did: state('keys'),
-    keyId: state('keys'),
-    thisDeviceRevoked: state('keys'),
+    keyId: WIRING,
     keyLog: state('keys'),
     keyLogLoaded: state('keys'),
     forked: state('keys'),
-    fork: state('keys'),
+    fork: WIRING,
     custody: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
     lastOutcome: state('keys'),
     error: state('keys'),
-    refresh: ambient('keys'),
+    refresh: WIRING,
     open: action('keys'),
     makeIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
@@ -1590,10 +1565,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   deviceStore: {
     devices: state('devices'),
     devicesLoaded: state('devices'),
-    validCount: state('devices'),
+    validCount: WIRING,
     canManage: state('devices'),
     error: state('devices'),
-    refresh: ambient('devices'),
+    refresh: WIRING,
     addDevice: action('devices'),
     unlink: action('devices'),
     revoke: action('devices'),
@@ -1616,7 +1591,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     draft: state('view-state'),
     recordWorkflows: state('content'),
     active: state('content'),
-    refreshWorkflows: ambient('content'),
+    refreshWorkflows: WIRING,
     openWorkflow: ambient('view-state'),
     closeWorkflow: ambient('view-state'),
     loadHistory: ambient('content'),
@@ -1634,15 +1609,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addStep: ambient('view-state'),
     removeStep: ambient('view-state'),
     moveStep: ambient('view-state'),
-    renameStep: ambient('view-state'),
-    setStepHint: ambient('view-state'),
+    renameStep: WIRING,
+    setStepHint: WIRING,
     updateStep: ambient('view-state'),
     addBranch: ambient('view-state'),
     setBranchEnd: ambient('view-state'),
     setRule: ambient('view-state'),
     addException: ambient('view-state'),
     removeException: ambient('view-state'),
-    setApprovals: ambient('view-state'),
     addEvidence: ambient('view-state'),
     removeEvidence: ambient('view-state'),
   },
@@ -1658,33 +1632,33 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   editorStore: {
-    messages: state('editor'),
-    isOpen: state('editor'),
-    isStreaming: state('editor'),
-    streamingContent: state('editor'),
-    assistantAvailable: state('editor'),
-    assistantStatus: state('editor'),
-    refreshAssistant: ambient('editor'),
-    templateName: state('editor'),
-    templateIcon: state('editor'),
+    messages: WIRING,
+    isOpen: WIRING,
+    isStreaming: WIRING,
+    streamingContent: WIRING,
+    assistantAvailable: WIRING,
+    assistantStatus: WIRING,
+    refreshAssistant: WIRING,
+    templateName: WIRING,
+    templateIcon: WIRING,
     isReadOnly: state('editor'),
     pickerOpen: state('editor'),
     pickerAction: state('editor'),
     pickerDefaultName: state('editor'),
     pickerDefaultIcon: state('editor'),
     pickerShowDestination: state('editor'),
-    sessions: state('editor'),
-    activeSessionId: state('editor'),
-    contentMode: state('editor'),
-    schemaJson: state('editor'),
-    canUndo: state('editor'),
-    canRedo: state('editor'),
-    isEditingTemplate: state('editor'),
-    editAction: state('editor'),
-    isEditingTheme: state('editor'),
-    codePanelOpen: state('editor'),
-    themePanelOpen: state('editor'),
-    visualPanelOpen: state('editor'),
+    sessions: WIRING,
+    activeSessionId: WIRING,
+    contentMode: WIRING,
+    schemaJson: WIRING,
+    canUndo: WIRING,
+    canRedo: WIRING,
+    isEditingTemplate: WIRING,
+    editAction: WIRING,
+    isEditingTheme: WIRING,
+    codePanelOpen: WIRING,
+    themePanelOpen: WIRING,
+    visualPanelOpen: WIRING,
     /*
       Where each panel opens, and how — read by the *host's* dock system rather than by a template.
 
@@ -1692,18 +1666,18 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       now and remembered by the shell beside its position, so the editor no longer holds a number for
       it — the keys left say only "open, at this edge, as this kind of panel".
     */
-    aiDockEdge: state('editor'),
-    codeDockEdge: state('editor'),
-    themeDockEdge: state('editor'),
-    visualDockEdge: state('editor'),
-    editorDockSize: state('editor'),
-    editorDockFloat: state('editor'),
-    newChat: action('editor'),
-    switchSession: action('editor'),
-    deleteSession: destructive('editor'),
-    setContentMode: ambient('editor'),
-    undo: action('editor'),
-    redo: action('editor'),
+    aiDockEdge: WIRING,
+    codeDockEdge: WIRING,
+    themeDockEdge: WIRING,
+    visualDockEdge: WIRING,
+    editorDockSize: WIRING,
+    editorDockFloat: WIRING,
+    newChat: WIRING,
+    switchSession: WIRING,
+    deleteSession: WIRING,
+    setContentMode: WIRING,
+    undo: WIRING,
+    redo: WIRING,
     /*
       Opening the host's naming dialog for a fork or a new template, and an editing session over one
       the agent can edit — from the rail's picker or a space's own list of templates. Neither writes:
@@ -1717,22 +1691,22 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     enterTemplateEditing: action('appearance'),
     editApp: action('editor'),
     forkApp: action('editor'),
-    exitTemplateEditing: action('editor'),
-    toggle: ambient('editor'),
-    open: ambient('editor'),
-    close: ambient('editor'),
-    toggleCodePanel: ambient('editor'),
-    openCodePanel: ambient('editor'),
-    closeCodePanel: ambient('editor'),
-    toggleThemePanel: ambient('editor'),
-    openThemePanel: ambient('editor'),
-    closeThemePanel: ambient('editor'),
-    toggleVisualPanel: ambient('editor'),
+    exitTemplateEditing: WIRING,
+    toggle: WIRING,
+    open: WIRING,
+    close: WIRING,
+    toggleCodePanel: WIRING,
+    openCodePanel: WIRING,
+    closeCodePanel: WIRING,
+    toggleThemePanel: WIRING,
+    openThemePanel: WIRING,
+    closeThemePanel: WIRING,
+    toggleVisualPanel: WIRING,
     enterThemeEditing: action('appearance'),
-    exitThemeEditing: action('editor'),
-    toggleThemeEditing: action('editor'),
-    sendMessage: action('editor'),
-    clearHistory: destructive('editor'),
+    exitThemeEditing: WIRING,
+    toggleThemeEditing: WIRING,
+    sendMessage: WIRING,
+    clearHistory: WIRING,
 
     onSchemaEdit: WIRING,
     pushSnapshot: WIRING,
@@ -1748,8 +1722,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     space tier holds it because the ask lives in the space's own template ("Find or ask").
   */
   chatStore: {
-    sheet: state('view-state'),
-    isNarrow: state('view-state'),
+    sheet: WIRING,
+    isNarrow: WIRING,
     /*
       The rewrite `chatRequest` names: a template's `draft` fills the composer rather than sending
       — only a person's Send sends a question — and its `datasetId` is the space on screen
@@ -1766,7 +1740,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     rememberedConversation: WIRING,
     // Who is signed in is the session's to say — see the store's `provideAgentDid`.
     provideAgentDid: WIRING,
-    closeSheet: ambient('view-state'),
+    closeSheet: WIRING,
   },
 
   /**

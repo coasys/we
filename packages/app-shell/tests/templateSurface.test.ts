@@ -213,7 +213,7 @@ describe('what the space tier can reach', () => {
       'spaceStore.removeSpace',
       'templateStore.installFromMarketplace',
       'themeStore.setCurrentTheme',
-      'editorStore.sendMessage',
+      'editorStore.startFork',
     ]) {
       expect(reaches(chromeBag, path), path).toBe(true);
     }

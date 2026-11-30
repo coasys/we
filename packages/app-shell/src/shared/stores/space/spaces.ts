@@ -265,7 +265,6 @@ export function createSpaceList(deps: SpaceListDeps) {
   // time and can only ever agree or be wrong. `url` is also the fact every backend has, however
   // it implements sharing (a synced dataset, a published branch, an `is_public` row).
   const personalSpaces = memo(() => mySpaces().filter((s) => !s.url));
-  const sharedSpaces = memo(() => mySpaces().filter((s) => !!s.url));
 
   /**
    * The link that reaches a space from outside — see {@link SpaceListEntry.shareLink}.
@@ -1108,12 +1107,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     }
   }
 
-  async function removeSpaceFromGlobal(spaceUuid: string): Promise<void> {
-    const globalDs = datasetStore.globalDataset();
-    if (!globalDs) return;
-    return removeSpaceFromParent(spaceUuid, globalDs.handle);
-  }
-
   async function removeSpace(uuid: string): Promise<void> {
     try {
       const globalDs = datasetStore.globalDataset();
@@ -1227,7 +1220,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     SpaceStore,
     | 'mySpaces'
     | 'personalSpaces'
-    | 'sharedSpaces'
     | 'orderedSidebarItems'
     | 'creatingSpace'
     | 'joiningSpace'
@@ -1241,7 +1233,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     | 'joinSpace'
     | 'initializeAsWeSpace'
     | 'removeSpace'
-    | 'removeSpaceFromGlobal'
     | 'updateSpaceInCache'
     | 'copyShareLink'
     | 'copyGuestLink'
@@ -1250,7 +1241,6 @@ export function createSpaceList(deps: SpaceListDeps) {
   > = {
     mySpaces,
     personalSpaces,
-    sharedSpaces,
     orderedSidebarItems,
     creatingSpace,
     joiningSpace,
@@ -1264,7 +1254,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     joinSpace,
     initializeAsWeSpace,
     removeSpace,
-    removeSpaceFromGlobal,
     updateSpaceInCache,
     copyShareLink,
     copyGuestLink,

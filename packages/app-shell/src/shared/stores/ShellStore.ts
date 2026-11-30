@@ -601,15 +601,14 @@ export interface ShellStore {
    */
   revealDock: (id: string) => void;
   /**
-   * Open one of a module's panels, by dock id (`<moduleId>:<name>`).
+   * Close one of a module's panels, by dock id (`<moduleId>:<name>`). What the titlebar's close
+   * button calls for a host-owned panel.
    *
    * Whether a panel is open is the host's unless the module said otherwise, so this is where the
    * flag lives for most panels — what the rail, a template's `meta.panels` and the titlebar's close
    * button all go through. A module that owns its flag is asked instead, through the actions it
    * named. See `PanelContribution.open`.
    */
-  openModulePanel: (dockId: string) => void;
-  /** Close one of a module's panels. What the titlebar's close button calls for a host-owned panel. */
   closeModulePanel: (dockId: string) => void;
   /** Open it if closed, close it if open — what the rail's button does for a panel that is in sight. */
   toggleModulePanel: (dockId: string) => void;

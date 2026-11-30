@@ -311,7 +311,6 @@ export function createShellTemplatePanels(deps: {
     | 'openPanel'
     | 'openTemplatePanel'
     | 'panelSupplied'
-    | 'openModulePanel'
     | 'closeModulePanel'
     | 'toggleModulePanel'
   > = {
@@ -455,7 +454,6 @@ export function createShellTemplatePanels(deps: {
       return supplied;
     }),
 
-    openModulePanel: (dockId) => setModulePanel(dockId, true),
     closeModulePanel: (dockId) => setModulePanel(dockId, false),
     toggleModulePanel: (dockId) => {
       const controls = moduleRegistry.panel(dockId);

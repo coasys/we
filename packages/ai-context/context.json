@@ -6537,23 +6537,10 @@
           "type": "object",
           "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
         },
-        "hasOtherAccounts": {
-          "type": "boolean"
-        },
-        "accountsLoaded": {
-          "type": "boolean"
-        },
         "isFirstRun": {
           "type": "boolean"
         },
         "busy": {
-          "type": "boolean"
-        },
-        "switchingTo": {
-          "type": "object",
-          "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
-        },
-        "creating": {
           "type": "boolean"
         },
         "error": {
@@ -6564,40 +6551,24 @@
           "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
         }
       },
-      "actions": [
-        "refresh",
-        "createAccount",
-        "switchAccount",
-        "removeAccount",
-        "requestRemoval",
-        "cancelRemoval",
-        "confirmRemoval",
-        "clearError"
-      ],
+      "actions": ["createAccount", "switchAccount", "requestRemoval", "cancelRemoval", "confirmRemoval"],
       "groups": {
         "accounts": "session",
-        "accountsLoaded": "session",
         "activeAccount": "session",
         "busy": "session",
         "canManageAccounts": "session",
         "cancelRemoval": "session",
-        "clearError": "session",
         "confirmRemoval": "session",
         "createAccount": "session",
-        "creating": "session",
         "error": "session",
-        "hasOtherAccounts": "session",
         "isFirstRun": "session",
         "pendingRemoval": "session",
-        "refresh": "session",
-        "removeAccount": "session",
         "requestRemoval": "session",
-        "switchAccount": "session",
-        "switchingTo": "session"
+        "switchAccount": "session"
       },
-      "ambient": ["refresh", "requestRemoval", "cancelRemoval", "clearError"],
-      "destructive": ["removeAccount", "confirmRemoval"],
-      "needsArgs": ["switchAccount", "removeAccount", "requestRemoval"]
+      "ambient": ["requestRemoval", "cancelRemoval"],
+      "destructive": ["confirmRemoval"],
+      "needsArgs": ["switchAccount", "requestRemoval"]
     },
     {
       "name": "appStore",
@@ -6675,22 +6646,11 @@
     },
     {
       "name": "chatStore",
-      "state": {
-        "sheet": {
-          "type": "object"
-        },
-        "isNarrow": {
-          "type": "boolean"
-        }
-      },
-      "actions": ["openChat", "closeSheet"],
+      "state": {},
+      "actions": ["openChat"],
       "groups": {
-        "closeSheet": "view-state",
-        "isNarrow": "view-state",
-        "openChat": "view-state",
-        "sheet": "view-state"
-      },
-      "ambient": ["closeSheet"]
+        "openChat": "view-state"
+      }
     },
     {
       "name": "clockStore",
@@ -6704,16 +6664,9 @@
           "type": "array",
           "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
         },
-        "orderedDatasets": {
-          "type": "array",
-          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
         "currentDataset": {
           "type": "object",
           "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
-        "currentDatasetUri": {
-          "type": "string"
         },
         "currentDatasetCid": {
           "type": "string"
@@ -6729,9 +6682,6 @@
         },
         "joinedSpaceCids": {
           "type": "array"
-        },
-        "datasetsLoaded": {
-          "type": "boolean"
         },
         "systemDatasetUuids": {
           "type": "array"
@@ -6768,15 +6718,13 @@
           "type": "boolean"
         }
       },
-      "actions": ["switchDataset", "reorderDatasets", "removeDataset"],
+      "actions": ["reorderDatasets"],
       "groups": {
         "currentDataset": "content",
         "currentDatasetCid": "content",
         "currentDatasetEntities": "content",
         "currentDatasetEntitiesLoaded": "content",
-        "currentDatasetUri": "content",
         "datasets": "navigation",
-        "datasetsLoaded": "navigation",
         "globalDataset": "navigation",
         "globalSpaceConfigured": "navigation",
         "globalSpaceId": "navigation",
@@ -6786,17 +6734,12 @@
         "marketplaceDataset": "library",
         "marketplaceId": "navigation",
         "marketplaceJoined": "navigation",
-        "orderedDatasets": "navigation",
         "personalDataset": "agent",
-        "removeDataset": "space-admin",
         "reorderDatasets": "agent",
         "rootDataset": "agent",
-        "switchDataset": "navigation",
         "systemDatasetUuids": "navigation"
       },
-      "ambient": ["switchDataset"],
-      "destructive": ["removeDataset"],
-      "needsArgs": ["switchDataset", "reorderDatasets", "removeDataset"]
+      "needsArgs": ["reorderDatasets"]
     },
     {
       "name": "deviceStore",
@@ -6819,9 +6762,6 @@
         "devicesLoaded": {
           "type": "boolean"
         },
-        "validCount": {
-          "type": "number"
-        },
         "canManage": {
           "type": "boolean"
         },
@@ -6829,49 +6769,21 @@
           "type": "string"
         }
       },
-      "actions": ["refresh", "addDevice", "unlink", "revoke"],
+      "actions": ["addDevice", "unlink", "revoke"],
       "groups": {
         "addDevice": "devices",
         "canManage": "devices",
         "devices": "devices",
         "devicesLoaded": "devices",
         "error": "devices",
-        "refresh": "devices",
         "revoke": "devices",
-        "unlink": "devices",
-        "validCount": "devices"
+        "unlink": "devices"
       },
-      "ambient": ["refresh"],
       "needsArgs": ["unlink", "revoke"]
     },
     {
       "name": "editorStore",
       "state": {
-        "messages": {
-          "type": "array"
-        },
-        "isOpen": {
-          "type": "boolean"
-        },
-        "isStreaming": {
-          "type": "boolean"
-        },
-        "streamingContent": {
-          "type": "string"
-        },
-        "assistantAvailable": {
-          "type": "boolean"
-        },
-        "assistantStatus": {
-          "type": "object",
-          "properties": ["state", "name", "model", "detail"]
-        },
-        "templateName": {
-          "type": "string"
-        },
-        "templateIcon": {
-          "type": "string"
-        },
         "isReadOnly": {
           "type": "boolean"
         },
@@ -6889,70 +6801,9 @@
         },
         "pickerShowDestination": {
           "type": "boolean"
-        },
-        "sessions": {
-          "type": "array"
-        },
-        "activeSessionId": {
-          "type": "string"
-        },
-        "contentMode": {
-          "type": "object"
-        },
-        "schemaJson": {
-          "type": "string"
-        },
-        "canUndo": {
-          "type": "boolean"
-        },
-        "canRedo": {
-          "type": "boolean"
-        },
-        "isEditingTemplate": {
-          "type": "boolean"
-        },
-        "editAction": {
-          "type": "object"
-        },
-        "codePanelOpen": {
-          "type": "boolean"
-        },
-        "themePanelOpen": {
-          "type": "boolean"
-        },
-        "visualPanelOpen": {
-          "type": "boolean"
-        },
-        "isEditingTheme": {
-          "type": "boolean"
-        },
-        "aiDockEdge": {
-          "type": "object"
-        },
-        "codeDockEdge": {
-          "type": "object"
-        },
-        "themeDockEdge": {
-          "type": "object"
-        },
-        "visualDockEdge": {
-          "type": "object"
-        },
-        "editorDockSize": {
-          "type": "object"
-        },
-        "editorDockFloat": {
-          "type": "boolean"
         }
       },
       "actions": [
-        "refreshAssistant",
-        "newChat",
-        "switchSession",
-        "deleteSession",
-        "setContentMode",
-        "undo",
-        "redo",
         "startFork",
         "startFresh",
         "confirmPicker",
@@ -6960,113 +6811,30 @@
         "enterTemplateEditing",
         "editApp",
         "forkApp",
-        "exitTemplateEditing",
-        "toggle",
-        "open",
-        "close",
-        "toggleCodePanel",
-        "openCodePanel",
-        "closeCodePanel",
-        "toggleThemePanel",
-        "openThemePanel",
-        "closeThemePanel",
-        "toggleVisualPanel",
-        "enterThemeEditing",
-        "exitThemeEditing",
-        "toggleThemeEditing",
-        "sendMessage",
-        "clearHistory"
+        "enterThemeEditing"
       ],
       "groups": {
-        "activeSessionId": "editor",
-        "aiDockEdge": "editor",
-        "assistantAvailable": "editor",
-        "assistantStatus": "editor",
-        "canRedo": "editor",
-        "canUndo": "editor",
         "cancelPicker": "editor",
-        "clearHistory": "editor",
-        "close": "editor",
-        "closeCodePanel": "editor",
-        "closeThemePanel": "editor",
-        "codeDockEdge": "editor",
-        "codePanelOpen": "editor",
         "confirmPicker": "editor",
-        "contentMode": "editor",
-        "deleteSession": "editor",
-        "editAction": "editor",
         "editApp": "editor",
-        "editorDockFloat": "editor",
-        "editorDockSize": "editor",
         "enterTemplateEditing": "appearance",
         "enterThemeEditing": "appearance",
-        "exitTemplateEditing": "editor",
-        "exitThemeEditing": "editor",
         "forkApp": "editor",
-        "isEditingTemplate": "editor",
-        "isEditingTheme": "editor",
-        "isOpen": "editor",
         "isReadOnly": "editor",
-        "isStreaming": "editor",
-        "messages": "editor",
-        "newChat": "editor",
-        "open": "editor",
-        "openCodePanel": "editor",
-        "openThemePanel": "editor",
         "pickerAction": "editor",
         "pickerDefaultIcon": "editor",
         "pickerDefaultName": "editor",
         "pickerOpen": "editor",
         "pickerShowDestination": "editor",
-        "redo": "editor",
-        "refreshAssistant": "editor",
-        "schemaJson": "editor",
-        "sendMessage": "editor",
-        "sessions": "editor",
-        "setContentMode": "editor",
         "startFork": "appearance",
-        "startFresh": "appearance",
-        "streamingContent": "editor",
-        "switchSession": "editor",
-        "templateIcon": "editor",
-        "templateName": "editor",
-        "themeDockEdge": "editor",
-        "themePanelOpen": "editor",
-        "toggle": "editor",
-        "toggleCodePanel": "editor",
-        "toggleThemeEditing": "editor",
-        "toggleThemePanel": "editor",
-        "toggleVisualPanel": "editor",
-        "undo": "editor",
-        "visualDockEdge": "editor",
-        "visualPanelOpen": "editor"
+        "startFresh": "appearance"
       },
-      "ambient": [
-        "refreshAssistant",
-        "setContentMode",
-        "startFork",
-        "startFresh",
-        "cancelPicker",
-        "toggle",
-        "open",
-        "close",
-        "toggleCodePanel",
-        "openCodePanel",
-        "closeCodePanel",
-        "toggleThemePanel",
-        "openThemePanel",
-        "closeThemePanel",
-        "toggleVisualPanel"
-      ],
-      "destructive": ["deleteSession", "clearHistory"],
-      "needsArgs": ["switchSession", "deleteSession", "setContentMode", "confirmPicker", "sendMessage"]
+      "ambient": ["startFork", "startFresh", "cancelPicker"],
+      "needsArgs": ["confirmPicker"]
     },
     {
       "name": "identityStore",
       "state": {
-        "available": {
-          "type": "boolean"
-        },
         "canChange": {
           "type": "boolean"
         },
@@ -7082,12 +6850,6 @@
         "did": {
           "type": "string"
         },
-        "keyId": {
-          "type": "string"
-        },
-        "thisDeviceRevoked": {
-          "type": "boolean"
-        },
         "keyLog": {
           "type": "array",
           "properties": ["seq", "position", "icon", "title", "detail", "hash", "hashShort", "thisComputer"]
@@ -7097,9 +6859,6 @@
         },
         "forked": {
           "type": "boolean"
-        },
-        "fork": {
-          "type": "object"
         },
         "custody": {
           "type": "object"
@@ -7117,88 +6876,54 @@
           "type": "string"
         }
       },
-      "actions": ["refresh", "open", "makeIdentity", "startWithoutIdentity"],
+      "actions": ["open", "makeIdentity", "startWithoutIdentity"],
       "groups": {
-        "available": "keys",
         "busy": "keys",
         "canChange": "keys",
         "changeBlocked": "keys",
         "custody": "keys",
         "did": "keys",
         "error": "keys",
-        "fork": "keys",
         "forked": "keys",
-        "keyId": "keys",
         "keyLog": "keys",
         "keyLogLoaded": "keys",
         "lastOutcome": "keys",
         "makeIdentity": "keys",
         "needsFirstRun": "keys",
         "open": "keys",
-        "refresh": "keys",
         "startWithoutIdentity": "keys",
         "status": "keys",
-        "statusLoaded": "keys",
-        "thisDeviceRevoked": "keys"
+        "statusLoaded": "keys"
       },
-      "ambient": ["refresh"],
       "needsArgs": ["open"]
     },
     {
       "name": "interpretationStore",
       "state": {
-        "activity": {
-          "type": "array"
-        },
         "runningCount": {
           "type": "number"
         },
-        "hasActivity": {
-          "type": "boolean"
-        },
         "runningPasses": {
           "type": "array"
-        },
-        "settledPasses": {
-          "type": "array"
-        },
-        "settledCount": {
-          "type": "number"
-        },
-        "capable": {
-          "type": "boolean"
         }
       },
-      "actions": ["dismissSettled"],
+      "actions": [],
       "groups": {
-        "activity": "presence",
-        "capable": "content",
-        "dismissSettled": "view-state",
-        "hasActivity": "presence",
         "runningCount": "presence",
-        "runningPasses": "presence",
-        "settledCount": "presence",
-        "settledPasses": "presence"
-      },
-      "ambient": ["dismissSettled"]
+        "runningPasses": "presence"
+      }
     },
     {
       "name": "presenceStore",
       "state": {
         "calls": {
           "type": "object"
-        },
-        "focusDepth": {
-          "type": "object"
         }
       },
-      "actions": ["setFocusDepth"],
+      "actions": [],
       "groups": {
-        "calls": "presence",
-        "focusDepth": "presence",
-        "setFocusDepth": "agent"
-      },
-      "needsArgs": ["setFocusDepth"]
+        "calls": "presence"
+      }
     },
     {
       "name": "profileStore",
@@ -7215,7 +6940,6 @@
         "saveNameFromPrompt",
         "dismissNamePrompt",
         "completeAccountSetup",
-        "fetchProfile",
         "updateOwnProfile",
         "updateProfileImage",
         "clearProfileImage",
@@ -7225,7 +6949,6 @@
         "clearProfileImage": "agent",
         "completeAccountSetup": "session",
         "dismissNamePrompt": "agent",
-        "fetchProfile": "identity",
         "needsName": "agent",
         "pendingAvatar": "agent",
         "saveNameFromPrompt": "agent",
@@ -7234,12 +6957,10 @@
         "updateOwnProfile": "agent",
         "updateProfileImage": "agent"
       },
-      "ambient": ["fetchProfile"],
       "needsArgs": [
         "setPendingAvatar",
         "saveNameFromPrompt",
         "completeAccountSetup",
-        "fetchProfile",
         "updateOwnProfile",
         "updateProfileImage",
         "clearProfileImage",
@@ -7330,7 +7051,6 @@
         "previewCardStyle",
         "setTypeColor",
         "setSpaceTypeColor",
-        "setSpaceTypePresentation",
         "createOnCanvas",
         "createCardOnCanvas"
       ],
@@ -7385,7 +7105,6 @@
         "setRelationLocation": "content",
         "setRelationshipKind": "content",
         "setSpaceTypeColor": "content",
-        "setSpaceTypePresentation": "content",
         "setTypeColor": "content",
         "undoCanvas": "content",
         "updateRecordField": "content"
@@ -7444,29 +7163,18 @@
         "previewCardStyle",
         "setTypeColor",
         "setSpaceTypeColor",
-        "setSpaceTypePresentation",
         "createOnCanvas",
         "createCardOnCanvas"
       ]
     },
     {
       "name": "routeStore",
-      "state": {
-        "page": {
-          "type": "string"
-        }
-      },
-      "actions": [],
-      "groups": {
-        "page": "view-state"
-      }
+      "state": {},
+      "actions": []
     },
     {
       "name": "runtimeStore",
       "state": {
-        "canAdminister": {
-          "type": "boolean"
-        },
         "canManageTrust": {
           "type": "boolean"
         },
@@ -7666,9 +7374,6 @@
         "pending": {
           "type": "array"
         },
-        "loading": {
-          "type": "boolean"
-        },
         "error": {
           "type": "string"
         },
@@ -7796,7 +7501,6 @@
         "approveConsent": "runtime-admin",
         "authorizedApps": "runtime-admin",
         "backupStatus": "runtime-admin",
-        "canAdminister": "runtime-admin",
         "canBackUp": "runtime-admin",
         "canConfigureAi": "runtime-admin",
         "canConfigureExecutor": "runtime-admin",
@@ -7842,7 +7546,6 @@
         "loadNetworkMetrics": "runtime-admin",
         "loadPeerInfos": "runtime-admin",
         "loadTrustedAgents": "runtime-admin",
-        "loading": "runtime-admin",
         "localAi": "runtime-admin",
         "logLevels": "runtime-admin",
         "mcpEnabled": "runtime-admin",
@@ -7966,9 +7669,6 @@
         "loginLoading": {
           "type": "boolean"
         },
-        "createAgentError": {
-          "type": "string"
-        },
         "createAgentLoading": {
           "type": "boolean"
         },
@@ -8037,7 +7737,6 @@
         "unlock",
         "touchCredential",
         "clearPasswordError",
-        "finishSetup",
         "logout",
         "retryBoot"
       ],
@@ -8045,13 +7744,11 @@
         "bootError": "session",
         "bootState": "session",
         "clearPasswordError": "session",
-        "createAgentError": "session",
         "createAgentLoading": "session",
         "credentialConfirmed": "session",
         "credentialEntered": "session",
         "devFeatures": "session",
         "devTools": "session",
-        "finishSetup": "session",
         "host": "session",
         "hostAccount": "session",
         "identityCapabilities": "session",
@@ -8180,8 +7877,6 @@
         "reorderMembers",
         "toggleMemberExpanded",
         "commitDraft",
-        "replaceDraft",
-        "generateShapeDraft",
         "generateShapeFields",
         "requestGenerateFields",
         "cancelReplaceFields",
@@ -8212,7 +7907,6 @@
         "editingShapeId": "space-settings",
         "expandedMembers": "space-settings",
         "generateIntent": "space-settings",
-        "generateShapeDraft": "space-settings",
         "generateShapeFields": "space-settings",
         "generating": "space-settings",
         "hintBusy": "space-settings",
@@ -8230,7 +7924,6 @@
         "relationshipTargets": "space-settings",
         "removeMember": "space-settings",
         "reorderMembers": "space-settings",
-        "replaceDraft": "space-settings",
         "requestCloseWizard": "space-settings",
         "requestGenerateFields": "space-settings",
         "resetHintEditor": "space-settings",
@@ -8262,7 +7955,6 @@
         "reorderMembers",
         "toggleMemberExpanded",
         "commitDraft",
-        "replaceDraft",
         "cancelReplaceFields",
         "requestCloseWizard",
         "cancelDiscard",
@@ -8280,8 +7972,6 @@
         "setMemberField",
         "reorderMembers",
         "toggleMemberExpanded",
-        "replaceDraft",
-        "generateShapeDraft",
         "deleteShape",
         "openHintEditor",
         "setHintDraft"
@@ -8315,12 +8005,6 @@
           "type": "string"
         },
         "dockGeometry": {
-          "type": "object"
-        },
-        "contentInset": {
-          "type": "object"
-        },
-        "coveredInset": {
           "type": "object"
         },
         "dockResizing": {
@@ -8388,7 +8072,6 @@
         "closeSpaceSettings",
         "beginDockResize",
         "resizeDock",
-        "resizeColumn",
         "endDockResize",
         "fitDock",
         "beginDockMove",
@@ -8399,25 +8082,17 @@
         "endTabDrag",
         "endDockMove",
         "resetDockToLayout",
-        "toggleCustomiseLayout",
         "saveLayout",
         "applyLayout",
         "deleteLayout",
         "snapDock",
-        "insertDock",
         "toggleMaximiseDock",
         "toggleDockDisplace",
         "toggleCollapseDock",
         "toggleStowLane",
-        "revealDock",
-        "openModulePanel",
         "closeModulePanel",
-        "toggleModulePanel",
         "togglePanelsHidden",
-        "breakOut",
         "returnHome",
-        "stackDock",
-        "insertHome",
         "saveArrangementAsTemplate"
       ],
       "groups": {
@@ -8429,15 +8104,12 @@
         "beginDockMove": "host-layout",
         "beginDockResize": "host-layout",
         "beginTabDrag": "host-layout",
-        "breakOut": "host-layout",
         "cancelDestructive": "host-layout",
         "chooseScreenSource": "host-layout",
         "closeModulePanel": "host-layout",
         "closeShellView": "navigation",
         "closeSpaceSettings": "navigation",
         "confirmDestructive": "host-layout",
-        "contentInset": "host-layout",
-        "coveredInset": "host-layout",
         "createSpaceOpen": "space-admin",
         "customisingLayout": "host-layout",
         "deleteLayout": "host-layout",
@@ -8450,8 +8122,6 @@
         "endTabDrag": "host-layout",
         "fitDock": "host-layout",
         "hasPanels": "host-layout",
-        "insertDock": "host-layout",
-        "insertHome": "host-layout",
         "insertSlots": "host-layout",
         "joinSpaceOpen": "space-admin",
         "layoutNames": "host-layout",
@@ -8459,7 +8129,6 @@
         "moveDock": "host-layout",
         "moveTab": "host-layout",
         "movingDock": "host-layout",
-        "openModulePanel": "host-layout",
         "openShellView": "navigation",
         "openSpaceSettings": "navigation",
         "panelFrames": "host-layout",
@@ -8470,10 +8139,8 @@
         "pendingScreenSources": "host-layout",
         "raiseDock": "host-layout",
         "resetDockToLayout": "host-layout",
-        "resizeColumn": "host-layout",
         "resizeDock": "host-layout",
         "returnHome": "host-layout",
-        "revealDock": "host-layout",
         "saveArrangementAsTemplate": "host-layout",
         "saveLayout": "host-layout",
         "setCreateSpaceOpen": "navigation",
@@ -8483,12 +8150,9 @@
         "spaceSettingsFocus": "navigation",
         "spaceSettingsOpen": "navigation",
         "spaceSettingsTab": "navigation",
-        "stackDock": "host-layout",
         "toggleCollapseDock": "host-layout",
-        "toggleCustomiseLayout": "host-layout",
         "toggleDockDisplace": "host-layout",
         "toggleMaximiseDock": "host-layout",
-        "toggleModulePanel": "host-layout",
         "togglePanelsHidden": "host-layout",
         "toggleSpaceSettings": "navigation",
         "toggleStowLane": "host-layout"
@@ -8502,18 +8166,13 @@
         "openSpaceSettings",
         "closeSpaceSettings",
         "resizeDock",
-        "resizeColumn",
         "endDockResize",
         "raiseDock",
         "moveDock",
         "moveTab",
         "endTabDrag",
         "endDockMove",
-        "toggleCustomiseLayout",
-        "revealDock",
-        "openModulePanel",
         "closeModulePanel",
-        "toggleModulePanel",
         "togglePanelsHidden"
       ],
       "needsArgs": [
@@ -8523,7 +8182,6 @@
         "chooseScreenSource",
         "beginDockResize",
         "resizeDock",
-        "resizeColumn",
         "fitDock",
         "beginDockMove",
         "raiseDock",
@@ -8537,31 +8195,17 @@
         "applyLayout",
         "deleteLayout",
         "snapDock",
-        "insertDock",
         "toggleMaximiseDock",
         "toggleDockDisplace",
         "toggleCollapseDock",
         "toggleStowLane",
-        "revealDock",
-        "openModulePanel",
         "closeModulePanel",
-        "toggleModulePanel",
-        "breakOut",
-        "returnHome",
-        "insertHome"
+        "returnHome"
       ]
     },
     {
       "name": "spaceStore",
       "state": {
-        "personalSpaces": {
-          "type": "array",
-          "model": "Space"
-        },
-        "sharedSpaces": {
-          "type": "array",
-          "model": "Space"
-        },
         "spaceList": {
           "type": "array",
           "properties": [
@@ -8587,9 +8231,6 @@
         "routeSpaceUnjoined": {
           "type": "boolean"
         },
-        "creatingSpace": {
-          "type": "boolean"
-        },
         "joiningSpace": {
           "type": "string"
         },
@@ -8608,9 +8249,6 @@
           "type": "object",
           "properties": ["name", "description", "avatar"]
         },
-        "enabledModules": {
-          "type": "array"
-        },
         "taskStates": {
           "type": "array",
           "properties": ["id", "name", "slug", "semantic", "color", "retired", "approvals", "approverKind", "guards"]
@@ -8619,9 +8257,6 @@
           "type": "array",
           "properties": ["id", "name", "slug", "semantic", "color", "retired", "approvals", "approverKind", "guards"]
         },
-        "taskStatesLoaded": {
-          "type": "boolean"
-        },
         "involvementTypes": {
           "type": "array",
           "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
@@ -8629,21 +8264,6 @@
         "offeredInvolvementTypes": {
           "type": "array",
           "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
-        },
-        "involvementTypesLoaded": {
-          "type": "boolean"
-        },
-        "myRoles": {
-          "type": "array"
-        },
-        "rolesLoaded": {
-          "type": "boolean"
-        },
-        "installedModules": {
-          "type": "array"
-        },
-        "requiredModules": {
-          "type": "array"
         },
         "missingModules": {
           "type": "array"
@@ -8659,15 +8279,6 @@
           "type": "array",
           "properties": ["id", "icon", "label", "active", "busy", "concealed"]
         },
-        "spaceViews": {
-          "type": "array"
-        },
-        "routableViews": {
-          "type": "array"
-        },
-        "enabledViewIds": {
-          "type": "array"
-        },
         "sharingOptions": {
           "type": "array"
         },
@@ -8675,9 +8286,6 @@
           "type": "string"
         },
         "starterChoices": {
-          "type": "array"
-        },
-        "mutedAgents": {
           "type": "array"
         },
         "unreadNodeIds": {
@@ -8708,9 +8316,6 @@
         "taskWorkflowEnabled": {
           "type": "boolean"
         },
-        "archivedWorkflows": {
-          "type": "array"
-        },
         "policy": {
           "type": "object",
           "properties": ["loaded", "preset", "permissions", "frozen", "me", "roles", "sentences"]
@@ -8729,7 +8334,6 @@
         "moveCardToColumn",
         "addTaskToColumn",
         "setAttending",
-        "setAgentMuted",
         "markRead",
         "uploadFile",
         "deleteCollection",
@@ -8737,9 +8341,6 @@
         "setModuleEnabled",
         "setSpaceModuleSetting",
         "setAgentModuleSetting",
-        "autoInterpretFor",
-        "setAutoInterpretFor",
-        "canSetInterpretationFor",
         "setAutoInterpret",
         "setThreadMode",
         "setInterpretationTarget",
@@ -8751,8 +8352,6 @@
         "createTaskState",
         "updateTaskState",
         "setTaskWorkflowRule",
-        "addTaskStateEvidence",
-        "removeTaskStateEvidence",
         "approveTaskMove",
         "withdrawTaskMove",
         "setWorkflowArchived",
@@ -8762,28 +8361,20 @@
         "createInvolvementType",
         "updateInvolvementType",
         "setInvolvementTypeRetired",
-        "canAdministerSpace",
         "createRole",
-        "updateRole",
         "grantRole",
         "revokeRole",
         "setPolicyPreset",
         "copyShareLink",
         "copyGuestLink",
         "exportCallTranscript",
-        "exportInterpretationLog",
-        "removeSpaceFromGlobal"
+        "exportInterpretationLog"
       ],
       "groups": {
         "activeModules": "navigation",
-        "addTaskStateEvidence": "signals",
         "addTaskToColumn": "content",
         "agentModuleSettings": "space-settings",
         "approveTaskMove": "content",
-        "archivedWorkflows": "content",
-        "autoInterpretFor": "content",
-        "canAdministerSpace": "navigation",
-        "canSetInterpretationFor": "content",
         "copyGuestLink": "navigation",
         "copyShareLink": "navigation",
         "createInvolvementType": "signals",
@@ -8791,21 +8382,16 @@
         "createRole": "space-settings",
         "createSpace": "space-admin",
         "createTaskState": "signals",
-        "creatingSpace": "space-admin",
         "defaultSharing": "space-admin",
         "deleteCollection": "content",
-        "enabledModules": "space-admin",
-        "enabledViewIds": "navigation",
         "exportCallTranscript": "content",
         "exportInterpretationLog": "content",
         "firstScreenOpen": "content",
         "foreignSpacePrefill": "space-settings",
         "grantRole": "space-settings",
         "initializeAsWeSpace": "space-settings",
-        "installedModules": "agent",
         "interpretationTargets": "space-settings",
         "involvementTypes": "content",
-        "involvementTypesLoaded": "content",
         "joinError": "navigation",
         "joinSlow": "navigation",
         "joinSpace": "navigation",
@@ -8816,33 +8402,23 @@
         "moduleInstallSettings": "space-admin",
         "moduleLaunchers": "navigation",
         "moveCardToColumn": "content",
-        "mutedAgents": "content",
         "myMentions": "content",
-        "myRoles": "content",
         "offeredInvolvementTypes": "content",
         "offeredTaskStates": "content",
         "openBoardFor": "content",
         "orderedSidebarItems": "navigation",
-        "personalSpaces": "navigation",
         "policy": "content",
         "removeBoardColumn": "content",
         "removeSpace": "space-admin",
-        "removeSpaceFromGlobal": "space-admin",
-        "removeTaskStateEvidence": "signals",
         "reorderTaskStates": "signals",
         "reorderViews": "space-settings",
-        "requiredModules": "navigation",
         "revokeRole": "space-settings",
-        "rolesLoaded": "content",
         "root": "content",
         "rootLoaded": "content",
-        "routableViews": "navigation",
         "routeSpaceUnjoined": "navigation",
         "setAgentModuleSetting": "space-settings",
-        "setAgentMuted": "content",
         "setAttending": "content",
         "setAutoInterpret": "space-settings",
-        "setAutoInterpretFor": "content",
         "setInterpretationTarget": "space-settings",
         "setInvolvement": "content",
         "setInvolvementTypeRetired": "signals",
@@ -8857,26 +8433,21 @@
         "setViewEnabled": "space-settings",
         "setWorkflowArchived": "space-settings",
         "shareSpace": "space-admin",
-        "sharedSpaces": "navigation",
         "sharingOptions": "space-admin",
         "spaceList": "navigation",
         "spaceModuleSettings": "space-settings",
-        "spaceViews": "navigation",
         "starterChoices": "space-admin",
         "taskStates": "content",
-        "taskStatesLoaded": "content",
         "taskWorkflowEnabled": "content",
         "unreadNodeIds": "content",
         "updateInvolvementType": "signals",
         "updatePost": "content",
-        "updateRole": "space-settings",
         "updateSpaceMeta": "space-settings",
         "updateTaskState": "signals",
         "uploadFile": "content",
         "withdrawTaskMove": "content"
       },
-      "ambient": ["autoInterpretFor", "canSetInterpretationFor", "canAdministerSpace"],
-      "destructive": ["removeSpace", "deleteCollection", "removeSpaceFromGlobal"],
+      "destructive": ["removeSpace", "deleteCollection"],
       "needsArgs": [
         "createSpace",
         "shareSpace",
@@ -8889,7 +8460,6 @@
         "moveCardToColumn",
         "addTaskToColumn",
         "setAttending",
-        "setAgentMuted",
         "markRead",
         "uploadFile",
         "deleteCollection",
@@ -8897,9 +8467,6 @@
         "setModuleEnabled",
         "setSpaceModuleSetting",
         "setAgentModuleSetting",
-        "autoInterpretFor",
-        "setAutoInterpretFor",
-        "canSetInterpretationFor",
         "setAutoInterpret",
         "setThreadMode",
         "setInterpretationTarget",
@@ -8911,8 +8478,6 @@
         "createTaskState",
         "updateTaskState",
         "setTaskWorkflowRule",
-        "addTaskStateEvidence",
-        "removeTaskStateEvidence",
         "approveTaskMove",
         "withdrawTaskMove",
         "setWorkflowArchived",
@@ -8922,26 +8487,19 @@
         "createInvolvementType",
         "updateInvolvementType",
         "setInvolvementTypeRetired",
-        "canAdministerSpace",
         "createRole",
-        "updateRole",
         "grantRole",
         "revokeRole",
         "setPolicyPreset",
         "copyShareLink",
         "copyGuestLink",
         "exportCallTranscript",
-        "exportInterpretationLog",
-        "removeSpaceFromGlobal"
+        "exportInterpretationLog"
       ]
     },
     {
       "name": "templateStore",
       "state": {
-        "personalTemplates": {
-          "type": "array",
-          "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
         "spaceTemplates": {
           "type": "array",
           "properties": ["id", "meta", "type", "props", "children", "routes"]
@@ -8951,10 +8509,6 @@
           "properties": ["id", "meta", "type", "props", "children", "routes"]
         },
         "myTemplates": {
-          "type": "array",
-          "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
-        "allTemplates": {
           "type": "array",
           "properties": ["id", "meta", "type", "props", "children", "routes"]
         },
@@ -8969,12 +8523,6 @@
         "currentTemplate": {
           "type": "object",
           "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
-        "loading": {
-          "type": "boolean"
-        },
-        "defaultTemplateId": {
-          "type": "string"
         },
         "pendingInstall": {
           "type": "object"
@@ -9001,11 +8549,8 @@
         }
       },
       "actions": [
-        "removeTemplate",
         "deleteTemplate",
         "deleteRefusedTemplate",
-        "installTemplate",
-        "uninstallTemplate",
         "installFromMarketplace",
         "installToSpace",
         "confirmInstall",
@@ -9013,18 +8558,13 @@
         "toggleInstalled",
         "setDefaultTemplate",
         "setAppTemplate",
-        "saveTemplate",
-        "saveTemplateAs",
-        "publishToSpace",
         "deleteMarketplaceTemplate",
-        "publishToMarketplace",
         "setFollowTemplateUpdates",
         "refreshSpaceTemplates",
         "leaveSafeMode",
         "leaveSafeModeInto"
       ],
       "groups": {
-        "allTemplates": "appearance",
         "appTemplateId": "library",
         "appTemplateOptions": "library",
         "brand": "appearance",
@@ -9032,54 +8572,38 @@
         "cancelInstall": "library",
         "confirmInstall": "library",
         "currentTemplate": "view-state",
-        "defaultTemplateId": "library",
         "deleteMarketplaceTemplate": "library",
         "deleteRefusedTemplate": "library",
         "deleteTemplate": "library",
         "followTemplateUpdates": "view-state",
         "installFromMarketplace": "library",
-        "installTemplate": "library",
         "installToSpace": "space-settings",
         "leaveSafeMode": "session",
         "leaveSafeModeInto": "library",
-        "loading": "library",
         "myTemplates": "library",
         "operationLoading": "appearance",
         "pendingInstall": "library",
-        "personalTemplates": "appearance",
-        "publishToMarketplace": "library",
-        "publishToSpace": "library",
         "refreshSpaceTemplates": "appearance",
         "refusedTemplates": "library",
-        "removeTemplate": "library",
         "safeMode": "session",
-        "saveTemplate": "editor",
-        "saveTemplateAs": "editor",
         "setAppTemplate": "library",
         "setDefaultTemplate": "library",
         "setFollowTemplateUpdates": "agent",
         "spaceTemplates": "appearance",
         "templateManagementList": "library",
-        "toggleInstalled": "library",
-        "uninstallTemplate": "library"
+        "toggleInstalled": "library"
       },
       "ambient": ["cancelInstall", "refreshSpaceTemplates"],
-      "destructive": ["removeTemplate", "deleteTemplate", "deleteRefusedTemplate", "deleteMarketplaceTemplate"],
+      "destructive": ["deleteTemplate", "deleteRefusedTemplate", "deleteMarketplaceTemplate"],
       "needsArgs": [
         "deleteTemplate",
         "deleteRefusedTemplate",
-        "installTemplate",
-        "uninstallTemplate",
         "installFromMarketplace",
         "installToSpace",
         "toggleInstalled",
         "setDefaultTemplate",
         "setAppTemplate",
-        "saveTemplate",
-        "saveTemplateAs",
-        "publishToSpace",
         "deleteMarketplaceTemplate",
-        "publishToMarketplace",
         "setFollowTemplateUpdates",
         "leaveSafeModeInto"
       ]
@@ -9091,23 +8615,13 @@
           "type": "array",
           "properties": ["id", "name", "icon", "origin"]
         },
-        "allThemes": {
-          "type": "array",
-          "properties": ["id", "name", "icon", "origin"]
-        },
         "currentTheme": {
           "type": "object",
           "properties": ["id", "name", "icon", "origin"]
         },
-        "defaultThemeId": {
-          "type": "string"
-        },
         "themeManagementList": {
           "type": "array",
           "properties": ["id", "name", "icon", "isBuiltIn", "isInstalled", "isDefault"]
-        },
-        "editingTheme": {
-          "type": "object"
         },
         "operationLoading": {
           "type": "string"
@@ -9115,16 +8629,10 @@
         "spaceThemeHiddenBy": {
           "type": "string"
         },
-        "focusedRole": {
-          "type": "string"
-        },
         "systemThemes": {
           "type": "object"
         },
         "themeMode": {
-          "type": "string"
-        },
-        "themeSide": {
           "type": "string"
         },
         "currentThemeSides": {
@@ -9136,26 +8644,14 @@
         "systemThemeOptions": {
           "type": "array"
         },
-        "themeScope": {
-          "type": "string"
-        },
-        "themeScopePreference": {
-          "type": "string"
-        },
         "themeScopeGlobal": {
           "type": "boolean"
         },
         "themeScopePreviewing": {
           "type": "boolean"
         },
-        "templateThemePending": {
-          "type": "boolean"
-        },
         "useTemplateTheme": {
           "type": "boolean"
-        },
-        "activeTemplateTheme": {
-          "type": "object"
         },
         "themeFork": {
           "type": "object"
@@ -9164,60 +8660,35 @@
       "actions": [
         "setCurrentTheme",
         "setDefaultTheme",
-        "focusRole",
         "setSystemTheme",
         "setThemeMode",
         "setDisplayPreference",
         "setThemeInstalled",
-        "previewThemeScope",
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
         "startEditing",
-        "changeBasePreset",
-        "updateEditingOverrides",
-        "updateEditingCss",
-        "updateEditingMeta",
-        "cancelEditing",
         "createAndStartEditing",
         "startThemeFork",
         "cancelThemeFork",
-        "saveEditingTheme",
-        "saveEditingThemeAs",
         "deleteTheme",
         "installFromMarketplace",
         "installToSpace",
-        "uninstallTheme",
         "deleteMarketplaceTheme",
-        "publishToMarketplace",
-        "publishToSpace",
         "refreshSpaceThemes"
       ],
       "groups": {
-        "activeTemplateTheme": "view-state",
-        "allThemes": "appearance",
         "automaticThemes": "appearance",
-        "cancelEditing": "editor",
         "cancelThemeFork": "appearance",
-        "changeBasePreset": "editor",
         "createAndStartEditing": "editor",
         "currentTheme": "view-state",
         "currentThemeSides": "appearance",
-        "defaultThemeId": "library",
         "deleteMarketplaceTheme": "library",
         "deleteTheme": "library",
         "displayPreferences": "appearance",
-        "editingTheme": "editor",
-        "focusRole": "editor",
-        "focusedRole": "editor",
         "installFromMarketplace": "library",
         "installToSpace": "space-settings",
         "operationLoading": "appearance",
-        "previewThemeScope": "editor",
-        "publishToMarketplace": "library",
-        "publishToSpace": "library",
         "refreshSpaceThemes": "appearance",
-        "saveEditingTheme": "editor",
-        "saveEditingThemeAs": "editor",
         "setCurrentTheme": "appearance",
         "setDefaultTheme": "library",
         "setDisplayPreference": "agent",
@@ -9231,47 +8702,29 @@
         "startThemeFork": "appearance",
         "systemThemeOptions": "agent",
         "systemThemes": "agent",
-        "templateThemePending": "editor",
         "themeFork": "appearance",
         "themeManagementList": "library",
         "themeMode": "appearance",
-        "themeScope": "view-state",
         "themeScopeGlobal": "view-state",
-        "themeScopePreference": "view-state",
         "themeScopePreviewing": "editor",
-        "themeSide": "appearance",
-        "uninstallTheme": "library",
-        "updateEditingCss": "editor",
-        "updateEditingMeta": "editor",
-        "updateEditingOverrides": "editor",
         "useTemplateTheme": "view-state"
       },
-      "ambient": ["focusRole", "previewThemeScope", "startThemeFork", "cancelThemeFork", "refreshSpaceThemes"],
-      "destructive": ["deleteTheme", "uninstallTheme", "deleteMarketplaceTheme"],
+      "ambient": ["startThemeFork", "cancelThemeFork", "refreshSpaceThemes"],
+      "destructive": ["deleteTheme", "deleteMarketplaceTheme"],
       "needsArgs": [
         "setCurrentTheme",
         "setDefaultTheme",
-        "focusRole",
         "setSystemTheme",
         "setThemeMode",
         "setDisplayPreference",
         "setThemeInstalled",
-        "previewThemeScope",
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
-        "changeBasePreset",
-        "updateEditingOverrides",
-        "updateEditingCss",
-        "updateEditingMeta",
         "createAndStartEditing",
-        "saveEditingThemeAs",
         "deleteTheme",
         "installFromMarketplace",
         "installToSpace",
-        "uninstallTheme",
-        "deleteMarketplaceTheme",
-        "publishToMarketplace",
-        "publishToSpace"
+        "deleteMarketplaceTheme"
       ]
     },
     {
@@ -9324,7 +8777,6 @@
         }
       },
       "actions": [
-        "refreshWorkflows",
         "openWorkflow",
         "closeWorkflow",
         "loadHistory",
@@ -9342,15 +8794,12 @@
         "addStep",
         "removeStep",
         "moveStep",
-        "renameStep",
-        "setStepHint",
         "updateStep",
         "addBranch",
         "setBranchEnd",
         "setRule",
         "addException",
         "removeException",
-        "setApprovals",
         "addEvidence",
         "removeEvidence"
       ],
@@ -9375,19 +8824,15 @@
         "open": "content",
         "openWorkflow": "view-state",
         "recordWorkflows": "content",
-        "refreshWorkflows": "content",
         "removeEvidence": "view-state",
         "removeException": "view-state",
         "removeStep": "view-state",
-        "renameStep": "view-state",
         "saveDraft": "space-settings",
-        "setApprovals": "view-state",
         "setBranchEnd": "view-state",
         "setDraftEntities": "view-state",
         "setDraftHint": "view-state",
         "setDraftLabel": "view-state",
         "setRule": "view-state",
-        "setStepHint": "view-state",
         "startWorkflow": "content",
         "startable": "content",
         "updateStep": "view-state",
@@ -9396,7 +8841,6 @@
         "workflowsLoaded": "content"
       },
       "ambient": [
-        "refreshWorkflows",
         "openWorkflow",
         "closeWorkflow",
         "loadHistory",
@@ -9409,15 +8853,12 @@
         "addStep",
         "removeStep",
         "moveStep",
-        "renameStep",
-        "setStepHint",
         "updateStep",
         "addBranch",
         "setBranchEnd",
         "setRule",
         "addException",
         "removeException",
-        "setApprovals",
         "addEvidence",
         "removeEvidence"
       ],
@@ -9436,15 +8877,12 @@
         "addStep",
         "removeStep",
         "moveStep",
-        "renameStep",
-        "setStepHint",
         "updateStep",
         "addBranch",
         "setBranchEnd",
         "setRule",
         "addException",
         "removeException",
-        "setApprovals",
         "addEvidence",
         "removeEvidence"
       ]

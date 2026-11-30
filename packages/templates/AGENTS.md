@@ -41,7 +41,7 @@ on an optional module — it resolves to nothing where the module is not install
 Iterating over store data:
 {
   "type": "$each",
-  "props": { "items": { "$": "spaceStore.personalSpaces" }, "as": "space" },
+  "props": { "items": { "$": "navigation.mySpaces" }, "as": "space" },
   "children": [
     {
       "type": "we-button",

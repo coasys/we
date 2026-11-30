@@ -61,7 +61,6 @@ export interface SpaceStore {
   /** All Space models the agent holds, across every joined dataset. */
   mySpaces: Accessor<Space[]>;
   personalSpaces: Accessor<Space[]>;
-  sharedSpaces: Accessor<Space[]>;
   /** Every joined dataset the agent can act on, space or not — the spaces list. See {@link SpaceListEntry}. */
   spaceList: Accessor<SpaceListEntry[]>;
   /**
@@ -600,7 +599,6 @@ export interface SpaceStore {
    * Made to be handed to a person or a model investigating why a call extracted what it did.
    */
   exportInterpretationLog: (callId: string) => Promise<void>;
-  removeSpaceFromGlobal: (spaceUuid: string) => Promise<void>;
   updateSpaceInCache: (dataset: AppDataset, updates: Partial<Space>) => void;
 
   // Boot wiring (used by the boot controller, not by schemas)

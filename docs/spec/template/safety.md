@@ -176,9 +176,17 @@ catalog's `we-iframe`, which owns its sandbox.
 
 - `srcdoc`, on anything;
 - a lower-case `on…` prop holding text, on a native element (an inline script);
-- a URL prop (`href`, `src`, `srcset`, `action`, `formaction`, `poster`, `data`, `background`,
-  `ping`, `cite`, `codebase`, `manifest`, `xlink:href`) whose value starts, after white space, with
-  `javascript:` or `vbscript:` (in any case), or with `data:` and is not an image, audio or video.
+- a URL prop (`href`, `src`, `srcset`, `image`, `action`, `formaction`, `poster`, `data`,
+  `background`, `ping`, `cite`, `codebase`, `manifest`, `xlink:href`) whose value starts, after white
+  space, with `javascript:` or `vbscript:` (in any case), or with `data:` and is not an image, audio
+  or video; and `tracks` when any track's `src` is such a value;
+- on a native element, where a form sends its fields (`action`, `formaction`, `method`,
+  `formmethod`, `enctype`, `formenctype`, `formtarget`), and a field's `form`, which joins it to a
+  form elsewhere on the page.
+
+**A native form never submits.** The host stops its submission, whether or not it names an
+address, and runs the template's own `onSubmit`: submitting sends every field to a URL, the page's
+own included, which is a way out for whatever the template drew into one.
 
 > **Why an allowlist.** An element nobody thought about is one nobody vetted, and HTML keeps growing.
 > A denylist is right only until the next element.
@@ -191,7 +199,8 @@ Implemented by: [`templateElements.ts`](../../../packages/schema-system/shared/s
 Pinned by (the refusals): render vectors `render.safety.native-tags` (`script`, `iframe` and `svg` mount nothing),
 `render.safety.native-tags-more`, `render.safety.javascript-href` (literal and computed),
 `render.safety.url-schemes`, `render.safety.inline-handler-text`, `render.safety.srcdoc`;
-[`templateElements.test.ts`](../../../packages/schema-system/shared/src/templateElements.test.ts).
+[`templateElements.test.ts`](../../../packages/schema-system/shared/src/templateElements.test.ts),
+[`nativeForm.test.tsx`](../../../packages/schema-system/frameworks/solid/tests/nativeForm.test.tsx).
 
 ## Expressions are inert
 

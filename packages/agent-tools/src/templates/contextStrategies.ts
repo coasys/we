@@ -347,6 +347,9 @@ function storesIn(known: ReadonlySet<string>, ...texts: string[]): Set<string> {
   return found;
 }
 
+/** The most of a budget any one reference entry may take. */
+const ENTRY_SHARE = 0.25;
+
 /** The component and store entries a request implicates, as `selectReference` picks them. */
 export interface SelectedReference {
   componentsIntro: string;
@@ -386,7 +389,12 @@ export function selectReference(
     What fits the budget is decided with the request's own words first — they say what the change is
     about, where the template's tags only say what it might touch — and stores before components'
     long tail. The entries then come out in the order `lookup` has always written them.
+
+    No one entry may take more than a share of the budget. A store's entry can run to nearly the
+    whole of it, and taken greedily it would leave out every component the template uses; named
+    instead, it is still one lookup away, and the components a change most often touches still fit.
   */
+  const largest = budget * ENTRY_SHARE;
   const priority: [Entries, string][] = [
     ...named.map((name): [Entries, string] => [components, name]),
     ...[...wantedStores].map((name): [Entries, string] => [stores, name]),
@@ -399,7 +407,7 @@ export function selectReference(
     const key = `${from === stores ? 's' : 'c'}:${name}`;
     const entry = from.entries.get(name);
     if (!entry || kept.has(key) || omitted.includes(name)) continue;
-    if (entry.length > left) omitted.push(name);
+    if (entry.length > left || entry.length > largest) omitted.push(name);
     else {
       kept.add(key);
       left -= entry.length;

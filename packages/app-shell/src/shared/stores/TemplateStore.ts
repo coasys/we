@@ -198,7 +198,6 @@ export interface TemplateStore {
    */
   setSpaceTemplateOverride: (templateId: string, spaceUuid?: string) => Promise<void>;
   // State
-  personalTemplates: Accessor<TemplateSchema[]>;
   spaceTemplates: Accessor<TemplateSchema[]>;
   builtInTemplates: Accessor<TemplateSchema[]>;
   myTemplates: Accessor<TemplateSchema[]>;
@@ -219,7 +218,6 @@ export interface TemplateStore {
   updateTemplate: (newTemplate: TemplateSchema) => void;
   replaceTemplate: (newTemplate: TemplateSchema) => void;
   switchTemplate: (newTemplateId: string) => void;
-  removeTemplate: () => Promise<void>;
   deleteTemplate: (templateId: string) => Promise<void>;
   /**
    * Write templates into the agent's library under the ids they carry, updating any already there,
@@ -636,7 +634,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   };
   const [installedIds, setInstalledIds] = signal<Set<string>>(new Set());
   const changeInstalled = (next: (now: Set<string>) => Set<string>) => setInstalledIds(next(untrack(installedIds)));
-  const [spaceTemplateIdSet, setSpaceTemplateIdSet] = signal<Set<string>>(new Set());
   const [loading, setLoading] = signal(true);
   /** The template on screen: a live document the renderer lends, edited in place. */
   const live = deps.liveTemplates(initialTemplate);
@@ -670,14 +667,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       session.devTools(),
       devOnlyTemplateIds,
     );
-
-  const personalTemplates = () => {
-    const installed = installedIds();
-    const spaceIds = spaceTemplateIdSet();
-    return spaceChoosable().filter(
-      (t) => !spaceIds.has(t.id || '') && (isBuiltInTemplateId(t.id || '') || installed.has(t.id || '')),
-    );
-  };
 
   const spaceTemplates = () => spaceChoosable().filter((t) => t._fromSpace);
 
@@ -981,7 +970,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   function clearSpaceTemplates() {
     const spaceIds = new Set(spaceTemplateMap.keys());
     spaceTemplateMap.clear();
-    setSpaceTemplateIdSet(new Set<string>());
     if (spaceIds.size === 0) return;
     // Remove only _fromSpace entries — personal templates with the same slug must stay
     changeAll((prev) => prev.filter((t) => !t._fromSpace));
@@ -1050,7 +1038,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       read.schemas.forEach((t) => t.id && next.add(t.id));
       return next;
     });
-    setSpaceTemplateIdSet(read.ids);
   }
 
   /**
@@ -1112,7 +1099,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
           cached.ids.forEach((id) => next.add(id));
           return next;
         });
-        setSpaceTemplateIdSet(cached.ids);
       }
       return;
     }
@@ -1477,8 +1463,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
    *
    * There were six setters and three of them forgot. `saveTemplateAs` was the one that mattered:
    * it is how both "Start fresh" and "Fork" arrive, and `starterTemplate` is hand-written with no
-   * ids, so a brand-new template was inert to the first click anybody gave it. `removeTemplate`
-   * dropped to a raw `emptyTemplate` the same way.
+   * ids, so a brand-new template was inert to the first click anybody gave it.
    *
    * So there is one committer and `setCurrentTemplate` is not called anywhere else. Ensuring at the
    * point of commit rather than at each call site is what makes "did this path remember?" a question
@@ -1593,28 +1578,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     } else {
       console.error(`TemplateStore: switchTemplate - Invalid templateId "${newTemplateId}"`);
     }
-  }
-
-  async function removeTemplate() {
-    const templateId = onScreen().id;
-
-    // If it's a saved template, delete its record
-    if (templateId && savedTemplateMap.has(templateId)) {
-      const template = savedTemplateMap.get(templateId)!;
-      savedTemplateMap.delete(templateId);
-      setAllTemplates(allTemplates().filter((t) => t.id !== templateId));
-      changeInstalled((prev) => {
-        const next = new Set(prev);
-        next.delete(templateId);
-        return next;
-      });
-      // Unlink from AgentSettings and delete template
-      const prefs = datasetStore.agentSettings();
-      if (prefs) await prefs.removeHiddenTemplates(template).catch(() => {});
-      template.delete?.().catch((err: unknown) => console.error('TemplateStore: delete error', err));
-    }
-
-    commitTemplate(emptyTemplate);
   }
 
   /** Delete a template by ID (does not need to be the current template) */
@@ -2555,7 +2518,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     templateOverrideOptions,
     setSpaceTemplateOverride,
     // State
-    personalTemplates,
     spaceTemplates,
     builtInTemplates: builtInTemplatesAccessor,
     myTemplates,
@@ -2574,7 +2536,6 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     updateTemplate,
     replaceTemplate,
     switchTemplate,
-    removeTemplate,
     deleteTemplate,
     writeLibraryTemplates,
     writeSpaceTemplates,
