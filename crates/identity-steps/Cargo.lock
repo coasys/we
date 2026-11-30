@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "ad4m-hash-chain"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=86d97d83d9bbf86b3fe52bd19bda473eb0b5e643#86d97d83d9bbf86b3fe52bd19bda473eb0b5e643"
+source = "git+https://github.com/coasys/ad4m?rev=ebdc0f9cf1acb14b51b00cb7906994f9682aef4e#ebdc0f9cf1acb14b51b00cb7906994f9682aef4e"
 dependencies = [
  "bs58",
  "ed25519-dalek",
@@ -18,7 +18,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-client"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=86d97d83d9bbf86b3fe52bd19bda473eb0b5e643#86d97d83d9bbf86b3fe52bd19bda473eb0b5e643"
+source = "git+https://github.com/coasys/ad4m?rev=ebdc0f9cf1acb14b51b00cb7906994f9682aef4e#ebdc0f9cf1acb14b51b00cb7906994f9682aef4e"
 dependencies = [
  "ad4m-hash-chain",
  "ad4m-identity-core",
@@ -37,7 +37,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-core"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=86d97d83d9bbf86b3fe52bd19bda473eb0b5e643#86d97d83d9bbf86b3fe52bd19bda473eb0b5e643"
+source = "git+https://github.com/coasys/ad4m?rev=ebdc0f9cf1acb14b51b00cb7906994f9682aef4e#ebdc0f9cf1acb14b51b00cb7906994f9682aef4e"
 dependencies = [
  "ad4m-hash-chain",
  "base64",
@@ -61,7 +61,7 @@ dependencies = [
 [[package]]
 name = "ad4m-ldk"
 version = "0.13.0-test-1"
-source = "git+https://github.com/coasys/ad4m?rev=86d97d83d9bbf86b3fe52bd19bda473eb0b5e643#86d97d83d9bbf86b3fe52bd19bda473eb0b5e643"
+source = "git+https://github.com/coasys/ad4m?rev=ebdc0f9cf1acb14b51b00cb7906994f9682aef4e#ebdc0f9cf1acb14b51b00cb7906994f9682aef4e"
 dependencies = [
  "ad4m-model-derive",
  "futures",
@@ -76,7 +76,7 @@ dependencies = [
 [[package]]
 name = "ad4m-model-derive"
 version = "0.13.0-test-1"
-source = "git+https://github.com/coasys/ad4m?rev=86d97d83d9bbf86b3fe52bd19bda473eb0b5e643#86d97d83d9bbf86b3fe52bd19bda473eb0b5e643"
+source = "git+https://github.com/coasys/ad4m?rev=ebdc0f9cf1acb14b51b00cb7906994f9682aef4e#ebdc0f9cf1acb14b51b00cb7906994f9682aef4e"
 dependencies = [
  "proc-macro2",
  "quote",
