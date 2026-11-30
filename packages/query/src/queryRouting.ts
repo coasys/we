@@ -34,7 +34,7 @@
  * gap: the rows come back correct, one named feature is silently ignored. Refusing there would block
  * a working screen over a bug elsewhere, so it proceeds and hands back a diagnostic instead.
  */
-import type { QueryAdapter, QueryOptions } from './dataSource';
+import type { QueryAdapter, QueryOptions } from './queryAdapter';
 import type { CapabilityGap } from './queryCapabilities';
 import { compileQuery, type FlatQuery } from './queryCompiler';
 

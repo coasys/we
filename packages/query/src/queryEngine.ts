@@ -8,7 +8,7 @@
  * foreign key) — the minimal shape any in-memory dataset can provide.
  */
 import type { Aggregation, Filter, IncludeMap, QueryIR, Scope, SortKey } from './queryIR';
-import { RECORD_TYPE_KEY } from './recordContract';
+import { RECORD_TYPE_KEY } from './recordType';
 import { filterMatches } from './whereMatch';
 
 export type Row = Record<string, unknown> & { id: string | number };
