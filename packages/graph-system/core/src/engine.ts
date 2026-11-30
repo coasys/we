@@ -941,7 +941,7 @@ export class GraphEngine {
           opens after the load runs the same read again on the backend, a moment after this one — on
           a large canvas, the whole canvas read twice every time it is opened.
         */
-        if (this.context.watchRead && this.watching() && !this.watchers.has(key) && !opened.has(key)) {
+        if (this.context.watchRead && this.watching() && !superseded() && !this.watchers.has(key) && !opened.has(key)) {
           const { rows, stop } = this.context.watchRead(target, this.onWatchedChange(key));
           opened.set(key, stop);
           return rows.then(keep);
@@ -1085,6 +1085,12 @@ export class GraphEngine {
    * or when the template asked for a graph that does not move.
    */
   private syncWatchers(read: ReadonlyMap<string, WatchTarget>, opened: Map<string, () => void> = new Map()): void {
+    // After `dispose` nothing is followed again: a watch put in `watchers` now would never be stopped.
+    if (this.disposed) {
+      for (const stop of opened.values()) stop();
+      opened.clear();
+      return;
+    }
     const wanted = this.watching() ? read : new Map<string, WatchTarget>();
 
     for (const [key, stop] of this.watchers) {
@@ -1139,6 +1145,15 @@ export class GraphEngine {
 
   dispose(): void {
     this.disposed = true;
+    /*
+      A load still reading belongs to nobody now. Superseded, it stops the watches it opened as it read
+      (`release`) when it returns, rather than handing them to `syncWatchers` after the loop below has
+      already stopped the rest. Before this, leaving a large canvas while it loaded left its live reads
+      running for the rest of the session, each holding its whole result: over a gigabyte, still
+      growing after the canvas had gone.
+    */
+    this.loadGeneration++;
+    this.loadAbort?.abort();
     if (this.layoutTimer) clearTimeout(this.layoutTimer);
     if (this.watchTimer) clearTimeout(this.watchTimer);
     if (this.foldTimer) clearTimeout(this.foldTimer);
