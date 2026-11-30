@@ -20,7 +20,7 @@ import { selfDids } from './personProfile';
  */
 export function sameTemplateContent(a: TemplateSchema, b: TemplateSchema): boolean {
   const bare = (t: TemplateSchema) => {
-    const { templateVersion: _v, author: _a, _fromSpace: _s, ...rest } = t;
+    const { templateVersion: _v, author: _a, _fromSpace: _s, _fromStranger: _f, ...rest } = t;
     return JSON.stringify(rest);
   };
   return bare(a) === bare(b);

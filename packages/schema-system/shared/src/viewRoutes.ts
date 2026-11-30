@@ -87,7 +87,15 @@ export type ResolvedView = {
 };
 
 /** Keys that belong to a template but mean nothing on a route node, stripped on the way in. */
-const TEMPLATE_ONLY = ['id', 'meta', 'author', 'templateVersion', 'schemaVersion', '_fromSpace'] as const;
+const TEMPLATE_ONLY = [
+  'id',
+  'meta',
+  'author',
+  'templateVersion',
+  'schemaVersion',
+  '_fromSpace',
+  '_fromStranger',
+] as const;
 
 /**
  * Where one template stops and another begins, marked in the DOM.

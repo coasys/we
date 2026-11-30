@@ -46,7 +46,12 @@ export function templateBag(): Stores | null {
 }
 
 /*
-  The chrome bag, lent for the mirror-image case.
+  The chrome bag, lent for the mirror-image cases.
+
+  WE's own parts placed by an app (`host.sidebar`, `host.signIn.form`) are host-authored, and an app
+  somebody installed is drawn with a narrower bag than chrome. `HostPartBody` draws each such part
+  with this one, so the sign-in form inside an installed app's screen keeps its AI setup step though
+  the app could not name one member of it.
 
   A module's declared card — the part a block contribution names — is module-authored, and a module
   renders against the chrome bag exactly as its panels do. But the card is drawn *inside* a
@@ -67,4 +72,26 @@ export function provideChromeBag(bag: Stores): () => void {
 /** The chrome bag, or `null` before the provider has built one. */
 export function chromeBag(): Stores | null {
   return chrome;
+}
+
+/*
+  The pre-sign-in bag, for an installed app's own sign-in screen.
+
+  The screen is placed in the boot-screen slot, which is drawn with the chrome bag; the screen itself
+  is a stranger's, so `AppSignInScreen` draws it with this instead. WE's sign-in form inside it is a
+  host part, and goes back to the chrome bag through `HostPartBody`.
+*/
+let signIn: Stores | null = null;
+
+/** Publish the pre-sign-in bag. Returns the take-back. */
+export function provideSignInBag(bag: Stores): () => void {
+  signIn = bag;
+  return () => {
+    if (signIn === bag) signIn = null;
+  };
+}
+
+/** The pre-sign-in bag, or `null` before the provider has built one. */
+export function signInBag(): Stores | null {
+  return signIn;
 }

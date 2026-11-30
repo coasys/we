@@ -1,0 +1,228 @@
+/**
+ * What an installed app is drawn with.
+ *
+ * An app somebody installed is a stranger's work, drawn around every space: at the app tier, cut to
+ * what they agreed to, with gestures enforced and the host asking before anything destructive. WE's
+ * own parts it places are WE's, and drawn with WE's grants — which is what keeps the AI step of the
+ * sign-in form working inside an app's own sign-in screen.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { appGrants, buildStrangerBag } from '@shared/bundles/appTier';
+import { bootScreenTemplate, judgeBundle } from '@shared/bundles/judgeBundle';
+import { hostPartTree, resolveParts } from '@shared/registries/moduleParts';
+import { provideChromeBag } from '@shared/registries/templateBag';
+import {
+  APP_TIER,
+  buildTemplateBag,
+  CHROME_TIER,
+  inspectTemplateSurface,
+  PRE_SIGN_IN_TIER,
+  SPACE_TIER,
+} from '@shared/registries/templateSurface';
+import { HostPartBody, placedInputs } from '@solid/components/HostPartBody';
+import { chromeComponentRegistry } from '@solid/registries/componentRegistry';
+import { cleanup, fireEvent, render } from '@solidjs/testing-library';
+import { CORE_MANIFEST } from '@we/entities/manifest';
+import { markReactive, readBundle, runWithGesture, type SchemaNode } from '@we/schema-shared';
+import { RenderSchema } from '@we/schema-solid';
+import type { JSX } from 'solid-js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+afterEach(cleanup);
+
+const installed = (groups: string[] | undefined) => ({
+  builtIn: (id: string) => id === 'shipped',
+  granted: (id: string) => (id === 'theirs' && groups ? { groups, modules: [], recordTypes: [] } : undefined),
+});
+const from = (bundle?: string) => (bundle ? { source: { bundle, version: '1', piece: 'app' } } : {});
+
+describe('the tiers', () => {
+  it('give an app everything chrome has but the backend’s administration and the editor', () => {
+    expect(APP_TIER).not.toContain('runtime-admin');
+    expect(APP_TIER).not.toContain('editor');
+    expect([...APP_TIER, 'runtime-admin', 'editor'].sort()).toEqual([...CHROME_TIER].sort());
+  });
+
+  it('give a sign-in screen only what signing in needs', () => {
+    expect([...PRE_SIGN_IN_TIER].sort()).toEqual(['appearance', 'navigation', 'session']);
+  });
+});
+
+describe('which groups the app in use is drawn with', () => {
+  it('is chrome for an app not from a bundle', () => {
+    expect(appGrants(from(), installed(undefined))).toBeNull();
+  });
+
+  it('is the whole app tier for a bundle the deployment builds in', () => {
+    expect(appGrants(from('shipped'), installed(undefined))).toBe(APP_TIER);
+  });
+
+  it('is the app tier cut to what was agreed for an installed one', () => {
+    expect(appGrants(from('theirs'), installed(['content', 'session', 'runtime-admin']))).toEqual([
+      'content',
+      'session',
+    ]);
+  });
+
+  it('is the space tier for an app from the marketplace, whatever bundle it names', () => {
+    expect(appGrants({ ...from('shipped'), _fromStranger: true }, installed(undefined))).toBe(SPACE_TIER);
+    expect(appGrants({ ...from('theirs'), _fromStranger: true }, installed([...APP_TIER]))).toBe(SPACE_TIER);
+    expect(appGrants({ _fromStranger: true }, installed(undefined))).toBe(SPACE_TIER);
+  });
+
+  it('is the space tier for an install with no grant on record', () => {
+    expect(appGrants(from('theirs'), installed(undefined))).toBe(SPACE_TIER);
+    expect(appGrants(from('removed'), installed(undefined))).toBe(SPACE_TIER);
+  });
+});
+
+describe('what a placement hands one of WE’s parts', () => {
+  const reading = (value: unknown) => markReactive(() => value);
+
+  it('is the value a read answers, over WE’s own words', () => {
+    expect(placedInputs('host.signIn.form', { unlockLabel: reading('Enter') })).toEqual({
+      unlockLabel: 'Enter',
+      passwordLabel: '',
+    });
+  });
+
+  it('never a handler: the part keeps its own words rather than run the app’s code in chrome', () => {
+    const handler = vi.fn(() => 'Enter');
+    expect(placedInputs('host.signIn.form', { unlockLabel: handler })).toEqual({
+      unlockLabel: 'Login',
+      passwordLabel: '',
+    });
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe('an installed app’s bag', () => {
+  const asked = <T,>(fn: () => T): T => runWithGesture({ at: {} as Event }, fn);
+
+  function appBag(grants = APP_TIER) {
+    const trustAgent = vi.fn();
+    const confirmRemoval = vi.fn(async () => {});
+    const switchAccount = vi.fn();
+    const confirm = vi.fn(async () => true);
+    const stores = {
+      runtimeStore: { trustAgent, canAdminister: () => true },
+      accountStore: { confirmRemoval, switchAccount },
+    };
+    return { bag: buildStrangerBag(stores, grants, confirm), trustAgent, confirmRemoval, switchAccount, confirm };
+  }
+
+  it('cannot reach runtimeStore.trustAgent', () => {
+    const { bag } = appBag();
+    expect((bag.runtimeStore as Record<string, unknown> | undefined)?.trustAgent).toBeUndefined();
+  });
+
+  it('asks the host before a destructive action, and runs it only when the person agrees', async () => {
+    const { bag, confirm, confirmRemoval } = appBag();
+    await asked(() => (bag.accountStore as { confirmRemoval: () => Promise<void> }).confirmRemoval());
+    expect(confirm).toHaveBeenCalledWith('accountStore.confirmRemoval', []);
+    expect(confirmRemoval).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses an action nobody asked for', () => {
+    const { bag, switchAccount } = appBag();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    (bag.accountStore as { switchAccount: (id: string) => void }).switchAccount('other');
+    expect(switchAccount).not.toHaveBeenCalled();
+    asked(() => (bag.accountStore as { switchAccount: (id: string) => void }).switchAccount('other'));
+    expect(switchAccount).toHaveBeenCalledWith('other');
+  });
+});
+
+const coasys = readBundle(
+  JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../bundles/coasys.bundle.json'), 'utf-8')),
+).bundle!;
+
+describe('judging an installed app', () => {
+  it('reports a reach for runtime-admin as blocked rather than granting it', () => {
+    const judged = judgeBundle(
+      {
+        ...coasys,
+        app: {
+          ...coasys.app!,
+          children: [
+            { type: 'we-button', props: { onClick: { $invoke: 'runtimeStore.trustAgent', args: ['did:x'] } } },
+          ],
+        },
+      },
+      {
+        requiredBy: () => [],
+        hasModule: () => true,
+        moduleInstalled: () => true,
+        moduleName: (id) => id,
+        vocabulary: CORE_MANIFEST.entities,
+      },
+    );
+    expect(judged.blocked).toContain('runtimeStore.trustAgent');
+    expect(judged.groups).not.toContain('runtime-admin');
+  });
+});
+
+describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
+  const screen = bootScreenTemplate(coasys);
+
+  it('reaches nothing past the pre-sign-in tier itself', () => {
+    expect(inspectTemplateSurface(screen, PRE_SIGN_IN_TIER).blocked).toEqual([]);
+  });
+
+  it('places a form whose AI step the pre-sign-in tier could not draw', () => {
+    const form = hostPartTree('host.signIn.form')!;
+    const blocked = inspectTemplateSurface(form, PRE_SIGN_IN_TIER).blocked.map((reference) => reference.path);
+    expect(blocked).toContain('runtimeStore.skipAiSetup');
+    expect(inspectTemplateSurface(form, CHROME_TIER).blocked).toEqual([]);
+  });
+
+  it('still reaches the AI step: the form is drawn with the chrome bag', async () => {
+    const skipAiSetup = vi.fn();
+    const sessionStore = {
+      signInStep: () => 'setUpAi',
+      bootState: () => 'finishing',
+      isGuest: () => false,
+    };
+    const runtimeStore = {
+      aiSetupOptions: () => ['skip'],
+      skipAiSetup,
+      finishAiSetup: () => {},
+      localAi: () => ({}),
+      aiModels: () => [],
+    };
+    const accountStore = { isFirstRun: () => true, activeAccount: () => null, accounts: () => [] };
+    const templateStore = { brand: () => ({ name: 'Coasys', active: true }) };
+    const stores = { sessionStore, runtimeStore, accountStore, templateStore };
+
+    const release = provideChromeBag(buildTemplateBag(stores as never, { grants: CHROME_TIER }) as never);
+    try {
+      // The screen at the pre-sign-in tier, its frames stood down to their children: what is tested is
+      // which bag each part of the tree reads, not the frame around a placed part.
+      const signIn = buildStrangerBag(stores, PRE_SIGN_IN_TIER, async () => true);
+      expect(signIn.runtimeStore).toEqual({});
+      const registry = {
+        ...chromeComponentRegistry,
+        PartFrame: (props: { children?: JSX.Element }) => <>{props.children}</>,
+        HostPartBody,
+      };
+      const { meta: _meta, ...node } = screen;
+      const resolved = resolveParts(node as SchemaNode) as SchemaNode;
+      const { container } = render(() => (
+        <RenderSchema node={resolved as never} stores={signIn as never} registry={registry as never} />
+      ));
+      const button = await vi.waitFor(() => {
+        const found = [...container.querySelectorAll('we-button')].find((el) =>
+          el.textContent?.includes('Continue without AI'),
+        );
+        expect(found).toBeDefined();
+        return found!;
+      });
+      fireEvent.click(button);
+      expect(skipAiSetup).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+    }
+  });
+});

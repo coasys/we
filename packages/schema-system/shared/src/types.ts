@@ -353,6 +353,14 @@ export type TemplateSchema = SchemaNode & {
   meta: TemplateMeta;
   _fromSpace?: boolean;
   /**
+   * Read into the person's library from outside it — the marketplace — rather than made here or
+   * brought by a bundle they installed. Set by the library from the record's `origin` each time it
+   * reads one, and taken away from every other: never what the template's own JSON says. A template
+   * that has it is drawn at the space tier wherever it is drawn, an app included, and its `source` is
+   * dropped as it is read.
+   */
+  _fromStranger?: boolean;
+  /**
    * The bundle this template came from: its id, the version installed, and the piece's own id in
    * it. Absent for a template somebody made here. Written by every install so a later version of
    * the same bundle can be recognised as an update to these templates, not a second copy of them.

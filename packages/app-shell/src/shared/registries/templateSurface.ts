@@ -117,12 +117,13 @@ export const SPACE_TIER: readonly CapabilityGroup[] = [
 ];
 
 /**
- * What host-authored chrome gets — the sidebar, settings, the marketplace, the boot screen.
+ * What WE's own chrome gets — the sidebar, settings, the marketplace, the boot screen — and what
+ * the person's own library templates are accepted at.
  *
- * Everything, today, because all chrome is bundled with the app. When chrome becomes a marketplace
- * category the grant becomes per-template: `meta.requires` names groups, the install screen shows
- * them, and the bag is built from what was granted. Nothing here needs to change for that — which
- * is the reason for expressing the tiers as group lists rather than as two hand-written bags.
+ * Everything, because all of it is written in this repo and reviewed here. An app somebody
+ * installed is not: it is drawn at {@link APP_TIER}, capped again by what they agreed to when they
+ * installed it. The tiers are group lists rather than hand-written bags so that a narrower grant is
+ * one more list, never a second mechanism.
  */
 export const CHROME_TIER: readonly CapabilityGroup[] = [
   ...SPACE_TIER,
@@ -134,25 +135,59 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
   'runtime-admin',
   'editor',
   /*
-    Chrome only, for now. Harmless in itself, but a template able to write to the clipboard can show
-    one thing beside its copy button and put another there — what you paste into a terminal is not
-    what you read. A community's template is the one whose author you have not vetted, so it waits
-    until somebody decides it should have it.
+    Chrome and installed apps only. Harmless in itself, but a template able to write to the
+    clipboard can show one thing beside its copy button and put another there — what you paste into
+    a terminal is not what you read. A community's template is the one whose author nobody vetted,
+    so it waits until somebody decides it should have it. An installed app reaches it only where
+    the person agreed to it at install, where it is named.
   */
   'clipboard',
   /*
-    Chrome only, and decided so: a space template learns nothing of who a person is beyond their
-    profile — not their identifier, not their devices, not that a key log exists.
+    Chrome and installed apps only, and decided so: a space template learns nothing of who a person
+    is beyond their profile — not their identifier, not their devices, not that a key log exists.
 
-    Chrome includes an installed app and its pages (`judgeBundle`), not only what ships with WE: one
-    bag serves every chrome template, so an app the person installed can ask for a change as WE's own
-    Settings can. The guard is the change itself: the backend asks the person wherever it keeps the
-    master key and shows what will be signed, and nothing is signed without them. Narrowing these to
-    the app's own chrome waits for grants per template, which this tier list is shaped for.
+    An installed app may ask for a change as WE's own Settings can, since an app that brings its own
+    first-run screen has to be able to make an identity. The guard is the change itself: the backend
+    asks the person wherever it keeps the master key and shows what will be signed, and nothing is
+    signed without them.
   */
   'keys',
   'devices',
 ];
+
+/**
+ * The most an installed app can be granted, for the app it draws around every space and for its
+ * pages. WE's chrome less the two groups no app needs and no stranger should hold:
+ *
+ * - `runtime-admin`: trusting another agent, importing a database, restarting the network, the AI
+ *   endpoint and its key. The backend's own administration, which is WE's Settings page and nobody
+ *   else's.
+ * - `editor`: driving the editing surface. The entry points a template needs (fork, start fresh,
+ *   edit) are `appearance`; the rest is the editor's own working state.
+ *
+ * A ceiling, not a grant: an app is drawn with this cut down to the groups the person agreed to when
+ * they installed it (`bundles/appTier.ts`), so an app that changes after the install asks again
+ * rather than inherits. The bag it is drawn with enforces gestures and puts the host's confirmation
+ * in front of every destructive action, as a space template's does — an app is a stranger's work.
+ *
+ * WE's own pieces an app places (`host.sidebar`, `host.signIn.form`) are still drawn with the chrome
+ * bag: grants follow authorship, so the sign-in form an app places keeps its AI setup step though
+ * the app around it could not name one member of it.
+ */
+export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
+  (group) => group !== 'runtime-admin' && group !== 'editor',
+);
+
+/**
+ * What an installed app's sign-in screen gets, whoever installed it.
+ *
+ * Fixed rather than taken from consent, because consent cannot be read yet: what somebody agreed to
+ * is kept in their own settings, which open only once they have signed in, and the screen is chosen
+ * per device before anybody has. So it is the least a sign-in screen needs — who is signing in and
+ * how (`session`), the app's own name and mark (`appearance`), and the way to a page (`navigation`).
+ * The form at its centre is WE's own part, drawn with the chrome bag.
+ */
+export const PRE_SIGN_IN_TIER: readonly CapabilityGroup[] = ['session', 'appearance', 'navigation'];
 
 /** Host wiring: never in any template bag, at any tier. */
 const WIRING = 'wiring' as const;
@@ -1091,6 +1126,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Appearance, so every template can name the app it is in — WE's own, or a bundle's brand.
     brand: state('appearance'),
     appTemplate: WIRING,
+    // The groups the app in use is drawn with, and its own sign-in screen: read by the host as it
+    // builds the bags, never by a template.
+    appGrants: WIRING,
+    grantsOf: WIRING,
+    appBootScreen: WIRING,
     // The overlay opens a bundle's page through this; a template opens one with `openShellView`.
     bundlePage: WIRING,
     operationLoading: state('appearance'),
