@@ -13,7 +13,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { resolveDock } from '../src/shared/dockGeometry';
+import { resolveDock } from '../src/shared/kernels/dockLayout';
 import type { DockEntry } from '../src/shared/registries/dockRegistry';
 import { dockFrame } from '../src/shared/registries/dockRegistry';
 

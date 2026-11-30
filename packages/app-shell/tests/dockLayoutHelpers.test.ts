@@ -92,7 +92,7 @@ import {
   type Viewport,
   widestMin,
   withChromeCovered,
-} from '../src/shared/dockGeometry';
+} from '../src/shared/kernels/dockLayout';
 
 const desktop = { width: 1600, height: 900 };
 const laptop = { width: NARROW_VIEWPORT_PX - 100, height: 700 };

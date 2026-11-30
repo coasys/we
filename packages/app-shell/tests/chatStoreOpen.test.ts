@@ -15,7 +15,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NARROW_VIEWPORT_PX } from '../src/shared/dockGeometry';
+import { NARROW_VIEWPORT_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { type ChatStore, createChatStore } from '../src/shared/stores/ChatStore';
 import { reactivityPorts } from './support/engines';

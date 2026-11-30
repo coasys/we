@@ -3,7 +3,7 @@
  * opened while the interface asks for them, a template may open more instances, and the arrangement
  * on screen can be saved back as a template. Part of `ShellStore` — see `../ShellStore.ts`.
  */
-import { arrangedPanel, edgeOfSnap } from '@shared/dockGeometry';
+import { arrangedPanel, edgeOfSnap } from '@shared/kernels/dockLayout';
 import { isAppPanel } from '@shared/panelScope';
 import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
 import { moduleRegistry } from '@shared/registries/moduleRegistry';

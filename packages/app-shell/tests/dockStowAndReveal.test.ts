@@ -1,13 +1,13 @@
 /**
  * Getting a panel out of the way, and back into sight — driven through the real shell store.
  *
- * The pure geometry is covered in `dockGeometry.test.ts`. What only the store can show is the
+ * The pure geometry is covered in `dockLayoutHelpers.test.ts`. What only the store can show is the
  * sequencing: which panel a drop raises, that a fold reaches every tab in a seat, that a lane put
  * away is one strip with a tab per panel, and that bringing a hidden panel forward says so.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { COLLAPSED_PX, STRIP_PX } from '../src/shared/dockGeometry';
+import { COLLAPSED_PX, STRIP_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
 import type { ShellStore } from '../src/shared/stores/ShellStore';

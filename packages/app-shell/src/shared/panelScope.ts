@@ -13,7 +13,7 @@ export const APP_PANEL_SCOPE = 'app';
 /**
  * Which panels belong on the screen right now — the shell's, the section's, and the route filter.
  *
- * Pure and out here for the reason `recordNavigation.ts` and `dockGeometry.ts` are: two decisions
+ * Pure and out here for the reason `recordNavigation.ts` and `kernels/dockLayout.ts` are: two decisions
  * live in it that are invisible when they go wrong. A section's panel silently outranking the
  * shell's would move somebody's furniture in an interface that never asked for it, and a route
  * filter that dropped a panel it should have kept *unregisters* the dock — throwing away its scroll

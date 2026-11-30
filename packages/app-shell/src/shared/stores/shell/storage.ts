@@ -3,7 +3,7 @@
  * layouts, home lanes, panel instances — and the reading of values stored by older versions.
  * Part of `ShellStore`; the reasoning for each key is beside it.
  */
-import { type FloatPlacement } from '@shared/dockGeometry';
+import { type FloatPlacement } from '@shared/kernels/dockLayout';
 import { type PanelInstance } from '@shared/registries/panelInstances';
 
 import { createPersisted, type Persisted, storedRecord } from '../../persisted';

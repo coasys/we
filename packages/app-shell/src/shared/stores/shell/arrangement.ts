@@ -5,7 +5,7 @@
  * view-state contract member answers is here; the geometry that draws it is `docks.ts`.
  * Part of `ShellStore` — see `../ShellStore.ts`.
  */
-import { type FloatPlacement, frontOf } from '@shared/dockGeometry';
+import { type FloatPlacement, frontOf } from '@shared/kernels/dockLayout';
 import { APP_PANEL_SCOPE } from '@shared/panelScope';
 import { dockRegistry } from '@shared/registries/dockRegistry';
 import { type PanelInstance } from '@shared/registries/panelInstances';

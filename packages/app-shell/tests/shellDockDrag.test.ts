@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { MIN_FLOAT_PX } from '../src/shared/dockGeometry';
+import { MIN_FLOAT_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
 import { reactivityPorts } from './support/engines';

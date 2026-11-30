@@ -28,7 +28,7 @@ import {
   thicknessOf,
   TITLE_BAR_PX,
   unlaned,
-} from '@shared/dockGeometry';
+} from '@shared/kernels/dockLayout';
 import { dockRegistry, dockTitle } from '@shared/registries/dockRegistry';
 import { HOME_SECTION_ATTR, homeLanes } from '@shared/registries/homeLanes';
 import { declaredPanelOf } from '@shared/registries/panelInstances';

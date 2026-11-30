@@ -27,7 +27,7 @@
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { COLLAPSED_PX, FRAME_BORDER_PX, type SnapPoint } from '../dockGeometry';
+import { COLLAPSED_PX, FRAME_BORDER_PX, type SnapPoint } from '../kernels/dockLayout';
 import { createRegistry } from './createRegistry';
 import { registerPanelContent } from './panelContents';
 import { TEMPLATE_DOCK_STORE_ID } from './templatePanels';
@@ -587,7 +587,7 @@ export function frameBox(entry: DockEntry): SchemaNode {
           transition: 'opacity 300 ease',
           [DOCK_CONTENT_ATTR]: entry.id,
           /*
-            Room for chrome painted over a maximised panel — see `padTop` in dockGeometry.
+            Room for chrome painted over a maximised panel — see `padTop` in the dock layout kernel.
 
             Absent for every other placement, which is why this is a geometry field rather
             than a constant: a floating or snapped panel is clamped out of those bands

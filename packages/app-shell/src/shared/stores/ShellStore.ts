@@ -8,7 +8,7 @@
  * which is the *overlay-scoped* memory router mounted inside the overlay; this store is
  * app-level, because the controls that open an overlay render outside it.
  *
- * Written against the reactivity port. The geometry is `dockGeometry.ts`, pure; this store reads the
+ * Written against the reactivity port. The geometry is `kernels/dockLayout.ts`, pure; this store reads the
  * registry, the window and its own signals, and hands their values to it.
  */
 import type { DockEdge } from '@we/module-shared';
@@ -25,7 +25,7 @@ import type {
   LaneSection,
   ResizeSide,
   SnapPoint,
-} from '../dockGeometry';
+} from '../kernels/dockLayout';
 import type { PlatformPort } from '../platform/port';
 import type { PlatformAdapter, ScreenSource } from '../platform/types';
 import type { AppFrameState } from '../registries/appFrame';

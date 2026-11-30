@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { FloatPlacement } from '../src/shared/dockGeometry';
+import type { FloatPlacement } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { PLACEMENTS_KEY } from '../src/shared/stores/shell/storage';

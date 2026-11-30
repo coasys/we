@@ -17,7 +17,7 @@ import '@we/primitives';
 // renderer measured without it is measured without its padding, its placeholder and its field.
 import '@we/block-solid/styles';
 
-import { edgeOfSnap } from '@shared/dockGeometry';
+import { edgeOfSnap } from '@shared/kernels/dockLayout';
 import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
 import { provideChromeBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';

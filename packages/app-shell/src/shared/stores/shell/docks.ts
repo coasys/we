@@ -2,7 +2,7 @@
  * The docks: what each registered panel asks for and where it is placed, every panel's resolved box,
  * the lanes at the window's edges, what the content gives up and what is covered, and the actions
  * that rearrange panels without a drag — snap, fold, put a lane away, reveal, full screen, put every
- * panel away. The arithmetic is `dockGeometry.ts`; this reads the registry, the window and the
+ * panel away. The arithmetic is `kernels/dockLayout.ts`; this reads the registry, the window and the
  * arrangement, and hands their values to it. Part of `ShellStore` — see `../ShellStore.ts`.
  */
 import { dockIsOffered } from '@shared/dockGating';
@@ -39,7 +39,7 @@ import {
   unlaned,
   type Viewport,
   withChromeCovered,
-} from '@shared/dockGeometry';
+} from '@shared/kernels/dockLayout';
 import {
   DOCK_CONTENT_ATTR,
   DOCK_FRAME_ATTR,
@@ -1194,7 +1194,7 @@ export function createShellDocks(deps: {
       if (!request?.edge) return;
       const placement = placementOf(request);
       // A panel that was displacing keeps displacing when moved to another edge, and gives it up on
-      // a corner, where the idea has no meaning. See the rule in dockGeometry.
+      // a corner, where the idea has no meaning. See the rule in the dock layout kernel.
       const stays = placement.displace && edgeOfSnap(snap) !== null;
       // Parking one panel in a corner takes it off every lane, so its lane coordinates go with it —
       // `seat` above all, which would otherwise fuse this card into a stack it is not part of. A panel
@@ -1332,7 +1332,7 @@ export function createShellDocks(deps: {
       if (!request?.edge) return;
       const placement = placementOf(request);
       // Refused rather than hidden on a corner: the control stays in the menu wherever the panel is,
-      // and declines the one arrangement it cannot honour. See `displaces` in dockGeometry.
+      // and declines the one arrangement it cannot honour. See `displaces` in the dock layout kernel.
       if (!placement.displace && edgeOfSnap(placement.snap) === null) return;
       // A panel that stops taking room has no strip to be in, and coming back should not find one.
       const { stowed: _stowed, ...rest } = placement;

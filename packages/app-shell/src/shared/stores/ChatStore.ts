@@ -29,7 +29,7 @@
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../distinctSignal';
-import { NARROW_VIEWPORT_PX } from '../dockGeometry';
+import { NARROW_VIEWPORT_PX } from '../kernels/dockLayout';
 import { APP_PANEL_SCOPE } from '../panelScope';
 import type { PlatformPort } from '../platform/port';
 
