@@ -16,7 +16,7 @@ source of nodes writes an expander and nothing in the core changes.
 
 | Package               | Role                                                                                                                      | Depends on                   |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `@we/graph-protocol`  | Contracts only — addressing, expanders, layouts, renderers, behaviours, style rules, the JSON spec. Erases at build time. | nothing                      |
+| `@we/graph-protocol`  | Contracts only — addressing, expanders, layouts, renderers, behaviours, style rules, the JSON spec. Erases at build time. | `@we/query`, for types only  |
 | `@we/graph-core`      | The engine: store, expansion state, viewport, spatial index, styling, behaviours. No framework, no backend.               | protocol                     |
 | `@we/graph-expanders` | First-party expanders and seed sources.                                                                                   | protocol                     |
 | `@we/graph-layouts`   | Force (d3-force), tree, radial, grid, manual.                                                                             | protocol, d3-force           |
