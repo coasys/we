@@ -205,13 +205,14 @@ modules ──▶ shell ──▶ backend-shared ◀── backend-inmemory
      │                    ▲      │
      └──▶ schema-kit ──▶ schema-shared
                                  ▼
-                               query
+                               query ◀── graph-protocol (types only)
 ```
 
 - **Dependencies point inward** toward the contract packages.
 - **`@we/query` is the innermost**: the query language, depending on nothing. `@we/backend-shared`
   re-exports it, so a backend or a template reaches it through the contract as before, and a package
-  that describes reads without needing a backend can import it directly.
+  that describes reads without needing a backend imports it directly: `@we/graph-protocol` names its
+  query type, type-only, so it still has nothing at run time.
 - **No sideways edges.** No `templates → modules`, no `modules → modules`, no `backend-* → shell`.
   `@we/schema-kit` exists because of this rule rather than despite it: a module wanting a fragment the
   kit already had could only reach it through `modules → templates`, so the portable half moved inward
