@@ -6,8 +6,9 @@
  *
  * **Built inside the space store.** It compiles the space's task states (the space store's
  * `stores/space/taskStates.ts`), the board drawing the space's work moves through it, and the
- * `spaceStore` members that front it (`taskWorkflowEnabled`, `setTaskWorkflowRule`, `archivedWorkflows`
- * …) are where templates read them; a template asks for a task's move, or takes its vote back, through
+ * `spaceStore` members that front it (`taskWorkflowEnabled`, `archivedWorkflows` …) are where
+ * templates read them — the rule moves follow is `core.setTaskWorkflowRule`, which only whoever
+ * administers the space may change; a template asks for a task's move, or takes its vote back, through
  * `workflowStore.moveRecord` and `withdrawRecord`. So the space store builds it after its task states and before its
  * content, and returns it; the composition hands it to the workflow store, built after, whose
  * `moveRecord` and `withdrawRecord` for the task workflow are this part's. Its runs are watched through
@@ -88,7 +89,7 @@ interface AgreedMove {
 
 export interface TaskStateWorkflowDeps extends Pick<
   SpaceContext,
-  'reactivity' | 'platform' | 'toasts' | 'sessionStore' | 'datasetStore' | 'operations'
+  'reactivity' | 'platform' | 'toasts' | 'sessionStore' | 'datasetStore' | 'operations' | 'runCore'
 > {
   /** The space on screen, whose rule for moving tasks and archive list are read off its record. */
   currentSpace: Accessor<Space | null>;
@@ -101,7 +102,7 @@ export interface TaskStateWorkflowDeps extends Pick<
   taskStatesRead: Accessor<boolean>;
   /** The models the space on screen adopted, whose declarations say which field holds a record's state. */
   shapes?: Accessor<SpaceShapeView[]>;
-  writes: Pick<SpaceWrites, 'writeSpaceFields' | 'writeSpaceSetting'>;
+  writes: Pick<SpaceWrites, 'publishSpaceFields' | 'reportSpaceSave'>;
   /** Whether this agent administers the space on screen — the roles' answer. */
   canAdministerCurrentSpace: () => boolean;
   /** The space's task workflow as the board draws it — the app's one, published here. */
@@ -127,7 +128,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     watches,
   } = deps;
   const { memo, effect, untrack, onCleanup } = reactivity;
-  const { writeSpaceFields, writeSpaceSetting } = writes;
+  const { publishSpaceFields, reportSpaceSave } = writes;
 
   /*
     The space's task states as a workflow — see `shared/taskWorkflow.ts` for when a space has one and
@@ -654,28 +655,24 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     if (!ds || !space) return;
     if (!canAdministerCurrentSpace()) throw new Error('Only whoever administers this space can archive its workflows');
     if (!name || idListOf(space.archivedWorkflows).includes(name) === archived) return;
-    await writeSpaceSetting(ds, space, 'setWorkflowArchived', 'archivedWorkflows', { workflow: name, archived });
+    let written: string[];
+    try {
+      written = await deps.runCore<string[]>(
+        'setWorkflowArchived',
+        { space: space.id, workflow: name, archived },
+        ds.handle,
+      );
+    } catch (error) {
+      reportSpaceSave('archivedWorkflows', error);
+      throw error;
+    }
+    publishSpaceFields(ds, { archivedWorkflows: written });
   }
 
-  /** See the interface. Persisted on the space the way `setWorkflowArchived` is. */
-  async function setTaskWorkflowRule(rule: '' | 'next' | 'next-and-back'): Promise<void> {
-    const ds = datasetStore.currentDataset();
-    const space = currentSpace();
-    if (!ds || !space) return;
-    if (!canAdministerCurrentSpace()) throw new Error('Only whoever administers this space can change how tasks move');
-    const next = rule === 'next' || rule === 'next-and-back' ? rule : '';
-    if ((space.taskWorkflowRule ?? '') === next) return;
-    await writeSpaceFields(ds, space, { taskWorkflowRule: next });
-  }
-
-  const members: Pick<
-    SpaceStore,
-    'taskWorkflowEnabled' | 'archivedWorkflows' | 'setWorkflowArchived' | 'setTaskWorkflowRule'
-  > = {
+  const members: Pick<SpaceStore, 'taskWorkflowEnabled' | 'archivedWorkflows' | 'setWorkflowArchived'> = {
     taskWorkflowEnabled,
     archivedWorkflows,
     setWorkflowArchived,
-    setTaskWorkflowRule,
   };
 
   return {

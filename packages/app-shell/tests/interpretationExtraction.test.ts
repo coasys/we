@@ -76,13 +76,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
             provideInterpretationEnroller: () => () => {},
           } as never,
-          spaces,
           navigation: { members: { currentSpace: onScreen, root } },
           writes,
           canAdministerCurrentSpace: () => admin.yes,
         });
       }),
     );
+    // As `wireHost` registers them.
+    for (const [name, steps] of Object.entries(extraction.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
     await spaces.members.loadSpaces();
     h.datasets.show('ds-a');
     setOnScreen(spaces.heldSpace(await h.datasets.get('ds-a'))!);
@@ -131,34 +133,45 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
     expect(stored?.autoExtract).toBe(true);
 
+    // The space's own collection: whoever administers the space decides, and the operation holds it.
+    const handle = (await h.datasets.get('ds-a')).handle;
+    const [space] = await Space.findAll(handle, {});
+    await Space.update(handle, space.id, { root: collections.own } as never);
     setRoot(collections.own);
     admin.yes = false;
     expect(extraction.members.canSetInterpretationFor(collections.own)).toBe(false);
     expect(extraction.members.canSetInterpretationFor(collections.inherits)).toBe(true);
-    await extraction.members.setAutoInterpretFor(collections.own, false);
-    expect(h.toasts.said.at(-1)).toContain('Only someone who administers this space');
+    await expect(extraction.members.setAutoInterpretFor(collections.own, false)).rejects.toMatchObject({
+      code: 'notAdmin',
+    });
+    expect(h.toasts.said.at(-1)).toBe(
+      'error: Only whoever administers this space can change how its own conversation is interpreted.',
+    );
   });
 
   it('narrows the space’s list to what could be extracted, and writes each switch on the one before', async () => {
     const { extraction, spaces, h } = await build({ extractionTargets: ['TaskBlock', 'Retired'] as never });
     expect(extraction.members.interpretationTargets()).toEqual(['TaskBlock']);
-    await Promise.all([
-      extraction.members.setInterpretationTarget('EventBlock', true),
-      extraction.members.setInterpretationTarget('NoteBlock', true),
-    ]);
     const ds = await h.datasets.get('ds-a');
+    const space = spaces.heldSpace(ds)!.id;
+    // Two switches pressed before either landed: the second reads the first's list (`serial`).
+    await Promise.all([
+      h.ctx.runCore('setSpaceInterpretation', { space, entity: 'EventBlock', on: true }),
+      h.ctx.runCore('setSpaceInterpretation', { space, entity: 'NoteBlock', on: true }),
+    ]);
     const [stored] = await Space.findAll(ds.handle, {});
     expect(stored.extractionTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
     expect(spaces.heldSpace(ds)?.extractionTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
   });
 
   it('keeps an earlier switch when a live row from before it lands after the save, we#608', async () => {
-    const { extraction, spaces, h } = await build({ extractionTargets: ['TaskBlock'] as never });
+    const { spaces, h } = await build({ extractionTargets: ['TaskBlock'] as never });
     const ds = await h.datasets.get('ds-a');
-    await extraction.members.setInterpretationTarget('EventBlock', true);
+    const space = spaces.heldSpace(ds)!.id;
+    await h.ctx.runCore('setSpaceInterpretation', { space, entity: 'EventBlock', on: true });
     // The live read of the record, started before that write, answers now with the list from before it.
     spaces.members.updateSpaceInCache(ds, { extractionTargets: ['TaskBlock'] } as never);
-    await extraction.members.setInterpretationTarget('NoteBlock', true);
+    await h.ctx.runCore('setSpaceInterpretation', { space, entity: 'NoteBlock', on: true });
     const [stored] = await Space.findAll(ds.handle, {});
     expect(stored.extractionTargets).toEqual(['TaskBlock', 'EventBlock', 'NoteBlock']);
     expect(spaces.heldSpace(ds)?.extractionTargets).toEqual(['TaskBlock', 'EventBlock', 'NoteBlock']);

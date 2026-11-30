@@ -82,7 +82,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     Promise.all(ids((await read(h, boardId))?.children).map(async (id) => [(await read(h, id))?.slug, id] as const));
 
   it('keeps the space’s board’s columns with the vocabulary', async () => {
-    const { h, content, setOffered } = await build();
+    const { h, setOffered } = await build();
     const handle = (await h.datasets.get('ds-a')).handle;
     const root = await CollectionBlock.create(handle, { kind: 'space' });
     const space = await Space.create(handle, { uuid: 'ds-a', name: 'The Allotment', root: root.id });
@@ -94,8 +94,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       states: ['todo', 'done'],
     })) as string;
 
-    await content.members.addStateToSpaceBoard('blocked', 'Blocked');
-    await content.members.addStateToSpaceBoard('todo', 'To do');
+    // Naming a state is what gives the space's board its column: the operation's own, for every caller.
+    await h.ctx.runCore('createTaskState', { space: space.id, name: 'Blocked' });
     expect((await columnsOf(h, board)).map(([slug]) => slug)).toEqual(['todo', 'done', 'blocked']);
     expect(h.toasts.said).toEqual([]);
   });

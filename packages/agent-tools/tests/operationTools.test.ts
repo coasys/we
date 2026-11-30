@@ -137,7 +137,7 @@ describe('a record whose creation has rules', () => {
       entity: 'TaskState',
       fields: { name: 'Later', retired: true },
     });
-    expect(extra.text).toMatch(/^Error: A TaskState is made from name, semantic, icon, color — not retired\./);
+    expect(extra.text).toMatch(/^Error: A TaskState is made from space, name, semantic, icon, color — not retired\./);
   });
 });
 

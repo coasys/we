@@ -26,6 +26,7 @@ import type { SpaceStarter } from '@we/schema-shared';
 import { datasetOfHandle } from '../../datasetIdentity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
+import { oneAtATime } from '../../oneAtATime';
 import { selfDids } from '../../personProfile';
 import { perSpace } from '../../perSpace';
 import {
@@ -614,6 +615,16 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     await reloadPolicy();
   }
 
+  /*
+    One change to a role at a time, per role, and one change of preset at a time: each reads what is
+    held before it writes — whether the space has the role yet, whether a person already holds it, the
+    preset in force — so two quick presses on one role must not both read before either wrote. Roles,
+    grants and the policy are never an operation's to write (they are what judges every write), so
+    they are queued here, by `oneAtATime`, the way an operation's `serial` key would queue it.
+  */
+  const queue = oneAtATime();
+  const byRole = (slug: string) => `role ${slug}`;
+
   const members: Pick<
     SpaceStore,
     | 'canAdministerSpace'
@@ -633,12 +644,12 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     roles: roleViews,
     myRoles,
     rolesLoaded,
-    createRole,
-    updateRole,
-    grantRole,
-    revokeRole,
+    createRole: (config) => queue(byRole(deriveSlug(config?.name?.trim() ?? '')), () => createRole(config)),
+    updateRole: (slug, updates) => queue(byRole(slug), () => updateRole(slug, updates)),
+    grantRole: (slug, agent) => queue(byRole(slug), () => grantRole(slug, agent)),
+    revokeRole: (slug, agent) => queue(byRole(slug), () => revokeRole(slug, agent)),
     policy: currentPolicyView,
-    setPolicyPreset,
+    setPolicyPreset: (preset) => queue('policy', () => setPolicyPreset(preset)),
   };
 
   return { members, policyCheck };

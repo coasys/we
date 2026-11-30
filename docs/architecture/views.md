@@ -148,11 +148,11 @@ the first two; not yet.
 
 ## Where to look
 
-| What                            | Where                                                                                                            |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| The marker and its expansion    | `packages/schema-system/shared/src/viewRoutes.ts`                                                                |
-| Resolution rules (pure, tested) | `packages/app-shell/src/shared/viewResolution.ts`                                                                |
-| The three layers, wired         | `packages/app-shell/src/shared/stores/space/modules.ts` (`spaceStore.spaceViews` / `viewNav` / `setViewEnabled`) |
-| Built-in views                  | `packages/templates/views/`                                                                                      |
-| Which ones this build ships     | `we-seed.json`'s `views` → `bundledViews.generated.ts`                                                           |
-| Configuring them                | Settings → Spaces & data → a space → Sections                                                                    |
+| What                            | Where                                                                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The marker and its expansion    | `packages/schema-system/shared/src/viewRoutes.ts`                                                                                                                          |
+| Resolution rules (pure, tested) | `packages/app-shell/src/shared/viewResolution.ts`                                                                                                                          |
+| The three layers, wired         | `packages/app-shell/src/shared/stores/space/modules.ts` (`spaceStore.spaceViews` / `viewNav`; the community's list written by `core.setViewEnabled` / `core.reorderViews`) |
+| Built-in views                  | `packages/templates/views/`                                                                                                                                                |
+| Which ones this build ships     | `we-seed.json`'s `views` → `bundledViews.generated.ts`                                                                                                                     |
+| Configuring them                | Settings → Spaces & data → a space → Sections                                                                                                                              |

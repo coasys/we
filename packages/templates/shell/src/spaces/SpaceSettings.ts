@@ -2,6 +2,7 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
 import { attributeRow } from '@we/template-kit';
 
+import { onSpace } from './onSpace.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
 import { spaceSectionsSection } from './SpaceSections.ts';
@@ -147,14 +148,12 @@ const saveMetaOnBlur = [
       condition: { $: 'local.metaDirty' },
       then: [
         { $setLocal: 'saving', value: true },
-        {
-          $invoke: 'spaceStore.updateSpaceMeta',
-          args: [{ name: { $: 'local.editName' }, description: { $: 'local.editDescription' } }, { $: 'space.id' }],
+        onSpace('updateSpaceMeta', 'name: local.editName, description: local.editDescription', {
           onFinally: [
             { $setLocal: 'metaDirty', value: false },
             { $setLocal: 'saving', value: false },
           ],
-        },
+        }),
       ],
     },
   },
@@ -184,11 +183,17 @@ const discoveryRow: SchemaNode = attributeRow({
       checked: isListed,
       labelOn: 'Listed',
       labelOff: 'Hidden',
-      onChange: {
-        $invoke: 'spaceStore.updateSpaceMeta',
-        args: [{ discovery: expr`${isListed} ? 'hidden' : 'listed'` }, { $: 'space.id' }],
-      },
+      onChange: onSpace('updateSpaceMeta', `discovery: ${isListed.$} ? 'hidden' : 'listed'`),
     },
+  },
+});
+
+/** Write the place the editor holds, or take the place away when it holds none. */
+const saveLocation = (extra: Record<string, unknown> = {}) => ({
+  $if: {
+    condition: { $: 'local.location' },
+    then: onSpace('updateSpaceMeta', 'location: local.location', extra),
+    else: onSpace('updateSpaceMeta', 'clearLocation: true', extra),
   },
 });
 
@@ -196,11 +201,7 @@ const saveLocationOnBlur = [
   {
     $if: {
       condition: { $: 'local.locationDirty' },
-      then: {
-        $invoke: 'spaceStore.updateSpaceMeta',
-        args: [{ location: { $: 'local.location' } }, { $: 'space.id' }],
-        onFinally: [{ $setLocal: 'locationDirty', value: false }],
-      },
+      then: saveLocation({ onFinally: [{ $setLocal: 'locationDirty', value: false }] }),
     },
   },
 ];
@@ -231,10 +232,7 @@ const locationRow: SchemaNode = attributeRow({
               size: 'sm',
               variant: 'solid',
               tone: 'danger',
-              onClick: [
-                { $setLocal: 'location', value: null },
-                { $invoke: 'spaceStore.updateSpaceMeta', args: [{ location: null }, { $: 'space.id' }] },
-              ],
+              onClick: [{ $setLocal: 'location', value: null }, onSpace('updateSpaceMeta', 'clearLocation: true')],
             },
             children: [
               { type: 'we-icon', props: { name: 'trash' } },
@@ -267,13 +265,7 @@ const locationEditor: SchemaNode = {
                 longitude: { $: 'local.location.longitude' },
                 // Saved immediately rather than on blur: picking a place on a map is a deliberate,
                 // finished act, and there is no field to leave.
-                onChange: [
-                  { $setLocal: 'location', value: { $: 'event.detail' } },
-                  {
-                    $invoke: 'spaceStore.updateSpaceMeta',
-                    args: [{ location: { $: 'local.location' } }, { $: 'space.id' }],
-                  },
-                ],
+                onChange: [{ $setLocal: 'location', value: { $: 'event.detail' } }, saveLocation()],
               },
             },
           ],
@@ -745,10 +737,7 @@ const moduleRow: SchemaNode = {
                 size: 'sm',
                 checked: { $: 'mod.enabled' },
                 disabled: { $: '!space.canAdminister' },
-                onChange: {
-                  $invoke: 'spaceStore.setModuleEnabled',
-                  args: [{ $: 'mod.id' }, { $: 'event.detail' }, { $: 'space.id' }],
-                },
+                onChange: onSpace('setModuleEnabled', 'module: mod.id, on: event.detail'),
               },
             },
           ],
@@ -793,13 +782,13 @@ const modulesSection: SchemaNode = {
 function settingControl(options: {
   value: SchemaProp;
   disabled: SchemaProp;
-  action: string;
-  args: SchemaProp[];
+  /** The handler writing the value the control reports, given the expression for it. */
+  write: (detail: string) => SchemaProp;
 }): SchemaNode {
-  const { value, disabled, action, args } = options;
-  // A bare `event.detail`, never wrapped: an operator object around it would be evaluated at render
-  // time, before the event exists. The same rule as the module switches above.
-  const write = { $invoke: action, args: [...args, { $: 'event.detail' }] };
+  const { value, disabled } = options;
+  // `event.detail` read where the handler's argument is evaluated — when the event fires, never at
+  // render time, before the event exists. The same rule as the module switches above.
+  const write = options.write('event.detail');
   return {
     type: '$if',
     props: {
@@ -910,10 +899,7 @@ const moduleSettingsSection: SchemaNode = {
                           props: {
                             variant: 'ghost',
                             size: 'xs',
-                            onClick: {
-                              $invoke: 'spaceStore.setSpaceModuleSetting',
-                              args: [{ $: 'setting.group' }, { $: 'setting.key' }],
-                            },
+                            onClick: onSpace('setSpaceModuleSetting', 'group: setting.group, key: setting.key'),
                           },
                           children: ['Use default'],
                         },
@@ -939,8 +925,10 @@ const moduleSettingsSection: SchemaNode = {
                           settingControl({
                             value: { $: `${MINE}.value` },
                             disabled: { $: `${MINE}.locked` },
-                            action: 'spaceSettings.setMyModuleSetting',
-                            args: [{ $: 'setting.group' }, { $: 'setting.key' }],
+                            write: (detail) => ({
+                              $invoke: 'spaceSettings.setMyModuleSetting',
+                              args: [{ $: 'setting.group' }, { $: 'setting.key' }, { $: detail }],
+                            }),
                           }),
                         ),
                       },
@@ -950,8 +938,8 @@ const moduleSettingsSection: SchemaNode = {
                       settingControl({
                         value: { $: 'setting.value' },
                         disabled: { $: '!space.canAdminister || setting.locked' },
-                        action: 'spaceStore.setSpaceModuleSetting',
-                        args: [{ $: 'setting.group' }, { $: 'setting.key' }],
+                        write: (detail) =>
+                          onSpace('setSpaceModuleSetting', `group: setting.group, key: setting.key, value: ${detail}`),
                       }),
                     ),
                   ],
@@ -1080,9 +1068,7 @@ const autoInterpretSection: SchemaNode = {
             size: 'sm',
             checked: { $: 'spaceSettings.currentSpace.autoInterpret == true' },
             disabled: { $: '!space.canAdminister' },
-            // Bare `$event.detail` — an operator around it would resolve at render time, before
-            // the event exists. Same reason as the module switches above.
-            onChange: { $invoke: 'spaceStore.setAutoInterpret', args: [{ $: 'event.detail' }, { $: 'space.id' }] },
+            onChange: onSpace('setSpaceInterpretation', 'autoInterpret: event.detail'),
           },
         },
       ],
@@ -1151,7 +1137,7 @@ const threadModeSection: SchemaNode = {
               { label: 'Branching', value: 'fractal' },
               { label: 'One level', value: 'flat' },
             ],
-            onChange: { $invoke: 'spaceStore.setThreadMode', args: [{ $: 'event.detail' }, { $: 'space.id' }] },
+            onChange: onSpace('setThreadMode', 'mode: event.detail'),
           },
         },
       ],
@@ -1230,12 +1216,7 @@ const interpretationTargetsSection: SchemaNode = {
                         label: { $: 'candidate' },
                         checked: { $: 'candidate in spaceStore.interpretationTargets' },
                         disabled: { $: '!space.canAdminister' },
-                        // Bare `event.detail` — an operator around it would resolve at render time,
-                        // before the event exists.
-                        onChange: {
-                          $invoke: 'spaceStore.setInterpretationTarget',
-                          args: [{ $: 'candidate' }, { $: 'event.detail' }, { $: 'space.id' }],
-                        },
+                        onChange: onSpace('setSpaceInterpretation', 'entity: candidate, on: event.detail'),
                       },
                     },
                   ],

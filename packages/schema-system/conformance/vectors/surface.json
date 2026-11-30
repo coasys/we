@@ -1072,56 +1072,11 @@
     "spaceStore.ensureBoardFor": {
       "wiring": true
     },
-    "spaceStore.addStateToSpaceBoard": {
-      "wiring": true
-    },
     "spaceStore.archivedWorkflows": {
       "wiring": true
     },
     "spaceStore.setWorkflowArchived": {
       "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.setTaskWorkflowRule": {
-      "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.addTaskStateEvidence": {
-      "wiring": true
-    },
-    "spaceStore.removeTaskStateEvidence": {
-      "wiring": true
-    },
-    "spaceStore.setSignalTypeRetired": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.createTaskState": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.updateTaskState": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.setTaskStateRetired": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.reorderTaskStates": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.createInvolvementType": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.updateInvolvementType": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.setInvolvementTypeRetired": {
-      "group": "signals",
       "kind": "action"
     },
     "spaceStore.createRole": {
@@ -1294,10 +1249,6 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "spaceStore.setInterpretationTarget": {
-      "group": "space-settings",
-      "kind": "action"
-    },
     "spaceStore.moduleInstallSettings": {
       "group": "space-admin",
       "kind": "state"
@@ -1323,33 +1274,8 @@
       "group": "space-settings",
       "kind": "action"
     },
-    "spaceStore.updateSpaceMeta": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 1
-    },
-    "spaceStore.setModuleEnabled": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 2
-    },
-    "spaceStore.setAutoInterpret": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 1
-    },
-    "spaceStore.setThreadMode": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 1
-    },
     "spaceStore.setAutoInterpretFor": {
       "wiring": true
-    },
-    "spaceStore.setSpaceModuleSetting": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 3
     },
     "spaceStore.setMyModuleSetting": {
       "group": "space-settings",
@@ -1361,14 +1287,10 @@
       "kind": "action"
     },
     "spaceStore.setViewEnabled": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 2
+      "wiring": true
     },
     "spaceStore.reorderViews": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 1
+      "wiring": true
     },
     "spaceStore.installedModules": {
       "wiring": true
@@ -3637,6 +3559,10 @@
       "group": "signals",
       "chosen": []
     },
+    "core.createSpace": {
+      "group": "space-settings",
+      "chosen": []
+    },
     "core.createTaskState": {
       "group": "space-settings",
       "chosen": []
@@ -3664,10 +3590,6 @@
       "chosen": []
     },
     "core.makeSpaceBoard": {
-      "group": "space-settings",
-      "chosen": []
-    },
-    "core.makeSpaceCollection": {
       "group": "space-settings",
       "chosen": []
     },
@@ -3777,6 +3699,10 @@
       "group": "content",
       "chosen": []
     },
+    "core.setSignalTypeRetired": {
+      "group": "signals",
+      "chosen": []
+    },
     "core.setSpaceDefaultTemplate": {
       "group": "space-settings",
       "chosen": []
@@ -3789,7 +3715,7 @@
       "group": "space-settings",
       "chosen": []
     },
-    "core.setSpaceInterpretationTarget": {
+    "core.setSpaceInterpretation": {
       "group": "space-settings",
       "chosen": []
     },
@@ -3812,6 +3738,14 @@
       "chosen": []
     },
     "core.setTaskStateRetired": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setTaskWorkflowRule": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setThreadMode": {
       "group": "space-settings",
       "chosen": []
     },

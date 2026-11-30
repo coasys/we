@@ -166,9 +166,10 @@ const createModal: SchemaNode = formModal({
   discardWhen: { $: 'local.stateName' },
   submitLabel: 'Add state',
   submit: {
-    $invoke: 'spaceStore.createTaskState',
+    $invoke: 'ops.core.createTaskState',
     args: [
       {
+        space: { $: 'spaceSettings.currentSpace.id' },
         name: { $: 'local.stateName' },
         semantic: { $: 'local.stateSemantic' },
         color: { $: 'local.stateColor' },
@@ -285,10 +286,10 @@ const editModal: SchemaNode = formModal({
   },
   submitLabel: 'Save',
   submit: {
-    $invoke: 'spaceStore.updateTaskState',
+    $invoke: 'ops.core.updateTaskState',
     args: [
-      { $: 'local.editTaskStateSlug' },
       {
+        slug: { $: 'local.editTaskStateSlug' },
         name: { $: 'local.editName' },
         semantic: { $: 'local.editSemantic' },
         color: { $: 'local.editColor' },
@@ -447,7 +448,7 @@ const stateRow: SchemaNode = {
       children: [
         {
           /*
-        Withdraw, not delete — see `setTaskStateRetired`.
+        Withdraw, not delete — see `core.setTaskStateRetired`.
       */
           type: 'we-button',
           props: {
@@ -455,8 +456,8 @@ const stateRow: SchemaNode = {
             size: 'xs',
             variant: 'ghost',
             onClick: {
-              $invoke: 'spaceStore.setTaskStateRetired',
-              args: [{ $: 'state.slug' }, { $: '!state.retired' }],
+              $invoke: 'ops.core.setTaskStateRetired',
+              args: [{ $: '{ slug: state.slug, retired: !state.retired }' }],
             },
           },
           children: [
@@ -503,7 +504,10 @@ export const taskStatesSection: SchemaNode = sectionCard({
                 options: {
                   $: "[{ label: 'To any state', value: '' }, { label: 'On to the next state', value: 'next' }, { label: 'On, or back one', value: 'next-and-back' }]",
                 },
-                onChange: { $invoke: 'spaceStore.setTaskWorkflowRule', args: [{ $: 'event.detail' }] },
+                onChange: {
+                  $invoke: 'ops.core.setTaskWorkflowRule',
+                  args: [{ $: '{ space: spaceSettings.currentSpace.id, rule: event.detail }' }],
+                },
               },
             },
           ],
@@ -518,13 +522,16 @@ export const taskStatesSection: SchemaNode = sectionCard({
         people reordering at once converge instead of one write discarding the other. That is the
         same reason a card's position lives on the board rather than on the task.
 
-        The rows are keyed by slug, which is what the store's reorder takes.
+        The rows are keyed by slug, which is what `core.reorderTaskStates` takes.
       */
       type: 'we-sortable',
       props: {
         direction: 'vertical',
         width: '100%',
-        onReorder: { $invoke: 'spaceStore.reorderTaskStates', args: [{ $: 'arg.detail' }] },
+        onReorder: {
+          $invoke: 'ops.core.reorderTaskStates',
+          args: [{ $: '{ space: spaceSettings.currentSpace.id, slugs: arg.detail }' }],
+        },
       },
       children: [
         {

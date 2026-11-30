@@ -12,7 +12,7 @@
  * composition to hand on.
  */
 import type { AgentProfileSummary } from '@we/backend-shared';
-import type { EntityWriteCheck, FileData, IdentityDomain, InvolvementSemantic, MutedAgent, Space } from '@we/entities';
+import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView } from '@we/schema-shared';
 
@@ -47,7 +47,7 @@ import { createSpaceOnScreen } from './space/onScreen';
 import { composeWriteCheck, createSpaceRoles } from './space/roles';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
-import type { LauncherRow, SpaceListEntry, SpaceMetaUpdate, StarterOption, TaskStateView } from './space/types';
+import type { LauncherRow, SpaceListEntry, StarterOption, TaskStateView } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceWrites } from './space/writes';
 import { createTaskStateWorkflow, type TaskStateWorkflow } from './workflow/taskStateWorkflow';
@@ -251,8 +251,6 @@ export interface SpaceStore {
   removeSpace: (uuid: string) => Promise<void>;
   /** Make sure a container has a board, but only once it holds a task. What extraction calls. */
   ensureBoardFor: (collectionId: string, dataset?: string) => Promise<string>;
-  /** Give the space's own board a column for a newly named state. Host wiring, called by createTaskState. */
-  addStateToSpaceBoard: (slug: string, name: string) => Promise<void>;
   /**
    * Join or leave a node's participant roster — an RSVP. Writes only this agent's own entry, which
    * is what keeps the roster conflict-free without coordination.
@@ -327,9 +325,6 @@ export interface SpaceStore {
    * `ops.core.setSpaceImage` to write. Stores nothing itself.
    */
   prepareSpaceImage: (field: 'avatar' | 'coverImage', image: File) => Promise<FileData>;
-  /** Every space-scoped write takes an optional target uuid; omitted means the space on screen. */
-  updateSpaceMeta: (updates: SpaceMetaUpdate, spaceUuid?: string) => Promise<void>;
-  setModuleEnabled: (moduleId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
   /**
    * What each capability that declares settings is currently set to **for this community**, as rows
    * a screen renders directly: the declaration, the resolved value, where it came from, and whether
@@ -344,13 +339,10 @@ export interface SpaceStore {
   /** The same, for this agent in every space. Private, and the least specific of the personal two. */
   agentModuleSettings: Accessor<SettingRow[]>;
   /**
-   * Set one of this space's module settings, for everyone. Omit `value` to withdraw the opinion.
-   *
-   * Clearing writes **silence**, not a value: a stored `false` that happens to equal the default
-   * goes on overruling every less specific level while its control reads as untouched.
+   * Set one of this space's module settings for this agent here. Omit `value` to withdraw the
+   * opinion: clearing writes **silence**, not a value. Never written to the space, so no other member
+   * sees it. The community's own answer is `core.setSpaceModuleSetting`.
    */
-  setSpaceModuleSetting: (group: string, key: string, value?: SettingValue, spaceUuid?: string) => Promise<void>;
-  /** The same, for this agent here. Never written to the space, so no other member sees it. */
   setMyModuleSetting: (group: string, key: string, value?: SettingValue, spaceUuid?: string) => Promise<void>;
   /** The same, for this agent everywhere. */
   setAgentModuleSetting: (group: string, key: string, value?: SettingValue) => Promise<void>;
@@ -401,8 +393,6 @@ export interface SpaceStore {
   setAutoInterpretFor: (collectionId: string, on: boolean) => Promise<void>;
   /** Whether this agent may change what one collection extracts — see `setAutoInterpretFor`. */
   canSetInterpretationFor: (collectionId: string) => boolean;
-  setAutoInterpret: (enabled: boolean, spaceUuid?: string) => Promise<void>;
-  setThreadMode: (mode: string, spaceUuid?: string) => Promise<void>;
   /**
    * Which models a new collection here starts out extracting.
    *
@@ -411,60 +401,25 @@ export interface SpaceStore {
    * each collection then holds its own list, which its participants change. Always intersected with
    * the candidates, so a model since deleted cannot reach a pass and fail it.
    *
-   * A community decision, readable by every member; writing it is space-settings. Unset falls back
-   * to the two classes that were hardcoded before the setting existed, so nothing regresses.
+   * A community decision, readable by every member; written by `core.setSpaceInterpretation`. Unset
+   * falls back to the two classes that were hardcoded before the setting existed, so nothing regresses.
    */
   interpretationTargets: Accessor<string[]>;
-  setInterpretationTarget: (entity: string, on: boolean, spaceUuid?: string) => Promise<void>;
   /** Turn a module on or off for this agent everywhere. */
   setModuleInstalled: (moduleId: string, installed: boolean) => Promise<void>;
   /** Show or hide a module for this agent in one space. Private to this agent. */
   setModuleVisible: (moduleId: string, visible: boolean, spaceUuid?: string) => Promise<void>;
-  /** Add or remove a section from a space. The community's decision — every member sees it. */
+  /**
+   * Add or remove a section from a space named by its dataset id — `core.setViewEnabled`, for host
+   * code that holds a dataset id rather than the space's record (a new space, an app's install). The
+   * community's decision: every member sees it.
+   */
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
-  /** Set the whole section order at once — what a drag-reorder writes. */
+  /** Set the whole section order at once, by dataset id — `core.reorderViews`, for host code as above. */
   reorderViews: (viewIds: string[], spaceUuid?: string) => Promise<void>;
   /** Show or hide a section for this agent in one space. Private to this agent. */
   setViewVisible: (viewId: string, visible: boolean, spaceUuid?: string) => Promise<void>;
   launchModule: (moduleId: string) => void;
-  /** Withdraw a signal type from use, or bring it back. Never removes the signals given with it. */
-  setSignalTypeRetired: (signalTypeId: string, retired: boolean) => Promise<void>;
-  /**
-   * Name a state this community's work moves through. Refused for a slug the space already has.
-   * The space's own board gains a column for it.
-   */
-  createTaskState: (config: {
-    name: string;
-    semantic?: TaskStateView['semantic'];
-    color?: string;
-    icon?: string;
-  }) => Promise<void>;
-  /**
-   * Change what a state is called, how it is drawn, or what it counts as — for everyone in the
-   * space. By slug, which is the one thing it cannot change: tasks store it. An empty string clears
-   * a field, so a colour or an icon can be taken back off.
-   */
-  updateTaskState: (
-    slug: string,
-    updates: {
-      name?: string;
-      icon?: string;
-      color?: string;
-      semantic?: TaskStateView['semantic'];
-      approvals?: number;
-      approverKind?: string;
-      evidence?: { entity: string; where?: Record<string, string | number | boolean>; via?: string; min?: number }[];
-    },
-  ) => Promise<void>;
-  /**
-   * How a task may move between this space's states, in their order — `''` for anywhere, `next`, or
-   * `next-and-back` (see `Space.taskWorkflowRule`). Only whoever administers the space; rejects otherwise.
-   */
-  setTaskWorkflowRule: (rule: '' | 'next' | 'next-and-back') => Promise<void>;
-  /** Add something that must be there before a task enters this state — see `TaskState.evidence`. */
-  addTaskStateEvidence: (slug: string, requirement: { entity: string; via?: string; min?: number }) => Promise<void>;
-  /** Take away the state's evidence requirement at that position in its `evidence`. */
-  removeTaskStateEvidence: (slug: string, index: number) => Promise<void>;
   /**
    * Whether this space's task states ask for agreement — some state needs more than one approval, or
    * names whose approval counts. Where they do, a card dragged into such a state waits rather than
@@ -478,33 +433,6 @@ export interface SpaceStore {
   archivedWorkflows: Accessor<string[]>;
   /** Put a workflow away, or bring it back. Only whoever administers the space; rejects otherwise. */
   setWorkflowArchived: (name: string, archived: boolean) => Promise<void>;
-  /**
-   * Withdraw a state from use, or bring it back. Never touches the work sitting in it. By slug, which
-   * is what a task and a screen both hold.
-   */
-  setTaskStateRetired: (slug: string, retired: boolean) => Promise<void>;
-  /**
-   * Set the order this community reads its states in — the order of a board's columns. An ordered
-   * relation, so two people reordering at once converge rather than one write discarding the other.
-   * By slug, which is what a task and a screen both hold.
-   */
-  reorderTaskStates: (orderedSlugs: string[]) => Promise<void>;
-  /** Name a kind of part people can have. Refused for a slug the space already has. */
-  createInvolvementType: (config: {
-    name: string;
-    semantic?: InvolvementSemantic;
-    reflexive?: boolean;
-    appliesTo?: string;
-    icon?: string;
-    color?: string;
-  }) => Promise<void>;
-  /** Change a kind's name, look or meaning. By slug, which it cannot change; an empty string clears. */
-  updateInvolvementType: (
-    slug: string,
-    updates: { name?: string; icon?: string; color?: string; semantic?: InvolvementSemantic; appliesTo?: string },
-  ) => Promise<void>;
-  /** Withdraw a kind from use, or bring it back — never touching anybody who holds it. */
-  setInvolvementTypeRetired: (slug: string, retired: boolean) => Promise<void>;
   navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
   openRecordRef: (ref: string) => Promise<void>;
   /** Whether this agent may change what every member of that space sees. */
@@ -689,10 +617,9 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
 
   /*
     The parts are built in the order they read each other, each taking the narrowest slice of the
-    parts before it, so nothing reaches a part that does not exist yet. Two needs point backwards —
-    the spaces list turning on a new space's sections (the modules part's switch), and the task
-    states adding a board column for a state just named (the content part's boards) — and each is
-    lent explicitly with a `provide*` call once the later part is built.
+    parts before it, so nothing reaches a part that does not exist yet. One need points backwards —
+    the spaces list turning on a new space's sections (the modules part's switch) — and it is lent
+    explicitly with a `provide*` call once the later part is built.
   */
 
   // The spaces this agent holds. First: every other part reads the records it holds.
@@ -719,7 +646,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     templateStore,
     shellStore,
     spaces,
-    writes,
     onScreen,
     modules,
   });
@@ -732,7 +658,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const extraction = createSpaceExtraction({
     ...ctx,
     shapeStore,
-    spaces,
     navigation,
     writes,
     canAdministerCurrentSpace,
@@ -773,10 +698,9 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     navigation,
     taskStates: { offeredTaskStates: taskStates.offeredTaskStates },
   });
-  taskStates.provideSpaceBoard(content.members.addStateToSpaceBoard);
 
   // Each space's own record — its picture, name and place, defaults, thread mode — and its members.
-  const details = createSpaceDetails({ ...ctx, profileStore, spaces, onScreen, writes });
+  const details = createSpaceDetails({ ...ctx, profileStore, spaces, onScreen });
 
   /*
     The spaces list: one row per joined dataset the agent can act on, its columns answered by each
@@ -859,7 +783,15 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       },
       writeCheck,
       identityDomain: spaces.identityDomain,
-      hostSteps: { ...content.hostSteps },
+      // Each operation's host work is one part's: the part holding what the work reads.
+      hostSteps: {
+        ...modules.hostSteps,
+        ...extraction.hostSteps,
+        ...taskStates.hostSteps,
+        ...involvements.hostSteps,
+        ...content.hostSteps,
+        ...details.hostSteps,
+      },
     },
     parts: { taskWorkflow, extraction },
   };

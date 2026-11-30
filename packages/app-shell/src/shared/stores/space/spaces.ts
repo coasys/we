@@ -11,7 +11,6 @@ import type { DatasetHandle, DatasetRef, EntityStatic, RecordInstance } from '@w
 import { isRecordExists, parseServerUrl, trace } from '@we/backend-shared';
 import { refreshComposition } from '@we/block-shared';
 import {
-  collectionInterpretationDefaults,
   compressImageToFileData,
   type DatasetProxy,
   dataURIToFileData,
@@ -604,65 +603,48 @@ export function createSpaceList(deps: SpaceListDeps) {
     return { arriving: true };
   }
 
-  async function addSpaceToDataset(
+  /**
+   * A new space's own record, its place and its collection — `core.createSpace`, one transaction, so
+   * no space is ever without the collection everything top-level in it hangs off (`Space.root`, read
+   * by anything that finds a space's collection, never "the first collection of this kind", which is
+   * how a second one would split the space's content). Made with the space's interpretation defaults
+   * like any new collection, unless the starter says otherwise about the messages typed outside calls
+   * (`input`).
+   *
+   * Read back with the one relation this record's readers read: both callers put the result straight
+   * into `mySpaces`, and `spaceList` reads `space.location` off those rows, so a space made with a
+   * place on it showed none until the next launch when the row carried only what the create wrote.
+   */
+  async function createSpaceRecord(
     dataset: DatasetProxy,
     space: SpaceInput,
-    location?: Partial<LocationBlock>,
+    location: Partial<LocationBlock> | undefined,
+    starter: SpaceStarter | undefined,
   ): Promise<Space> {
-    const spaceRecord = await Space.create(dataset, space);
+    const made = await runCore<{ space: string; root: string }>(
+      'createSpace',
+      {
+        fields: space,
+        ...(location ? { location } : {}),
+        ...(starter?.input !== undefined ? { input: starter.input } : {}),
+      },
+      dataset,
+    );
     // `uuid` is the local id of the dataset being made a space, at both callers.
-    if (space.uuid) domains.set(space.uuid, spaceRecord.id);
-    if (location) {
-      const locationRecord = await LocationBlock.create(dataset, location);
-      await spaceRecord.setLocation(locationRecord);
-    }
-    /*
-      Read back, with the one relation this record's readers read.
-
-      A create answers with the row it wrote and none of its relations (see `NewRecord`) — and the
-      location is linked *after* the create, so what the create returned could not carry one even in
-      principle. Both callers put the result straight into `mySpaces`, and `spaceList` reads
-      `space.location` off those rows: a space made with a place on it showed none until the next
-      launch, because nothing re-reads `mySpaces` after boot.
-
-      `loadSpaces` asks for exactly this include, which is the other half of the same answer — the
-      two paths into `mySpaces` now agree about what a row carries.
-    */
-    const readBack = await Space.findOne(dataset, { where: { id: spaceRecord.id }, include: { location: true } });
-    // Nothing to do if the read-back fails after a create that did not: the space exists, so it
-    // answers with what the create returned — a location that appears on the next launch — rather
-    // than failing a space that was written.
-    return readBack ?? (spaceRecord as Space);
+    if (space.uuid) domains.set(space.uuid, made.space);
+    const readBack = await Space.findOne(dataset, { where: { id: made.space }, include: { location: true } });
+    // The space exists whatever the read-back says: it answers with what was written.
+    return readBack ?? (Object.assign({ id: made.space, root: made.root }, space) as unknown as Space);
   }
 
   /**
-   * The structure every space has, and then what the starter adds to it.
-   *
-   * The **space collection** first: the one collection everything top-level in the space hangs off
-   * (`Space.root`). The host makes it in every space, whatever the starter says, because where
-   * top-level content lives is not an opinion — and it is made here, at the create press, so there is
-   * exactly one. Anything that finds a space's collection reads `Space.root`, never "the first
-   * collection of this kind", which is how a second one would split the space's content.
-   *
-   * Then the starter's records, each contained by the collection unless it names another, and a
-   * `SpaceLandmark` per landmark. A starter record that fails is reported and skipped: everything above has
-   * been written, and the person's space exists.
+   * What the starter adds to a new space's structure: its records, each contained by the space's
+   * collection unless it names another, and a `SpaceLandmark` per landmark. A starter record that
+   * fails is reported and skipped: the space and its collection are written, and the person's space
+   * exists.
    */
   async function writeSpaceStructure(dataset: DatasetProxy, space: Space, starter?: SpaceStarter): Promise<void> {
-    /*
-      Made with the space's interpretation defaults like any new collection, unless the starter says
-      otherwise about the messages typed outside calls (`input`).
-    */
-    const defaults = collectionInterpretationDefaults(space);
-    const rootId = await runCore<string>(
-      'makeSpaceCollection',
-      { space: space.id, ...defaults, ...(starter?.input !== undefined && { autoExtract: starter.input }) },
-      dataset,
-    );
-    // The record in hand goes into the spaces list as it is, and the list is where a space's
-    // collection is read from on the way in — so it carries what was just written.
-    Object.assign(space, { root: rootId });
-
+    const rootId = typeof space.root === 'string' ? space.root : (space.root?.id ?? '');
     const target = {
       rootId,
       spaceId: space.id,
@@ -767,11 +749,11 @@ export function createSpaceList(deps: SpaceListDeps) {
       const locationData = location ?? undefined;
 
       // Write to own dataset
-      const spaceRecord = await addSpaceToDataset(spaceHandle, spaceData, locationData);
+      const spaceRecord = await createSpaceRecord(spaceHandle, spaceData, locationData, starter);
       trace('space', 'created', { id: spaceRecord.id });
 
       /*
-        The space collection, and then the starter: the like reaction, the canvas, the landmarks.
+        Then the starter: the like reaction, the canvas, the landmarks.
 
         What a new space begins with belongs to the starter, where a deployment that wants different
         defaults can say so without editing this file.
@@ -931,7 +913,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       ...(avatarData && { avatar: avatarData }),
     };
 
-    const spaceRecord = await addSpaceToDataset(ds.handle, spaceData);
+    const spaceRecord = await createSpaceRecord(ds.handle, spaceData, undefined, starter);
     // A space made from a foreign dataset is still a new WE space, so it gets the same structure.
     await writeSpaceStructure(ds.handle, spaceRecord, starter);
 

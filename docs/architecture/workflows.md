@@ -90,7 +90,8 @@ board, a record's inspector and the Workflows page all call it. It is composed o
 `taskStateWorkflow.ts`, the space's task states compiled into a workflow, installed by whoever
 administers the space, watched for the board, and moved, agreed with or withdrawn from there. The space
 store builds that one, since it compiles the space's task states and `spaceStore` fronts it
-(`taskWorkflowEnabled`, `setTaskWorkflowRule`, `archivedWorkflows`). Its logic is in three framework-neutral
+(`taskWorkflowEnabled`, `archivedWorkflows`); the rule moves follow is written by `core.setTaskWorkflowRule`,
+which refuses anybody who does not administer the space. Its logic is in three framework-neutral
 files beside the lanes kernel (`kernels/workflowLanes.ts`): `workflowDraft.ts` (every edit to a workflow
 being written, and the presets) and
 `workflowViews.ts` (steps, requirements and a record's walk, in words). Saving, deleting and archiving are

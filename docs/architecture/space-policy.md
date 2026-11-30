@@ -142,13 +142,28 @@ out from what it writes, is for.
   and never a step inside something else. Reading them is allowed, so a `check` may ask what the
   policy says.
 - **What moving work into a task state asks for** — its approvals, whose approval counts, what must be
-  there first — is changed only by whoever administers the space, which the write check holds for
-  every write (see "What agreement asks for" above): an operation's, `core.editRecord`'s, `core.deleteRecords`'s
-  or a raw one. `core.updateTaskState` (when given any of those), `core.addTaskStateEvidence` and
-  `core.removeTaskStateEvidence` also read the invoker's `admin` grant inside the operation and fail
-  with `notAdmin` without a standing one, so they say why before anything is tried, and a host running
-  them with no write check of WE's holds the rule as well. The grant names a person and the invoker is
-  the key they write with, so this holds where a person is one key.
+  there first, and which moves between states are allowed — is changed only by whoever administers the
+  space, which the write check holds for every write (see "What agreement asks for" above): an
+  operation's, `core.editRecord`'s, `core.deleteRecords`'s or a raw one. `core.updateTaskState` (when
+  given any of those), `core.addTaskStateEvidence`, `core.removeTaskStateEvidence` and
+  `core.setTaskWorkflowRule` also read the invoker's `admin` grant inside the operation and fail with
+  `notAdmin` without a standing one, so they say why before anything is tried, and a host running them
+  with no write check of WE's holds the rule as well. The grant names a person and the invoker is the
+  key they write with, so this holds where a person is one key.
+- **What the space's own conversation is interpreted for** is whoever administers the space's to
+  change as well: interpreting sends members' words to a model, so whether the messages typed outside
+  calls are interpreted, and whether a new conversation starts out interpreted, is theirs.
+  `core.setCollectionInterpretation` on the space's own collection (`Space.root`) and
+  `core.setSpaceInterpretation` when given `autoInterpret` read the same grant and fail with `notAdmin`;
+  a call's own setting is its participants', and which models a new conversation looks for is judged by
+  the policy like any other setting. Unlike agreement, this is held only inside those operations, so
+  under `open` an edit of the same fields made another way is judged by the policy alone. A screen asks
+  first (`canSetInterpretationFor`) only to decide what to offer.
+- **The space's other settings** — its name, place and listing, its modules and sections, its module
+  settings, how deep its conversations go (`core.setThreadMode`) — are judged by the policy alone, as an
+  edit of the `Space` record, under every preset. So who may change them is the space's policy's to say,
+  and the same for every caller; the host's own work around them (the spaces list, the discovery
+  listing) is registered against each operation and runs whoever invokes it.
 - **A second write to a record made earlier in the same operation** must be judged against the record
   as the operation has staged it, with its real author, on every backend. That is a rule each backend
   keeps in its write path, not something the runner passes in: a caller-supplied "record as it stands"

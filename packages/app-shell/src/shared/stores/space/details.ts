@@ -1,29 +1,28 @@
 /**
- * The space's own record and who is in it: its picture and cover, its name, description, place and
- * discovery, the template and theme it opens with, how deep its conversations go, and its members.
- * Part of `SpaceStore` — see `../SpaceStore.ts`.
+ * The space's own record and who is in it: its picture and cover, the template and theme it opens
+ * with, and its members — and the host's work around the operations that change the record's name,
+ * description, place and discovery. Part of `SpaceStore` — see `../SpaceStore.ts`.
  *
  * A listed space is mirrored into the discovery space, so a change to what a stranger would see there
- * is written to both.
+ * is written to both: `core.updateSpaceMeta` writes the space, and its host step the listing, for
+ * every caller of the operation.
  */
 import type { AgentProfileSummary } from '@we/backend-shared';
 import { compressImageToFileData, type FileData, LocationBlock, Space } from '@we/entities';
 
+import type { HostSteps } from '../../invokeOperation';
 import { onePerPerson } from '../../personProfile';
-import { removeSpaceFromParent, spaceSelfWhere, syncSpaceToParent } from '../../spaceSync';
+import { type LocationData, removeSpaceFromParent, spaceSelfWhere, syncSpaceToParent } from '../../spaceSync';
 import type { ProfileStore } from '../ProfileStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 import type { SpaceOnScreen } from './onScreen';
 import { SPACE_AVATAR_PX, type SpaceList } from './spaces';
-import type { SpaceMetaUpdate } from './types';
-import type { SpaceWrites } from './writes';
 
 export interface SpaceDetailsDeps extends SpaceContext {
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile' | 'personOf'>;
-  spaces: Pick<SpaceList, 'heldSpace'> & { members: Pick<SpaceList['members'], 'updateSpaceInCache'> };
+  spaces: { members: Pick<SpaceList['members'], 'updateSpaceInCache'> };
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
-  writes: Pick<SpaceWrites, 'writeSpaceFields'>;
 }
 
 export function createSpaceDetails(deps: SpaceDetailsDeps) {
@@ -35,15 +34,11 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
     profileStore,
     spaces,
     onScreen,
-    writes,
-    runCore,
-    targetDataset,
+    heldDataset,
   } = deps;
   const { memo, effect } = reactivity;
-  const { heldSpace } = spaces;
   const { updateSpaceInCache } = spaces.members;
   const { currentSpace } = onScreen;
-  const { writeSpaceFields } = writes;
 
   /** The DIDs the backend lists as members: one per device that joined. */
   const [memberKeys, setMemberDids] = reactivity.signal<string[]>([]);
@@ -63,82 +58,47 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
     );
   }
 
-  async function updateSpaceMeta(updates: SpaceMetaUpdate, spaceUuid?: string): Promise<void> {
-    const ds = targetDataset(spaceUuid);
-    if (!ds) return;
-    const currentDataset = ds.handle;
+  /*
+    The host's work around `core.updateSpaceMeta`, for every caller: the place's shape installed before
+    a place is written, since a space made before places were held could lack it; and after it lands,
+    the spaces list and the discovery listing.
 
-    const [spaceRecord] = await Space.findAll(currentDataset, {
-      where: spaceSelfWhere(ds),
-      include: { location: true },
-    });
-    if (!spaceRecord) return;
-
-    const previousDiscovery = spaceRecord.discovery;
-    const { location, ...scalars } = updates;
-    if (location) await session.backendPorts()!.schemas.ensure(currentDataset, LocationBlock);
-    /*
-      One write: the fields, and the space's own place replaced — deleted and made again, so the
-      space's location relation itself changes and the subscription on it reads the new place.
-    */
-    await runCore(
-      'updateSpaceMeta',
-      {
-        space: spaceRecord.id,
-        name: updates.name,
-        description: updates.description,
-        discovery: updates.discovery,
-        location: location ?? undefined,
-        clearLocation: location === null || undefined,
+    Only the space on screen is refreshed by a live read, so the list's row for any other — Settings
+    configures spaces from the list — is this cache, and it carries what was just written, place
+    included, or the page shows the old one (or "Not set") straight after a save. A listed space's
+    listing is written again from the record as it now is; a space just made hidden is taken out.
+  */
+  const hostSteps: Record<string, HostSteps> = {
+    'core.updateSpaceMeta': {
+      prepare: async (args, { dataset }) => {
+        if (args?.location) await session.backendPorts()?.schemas.ensure(dataset, LocationBlock);
+        return args;
       },
-      currentDataset,
-    );
-    // The record read above goes to the discovery space below, so it carries what was just written.
-    Object.assign(spaceRecord, scalars);
-    // Only the space on screen is refreshed by a live subscription; the rest of the list is this cache.
-    updateSpaceInCache(ds, scalars);
-    /*
-      The cached row carries the location too: only the space *on screen* is refreshed by the live
-      subscription, so without this the settings page would show the old place — or "Not set" —
-      immediately after saving a space the agent is not standing in.
-    */
-    if (location !== undefined) updateSpaceInCache(ds, { location } as never);
+      landed: async (args, _result, { dataset }) => {
+        const ds = heldDataset(dataset);
+        if (!ds || !args) return;
+        const location = args.location ? (args.location as LocationData) : args.clearLocation ? null : undefined;
+        const fields = Object.fromEntries(
+          (['name', 'description', 'discovery'] as const)
+            .filter((key) => args[key] !== undefined)
+            .map((key) => [key, args[key]]),
+        ) as Partial<Space>;
+        updateSpaceInCache(ds, { ...fields, ...(location !== undefined ? { location } : {}) } as Partial<Space>);
 
-    const globalDs = datasetStore.globalDataset();
-    if (!globalDs) return;
-
-    const effectiveDiscovery = updates.discovery ?? previousDiscovery;
-    if (effectiveDiscovery === 'listed') {
-      // Pass locationData explicitly when location changed — the included spaceRecord.location
-      // snapshot is stale after our delete+recreate. null signals explicit removal to syncSpaceToParent.
-      const syncOpts = updates.location !== undefined ? { locationData: updates.location } : {};
-      await syncSpaceToParent(spaceRecord, globalDs.handle, session.backendPorts()!.schemas, syncOpts).catch((err) =>
-        console.error('SpaceStore: sync meta to global failed', err),
-      );
-    } else if (previousDiscovery === 'listed') {
-      await removeSpaceFromParent(spaceRecord.uuid, globalDs.handle).catch((err) =>
-        console.error('SpaceStore: remove from global failed', err),
-      );
-    }
-  }
-
-  /**
-   * How deep conversations here may go — `'fractal'` or `'flat'`.
-   *
-   * A decision about what may be *added*, never about what is stored: replies are a tree whatever
-   * this says, so switching to flat leaves every existing thread drawn as it is and switching back
-   * restores the button that grows it. That is the whole reason this is safe to change twice on a
-   * Tuesday — there is nothing to migrate and nothing to lose, which a setting that reshaped stored
-   * data could not promise.
-   *
-   * Takes the value rather than toggling, so a picker can pass `event.detail` straight through.
-   */
-  async function setThreadMode(mode: string, spaceUuid?: string) {
-    const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space) return;
-    await writeSpaceFields(ds, space, { threadMode: mode === 'flat' ? 'flat' : 'fractal' });
-  }
+        const globalDs = datasetStore.globalDataset();
+        if (!globalDs) return;
+        const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
+        if (!record) return;
+        if (record.discovery === 'listed') {
+          // The place given, or none: the record's own include may predate the place just written.
+          const listing = location !== undefined ? { locationData: location } : {};
+          await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas, listing);
+        } else if (args.discovery !== undefined) {
+          await removeSpaceFromParent(record.uuid, globalDs.handle);
+        }
+      },
+    },
+  };
 
   // Read off the space on screen, which draws an operation's write to them from the moment it is invoked.
   const spaceDefaultTemplateId = memo(() => currentSpace()?.defaultTemplateId ?? '');
@@ -191,24 +151,16 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
 
   const storeMembers: Pick<
     SpaceStore,
-    | 'memberDids'
-    | 'members'
-    | 'spaceDefaultTemplateId'
-    | 'spaceDefaultThemeId'
-    | 'setThreadMode'
-    | 'prepareSpaceImage'
-    | 'updateSpaceMeta'
+    'memberDids' | 'members' | 'spaceDefaultTemplateId' | 'spaceDefaultThemeId' | 'prepareSpaceImage'
   > = {
     memberDids,
     members,
     spaceDefaultTemplateId,
     spaceDefaultThemeId,
-    setThreadMode,
     prepareSpaceImage,
-    updateSpaceMeta,
   };
 
-  return { members: storeMembers };
+  return { members: storeMembers, hostSteps };
 }
 
 export type SpaceDetails = ReturnType<typeof createSpaceDetails>;

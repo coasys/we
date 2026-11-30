@@ -17,10 +17,10 @@
  * into a column bound to a state is a move of the task through the task workflow
  * (`workflowStore.moveRecord` with the column), which writes the state and the arrangement together.
  *
- * What stays here is the two board writes only the host makes, because nobody asks for them: a
- * board for a container once extraction leaves work in it, and a column on the space's own board for
- * a state somebody has just named. Each is invoked as the host invokes every operation, so what it
- * writes is drawn before it lands.
+ * What stays here is the one board write only the host makes, because nobody asks for it: a board
+ * for a container once extraction leaves work in it, invoked as the host invokes every operation, so
+ * what it writes is drawn before it lands. The space's own board gaining a column for a state just
+ * named is `core.createTaskState`'s own (it calls `core.addStateColumn`), for every caller.
  *
  * Framework-neutral, per `CONVENTIONS.md`: which dataset, who is acting and what the community's
  * states are arrive as `BoardDeps` rather than as imports.
@@ -28,7 +28,6 @@
 import type { DatasetProxy } from '@we/entities';
 
 import type { Operations } from './invokeOperation';
-import { readSpaceLandmarks } from './spaceLandmarks';
 
 /** What the board actions need from the app around them. */
 export interface BoardDeps {
@@ -51,7 +50,6 @@ export interface BoardDeps {
 /** The board actions the host makes itself, as the store lends them. */
 export interface BoardActions {
   ensureBoardFor: (collectionId: string, dataset?: string) => Promise<string>;
-  addStateToSpaceBoard: (slug: string, name: string) => Promise<void>;
 }
 
 export function createBoardActions(deps: BoardDeps): BoardActions {
@@ -75,8 +73,6 @@ export function createBoardActions(deps: BoardDeps): BoardActions {
         .filter(Boolean),
     ),
   ];
-  /** The states as an operation reads a column's title against them. */
-  const statesArg = () => offeredStates().map(({ slug, name }) => ({ slug, name }));
 
   /**
    * Make sure a container has a board, but only once it has work for one.
@@ -100,31 +96,5 @@ export function createBoardActions(deps: BoardDeps): BoardActions {
     }
   }
 
-  /**
-   * Give the space's own board a column for a state, if it has a board and lacks one.
-   *
-   * Called when a state is named, so Everything — the catch-all — keeps up with the vocabulary
-   * rather than freezing it as of the day the board was made. One write, by the one person who
-   * acted, on the one board whose job is to show all of the work: the fan-out to every board that
-   * this design refuses is precisely what this is not. A board somebody made is left alone; its
-   * Unplaced column offers the new state the first time work in it turns up there.
-   */
-  async function addStateToSpaceBoard(slug: string, name: string): Promise<void> {
-    const p = dataset();
-    if (!p || !slug) return;
-    try {
-      const boardId = (await readSpaceLandmarks(p)).board;
-      if (!boardId) return;
-      await run('core.addStateColumn', { board: boardId, slug, name, states: statesArg() }, p);
-    } catch (error) {
-      // Not worth a toast: the state was named, which is what the person asked for. The board
-      // offers the column itself the first time the state's work appears in Unplaced.
-      console.warn('SpaceStore: could not add the new state to the space board', error);
-    }
-  }
-
-  return {
-    ensureBoardFor,
-    addStateToSpaceBoard,
-  };
+  return { ensureBoardFor };
 }

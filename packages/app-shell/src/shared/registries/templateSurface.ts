@@ -227,8 +227,8 @@ interface MemberSpec {
    * Arguments this action may be given; anything beyond is dropped.
    *
    * There is one thing this is for. Every space-configuring action takes the space as a trailing
-   * optional argument — `updateSpaceMeta(updates, spaceUuid?)`,
-   * `setModuleEnabled(id, enabled, spaceUuid?)` — omitted meaning "the space on screen". That default is exactly right for a template and the
+   * optional argument — `setModuleVisible(id, visible, spaceUuid?)`,
+   * `setMyModuleSetting(group, key, value, spaceUuid?)` — omitted meaning "the space on screen". That default is exactly right for a template and the
    * argument is exactly wrong: it is the difference between "this community's template configures
    * this community" and "any space you visit can rename every other space you are in".
    *
@@ -646,35 +646,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       schema rendering a page.
     */
     ensureBoardFor: WIRING,
-    // The other half of naming a state: the space's own board grows a column for it. Reached from
-    // `createTaskState`, never from a schema, which has `ops.core.addBoardColumn` for a board it can see.
-    addStateToSpaceBoard: WIRING,
     archivedWorkflows: WIRING,
     setWorkflowArchived: action('space-settings'),
-    setTaskWorkflowRule: action('space-settings'),
-    addTaskStateEvidence: WIRING,
-    removeTaskStateEvidence: WIRING,
-
-    // ── signals ──
-    setSignalTypeRetired: action('signals'),
     /*
-      The vocabulary of states, the third of the same kind — a community naming what it means by
-      something, alongside its reactions and its connections.
-
-      Reading the states is `content`, not `signals`: a card showing which state a task is in is for
-      every member, and a board that could not read them would be unable to draw a column. Naming a
-      new one is the act that commits the community to a word, so it sits with the other two.
+      The vocabularies a community names — its states, its kinds of involvement, its reactions — and
+      the space's settings are written by their operations (`ops.core.createTaskState`,
+      `ops.core.updateSpaceMeta` …), whoever invokes them: the host's work around each is registered
+      against the operation, so nothing here fronts one.
     */
-    createTaskState: action('signals'),
-    // Changing one is the same act as naming one — and it is how a state gets a colour at all, which
-    // is why the workshop's key can reach it from a canvas rather than only from Settings.
-    updateTaskState: action('signals'),
-    setTaskStateRetired: action('signals'),
-    reorderTaskStates: action('signals'),
-    // The fourth vocabulary of the family, and the same act as naming a state.
-    createInvolvementType: action('signals'),
-    updateInvolvementType: action('signals'),
-    setInvolvementTypeRetired: action('signals'),
     /*
       Who holds which role is who may change the space, so naming roles and granting them are the
       space's own settings: the same tier as renaming it. They act on the space on screen and take no
@@ -759,7 +738,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     myModuleSettings: state('space-settings'),
     agentModuleSettings: state('space-settings'),
     interpretationTargets: state('space-settings'),
-    setInterpretationTarget: action('space-settings'),
     moduleInstallSettings: state('space-admin'),
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
@@ -771,33 +749,28 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       operation a space template holds is.
     */
     prepareSpaceImage: action('space-settings'),
-    updateSpaceMeta: hereOnly('space-settings', 1),
-    setModuleEnabled: hereOnly('space-settings', 2),
-    setAutoInterpret: hereOnly('space-settings', 1),
-    setThreadMode: hereOnly('space-settings', 1),
     setAutoInterpretFor: WIRING,
     /*
-      Writing one. `hereOnly` on the community setter for the reason every other community write has
-      it: the space id is the last parameter, so a template that could pass one could reconfigure a
-      space it is not rendering — and this one can switch a capability off for every member.
-
-      Three arguments before the id, since a setting is named by its group and its key and the third
-      is the value; omitting the value clears the level rather than writing a falsy one.
+      Writing this agent's own answer to a setting here. `hereOnly` for the reason every write naming
+      a space by a trailing id has it: a template that could pass one could reach a space it is not
+      rendering. Three arguments before the id — the group, the key and the value; omitting the value
+      clears the level rather than writing a falsy one. The community's answer is
+      `ops.core.setSpaceModuleSetting`.
     */
-    setSpaceModuleSetting: hereOnly('space-settings', 3),
     setMyModuleSetting: hereOnly('space-settings', 3),
     // Personal and global, so there is no space id to withhold in the first place.
     setAgentModuleSetting: action('space-settings'),
     /*
-      Which sections the space has, and in what order — the community's decision, so the same tier
-      and the same arity guard as `setModuleEnabled`.
+      Which sections a space has, and in what order, for host code naming the space by its dataset
+      id — a new space's, an app's install. A template invokes `ops.core.setViewEnabled` and
+      `ops.core.reorderViews`, which do the same, host work included.
 
       The settings *list* — every section with both layers' answers — travels on each `spaceList`
       row rather than being a member of its own, exactly as `modules` does: the page configures the
       space you clicked, which is usually not the one you are standing in.
     */
-    setViewEnabled: hereOnly('space-settings', 2),
-    reorderViews: hereOnly('space-settings', 1),
+    setViewEnabled: WIRING,
+    reorderViews: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
     installedModules: WIRING,

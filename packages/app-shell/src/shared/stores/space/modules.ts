@@ -10,6 +10,7 @@ import type { ResolvedView, TemplateSchema } from '@we/schema-shared';
 import { hasViewsMarker } from '@we/schema-shared';
 
 import { updatingSignal } from '../../distinctSignal';
+import type { HostSteps } from '../../invokeOperation';
 import {
   clearSetting,
   type LevelValues,
@@ -57,7 +58,7 @@ export interface SpaceModulesDeps extends SpaceContext {
   shellStore: Pick<ShellStore, 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
   spaces: Pick<SpaceList, 'heldSpace' | 'spaceForUuid'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
-  writes: Pick<SpaceWrites, 'writeSpaceSetting'>;
+  writes: Pick<SpaceWrites, 'publishSpaceFields' | 'reportSpaceSave'>;
 }
 
 export function createSpaceModules(deps: SpaceModulesDeps) {
@@ -72,11 +73,12 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     writes,
     runCore,
     targetDataset,
+    heldDataset,
   } = deps;
   const { memo, effect } = reactivity;
   const { heldSpace, spaceForUuid } = spaces;
   const { currentSpace } = onScreen;
-  const { writeSpaceSetting } = writes;
+  const { publishSpaceFields, reportSpaceSave } = writes;
 
   /**
    * The middle layer: which modules this agent wants available to them at all, anywhere.
@@ -318,25 +320,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   const myModuleSettings = memo(() => settingRows(groupsHere(), 'agent-in-space', settingLevels()));
   const agentModuleSettings = memo(() => settingRows(settingGroups(), 'agent', settingLevels()));
 
-  /**
-   * Write, or withdraw, the community's opinion about one setting.
-   *
-   * `undefined` clears rather than writing a value, because a level that has been reset must go back
-   * to **silence** — a stored `false` that happens to equal the default goes on deciding, and the
-   * control that wrote it then reads as untouched while still overruling everything less specific.
-   */
-  async function setSpaceModuleSetting(
-    group: string,
-    key: string,
-    value?: SettingValue,
-    spaceUuid?: string,
-  ): Promise<void> {
-    const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space || !group || !key) return;
-    await writeSpaceSetting(ds, space, 'setSpaceModuleSetting', 'moduleSettings', { group, key, value });
-  }
-
   /** The same, for this agent in this one space. Private — written to the root dataset. */
   async function setMyModuleSetting(
     group: string,
@@ -577,7 +560,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     if (installed) next.add(moduleId);
     else next.delete(moduleId);
     // Writes the resolved list, so the first toggle pins whatever was on by fallback — the same
-    // reason `setModuleEnabled` does, and the same consequence: a module added to the seed later
+    // reason `core.setModuleEnabled` does, and the same consequence: a module added to the seed later
     // will not silently appear for an agent who has already decided.
     await datasetStore.updateAgentSettings({ installedModules: [...next] });
   }
@@ -762,48 +745,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     (fn as () => void)();
   }
 
-  async function setModuleEnabled(moduleId: string, enabled: boolean, spaceUuid?: string) {
-    const ds = targetDataset(spaceUuid);
-    // Read the space from the cache rather than `currentSpace`, so this answers for a space being
-    // configured from the spaces list as readily as for the one on screen.
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space) return;
-    // The first toggle writes the fallback whole, so it pins everything that was on by default, and a
-    // module added to the seed later doesn't silently appear in a space that had already decided.
-    await writeSpaceSetting(ds, space, 'setModuleEnabled', 'enabledModules', {
-      module: moduleId,
-      on: enabled,
-      fallback: resolveEnabledModules(undefined),
-    });
-  }
-
-  /**
-   * Add or remove a section from a space — the community's decision, shared with every member.
-   *
-   * The same shape as `setModuleEnabled`, including writing the *resolved* list rather than a diff,
-   * so the first toggle also pins whatever was on by fallback and a view added to a later build does
-   * not silently appear in a space that had already decided.
-   *
-   * Enabling appends. A section arriving at the end is the only placement that is obviously not a
-   * claim about importance — inserting it at a remembered index would be one, and there is nothing
-   * to remember for a view being turned on for the first time. Reordering is `reorderViews`.
-   */
-  async function setViewEnabled(viewId: string, enabled: boolean, spaceUuid?: string) {
-    const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space || !viewId) return;
-    /*
-      Worked out from the stored list, where a section this build has never heard of is kept where
-      it is: one member on an older build flicking one switch must not remove, for the whole
-      community, every section their build lacks.
-    */
-    await writeSpaceSetting(ds, space, 'setViewEnabled', 'enabledViews', {
-      view: viewId,
-      on: enabled,
-      fallback: defaultViews(),
-    });
-  }
-
   /** The sections a space has before its community decides: the bundled set this build has, in seed order. */
   const defaultViews = (): string[] => {
     const available = availableViews();
@@ -811,21 +752,85 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   };
 
   /**
-   * Set the whole section list at once — what a drag-reorder writes.
-   *
-   * Takes the order rather than a moved id, because `we-sortable` reports the resulting arrangement
-   * and re-deriving it from a move would be a second implementation of the same decision. A reorder
-   * may only reorder, which `core.reorderViews` holds: a section the drag handed back that is not on
-   * stays off. Sections this build does not know go back where they were first (`preserveUnknownViews`).
+   * Add or remove a section from a space by its dataset id — `core.setViewEnabled`, with the host's
+   * work around it (below). For host code that names a space the way the spaces list does: a new
+   * space's sections, an installed app's, the owners' port. A template invokes the operation.
    */
+  async function setViewEnabled(viewId: string, enabled: boolean, spaceUuid?: string) {
+    const ds = targetDataset(spaceUuid);
+    const space = ds ? heldSpace(ds) : undefined;
+    if (!ds || !space || !viewId) return;
+    try {
+      await runCore('setViewEnabled', { space: space.id, view: viewId, on: enabled }, ds.handle);
+    } catch (error) {
+      reportSpaceSave('enabledViews', error);
+      throw error;
+    }
+  }
+
+  /** Set the whole section list at once, by dataset id — `core.reorderViews`, for host code as above. */
   async function reorderViews(viewIds: string[], spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
     const space = ds ? heldSpace(ds) : undefined;
     if (!ds || !space || !Array.isArray(viewIds)) return;
-    const available = availableViews();
-    const order = preserveUnknownViews(viewIds, idListOf(space.enabledViews), (id) => available.has(id));
-    await writeSpaceSetting(ds, space, 'reorderViews', 'enabledViews', { order, fallback: defaultViews() });
+    try {
+      await runCore('reorderViews', { space: space.id, order: viewIds }, ds.handle);
+    } catch (error) {
+      reportSpaceSave('enabledViews', error);
+      throw error;
+    }
   }
+
+  /*
+    The host's work around the operations that change what a space runs and shows, for every caller —
+    Settings, a template, an agent, the host itself.
+
+    **Before:** what the space has while its community has not decided. A space that never touched a
+    switch holds no list, and the operation writes the first one whole from this fallback, so the
+    first toggle pins everything that was on by default, and a module or a section added to a later
+    build does not silently appear in a space that had already decided. Only this build knows its
+    bundled set. A reorder also gets back the sections this build does not know, where they were
+    (`preserveUnknownViews`): `we-sortable` hands back only what it drew, and one member on an older
+    build reordering must not remove, for the whole community, every section their build lacks.
+
+    **After:** the list written, shown on the spaces list's row — the only place a space not on screen
+    is drawn from, and Settings configures spaces from the list — and on the space on screen.
+  */
+  const heldSpaceIn = (dataset: unknown) => {
+    const ds = heldDataset(dataset);
+    return ds ? heldSpace(ds) : undefined;
+  };
+  const shown =
+    (field: 'enabledModules' | 'enabledViews' | 'moduleSettings'): NonNullable<HostSteps['landed']> =>
+    (_args, written, { dataset }) => {
+      const ds = heldDataset(dataset);
+      if (ds) publishSpaceFields(ds, { [field]: written });
+    };
+  const withFallback =
+    (fallback: () => string[]): NonNullable<HostSteps['prepare']> =>
+    (args) =>
+      args && args.fallback === undefined ? { ...args, fallback: fallback() } : args;
+  const hostSteps: Record<string, HostSteps> = {
+    'core.setModuleEnabled': {
+      prepare: withFallback(() => resolveEnabledModules(undefined)),
+      landed: shown('enabledModules'),
+    },
+    'core.setViewEnabled': { prepare: withFallback(defaultViews), landed: shown('enabledViews') },
+    'core.reorderViews': {
+      prepare: (args, { dataset }) => {
+        if (!args || !Array.isArray(args.order)) return args;
+        const available = availableViews();
+        const stored = idListOf(heldSpaceIn(dataset)?.enabledViews);
+        return {
+          ...args,
+          order: preserveUnknownViews(args.order as string[], stored, (id) => available.has(id)),
+          ...(args.fallback === undefined ? { fallback: defaultViews() } : {}),
+        };
+      },
+      landed: shown('enabledViews'),
+    },
+    'core.setSpaceModuleSetting': { landed: shown('moduleSettings') },
+  };
 
   /**
    * Show or hide a section for **this agent only**, in one space.
@@ -875,10 +880,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'spaceModuleSettings'
     | 'myModuleSettings'
     | 'agentModuleSettings'
-    | 'setSpaceModuleSetting'
     | 'setMyModuleSetting'
     | 'setAgentModuleSetting'
-    | 'setModuleEnabled'
     | 'setModuleInstalled'
     | 'setModuleVisible'
     | 'setViewEnabled'
@@ -900,10 +903,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     spaceModuleSettings,
     myModuleSettings,
     agentModuleSettings,
-    setSpaceModuleSetting,
     setMyModuleSetting,
     setAgentModuleSetting,
-    setModuleEnabled,
     setModuleInstalled,
     setModuleVisible,
     setViewEnabled,
@@ -926,6 +927,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     installedModules,
     moduleSettings,
     moduleGate,
+    hostSteps,
   };
 }
 

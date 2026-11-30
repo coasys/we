@@ -580,10 +580,15 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: creates a SignalType
 
-- ops.core.createTaskState — Name a state this community’s work moves through, refused when the space already has one by that name.
-  Params: name: string (required) — What the state is called.; semantic: string — What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; open when not given.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
+- ops.core.createSpace — Make a space’s own record in a new dataset, with its place, and the one collection everything top-level in it hangs off — so no space is ever without it.
+  Params: fields: object (required) — The space’s record: { uuid, name, description?, discovery?, … }, with any settings it starts with.; location: object — { latitude, longitude, name?, city?, country?, countryCode? }, for where it is.; input: boolean — Whether the messages typed outside calls are interpreted as they grow; what the space starts new conversations with when not given.
   Returns: a value, read in onSuccess as result
-  Writes: creates a TaskState
+  Writes: creates a CollectionBlock; creates a LocationBlock; creates a Space; edits a Space
+
+- ops.core.createTaskState — Name a state this community’s work moves through, refused when the space already has one by that name. The space’s own board, when it has one, gains a column for it.
+  Params: space: string — The space record’s id; absent, the one space the dataset holds.; name: string (required) — What the state is called.; semantic: string — What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; open when not given.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
+  Returns: a value, read in onSuccess as result
+  Writes: adds to CollectionBlock.children; creates a CollectionBlock; creates a TaskState
 
 - ops.core.deletePost — Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.
   Params: post: string (required) — The post, message or reply.; parts: list — Its blocks, each { entity, id }; absent or empty, the host reads them before it runs.
@@ -614,11 +619,6 @@ An app installed at runtime brings its own, which this list does not show.
   Params: space: string (required) — The Space record’s id.; root: string — The space collection’s id, where the space has one.; title: string — What the board is called; "Everything" when omitted.; states: list (required) — The slugs to make a column for, in order.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; adds to Space.landmarks; creates a SpaceLandmark (may write many records in one call)
-
-- ops.core.makeSpaceCollection — Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.
-  Params: space: string (required) — The space record’s id.; autoExtract: boolean — Whether it is interpreted as it grows.; extractionTargets: list — What it is interpreted for.
-  Returns: a value, read in onSuccess as result
-  Writes: creates a CollectionBlock; edits a Space
 
 - ops.core.markRead — Say the invoker has read a record as of now: one marker per record, moved forward.
   Params: node: string (required) — The record read.; space: string (required) — The space’s dataset id.
@@ -705,7 +705,7 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: creates a MutedAgent; deletes a MutedAgent (may write many records in one call, destructive)
 
-- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.
+- ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.
   Params: collection: string (required) — The collection.; autoExtract: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
   Returns: nothing
   Writes: edits a CollectionBlock
@@ -740,6 +740,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: creates a Involvement; deletes the invoker’s own Involvement (may write many records in one call)
 
+- ops.core.setSignalTypeRetired — Withdraw a kind of reaction from use, or bring it back. Nothing anybody gave is touched: retired, it is no longer offered, and every reaction given with it still counts.
+  Params: slug: string (required) — The reaction’s slug.; retired: boolean (required) — Withdrawn from use, or brought back.
+  Returns: nothing
+  Writes: edits a SignalType
+
 - ops.core.setSpaceDefaultTemplate — Choose the template members see when they open the space.
   Params: space: string (required) — The space record’s id.; template: string (required) — The template’s id, as the host lists it; empty leaves the choice to each member’s own default.
   Returns: nothing
@@ -755,8 +760,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: edits a Space
 
-- ops.core.setSpaceInterpretationTarget — Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.
-  Params: space: string (required) — The space record’s id.; entity: string (required) — The model.; on: boolean (required) — Whether the model is wanted.; fallback: list — What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.
+- ops.core.setSpaceInterpretation — Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.
+  Params: space: string (required) — The space record’s id.; autoInterpret: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the space looks for while it holds no list of its own.
   Returns: a value, read in onSuccess as result
   Writes: edits a Space
 
@@ -784,6 +789,16 @@ An app installed at runtime brings its own, which this list does not show.
   Params: slug: string (required) — The state’s slug.; retired: boolean (required) — Withdrawn from use, or brought back.
   Returns: nothing
   Writes: edits a TaskState
+
+- ops.core.setTaskWorkflowRule — Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.
+  Params: space: string (required) — The space record’s id.; rule: string — '' for any move, 'next', or 'next-and-back'.
+  Returns: nothing
+  Writes: edits a Space
+
+- ops.core.setThreadMode — Say how deep conversations in the space may go: fractal, a reply to a reply to anything, or flat, one level. Nothing stored changes: threads already deeper stay drawn as they are.
+  Params: space: string (required) — The space record’s id.; mode: string (required) — fractal or flat.
+  Returns: nothing
+  Writes: edits a Space
 
 - ops.core.setViewEnabled — Add a section to the space, at the end, or take it out — for every member. Sections this host does not know stay where they are.
   Params: space: string (required) — The space record’s id.; view: string (required) — The view id.; on: boolean (required) — The state wanted.; fallback: list — What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.

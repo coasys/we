@@ -1001,11 +1001,80 @@
       "permission": { "group": "signals", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-createSpace",
+      "note": "WE’s core.createSpace",
+      "operation": {
+        "description": "Make a space’s own record in a new dataset, with its place, and the one collection everything top-level in it hangs off — so no space is ever without it.",
+        "params": {
+          "fields": {
+            "type": "object",
+            "required": true,
+            "description": "The space’s record: { uuid, name, description?, discovery?, … }, with any settings it starts with."
+          },
+          "location": {
+            "type": "object",
+            "description": "{ latitude, longitude, name?, city?, country?, countryCode? }, for where it is."
+          },
+          "input": {
+            "type": "boolean",
+            "description": "Whether the messages typed outside calls are interpreted as they grow; what the space starts new conversations with when not given."
+          }
+        },
+        "steps": [
+          { "create": { "as": "made", "entity": "Space", "fields": { "$": "fields" } } },
+          {
+            "create": {
+              "as": "place",
+              "entity": "LocationBlock",
+              "fields": {
+                "latitude": { "$": "location.latitude" },
+                "longitude": { "$": "location.longitude" },
+                "name": { "$": "location.name" },
+                "city": { "$": "location.city" },
+                "country": { "$": "location.country" },
+                "countryCode": { "$": "location.countryCode" }
+              }
+            },
+            "when": { "$": "location" }
+          },
+          {
+            "update": { "entity": "Space", "id": { "$": "made.id" }, "fields": { "location": { "$": "place.id" } } },
+            "when": { "$": "location" }
+          },
+          {
+            "create": {
+              "as": "root",
+              "entity": "CollectionBlock",
+              "fields": {
+                "kind": "channel",
+                "mode": "feed",
+                "autoExtract": { "$": "input ?? fields.autoInterpret ?? true" },
+                "extractionTargets": { "$": "fields.extractionTargets ?? ['TaskBlock', 'EventBlock']" }
+              }
+            }
+          },
+          { "update": { "entity": "Space", "id": { "$": "made.id" }, "fields": { "root": { "$": "root.id" } } } }
+        ],
+        "returns": { "$": "{ space: made.id, root: root.id }" }
+      },
+      "summary": {
+        "entities": { "CollectionBlock": ["create"], "LocationBlock": ["create"], "Space": ["create", "edit"] },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-createTaskState",
       "note": "WE’s core.createTaskState",
       "operation": {
-        "description": "Name a state this community’s work moves through, refused when the space already has one by that name.",
+        "description": "Name a state this community’s work moves through, refused when the space already has one by that name. The space’s own board, when it has one, gains a column for it.",
         "params": {
+          "space": {
+            "type": "string",
+            "description": "The space record’s id; absent, the one space the dataset holds."
+          },
           "name": { "type": "string", "required": true, "description": "What the state is called." },
           "semantic": {
             "type": "string",
@@ -1042,11 +1111,41 @@
                 "icon": { "$": "icon" }
               }
             }
+          },
+          {
+            "find": {
+              "as": "marks",
+              "entity": "SpaceLandmark",
+              "where": { "name": "board" },
+              "order": { "createdAt": "desc" },
+              "limit": 1
+            }
+          },
+          { "find": { "as": "spaces", "entity": "Space" } },
+          { "find": { "as": "known", "entity": "TaskState" } },
+          {
+            "call": {
+              "operation": "core.addStateColumn",
+              "args": {
+                "board": { "$": "first(marks).node" },
+                "slug": { "$": "made.slug" },
+                "name": { "$": "made.name" },
+                "states": {
+                  "$": "concat(((space ? spaces.find(s, s.id == space) : first(spaces)).taskStates ?? []).map(id, known.find(s, s.id == id)), known.filter(s, !(s.id in ((space ? spaces.find(s, s.id == space) : first(spaces)).taskStates ?? [])))).filter(s, s && !s.retired && s.id != made.id).map(s, { slug: s.slug, name: s.name }).concat([{ slug: made.slug, name: made.name }])"
+                }
+              }
+            },
+            "when": { "$": "count(marks) > 0" }
           }
         ],
         "returns": { "$": "made" }
       },
-      "summary": { "entities": { "TaskState": ["create"] }, "categories": {}, "bulk": false, "destructive": false },
+      "summary": {
+        "entities": { "CollectionBlock": ["add:children", "create"], "TaskState": ["create"] },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      },
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
     },
     {
@@ -1309,44 +1408,6 @@
         },
         "categories": {},
         "bulk": true,
-        "destructive": false
-      },
-      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
-    },
-    {
-      "id": "effects.core-makeSpaceCollection",
-      "note": "WE’s core.makeSpaceCollection",
-      "operation": {
-        "description": "Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.",
-        "params": {
-          "space": { "type": "string", "required": true, "description": "The space record’s id." },
-          "autoExtract": { "type": "boolean", "description": "Whether it is interpreted as it grows." },
-          "extractionTargets": { "type": "list", "description": "What it is interpreted for." }
-        },
-        "errors": { "hasCollection": "This space already has its collection." },
-        "steps": [
-          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
-          { "check": { "condition": { "$": "!record.root" }, "error": "hasCollection" } },
-          {
-            "create": {
-              "as": "root",
-              "entity": "CollectionBlock",
-              "fields": {
-                "kind": "channel",
-                "mode": "feed",
-                "autoExtract": { "$": "autoExtract" },
-                "extractionTargets": { "$": "extractionTargets" }
-              }
-            }
-          },
-          { "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "root": { "$": "root.id" } } } }
-        ],
-        "returns": { "$": "root.id" }
-      },
-      "summary": {
-        "entities": { "CollectionBlock": ["create"], "Space": ["edit"] },
-        "categories": {},
-        "bulk": false,
         "destructive": false
       },
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
@@ -2069,7 +2130,7 @@
       "id": "effects.core-setCollectionInterpretation",
       "note": "WE’s core.setCollectionInterpretation",
       "operation": {
-        "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.",
+        "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
         "params": {
           "collection": { "type": "string", "required": true, "description": "The collection." },
           "autoExtract": { "type": "boolean", "description": "Interpreted as it grows, or not; absent leaves it." },
@@ -2080,6 +2141,9 @@
             "description": "What the collection looks for while it holds no list of its own."
           }
         },
+        "errors": {
+          "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+        },
         "steps": [
           {
             "find": {
@@ -2088,6 +2152,19 @@
               "where": { "id": { "$": "collection" } },
               "one": true
             }
+          },
+          { "find": { "as": "owners", "entity": "Space" } },
+          {
+            "find": {
+              "as": "adminGrants",
+              "entity": "RoleGrant",
+              "where": { "role": "admin", "agent": { "$": "invoker" } }
+            },
+            "when": { "$": "owners.exists(o, o.root == collection)" }
+          },
+          {
+            "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" },
+            "when": { "$": "owners.exists(o, o.root == collection)" }
           },
           {
             "update": {
@@ -2442,6 +2519,31 @@
       "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-setSignalTypeRetired",
+      "note": "WE’s core.setSignalTypeRetired",
+      "operation": {
+        "description": "Withdraw a kind of reaction from use, or bring it back. Nothing anybody gave is touched: retired, it is no longer offered, and every reaction given with it still counts.",
+        "params": {
+          "slug": { "type": "string", "required": true, "description": "The reaction’s slug." },
+          "retired": { "type": "boolean", "required": true, "description": "Withdrawn from use, or brought back." }
+        },
+        "errors": { "unknownType": "This space has no reaction by that slug." },
+        "steps": [
+          { "find": { "as": "named", "entity": "SignalType", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
+          { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownType" } },
+          {
+            "update": {
+              "entity": "SignalType",
+              "id": { "$": "first(named)" },
+              "fields": { "retired": { "$": "retired" } }
+            }
+          }
+        ]
+      },
+      "summary": { "entities": { "SignalType": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "signals", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-setSpaceDefaultTemplate",
       "note": "WE’s core.setSpaceDefaultTemplate",
       "operation": {
@@ -2522,35 +2624,58 @@
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
     },
     {
-      "id": "effects.core-setSpaceInterpretationTarget",
-      "note": "WE’s core.setSpaceInterpretationTarget",
+      "id": "effects.core-setSpaceInterpretation",
+      "note": "WE’s core.setSpaceInterpretation",
       "operation": {
-        "description": "Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.",
+        "description": "Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.",
         "params": {
           "space": { "type": "string", "required": true, "description": "The space record’s id." },
-          "entity": { "type": "string", "required": true, "description": "The model." },
-          "on": { "type": "boolean", "required": true, "description": "Whether the model is wanted." },
-          "fallback": {
-            "type": "list",
-            "description": "What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has."
-          }
+          "autoInterpret": { "type": "boolean", "description": "Interpreted as it grows, or not; absent leaves it." },
+          "entity": { "type": "string", "description": "A model to add or remove; absent leaves the list." },
+          "on": { "type": "boolean", "description": "Whether the model is wanted." },
+          "fallback": { "type": "list", "description": "What the space looks for while it holds no list of its own." }
         },
+        "errors": {
+          "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+        },
+        "serial": { "$": "'interpretation ' + space" },
         "steps": [
           { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
+          {
+            "find": {
+              "as": "adminGrants",
+              "entity": "RoleGrant",
+              "where": { "role": "admin", "agent": { "$": "invoker" } }
+            },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
+          {
+            "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": { "autoInterpret": { "$": "autoInterpret" } }
+            },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
           {
             "update": {
               "entity": "Space",
               "id": { "$": "space" },
               "fields": {
                 "extractionTargets": {
-                  "$": "on ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                  "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
                 }
               }
-            }
+            },
+            "when": { "$": "entity" }
           }
         ],
         "returns": {
-          "$": "on ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+          "$": "{ autoInterpret: autoInterpret == true || autoInterpret == false ? autoInterpret : record.autoInterpret, extractionTargets: entity ? on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity) : record.extractionTargets }"
         }
       },
       "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
@@ -2755,6 +2880,59 @@
         ]
       },
       "summary": { "entities": { "TaskState": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-setTaskWorkflowRule",
+      "note": "WE’s core.setTaskWorkflowRule",
+      "operation": {
+        "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "rule": { "type": "string", "description": "'' for any move, 'next', or 'next-and-back'." }
+        },
+        "errors": {
+          "notAdmin": "Only whoever administers this space can change what moving work needs.",
+          "notARule": "That is not a rule moves between states can follow."
+        },
+        "steps": [
+          {
+            "find": {
+              "as": "adminGrants",
+              "entity": "RoleGrant",
+              "where": { "role": "admin", "agent": { "$": "invoker" } }
+            }
+          },
+          { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
+          { "check": { "condition": { "$": "(rule ?? '') in ['', 'next', 'next-and-back']" }, "error": "notARule" } },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": { "taskWorkflowRule": { "$": "rule ?? ''" } }
+            }
+          }
+        ]
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-setThreadMode",
+      "note": "WE’s core.setThreadMode",
+      "operation": {
+        "description": "Say how deep conversations in the space may go: fractal, a reply to a reply to anything, or flat, one level. Nothing stored changes: threads already deeper stay drawn as they are.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "mode": { "type": "string", "required": true, "description": "fractal or flat." }
+        },
+        "errors": { "notAMode": "A conversation here is either flat or fractal." },
+        "steps": [
+          { "check": { "condition": { "$": "mode in ['flat', 'fractal']" }, "error": "notAMode" } },
+          { "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "threadMode": { "$": "mode" } } } }
+        ]
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
     },
     {

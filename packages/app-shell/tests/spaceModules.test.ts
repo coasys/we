@@ -106,6 +106,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
       }),
     );
+    // As `wireHost` registers them.
+    for (const [name, steps] of Object.entries(modules.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
     await spaces.members.loadSpaces();
     h.datasets.show('ds-a');
     const ds = await h.datasets.get('ds-a');
@@ -137,7 +140,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(modules.moduleGate('notes')).toBe(true);
     expect(modules.moduleGate('unknown')).toBe(false);
 
-    await modules.members.setModuleEnabled('notes', false);
+    // As Settings invokes it.
+    const space = built.spaces.heldSpace(await built.h.datasets.get('ds-a'))!;
+    await built.h.ctx.runCore('setModuleEnabled', { space: space.id, module: 'notes', on: false });
     await reread(built);
     expect(modules.members.enabledModules()).toEqual(['polls']);
     expect(modules.moduleGate('notes')).toBe(false);

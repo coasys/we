@@ -1279,13 +1279,12 @@ describe('the workshop’s key', () => {
     expect(key).toContain('recordStore.setSpaceTypeColor');
     expect(key).toContain('spaceSettings.currentSpace.id');
     expect(key).not.toContain('recordStore.setTypeColor');
-    expect(key).toContain('"$invoke":"spaceStore.updateTaskState"');
+    expect(key).toContain('"$invoke":"ops.core.updateTaskState"');
     expect(key).toContain('"$invoke":"shellStore.openSpaceSettings","args":["vocabulary"]');
     expect(key).toContain('spaceStore.offeredTaskStates');
-    // A state is addressed by slug, which is what lets one of the three virtual defaults be coloured
-    // at all: writing to it is the act that adopts it.
-    expect(key).toContain('"args":[{"$":"state.slug"},{"color":{"$":"event.detail"}}]');
-    expect(key).toContain('"args":[{"$":"state.slug"},{"color":""}]');
+    // A state is addressed by slug, which is what every task holding it stores.
+    expect(key).toContain('"args":[{"$":"{ slug: state.slug, color: event.detail }"}]');
+    expect(key).toContain('"args":[{"$":"{ slug: state.slug, color: \'\' }"}]');
     // Naming a state is Settings' business; the key only ever changes one that exists.
     expect(key).not.toContain('createTaskState');
     // The same picker the vocabulary uses, tokens first, on every row of the key: the three canvas

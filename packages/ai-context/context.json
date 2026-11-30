@@ -8372,27 +8372,10 @@
         "setAttending",
         "markRead",
         "uploadFile",
-        "updateSpaceMeta",
-        "setModuleEnabled",
-        "setSpaceModuleSetting",
         "setAgentModuleSetting",
-        "setAutoInterpret",
-        "setThreadMode",
-        "setInterpretationTarget",
         "setModuleInstalled",
-        "setViewEnabled",
-        "reorderViews",
         "launchModule",
-        "setSignalTypeRetired",
-        "createTaskState",
-        "updateTaskState",
-        "setTaskWorkflowRule",
         "setWorkflowArchived",
-        "setTaskStateRetired",
-        "reorderTaskStates",
-        "createInvolvementType",
-        "updateInvolvementType",
-        "setInvolvementTypeRetired",
         "createRole",
         "grantRole",
         "revokeRole",
@@ -8407,10 +8390,8 @@
         "agentModuleSettings": "space-settings",
         "copyGuestLink": "navigation",
         "copyShareLink": "navigation",
-        "createInvolvementType": "signals",
         "createRole": "space-settings",
         "createSpace": "space-admin",
-        "createTaskState": "signals",
         "defaultSharing": "space-admin",
         "exportCallTranscript": "content",
         "exportInterpretationLog": "content",
@@ -8435,26 +8416,14 @@
         "orderedSidebarItems": "navigation",
         "policy": "content",
         "removeSpace": "space-admin",
-        "reorderTaskStates": "signals",
-        "reorderViews": "space-settings",
         "revokeRole": "space-settings",
         "root": "content",
         "rootLoaded": "content",
         "routeSpaceUnjoined": "navigation",
         "setAgentModuleSetting": "space-settings",
         "setAttending": "content",
-        "setAutoInterpret": "space-settings",
-        "setInterpretationTarget": "space-settings",
-        "setInvolvementTypeRetired": "signals",
-        "setModuleEnabled": "space-settings",
         "setModuleInstalled": "agent",
         "setPolicyPreset": "space-settings",
-        "setSignalTypeRetired": "signals",
-        "setSpaceModuleSetting": "space-settings",
-        "setTaskStateRetired": "signals",
-        "setTaskWorkflowRule": "space-settings",
-        "setThreadMode": "space-settings",
-        "setViewEnabled": "space-settings",
         "setWorkflowArchived": "space-settings",
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
@@ -8464,9 +8433,6 @@
         "taskStates": "content",
         "taskWorkflowEnabled": "content",
         "unreadNodeIds": "content",
-        "updateInvolvementType": "signals",
-        "updateSpaceMeta": "space-settings",
-        "updateTaskState": "signals",
         "uploadFile": "content"
       },
       "destructive": ["removeSpace"],
@@ -8479,27 +8445,10 @@
         "setAttending",
         "markRead",
         "uploadFile",
-        "updateSpaceMeta",
-        "setModuleEnabled",
-        "setSpaceModuleSetting",
         "setAgentModuleSetting",
-        "setAutoInterpret",
-        "setThreadMode",
-        "setInterpretationTarget",
         "setModuleInstalled",
-        "setViewEnabled",
-        "reorderViews",
         "launchModule",
-        "setSignalTypeRetired",
-        "createTaskState",
-        "updateTaskState",
-        "setTaskWorkflowRule",
         "setWorkflowArchived",
-        "setTaskStateRetired",
-        "reorderTaskStates",
-        "createInvolvementType",
-        "updateInvolvementType",
-        "setInvolvementTypeRetired",
         "createRole",
         "grantRole",
         "revokeRole",
@@ -11592,9 +11541,43 @@
       }
     },
     {
-      "name": "core.createTaskState",
-      "description": "Name a state this community’s work moves through, refused when the space already has one by that name.",
+      "name": "core.createSpace",
+      "description": "Make a space’s own record in a new dataset, with its place, and the one collection everything top-level in it hangs off — so no space is ever without it.",
       "params": {
+        "fields": {
+          "type": "object",
+          "required": true,
+          "description": "The space’s record: { uuid, name, description?, discovery?, … }, with any settings it starts with."
+        },
+        "location": {
+          "type": "object",
+          "description": "{ latitude, longitude, name?, city?, country?, countryCode? }, for where it is."
+        },
+        "input": {
+          "type": "boolean",
+          "description": "Whether the messages typed outside calls are interpreted as they grow; what the space starts new conversations with when not given."
+        }
+      },
+      "returns": true,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["create"],
+          "LocationBlock": ["create"],
+          "Space": ["create", "edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.createTaskState",
+      "description": "Name a state this community’s work moves through, refused when the space already has one by that name. The space’s own board, when it has one, gains a column for it.",
+      "params": {
+        "space": {
+          "type": "string",
+          "description": "The space record’s id; absent, the one space the dataset holds."
+        },
         "name": {
           "type": "string",
           "required": true,
@@ -11616,6 +11599,7 @@
       "returns": true,
       "effects": {
         "entities": {
+          "CollectionBlock": ["add:children", "create"],
           "TaskState": ["create"]
         },
         "categories": {},
@@ -11776,35 +11760,6 @@
         },
         "categories": {},
         "bulk": true,
-        "destructive": false
-      }
-    },
-    {
-      "name": "core.makeSpaceCollection",
-      "description": "Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.",
-      "params": {
-        "space": {
-          "type": "string",
-          "required": true,
-          "description": "The space record’s id."
-        },
-        "autoExtract": {
-          "type": "boolean",
-          "description": "Whether it is interpreted as it grows."
-        },
-        "extractionTargets": {
-          "type": "list",
-          "description": "What it is interpreted for."
-        }
-      },
-      "returns": true,
-      "effects": {
-        "entities": {
-          "CollectionBlock": ["create"],
-          "Space": ["edit"]
-        },
-        "categories": {},
-        "bulk": false,
         "destructive": false
       }
     },
@@ -12310,7 +12265,7 @@
     },
     {
       "name": "core.setCollectionInterpretation",
-      "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.",
+      "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
       "params": {
         "collection": {
           "type": "string",
@@ -12533,6 +12488,31 @@
       }
     },
     {
+      "name": "core.setSignalTypeRetired",
+      "description": "Withdraw a kind of reaction from use, or bring it back. Nothing anybody gave is touched: retired, it is no longer offered, and every reaction given with it still counts.",
+      "params": {
+        "slug": {
+          "type": "string",
+          "required": true,
+          "description": "The reaction’s slug."
+        },
+        "retired": {
+          "type": "boolean",
+          "required": true,
+          "description": "Withdrawn from use, or brought back."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "SignalType": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
       "name": "core.setSpaceDefaultTemplate",
       "description": "Choose the template members see when they open the space.",
       "params": {
@@ -12612,27 +12592,29 @@
       }
     },
     {
-      "name": "core.setSpaceInterpretationTarget",
-      "description": "Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.",
+      "name": "core.setSpaceInterpretation",
+      "description": "Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.",
       "params": {
         "space": {
           "type": "string",
           "required": true,
           "description": "The space record’s id."
         },
+        "autoInterpret": {
+          "type": "boolean",
+          "description": "Interpreted as it grows, or not; absent leaves it."
+        },
         "entity": {
           "type": "string",
-          "required": true,
-          "description": "The model."
+          "description": "A model to add or remove; absent leaves the list."
         },
         "on": {
           "type": "boolean",
-          "required": true,
           "description": "Whether the model is wanted."
         },
         "fallback": {
           "type": "list",
-          "description": "What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has."
+          "description": "What the space looks for while it holds no list of its own."
         }
       },
       "returns": true,
@@ -12773,6 +12755,55 @@
       "effects": {
         "entities": {
           "TaskState": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.setTaskWorkflowRule",
+      "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+      "params": {
+        "space": {
+          "type": "string",
+          "required": true,
+          "description": "The space record’s id."
+        },
+        "rule": {
+          "type": "string",
+          "description": "'' for any move, 'next', or 'next-and-back'."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "Space": ["edit"]
+        },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.setThreadMode",
+      "description": "Say how deep conversations in the space may go: fractal, a reply to a reply to anything, or flat, one level. Nothing stored changes: threads already deeper stay drawn as they are.",
+      "params": {
+        "space": {
+          "type": "string",
+          "required": true,
+          "description": "The space record’s id."
+        },
+        "mode": {
+          "type": "string",
+          "required": true,
+          "description": "fractal or flat."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "Space": ["edit"]
         },
         "categories": {},
         "bulk": false,

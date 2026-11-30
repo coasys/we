@@ -114,7 +114,7 @@ export class CollectionBlock extends WeNode {
   @Property({ through: 'we://text_content' })
   textContent: string = '';
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
   version: number = 0;
 
   /**
@@ -159,7 +159,7 @@ export class CollectionBlock extends WeNode {
    * On every collection rather than on a subclass for collections that are extracted, because
    * any collection can be extracted, and one that never is simply never has it written.
    */
-  @Property({ through: 'we://auto_extract' })
+  @Property({ through: 'we://auto_extract', datatype: 'xsd://boolean' })
   autoExtract?: boolean;
 
   /**

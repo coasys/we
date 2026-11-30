@@ -1,5 +1,5 @@
 import type { StarterChoice } from '@shared/bundles/bundleStarter';
-import type { LocationData, SpaceSyncOptions } from '@shared/spaceSync';
+import type { SpaceSyncOptions } from '@shared/spaceSync';
 import type { ViewSetting } from '@shared/viewResolution';
 import type { LivePage as Page, LiveQuery } from '@we/backend-shared';
 import type { FileData, Space } from '@we/entities';
@@ -170,13 +170,6 @@ export interface TaskStateView {
     min: number;
     label: string;
   }[];
-}
-
-export interface SpaceMetaUpdate {
-  name?: string;
-  description?: string;
-  discovery?: 'listed' | 'hidden';
-  location?: LocationData | null;
 }
 
 // Space.avatar/coverImage are typed as string (resolved data URI on read) but accept FileData on write.

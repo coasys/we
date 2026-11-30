@@ -116,7 +116,7 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     },
   };
 
-  const members: Pick<SpaceStore, 'uploadFile' | 'ensureBoardFor' | 'addStateToSpaceBoard'> = {
+  const members: Pick<SpaceStore, 'uploadFile' | 'ensureBoardFor'> = {
     uploadFile,
     ...boards,
   };

@@ -145,11 +145,13 @@ describe('a board’s columns', () => {
     ]);
   });
 
-  it('adds a column for a new state to the space’s board only when it lacks one', async () => {
+  it('gives the space’s board a column for a state named in it, and no other board', async () => {
+    const other = await op<string>('createBoard', { title: 'Theirs', states: SLUGS });
     await model('SpaceLandmark').create(dataset, { name: 'board', node: boardId });
-    await actions().addStateToSpaceBoard('todo', 'To do');
-    await actions().addStateToSpaceBoard('review', 'Review');
+    const space = await model('Space').create(dataset, { name: 'Ours' });
+    await op('createTaskState', { space: space.id, name: 'Review' });
     expect(await columnSlugs(boardId)).toEqual(['todo', 'doing', 'done', 'review']);
+    expect(await columnSlugs(other)).toEqual(['todo', 'doing', 'done']);
   });
 
   it('renames a column, and a rename back to its state’s name stores nothing', async () => {

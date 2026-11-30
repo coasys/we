@@ -17,7 +17,7 @@ import { Space, TaskState } from '@we/entities';
 import { distinctSignal } from '../../distinctSignal';
 import { evidenceSubjectOf } from '../../evidenceSubjects';
 import { followLive } from '../../followLive';
-import { hostSlot } from '../../hostSlot';
+import type { HostSteps } from '../../invokeOperation';
 import { orderTaskStates } from '../../kernels/vocabularyOrder';
 import { perSpace } from '../../perSpace';
 import { stableList } from '../../stableList';
@@ -51,18 +51,9 @@ const sameState = (a: TaskStateView, b: TaskStateView) =>
   JSON.stringify(a.evidence) === JSON.stringify(b.evidence);
 
 export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
-  const { reactivity, sessionStore: session, datasetStore, onScreen, runCore, reportOperation } = deps;
+  const { reactivity, sessionStore: session, datasetStore, onScreen } = deps;
   const { memo, effect, untrack, batch } = reactivity;
   const { currentSpace, pushedOnScreen } = onScreen;
-
-  /*
-    Give the space's own board a column for a state just named. The boards are the content part's,
-    and they read the states this part offers — so the content part is built after this one and lends
-    the column write back through `provideSpaceBoard`, reached only when somebody names a state.
-  */
-  const spaceBoard = hostSlot<(slug: string, name: string) => Promise<void>>();
-  const addStateToSpaceBoard = (slug: string, name: string) =>
-    spaceBoard.need('SpaceStore: the space board (provideSpaceBoard)')(slug, name);
 
   const [ownTaskStates, setOwnTaskStates] = reactivity.signal<TaskState[]>([]);
   const [taskStatesLoaded, setTaskStatesLoaded] = distinctSignal(reactivity, false);
@@ -175,7 +166,8 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     as every peer would read it.
 
     Re-run whenever the space record changes, which is how a peer's reorder reaches this screen, and
-    how this agent's own write is confirmed after `reorderTaskStates` has already shown it.
+    how this agent's own: `core.reorderTaskStates` sets the relation, and its write is drawn by the
+    live read of the record from the moment it is invoked, and withdrawn if it fails.
   */
 
   /** The state order a pushed record carries, or null for a record that is not a push or carries none. */
@@ -340,180 +332,74 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     }
   }
 
-  /**
-   * A change to the space's states, then the two things only the host does after one: read them
-   * again for what follows on this screen (the board and the interpretation hint read the list), and
-   * tell interpretation which states there are. The watch would bring the same rows a moment later.
-   */
-  async function changeTaskState(operation: string, args: Record<string, unknown>, failure: string): Promise<void> {
-    try {
-      await runCore(operation, args);
-    } catch (error) {
-      reportOperation('change a task state', failure, error);
-      return;
-    }
+  /*
+    The host's work around the operations that change the space's states, for every caller — Settings,
+    a template's key, an agent.
+
+    **Before.** `core.updateTaskState` and `core.addTaskStateEvidence` are given what a form holds — approvals out
+    of range, requirements named by the form's keys ("comment") — and are handed them as the state
+    stores them. What moving into a state asks for is sent only where it changes: only whoever
+    administers the space may change it, and a form sends every field it shows, so a member renaming a
+    state would otherwise be refused for approvals they left as they were.
+
+    **After.** The states read again for what follows on this screen — the watch would bring the same
+    rows a moment later, and the interpretation hint reads the list now — and extraction told which
+    states a task may be put in. For the space on screen only: the hint is worked out from the states
+    this screen holds.
+  */
+  const onScreenHandle = () => datasetStore.currentDataset()?.handle;
+  const told: NonNullable<HostSteps['landed']> = async (_args, _result, { dataset }) => {
+    if (dataset !== onScreenHandle()) return;
     await loadTaskStates(true);
     await syncTaskStateHint();
-  }
-
-  /**
-   * Name a state this community's work moves through — `core.createTaskState`, which derives the
-   * slug and refuses one the space already has.
-   *
-   * The space's own board — Everything, the catch-all — gains a column for the new state in the same
-   * act, so the one board whose job is to show all the work never lags the vocabulary. Boards people
-   * made are left alone; theirs offer the column from Unplaced when work in the state shows up.
-   */
-  async function createTaskState(config: {
-    name: string;
-    semantic?: TaskStateView['semantic'];
-    color?: string;
-    icon?: string;
-  }): Promise<void> {
-    if (!config?.name?.trim()) return;
-    let slug: string;
-    try {
-      ({ slug } = await runCore<{ slug: string }>('createTaskState', {
-        name: config.name,
-        semantic: config.semantic,
-        color: config.color,
-        icon: config.icon,
-      }));
-    } catch (error) {
-      reportOperation('create a task state', 'Could not add that state', error);
-      return;
-    }
-    await loadTaskStates(true);
-    await Promise.all([syncTaskStateHint(), addStateToSpaceBoard(slug, config.name.trim())]);
-  }
-
-  /**
-   * Change a state the community already has — its name, its colour, its glyph, what it counts as,
-   * and what agreement moving into it asks for. `core.updateTaskState` holds the rules: the slug is
-   * not in the update (it is what every task stores; renaming is what `name` is for), `semantic` is
-   * (the field most likely chosen wrongly at creation, and otherwise unfixable), and an empty string
-   * clears where an absent key leaves a field alone.
-   *
-   * Normalised here: the approvals into their range, and the evidence form's keys ("comment") into
-   * requirements as the state stores them. What moving into the state asks for is sent only where it
-   * changes: only whoever administers the space may change it (`core.updateTaskState` checks), and a
-   * form sends every field it shows, so a member renaming a state would otherwise be refused for
-   * approvals they left as they were.
-   */
-  async function updateTaskState(
-    slug: string,
-    updates: {
-      name?: string;
-      icon?: string;
-      color?: string;
-      semantic?: TaskStateView['semantic'];
-      approvals?: number;
-      approverKind?: string;
-      evidence?: { entity: string; where?: Record<string, string | number | boolean>; via?: string; min?: number }[];
-    },
-  ): Promise<void> {
-    if (!slug || !updates) return;
-    const held = untrack(taskStates).find((state) => state.slug === slug);
-    const approvals = updates.approvals === undefined ? undefined : approvalsOf({ slug, approvals: updates.approvals });
-    // None at all is stored as nothing, which is a clear.
-    const evidence = Array.isArray(updates.evidence)
-      ? (storeTaskStateEvidence(
-          updates.evidence.map((requirement) => ({ ...requirement, ...evidenceSubjectOf(requirement.entity) })),
-        ) ?? '')
-      : undefined;
-    const heldEvidence = held ? (storeTaskStateEvidence(held.evidence) ?? '') : undefined;
-    await changeTaskState(
-      'updateTaskState',
-      {
-        slug,
-        name: updates.name,
-        icon: updates.icon,
-        color: updates.color,
-        semantic: updates.semantic,
-        approverKind:
-          held && (updates.approverKind ?? '') === (held.approverKind ?? '') ? undefined : updates.approverKind,
-        approvals: held && approvals === approvalsOf({ slug, approvals: held.approvals }) ? undefined : approvals,
-        evidence: held && JSON.stringify(evidence) === JSON.stringify(heldEvidence) ? undefined : evidence,
-      },
-      'Could not save that change',
+  };
+  const heldState = (dataset: unknown, slug: unknown) =>
+    dataset === onScreenHandle() ? untrack(taskStates).find((state) => state.slug === slug) : undefined;
+  const storedEvidence = (evidence: unknown) =>
+    storeTaskStateEvidence(
+      (evidence as { entity: string }[]).map((requirement) => ({
+        ...requirement,
+        ...evidenceSubjectOf(requirement.entity),
+      })),
     );
-  }
+  const hostSteps: Record<string, HostSteps> = {
+    'core.createTaskState': { landed: told },
+    'core.updateTaskState': {
+      prepare: (args, { dataset }) => {
+        if (!args) return args;
+        const slug = args.slug as string;
+        const held = heldState(dataset, slug);
+        const next = { ...args };
+        if (next.approvals !== undefined) next.approvals = approvalsOf({ slug, approvals: next.approvals as number });
+        // None at all is stored as nothing, which is a clear.
+        if (Array.isArray(next.evidence)) next.evidence = storedEvidence(next.evidence) ?? '';
+        if (held) {
+          if ((next.approverKind ?? '') === (held.approverKind ?? '')) delete next.approverKind;
+          if (next.approvals === approvalsOf({ slug, approvals: held.approvals })) delete next.approvals;
+          if (JSON.stringify(next.evidence) === JSON.stringify(storeTaskStateEvidence(held.evidence) ?? ''))
+            delete next.evidence;
+        }
+        return next;
+      },
+      landed: told,
+    },
+    'core.addTaskStateEvidence': {
+      prepare: (args) => {
+        const requirement = args?.requirement as { entity?: string } | undefined;
+        if (!args || !requirement?.entity) return args;
+        const [stored] = storedEvidence([requirement]) ?? [];
+        return stored ? { ...args, requirement: stored } : args;
+      },
+      landed: told,
+    },
+    'core.removeTaskStateEvidence': { landed: told },
+    'core.setTaskStateRetired': { landed: told },
+  };
 
-  async function addTaskStateEvidence(
-    slug: string,
-    requirement: { entity: string; via?: string; min?: number },
-  ): Promise<void> {
-    if (!slug || !requirement?.entity) return;
-    // `entity` is what the requirement form picked — a key such as "comment" — or an entity name.
-    const [stored] = storeTaskStateEvidence([{ ...requirement, ...evidenceSubjectOf(requirement.entity) }]) ?? [];
-    if (!stored) return;
-    await changeTaskState('addTaskStateEvidence', { slug, requirement: stored }, 'Could not save that change');
-  }
-
-  async function removeTaskStateEvidence(slug: string, index: number): Promise<void> {
-    if (!slug || !Number.isInteger(index) || index < 0) return;
-    await changeTaskState('removeTaskStateEvidence', { slug, index }, 'Could not save that change');
-  }
-
-  /**
-   * Set the order this community reads its states in — what a column drag on the board writes.
-   *
-   * An ordered relation rather than a number on each state, which is the difference between a
-   * reorder that survives two people doing it at once and one where the second write silently
-   * discards the first. Takes slugs, which is what a screen holds; `core.reorderTaskStates` writes
-   * the relation over the records' ids.
-   */
-  async function reorderTaskStates(orderedSlugs: string[]): Promise<void> {
-    const space = currentSpace();
-    if (!space?.id || !Array.isArray(orderedSlugs)) return;
-    const ids = new Map(untrack(taskStates).map((state) => [state.slug, state.id]));
-    const shown = orderedSlugs.map((slug) => ids.get(slug)).filter((id): id is string => Boolean(id));
-    if (!shown.length) return;
-    const before = untrack(taskStateOrder);
-    // Shown before it is written, and kept until the space record's next push carries the order the
-    // backend holds — this one, or a peer's concurrent one that beat it.
-    setTaskStateOrder(shown);
-    try {
-      setTaskStateOrder(await runCore<string[]>('reorderTaskStates', { space: space.id, slugs: orderedSlugs }));
-    } catch (error) {
-      setTaskStateOrder(before);
-      reportOperation('reorder task states', 'Could not save that order', error);
-    }
-  }
-
-  /**
-   * Withdraw a state from use, or bring it back — without touching the work sitting in it.
-   *
-   * The same decision `setSignalTypeRetired` makes, for the same reason one layer along: a task
-   * names its state by slug, so deleting the state leaves every task holding a word nothing
-   * defines. Retiring stops it being offered and leaves everything readable.
-   */
-  async function setTaskStateRetired(slug: string, retired: boolean): Promise<void> {
-    if (!slug) return;
-    await changeTaskState('setTaskStateRetired', { slug, retired }, 'Could not update that state');
-  }
-
-  const members: Pick<
-    SpaceStore,
-    | 'taskStates'
-    | 'offeredTaskStates'
-    | 'taskStatesLoaded'
-    | 'createTaskState'
-    | 'updateTaskState'
-    | 'setTaskStateRetired'
-    | 'reorderTaskStates'
-    | 'addTaskStateEvidence'
-    | 'removeTaskStateEvidence'
-  > = {
+  const members: Pick<SpaceStore, 'taskStates' | 'offeredTaskStates' | 'taskStatesLoaded'> = {
     taskStates,
     offeredTaskStates,
     taskStatesLoaded,
-    createTaskState,
-    updateTaskState,
-    setTaskStateRetired,
-    reorderTaskStates,
-    addTaskStateEvidence,
-    removeTaskStateEvidence,
   };
 
   return {
@@ -521,8 +407,8 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     taskStates,
     taskStatesRead,
     offeredTaskStates,
-    provideSpaceBoard: spaceBoard.provide,
     vocabularies,
+    hostSteps,
   };
 }
 

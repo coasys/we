@@ -138,24 +138,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   }
 
-  it('lets only whoever administers the space change how tasks move', async () => {
+  it('lets only whoever administers the space put a workflow away', async () => {
     const built = await build();
     await enter(built, 'ds-a');
     built.admin.yes = false;
-    await expect(built.workflow.members.setTaskWorkflowRule('next')).rejects.toThrow(/administers/);
     await expect(built.workflow.members.setWorkflowArchived('review', true)).rejects.toThrow(/administers/);
     expect(built.workflow.members.taskWorkflowEnabled()).toBe(false);
   });
 
-  it('lets whoever administers the space set how tasks move and put a workflow away', async () => {
+  it('lets whoever administers the space put a workflow away, and bring it back', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    await built.workflow.members.setTaskWorkflowRule('next');
     await built.workflow.members.setWorkflowArchived('review', true);
     expect(built.workflow.members.archivedWorkflows()).toEqual(['review']);
     const handle = (await built.h.datasets.get('ds-a')).handle;
     const [stored] = (await Space.findAll(handle, {})) as Space[];
-    expect(stored.taskWorkflowRule).toBe('next');
+    expect(stored.archivedWorkflows).toEqual(['review']);
     await built.workflow.members.setWorkflowArchived('review', false);
     expect(built.workflow.members.archivedWorkflows()).toEqual([]);
   });

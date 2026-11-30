@@ -1,31 +1,28 @@
 /**
- * How a setting on a space's own record is written: stored through its operation or as fields, then
- * published onto the held record and the space on screen — and, for the few a person sees change
- * before the write lands, shown first and held over the live read until it does. Part of
- * `SpaceStore` — see `../SpaceStore.ts`.
+ * How a change to a space's own record is shown where nothing follows it live: on the spaces list's
+ * row, and on the space on screen. Part of `SpaceStore` — see `../SpaceStore.ts`.
  *
- * Every job that writes to a space record goes through these: its modules and sections, what it
- * extracts, its task-state rule. Its defaults and pictures are written by operations a template
- * invokes, which the spaces part draws on the held records (`mySpaces`).
+ * The record's settings are written by operations — the modules and sections a space has, its
+ * module settings, what it extracts, its name and place, its defaults and pictures — whoever invokes
+ * them. An operation's write is drawn on the space on screen from the moment it is invoked, by the
+ * live read of its record; the spaces list's other rows are a cache nothing follows, so the host's
+ * work after each of those operations shows what it wrote there (`publishSpaceFields`).
  */
-import { Space } from '@we/entities';
-import { type Latest, latest } from '@we/module-shared';
+import type { Space } from '@we/entities';
 
-import { isSpaceSelf } from '../../spaceSync';
 import type { AppDataset } from '../DatasetStore';
 import type { SpaceContext } from './context';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
 
-export interface SpaceWritesDeps extends Pick<SpaceContext, 'toasts' | 'runCore' | 'isCurrent'> {
-  spaces: Pick<SpaceList, 'heldSpace'> & { members: Pick<SpaceList['members'], 'updateSpaceInCache'> };
+export interface SpaceWritesDeps extends Pick<SpaceContext, 'toasts' | 'isCurrent'> {
+  spaces: { members: Pick<SpaceList['members'], 'updateSpaceInCache'> };
   /** The space on screen: what it shows, and showing fields on it. */
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showOnScreen'>;
 }
 
 export function createSpaceWrites(deps: SpaceWritesDeps) {
-  const { toasts, runCore, isCurrent, spaces, onScreen } = deps;
-  const { heldSpace } = spaces;
+  const { toasts, isCurrent, spaces, onScreen } = deps;
   const { updateSpaceInCache } = spaces.members;
 
   /**
@@ -51,130 +48,7 @@ export function createSpaceWrites(deps: SpaceWritesDeps) {
     toasts.error('Could not save this change for the space.');
   };
 
-  /**
-   * Persist fields on a space's own record, then publish them — unless `shouldPublish` says a newer
-   * save has since taken over what is shown.
-   */
-  async function writeSpaceFields(
-    ds: AppDataset,
-    space: Space,
-    fields: Partial<Space>,
-    shouldPublish: () => boolean = () => true,
-  ): Promise<void> {
-    try {
-      await Space.update(ds.handle, space.id, fields);
-    } catch (error) {
-      reportSpaceSave(Object.keys(fields).join(', '), error);
-      throw error;
-    }
-    if (shouldPublish()) publishSpaceFields(ds, fields);
-  }
-
-  /**
-   * Change one setting on a space's own record through the operation that holds its rule — worked
-   * out from what the record holds when the write is made, not from the copy this screen has — then
-   * publish the value it wrote.
-   */
-  async function writeSpaceSetting<K extends keyof Space>(
-    ds: AppDataset,
-    space: Space,
-    operation: string,
-    field: K,
-    args: Record<string, unknown>,
-    shouldPublish: () => boolean = () => true,
-  ): Promise<Space[K]> {
-    let written: Space[K];
-    try {
-      written = await runCore<Space[K]>(operation, { space: space.id, ...args }, ds.handle);
-    } catch (error) {
-      reportSpaceSave(String(field), error);
-      throw error;
-    }
-    if (shouldPublish()) publishSpaceFields(ds, { [field]: written });
-    return written;
-  }
-
-  /*
-    A held save — the interpretation list — paints its choice before it is stored, and two can be out at once — so what a
-    failed save puts back is kept here rather than re-read off the screen, where mid-save it is
-    the other save's paint, not anything the record took. `confirmed` is the last value the record
-    took: seeded while nothing is pending (the value shown is then the value stored) and moved on
-    each save that lands. `ops` says whether a save is still the newest for its field — an earlier
-    one failing or landing must not take back or overwrite a later one's paint with it. `tail` is
-    the store writes in the order they were asked, so the backend cannot finish an older choice
-    after a newer one and leave it stored. The record is dropped when nothing is pending, so the
-    next save seeds its baseline from what the cache says then, which the live read may have
-    moved on.
-  */
-  const heldSaves = new Map<
-    string,
-    {
-      key: string;
-      /** The field's value: the list of entity names the space is interpreted for. */
-      confirmed: unknown;
-      value: unknown;
-      ops: Latest;
-      pending: number;
-      tail: Promise<unknown>;
-    }
-  >();
-
-  /**
-   * The newest interpretation list still being saved, for a live row to show over: a switch merges
-   * into the list already published, and a row from before that write must not put the old list back.
-   */
-  const pendingSaves = (ds: AppDataset): Partial<Space> => {
-    const fields: Partial<Space> = {};
-    for (const field of ['extractionTargets'] as const) {
-      const save = heldSaves.get(`${ds.id}:${field}`);
-      if (save) (fields as Record<string, unknown>)[field] = save.value;
-    }
-    return fields;
-  };
-
-  const heldSaveFor = (ds: AppDataset, field: 'extractionTargets') => {
-    const key = `${ds.id}:${field}`;
-    let save = heldSaves.get(key);
-    if (!save) {
-      // The shown fallback asks for ds's own record, not just the dataset: a switch moves the
-      // dataset ahead of the record on screen, and the space being left's record is not a baseline.
-      const shown = onScreen.currentSpace();
-      save = {
-        key,
-        confirmed: heldSpace(ds)?.[field] ?? (shown && isSpaceSelf(shown, ds) ? shown[field] : undefined),
-        value: undefined,
-        ops: latest(),
-        pending: 0,
-        tail: Promise.resolve(),
-      };
-      heldSaves.set(key, save);
-    }
-    return save;
-  };
-
-  /** Run a default's store write after the ones already asked for the same field, whether they landed or not. */
-  const queueHeldWrite = (save: { tail: Promise<unknown> }, write: () => Promise<void>): Promise<void> => {
-    const run = save.tail.catch(() => {}).then(write);
-    save.tail = run;
-    return run;
-  };
-
-  /** A default save has finished, landed or not: its record goes once nothing is pending for the field. */
-  const endHeldSave = (save: { key: string; pending: number }): void => {
-    save.pending -= 1;
-    if (!save.pending) heldSaves.delete(save.key);
-  };
-
-  return {
-    publishSpaceFields,
-    reportSpaceSave,
-    writeSpaceFields,
-    writeSpaceSetting,
-    pendingSaves,
-    heldSaveFor,
-    queueHeldWrite,
-    endHeldSave,
-  };
+  return { publishSpaceFields, reportSpaceSave };
 }
 
 export type SpaceWrites = ReturnType<typeof createSpaceWrites>;
