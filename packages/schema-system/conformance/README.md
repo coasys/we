@@ -24,7 +24,7 @@ real token/theme stylesheets, applies each theme through `applyThemeVars`, and r
 run _before_ `pnpm record` for `style.json`'s computed values to resolve.
 
 Navigation and render vectors mount real Solid on jsdom (a RouteStore over real history; the
-renderer itself), so `pnpm record` is two steps: `tsx src/record.ts` writes eight files, then
+renderer itself), so `pnpm record` is two steps: `tsx src/record.ts` writes nine files, then
 `vitest.config.record.ts` runs `tests/record-navigation.test.tsx`, `tests/record-render.test.tsx`
 and `tests/record-contracts.test.tsx` (excluded from the default projects on purpose), which write
 `vectors/navigation.json`, `vectors/render.json`, `vectors/safety.json` and `vectors/contracts.json`.
@@ -45,6 +45,7 @@ vectors/contracts.json       a world + an address + a host-contract action → s
 vectors/validate.json       a document → valid, and each error's path as segments
 vectors/safety.json         a template + its grants + events → tree, actions and confirmations, per step
 vectors/panels.json         panel declarations + an address → panels present; three rungs → a placement
+vectors/surface.json        every name a template may reach in WE → its group and flags; the tiers; contract homes
 ```
 
 `validate.json` and `panels.json` are recorded by `tsx src/record.ts`; `safety.json` mounts real
@@ -194,6 +195,29 @@ every vector from the file again on the app's own host (Solid, the browser platf
 `tests/contractsNeutral.test.ts` runs them again on the test reactivity port and the test platform
 with no framework and no DOM, and `tests/contractsCoverage.test.ts` holds every action and state
 member of every contract to some case. A full run boots the host once per case, about two seconds each.
+
+### surface.json
+
+The template surface as data, not cases: what WE puts in a template's bag, recorded from the evaluated
+`app-shell/src/shared/registries/templateSurface.ts` (`src/surface.ts`). `{ version, groups, tiers,
+members, contracts, operations }`:
+
+- `groups` — each capability group and the sentence an install screen shows for it.
+- `tiers` — the groups a space template (`space`), an installed app (`app`, the most an install can
+  grant), its sign-in screen (`preSignIn`) and WE's own chrome (`chrome`) get.
+- `members` — every store member by `store.member`, in declaration order: `{ wiring: true }` for one
+  no template ever has, or `{ group, kind }` with whichever flags are set — `destructive` (the host
+  confirms it), `ambient` (it may run with nobody asking), `arity` (arguments past it are dropped
+  below `space-admin`, which pins it to the space on screen), `chatRequest` and `options` (arguments
+  the host rewrites).
+- `contracts` — where WE keeps each host contract's members, by namespace then store. A member listed
+  there is reached under the namespace and never under its store.
+- `operations` — each core declared operation, reached as `ops.<name>`: its `group`, the `chosen`
+  categories judged when it is called, and `destructive` / `ambient`.
+
+It carries no line numbers, so an edit to `templateSurface.ts` that changes no classification changes
+nothing here. Read this rather than parsing the TypeScript: `tests/vectors.test.ts` re-records it and
+fails when the committed file is stale.
 
 ## For Rust implementers
 

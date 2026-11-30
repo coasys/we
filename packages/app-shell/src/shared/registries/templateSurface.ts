@@ -43,6 +43,13 @@
  * question, answered by the host contracts (`contracts/` in `@we/schema-shared`): seven versioned
  * member lists, each member keeping the group it has here. `hostContracts.test.ts` holds the
  * two together. A member outside every contract is WE-host-only, and the validator says so.
+ *
+ * ## As data
+ *
+ * Another implementation reads this table as `vectors/surface.json` in `@we/template-conformance`:
+ * every member with its group and flags, the tiers, the contract homes and the operations, recorded
+ * from what this file evaluates to. Change a classification here and re-record (`pnpm --filter
+ * @we/template-conformance record`); the conformance tests fail until the file agrees.
  */
 import { RENDERER_BINDING_NAMES } from '@we/backend-shared';
 import { memberAmbient, memberKind } from '@we/module-shared';
