@@ -8,14 +8,13 @@
  * by grepping for casts.
  *
  * `QueryOptions` is the flat query dialect a model handle consumes, forwarded verbatim. Every
- * `$query` is lifted to the IR (`queryIR.ts`), planned, and lowered back to this shape by the
+ * `$query` is lifted to the IR (`@we/query`), planned, and lowered back to this shape by the
  * adapter; the shape of the seam — dataset handle + model handle with `query`/`findAll` — is what
  * the renderer depends on.
  */
+import type { LivePage as Page, LiveQuery, QueryAdapter, QueryOptions } from '@we/query';
+
 import type { EphemeralPort } from './ephemeral';
-import type { LiveQuery, Page } from './liveQuery';
-import type { AdapterCapabilities, QueryPlan } from './queryCapabilities';
-import type { QueryIR } from './queryIR';
 
 /**
  * A handle to the bounded dataset a query runs against — whatever the backend's own object for one
@@ -36,19 +35,6 @@ import type { QueryIR } from './queryIR';
  * derives itself, in the host, where the concrete type is known.
  */
 export type DatasetHandle = unknown;
-
-/**
- * Query options passed through to a model handle — the flat dialect (opaque `where`/`order`/
- * `include`), as the adapter's `lower` produces it from the IR.
- */
-export interface QueryOptions {
-  where?: Record<string, unknown>;
-  order?: Record<string, 'asc' | 'desc'>;
-  limit?: number;
-  offset?: number;
-  include?: Record<string, unknown>;
-  [k: string]: unknown;
-}
 
 /**
  * A queryable model handle — what `$getEntity(name)` returns. The two methods are the entire read
@@ -76,28 +62,6 @@ export interface DataSource {
   getEntity(name: string): EntityClass;
   getEntityForDataset?(name: string, datasetId?: string): EntityClass | undefined;
   mutations?: MutationApi;
-}
-
-/**
- * The query-execution port an adapter implements to run a `QueryIR` on its backend.
- *
- * `compileQuery` (DSL→IR), `irToFlatQuery` (IR→flat options), and `executeQueryIR` (the reference
- * engine) are shared building blocks in this package. A `QueryAdapter` *composes* them with its
- * backend's capability profile and quirks, so the renderer routes every query through the port and
- * never hardcodes a backend.
- */
-export interface QueryAdapter {
-  /** What this backend does natively — drives {@link QueryAdapter.plan}. */
-  capabilities: AdapterCapabilities;
-  /**
-   * Classify an IR for this backend: which features push down natively vs need the compute-up
-   * fallback. Beyond `planQuery(ir, capabilities)`, an adapter folds in its own conditional
-   * degradations — a sort that only pushes down beside a `limit`, say — that no capability
-   * boolean can express.
-   */
-  plan(ir: QueryIR): QueryPlan;
-  /** Lower a fully-native IR to the flat query options this backend's {@link EntityClass} consumes. */
-  lower(ir: QueryIR): QueryOptions;
 }
 
 /**

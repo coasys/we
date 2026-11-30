@@ -314,7 +314,8 @@ describe('adapter.lower — scope → parent (Tier-2 adapter-rewrite)', () => {
       "What points at this topic through `about`": `about` is the position's field, not the topic's.
       `direction: 'in'` reads `result --via--> anchor`, so `via` belongs to the entity being read —
       looked up on the anchor alone, the graph's backward read (`entityExpander`) threw for every
-      relation a class holds toward another.
+      relation a class holds toward another. A to-many here: through a to-one the read is a filter
+      instead (below).
     */
     const inbound = createAd4mQueryAdapter(() => [
       { name: 'Topic', targetClass: 'x://topic', properties: [] },
@@ -326,7 +327,7 @@ describe('adapter.lower — scope → parent (Tier-2 adapter-rewrite)', () => {
             name: 'about',
             predicate: 'x://about',
             type: 'uri',
-            isCollection: false,
+            isCollection: true,
             required: false,
             writable: true,
             relatedEntity: 'Topic',
@@ -348,7 +349,8 @@ describe('adapter.lower — scope → parent (Tier-2 adapter-rewrite)', () => {
       name: 'about',
       predicate,
       type: 'uri' as const,
-      isCollection: false,
+      // To-many, so the read stays a traversal; through a to-one it is a filter (below).
+      isCollection: true,
       required: false,
       writable: true,
       relatedEntity,
@@ -438,6 +440,76 @@ describe('adapter.lower — scope → parent (Tier-2 adapter-rewrite)', () => {
       scope: { anchor: 'Conversation', via: 'nope', anchorId: 'c1' },
     };
     expect(() => adapter.lower(ir)).toThrow(/cannot resolve scope/);
+  });
+});
+
+/*
+  "What points at these through `via`", where `via` is a to-one on the result's own class, is a
+  condition on the record's own field. The graph's host made this rewrite for its own reads; in the
+  adapter it applies to every read, and the cases it must not touch are the ones it moved with.
+*/
+describe('adapter.lower — an inbound scope through the result’s own to-one is a filter', () => {
+  const prop = (name: string, extra: Partial<EntityManifestEntry['properties'][number]> = {}) => ({
+    name,
+    predicate: `x://${name}`,
+    type: 'uri' as const,
+    isCollection: false,
+    required: false,
+    writable: true,
+    ...extra,
+  });
+  const positions = createAd4mQueryAdapter(() => [
+    { name: 'Topic', targetClass: 'x://Topic', properties: [] },
+    {
+      name: 'Position',
+      targetClass: 'x://Position',
+      properties: [
+        prop('about', { relatedEntity: 'Topic' }),
+        prop('tags', { relatedEntity: 'Tag', isCollection: true }),
+        prop('topic', { relatedEntity: 'Topic', reverse: true }),
+      ],
+    },
+  ]);
+  const inbound = (via: string, extra: Record<string, unknown> = {}) =>
+    positions.lower({
+      irVersion: 1,
+      entity: 'Position',
+      scope: { anchor: 'Topic', via, anchorId: ['t1', 't2'], direction: 'in', ...extra },
+    }) as Record<string, unknown>;
+
+  it('reads the anchors as a condition on the field, with no traversal', () => {
+    const opts = inbound('about');
+    expect(opts.where).toEqual({ about: ['t1', 't2'] });
+    expect(opts).not.toHaveProperty('parent');
+  });
+
+  it('narrows by a where on the same field rather than replacing it', () => {
+    const opts = positions.lower({
+      irVersion: 1,
+      entity: 'Position',
+      filter: { field: 'about', op: 'in', value: ['t1', 't9'] },
+      scope: { anchor: 'Topic', via: 'about', anchorId: ['t1', 't2'], direction: 'in' },
+    }) as Record<string, unknown>;
+    expect(JSON.stringify(opts.where)).toContain('t9');
+    expect(JSON.stringify(opts.where)).toContain('t2');
+  });
+
+  it('leaves a to-many, a reverse relation, a walk and a per-anchor bound as a traversal', () => {
+    expect(inbound('tags')).toHaveProperty('parent');
+    expect(inbound('topic')).toHaveProperty('parent');
+    expect(inbound('about', { transitive: true })).toHaveProperty('parent');
+    expect(inbound('about', { levels: [3] })).toHaveProperty('parent');
+    expect(inbound('about', { limitPerAnchor: 2 })).toHaveProperty('parent');
+  });
+
+  it('leaves an outward scope alone', () => {
+    const opts = positions.lower({
+      irVersion: 1,
+      entity: 'Tag',
+      scope: { anchor: 'Position', via: 'tags', anchorId: 'p1' },
+    }) as Record<string, unknown>;
+    expect(opts).toHaveProperty('parent');
+    expect(opts).not.toHaveProperty('where');
   });
 });
 

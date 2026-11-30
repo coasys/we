@@ -102,6 +102,7 @@
     "@types/three": "^0.187.0",
     "@vitest/coverage-v8": "^5.0.5",
     "@vue/reactivity": "3.5.45",
+    "@we/backend-conformance": "workspace:*",
     "@we/backend-inmemory": "workspace:*",
     "@we/brand": "workspace:*",
     "@we/cli": "workspace:*",
