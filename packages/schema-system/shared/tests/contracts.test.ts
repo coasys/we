@@ -110,7 +110,7 @@ describe('measuring WE-host-only uses', () => {
   it('counts every use in one schema', () => {
     expect(hostOnlyUses(page, members)).toEqual([
       { member: 'spaceStore.policy', count: 1 },
-      { member: 'spaceStore.root', count: 1, equivalent: HOST_ONLY_EQUIVALENTS['spaceStore.root'] },
+      { member: 'spaceStore.root', count: 1 },
     ]);
   });
 

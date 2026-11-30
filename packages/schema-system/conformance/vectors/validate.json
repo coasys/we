@@ -1488,7 +1488,7 @@
       "warnings": [
         {
           "at": ["meta", "requires"],
-          "message": "Declares what it requires (meta.requires.contracts), so it is meant to run on any host providing those, but it uses members only WE has. WE-host-only: 1 use of 1 store member outside every host contract. With a neutral equivalent: spaceStore.root → spaceSettings.currentSpace.root."
+          "message": "Declares what it requires (meta.requires.contracts), so it is meant to run on any host providing those, but it uses members only WE has. WE-host-only: 1 use of 1 store member outside every host contract. None has one yet: spaceStore.root."
         }
       ]
     },
