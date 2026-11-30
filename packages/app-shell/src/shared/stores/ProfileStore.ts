@@ -169,8 +169,8 @@ export interface ProfileStoreDeps {
   sessionStore: Pick<SessionStore, 'me' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
   runtimeStore: Pick<RuntimeStore, 'openAiStep'>;
   accountStore: Pick<AccountStore, 'syncDisplay'>;
-  /** How a picture is scaled down and encoded before it is stored. */
-  platform: Pick<PlatformPort, 'images'>;
+  /** How a picture is scaled down and encoded before it is stored, and the clock a retry is timed on. */
+  platform: Pick<PlatformPort, 'images' | 'now'>;
 }
 
 export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
@@ -179,7 +179,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
   const session = deps.sessionStore;
   const runtime = deps.runtimeStore;
   const accounts = deps.accountStore;
-  const { images } = deps.platform;
+  const { images, now } = deps.platform;
 
   const [rawProfiles, setRawProfiles] = signal<AgentProfileSummary[]>([]);
   const [pendingAvatar, setPendingAvatarSignal] = distinctSignal(reactivity, '');
@@ -268,7 +268,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
   function resolvePerson(did: string): void {
     if (!did || personAsked.has(did)) return;
     const missedAt = personMissedAt.get(did);
-    if (missedAt !== undefined && Date.now() - missedAt < PERSON_MISS_RETRY_MS) return;
+    if (missedAt !== undefined && now() - missedAt < PERSON_MISS_RETRY_MS) return;
     const persons = untrack(session.backendPorts)?.persons;
     if (!persons) return;
     personAsked.add(did);
@@ -277,7 +277,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
       .then((person) => {
         if (!person || person === did) {
           personAsked.delete(did);
-          personMissedAt.set(did, Date.now());
+          personMissedAt.set(did, now());
           return;
         }
         personMissedAt.delete(did);
@@ -290,7 +290,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
       })
       .catch((err) => {
         personAsked.delete(did);
-        personMissedAt.set(did, Date.now());
+        personMissedAt.set(did, now());
         console.warn(`ProfileStore: could not resolve who ${did} speaks for`, err);
       });
   }

@@ -14,6 +14,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createFirstScreen, type FirstScreen } from '../src/shared/firstScreen';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { createPresenceStore, type PresenceStore } from '../src/shared/stores/PresenceStore';
 import { reactivityPorts } from './support/engines';
 
@@ -68,6 +69,7 @@ describe.each(reactivityPorts)('presenceStore, under %s', (_name, makePort) => {
       port.root(() => {
         store = createPresenceStore({
           reactivity: port,
+          platform: createTestPlatform(),
           firstScreen,
           sessionStore: { me: () => ({ did: ME }), ephemeralPort },
           datasetStore: {

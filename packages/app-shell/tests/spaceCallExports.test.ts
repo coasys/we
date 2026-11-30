@@ -51,6 +51,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       toasts: h.ctx.toasts,
       dataset: () => (options.dataset === false ? null : { handle }),
       interpretation: () => undefined,
+      now: () => Date.now(),
       profileStore: {
         // Only Anna has a profile, and it arrives when asked for — as the cache fills on a fetch.
         fetchProfile: (did: string) => {

@@ -32,6 +32,7 @@ import {
   recordAiSetupAnswer,
 } from '../aiSetupStep';
 import { distinctSignal } from '../distinctSignal';
+import type { PlatformPort } from '../platform/port';
 import {
   AI_SERVICES,
   type AiEndpointForm,
@@ -137,10 +138,12 @@ export interface RuntimeAiDeps {
   calls: RuntimeCalls;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
+  /** Where the node's answer to the setup step is kept, and the timer bounding how long it is asked. */
+  platform: Pick<PlatformPort, 'storage' | 'timers'>;
 }
 
 export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
-  const { reactivity } = deps;
+  const { reactivity, platform } = deps;
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
   const { run, pending, error } = deps.calls;
   const session = deps.sessionStore;
@@ -825,15 +828,15 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
       canConfigureAi: canConfigureAi(),
       canManageAiEndpoints: canManageAiEndpoints(),
     };
-    const answered = readAiSetupAnswer(nodeKey()) !== null;
+    const answered = readAiSetupAnswer(nodeKey(), platform.storage) !== null;
     if (!offersAiStep({ ...abilities, models: 0, localInstalled: false, answered })) return false;
     const port = modelAdmin();
     const read = Promise.all([port?.list?.() ?? Promise.resolve([]), localPort()?.status?.() ?? Promise.resolve(null)]);
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: unknown;
     const known = await Promise.race([
       read.catch(() => null),
-      new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), AI_STEP_READ_MS))),
-    ]).finally(() => clearTimeout(timer));
+      new Promise<null>((resolve) => (timer = platform.timers.setTimeout(() => resolve(null), AI_STEP_READ_MS))),
+    ]).finally(() => platform.timers.clearTimeout(timer));
     if (!known) return false;
     const [models, status] = known;
     if (!offersAiStep({ ...abilities, models: models.length, localInstalled: !!status?.installed, answered })) {
@@ -846,7 +849,7 @@ export function createRuntimeAi(deps: RuntimeAiDeps): RuntimeAi {
   }
 
   function leaveAiStep(answer: AiSetupAnswer): void {
-    recordAiSetupAnswer(nodeKey(), answer);
+    recordAiSetupAnswer(nodeKey(), answer, platform.storage);
     // A form left open on the step would come back over the app's settings page later.
     batch(() => {
       setAiForm(null);

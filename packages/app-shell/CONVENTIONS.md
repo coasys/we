@@ -27,9 +27,13 @@ contract, and product meet. These are the rules that keep it navigable.
   (`frameworks/solid/stores/useStore.ts`), keyed by the names templates use;
   that directory is the only Solid-specific piece of the wiring, and
   `pnpm check:neutral-stores` refuses a Solid import anywhere under `shared/`,
-  and a browser global (`window`, `document`, `localStorage`, …) under
-  `shared/stores/` and `shared/kernels/`: storage, the address, the window, its
-  events, frames and the document come from `platform`. Store tests take
+  and, in `shared/stores/`, `shared/kernels/` and every file under `shared/`
+  they load, a browser global (`window`, `document`, `localStorage`, …) or the
+  runtime's time (`setTimeout`, `Date.now()`, `new Date()`, `performance`,
+  `crypto.randomUUID()`): storage, the address, the window, its events, frames,
+  the document, the other windows, the clipboard, timers, clocks and ids come
+  from `platform`, so two compositions in one process share none of them. State
+  a store keeps lives in its factory, never at module level. Store tests take
   `createTestPlatform()` and run without a DOM (the `stores` test project).
 - A store with several jobs is one part per job (`stores/space/`,
   `stores/shell/`, `stores/records/`), each its own factory with its own test

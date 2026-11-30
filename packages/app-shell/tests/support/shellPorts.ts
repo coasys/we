@@ -92,7 +92,7 @@ export function buildParts(
     const arrangement = createShellArrangement({ reactivity, platform, host });
     const docks = createShellDocks({ reactivity, platform, host, views, arrangement });
     const drag = createShellDockDrag({ reactivity, platform, arrangement, docks });
-    const templatePanels = createShellTemplatePanels({ reactivity, views, arrangement, docks });
+    const templatePanels = createShellTemplatePanels({ reactivity, platform, views, arrangement, docks });
     parts = { views, prompts, arrangement, docks, drag, templatePanels };
   });
   return { ...parts, platform, host, dispose };

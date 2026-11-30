@@ -139,7 +139,7 @@ export function createChatStore({
 }: {
   reactivity: ReactivityPort;
   /** The window's width, which decides between a panel and the sheet. */
-  platform: Pick<PlatformPort, 'viewport' | 'listen'>;
+  platform: Pick<PlatformPort, 'viewport' | 'listen' | 'randomId'>;
   shellStore: ChatPanels;
 }): ChatStore {
   const { signal, effect, untrack, onCleanup } = reactivity;
@@ -221,7 +221,7 @@ export function createChatStore({
         Unguessable, so a template reading the inputs cannot forge one for a question it made up.
       */
       if (typeof input.draft === 'string' && input.draft.trim()) {
-        const nonce = crypto.randomUUID();
+        const nonce = platform.randomId();
         pendingFor(agentDid()).set(nonce, { text: input.draft, datasetId: input.datasetId });
         inputs.nonce = nonce;
       }

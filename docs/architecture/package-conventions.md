@@ -298,20 +298,28 @@ storage and session storage, the address and its history, a reload, the window's
 queries, the window's input events, animation frames, an image codec (how a picture is scaled
 and encoded before it is stored: a canvas in a browser, the bytes as they came in a test), and the
 document (custom properties and attributes on its root, style sheets, an element by id, a drawn
-box measured, the title and icon). The app's clocks play on the platform's frames: `composeStores`
-makes the one registry (`createAppClocks`) and lends it to the module services and the globe.
-A store reads `platform.storage`, never `localStorage`. The port is the environment half of
+box measured, the title and icon), the app's other windows (a channel by name, and whether this
+one is being looked at), the clipboard — and time: timers, the wall clock (`now`), a forward-only
+clock for durations and playback (`elapsed`), and fresh ids (`randomId`). The app's clocks play on
+the platform's frames and its `elapsed`: `composeStores` makes the one registry (`createAppClocks`)
+and lends it to the module services and the globe. A store reads `platform.storage`, never
+`localStorage`, and `platform.now()`, never `Date.now()`: every runtime has a clock, but a store's
+time and ids are the host's to give, so two compositions in one process, or a test, each control
+their own. The port is the environment half of
 `PlatformAdapter`, which extends it, so the adapter an app supplies is the `platform` every store
 takes; a browser renderer spreads `createBrowserPlatform()` into its adapter, and a host that is not
 a browser implements the port itself. `createTestPlatform()` is the test implementation: storage in
 maps, an address and history in memory, a window a test resizes, events a test sends, frames a test
-runs (`flushFrames`), an image codec that keeps the bytes, and a document that records what was written to its root (`drawn`). Timers and
-`performance.now()` are not on it: every JavaScript runtime has them, and a test's fake clock
-controls them. A measured input that changes the answer rides on the argument (the app's chrome
+runs (`flushFrames`), an image codec that keeps the bytes, a document that records what was
+written to its root (`drawn`), no other windows, and a clipboard that keeps what was copied
+(`copied`). Its timers, clocks and ids are the runtime's, read when they are asked for, so a test's
+fake clock installed after the platform was made still drives them; `createTestPlatform({ now,
+elapsed, randomId })` gives a test its own instead. A measured input that changes the answer rides on the argument (the app's chrome
 frame is `Viewport.frame`), never on module state.
 
 Two places promise to be free of Solid, and `pnpm check:neutral-stores` (in CI beside the other
-checks) holds them to it — and the stores and kernels to reading no browser global:
+checks) holds them to it — and what the stores and kernels run to reading no browser global, clock,
+timer or random id of their own:
 
 - **`packages/app-shell/src/shared/`**, where every store and the modules they use live. Any
   import of `solid-js` (`solid-js/store` and `solid-js/web` included), app-shell's `@solid/*`
@@ -323,11 +331,18 @@ checks) holds them to it — and the stores and kernels to reading no browser gl
   `@we/module-shared`, …). Its `src/` is held to the same import rule, and it may
   not depend on solid-js, nor on a workspace package that does. Mark a new contract package neutral
   when you add it.
-- **`shared/stores/` and `shared/kernels/`** read no browser global: `window`, `document`, storage,
-  `navigator`, the address and history, media queries, animation frames, DOM constructors, in a value
-  position (`typeof window` and `globalThis.<name>` included; a type annotation is not a read, and a
-  name the file declares is its own). The rest of `shared/` may: its browser modules (safe mode, the
-  boot snapshot) are the platform's side of the seam.
+- **`shared/stores/`, `shared/kernels/` and every file under `shared/` they load**, followed through
+  relative imports and the `@shared/*` alias however indirectly (a type-only import is not followed),
+  read no browser global: `window`, `document`, storage, `navigator`, the address and history, media
+  queries, animation frames, DOM constructors, in a value position (`typeof window` and
+  `globalThis.<name>` included; a type annotation is not a read, and a name the file declares is its
+  own). Nor the runtime's time: `setTimeout`, `setInterval` and their clears, `Date.now()`, a
+  `new Date()` with no argument, `performance`, `crypto.randomUUID()` and `crypto.getRandomValues()`
+  come from `platform.timers`, `platform.now()`, `platform.elapsed()` and `platform.randomId()`;
+  `queueMicrotask` and promises are left alone. A pure helper that needs a time takes it as an
+  argument. The walk stops at the platform's browser implementations and the module host services,
+  which the check names with its reasons; the rest of `shared/`, the boot code no store loads, is not
+  held to it.
 
 **How a neutral store is written and composed.** `RouteStore` (`app-shell/src/shared/stores/`) is
 the first, and the shape the rest copy:

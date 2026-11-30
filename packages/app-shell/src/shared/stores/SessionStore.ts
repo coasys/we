@@ -413,7 +413,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   }
 
   async function initialise(): Promise<void> {
-    const started = performance.now();
+    const started = platform.elapsed();
     /*
       From here until the first screen is drawn, the reads it does not need wait — see
       `shared/firstScreen.ts`. Before the backend comes up, because the backend's own setup is among
@@ -452,11 +452,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       }
 
       trace('boot', 'connected', {
-        ms: Math.round(performance.now() - started),
-        sincePageStartMs: Math.round(performance.now()),
+        ms: Math.round(platform.elapsed() - started),
+        sincePageStartMs: Math.round(platform.elapsed()),
       });
       const status = await session.status();
-      trace('boot', 'status', { unlocked: status.unlocked, sincePageStartMs: Math.round(performance.now()) });
+      trace('boot', 'status', { unlocked: status.unlocked, sincePageStartMs: Math.round(platform.elapsed()) });
 
       // If no agent exists, go to create agent screen
       if (!status.hasAgent) {

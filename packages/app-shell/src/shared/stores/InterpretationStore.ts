@@ -41,6 +41,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import type { FirstScreen } from '../firstScreen';
 import { watchPassRecord } from '../interpretation/activityView';
+import type { PlatformPort } from '../platform/port';
 import { provideModuleHostServices } from '../registries/moduleHostServices';
 import { formatJson } from '../sources/formatJson';
 import { holdSubscription } from '../utils';
@@ -58,6 +59,8 @@ export interface InterpretationStoreDeps {
   datasetStore: { currentDataset: Accessor<{ handle: DatasetProxy } | null> };
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
   spaceStore: { autoInterpret: Accessor<boolean>; autoInterpretFor: (collectionId: string) => boolean };
+  /** The clock elapsed time is counted on, and the timers that tick it. */
+  platform: Pick<PlatformPort, 'now' | 'timers'>;
 }
 
 /** One pass, ready to render — every field a string or a boolean a schema can read directly. */
@@ -191,11 +194,13 @@ export function createInterpretationStore({
   datasetStore,
   profileStore,
   spaceStore,
+  platform,
 }: InterpretationStoreDeps): InterpretationStore {
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
+  const { timers } = platform;
 
   const [rows, setRows] = signal<InterpretationActivity[]>([]);
-  const [now, setNow] = signal(Date.now());
+  const [now, setNow] = signal(platform.now());
   const [dismissed, setDismissed] = signal<string[]>([]);
   /*
     Whether this node can interpret at all, as opposed to having no model configured.
@@ -360,13 +365,13 @@ export function createInterpretationStore({
       Coalesced: a pass stages its suggestions in a burst, and accepting a whole record removes
       several links at once, so an event per link would be a re-read per link.
     */
-    let coalesce: ReturnType<typeof setTimeout> | undefined;
+    let coalesce: unknown;
     // Held rather than awaited: the watch takes a round trip to the backend to start, and a space
     // switch inside it would otherwise leave it running for the life of the app.
     const stopProposals = holdSubscription(
       ports.interpretation.onProposalsChanged?.(handle, () => {
-        clearTimeout(coalesce);
-        coalesce = setTimeout(() => bumpProposalsRevision(), PROPOSALS_COALESCE_MS);
+        timers.clearTimeout(coalesce);
+        coalesce = timers.setTimeout(() => bumpProposalsRevision(), PROPOSALS_COALESCE_MS);
       }),
       (error) => {
         // Settling still works without it; peers' screens just catch up on the next pass, as before.
@@ -378,7 +383,7 @@ export function createInterpretationStore({
       unwatch();
       stop();
       stopProposals();
-      clearTimeout(coalesce);
+      timers.clearTimeout(coalesce);
       local.dispose();
     });
   });
@@ -397,11 +402,11 @@ export function createInterpretationStore({
   */
   effect(() => {
     if (!rows().some((row) => !isSettled(row.phase))) return;
-    const timer = setInterval(() => {
-      setNow(Date.now());
+    const timer = timers.setInterval(() => {
+      setNow(platform.now());
       setRows(relay?.rows().sort(byActivityInterest) ?? []);
     }, 1_000);
-    onCleanup(() => clearInterval(timer));
+    onCleanup(() => timers.clearInterval(timer));
   });
 
   /**

@@ -20,6 +20,7 @@ vi.mock('../src/shared/registries/moduleHostServices', () => ({
   },
 }));
 
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { createInterpretationStore, type InterpretationStore } from '../src/shared/stores/InterpretationStore';
 import { reactivityPorts } from './support/engines';
 
@@ -56,6 +57,7 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
       port.root(() => {
         store = createInterpretationStore({
           reactivity: port,
+          platform: createTestPlatform(),
           firstScreen,
           sessionStore: { backendPorts: () => backendPorts, me: () => ({ did: ME }) },
           datasetStore: { currentDataset: current },

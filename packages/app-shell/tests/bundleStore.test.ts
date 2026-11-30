@@ -9,6 +9,7 @@ import type { ReactivityPort, Setter } from '@we/reactivity';
 import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { type BundleSpaceRow, type BundleStore, createBundleStore } from '../src/shared/stores/BundleStore';
 import { reactivityPorts } from './support/engines';
@@ -46,6 +47,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let toasts: string[];
   let written: string[];
   let settingsWrites: unknown[];
+  let platform: TestPlatform;
   let setLoading: Setter<boolean>;
   let setLibrary: Setter<TemplateSchema[]>;
 
@@ -65,6 +67,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       reactivity.root(() => {
         store = createBundleStore({
           reactivity,
+          platform,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
           sessionStore: { me: () => ({ id: DID, did: DID }), backendPorts: () => null },
           datasetStore: {
@@ -113,7 +116,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     toasts = [];
     written = [];
     settingsWrites = [];
-    localStorage.clear();
+    platform = createTestPlatform();
   });
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
@@ -174,21 +177,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('keeps the app for the next reload once the library has answered, and only when it changes', async () => {
     mount();
     await flush();
-    const key = Object.keys(localStorage).find((k) => k.includes(DID));
+    const key = [...platform.storage.entries.keys()].find((k) => k.includes(DID));
     // Not while the library is still loading: the snapshot would be of the stand-in.
     expect(key).toBeUndefined();
     setLibrary([shell('kept', 'Kept') as never]);
     setLoading(false);
     await flush();
-    const stored = Object.keys(localStorage).filter((k) => k.includes(DID));
+    const stored = [...platform.storage.entries.keys()].filter((k) => k.includes(DID));
     expect(stored).toHaveLength(1);
-    const first = localStorage.getItem(stored[0]);
+    const first = platform.storage.getItem(stored[0]);
     expect(first).toContain('kept');
 
     // Written over by hand: an unchanged snapshot is not written again.
-    localStorage.setItem(stored[0], 'untouched');
+    platform.storage.setItem(stored[0], 'untouched');
     setLibrary([shell('kept', 'Kept') as never]);
     await flush();
-    expect(localStorage.getItem(stored[0])).toBe('untouched');
+    expect(platform.storage.getItem(stored[0])).toBe('untouched');
   });
 });

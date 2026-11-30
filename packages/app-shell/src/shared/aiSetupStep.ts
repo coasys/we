@@ -8,6 +8,7 @@
  * it could answer, so it is not asked one: the step offers only what this connection can do, and
  * Skip, and is absent when Skip would be the only thing on it.
  */
+import type { PlatformStorage } from './platform/port';
 
 /** The ways to get AI the step can offer, in the order it offers them. */
 export type AiSetupOption = 'local' | 'server' | 'skip';
@@ -58,26 +59,18 @@ export type AiSetupAnswer = 'set-up' | 'skipped';
  */
 const answerKey = (node: string) => `we.aiSetup.answer:${node}`;
 
-type AnswerStore = Pick<Storage, 'getItem' | 'setItem'>;
-
-function storage(): AnswerStore | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
+type AnswerStore = Pick<PlatformStorage, 'getItem' | 'setItem'>;
 
 /** The node's answer to the step, or null when no account on it has given one. */
-export function readAiSetupAnswer(node: string, store: AnswerStore | null = storage()): AiSetupAnswer | null {
-  if (!node || !store) return null;
+export function readAiSetupAnswer(node: string, store: AnswerStore): AiSetupAnswer | null {
+  if (!node) return null;
   const value = store.getItem(answerKey(node));
   return value === 'set-up' || value === 'skipped' ? value : null;
 }
 
 /** Keeps the node's answer, so the step does not come back for another account on it. */
-export function recordAiSetupAnswer(node: string, answer: AiSetupAnswer, store: AnswerStore | null = storage()): void {
-  if (!node || !store) return;
+export function recordAiSetupAnswer(node: string, answer: AiSetupAnswer, store: AnswerStore): void {
+  if (!node) return;
   try {
     store.setItem(answerKey(node), answer);
   } catch {

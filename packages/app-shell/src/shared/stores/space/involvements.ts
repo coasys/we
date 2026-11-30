@@ -21,14 +21,14 @@ import {
   resolveInvolvementTypes,
 } from '../../involvements';
 import { selfDids } from '../../personProfile';
-import type { signalOrder } from '../../signalOrder';
+import type { SignalOrder } from '../../signalOrder';
 import { deriveSlug } from '../../utils';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 
 export interface SpaceInvolvementsDeps extends SpaceContext {
   /** The order each record's reactions settled into — the app's one, forgotten with the space. */
-  signalOrder: Pick<typeof signalOrder, 'reset'>;
+  signalOrder: Pick<SignalOrder, 'reset'>;
 }
 
 export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {

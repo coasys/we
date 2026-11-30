@@ -33,12 +33,7 @@ export function transcriptLine(turn: TranscriptTurn, nameFor: (did: string) => s
  * do not overwrite each other. Punctuation is dropped rather than escaped: a title is somebody's
  * words, and a slash in one is a directory on the way to the disk.
  */
-export function exportFileName(
-  title: string | undefined,
-  fallback: string,
-  extension: string,
-  at = new Date(),
-): string {
+export function exportFileName(title: string | undefined, fallback: string, extension: string, at: Date): string {
   const slug =
     (title ?? '')
       .trim()

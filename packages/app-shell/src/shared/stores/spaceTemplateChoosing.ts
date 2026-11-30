@@ -19,10 +19,14 @@
  */
 import type { ReactivityPort } from '@we/reactivity';
 
+import type { PlatformTimers } from '../platform/port';
+
 export const CHOOSING_GIVE_UP_MS = 10_000;
 
 export function createSpaceTemplateChoosing(deps: {
   reactivity: Pick<ReactivityPort, 'signal' | 'untrack'>;
+  /** The timer that gives up on choosing — the platform's. */
+  timers: PlatformTimers;
   currentId: () => string | null;
 }) {
   const { signal, untrack } = deps.reactivity;
@@ -34,13 +38,13 @@ export function createSpaceTemplateChoosing(deps: {
   const setChoosingFor = (id: string | null) => {
     if (untrack(choosingFor) !== id) writeChoosingFor(id);
   };
-  let giveUp: ReturnType<typeof setTimeout> | undefined;
+  let giveUp: unknown;
   return {
     /** Arrived in this space with nothing put up for it. */
     start(id: string) {
       setChoosingFor(id);
-      if (giveUp !== undefined) clearTimeout(giveUp);
-      giveUp = setTimeout(() => {
+      if (giveUp !== undefined) deps.timers.clearTimeout(giveUp);
+      giveUp = deps.timers.setTimeout(() => {
         if (untrack(choosingFor) === id) setChoosingFor(null);
       }, CHOOSING_GIVE_UP_MS);
     },

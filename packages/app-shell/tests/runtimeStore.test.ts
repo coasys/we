@@ -66,9 +66,11 @@ let activeShellView: Accessor<string | null>;
 let setActiveShellView: Setter<string | null>;
 const shellStub = { activeShellView: () => activeShellView() };
 
-// Only `executor` is read of the platform here.
+// The executor host, and the storage the AI step's answer is kept in, are read of the platform here.
 let executorHost: ExecutorHost | undefined;
+let platform: TestPlatform;
 
+import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import {
   createRuntimeStore,
   executorConfigRows,
@@ -83,7 +85,7 @@ const build = (): RuntimeStore =>
     toasts: { success: () => {}, error: () => {} },
     sessionStore: sessionStub as never,
     shellStore: shellStub as never,
-    platform: { executor: executorHost } as never,
+    platform: { ...platform, executor: executorHost },
   });
 
 function mount(): RuntimeStore {
@@ -161,7 +163,7 @@ beforeEach(() => {
   session.finished = 0;
   session.agent = 'did:test:new-account';
   session.url = 'https://node.test';
-  localStorage.clear();
+  platform = createTestPlatform();
 });
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -1638,7 +1640,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const store = mount();
       expect(await store.openAiStep()).toBe(true);
       store.skipAiSetup();
-      expect(Object.keys(localStorage).filter((key) => key.startsWith('we.aiSetup'))).toEqual([]);
+      expect([...platform.storage.entries.keys()].filter((key) => key.startsWith('we.aiSetup'))).toEqual([]);
 
       session.agent = 'did:test:second-account';
       expect(await mount().openAiStep()).toBe(true);
@@ -1665,7 +1667,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       store.finishAiSetup();
       expect(session.finished).toBe(1);
       expect(store.aiEndpointForm()).toBeNull();
-      expect(localStorage.getItem('we.aiSetup.answer:https://node.test')).toBe('set-up');
+      expect(platform.storage.getItem('we.aiSetup.answer:https://node.test')).toBe('set-up');
     });
 
     it('reads the AI sections while the step is up, as it does while the settings are open', async () => {

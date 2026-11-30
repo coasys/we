@@ -100,17 +100,24 @@ export function loadPlacements(storage: PlatformStorage): Record<string, FloatPl
  * event loop and nothing has to reason about how long the tail is. Coalescing means a drag of 300
  * frames writes once when it settles.
  */
-let pendingPlacements: { storage: PlatformStorage; placements: Record<string, FloatPlacement> } | null = null;
-
-export function flushPlacements(): void {
-  const pending = pendingPlacements;
-  pendingPlacements = null;
-  if (!pending) return;
-  try {
-    pending.storage.setItem(PLACEMENTS_KEY, JSON.stringify(pending.placements));
-  } catch {
-    // A full or disabled store costs the user their layout next boot, and nothing else.
-  }
+export function placementWriter(storage: PlatformStorage): (placements: Record<string, FloatPlacement>) => void {
+  // The composition's own: two shells in one process each keep their own pending write.
+  let pending: Record<string, FloatPlacement> | null = null;
+  const flush = () => {
+    const placements = pending;
+    pending = null;
+    if (!placements) return;
+    try {
+      storage.setItem(PLACEMENTS_KEY, JSON.stringify(placements));
+    } catch {
+      // A full or disabled store costs the user their layout next boot, and nothing else.
+    }
+  };
+  return (placements) => {
+    const first = pending === null;
+    pending = placements;
+    if (first) queueMicrotask(flush);
+  };
 }
 
 /**
@@ -244,10 +251,4 @@ export function saveLayouts(storage: PlatformStorage, layouts: SavedLayouts): vo
   } catch {
     // Lost named layouts on next boot, and nothing else.
   }
-}
-
-export function savePlacements(storage: PlatformStorage, placements: Record<string, FloatPlacement>): void {
-  const first = pendingPlacements === null;
-  pendingPlacements = { storage, placements };
-  if (first) queueMicrotask(flushPlacements);
 }

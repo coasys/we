@@ -316,6 +316,8 @@ export interface TaskWorkflowDeps {
   states: () => readonly TaskStateRule[];
   /** How a task may move between them — see `Space.taskWorkflowRule`. */
   rule?: () => TaskWorkflowRule;
+  /** The forward-only clock a traced move is timed on — the platform's. */
+  elapsed: () => number;
 }
 
 export interface TaskWorkflowActions {
@@ -347,12 +349,12 @@ export function createTaskWorkflowActions(deps: TaskWorkflowDeps): TaskWorkflowA
    */
   async function move(taskId: string, from: string, to: string): Promise<TaskMoveOutcome> {
     if (!tracing()) return moveOnce(taskId, from, to);
-    const started = performance.now();
+    const started = deps.elapsed();
     const outcome = await moveOnce(taskId, from, to).catch((error: unknown) => {
-      trace('workflows', 'move:error', { taskId, to, ms: Math.round(performance.now() - started) });
+      trace('workflows', 'move:error', { taskId, to, ms: Math.round(deps.elapsed() - started) });
       throw error;
     });
-    trace('workflows', 'move', { taskId, to, outcome, ms: Math.round(performance.now() - started) });
+    trace('workflows', 'move', { taskId, to, outcome, ms: Math.round(deps.elapsed() - started) });
     return outcome;
   }
 

@@ -26,6 +26,7 @@ import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { hostListeners } from '../hostSlot';
 import { reportModuleRefusal } from '../moduleSchemaRefusal';
+import type { PlatformPort } from '../platform/port';
 import { provideModuleHostServices } from '../registries/moduleHostServices';
 import { moduleRegistry } from '../registries/moduleRegistry';
 import { getSeed } from '../seedRegistry';
@@ -182,10 +183,12 @@ export interface DatasetStoreDeps {
   firstScreen: Pick<FirstScreen, 'whenOpen'>;
   toasts: Pick<Toasts, 'error'>;
   sessionStore: Pick<SessionStore, 'bootState' | 'lifecycle' | 'backendPorts' | 'me' | 'ephemeralPort'>;
+  /** The clock a switch's trace is timed on. */
+  platform: Pick<PlatformPort, 'elapsed'>;
 }
 
 export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
-  const { reactivity, firstScreen, toasts } = deps;
+  const { reactivity, firstScreen, toasts, platform } = deps;
   const { signal, memo, effect, untrack, batch, onCleanup } = reactivity;
   const session = deps.sessionStore;
 
@@ -793,10 +796,10 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return;
     requestedDataset = uuid;
-    const started = performance.now();
+    const started = platform.elapsed();
     let step = started;
     const lap = () => {
-      const now = performance.now();
+      const now = platform.elapsed();
       const ms = Math.round(now - step);
       step = now;
       return ms;
@@ -893,8 +896,8 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
       });
       trace('dataset', 'switch:published', {
         dataset: uuid,
-        totalMs: Math.round(performance.now() - started),
-        sincePageStartMs: Math.round(performance.now()),
+        totalMs: Math.round(platform.elapsed() - started),
+        sincePageStartMs: Math.round(platform.elapsed()),
       });
 
       // Background: discover schemas foreign to the host (another app's entities synced into

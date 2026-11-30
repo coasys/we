@@ -91,6 +91,13 @@ describe.each(reactivityPorts)('the chat store, under %s', (_name, makePort) => 
       expect(store.takePending(nonce)).toBeUndefined();
     });
 
+    it('issues the nonce from the platform’s ids', () => {
+      platform = createTestPlatform({ randomId: () => 'issued-by-the-host' });
+      const store = withStore();
+      store.openChat({ datasetId: 'uuid-9', draft: 'what is here?' });
+      expect((openPanel.mock.calls[0][1] as Record<string, unknown>).nonce).toBe('issued-by-the-host');
+    });
+
     it('answers nothing for a nonce nobody issued', () => {
       const store = withStore();
       // The shape a template would forge — there is no map entry for it to find.

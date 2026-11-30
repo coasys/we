@@ -50,10 +50,11 @@ export type SpaceDatasets = Pick<
 export interface SpaceContext {
   reactivity: ReactivityPort;
   /**
-   * The address links are built from, the document embedded apps are told through, and how a
-   * picture is encoded before it is stored.
+   * The address links are built from, the document embedded apps are told through, how a picture
+   * is encoded before it is stored, the clipboard a link is copied to, and the parts' timers and
+   * clocks.
    */
-  platform: Pick<PlatformPort, 'location' | 'document' | 'images'>;
+  platform: Pick<PlatformPort, 'location' | 'document' | 'images' | 'timers' | 'now' | 'elapsed' | 'copyText'>;
   toasts: Toasts;
   /** Whether work the first screen does not need may start yet. */
   firstScreen: Pick<FirstScreen, 'open' | 'whenOpen'>;

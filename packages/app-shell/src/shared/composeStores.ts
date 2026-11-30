@@ -129,10 +129,10 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
   const deviceStore = createDeviceStore({ reactivity, sessionStore, identityStore });
-  const datasetStore = createDatasetStore({ reactivity, firstScreen, toasts, sessionStore });
+  const datasetStore = createDatasetStore({ reactivity, firstScreen, toasts, sessionStore, platform });
   // The shape adoption rail follows the current dataset, and everything that renders a space may
   // query the entities it registers.
-  const shapeStore = createShapeStore({ reactivity, toasts, sessionStore, datasetStore });
+  const shapeStore = createShapeStore({ reactivity, toasts, sessionStore, datasetStore, platform });
   // It offers a form for every model this space carries, which is the list the rail assembles.
   const recordStore = createRecordStore({
     reactivity,
@@ -220,6 +220,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     profileStore,
     routeStore,
+    platform,
   });
   // Beside presence, and for the same reasons: it follows the current dataset, reads the same
   // ephemeral port, and has to outlive the panel that started a pass — a call bar is still showing
@@ -231,6 +232,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     profileStore,
     spaceStore,
+    platform,
   });
   // After the space store, whose task states, involvement kinds, archive list and administrator it reads.
   const workflowStore = createWorkflowStore({
@@ -253,6 +255,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     themeStore,
     shapeStore,
     spaceStore,
+    platform,
   });
 
   return {

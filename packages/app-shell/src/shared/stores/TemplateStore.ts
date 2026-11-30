@@ -65,7 +65,7 @@ import {
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
 } from '../registries/templateSurface';
-import { beginRender, leaveSafeMode, safeMode, type SafeModeState } from '../safeMode';
+import { beginRender, decideSafeMode, leaveSafeMode, type SafeModePlatform, type SafeModeState } from '../safeMode';
 import { overrideOptions, overrideTemplateId, type SpaceAppearance } from '../spaceAppearance';
 import {
   acceptTemplate,
@@ -403,8 +403,11 @@ const SPACE_PREFIX = 'space::';
 /** What the template store reads off the stores composed before it, and the renderer's live documents. */
 export interface TemplateStoreDeps {
   reactivity: ReactivityPort;
-  /** The window, whose name and icon follow the app's. */
-  platform: Pick<PlatformPort, 'document' | 'images'>;
+  /**
+   * The window, whose name and icon follow the app's; the address, storage and clock safe mode is
+   * decided and recorded with; the device's memory of the app; and the store's own clock and ids.
+   */
+  platform: SafeModePlatform & Pick<PlatformPort, 'document' | 'images' | 'elapsed' | 'randomId'>;
   toasts: Toasts;
   /**
    * How a template being drawn is held: the renderer adapter's live documents. The template on
@@ -592,7 +595,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     Decided now, before anything is committed: the address, the tab's memory and the record of a
     render that never finished are all read before the first template could run. See `safeMode.ts`.
   */
-  const safe = safeMode();
+  const safe = decideSafeMode(platform);
 
   const initialTemplate = deepClone(
     builtInTemplates.find((t) => t.id === 'launcher') || builtInTemplates[0] || emptyTemplate,
@@ -611,7 +614,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     as the library's are, and the whole of it is dropped the moment the library has loaded.
   */
   const [libraryLoaded, setLibraryLoaded] = signal(false);
-  const bootSnapshot = memo(() => (libraryLoaded() ? null : readBootSnapshot(session.me()?.did)));
+  const bootSnapshot = memo(() => (libraryLoaded() ? null : readBootSnapshot(platform.storage, session.me()?.did)));
   effect(() => {
     const snapshot = bootSnapshot();
     if (!snapshot?.templates.length) return;
@@ -741,15 +744,15 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     }
     // The device remembers the app it last drew, for the next reload's first frame. Forgotten, so
     // that frame cannot be the app just left — the one most likely to be why safe mode is on.
-    forgetBootSnapshot(session.me()?.did);
-    leaveSafeMode();
+    forgetBootSnapshot(platform.storage, session.me()?.did);
+    leaveSafeMode(platform);
   }
 
   /*
     The app's face — its name, mark and sign-in screen — and what follows from it. See
     `bundles/brand.ts` for the rule and `bundles/deviceApp.ts` for why the device keeps a copy.
   */
-  const rememberedApp = readDeviceApp();
+  const rememberedApp = readDeviceApp(platform.storage);
   const settled = () => !!datasetStore.agentSettings() && libraryLoaded();
   const face = memo<AppFace>(() =>
     resolveFace({
@@ -808,7 +811,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       const theme = themeStore.allThemes().find((t) => t.id === id);
       return theme ? [theme] : [];
     });
-    writeDeviceApp(deviceAppOf(face(), themes));
+    writeDeviceApp(platform.storage, deviceAppOf(face(), themes));
   });
 
   // The window's name and icon, and the name code that is not a template reads.
@@ -989,13 +992,13 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
    * a space; `refreshSpaceTemplatesInPlace` does when one changes while it is open.
    */
   async function readSpaceTemplates(dataset: AppDataset): Promise<SpaceTemplateCacheEntry> {
-    const readStarted = performance.now();
+    const readStarted = platform.elapsed();
     const spaceDbTemplates = await Template.findAll(dataset.handle);
     // Each record's schema is a stored file the backend resolves as it reads, so the count is the cost.
     trace('dataset', 'space:templates', {
       dataset: dataset.id,
       count: spaceDbTemplates.length,
-      ms: Math.round(performance.now() - readStarted),
+      ms: Math.round(platform.elapsed() - readStarted),
     });
     const schemas: TemplateSchema[] = [];
     const models = new Map<string, Template>();
@@ -1147,12 +1150,14 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
   // A space arrived in with nothing put up for it yet — see `spaceTemplateChoosing.ts`.
   const choosing = createSpaceTemplateChoosing({
     reactivity,
+    timers: platform.timers,
     currentId: () => datasetStore.currentDataset()?.id ?? null,
   });
 
   // A space joined a moment ago may not have its own record yet — see `spaceRecordWait.ts`.
   const spaceRecord = createSpaceRecordWait({
     reactivity,
+    timers: platform.timers,
     currentId: () => datasetStore.currentDataset()?.id ?? null,
     spaceOf: () => {
       const dataset = datasetStore.currentDataset();
@@ -1479,7 +1484,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     // Recorded before it renders, so a render that hangs the page leaves the record behind; the one
     // it replaces is settled, since replacing it took a live page. See `beginRender`.
     settleRendering();
-    settleRendering = isBundled(chosen) ? () => {} : beginRender(chosen.id || '');
+    settleRendering = isBundled(chosen) || safe.on ? () => {} : beginRender(platform, chosen.id || '');
     const clone = deepClone(chosen) as SchemaNode;
     ensureNodeIds(clone);
     live.replace(clone as TemplateSchema);
@@ -2065,6 +2070,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     reactivity,
     toasts,
     images: platform.images,
+    now: () => platform.now(),
     entity: Template as unknown as LibraryEntity<Template>,
     noun: 'template',
     marketplace: () => datasetStore.marketplaceDataset()?.handle,
@@ -2297,7 +2303,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     const schemaToSave: TemplateSchema = { ...cloned, author: session.me()?.did };
     // Timestamped, so re-persisting a schema already saved (after an undo, say) is a new file
     // rather than one the content-addressed store refuses as a duplicate.
-    const schemaBlob = encodeTemplateFile(schemaToSave, { savedAt: Date.now() });
+    const schemaBlob = encodeTemplateFile(schemaToSave, { savedAt: platform.now() });
 
     try {
       const existing = recordOf(templateId);
@@ -2429,7 +2435,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
    */
   function reserveTemplateId(requested: string): string {
     // Built-in sections too, not only built-in templates — see `reservedTemplateIds`.
-    return reserveId(requested, reservedTemplateIds());
+    return reserveId(requested, reservedTemplateIds(), () => platform.randomId());
   }
 
   /**
@@ -2582,7 +2588,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     awaitingSpaceRecord: spaceRecord.waiting,
     choosingSpaceTemplate: () => choosing.choosing(),
     safeMode: () => safe,
-    leaveSafeMode,
+    leaveSafeMode: () => leaveSafeMode(platform),
     leaveSafeModeInto,
 
     // Loading state

@@ -75,6 +75,7 @@ const sameState = (a: TaskStateView, b: TaskStateView) =>
 export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   const {
     reactivity,
+    platform,
     toasts,
     sessionStore: session,
     datasetStore,
@@ -360,6 +361,7 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     port: () => (taskWorkflowEnabled() ? session.backendPorts()?.workflows : undefined),
     states: () => taskWorkflowRules(),
     rule: () => taskWorkflowRule(),
+    elapsed: () => platform.elapsed(),
   });
 
   /*
@@ -456,9 +458,9 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     const task = await Task.findOne(p, { where: { id: taskId } });
     if (!task || task.status === slug) return;
     task.status = slug;
-    const started = performance.now();
+    const started = platform.elapsed();
     await task.save();
-    trace('workflows', 'mirror', { taskId, slug, ms: Math.round(performance.now() - started) });
+    trace('workflows', 'mirror', { taskId, slug, ms: Math.round(platform.elapsed() - started) });
   }
 
   /**

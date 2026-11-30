@@ -201,18 +201,6 @@ function devLog(...args: unknown[]): void {
   if (import.meta.env.DEV) console.log(...args);
 }
 
-let msgIdCounter = 0;
-
-function createMessage(role: ChatMessage['role'], content: string, status?: ChatMessage['status']): ChatMessage {
-  return {
-    id: `msg-${++msgIdCounter}`,
-    role,
-    content,
-    createdAt: new Date().toISOString(),
-    status,
-  };
-}
-
 /** Minimal starter template for "Start Fresh" */
 const starterTemplate: SchemaNode = {
   type: 'Column',
@@ -240,7 +228,7 @@ const starterTemplate: SchemaNode = {
 export interface EditorStoreDeps {
   reactivity: ReactivityPort;
   /** The window's keys: undo and redo while editing, and the chord that opens the editor. */
-  platform: Pick<PlatformPort, 'listen'>;
+  platform: Pick<PlatformPort, 'listen' | 'now' | 'randomId'>;
   toasts: Toasts;
   /** Model reads wait for it: nobody can have opened the chat before the first screen is up. */
   firstScreen: Pick<FirstScreen, 'open'>;
@@ -271,6 +259,18 @@ export interface EditorStoreDeps {
 
 export function createEditorStore(deps: EditorStoreDeps): EditorStore {
   const { reactivity, toasts, firstScreen, platform } = deps;
+
+  // Numbered per store, so two editors in one process each count their own chat from one.
+  let msgIdCounter = 0;
+  function createMessage(role: ChatMessage['role'], content: string, status?: ChatMessage['status']): ChatMessage {
+    return {
+      id: `msg-${++msgIdCounter}`,
+      role,
+      content,
+      createdAt: new Date(platform.now()).toISOString(),
+      status,
+    };
+  }
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
   /** A signal whose write is skipped when it holds that value already. */
   const flag = <T>(initial: T) => distinctSignal(reactivity, initial);
@@ -894,7 +894,7 @@ export function createEditorStore(deps: EditorStoreDeps): EditorStore {
   async function confirmPicker(name: string, icon: string, destination: 'personal' | 'space') {
     // Don't close picker yet — let it show loading state
     const action = pickerAction();
-    const templateId = `${name.toLowerCase().replace(/\s+/g, '-')}-${crypto.randomUUID().slice(0, 8)}`;
+    const templateId = `${name.toLowerCase().replace(/\s+/g, '-')}-${platform.randomId().slice(0, 8)}`;
 
     /*
       Forking the app: a copy of the agent's own, chosen as their app at once and edited where it is

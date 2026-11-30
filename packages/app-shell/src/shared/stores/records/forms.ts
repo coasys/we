@@ -52,6 +52,8 @@ export interface RecordFormsDeps extends RecordContext {
   contentHome: (canvas?: string) => string | undefined;
   /** How a picture filled into a file field is scaled down and encoded before it is stored. */
   images: ImageCodec;
+  /** A fresh id for each write, so its parts are one invocation — the platform's. */
+  randomId: () => string;
 }
 
 export type RecordForms = Pick<
@@ -561,7 +563,7 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
         record is `core.createRecord`, over whichever entity the form chose from any model the space
         has.
       */
-      const invocationId = crypto.randomUUID();
+      const invocationId = deps.randomId();
       const { relations, inline } = await relationFields(draft, invocationId);
       const invoker = session.me()?.did;
       if (!invoker) throw new Error('Sign in to make this.');

@@ -14,7 +14,7 @@ const FACTS_WAIT_MS = 500;
 
 export function createShellPrompts(deps: {
   reactivity: ReactivityPort;
-  platform: Pick<ShellStoreDeps['platform'], 'screenSources'>;
+  platform: Pick<ShellStoreDeps['platform'], 'screenSources' | 'timers'>;
 }) {
   const { reactivity } = deps;
   const { signal, onCleanup } = reactivity;
@@ -76,12 +76,12 @@ export function createShellPrompts(deps: {
     if (!facts) show();
     else {
       let shown = false;
-      const timer = setTimeout(() => {
+      const timer = deps.platform.timers.setTimeout(() => {
         shown = true;
         show();
       }, FACTS_WAIT_MS);
       void facts.then((found) => {
-        clearTimeout(timer);
+        deps.platform.timers.clearTimeout(timer);
         if (!shown || found.responses || found.reply) show(found);
       });
     }

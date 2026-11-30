@@ -481,13 +481,13 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       return now[0] === 'space' && datasetAddressedBy(ds, now[1] ?? '');
     };
     void (async () => {
-      const started = performance.now();
+      const started = platform.elapsed();
       await templateStore.preloadSpaceTemplates(ds);
       // Its own line because the switch waits on it: a space's templates are file-storage reads.
       trace('dataset', 'switch:templates', {
         dataset: ds.id,
-        ms: Math.round(performance.now() - started),
-        sincePageStartMs: Math.round(performance.now()),
+        ms: Math.round(platform.elapsed() - started),
+        sincePageStartMs: Math.round(platform.elapsed()),
       });
       await datasetStore.switchDataset(ds.id, { stillWanted: stillAddressed });
     })();

@@ -36,7 +36,7 @@ import { sanitiseCss } from '@we/themes/sanitiseCss';
 
 import { distinctSignal } from '../distinctSignal';
 import type { PlatformDocument, PlatformPort, PlatformStorage } from '../platform/port';
-import { safeMode } from '../safeMode';
+import { decideSafeMode, type SafeModePlatform } from '../safeMode';
 import { overrideOptions, type SpaceAppearance, type SpaceOverride, themeResolutionInputOf } from '../spaceAppearance';
 import { resolveSpaceTheme, type SpaceThemeHiddenBy, spaceThemeHiddenBy as hiddenBy } from '../themeResolution';
 import type { Toasts } from '../toasts';
@@ -378,7 +378,7 @@ function getInitialThemeId(storage: PlatformStorage): string {
   const saved = storage.getItem(THEME_KEY);
   if (saved && !UNCHOSEN_THEME_IDS.has(saved)) return saved;
   // Nobody has chosen on this device: the app it last ran, else the app the deployment opens in.
-  return readDeviceApp()?.themes?.[0]?.id ?? seedAppThemeId() ?? 'dark';
+  return readDeviceApp(storage)?.themes?.[0]?.id ?? seedAppThemeId() ?? 'dark';
 }
 
 /**
@@ -467,15 +467,24 @@ function injectCssString(page: PlatformDocument, id: string, css: string, option
 }
 
 /**
- * The last theme written to the document, so an *edit* can be told from a *switch*.
+ * A writer of themes to one document, which remembers the last theme it wrote so an *edit* can be
+ * told from a *switch*.
  *
  * Editing keeps the theme's id and changes its parameters; switching changes the id. Only the
  * second is a cross-fade — see `ApplyThemeOptions.crossFade`. Without the distinction every frame
  * of a slider drag re-armed a 250ms fade and the primary button spent the whole drag catching up.
+ * Remembered per store, as the document is: two compositions each draw into their own.
  */
-let lastAppliedThemeId: string | null = null;
+function themeWriter(page: PlatformDocument): (theme: ThemeData) => void {
+  let lastAppliedThemeId: string | null = null;
+  return (theme) => {
+    const isSwitch = theme.id !== lastAppliedThemeId;
+    lastAppliedThemeId = theme.id;
+    applyThemeToDOM(page, theme, isSwitch);
+  };
+}
 
-function applyThemeToDOM(page: PlatformDocument, theme: ThemeData) {
+function applyThemeToDOM(page: PlatformDocument, theme: ThemeData, isSwitch: boolean) {
   /*
     The whole theme, both sides included: `applyThemeVars` picks the side from the person's display
     preferences, and from the theme editor's preview of the side being edited. Folding it to one side
@@ -501,8 +510,6 @@ function applyThemeToDOM(page: PlatformDocument, theme: ThemeData) {
     guards against is documented there: clearing `style.cssText` outright also deletes the layout
     variables the shell publishes on the same root.
   */
-  const isSwitch = theme.id !== lastAppliedThemeId;
-  lastAppliedThemeId = theme.id;
   page.applyTheme(overrides, { crossFade: isSwitch });
 
   // Inject the theme's CSS string (component-level rules + any non-parametric vars). Unscoped: this
@@ -545,7 +552,8 @@ export interface ThemeStoreDeps {
   reactivity: ReactivityPort;
   /** The composition's predictions, which say when a default theme is being set before it lands. */
   predictions: Pick<Predictions, 'for' | 'onChange'>;
-  platform: Pick<PlatformPort, 'storage' | 'sessionStorage' | 'matchMedia' | 'document' | 'images'>;
+  platform: Pick<SafeModePlatform, 'location' | 'history' | 'storage' | 'sessionStorage' | 'now'> &
+    Pick<PlatformPort, 'matchMedia' | 'document' | 'images'>;
   toasts: Toasts;
   sessionStore: Pick<SessionStore, 'devTools' | 'me'>;
   datasetStore: Pick<
@@ -557,6 +565,9 @@ export interface ThemeStoreDeps {
 export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   const { reactivity, toasts, platform } = deps;
   const { storage, document: page } = platform;
+  const writeTheme = themeWriter(page);
+  // Decided before anything is drawn, as the template store decides it. See `safeMode.ts`.
+  const safe = decideSafeMode(platform);
   const { memo, effect, untrack, onCleanup } = reactivity;
   const session = deps.sessionStore;
   const datasetStore = deps.datasetStore;
@@ -576,7 +587,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   };
   const agentDefaultThemeId = (): string => chosenDefaultThemeId() ?? appThemeLookup()() ?? getInitialThemeId(storage);
   /** The themes the device remembers from the app it last ran, for the moments before they load. */
-  const rememberedThemes = readDeviceApp()?.themes ?? [];
+  const rememberedThemes = readDeviceApp(storage)?.themes ?? [];
 
   /*
     "Follow system" is offered as a theme because that is how somebody thinks of it — one more row
@@ -645,7 +656,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   */
   effect(() => {
     if (themesLoaded()) return;
-    const remembered = readBootSnapshot(session.me()?.did)?.themes;
+    const remembered = readBootSnapshot(storage, session.me()?.did)?.themes;
     if (!remembered?.length) return;
     setInstalledThemes(remembered);
     setVisibleThemeIds(new Set(remembered.map((theme) => theme.id)));
@@ -807,7 +818,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
       agent's default, a template's named themes — is looked up in this list, so leaving the others
       out of it is leaving them out of everything. The settings page still lists them to delete.
     */
-    if (safeMode().on) return builtInThemes();
+    if (safe.on) return builtInThemes();
     /*
       Only the ones on the visible list, an empty list included. Read as "show everything" when it was
       empty, hiding the last theme shown brought every hidden one back.
@@ -1035,7 +1046,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   effect(() => {
     const theme = documentTheme();
     if (!themesLoaded() && !canResolveTheme(documentThemeId())) return;
-    applyThemeToDOM(page, theme);
+    writeTheme(theme);
   });
 
   /*
@@ -1104,8 +1115,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   // Apply initial theme immediately from localStorage — inject CSS string synchronously
   // so the correct theme renders before the backend answers, without relying on a stylesheet.
   const initialId = getInitialThemeId(storage);
-  applyThemeToDOM(
-    page,
+  writeTheme(
     isValidThemeKey(initialId)
       ? registryToThemeData(initialId)
       : (rememberedThemes.find((t) => t.id === initialId) ?? registryToThemeData('light')),
@@ -1364,7 +1374,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     const newCss = presetEntry ? (presetEntry.css ?? '') : (current.css ?? '');
 
     // Apply to DOM so getComputedStyle reflects the new preset for remaining vars.
-    applyThemeToDOM(page, { ...current, css: newCss, overrides: JSON.stringify(updated) });
+    writeTheme({ ...current, css: newCss, overrides: JSON.stringify(updated) });
 
     // Repopulate any still-missing vars (radius, spacing, etc.) from computed style.
     const repopulated = populateMissingOverrides(page, updated);
@@ -1700,6 +1710,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     reactivity,
     toasts,
     images: platform.images,
+    now: () => platform.now(),
     entity: Theme as unknown as LibraryEntity<Theme>,
     noun: 'theme',
     marketplace: () => datasetStore.marketplaceDataset()?.handle,

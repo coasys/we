@@ -130,7 +130,7 @@ export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceS
 }
 
 export function createSpaceRoles(deps: SpaceRolesDeps) {
-  const { reactivity, toasts, sessionStore: session, datasetStore, spaces, onScreen } = deps;
+  const { reactivity, platform, toasts, sessionStore: session, datasetStore, spaces, onScreen } = deps;
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
   const { mySpaces } = spaces.members;
   const { currentSpace } = onScreen;
@@ -365,7 +365,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
       return;
     }
     // Marked rather than deleted: the policy's history is judged by who held what when. See `RoleGrant`.
-    const revokedAt = new Date().toISOString();
+    const revokedAt = new Date(platform.now()).toISOString();
     for (const grant of grantRows().filter((g) => g.role === slug && g.agent === person && !g.revokedAt)) {
       await RoleGrant.update(p, grant.id, { revokedAt });
     }
@@ -569,11 +569,11 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
       return { ...currentStanding(), policy: currentPolicy() };
     }
     const cached = governedElsewhere.get(ds.id);
-    if (cached && Date.now() - cached.at < GOVERNED_TTL_MS) return cached.space;
+    if (cached && platform.now() - cached.at < GOVERNED_TTL_MS) return cached.space;
     const space = readGovernedSpace(ds);
     // Nothing is remembered about a dataset that is not a space yet: the first record a new space
     // is given is its own `Space`, and every write after it is the space's.
-    governedElsewhere.set(ds.id, { at: Date.now(), space });
+    governedElsewhere.set(ds.id, { at: platform.now(), space });
     // A space whose rules could not be read is read again on the next write, not held as unreadable.
     const forget = () => governedElsewhere.delete(ds.id);
     void space.then((found) => {

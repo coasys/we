@@ -23,6 +23,8 @@
 import type { ThemeData } from '@we/entities';
 import type { BundleBrand, SchemaNode } from '@we/schema-shared';
 
+import type { PlatformStorage } from '../platform/port';
+
 const KEY = 'we:device-app';
 const VERSION = 1;
 
@@ -36,16 +38,8 @@ export interface DeviceApp {
   themes?: ThemeData[];
 }
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-export function readDeviceApp(): DeviceApp | null {
-  const raw = storage()?.getItem(KEY);
+export function readDeviceApp(store: PlatformStorage): DeviceApp | null {
+  const raw = store.getItem(KEY);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<DeviceApp>;
@@ -57,9 +51,7 @@ export function readDeviceApp(): DeviceApp | null {
 }
 
 /** Keep what the app in use looks like for the next boot. Written only when it changed. */
-export function writeDeviceApp(app: Omit<DeviceApp, 'v'>): void {
-  const store = storage();
-  if (!store) return;
+export function writeDeviceApp(store: PlatformStorage, app: Omit<DeviceApp, 'v'>): void {
   const next = JSON.stringify({ v: VERSION, ...app });
   if (store.getItem(KEY) === next) return;
   try {
@@ -69,6 +61,6 @@ export function writeDeviceApp(app: Omit<DeviceApp, 'v'>): void {
   }
 }
 
-export function forgetDeviceApp(): void {
-  storage()?.removeItem(KEY);
+export function forgetDeviceApp(store: PlatformStorage): void {
+  store.removeItem(KEY);
 }

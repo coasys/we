@@ -18,6 +18,7 @@ import { TEMPLATE_DOCK_STORE_ID, templatePanelDockId, templatePanelScope } from 
 import { type ReactivityPort } from '@we/reactivity';
 import { hasGesture, type SchemaNode } from '@we/schema-shared';
 
+import type { PlatformPort } from '../../platform/port';
 import { type ShellStore, type TemplateSaver } from '../ShellStore';
 import { type ShellArrangement } from './arrangement';
 import { type ShellDocks } from './docks';
@@ -59,6 +60,8 @@ function warnAmbiguousSupply(moduleId: string, count: number): void {
 
 export function createShellTemplatePanels(deps: {
   reactivity: ReactivityPort;
+  /** The clock a panel's opening is stamped with. */
+  platform: Pick<PlatformPort, 'now'>;
   views: Pick<ShellViews, 'activeShellView' | 'setActiveShellView'>;
   arrangement: Pick<
     ShellArrangement,
@@ -372,7 +375,7 @@ export function createShellTemplatePanels(deps: {
       const id = instanceDockId(panel, options.key ?? instanceKeyOf(inputs));
       // Strictly after every instance already open, however quickly they were opened.
       const openedNow = (here: Record<string, PanelInstance>) =>
-        Math.max(Date.now(), ...Object.values(here).map((instance) => instance.opened + 1));
+        Math.max(deps.platform.now(), ...Object.values(here).map((instance) => instance.opened + 1));
       writeInstances(options.scope ?? templatePanelScope(), (here) => ({
         ...here,
         [id]: {

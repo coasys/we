@@ -104,9 +104,10 @@ somebody leaves it. Nothing is changed or deleted. There are four ways in:
 | A render that never finished | A template that hangs or crashes the page. Needs nobody to know anything. |
 | Help → Restart in Safe Mode  | The desktop app. It opens the `?safe` address.                            |
 
-- **Decided once, before anything runs.** `safeMode()` reads the address, the tab's memory and the
-  render record the first time it is asked, which is as `TemplateStore` is created. A
-  `history.replaceState` from a template later cannot undo it.
+- **Decided once, before anything runs.** `decideSafeMode(platform)` reads the address, the tab's
+  memory and the render record, and is asked as the theme and template stores are created. The
+  first answer is kept in the tab's session storage, so every later one in the page agrees with
+  it. A `history.replaceState` from a template later cannot undo it.
 - **The key** is heard on the window in the capture phase, before a focused field or a component
   stopping propagation can see it.
 - **The render record** is written by `commitTemplate` before a template renders. It is cleared once

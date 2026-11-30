@@ -41,6 +41,7 @@ import { installBundleWorkflows } from '../bundles/installWorkflows';
 import { judgeBundle, modulesNamedBy } from '../bundles/judgeBundle';
 import { setUpForApp } from '../bundles/setUpForApp';
 import { distinctSignal } from '../distinctSignal';
+import type { PlatformPort } from '../platform/port';
 import { moduleRegistry } from '../registries/moduleRegistry';
 import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
@@ -200,10 +201,12 @@ export interface BundleStoreDeps {
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
   shapeStore: Pick<ShapeStore, 'spaceShapes' | 'addRecordTypes'>;
   spaceStore: BundleSpaces;
+  /** Where the boot snapshot is kept, and the clock an install is dated by. */
+  platform: Pick<PlatformPort, 'storage' | 'now'>;
 }
 
 export function createBundleStore(deps: BundleStoreDeps): BundleStore {
-  const { reactivity, toasts } = deps;
+  const { reactivity, toasts, platform } = deps;
   const { signal, memo, effect, untrack } = reactivity;
   const templateStore = deps.templateStore;
   const themeStore = deps.themeStore;
@@ -233,7 +236,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     const text = `${did ?? ''}\n${JSON.stringify(snapshot)}`;
     if (text === written) return;
     written = text;
-    writeBootSnapshot(did, snapshot);
+    writeBootSnapshot(platform.storage, did, snapshot);
   });
 
   const [pending, setPending] = signal<{
@@ -523,7 +526,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       const entry = installedEntry(pieces, {
         name: bundle.name,
         icon: view.icon,
-        at: new Date().toISOString(),
+        at: new Date(platform.now()).toISOString(),
         granted: request.grant,
         digest: request.digest,
       });

@@ -67,7 +67,10 @@ export interface ShellStoreDeps {
    * picker, have none, and a missing `screenSources` reads as "no capability".
    */
   platform: Pick<PlatformAdapter, 'screenSources'> &
-    Pick<PlatformPort, 'storage' | 'location' | 'viewport' | 'listen' | 'frame' | 'document'>;
+    Pick<
+      PlatformPort,
+      'storage' | 'location' | 'viewport' | 'listen' | 'frame' | 'document' | 'timers' | 'now' | 'elapsed'
+    >;
   host: ShellHostState;
 }
 
@@ -683,7 +686,7 @@ export function createShellStore(deps: ShellStoreDeps): ShellStore {
   const arrangement = createShellArrangement({ reactivity, platform, host: deps.host });
   const docks = createShellDocks({ reactivity, platform, host: deps.host, views, arrangement });
   const drag = createShellDockDrag({ reactivity, platform, arrangement, docks });
-  const templatePanels = createShellTemplatePanels({ reactivity, views, arrangement, docks });
+  const templatePanels = createShellTemplatePanels({ reactivity, platform, views, arrangement, docks });
 
   const store: ShellStore = {
     ...views.members,

@@ -85,6 +85,7 @@ describe.each(reactivityPorts)('the library flow under %s', (_name, makePort) =>
         flow = createLibraryFlow<Held, Judged>({
           reactivity,
           images: createTestPlatform().images,
+          now: () => 0,
           toasts: {
             info: (m) => told.push(m),
             success: (m) => told.push(m),

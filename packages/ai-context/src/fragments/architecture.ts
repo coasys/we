@@ -121,8 +121,9 @@ export const packageArchitecture = `
 Apps (\`apps/we-web\`, \`apps/we-electron\`, \`apps/we-tauri\`) are thin hosts over \`@we/app-shell\`.
 Each supplies two things: a \`PlatformAdapter\` (where am I running) and a \`BackendConnector\`
 (how do I reach the data layer). The adapter is also the stores' \`PlatformPort\` — storage, the
-address, the window and the document they reach through \`platform\` rather than the browser's
-globals; a browser host spreads \`createBrowserPlatform()\` into it.
+address, the window and the document, and their timers, clocks and ids, which they reach through
+\`platform\` rather than the browser's or the runtime's globals; a browser host spreads
+\`createBrowserPlatform()\` into it.
 
 **Dependency direction:** \`templates → shell → backend-shared ← backend-ad4m\`, and
 \`modules → shell → backend-shared\`. Dependencies point inward toward the contract packages; there are

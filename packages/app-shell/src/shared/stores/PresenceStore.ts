@@ -71,9 +71,10 @@ import type { DatasetProxy } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import type { FirstScreen } from '../firstScreen';
+import type { PlatformPort } from '../platform/port';
 import { MAX_LEASES, presentAs, reconcileLeases, unionPeers, wantedUris } from '../presenceScope';
 import { provideModuleHostServices } from '../registries/moduleHostServices';
-import { createTabCoordinator } from '../tabCoordinator';
+import { createTabCoordinator, type TabCoordinatorPlatform } from '../tabCoordinator';
 import type { ProfileStore } from './ProfileStore';
 import type { RouteStore } from './RouteStore';
 
@@ -93,6 +94,8 @@ export interface PresenceStoreDeps {
   };
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
   routeStore: Pick<RouteStore, 'page'>;
+  /** The other windows the tab coordinator talks to, and the clock a presence is stamped with. */
+  platform: TabCoordinatorPlatform & Pick<PlatformPort, 'now'>;
 }
 
 /**
@@ -133,6 +136,7 @@ export function createPresenceStore({
   datasetStore,
   profileStore,
   routeStore,
+  platform,
 }: PresenceStoreDeps): PresenceStore {
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
 
@@ -205,7 +209,7 @@ export function createPresenceStore({
   const tabs = memo(() => {
     const did = myDid();
     if (!did) return null;
-    const coordinator = createTabCoordinator({ scope: did });
+    const coordinator = createTabCoordinator({ platform, scope: did });
     onCleanup(() => coordinator.dispose());
     return coordinator;
   });
@@ -347,7 +351,7 @@ export function createPresenceStore({
     untrack(() =>
       presence.start({
         agentId: did,
-        updatedAt: Date.now(),
+        updatedAt: platform.now(),
         availability: availability(),
         focus: myFocus(),
         activities: Object.values(myActivities())

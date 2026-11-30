@@ -23,6 +23,7 @@
 import type { ThemeData } from '@we/entities';
 import { type TemplateSchema, templateThemeIds } from '@we/schema-shared';
 
+import type { PlatformStorage } from '../platform/port';
 import type { InstalledBundle } from './installedBundles';
 
 const KEY_PREFIX = 'we:boot-snapshot:';
@@ -69,18 +70,9 @@ export function selectBootSnapshot(source: BootSnapshotSource): BootSnapshot {
   };
 }
 
-const storage = (): Storage | null => {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-};
-
 /** The snapshot for this agent, or null when there is none or it is not one this build can read. */
-export function readBootSnapshot(did: string | undefined): BootSnapshot | null {
-  const store = storage();
-  if (!did || !store) return null;
+export function readBootSnapshot(store: PlatformStorage, did: string | undefined): BootSnapshot | null {
+  if (!did) return null;
   try {
     const parsed = JSON.parse(store.getItem(KEY_PREFIX + did) ?? 'null') as Partial<BootSnapshot> | null;
     if (
@@ -99,9 +91,8 @@ export function readBootSnapshot(did: string | undefined): BootSnapshot | null {
 }
 
 /** Drop this agent's snapshot, so the next reload draws nothing early. */
-export function forgetBootSnapshot(did: string | undefined): void {
-  const store = storage();
-  if (!did || !store) return;
+export function forgetBootSnapshot(store: PlatformStorage, did: string | undefined): void {
+  if (!did) return;
   try {
     store.removeItem(KEY_PREFIX + did);
   } catch {
@@ -110,9 +101,8 @@ export function forgetBootSnapshot(did: string | undefined): void {
 }
 
 /** Keep the snapshot for next time, or drop it when there is nothing in it worth drawing early. */
-export function writeBootSnapshot(did: string | undefined, snapshot: BootSnapshot): void {
-  const store = storage();
-  if (!did || !store) return;
+export function writeBootSnapshot(store: PlatformStorage, did: string | undefined, snapshot: BootSnapshot): void {
+  if (!did) return;
   try {
     if (!snapshot.appTemplateId && !snapshot.templates.length) store.removeItem(KEY_PREFIX + did);
     else store.setItem(KEY_PREFIX + did, JSON.stringify(snapshot));

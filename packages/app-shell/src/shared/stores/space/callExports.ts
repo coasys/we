@@ -33,6 +33,8 @@ export interface CallExportDeps {
     handle: DatasetProxy,
     callId: string,
   ) => Promise<{ spaceName?: string; spaceTargets: string[]; auto: boolean; classes: string[] }>;
+  /** The clock an export is stamped with. */
+  now: () => number;
 }
 
 export function createCallExports(deps: CallExportDeps) {
@@ -96,7 +98,7 @@ export function createCallExports(deps: CallExportDeps) {
     try {
       const call = await CollectionBlock.findOne(p, { where: { id: callId } });
       const outcome = await saveFile({
-        name: exportFileName(call?.title, 'call-transcript', 'txt'),
+        name: exportFileName(call?.title, 'call-transcript', 'txt', new Date(deps.now())),
         type: 'text/plain;charset=utf-8',
         content: async () => {
           const { turns } = await callTranscript(p, callId);
@@ -124,7 +126,7 @@ export function createCallExports(deps: CallExportDeps) {
     if (!dataset || !callId) return;
     const p = dataset.handle;
     try {
-      const exportedAt = new Date();
+      const exportedAt = new Date(deps.now());
       /*
         Only the title is read before `saveFile`: a browser opens the save dialog only while the
         click that asked for it is still being handled, and the settings read can outlive that —

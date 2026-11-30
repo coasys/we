@@ -29,8 +29,20 @@
 // A store reading one runs in a browser and under jsdom, so again only a check notices. What counts
 // is a reference to the global in a value position (`typeof window` included, a type annotation
 // not), and `globalThis.<name>`; a name the file declares itself (a local `document`) is its own.
-// Timers and `performance` are left alone: every JavaScript runtime has them. The rest of `shared/`
-// is not held to this: its browser modules (safe mode, the boot snapshot) are the platform's side.
+//
+// Nor do they read the runtime's clock, timers or randomness: `setTimeout`, `setInterval` and their
+// clears, `Date.now()`, a `new Date()` with no argument (which is a read of the clock), `performance`,
+// `crypto.randomUUID()` and `crypto.getRandomValues()`. Every runtime has them, but a store's time and
+// ids are the host's to give, so two compositions in one process, or a test, each control their own:
+// they come from `platform.timers`, `platform.now()`, `platform.elapsed()` and `platform.randomId()`.
+// `queueMicrotask` and promises are left alone; they order work rather than time it.
+//
+// Both rules hold for every file the stores and kernels run, not only their own: every module under
+// `shared/` one of them loads, followed through relative imports and app-shell's `@shared/*` alias,
+// however indirectly. A load that TypeScript erases (`import type`, or an import of types only) is
+// not followed. The walk stops at `BOUNDARIES` — the platform port's browser implementations, and
+// the module host services — each named below with the reason it may read the browser. The rest of
+// `shared/` (the boot code the stores do not load) is not held to this.
 //
 // And the platform port itself (`shared/platform/port.ts`) hands a store no DOM object: no member
 // returns one, takes one, or hands one to a callback — what a store means is asked as an intent
@@ -50,6 +62,23 @@ const ROOT = resolve(import.meta.dirname, '..');
 const SHARED = 'packages/app-shell/src/shared';
 /** Where no browser global may be read: what the platform port is for. */
 const PLATFORM_NEUTRAL = [`${SHARED}/stores`, `${SHARED}/kernels`];
+/**
+ * Where the walk from the stores stops, and why: files a store loads that are the host's side of a
+ * seam rather than a store's, so they may read the browser, and what they load is not followed.
+ */
+const BOUNDARIES = new Map([
+  [`${SHARED}/platform/browser.ts`, 'the platform port in a browser'],
+  [`${SHARED}/platform/desktop.ts`, 'the platform port in a desktop window'],
+  [
+    `${SHARED}/registries/moduleHostServices.ts`,
+    // A store only publishes into it (`provideModuleHostServices`, `notifyCopiedIn`); what it reads of the browser is
+    // what a module borrows through a kernel — its media devices, the live view's pointer and marks —
+    // and those carry DOM objects (a MediaStream) the platform port is not allowed to.
+    'the kernels a module borrows from the host, which hand out media streams',
+  ],
+]);
+/** app-shell's own path aliases (its tsconfig's `paths`), as a prefix and the directory it names. */
+const ALIASES = [['@shared/', SHARED]];
 const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
 const pkgFiles = execSync(
@@ -207,9 +236,7 @@ function declaredNames(source) {
 
 /** Where `file` reads a browser global, as `line: name`. */
 function browserGlobals(file) {
-  const text = readFileSync(join(ROOT, file), 'utf8');
-  const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const source = parse(file);
   const own = declaredNames(source);
   const found = [];
   const report = (node, name) =>
@@ -230,6 +257,135 @@ function browserGlobals(file) {
       BROWSER_GLOBALS.has(node.name.text)
     )
       report(node, `globalThis.${node.name.text}`);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/**
+ * The modules `file` loads at run time: imports, re-exports, `import()` and `require`, but not an
+ * `import type` or an import whose every name is a type, which TypeScript erases.
+ */
+function valueImports(source) {
+  const found = [];
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const clause = node.importClause;
+      const erased =
+        clause &&
+        (clause.isTypeOnly ||
+          (!clause.name &&
+            clause.namedBindings &&
+            ts.isNamedImports(clause.namedBindings) &&
+            clause.namedBindings.elements.length > 0 &&
+            clause.namedBindings.elements.every((e) => e.isTypeOnly)));
+      if (!erased) found.push(node.moduleSpecifier.text);
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      const erased =
+        node.isTypeOnly ||
+        (node.exportClause &&
+          ts.isNamedExports(node.exportClause) &&
+          node.exportClause.elements.length > 0 &&
+          node.exportClause.elements.every((e) => e.isTypeOnly));
+      if (!erased) found.push(node.moduleSpecifier.text);
+    } else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
+      node.arguments.length === 1 &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      found.push(node.arguments[0].text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/** The file under `SHARED` a specifier names, resolved as app-shell's bundler would — or null. */
+function resolveShared(specifier, from) {
+  let base = null;
+  if (specifier.startsWith('.')) base = join(dirname(from), specifier);
+  else {
+    const alias = ALIASES.find(([prefix]) => specifier.startsWith(prefix));
+    if (alias) base = join(alias[1], specifier.slice(alias[0].length));
+  }
+  if (!base || !base.startsWith(`${SHARED}/`)) return null;
+  const stem = base.replace(/\.(js|mjs)$/, '');
+  for (const candidate of [base, `${stem}.ts`, `${stem}.tsx`, `${stem}/index.ts`, `${stem}/index.tsx`]) {
+    if (SOURCE.test(candidate) && existsSync(join(ROOT, candidate))) return candidate;
+  }
+  return null;
+}
+
+const parse = (file) => {
+  const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+  return ts.createSourceFile(file, readFileSync(join(ROOT, file), 'utf8'), ts.ScriptTarget.Latest, true, kind);
+};
+
+/**
+ * Every file the stores and kernels run: theirs, and every file under `SHARED` one of them loads,
+ * however indirectly — up to the `BOUNDARIES`, which are where the globals are meant to be read.
+ */
+function platformNeutralFiles() {
+  const seen = new Set();
+  const queue = PLATFORM_NEUTRAL.flatMap(listFiles);
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (seen.has(file) || BOUNDARIES.has(file)) continue;
+    seen.add(file);
+    for (const specifier of valueImports(parse(file))) {
+      const target = resolveShared(specifier, file);
+      if (target && !seen.has(target)) queue.push(target);
+    }
+  }
+  return [...seen].sort();
+}
+
+/** What a store takes from the platform port instead of the runtime: its time, its timers and its ids. */
+const RUNTIME_GLOBALS = new Set(['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'performance']);
+
+/** Where `file` reads the clock, a timer or a random id itself, as `line: what`. */
+function runtimeGlobals(file) {
+  const source = parse(file);
+  const own = declaredNames(source);
+  const found = [];
+  const report = (node, name) =>
+    found.push(`${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${name}`);
+  const global = (node, name) =>
+    (ts.isIdentifier(node) && node.text === name && !own.has(name)) ||
+    (ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'globalThis' &&
+      node.name.text === name);
+  const visit = (node) => {
+    if (
+      ts.isIdentifier(node) &&
+      RUNTIME_GLOBALS.has(node.text) &&
+      !own.has(node.text) &&
+      !isName(node) &&
+      !inType(node)
+    )
+      report(node, node.text);
+    else if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'globalThis' &&
+      RUNTIME_GLOBALS.has(node.name.text)
+    )
+      report(node, `globalThis.${node.name.text}`);
+    else if (ts.isPropertyAccessExpression(node) && node.name.text === 'now' && global(node.expression, 'Date'))
+      report(node, 'Date.now');
+    else if (ts.isNewExpression(node) && global(node.expression, 'Date') && (node.arguments ?? []).length === 0)
+      report(node, 'new Date()');
+    else if (
+      ts.isPropertyAccessExpression(node) &&
+      (node.name.text === 'randomUUID' || node.name.text === 'getRandomValues') &&
+      global(node.expression, 'crypto')
+    )
+      report(node, `crypto.${node.name.text}`);
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -287,16 +443,20 @@ for (const file of listFiles(SHARED)) {
   }
 }
 
-let platformFiles = 0;
-for (const dir of PLATFORM_NEUTRAL) {
-  for (const file of listFiles(dir)) {
-    platformFiles++;
-    const found = browserGlobals(file);
-    if (found.length > 0) {
-      problems.push(
-        `${file} reads the browser's ${found.join(', ')}. Take it from the platform port (\`platform\`) instead.`,
-      );
-    }
+const platformFiles = platformNeutralFiles();
+for (const file of platformFiles) {
+  const browser = browserGlobals(file);
+  if (browser.length > 0) {
+    problems.push(
+      `${file} reads the browser's ${browser.join(', ')}. Take it from the platform port (\`platform\`) instead.`,
+    );
+  }
+  const runtime = runtimeGlobals(file);
+  if (runtime.length > 0) {
+    problems.push(
+      `${file} reads ${runtime.join(', ')} itself. Take it from the platform port ` +
+        `(\`platform.timers\`, \`platform.now()\`, \`platform.randomId()\`) instead.`,
+    );
   }
 }
 
@@ -322,5 +482,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check:neutral-stores — ${SHARED}/ and ${neutral.length} neutral packages are free of Solid, ${platformFiles} files under ${PLATFORM_NEUTRAL.join(', ')} read no browser global, and the platform port hands out no DOM object.`,
+  `check:neutral-stores — ${SHARED}/ and ${neutral.length} neutral packages are free of Solid, the ${platformFiles.length} files under ${SHARED}/ that its stores and kernels run read no browser global, clock, timer or random id of their own, and the platform port hands out no DOM object.`,
 );

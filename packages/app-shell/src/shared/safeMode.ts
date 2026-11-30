@@ -33,7 +33,13 @@
  *
  * Kept in `sessionStorage` once decided, so navigating inside the app and reloading stay safe, and
  * a second tab opened normally is not. Leaving clears it and reloads.
+ *
+ * Kept there from the first decision on, too: every reader in the page — the theme store, the
+ * template store — decides through the platform it was given, and the second finds the first's
+ * answer remembered. Nothing is held in this module, so two compositions in one process each decide
+ * over their own storage.
  */
+import type { PlatformPort } from './platform/port';
 
 export type SafeModeReason = 'asked' | 'unfinished-render';
 
@@ -74,27 +80,21 @@ interface RenderRecord {
 
 const OFF: SafeModeState = { on: false, reason: null, template: '' };
 
-let decided: SafeModeState | null = null;
+/** What safe mode reaches of the platform: the address, both storages, the clock and the timers. */
+export type SafeModePlatform = Pick<
+  PlatformPort,
+  'location' | 'history' | 'reload' | 'storage' | 'sessionStorage' | 'now' | 'timers' | 'listen' | 'focus'
+>;
 
-/** Storage that may be absent, full or refused — a private window, a blocked origin. */
-function read(storage: Storage | undefined, key: string): string | null {
-  try {
-    return storage?.getItem(key) ?? null;
-  } catch {
-    return null;
-  }
-}
-function write(storage: Storage | undefined, key: string, value: string | null): void {
-  try {
-    if (value === null) storage?.removeItem(key);
-    else storage?.setItem(key, value);
-  } catch {
-    // Nowhere to keep it. Safe mode still applies to this page; it simply will not be remembered.
-  }
+type Storages = Pick<PlatformPort, 'storage' | 'sessionStorage'>;
+
+function write(storage: PlatformPort['storage'], key: string, value: string | null): void {
+  if (value === null) storage.removeItem(key);
+  else storage.setItem(key, value);
 }
 
-function renderingNow(): RenderRecord[] {
-  const raw = read(globalThis.localStorage, RENDERING_KEY);
+function renderingNow(platform: Storages): RenderRecord[] {
+  const raw = platform.storage.getItem(RENDERING_KEY);
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -108,55 +108,49 @@ function renderingNow(): RenderRecord[] {
     return [];
   }
 }
-function setRendering(records: RenderRecord[]): void {
-  write(globalThis.localStorage, RENDERING_KEY, records.length ? JSON.stringify(records) : null);
+function setRendering(platform: Storages, records: RenderRecord[]): void {
+  write(platform.storage, RENDERING_KEY, records.length ? JSON.stringify(records) : null);
 }
 
-let tab = '';
 /** This tab's id, made on first use and kept in `sessionStorage` so a reload is the same tab. */
-function thisTab(): string {
-  if (tab) return tab;
-  tab = read(globalThis.sessionStorage, TAB_KEY) ?? '';
+function thisTab(platform: Storages): string {
+  let tab = platform.sessionStorage.getItem(TAB_KEY) ?? '';
   if (!tab) {
     tab = Math.random().toString(36).slice(2);
-    write(globalThis.sessionStorage, TAB_KEY, tab);
+    write(platform.sessionStorage, TAB_KEY, tab);
   }
   return tab;
 }
 
 /** Whether a record says a render died: this tab's own, or anybody's long enough ago. */
-const unfinished = (record: RenderRecord, now: number): boolean =>
-  record.tab === thisTab() || now - record.at > STALE_MS;
+const unfinished = (record: RenderRecord, tab: string, now: number): boolean =>
+  record.tab === tab || now - record.at > STALE_MS;
 
 /**
- * Whether this page is in safe mode, decided on the first call and fixed for the page's life.
+ * Whether this page is in safe mode. The first decision in a page is remembered for the tab, so
+ * every later one in it gives the same answer.
  *
- * The first call must come before any template is committed — `TemplateStore` makes it as it is
- * created. Reads the address, then the tab's memory, then the record of a render that never
- * finished; strips `?safe` from the address so the app's own routing never sees it.
+ * The first call must come before any template is committed — the theme and template stores make
+ * it as they are created. Reads the address, then the tab's memory, then the record of a render that
+ * never finished; strips `?safe` from the address so the app's own routing never sees it.
  */
-export function safeMode(): SafeModeState {
-  if (decided) return decided;
-  decided = decide();
-  return decided;
-}
-
-function decide(): SafeModeState {
-  const win = globalThis.window as Window | undefined;
-  if (!win) return OFF;
-
-  const url = new URL(win.location.href);
-  if (url.searchParams.has(SAFE_MODE_PARAM)) {
-    url.searchParams.delete(SAFE_MODE_PARAM);
+export function decideSafeMode(
+  platform: Pick<SafeModePlatform, 'location' | 'history' | 'storage' | 'sessionStorage' | 'now'>,
+): SafeModeState {
+  const { pathname, search, hash } = platform.location();
+  const params = new URLSearchParams(search);
+  if (params.has(SAFE_MODE_PARAM)) {
+    params.delete(SAFE_MODE_PARAM);
+    const rest = params.toString();
     try {
-      win.history.replaceState(win.history.state, '', url.pathname + url.search + url.hash);
+      platform.history.replace(pathname + (rest ? `?${rest}` : '') + hash);
     } catch {
       // A sandboxed frame may refuse. The parameter is harmless left in place.
     }
-    return remember({ on: true, reason: 'asked', template: '' });
+    return remember(platform, { on: true, reason: 'asked', template: '' });
   }
 
-  const remembered = read(globalThis.sessionStorage, SESSION_KEY);
+  const remembered = platform.sessionStorage.getItem(SESSION_KEY);
   if (remembered) {
     try {
       const state = JSON.parse(remembered) as SafeModeState;
@@ -166,61 +160,71 @@ function decide(): SafeModeState {
     }
   }
 
-  const now = Date.now();
-  const records = renderingNow();
-  const died = records.filter((record) => unfinished(record, now));
+  const now = platform.now();
+  const tab = thisTab(platform);
+  const records = renderingNow(platform);
+  const died = records.filter((record) => unfinished(record, tab, now));
   if (died.length) {
     // Cleared now, so leaving safe mode is a fresh start rather than straight back into it.
-    setRendering(records.filter((record) => !died.includes(record)));
-    return remember({ on: true, reason: 'unfinished-render', template: died[died.length - 1].id });
+    setRendering(
+      platform,
+      records.filter((record) => !died.includes(record)),
+    );
+    return remember(platform, { on: true, reason: 'unfinished-render', template: died[died.length - 1].id });
   }
 
   return OFF;
 }
 
-function remember(state: SafeModeState): SafeModeState {
-  write(globalThis.sessionStorage, SESSION_KEY, JSON.stringify(state));
+function remember(platform: Storages, state: SafeModeState): SafeModeState {
+  write(platform.sessionStorage, SESSION_KEY, JSON.stringify(state));
   return state;
 }
 
 /** Reload into safe mode. What the key and the menu do. */
-export function enterSafeMode(): void {
-  const win = globalThis.window as Window | undefined;
-  if (!win) return;
-  write(globalThis.sessionStorage, SESSION_KEY, JSON.stringify({ on: true, reason: 'asked', template: '' }));
-  win.location.reload();
+export function enterSafeMode(platform: Pick<SafeModePlatform, 'sessionStorage' | 'reload'>): void {
+  write(platform.sessionStorage, SESSION_KEY, JSON.stringify({ on: true, reason: 'asked', template: '' }));
+  platform.reload();
 }
 
 /** Leave safe mode and reload with what was chosen. */
-export function leaveSafeMode(): void {
-  const win = globalThis.window as Window | undefined;
-  write(globalThis.sessionStorage, SESSION_KEY, null);
-  setRendering(renderingNow().filter((record) => record.tab !== thisTab()));
-  win?.location.reload();
+export function leaveSafeMode(platform: Pick<SafeModePlatform, 'storage' | 'sessionStorage' | 'reload'>): void {
+  write(platform.sessionStorage, SESSION_KEY, null);
+  const tab = thisTab(platform);
+  setRendering(
+    platform,
+    renderingNow(platform).filter((record) => record.tab !== tab),
+  );
+  platform.reload();
 }
 
 /**
  * A template is about to be drawn. Recorded before it mounts, so a render that takes the page down
  * with it leaves the record behind. Returns the settle, for whoever mounted it to call when it goes.
+ * Not called in safe mode, where nothing a stranger wrote is drawn.
  */
-export function beginRender(templateId: string, settleAfter = SETTLE_MS): () => void {
-  if (!templateId || safeMode().on) return () => {};
-  const own = thisTab();
-  const others = renderingNow().filter((record) => !(record.id === templateId && record.tab === own));
-  setRendering([...others, { id: templateId, tab: own, at: Date.now() }]);
-  const timer = setTimeout(() => settleRender(templateId), settleAfter);
+export function beginRender(
+  platform: Pick<SafeModePlatform, 'storage' | 'sessionStorage' | 'now' | 'timers'>,
+  templateId: string,
+  settleAfter = SETTLE_MS,
+): () => void {
+  if (!templateId) return () => {};
+  const own = thisTab(platform);
+  const others = renderingNow(platform).filter((record) => !(record.id === templateId && record.tab === own));
+  setRendering(platform, [...others, { id: templateId, tab: own, at: platform.now() }]);
+  const timer = platform.timers.setTimeout(() => settleRender(platform, templateId), settleAfter);
   return () => {
-    clearTimeout(timer);
-    settleRender(templateId);
+    platform.timers.clearTimeout(timer);
+    settleRender(platform, templateId);
   };
 }
 
 /** The template rendered and the app stayed responsive — or it was replaced, which also needs a live page. */
-export function settleRender(templateId: string): void {
-  const own = thisTab();
-  const records = renderingNow();
+export function settleRender(platform: Storages, templateId: string): void {
+  const own = thisTab(platform);
+  const records = renderingNow(platform);
   const kept = records.filter((record) => !(record.id === templateId && record.tab === own));
-  if (kept.length !== records.length) setRendering(kept);
+  if (kept.length !== records.length) setRendering(platform, kept);
 }
 
 /**
@@ -228,10 +232,16 @@ export function settleRender(templateId: string): void {
  * this tab was mid-render did not hang it, so it is not a reason to start in safe mode next time.
  * Only this tab's: another tab may be in the middle of a render of its own.
  */
-export function installRenderSettleOnExit(win: Window = window): () => void {
-  const clear = () => setRendering(renderingNow().filter((record) => record.tab !== thisTab()));
-  win.addEventListener('pagehide', clear);
-  return () => win.removeEventListener('pagehide', clear);
+export function installRenderSettleOnExit(
+  platform: Pick<SafeModePlatform, 'storage' | 'sessionStorage' | 'focus'>,
+): () => void {
+  return platform.focus.onHide(() => {
+    const tab = thisTab(platform);
+    setRendering(
+      platform,
+      renderingNow(platform).filter((record) => record.tab !== tab),
+    );
+  });
 }
 
 /** The key, as a predicate: Ctrl+Alt+Shift+S, or ⌘⌥⇧S. `code` rather than `key`, which ⌥ changes. */
@@ -242,21 +252,22 @@ export function isSafeModeChord(event: KeyboardEvent): boolean {
 /**
  * Listen for the key. On the window, in the capture phase, so it is heard before anything a
  * template rendered — a focused field, a component stopping propagation — can see the event.
+ * Pressed in safe mode (`safe`), it is swallowed and does nothing more.
  */
-export function installSafeModeShortcut(win: Window = window, onPress: () => void = enterSafeMode): () => void {
-  const listener = (event: KeyboardEvent) => {
-    if (!isSafeModeChord(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (safeMode().on) return;
-    onPress();
-  };
-  win.addEventListener('keydown', listener, true);
-  return () => win.removeEventListener('keydown', listener, true);
-}
-
-/** Forget the decision. Tests only — a page decides once. */
-export function resetSafeModeForTests(): void {
-  decided = null;
-  tab = '';
+export function installSafeModeShortcut(
+  platform: Pick<SafeModePlatform, 'listen' | 'sessionStorage' | 'reload'>,
+  safe: SafeModeState,
+  onPress: () => void = () => enterSafeMode(platform),
+): () => void {
+  return platform.listen(
+    'keydown',
+    (event) => {
+      if (!isSafeModeChord(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (safe.on) return;
+      onPress();
+    },
+    { capture: true },
+  );
 }

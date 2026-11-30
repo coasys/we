@@ -19,7 +19,7 @@ import type { InvolvementTypeView } from '../involvements';
 import type { SettingRow, SettingValue } from '../moduleSettings';
 import type { ModuleSurface } from '../registries/moduleRegistry';
 import type { SharingPickerOption } from '../sharingOptions';
-import type { signalOrder } from '../signalOrder';
+import type { SignalOrder } from '../signalOrder';
 import type { SpaceAppearance } from '../spaceAppearance';
 import type { PolicyPreset, SpacePolicyView } from '../spacePolicy';
 import type { RoleView } from '../spaceRoles';
@@ -623,7 +623,7 @@ export interface SpaceStore {
  */
 export interface SpaceHostState {
   /** The order each record's reactions settled into, forgotten with the space. */
-  signalOrder: Pick<typeof signalOrder, 'reset'>;
+  signalOrder: Pick<SignalOrder, 'reset'>;
   /** The space's task workflow as the board draws it. */
   taskWorkflowLive: TaskWorkflowLive;
 }
@@ -816,6 +816,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     interpretation: () => session.backendPorts()?.interpretation,
     profileStore,
     exportMeta: extraction.collectionInterpretationFor,
+    now: () => platform.now(),
   });
 
   const store: SpaceStore = {

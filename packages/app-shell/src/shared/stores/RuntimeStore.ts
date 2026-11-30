@@ -39,7 +39,6 @@ import type { AiSetupOption } from '../aiSetupStep';
 import { distinctSignal } from '../distinctSignal';
 import type { ExecutorSettings, PlatformAdapter } from '../platform/types';
 import type { Toasts } from '../toasts';
-import { copyText } from '../utils';
 import type { AiDetectedView, AiEndpointForm, AiEndpointView, AiModelForm, AiModelView } from './aiModelDraft';
 import type { LocalAiView } from './localAiView';
 import { createRuntimeAi } from './runtimeAi';
@@ -387,7 +386,7 @@ export interface RuntimeStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
   /** Only `executor` is read: the host's hold on the backend it starts, where it starts one. */
-  platform: Pick<PlatformAdapter, 'executor'>;
+  platform: Pick<PlatformAdapter, 'executor' | 'storage' | 'timers' | 'copyText'>;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
 }
@@ -439,7 +438,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const signal = <T>(initial: T) => distinctSignal(reactivity, initial);
   const calls = createRuntimeCalls(reactivity);
   const { run, pending, loading, error, setError } = calls;
-  const ai = createRuntimeAi({ reactivity, calls, sessionStore: session, shellStore: shell });
+  const ai = createRuntimeAi({ reactivity, calls, sessionStore: session, shellStore: shell, platform });
 
   const [languages, setLanguages] = signal<InstalledLanguage[]>([]);
   const [trustedAgents, setTrustedAgents] = signal<string[]>([]);
@@ -810,7 +809,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   async function copyNetworkMetrics(): Promise<void> {
     const metrics = networkMetrics();
     if (!metrics) return;
-    if (await copyText(metrics)) toasts.success('Network metrics copied');
+    if (await platform.copyText(metrics)) toasts.success('Network metrics copied');
     else toasts.error('Could not copy the network metrics');
   }
 
@@ -836,7 +835,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   async function copyPeerInfos(): Promise<void> {
     const infos = peerInfos();
     if (!infos.length) return;
-    if (await copyText(JSON.stringify(infos))) toasts.success('Peer records copied');
+    if (await platform.copyText(JSON.stringify(infos))) toasts.success('Peer records copied');
     else toasts.error('Could not copy the peer records');
   }
 

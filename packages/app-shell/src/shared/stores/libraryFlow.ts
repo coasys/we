@@ -48,6 +48,8 @@ export interface LibraryFlowDeps<R extends LibraryRecord, J> {
   toasts: Toasts;
   /** How a screenshot is scaled down and encoded before it is shared — the platform's. */
   images: ImageCodec;
+  /** The clock a screenshot's file name is stamped with — the platform's. */
+  now: () => number;
   entity: LibraryEntity<R>;
   /** What one is called in a sentence — `'template'`, `'theme'`. */
   noun: string;
@@ -117,9 +119,9 @@ export interface LibraryFlow<J> {
 }
 
 /** A screenshot, as the image record the marketplace holds for a listing. */
-async function uploadScreenshot(images: ImageCodec, marketplace: unknown, file: File): Promise<unknown> {
+async function uploadScreenshot(images: ImageCodec, at: number, marketplace: unknown, file: File): Promise<unknown> {
   return ImageBlock.create(marketplace, {
-    src: asFileField(await compressImageToFileData(images, file, `screenshot-${Date.now()}`)),
+    src: asFileField(await compressImageToFileData(images, file, `screenshot-${at}`)),
     altText: 'Screenshot',
     version: 1,
   });
@@ -161,7 +163,7 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
         a failed upload never reaches the assignment and the listing keeps what it had.
       */
       const uploaded = await Promise.all(
-        request.screenshots.map((file) => uploadScreenshot(deps.images, marketplace, file)),
+        request.screenshots.map((file) => uploadScreenshot(deps.images, deps.now(), marketplace, file)),
       );
       if (existing) {
         existing.name = request.name;

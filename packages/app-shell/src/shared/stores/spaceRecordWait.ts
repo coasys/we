@@ -28,11 +28,15 @@
  */
 import type { ReactivityPort } from '@we/reactivity';
 
+import type { PlatformTimers } from '../platform/port';
+
 export const SPACE_RECORD_PATIENCE_MS = 30_000;
 export const NO_DEFAULT_GRACE_MS = 3_000;
 
 export interface SpaceRecordWaitDeps {
   reactivity: ReactivityPort;
+  /** The timers patience and grace are counted on — the platform's. */
+  timers: PlatformTimers;
   /** The dataset on screen, read reactively. */
   currentId: () => string | null;
   /** That dataset's `Space` record as this agent holds it — reactive — or undefined until it syncs. */
@@ -66,13 +70,13 @@ export function createSpaceRecordWait(deps: SpaceRecordWaitDeps): {
   const setGraceOver = (over: boolean) => {
     if (untrack(graceOver) !== over) writeGraceOver(over);
   };
-  let patience: ReturnType<typeof setTimeout> | undefined;
-  let grace: ReturnType<typeof setTimeout> | undefined;
+  let patience: unknown;
+  let grace: unknown;
   let choosing = false;
 
   const stop = () => {
-    if (patience) clearTimeout(patience);
-    if (grace) clearTimeout(grace);
+    if (patience) deps.timers.clearTimeout(patience);
+    if (grace) deps.timers.clearTimeout(grace);
     patience = grace = undefined;
     setWaiting(null);
   };
@@ -90,7 +94,7 @@ export function createSpaceRecordWait(deps: SpaceRecordWaitDeps): {
     if (!space) return;
     const named = space.defaultTemplateId;
     if (!named && !graceOver()) {
-      grace ??= setTimeout(() => setGraceOver(true), deps.noDefaultGraceMs ?? NO_DEFAULT_GRACE_MS);
+      grace ??= deps.timers.setTimeout(() => setGraceOver(true), deps.noDefaultGraceMs ?? NO_DEFAULT_GRACE_MS);
       return;
     }
     if (named && !deps.hasTemplate(named)) return;
@@ -114,7 +118,7 @@ export function createSpaceRecordWait(deps: SpaceRecordWaitDeps): {
         stop();
         setGraceOver(false);
         setWaiting(datasetId);
-        patience = setTimeout(() => {
+        patience = deps.timers.setTimeout(() => {
           if (untrack(waiting) !== datasetId) return;
           stop();
           deps.settle(datasetId);

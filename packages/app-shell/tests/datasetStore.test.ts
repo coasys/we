@@ -9,6 +9,7 @@ import { registerEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
 import type { BootState } from '../src/shared/stores/SessionStore';
@@ -84,6 +85,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       reactivity.root(() => {
         store = createDatasetStore({
           reactivity,
+          platform: createTestPlatform(),
           firstScreen: { whenOpen: () => Promise.resolve() },
           toasts: { error: (message) => toasts.push(message) },
           sessionStore: {

@@ -357,6 +357,7 @@ function mountShell(): Stores {
       firstScreen,
       toasts: toastService,
       sessionStore,
+      platform,
     });
     // SpaceStore reads the interpretation candidates off ShapeStore and hands the wizard back an
     // enroller, and hands the record layer the vocabularies this community owns — a task's own
@@ -366,6 +367,7 @@ function mountShell(): Stores {
       toasts: toastService,
       sessionStore,
       datasetStore,
+      platform,
     });
     const recordStore = createRecordStore({
       operations: testOperations,

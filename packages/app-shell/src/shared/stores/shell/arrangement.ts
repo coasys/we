@@ -28,13 +28,13 @@ import {
   loadLanes,
   loadLayouts,
   loadPlacements,
+  placementWriter,
   saveActivation,
   type SavedLayout,
   type SavedLayouts,
   saveInstances,
   saveLanes,
   saveLayouts,
-  savePlacements,
 } from './storage';
 
 export function createShellArrangement(deps: {
@@ -45,6 +45,7 @@ export function createShellArrangement(deps: {
 }) {
   const { reactivity } = deps;
   const { storage } = deps.platform;
+  const savePlacements = placementWriter(storage);
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const { publishPanelInstances } = deps.host;
   /**
@@ -96,7 +97,7 @@ export function createShellArrangement(deps: {
     {
       const prev = untrack(placements);
       const merged = { ...prev, [placementKey(id)]: next };
-      savePlacements(storage, merged);
+      savePlacements(merged);
       setPlacements(merged);
     }
   };
@@ -355,7 +356,7 @@ export function createShellArrangement(deps: {
         if (!prev[key]) return;
         const next = { ...prev };
         delete next[key];
-        savePlacements(storage, next);
+        savePlacements(next);
         setPlacements(next);
       }
     },
@@ -379,7 +380,7 @@ export function createShellArrangement(deps: {
       if (placements()[key]) {
         const { [key]: _gone, ...rest } = placements();
         setPlacements(rest);
-        savePlacements(storage, rest);
+        savePlacements(rest);
       }
     },
 
@@ -438,7 +439,7 @@ export function createShellArrangement(deps: {
       {
         const prev = untrack(placements);
         const next = { ...without(prev), ...saved.placements };
-        savePlacements(storage, next);
+        savePlacements(next);
         setPlacements(next);
       }
       {
@@ -492,7 +493,7 @@ export function createShellArrangement(deps: {
         const prev = untrack(placements);
         const next = Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(prefix)));
         if (Object.keys(next).length !== Object.keys(prev).length) {
-          savePlacements(storage, next);
+          savePlacements(next);
           setPlacements(next);
         }
       }
