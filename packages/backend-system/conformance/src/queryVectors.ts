@@ -427,8 +427,12 @@ export function describeQueryVectors(name: string, harness: ConformanceHarness, 
           await harness.teardown?.(own.subject);
         }
       };
-      const gap: string | undefined = harness.knownGaps?.[vector.id as QueryVectorCase];
       const title = queryVectorTitle(vector);
+      if (harness.queryLevels && !harness.queryLevels.includes(vector.level)) {
+        it.skip(`${title} [level not implemented: ${vector.level}]`, body);
+        continue;
+      }
+      const gap: string | undefined = harness.knownGaps?.[vector.id as QueryVectorCase];
       if (gap) it.fails(`${title} [known gap: ${gap}]`, body, vector.then ? timeout * 4 : timeout);
       else it(title, body, vector.then ? timeout * 4 : timeout);
     }
