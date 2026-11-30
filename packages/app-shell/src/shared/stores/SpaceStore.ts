@@ -9,7 +9,7 @@
  * `composeStores`.
  */
 import type { AgentProfileSummary } from '@we/backend-shared';
-import type { FileData, InvolvementSemantic, MutedAgent, Space } from '@we/entities';
+import type { EntityWriteCheck, FileData, IdentityDomain, InvolvementSemantic, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView } from '@we/schema-shared';
 
@@ -17,6 +17,7 @@ import type { MentionRow } from '../containerActivity';
 import type { FirstScreen } from '../firstScreen';
 import type { InvolvementTypeView } from '../involvements';
 import type { SettingRow, SettingValue } from '../moduleSettings';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { ModuleSurface } from '../registries/moduleRegistry';
 import type { SharingPickerOption } from '../sharingOptions';
 import type { SignalOrder } from '../signalOrder';
@@ -28,8 +29,9 @@ import type { TaskWorkflowLive } from '../taskWorkflowLive';
 import type { Toasts } from '../toasts';
 import type { AppDataset } from './DatasetStore';
 import type { ProfileStore } from './ProfileStore';
+import type { ContentHomes } from './RecordStore';
 import { createCallExports } from './space/callExports';
-import { createSpaceContent, type SpaceContentDeps } from './space/content';
+import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
 import { createSpaceDetails, type SpaceDetailsDeps } from './space/details';
 import { createSpaceExtraction, type SpaceExtractionDeps } from './space/extraction';
@@ -39,7 +41,7 @@ import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigat
 import { createSpaceOnScreen } from './space/onScreen';
 import { createSpaceRoles } from './space/roles';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
-import { createSpaceTaskStates, type SpaceTaskStatesDeps } from './space/taskStates';
+import { createSpaceTaskStates } from './space/taskStates';
 import type {
   CreatePostOptions,
   LauncherRow,
@@ -639,7 +641,6 @@ export interface SpaceStoreDeps {
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: SpaceContext['operations'];
   profileStore: SpaceDetailsDeps['profileStore'] & Pick<ProfileStore, 'didsOf'>;
-  recordStore: SpaceTaskStatesDeps['recordStore'] & SpaceContentDeps['recordStore'];
   routeStore: SpaceListDeps['routeStore'] & SpaceNavigationDeps['routeStore'];
   shapeStore: SpaceListDeps['shapeStore'] & SpaceExtractionDeps['shapeStore'];
   shellStore: SpaceNavigationDeps['shellStore'] & SpaceModulesDeps['shellStore'];
@@ -650,14 +651,33 @@ export interface SpaceStoreDeps {
 }
 
 /**
- * What the space store lends stores composed before it, which cannot read it: handed over by
- * `composeStores`, so every late binding between stores is written in that one file.
+ * What the space store lends stores composed before it, which cannot read it, and the registries
+ * below every store: handed over by the composition (`wireHost`), so every late binding is written
+ * in that one place.
  */
 export interface SpaceStoreLends {
   /** The spaces' records and this agent's overrides, for the template and theme stores. */
   appearance: SpaceAppearance;
   /** The modules this agent has installed, for the app store's switcher. */
   installedModules: Accessor<string[]>;
+  /** Which dataset is on screen, for the shell's instances bound to one. */
+  spaceGate: (datasetId: string) => boolean;
+  /** Which modules' chrome is live here, for the shell's docks. */
+  moduleGate: (moduleId: string) => boolean;
+  /** The vocabularies this community owns, for the record layer's pickers. */
+  vocabularies: (vocabulary: string) => string[] | undefined;
+  /** Where content made on a canvas, or with no other home, lives — for the record store. */
+  contentHomes: ContentHomes;
+  /** A model wizard's "let AI create these", for the shape store. */
+  interpretationEnroller: (entity: string) => Promise<void>;
+  /** What each module's settings resolve to here, for the module registry. */
+  moduleSettings: (group: string) => Record<string, SettingValue>;
+  /** What the space lends modules: where the agent is, the extraction runtime, a board's hook. */
+  moduleHostServices: ModuleHostServices;
+  /** Whether a write is allowed, asked by every backend before it writes. */
+  writeCheck: EntityWriteCheck;
+  /** How a dataset's identity domain is found, for the operations that derive ids within it. */
+  identityDomain: (dataset: unknown) => Promise<IdentityDomain>;
 }
 
 /** The space store, and what it lends. */
@@ -683,7 +703,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     sessionStore: session,
     datasetStore,
     profileStore,
-    recordStore,
     routeStore,
     shapeStore,
     shellStore,
@@ -750,7 +769,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   // The states the space's work moves through, and the workflow that counts agreement between them.
   const taskStates = createSpaceTaskStates({
     ...ctx,
-    recordStore,
     onScreen,
     writes,
     canAdministerCurrentSpace,
@@ -769,7 +787,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   // What people make in each space: posts, boards and files, and where content with no other home lives.
   const content = createSpaceContent({
     ...ctx,
-    recordStore,
     navigation,
     taskStates,
   });
@@ -835,5 +852,24 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     exportCallTranscript: callExports.exportCallTranscript,
     exportInterpretationLog: callExports.exportInterpretationLog,
   };
-  return { store, lends: { appearance, installedModules: modules.installedModules } };
+  return {
+    store,
+    lends: {
+      appearance,
+      installedModules: modules.installedModules,
+      spaceGate: navigation.spaceGate,
+      moduleGate: modules.moduleGate,
+      vocabularies: taskStates.vocabularies,
+      contentHomes: content.contentHomes,
+      interpretationEnroller: extraction.interpretationEnroller,
+      moduleSettings: modules.moduleSettings,
+      moduleHostServices: {
+        ...navigation.moduleHostServices,
+        ...extraction.moduleHostServices,
+        ...content.moduleHostServices,
+      },
+      writeCheck: roles.writeCheck,
+      identityDomain: spaces.identityDomain,
+    },
+  };
 }

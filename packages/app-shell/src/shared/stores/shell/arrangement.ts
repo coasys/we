@@ -164,17 +164,17 @@ export function createShellArrangement(deps: {
     declarations do everywhere else.
   */
   /*
-    Whose instance records these are — injected by `SessionStore` once it knows, the way
+    Whose instance records these are — `SessionStore`'s, handed over by the composition, the way
     `spaceGate` is. Kept by DID so a logout without a reload never shows the next agent the
     last one's chats: a change of agent re-reads storage for the one now signed in.
   */
   const [didOf, setDidOf] = signal<(() => string | undefined) | undefined>(undefined);
   const agentDid = () => didOf()?.() ?? '';
   /**
-   * Which dataset is on screen, asked as "is this the one" — injected by `SpaceStore`, which
-   * is composed after the shell store, the same reason `moduleGate` is. An instance whose inputs bind it to
-   * a dataset (the space chats) shows only while its space is current: hidden elsewhere, not
-   * closed, so it is still there when you go back.
+   * Which dataset is on screen, asked as "is this the one" — `SpaceStore`'s answer, handed over by
+   * the composition because it is composed after the shell store, the same reason `moduleGate` is.
+   * An instance whose inputs bind it to a dataset (the space chats) shows only while its space is
+   * current: hidden elsewhere, not closed, so it is still there when you go back.
    */
   const [spaceGate, setSpaceGate] = signal<(datasetId: string) => boolean>(() => true);
   const visibleInstances = (all: Record<string, Record<string, PanelInstance>>) =>

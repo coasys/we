@@ -97,7 +97,8 @@ through the record, which is an edit.) For the same reason, setting a relation's
   relations, its parent link) and the relation writes inside a save are part of that create or save,
   not writes of their own. The conformance case `writes.checked-first` refuses each kind of write on
   every backend.
-- **The host.** The space store registers the check (`createPolicyCheck`). It judges writes to any
+- **The host.** The space store makes the check (`createPolicyCheck`) and the composition registers
+  it (`wireHost`), taking it away again when the composition ends. It judges writes to any
   space this agent has open, and nothing else: the agent's own datasets are not spaces. It reads the
   record acted on only when the permission needs it, for an author to compare or a field to hold. A
   refusal is shown in a toast as well as rejected, so a store that swallows its own errors still tells

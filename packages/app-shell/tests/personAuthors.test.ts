@@ -101,7 +101,7 @@ describe.each(reactivityPorts)('ProfileStore — authors as persons, under %s', 
     let store!: ProfileStore;
     disposers.push(
       reactivity.root(() => {
-        store = createProfileStore({
+        ({ store } = createProfileStore({
           reactivity,
           firstScreen: { open: () => true, whenOpen: () => Promise.resolve() },
           credential: createCredential(reactivity),
@@ -110,7 +110,7 @@ describe.each(reactivityPorts)('ProfileStore — authors as persons, under %s', 
           platform: createTestPlatform(),
           accountStore: { syncDisplay: async () => {} },
           runtimeStore: { openAiStep: async () => false },
-        });
+        }));
       }),
     );
     return store;

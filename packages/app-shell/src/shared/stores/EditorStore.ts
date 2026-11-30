@@ -36,8 +36,6 @@ import {
 import { isEditorChord, pressEditorChord } from '../editorChord';
 import type { FirstScreen } from '../firstScreen';
 import type { PlatformPort } from '../platform/port';
-import { registerHostDockStore, unregisterHostDockStore } from '../registries/dockRegistry';
-import { EDITOR_STORE_ID } from '../registries/editorDocks';
 import { sameTemplateContent } from '../templateSync';
 import type { Toasts } from '../toasts';
 import { deepClone } from '../utils';
@@ -1450,16 +1448,6 @@ export function createEditorStore(deps: EditorStoreDeps): EditorStore {
     sendMessage,
     clearHistory,
   };
-
-  /*
-    Publish this store where the dock system can read it.
-
-    The editor's four panels are docks, and a dock reads its `edge` / `size` / `float` keys off the
-    store named by its entry — normally a module's. The editor is not a module, so the shell registers
-    it here under the id those entries name. See `hostDockStores`.
-  */
-  registerHostDockStore(EDITOR_STORE_ID, store as unknown as Record<string, unknown>);
-  onCleanup(() => unregisterHostDockStore(EDITOR_STORE_ID));
 
   return store;
 }

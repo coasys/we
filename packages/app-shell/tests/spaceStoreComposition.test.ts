@@ -1,8 +1,9 @@
 /**
  * The space store composed whole, as `BootController` builds it, under each reactivity port: no part
  * reads a later one while the store is being built, the spaces list is answered by the parts that own
- * its columns, it returns what it lends the template, theme and app stores rather than reaching into
- * them, and disposing the root takes back what it lent.
+ * its columns, and it returns what it lends — to the template, theme, app, shell, record and shape
+ * stores, and to the registries below them — rather than reaching into them; the composition makes
+ * every hand-over (see `wireHost`).
  */
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
@@ -24,7 +25,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   interface Built {
     h: SpaceHarness;
     store: SpaceStore;
-    lent: { appearance: SpaceAppearance[]; vocabularies: number; homes: number };
+    lent: { appearance: SpaceAppearance[] };
     lends: SpaceStoreLends;
     go: Setter<string>;
     dispose: () => void;
@@ -38,7 +39,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await Space.create((await h.datasets.get('ds-a')).handle, { uuid: 'ds-a', name: 'The Allotment' });
     h.datasets.setRoot('ds-root');
     const { reactivity, ctx } = h;
-    const lent = { appearance: [] as SpaceAppearance[], vocabularies: 0, homes: 0 };
+    const lent = { appearance: [] as SpaceAppearance[] };
     let store!: SpaceStore;
     let lends!: SpaceStoreLends;
     let go!: Setter<string>;
@@ -60,16 +61,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           personOf: (did: string) => did,
           didsOf: (did: string) => [did],
         } as never,
-        recordStore: {
-          provideVocabularies: () => {
-            lent.vocabularies += 1;
-            return () => (lent.vocabularies -= 1);
-          },
-          provideContentHomes: () => {
-            lent.homes += 1;
-            return () => (lent.homes -= 1);
-          },
-        },
         routeStore: {
           segments,
           currentPath: path,
@@ -82,13 +73,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           interpretationCandidates: () => [],
           interpretationCandidatesLoaded: () => true,
           interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
-          provideInterpretationEnroller: () => () => {},
         } as never,
         shellStore: {
           activeShellView: () => null,
           closeShellView: () => {},
-          provideSpaceGate: () => {},
-          provideModuleGate: () => {},
           dockGeometry: () => ({}),
           revealDock: () => {},
           toggleModulePanel: () => {},
@@ -114,7 +102,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   }
 
   it('builds whole, with every part’s members on the one store', async () => {
-    const { store, lent } = await build();
+    const { store } = await build();
     for (const member of [
       'mySpaces',
       'currentSpace',
@@ -132,15 +120,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ] as const) {
       expect(store[member], member).toBeTypeOf('function');
     }
-    expect(lent).toMatchObject({ vocabularies: 1, homes: 1 });
   });
 
-  it('returns what it lends the template, theme and app stores, rather than reaching into them', async () => {
+  it('returns what it lends, rather than reaching into the stores and registries it lends to', async () => {
     const { store, lends } = await build();
     await store.loadSpaces();
     await flush();
     expect(lends.appearance.spaces().map((space) => space.uuid)).toEqual(['ds-a']);
     expect(Array.isArray(lends.installedModules())).toBe(true);
+    for (const lent of [
+      lends.spaceGate,
+      lends.moduleGate,
+      lends.vocabularies,
+      lends.interpretationEnroller,
+      lends.moduleSettings,
+      lends.writeCheck,
+      lends.identityDomain,
+      lends.contentHomes.forCanvas,
+      lends.moduleHostServices.spaceRoot,
+      lends.moduleHostServices.ensureBoardFor,
+      lends.moduleHostServices.interpretationTargets,
+    ]) {
+      expect(lent).toBeTypeOf('function');
+    }
   });
 
   it('answers the spaces list from the parts that own its columns', async () => {
@@ -163,11 +165,5 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.taskStatesLoaded()).toBe(true);
     expect(store.involvementTypesLoaded()).toBe(true);
     expect(store.policy().loaded).toBe(true);
-  });
-
-  it('takes back what it lent when its root is disposed', async () => {
-    const { lent, dispose } = await build();
-    dispose();
-    expect(lent).toMatchObject({ vocabularies: 0, homes: 0 });
   });
 });

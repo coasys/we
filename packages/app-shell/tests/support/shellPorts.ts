@@ -3,14 +3,17 @@
  *
  * The host state the store reads and publishes — the app's frame, lane frames, the panel instances
  * on screen — is made over the same port, so nothing in the store's graph is Solid's when the test
- * port is the one under test. The store is built inside a root, as a composition root builds it.
+ * port is the one under test. The store is built inside a root, as a composition root builds it,
+ * and registered as the dock store its own docks read, as the composition registers it (`wireHost`).
  */
 import type { ReactivityPort } from '@we/reactivity';
 
 import { createTestPlatform, type TestPlatform } from '../../src/shared/platform/testPlatform';
 import { createAppFrame } from '../../src/shared/registries/appFrame';
+import { registerHostDockStore } from '../../src/shared/registries/dockRegistry';
 import { createLaneFrames } from '../../src/shared/registries/homeLanes';
 import { createPanelInstances } from '../../src/shared/registries/panelInstances';
+import { SHELL_DOCK_STORE_ID } from '../../src/shared/registries/shellDocks';
 import { createShellArrangement } from '../../src/shared/stores/shell/arrangement';
 import { createShellDockDrag } from '../../src/shared/stores/shell/dockDrag';
 import { createShellDocks } from '../../src/shared/stores/shell/docks';
@@ -64,6 +67,7 @@ export function buildShell(
   const platform = deps.platform ?? createTestPlatform();
   const dispose = reactivity.root(() => {
     store = createShellStore({ reactivity, host, ...deps, platform });
+    reactivity.onCleanup(registerHostDockStore(SHELL_DOCK_STORE_ID, store as unknown as Record<string, unknown>));
   });
   return { store, platform, host, dispose };
 }

@@ -45,7 +45,7 @@ import type { SpaceWrites } from './writes';
 
 export interface SpaceModulesDeps extends SpaceContext {
   templateStore: Pick<TemplateStore, 'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate'>;
-  shellStore: Pick<ShellStore, 'provideModuleGate' | 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
+  shellStore: Pick<ShellStore, 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
   spaces: Pick<SpaceList, 'heldSpace' | 'spaceForUuid'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
   writes: Pick<SpaceWrites, 'writeSpaceSetting'>;
@@ -64,7 +64,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     runCore,
     targetDataset,
   } = deps;
-  const { memo, effect, onCleanup } = reactivity;
+  const { memo, effect } = reactivity;
   const { heldSpace, spaceForUuid } = spaces;
   const { currentSpace } = onScreen;
   const { writeSpaceSetting } = writes;
@@ -280,17 +280,15 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     Hand each module its own answers.
 
     Read at call time inside the module's store, so a module built once at boot follows the space it
-    is in — which is the whole point of a per-space level. Registered here because this is the store
-    that can see all four levels; `moduleRegistry` sits below it and knows about none of them.
+    is in — which is the whole point of a per-space level. Lent from here because this is the store
+    that can see all four levels; `moduleRegistry` sits below it and knows about none of them. The
+    composition registers it there (`wireHost`).
   */
-  onCleanup(
-    moduleRegistry.provideSettings((group) =>
-      resolveGroup(
-        settingGroups().find((entry) => entry.id === group) ?? { id: group, label: group, settings: [] },
-        settingLevels(),
-      ),
-    ),
-  );
+  const moduleSettings = (group: string): Record<string, SettingValue> =>
+    resolveGroup(
+      settingGroups().find((entry) => entry.id === group) ?? { id: group, label: group, settings: [] },
+      settingLevels(),
+    );
 
   /*
     The groups that apply here: a community-decided module this space has off asks nothing of it.
@@ -608,25 +606,23 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   }
 
   /*
-    Tell the shell which modules' chrome is live here.
+    Which modules' chrome is live here, for the shell.
 
     The same predicate `gateOnSpace` wraps every module slot in — enabled here, *or* the module says
     it is holding on regardless (`holds`, which is how a call keeps its bar in a space that
-    never enabled calls). Only this store can answer it, and `ShellStore` mounts above this one, so
-    it is injected rather than read.
+    never enabled calls). Only this store can answer it, and `ShellStore` is composed before this
+    one, so it is lent, and handed to the shell by the composition, rather than read.
 
     Without it, a dock's frame unmounted on a space switch and its *request* did not, so
     `contentInset` went on reserving room for a panel that was no longer there — with the close
     button inside the frame that had gone. See `ShellStore.moduleGate`.
   */
-  effect(() => {
-    const on = new Set(activeModules());
-    shellStore.provideModuleGate((moduleId: string) => {
-      if (on.has(moduleId)) return true;
-      // `holds` is a bare key on the module's own store. See `ModuleContributions.holds`.
-      return read(moduleId, moduleRegistry.get(moduleId)?.definition.contributes?.holds, false);
-    });
-  });
+  const activeHere = memo(() => new Set(activeModules()));
+  const moduleGate = (moduleId: string): boolean => {
+    if (activeHere().has(moduleId)) return true;
+    // `holds` is a bare key on the module's own store. See `ModuleContributions.holds`.
+    return read(moduleId, moduleRegistry.get(moduleId)?.definition.contributes?.holds, false);
+  };
 
   /**
    * The rows the rail was last handed, so a recompute that changes nothing about a button hands back
@@ -924,7 +920,16 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     rather than reached for. The *installed* set, not the active one: an app switcher renders in the
     shell, so it is gated at the agent layer. See `moduleSurface`.
   */
-  return { members, usesSectionsFor, overrideFor, writeSpacePreference, listColumns, installedModules };
+  return {
+    members,
+    usesSectionsFor,
+    overrideFor,
+    writeSpacePreference,
+    listColumns,
+    installedModules,
+    moduleSettings,
+    moduleGate,
+  };
 }
 
 export type SpaceModules = ReturnType<typeof createSpaceModules>;

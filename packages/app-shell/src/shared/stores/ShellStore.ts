@@ -29,10 +29,8 @@ import type {
 import type { PlatformPort } from '../platform/port';
 import type { PlatformAdapter, ScreenSource } from '../platform/types';
 import type { AppFrameState } from '../registries/appFrame';
-import { registerHostDockStore, unregisterHostDockStore } from '../registries/dockRegistry';
 import type { LaneFrames } from '../registries/homeLanes';
 import type { PanelInstance, PanelInstances } from '../registries/panelInstances';
-import { SHELL_DOCK_STORE_ID } from '../registries/shellDocks';
 import { createShellArrangement } from './shell/arrangement';
 import { createShellDockDrag } from './shell/dockDrag';
 import { createShellDocks } from './shell/docks';
@@ -203,18 +201,19 @@ export interface ShellStore {
   /** Open or close the space-settings panel; the rail's gear toggles, the pencil opens. */
   /**
    * Tell the shell which modules are active here, so a dock's *request* is gated the way its frame
-   * is. Wiring: `SpaceStore` provides it, and nothing else should. See `moduleGate`.
+   * is. Wiring: the composition hands it `SpaceStore`'s answer, and nothing else should. See
+   * `moduleGate`.
    */
   provideModuleGate: (gate: (moduleId: string) => boolean) => void;
   /**
    * Tell the shell whether a dataset id is the space on screen, so a panel instance bound to
    * one (the space chats) shows only while its space is — hidden, not closed, elsewhere. Wiring:
-   * `SpaceStore` provides it, and nothing else should. See `moduleGate`.
+   * the composition hands it `SpaceStore`'s answer, and nothing else should. See `moduleGate`.
    */
   provideSpaceGate: (gate: (datasetId: string) => boolean) => void;
   /**
-   * Tell the shell whose instance records these are — the signed-in agent's DID. Wiring:
-   * `SessionStore` provides it, and nothing else should. Kept panel instances read and write
+   * Tell the shell whose instance records these are — the signed-in agent's DID. Wiring: the
+   * composition hands it `SessionStore`'s, and nothing else should. Kept panel instances read and write
    * under it, so a logout without a reload shows the next agent nothing of the last one's.
    */
   provideAgentDid: (did: () => string | undefined) => void;
@@ -696,19 +695,6 @@ export function createShellStore(deps: ShellStoreDeps): ShellStore {
     ...drag.members,
     ...templatePanels.members,
   };
-
-  /*
-    This store publishes a dock of its own — the space-settings panel — so it has to be findable by
-    the same lookup a module's store is. See `hostDockStores`, and `EditorStore` doing the same.
-
-    Safe despite this being the store that *resolves* docks: `dockRequests` reads the accessor and
-    the accessor writes nothing, so the dependency runs one way. It matters that the registration is
-    here, after `store` exists and after the docks have subscribed to the registry — announcing into
-    a listener that has not been added yet would leave them with nothing to re-run for, which is the
-    failure the registry's own docblock describes.
-  */
-  registerHostDockStore(SHELL_DOCK_STORE_ID, store as unknown as Record<string, unknown>);
-  reactivity.onCleanup(() => unregisterHostDockStore(SHELL_DOCK_STORE_ID));
 
   return store;
 }

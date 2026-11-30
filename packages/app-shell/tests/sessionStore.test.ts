@@ -58,7 +58,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     options: { onUnlock?: (store: SessionStore) => Promise<void>; identity?: Record<string, unknown> } = {},
   ) {
     let store!: SessionStore;
-    const agentDids: (() => string | undefined)[] = [];
     const firstScreen = createFirstScreen({ signal: reactivity.signal });
     const ports = {
       agentSession: session,
@@ -74,8 +73,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           backend: { initialize: () => Promise.resolve({ client: {}, ports }) } as never,
           credential,
           firstScreen,
-          shellStore: { provideAgentDid: (did) => agentDids.push(did) },
-          chatStore: { provideAgentDid: (did) => agentDids.push(did) },
           accountStore: { switchingTo: () => null, creating: () => false },
         });
         // As the boot controller does: the load after unlocking, which reports back with markReady.
@@ -86,7 +83,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
       }),
     );
-    return { store, agentDids, firstScreen };
+    return { store, firstScreen };
   }
 
   beforeEach(() => {
@@ -113,12 +110,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('runs the post-unlock load at once when the agent is already unlocked, and reads who it is', async () => {
-    const { store, agentDids } = mount(agentSession({ hasAgent: true, unlocked: true }).port);
+    const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port);
     await flush();
     expect(store.bootState()).toBe('ready');
     expect(store.me()?.did).toBe(DID);
-    // The shell and the chat both follow the signed-in agent.
-    expect(agentDids.map((did) => did())).toEqual([DID, DID]);
     expect(store.identityCapabilities().keyLog).toBe(true);
   });
 
@@ -242,8 +237,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           backend: { initialize: () => Promise.reject(new Error('No backend here')) } as never,
           credential,
           firstScreen: createFirstScreen({ signal: reactivity.signal }),
-          shellStore: { provideAgentDid: () => {} },
-          chatStore: { provideAgentDid: () => {} },
           accountStore: { switchingTo: () => null, creating: () => false },
         });
       }),
@@ -270,8 +263,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           } as never,
           credential,
           firstScreen: createFirstScreen({ signal: reactivity.signal }),
-          shellStore: { provideAgentDid: () => {} },
-          chatStore: { provideAgentDid: () => {} },
           accountStore: { switchingTo: () => null, creating: () => false },
         });
       }),

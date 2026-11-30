@@ -21,7 +21,6 @@ import {
   identityIdOf,
   LocationBlock,
   type PredictedWrite,
-  registerIdentityDomain,
   Space,
 } from '@we/entities';
 import { applyStarterRecords, linkSpaceRelations, type SpaceStarter, starterSettings } from '@we/schema-shared';
@@ -538,7 +537,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     written first, reaches every member, and never changes, where the dataset's shared id appears
     only once it is shared: vocabulary seeded before sharing would otherwise take other ids than the
     same slug made after. Noted as a space's record is made, so what is written right after it,
-    before the dataset is tracked, finds it; otherwise found from the record held or read.
+    before the dataset is tracked, finds it; otherwise found from the record held or read. Returned
+    as `identityDomain`, and registered by the composition (`wireHost`).
   */
   const domains = new Map<string, string>();
 
@@ -603,7 +603,6 @@ export function createSpaceList(deps: SpaceListDeps) {
     }
     return { arriving: true };
   }
-  onCleanup(registerIdentityDomain(identityDomain));
 
   async function addSpaceToDataset(
     dataset: DatasetProxy,
@@ -1268,6 +1267,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     listRow,
     onRemoved,
     provideSectionSwitch: sectionSwitch.provide,
+    identityDomain,
   };
 }
 

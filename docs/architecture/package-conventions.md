@@ -354,7 +354,12 @@ the first, and the shape the rest copy:
 - `composeStores` (`app-shell/src/shared/composeStores.ts`) is the composition point, and neutral: it
   builds every store once, in dependency order, passing the reactivity port, the platform and the
   stores already built, and registers the boot sequence; a store needing a later one is lent it
-  through a method afterwards (`provideSpaceLookup`), never by reordering. `BootController` calls it
+  through a method afterwards (`provideSpaceAppearance`), never by reordering. Every such hand-over,
+  and every registration a store needs with a process-wide registry (module host services, host dock
+  stores, the module settings reader, the named-theme lookup, the entity write check, the identity
+  domain), is made in one place, `wireHost` (`app-shell/src/shared/wireHost.ts`), from what the
+  stores return beside themselves; each registration is taken away with the composition that made
+  it, and no other. `BootController` calls it
   with `solidReactivity` and the app's host state; the contract vectors call it with the test port and
   the test platform, no framework at all (`tests/support/contractHost.ts`).
 - The composed set is typed twice, both in `shared/stores/`: `StoreRegistry` (`storeRegistry.ts`),

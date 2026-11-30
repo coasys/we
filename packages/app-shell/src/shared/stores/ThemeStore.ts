@@ -23,7 +23,6 @@ import {
   parseOverrides,
   readThemeSettings,
   reconcileSurfaces,
-  registerNamedThemes,
   setDisplayPreferences,
   // Aliased: the store has a `templateThemeId` of its own, the id the template surface is asking for.
   templateThemeId as themeOfTemplate,
@@ -562,6 +561,22 @@ export interface ThemeStoreDeps {
   >;
 }
 
+/**
+ * How a theme named on a schema node (`theme: { themeName }`) finds its settings, whichever kind of
+ * theme it is: built-ins resolve inside the theme package, installed and space themes only this store
+ * knows. The composition registers it with the theme package (see `wireHost`). Reading `allThemes`
+ * from inside the renderer's effect makes a node's theme re-apply when the theme it names finishes
+ * loading.
+ */
+export function namedThemeLookup(themeStore: Pick<ThemeStore, 'allThemes'>) {
+  return (name: string) => {
+    const named = [...Object.keys(themeRegistry).map(registryToThemeData), ...themeStore.allThemes()].find(
+      (theme) => theme.id === name || theme.slug === name,
+    );
+    return named ? parseOverrides(named.overrides) : undefined;
+  };
+}
+
 export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   const { reactivity, toasts, platform } = deps;
   const { storage, document: page } = platform;
@@ -827,18 +842,6 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     const visible = installedThemes().filter((t) => ids.has(t.id));
     return [...builtInThemes(), ...visible, ...spaceThemes()];
   };
-
-  /*
-    A theme named on a schema node (`theme: { themeName }`) finds its settings here, whichever kind of
-    theme it is. Built-ins resolve inside the theme package; installed and space themes only this store
-    knows. Reading `allThemes` from inside the renderer's effect makes a node's theme re-apply when the
-    theme it names finishes loading.
-  */
-  registerNamedThemes((name) => {
-    const named = [...registryThemes(), ...allThemes()].find((theme) => theme.id === name || theme.slug === name);
-    return named ? parseOverrides(named.overrides) : undefined;
-  });
-  onCleanup(() => registerNamedThemes(undefined));
 
   /**
    * What either half of the pair may be set to, ready for a `we-select`.

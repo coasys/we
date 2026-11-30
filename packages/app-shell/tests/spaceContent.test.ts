@@ -8,27 +8,7 @@
 import { type ContentBlock, contentHash, decodeEditorState, registerCoreBlocks } from '@we/block-shared';
 import { CollectionBlock, Space, TaskBlock } from '@we/entities';
 import type { Setter } from '@we/reactivity';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-
-/*
-  What the part lends the modules, recorded: the board hook goes to them from here, and the only way
-  to see a slice published is to be the place it is published to.
-*/
-const lent = vi.hoisted(() => ({ slices: [] as Record<string, unknown>[] }));
-vi.mock('../src/shared/registries/moduleHostServices', async (original) => {
-  const real = await original<typeof import('../src/shared/registries/moduleHostServices')>();
-  return {
-    ...real,
-    provideModuleHostServices: (slice: Record<string, unknown>) => {
-      lent.slices.push(slice);
-      const takeBack = real.provideModuleHostServices(slice as never);
-      return () => {
-        lent.slices.splice(lent.slices.indexOf(slice), 1);
-        takeBack();
-      };
-    },
-  };
-});
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { createSpaceContent, type SpaceContent } from '../src/shared/stores/space/content';
 import type { TaskStateView } from '../src/shared/stores/space/types';
@@ -53,13 +33,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     setRoot: Setter<string>;
     setOffered: Setter<TaskStateView[]>;
     reloads: { count: number };
-    homes: () => { forCanvas: (canvas: string) => string; root: () => string } | null;
   }
 
   async function build(): Promise<Built> {
     const h = await spaceHarness(makePort(), [{ id: 'ds-a', name: 'Allotment' }]);
     const { reactivity } = h;
-    let homes: { forCanvas: (canvas: string) => string; root: () => string } | null = null;
     let content!: SpaceContent;
     let setRoot!: Setter<string>;
     let setOffered!: Setter<TaskStateView[]>;
@@ -72,12 +50,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         setOffered = writeOffered;
         content = createSpaceContent({
           ...h.ctx,
-          recordStore: {
-            provideContentHomes: (given) => {
-              homes = given;
-              return () => (homes = null);
-            },
-          },
           navigation: {
             members: { root, landmarks: () => ({ canvas: 'canvas-of-the-space' }) as never },
             reloadSpaceStructure: () => Promise.resolve(void reloads.count++),
@@ -97,7 +69,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     );
     h.datasets.show('ds-a');
     await flush();
-    return { h, content, setRoot, setOffered, reloads, homes: () => homes };
+    return { h, content, setRoot, setOffered, reloads };
   }
 
   it('puts a post with no anchor in the space collection, and a reply under what it answers', async () => {
@@ -119,12 +91,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('tells the record layer that what is made on the space’s canvas lives in its collection', async () => {
-    const { setRoot, homes } = await build();
-    expect(homes()?.forCanvas('canvas-of-the-space')).toBe('canvas-of-the-space');
+    const { setRoot, content } = await build();
+    const homes = content.contentHomes;
+    expect(homes.forCanvas('canvas-of-the-space')).toBe('canvas-of-the-space');
     setRoot('the-space-collection');
-    expect(homes()?.forCanvas('canvas-of-the-space')).toBe('the-space-collection');
-    expect(homes()?.forCanvas('another-canvas')).toBe('another-canvas');
-    expect(homes()?.root()).toBe('the-space-collection');
+    expect(homes.forCanvas('canvas-of-the-space')).toBe('the-space-collection');
+    expect(homes.forCanvas('another-canvas')).toBe('another-canvas');
+    expect(homes.root()).toBe('the-space-collection');
   });
 
   it('stores a file and names it by its URL', async () => {
@@ -178,15 +151,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(h.toasts.said).toEqual([]);
   });
 
-  it('gives a collection with no task no board, and lends the modules that hook until disposed', async () => {
+  it('gives a collection with no task no board, and lends the modules that hook', async () => {
     const { h, content } = await build();
     const handle = (await h.datasets.get('ds-a')).handle;
     const call = await CollectionBlock.create(handle, { kind: 'call' });
     expect(await content.members.ensureBoardFor(call.id)).toBe('');
-    const slice = lent.slices.find((given) => 'ensureBoardFor' in given);
-    expect(slice?.ensureBoardFor).toBe(content.members.ensureBoardFor);
-    for (const dispose of disposers.splice(0)) dispose();
-    expect(lent.slices.some((given) => 'ensureBoardFor' in given)).toBe(false);
+    expect(content.moduleHostServices.ensureBoardFor).toBe(content.members.ensureBoardFor);
   });
 
   it('saves an edit to a post, and says so when somebody else changed it meanwhile', async () => {

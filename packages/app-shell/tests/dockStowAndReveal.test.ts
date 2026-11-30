@@ -9,10 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { COLLAPSED_PX, STRIP_PX } from '../src/shared/dockGeometry';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
-import { dockRegistry, registerHostDockStore, unregisterHostDockStore } from '../src/shared/registries/dockRegistry';
+import { dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
 import { reactivityPorts } from './support/engines';
 import { buildShell } from './support/shellPorts';
+
+// What each case registered as a host dock store, taken away when it ends.
+const hostStoreReleases: (() => void)[] = [];
 
 /** A host store rather than a module, so nothing gates the panels on a space. */
 const STORE = 'docktest';
@@ -20,7 +23,7 @@ const A = `${STORE}:a`;
 const B = `${STORE}:b`;
 
 function openBoth(edge: 'left' | 'top') {
-  registerHostDockStore(STORE, { edge: () => edge, float: () => false });
+  hostStoreReleases.push(registerHostDockStore(STORE, { edge: () => edge, float: () => false }));
   for (const id of [A, B])
     dockRegistry.register({ id, moduleId: STORE, edge: 'edge', float: 'float', node: { type: 'div' } });
 }
@@ -44,7 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   dockRegistry.remove(A);
   dockRegistry.remove(B);
-  unregisterHostDockStore(STORE);
+  for (const release of hostStoreReleases.splice(0).reverse()) release();
 });
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -194,7 +197,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('stays anchored to the sides it opens from, so closing eases rather than jumps', () => {
       // A bottom lane is placed from the bottom; a box placed from the top cannot be transitioned to.
-      registerHostDockStore(STORE, { edge: () => 'bottom', float: () => false });
+      hostStoreReleases.push(registerHostDockStore(STORE, { edge: () => 'bottom', float: () => false }));
       dockRegistry.register({ id: A, moduleId: STORE, edge: 'edge', float: 'float', node: { type: 'div' } });
       const shell = mountShellStore();
       expect(shell.dockGeometry()[A].bottom).toBeDefined();

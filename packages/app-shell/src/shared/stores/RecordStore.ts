@@ -63,6 +63,12 @@ export interface PendingLink {
   targetLabel?: string;
 }
 
+/** Where content lives in the space on screen — see `RecordStore.provideContentHomes`. */
+export interface ContentHomes {
+  forCanvas: (canvas: string) => string;
+  root: () => string;
+}
+
 export interface RecordStore {
   /**
    * Models a person can create an instance of here — this space's own first, then WE's own.
@@ -128,7 +134,7 @@ export interface RecordStore {
    * collection, for the space's canvas; the canvas itself otherwise), and `root` where content with
    * no other home goes. Unset, a canvas holds its own cards and loose content has no parent.
    */
-  provideContentHomes: (homes: { forCanvas: (canvas: string) => string; root: () => string }) => () => void;
+  provideContentHomes: (homes: ContentHomes) => () => void;
   /** Validation errors from the last save attempt. */
   recordErrors: Accessor<string[]>;
   savingRecord: Accessor<boolean>;
@@ -546,7 +552,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   const connections = createRecordConnections({ ...context, kinds });
   const { rekeyConnection } = connections;
 
-  const contentHomes = hostSlot<{ forCanvas: (canvas: string) => string; root: () => string }>();
+  const contentHomes = hostSlot<ContentHomes>();
   /** Where content made on `canvas` lives — or, with no canvas, content with no other home. See `provideContentHomes`. */
   const contentHome = (canvas?: string): string | undefined =>
     canvas ? (contentHomes.get()?.forCanvas(canvas) ?? canvas) : contentHomes.get()?.root() || undefined;

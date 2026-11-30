@@ -6,10 +6,10 @@
  * arguments, in an order that is the dependency graph: nothing is built before what it reads. An
  * upward dependency — a store that needs one built after it — is lent later through a method
  * (`templateStore.provideSpaceAppearance`, `appStore.provideInstalledModules`), never by reordering.
- * Where the store lending is composed later, it returns what it lends and the hand-over is made here
- * (`createSpaceStore`'s `lends`), rather than inside its own builder, so the binding is visible in the
- * composition. A composed store's own parts still lend each other inside it; those are not between
- * stores.
+ * The store lending returns what it lends (`createSpaceStore`'s `lends`), and every hand-over — with
+ * every registration a store needs in a registry below them all — is made by {@link wireHost} once
+ * the stores are built, rather than inside a builder, so the bindings are visible in one place. A
+ * composed store's own parts still lend each other inside it; those are not between stores.
  *
  * Neutral, so that every host composes the same graph the same way: the Solid app calls it from
  * `BootController` with Solid's port and its module-level host state, and a host on another engine,
@@ -59,6 +59,7 @@ import { createTemplateStore } from './stores/TemplateStore';
 import { createThemeStore } from './stores/ThemeStore';
 import { createWorkflowStore } from './stores/WorkflowStore';
 import type { Toasts } from './toasts';
+import { wireHost } from './wireHost';
 
 /** What a host hands the composition: its ports, and its one copy of each piece of host state. */
 export interface StoreCompositionDeps {
@@ -118,8 +119,6 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     backend,
     credential,
     firstScreen,
-    shellStore,
-    chatStore,
     accountStore,
   });
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
@@ -129,7 +128,13 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
   const deviceStore = createDeviceStore({ reactivity, sessionStore, identityStore });
-  const datasetStore = createDatasetStore({ reactivity, firstScreen, toasts, sessionStore, platform });
+  const { store: datasetStore, lends: datasetLends } = createDatasetStore({
+    reactivity,
+    firstScreen,
+    toasts,
+    sessionStore,
+    platform,
+  });
   // The shape adoption rail follows the current dataset, and everything that renders a space may
   // query the entities it registers.
   const shapeStore = createShapeStore({ reactivity, toasts, sessionStore, datasetStore, platform });
@@ -143,7 +148,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     platform,
     operations,
   });
-  const profileStore = createProfileStore({
+  const { store: profileStore, lends: profileLends } = createProfileStore({
     reactivity,
     firstScreen,
     credential,
@@ -163,12 +168,6 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     themeStore,
     routeStore,
-  });
-  // The shell cannot see the template on screen or a library to save into, for "save this
-  // arrangement as a template": the template store's to lend.
-  shellStore.provideTemplateSaver({
-    current: () => templateStore.currentTemplate,
-    save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
   });
   /** What the editing session edits — the editor's plumbing, reached by its host adapter. */
   const editTarget = createEditTarget({ reactivity, templateStore });
@@ -195,17 +194,11 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     operations,
     shapeStore,
-    recordStore,
     profileStore,
     routeStore,
     templateStore,
     shellStore,
   });
-  // Composed before the space store, and lent what it reads of it: the spaces and this agent's
-  // overrides (which template and theme apply), and the modules installed (which apps the switcher offers).
-  templateStore.provideSpaceAppearance(spaceLends.appearance);
-  themeStore.provideSpaceAppearance(spaceLends.appearance);
-  appStore.provideInstalledModules(spaceLends.installedModules);
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
   // the sequence opens, so they are composed after it is set up.
@@ -213,7 +206,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
 
   // Presence follows the current dataset and the route. App-lifetime, not view-lifetime: it must
   // outlive navigation rather than being torn down with a view.
-  const presenceStore = createPresenceStore({
+  const { store: presenceStore, lends: presenceLends } = createPresenceStore({
     reactivity,
     firstScreen,
     sessionStore,
@@ -225,7 +218,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Beside presence, and for the same reasons: it follows the current dataset, reads the same
   // ephemeral port, and has to outlive the panel that started a pass — a call bar is still showing
   // an extraction after the transcript panel closes.
-  const interpretationStore = createInterpretationStore({
+  const { store: interpretationStore, lends: interpretationLends } = createInterpretationStore({
     reactivity,
     firstScreen,
     sessionStore,
@@ -256,6 +249,32 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     shapeStore,
     spaceStore,
     platform,
+  });
+
+  /*
+    Every hand-over, once every store exists: what a store lends one composed before it, and what the
+    stores register with the registries below them all, each taken away again with this composition.
+  */
+  wireHost({
+    reactivity,
+    stores: {
+      appStore,
+      chatStore,
+      editorStore,
+      recordStore,
+      sessionStore,
+      shapeStore,
+      shellStore,
+      templateStore,
+      themeStore,
+    },
+    lends: {
+      space: spaceLends,
+      dataset: datasetLends,
+      profile: profileLends,
+      presence: presenceLends,
+      interpretation: interpretationLends,
+    },
   });
 
   return {

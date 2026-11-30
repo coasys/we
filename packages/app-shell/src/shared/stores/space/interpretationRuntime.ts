@@ -197,7 +197,7 @@ export interface InterpretationRuntime {
   watchConversation: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
   /** Stop it. Safe when none was registered. */
   unwatchConversation: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
-  /** The extraction slice of the module host services — publish with `provideModuleHostServices`. */
+  /** The extraction slice of the module host services — lent by the space store, registered by the composition. */
   services: ModuleHostServices;
 }
 

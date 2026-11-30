@@ -37,7 +37,6 @@ import type { TaskWorkflowLive } from '../../taskWorkflowLive';
 import { deriveSlug } from '../../utils';
 import { idListOf } from '../../viewResolution';
 import { evidenceLabel, refusalWords } from '../../workflowViews';
-import type { RecordStore } from '../RecordStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 import type { SpaceOnScreen } from './onScreen';
@@ -45,7 +44,6 @@ import type { TaskStateView } from './types';
 import type { SpaceWrites } from './writes';
 
 export interface SpaceTaskStatesDeps extends SpaceContext {
-  recordStore: Pick<RecordStore, 'provideVocabularies'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'pushedOnScreen'>;
   writes: Pick<SpaceWrites, 'writeSpaceFields' | 'writeSpaceSetting'>;
   /** Whether this agent administers the space on screen — the roles' answer. */
@@ -79,7 +77,6 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     toasts,
     sessionStore: session,
     datasetStore,
-    recordStore,
     onScreen,
     writes,
     runCore,
@@ -548,13 +545,10 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     offer a state the community has stopped using, even though work already sitting in one keeps it.
 
     Lent rather than read: this lives on records in the space, and the record store is composed
-    before this one.
+    before this one. Returned, and handed over by the composition (`wireHost`).
   */
-  onCleanup(
-    recordStore.provideVocabularies((vocabulary) =>
-      vocabulary === 'taskState' ? offeredTaskStates().map((state) => state.slug) : undefined,
-    ),
-  );
+  const vocabularies = (vocabulary: string) =>
+    vocabulary === 'taskState' ? offeredTaskStates().map((state) => state.slug) : undefined;
 
   /**
    * Tell extraction which states this space actually uses.
@@ -792,7 +786,7 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     withdrawTaskMove,
   };
 
-  return { members, offeredTaskStates, boardWorkflow, provideSpaceBoard: spaceBoard.provide };
+  return { members, offeredTaskStates, boardWorkflow, provideSpaceBoard: spaceBoard.provide, vocabularies };
 }
 
 export type SpaceTaskStates = ReturnType<typeof createSpaceTaskStates>;

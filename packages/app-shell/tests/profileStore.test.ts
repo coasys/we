@@ -59,7 +59,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let store!: ProfileStore;
     disposers.push(
       reactivity.root(() => {
-        store = createProfileStore({
+        ({ store } = createProfileStore({
           reactivity,
           firstScreen: options.firstScreen ?? { open: () => true, whenOpen: () => Promise.resolve() },
           credential,
@@ -73,7 +73,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           platform: createTestPlatform(),
           accountStore: accountsStub,
           runtimeStore: runtimeStub,
-        });
+        }));
       }),
     );
     return store;

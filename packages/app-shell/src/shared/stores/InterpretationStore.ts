@@ -42,7 +42,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { FirstScreen } from '../firstScreen';
 import { watchPassRecord } from '../interpretation/activityView';
 import type { PlatformPort } from '../platform/port';
-import { provideModuleHostServices } from '../registries/moduleHostServices';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
 import { formatJson } from '../sources/formatJson';
 import { holdSubscription } from '../utils';
 import type { ProfileStore } from './ProfileStore';
@@ -187,6 +187,12 @@ function labelFor(phase: InterpretationPhase, name: string, mine: boolean, count
 /** How long a burst of staged-suggestion changes is gathered before modules are told to re-read. */
 const PROPOSALS_COALESCE_MS = 250;
 
+/** The interpretation store, and what it lends: the services modules borrow of it, registered by the composition. */
+export interface InterpretationStoreWithLends {
+  store: InterpretationStore;
+  lends: { moduleHostServices: ModuleHostServices };
+}
+
 export function createInterpretationStore({
   reactivity,
   firstScreen,
@@ -195,7 +201,7 @@ export function createInterpretationStore({
   profileStore,
   spaceStore,
   platform,
-}: InterpretationStoreDeps): InterpretationStore {
+}: InterpretationStoreDeps): InterpretationStoreWithLends {
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const { timers } = platform;
 
@@ -472,36 +478,35 @@ export function createInterpretationStore({
   });
 
   /*
-    Published to modules as a plain accessor.
+    Published to modules as a plain accessor — returned, and registered by the composition
+    (`wireHost`).
 
     The view type and the module's summary type are structurally identical today and are still kept
     apart on purpose: a module contract naming an app-shell type would couple every module to the
     shell's internals, and `phase` — the one field they differ on — is a backend vocabulary a module
     has no business matching on. It reads `label` and `running` instead.
   */
-  onCleanup(
-    provideModuleHostServices({
-      interpretationAvailable: () => capable(),
-      interpretationActivity: () => activity(),
-      interpretationProposalsRevision: () => proposalsRevision(),
-      /*
-        Whether automatic extraction is on, published because a module has to be able to *react* to
-        it.
+  const moduleHostServices: ModuleHostServices = {
+    interpretationAvailable: () => capable(),
+    interpretationActivity: () => activity(),
+    interpretationProposalsRevision: () => proposalsRevision(),
+    /*
+      Whether automatic extraction is on, published because a module has to be able to *react* to
+      it.
 
-        Its only reader used to be a throw inside `datasetStore.watchCollection`, which meant switching
-        it on mid-call changed nothing — nothing re-ran the registration, so a call kept reporting that
-        auto-extraction was unavailable until everybody left and rejoined. Published here, a module's
-        watch effect depends on it and follows the toggle.
+      Its only reader used to be a throw inside `datasetStore.watchCollection`, which meant switching
+      it on mid-call changed nothing — nothing re-ran the registration, so a call kept reporting that
+      auto-extraction was unavailable until everybody left and rejoined. Published here, a module's
+      watch effect depends on it and follows the toggle.
 
-        Asked about a *collection*: each holds its own answer, copied from the space's default when
-        it was made, so participants can stop a standing pass on their conversation without the
-        community changing its mind about every future one. Called with no id, it answers with the
-        space's default, which is what a surface asking "does this space do this at all" wants.
-      */
-      autoInterpretEnabled: (collectionId?: string) =>
-        collectionId ? spaceStore.autoInterpretFor(collectionId) : spaceStore.autoInterpret(),
-    }),
-  );
+      Asked about a *collection*: each holds its own answer, copied from the space's default when
+      it was made, so participants can stop a standing pass on their conversation without the
+      community changing its mind about every future one. Called with no id, it answers with the
+      space's default, which is what a surface asking "does this space do this at all" wants.
+    */
+    autoInterpretEnabled: (collectionId?: string) =>
+      collectionId ? spaceStore.autoInterpretFor(collectionId) : spaceStore.autoInterpret(),
+  };
 
   const runningCount = memo(() => activity().filter((row) => row.running).length);
   const hasActivity = memo(() => activity().length > 0);
@@ -526,5 +531,5 @@ export function createInterpretationStore({
       ]),
   };
 
-  return store;
+  return { store, lends: { moduleHostServices } };
 }

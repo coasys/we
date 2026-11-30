@@ -96,7 +96,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             currentTemplate: { type: 'Column' },
           } as never,
           shellStore: {
-            provideModuleGate: () => {},
             dockGeometry: () => ({}),
             revealDock: () => {},
             toggleModulePanel: () => {},
@@ -134,10 +133,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const built = await build();
     const { modules } = built;
     expect(modules.members.activeModules()).toEqual(['notes', 'polls', 'pocket']);
+    // The gate the shell is lent answers the same.
+    expect(modules.moduleGate('notes')).toBe(true);
+    expect(modules.moduleGate('unknown')).toBe(false);
 
     await modules.members.setModuleEnabled('notes', false);
     await reread(built);
     expect(modules.members.enabledModules()).toEqual(['polls']);
+    expect(modules.moduleGate('notes')).toBe(false);
     expect(modules.members.activeModules()).toEqual(['polls', 'pocket']);
 
     await modules.members.setModuleVisible('polls', false);
@@ -166,6 +169,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('hands the rail the same row while nothing about its button changes', async () => {
     const { modules, h } = await build();
+    // Read before the module arrives, as the rail has by then.
+    const before = modules.members.moduleLaunchers();
     register(
       mod('timer', {
         manifest: { id: 'timer', name: 'Timer', scope: 'agent' },
@@ -173,7 +178,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         createStore: () => ({ start: () => {} }),
       }),
     );
-    const before = modules.members.moduleLaunchers();
     // The registry is not reactive, so the list is read again once something it follows changes.
     h.setAgentSettings({ installedModules: ['notes', 'polls', 'pocket', 'timer'] });
     const rows = modules.members.moduleLaunchers();

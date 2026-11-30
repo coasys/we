@@ -9,7 +9,11 @@ import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createModuleStoreDeps, resetModuleHostServices } from '../src/shared/registries/moduleHostServices';
+import {
+  createModuleStoreDeps,
+  provideModuleHostServices,
+  resetModuleHostServices,
+} from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry } from '../src/shared/registries/moduleRegistry';
 import { writeSpaceLandmark } from '../src/shared/spaceLandmarks';
 import { createSpaceNavigation, type SpaceNavigation } from '../src/shared/stores/space/navigation';
@@ -81,7 +85,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             setParam: () => {},
           },
           templateStore: { preloadSpaceTemplates: () => Promise.resolve(), currentTemplate: {} } as never,
-          shellStore: { activeShellView: () => null, closeShellView: () => {}, provideSpaceGate: () => {} } as never,
+          shellStore: { activeShellView: () => null, closeShellView: () => {} } as never,
           spaces,
           writes: { pendingSaves: () => pending as never },
           onScreen,
@@ -91,6 +95,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             members: { routableViews: () => [], spaceViews: () => [] },
           },
         });
+        // Lent to modules as the composition lends it (see `wireHost`).
+        reactivity.onCleanup(provideModuleHostServices(navigation.moduleHostServices));
       }),
     );
     const go = (to: string) => {

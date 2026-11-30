@@ -46,9 +46,25 @@ contract, and product meet. These are the rules that keep it navigable.
 record:kernels`; prettier the JSON after, except `dockLayout.json`). See
   "Kernels" in `docs/architecture/package-conventions.md`.
   A store needing something from a later one is a design smell — the existing
-  upward callbacks (`registerHistoryCallbacks`, `provideSpaceLookup`,
-  `provideInstalledModules`, `setNavigateFunction`) are tolerated debt, not
-  a pattern to extend.
+  upward hand-overs (`provideSpaceAppearance`, `provideInstalledModules`,
+  `provideTemplateSaver`, `provideSpaceGate` / `provideModuleGate`,
+  `provideAgentDid`, `provideVocabularies` / `provideContentHomes`,
+  `provideInterpretationEnroller`, and, still made inside the editor and
+  template stores' builders, `registerHistoryCallbacks`,
+  `provideEditingProbe` and `provideTemplates`) are tolerated debt, not a
+  pattern to extend.
+- A store never hands another store something, or registers with a registry
+  every store sits above (the module host services, the host dock stores, the
+  module settings reader, the named-theme lookup, the entity write check, the
+  identity domain), from inside its own builder. It returns what it lends
+  (`createSpaceStore`'s `lends`, the module services beside the dataset,
+  profile, presence and interpretation stores) and `wireHost`
+  (`src/shared/wireHost.ts`, called by `composeStores` once every store is
+  built) makes every one of those calls, in one place. A registration with a
+  process-wide registry returns its own taking away, which removes that
+  registration and no other, and the composition hands it to its cleanup —
+  more than one composition can be alive at once, and they do not end in the
+  order they began.
 - A store's public surface is schema-facing API. Every state member and
   action is reachable from templates through an expression or `$invoke`, interpreted into
   the generated reference by `@we/ai-context` — so name members for template

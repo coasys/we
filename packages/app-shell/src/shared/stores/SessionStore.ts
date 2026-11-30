@@ -34,7 +34,6 @@ import type { PlatformAdapter } from '../platform/types';
 import { selfAcrossDevices } from '../selfAcrossDevices';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
-import type { ChatStore } from './ChatStore';
 
 /**
  * Where boot has got to.
@@ -241,11 +240,6 @@ export interface SessionStore {
   onSessionUnlocked: (handler: () => Promise<void>) => void;
 }
 
-/** What the session store reads of the shell store: whose kept panels it holds. */
-export interface SessionShell {
-  provideAgentDid: (did: () => string | undefined) => void;
-}
-
 export interface SessionStoreDeps {
   reactivity: ReactivityPort;
   platform: PlatformAdapter;
@@ -255,12 +249,10 @@ export interface SessionStoreDeps {
   /** The host's first-screen gate, held from the moment the backend starts coming up. */
   firstScreen: Pick<FirstScreen, 'hold' | 'whenOpen'>;
   accountStore: Pick<AccountStore, 'switchingTo' | 'creating'>;
-  chatStore: Pick<ChatStore, 'provideAgentDid'>;
-  shellStore: SessionShell;
 }
 
 export function createSessionStore(deps: SessionStoreDeps): SessionStore {
-  const { reactivity, platform, backend, credential, firstScreen, shellStore, chatStore } = deps;
+  const { reactivity, platform, backend, credential, firstScreen } = deps;
   const { memo, effect, untrack, batch } = reactivity;
   // Every flag and message here is written again with what it holds — a password field clears its
   // error on each keystroke — and nothing reading one should wake for that.
@@ -309,13 +301,6 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const [identityCapabilities, setIdentityCapabilities] = flag<IdentityCapabilities>(NO_IDENTITY_CAPABILITIES);
   const [host, setHost] = flag<BackendHostInfo | undefined>(undefined);
   const [hostAccount, setHostAccount] = flag<BackendAccountInfo | undefined>(undefined);
-
-  // Whose kept panel instances the shell reads and writes — follows the signed-in agent, empty
-  // while nobody is, so a logout that does not reload drops the last agent's records from reach.
-  shellStore.provideAgentDid(() => me()?.did);
-  // Whose chats the store remembers — same DID, same reason: a remembered conversation or a
-  // pending question is one agent's, not the next sign-in's.
-  chatStore.provideAgentDid(() => me()?.did);
 
   const [backendPorts, setBackendPorts] = flag<BackendPorts | null>(null);
   // Supplied by connectors whose session is the connection rather than an unlocked keystore.

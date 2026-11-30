@@ -18,9 +18,9 @@ import { CollectionBlock, compressImageToFileData, type DatasetProxy, dataURIToF
 
 import { createBoardActions } from '../../boards';
 import { fileAsDataURI } from '../../fileDataURI';
-import { provideModuleHostServices } from '../../registries/moduleHostServices';
+import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { uploadOf } from '../../uploadOf';
-import type { RecordStore } from '../RecordStore';
+import type { ContentHomes } from '../RecordStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 import type { SpaceNavigation } from './navigation';
@@ -28,7 +28,6 @@ import type { SpaceTaskStates } from './taskStates';
 import type { CreatePostOptions } from './types';
 
 export interface SpaceContentDeps extends SpaceContext {
-  recordStore: Pick<RecordStore, 'provideContentHomes'>;
   navigation: { members: Pick<SpaceNavigation['members'], 'root' | 'landmarks'> } & Pick<
     SpaceNavigation,
     'reloadSpaceStructure'
@@ -37,8 +36,7 @@ export interface SpaceContentDeps extends SpaceContext {
 }
 
 export function createSpaceContent(deps: SpaceContentDeps) {
-  const { reactivity, toasts, sessionStore: session, datasetStore, recordStore, navigation, taskStates } = deps;
-  const { onCleanup } = reactivity;
+  const { toasts, sessionStore: session, datasetStore, navigation, taskStates } = deps;
   const { root: spaceRoot, landmarks: spaceLandmarks } = navigation.members;
   const { reloadSpaceStructure } = navigation;
 
@@ -156,21 +154,20 @@ export function createSpaceContent(deps: SpaceContentDeps) {
 
   /*
     Extraction's hook for a board — see the declaration on `ModuleHostServices`, and `ensureBoardFor`
-    for why it only fires once the collection holds a task. Lent from here, where the boards are.
+    for why it only fires once the collection holds a task. Lent from here, where the boards are, and
+    registered by the composition (`wireHost`).
   */
-  onCleanup(provideModuleHostServices({ ensureBoardFor: boards.ensureBoardFor }));
+  const moduleHostServices: ModuleHostServices = { ensureBoardFor: boards.ensureBoardFor };
 
   /*
     Where content lives: the space collection, for anything made on the space's own canvas and for
-    anything made with no other home. See `provideContentHomes` — lent because the record store is
-    composed before this one.
+    anything made with no other home. See `RecordStore.provideContentHomes` — lent, and handed over by
+    the composition, because the record store is composed before this one.
   */
-  onCleanup(
-    recordStore.provideContentHomes({
-      forCanvas: (canvas) => (canvas === spaceLandmarks().canvas && spaceRoot() ? spaceRoot() : canvas),
-      root: () => spaceRoot(),
-    }),
-  );
+  const contentHomes: ContentHomes = {
+    forCanvas: (canvas) => (canvas === spaceLandmarks().canvas && spaceRoot() ? spaceRoot() : canvas),
+    root: () => spaceRoot(),
+  };
 
   /**
    * Store a file and return the URL that points at it.
@@ -216,7 +213,7 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     ...boards,
   };
 
-  return { members };
+  return { members, moduleHostServices, contentHomes };
 }
 
 export type SpaceContent = ReturnType<typeof createSpaceContent>;

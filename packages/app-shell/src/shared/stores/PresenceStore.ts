@@ -73,7 +73,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { FirstScreen } from '../firstScreen';
 import type { PlatformPort } from '../platform/port';
 import { MAX_LEASES, presentAs, reconcileLeases, unionPeers, wantedUris } from '../presenceScope';
-import { provideModuleHostServices } from '../registries/moduleHostServices';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
 import { createTabCoordinator, type TabCoordinatorPlatform } from '../tabCoordinator';
 import type { ProfileStore } from './ProfileStore';
 import type { RouteStore } from './RouteStore';
@@ -129,6 +129,12 @@ export interface PresenceStore {
   clearActivity: (type: string, id?: string) => void;
 }
 
+/** The presence store, and what it lends: the services modules borrow of it, registered by the composition. */
+export interface PresenceStoreWithLends {
+  store: PresenceStore;
+  lends: { moduleHostServices: ModuleHostServices };
+}
+
 export function createPresenceStore({
   reactivity,
   firstScreen,
@@ -137,7 +143,7 @@ export function createPresenceStore({
   profileStore,
   routeStore,
   platform,
-}: PresenceStoreDeps): PresenceStore {
+}: PresenceStoreDeps): PresenceStoreWithLends {
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
 
   /** What each live source last reported, keyed by the space's uri. Unioned by {@link rawPeers}. */
@@ -487,9 +493,6 @@ export function createPresenceStore({
 
   const calls = memo(() => callRosters(online()) as Map<string, PresentAgent[]>);
 
-  // Lend feature modules the activity slice of presence. Narrowed deliberately: a module has a
-  // legitimate need to say "I am in this call" and to read who else is, but no business setting
-  // another agent's availability or driving the heartbeat. See moduleHostServices.ts.
   /**
    * Publish an activity into the space it actually happens in.
    *
@@ -535,15 +538,17 @@ export function createPresenceStore({
    */
   effect(() => tabs()?.setPinned(Object.keys(myActivities()).length > 0));
 
-  onCleanup(
-    provideModuleHostServices({
-      presence: {
-        peers: () => rawPeers(),
-        setActivity,
-        clearActivity,
-      },
-    }),
-  );
+  // What feature modules borrow of presence: the activity slice. Narrowed deliberately: a module has
+  // a legitimate need to say "I am in this call" and to read who else is, but no business setting
+  // another agent's availability or driving the heartbeat. Returned, and registered by the
+  // composition (`wireHost`). See moduleHostServices.ts.
+  const moduleHostServices: ModuleHostServices = {
+    presence: {
+      peers: () => rawPeers(),
+      setActivity,
+      clearActivity,
+    },
+  };
 
   const store: PresenceStore = {
     peers,
@@ -558,5 +563,5 @@ export function createPresenceStore({
     clearActivity,
   };
 
-  return store;
+  return { store, lends: { moduleHostServices } };
 }

@@ -121,8 +121,8 @@ export function dockTitle(entry: DockEntry): string {
  * Stores a dock may read its keys from that are not a module's.
  *
  * The editor's panels are docks now, and the editor is not a module: its open flags live in
- * `editorStore`, which the shell holds. Registered by whatever mounts that store, under the id its
- * dock entries name — so `readDockKey` resolves against one place whether the panel came from a
+ * `editorStore`, which the shell holds. Registered by the composition (`wireHost`) — the shell's
+ * own store too, for the space-settings panel — under the id its dock entries name — so `readDockKey` resolves against one place whether the panel came from a
  * module or from the host itself.
  *
  * Deliberately not merged into `moduleStores`: a module's store is installable, sandboxed and gone
@@ -177,15 +177,43 @@ const registry = createRegistry<DockEntry>();
 /** Subscribe to registration changes. Returns an unsubscribe. */
 export const onDockRegistryChanged = registry.subscribe;
 
-/** Publish a host store the dock entries can name — see `hostDockStores`. */
-export function registerHostDockStore(id: string, store: Record<string, unknown>): void {
+/*
+  Every store registered under each id, oldest first; `hostDockStores` holds the newest of each.
+
+  More than one composition can be alive in a process, and they do not end in the order they began,
+  so a registration is taken away by the one that made it and no other — an older composition ending
+  leaves a newer one's store under the id, and a newer one ending hands the id back to the older.
+*/
+const hostDockBindings = new Map<string, Record<string, unknown>[]>();
+
+/**
+ * Publish a host store the dock entries can name — see `hostDockStores`. Returns the taking away,
+ * which removes this registration and no other.
+ */
+export function registerHostDockStore(id: string, store: Record<string, unknown>): () => void {
+  const stack = hostDockBindings.get(id) ?? [];
+  hostDockBindings.set(id, stack);
+  stack.push(store);
   hostDockStores[id] = store;
   registry.announce();
-}
-
-export function unregisterHostDockStore(id: string): void {
-  delete hostDockStores[id];
-  registry.announce();
+  let registered = true;
+  return () => {
+    // Once: a second call must not take away another registration of the same store.
+    if (!registered) return;
+    registered = false;
+    const at = stack.lastIndexOf(store);
+    if (at < 0) return;
+    stack.splice(at, 1);
+    // A registration a newer one already shadows changes nothing anybody reads: no announcement.
+    if (at < stack.length) return;
+    const newest = stack[stack.length - 1];
+    if (newest) hostDockStores[id] = newest;
+    else {
+      delete hostDockStores[id];
+      hostDockBindings.delete(id);
+    }
+    registry.announce();
+  };
 }
 
 export const dockRegistry = {

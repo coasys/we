@@ -2,7 +2,8 @@
  * The shell store composed whole, as `composeStores` builds it, under each reactivity port: no part
  * reads a later one while the store is being built, every part's members are on the one store, the
  * parts answer each other through it (a shell view opened in one closes what another draws), the
- * store is findable for its own dock while it lives, and disposing the root takes that back.
+ * store, registered as the composition registers it, is findable for its own dock while it lives, and
+ * disposing the root takes that back.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 

@@ -83,7 +83,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const [bootState] = reactivity.signal<BootState>('ready');
     disposers.push(
       reactivity.root(() => {
-        store = createDatasetStore({
+        ({ store } = createDatasetStore({
           reactivity,
           platform: createTestPlatform(),
           firstScreen: { whenOpen: () => Promise.resolve() },
@@ -95,7 +95,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             me: () => undefined,
             ephemeralPort: () => null,
           },
-        });
+        }));
       }),
     );
     return store;

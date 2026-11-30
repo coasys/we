@@ -14,8 +14,8 @@ import { isPolicyRefusal, isRecordExists, SELF_PERSONS, validatePolicy } from '@
 import {
   type DatasetProxy,
   deriveIdentityId,
+  type EntityWriteCheck,
   Policy,
-  registerEntityWriteCheck,
   Role,
   RoleGrant,
   settledIdentityDomain,
@@ -131,7 +131,7 @@ export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceS
 
 export function createSpaceRoles(deps: SpaceRolesDeps) {
   const { reactivity, platform, toasts, sessionStore: session, datasetStore, spaces, onScreen } = deps;
-  const { memo, effect, untrack, batch, onCleanup } = reactivity;
+  const { memo, effect, untrack, batch } = reactivity;
   const { mySpaces } = spaces.members;
   const { currentSpace } = onScreen;
 
@@ -590,9 +590,12 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     personOf,
     space: governedSpace,
   });
-  // Taken away by this composition alone: a newer one's check, registered before this one ends,
-  // stays the one asked.
-  const unregisterWriteCheck = registerEntityWriteCheck(async (write) => {
+  /*
+    The check every backend asks before a write. Returned, and registered by the composition
+    (`wireHost`), which takes it away again when the composition ends — and only it: a newer
+    composition's check, registered before this one ends, stays the one asked.
+  */
+  const writeCheck: EntityWriteCheck = async (write) => {
     try {
       await policyCheck(write);
     } catch (error) {
@@ -601,8 +604,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
       if (isPolicyRefusal(error)) toasts.error(error.message);
       throw error;
     }
-  });
-  onCleanup(unregisterWriteCheck);
+  };
 
   async function setPolicyPreset(preset: PolicyPreset): Promise<void> {
     const chosen = POLICY_PRESETS[preset];
@@ -644,7 +646,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     setPolicyPreset,
   };
 
-  return { members };
+  return { members, writeCheck };
 }
 
 export type SpaceRoles = ReturnType<typeof createSpaceRoles>;

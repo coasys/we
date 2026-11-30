@@ -67,7 +67,7 @@ describe.each(reactivityPorts)('presenceStore, under %s', (_name, makePort) => {
     let store!: PresenceStore;
     disposers.push(
       port.root(() => {
-        store = createPresenceStore({
+        ({ store } = createPresenceStore({
           reactivity: port,
           platform: createTestPlatform(),
           firstScreen,
@@ -79,7 +79,7 @@ describe.each(reactivityPorts)('presenceStore, under %s', (_name, makePort) => {
           },
           profileStore: { profileFor: (did: string) => profiles().find((p) => p.did === did), fetchProfile },
           routeStore: { page },
-        });
+        }));
       }),
     );
     return { store, datasets, setCurrent, setProfiles, setPage, fetchProfile, firstScreen, opened, closed };

@@ -46,7 +46,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { reactivity } = h;
     const admin = { yes: true };
     const boardColumns: string[] = [];
-    let vocabularies: ((name: string) => string[] | undefined) | null = null;
     let spaces!: SpaceList;
     let states!: SpaceTaskStates;
     let setOnScreen!: Setter<Space | null>;
@@ -75,12 +74,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
         states = createSpaceTaskStates({
           ...h.ctx,
-          recordStore: {
-            provideVocabularies: (resolve) => {
-              vocabularies = resolve;
-              return () => (vocabularies = null);
-            },
-          },
           onScreen: { currentSpace: onScreen, pushedOnScreen: () => false },
           writes,
           canAdministerCurrentSpace: () => admin.yes,
@@ -93,7 +86,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       }),
     );
     await spaces.members.loadSpaces();
-    return { h, spaces, states, setOnScreen, admin, boardColumns, vocabulary: () => vocabularies };
+    return { h, spaces, states, setOnScreen, admin, boardColumns, vocabulary: () => states.vocabularies };
   }
 
   async function enter(built: Built, id: string) {

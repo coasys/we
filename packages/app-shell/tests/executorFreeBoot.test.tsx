@@ -25,6 +25,8 @@ import {
   identityDomainOf,
   ModelRun,
   Policy,
+  registerEntityWriteCheck,
+  registerIdentityDomain,
   registerOperations,
   Space,
   SpaceLandmark,
@@ -35,7 +37,7 @@ import { type FeedFind, readFeedWindow } from '@we/module-feed';
 import { notesModule } from '@we/module-notes';
 import { pocketModule } from '@we/module-pocket';
 import { solidReactivity } from '@we/reactivity-solid';
-import { createEffect, createRoot } from 'solid-js';
+import { createEffect, createRoot, onCleanup } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { shellHost, spaceHost } from '../src/frameworks/solid/stores/hostState';
@@ -328,8 +330,8 @@ function mountShell(): Stores {
     const backend = useBackend();
     const routeStore = createRouteStore({ reactivity: solidReactivity, platform });
     const shellStore = createShellStore({ reactivity: solidReactivity, platform, host: shellHost });
-    // Session hands the signed-in DID down to Chat as well as Shell, so the chat store is built where
-    // the composition builds it.
+    // The signed-in DID is handed to Chat as well as Shell, so the chat store is built where the
+    // composition builds it.
     const chatStore = createChatStore({ reactivity: solidReactivity, platform, shellStore });
     // The mocked platform supplies no `accounts`, so this is built in its web-degraded form — which
     // is what the profile write-through has to tolerate.
@@ -340,8 +342,6 @@ function mountShell(): Stores {
       backend,
       credential,
       firstScreen,
-      shellStore,
-      chatStore,
       accountStore,
     });
     // Setting up an account asks it whether there is an AI question, as the real order has it.
@@ -352,7 +352,7 @@ function mountShell(): Stores {
       sessionStore,
       shellStore,
     });
-    const datasetStore = createDatasetStore({
+    const { store: datasetStore, lends: datasetLends } = createDatasetStore({
       reactivity: solidReactivity,
       firstScreen,
       toasts: toastService,
@@ -378,7 +378,7 @@ function mountShell(): Stores {
       shapeStore,
       platform,
     });
-    const profileStore = createProfileStore({
+    const { store: profileStore, lends: profileLends } = createProfileStore({
       reactivity: solidReactivity,
       firstScreen,
       credential,
@@ -417,20 +417,37 @@ function mountShell(): Stores {
       sessionStore,
       datasetStore,
       shapeStore,
-      recordStore,
       profileStore,
       routeStore,
       templateStore,
       shellStore,
     });
-    // Handed over as `composeStores` does.
-    templateStore.provideSpaceAppearance(lends.appearance);
-    themeStore.provideSpaceAppearance(lends.appearance);
-    appStore.provideInstalledModules(lends.installedModules);
+    /*
+      Handed over as `wireHost` does, for the stores built here: the editor, presence and
+      interpretation stores are not, so their dock store and module services are left out, and the
+      theme store is a fake, so its named themes are too.
+    */
+    const agentDid = () => sessionStore.me()?.did;
+    shellStore.provideAgentDid(agentDid);
+    chatStore.provideAgentDid(agentDid);
     shellStore.provideTemplateSaver({
       current: () => templateStore.currentTemplate,
       save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
     });
+    templateStore.provideSpaceAppearance(lends.appearance);
+    themeStore.provideSpaceAppearance(lends.appearance);
+    appStore.provideInstalledModules(lends.installedModules);
+    shellStore.provideSpaceGate(lends.spaceGate);
+    shellStore.provideModuleGate(lends.moduleGate);
+    onCleanup(recordStore.provideVocabularies(lends.vocabularies));
+    onCleanup(recordStore.provideContentHomes(lends.contentHomes));
+    onCleanup(shapeStore.provideInterpretationEnroller(lends.interpretationEnroller));
+    onCleanup(provideModuleHostServices(datasetLends.moduleHostServices));
+    onCleanup(provideModuleHostServices(profileLends.moduleHostServices));
+    onCleanup(provideModuleHostServices(lends.moduleHostServices));
+    onCleanup(moduleRegistry.provideSettings(lends.moduleSettings));
+    onCleanup(registerEntityWriteCheck(lends.writeCheck));
+    onCleanup(registerIdentityDomain(lends.identityDomain));
     startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
     Object.assign(out, {
       profiles: profileStore,

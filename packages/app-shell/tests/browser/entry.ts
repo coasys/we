@@ -18,12 +18,7 @@ import '@we/primitives';
 import '@we/block-solid/styles';
 
 import { edgeOfSnap } from '@shared/dockGeometry';
-import {
-  dockFrame,
-  dockRegistry,
-  registerHostDockStore,
-  unregisterHostDockStore,
-} from '@shared/registries/dockRegistry';
+import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
 import { provideChromeBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
@@ -1187,7 +1182,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     keys[`size:${panel.id}`] = () => 'md';
     keys[`float:${panel.id}`] = () => !panel.displace;
   }
-  registerHostDockStore('probe', keys);
+  const releaseKeys = registerHostDockStore('probe', keys);
   const entries = panels.map((panel) => {
     const entry = {
       id: `probe:${panel.id}`,
@@ -1225,7 +1220,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     window.history.replaceState({}, '', address);
     setTemplatePanels(undefined);
     for (const entry of entries) dockRegistry.remove(entry.id);
-    unregisterHostDockStore('probe');
+    releaseKeys();
     dockProbeShell = undefined;
   });
   const Chrome = (shellStore: ShellStore) => {

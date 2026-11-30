@@ -1270,20 +1270,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       They are `host-layout`, the group chrome-only surfaces already live in.
     */
     /*
-      Which modules' chrome is live here, injected by `SpaceStore` — see `ShellStore.moduleGate`.
+      Which modules' chrome is live here, `SpaceStore`'s answer, handed over by the composition — see
+      `ShellStore.moduleGate`.
 
       Wiring in the strictest sense: it is one store handing another an answer it cannot compute,
       and a template able to call it could make every module's panel claim room it is not using.
     */
     provideModuleGate: WIRING,
     /*
-      Which space a space-bound chat belongs to, injected by `SpaceStore` — the same hand-off as
+      Which space a space-bound chat belongs to, `SpaceStore`'s answer — the same hand-off as
       `provideModuleGate` above, and wiring for the same reason: a template able to call it could
       show a space's chat anywhere, or nowhere.
     */
     provideSpaceGate: WIRING,
     /*
-      Who the kept panel instances belong to, injected by `SessionStore` — the same hand-off as
+      Who the kept panel instances belong to, `SessionStore`'s answer — the same hand-off as
       `provideSpaceGate` above, and wiring for the same reason: a template able to call it could
       read another agent's records as its own.
     */

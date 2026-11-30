@@ -13,18 +13,15 @@ import { PanelHost } from '../src/frameworks/solid/components/PanelHost';
 import { declareAppEdges, shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
-import {
-  DOCK_FRAME_ATTR,
-  dockFrame,
-  dockRegistry,
-  registerHostDockStore,
-  unregisterHostDockStore,
-} from '../src/shared/registries/dockRegistry';
+import { DOCK_FRAME_ATTR, dockFrame, dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
 import { provideChromeBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
 import { createShellStore } from '../src/shared/stores/ShellStore';
+
+// What each case registered as a host dock store, taken away when it ends.
+const hostStoreReleases: (() => void)[] = [];
 
 const HOST = 'edge-test';
 const ID = `${HOST}:panel`;
@@ -34,7 +31,7 @@ let release: (() => void)[] = [];
 beforeEach(() => {
   localStorage.clear();
   window.history.replaceState({}, '', '/space/test');
-  registerHostDockStore(HOST, { edge: () => 'right', size: () => 'md', float: () => false });
+  hostStoreReleases.push(registerHostDockStore(HOST, { edge: () => 'right', size: () => 'md', float: () => false }));
   const entry = { id: ID, moduleId: HOST, edge: 'edge', size: 'size', float: 'float', node: { type: 'Column' } };
   dockRegistry.register({ ...entry, node: dockFrame(entry as never, { type: 'span', children: ['Notes'] }) } as never);
   setTemplatePanels(
@@ -47,7 +44,7 @@ afterEach(() => {
   cleanup();
   setTemplatePanels(undefined);
   dockRegistry.remove(ID);
-  unregisterHostDockStore(HOST);
+  for (const release of hostStoreReleases.splice(0).reverse()) release();
   release.forEach((done) => done());
   release = [];
   declareAppEdges(undefined);

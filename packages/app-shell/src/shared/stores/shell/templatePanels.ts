@@ -5,12 +5,7 @@
  */
 import { arrangedPanel, edgeOfSnap } from '@shared/dockGeometry';
 import { isAppPanel } from '@shared/panelScope';
-import {
-  dockFrame,
-  dockRegistry,
-  registerHostDockStore,
-  unregisterHostDockStore,
-} from '@shared/registries/dockRegistry';
+import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
 import { moduleRegistry } from '@shared/registries/moduleRegistry';
 import { instanceDockId, instanceKeyOf, type PanelInstance } from '@shared/registries/panelInstances';
 import { slotRegistry } from '@shared/registries/slotRegistry';
@@ -114,6 +109,12 @@ export function createShellTemplatePanels(deps: {
     rebuild would drop and recreate every frame under the editor's cursor.
   */
   let registeredPanels: string[] = [];
+  /*
+    The keys this interface's panels read, registered under the template dock store's id. Made here
+    rather than by the composition because they are the interface's, not the store's: they change
+    with every declaration, beside the dock entries that name them.
+  */
+  let releaseKeys: (() => void) | null = null;
   effect(() => {
     const authored = declaredPanels().filter((panel) => panel.node && !panel.module);
 
@@ -237,7 +238,10 @@ export function createShellTemplatePanels(deps: {
     }
     registeredPanels = live;
 
-    registerHostDockStore(TEMPLATE_DOCK_STORE_ID, keys);
+    // The new keys before the old ones go, so a reader never finds the id empty in between.
+    const release = registerHostDockStore(TEMPLATE_DOCK_STORE_ID, keys);
+    releaseKeys?.();
+    releaseKeys = release;
   });
 
   onCleanup(() => {
@@ -245,7 +249,8 @@ export function createShellTemplatePanels(deps: {
       dockRegistry.remove(dockId);
       slotRegistry.remove(`dock:${dockId}`);
     }
-    unregisterHostDockStore(TEMPLATE_DOCK_STORE_ID);
+    releaseKeys?.();
+    releaseKeys = null;
   });
 
   /*
