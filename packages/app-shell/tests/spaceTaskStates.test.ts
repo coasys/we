@@ -1,7 +1,7 @@
 /**
  * The space store's task-states part: the space's states read live, one per slug, in the community's
- * order; naming, retiring and reordering them; what the record layer is offered; and who may change
- * how tasks move.
+ * order; naming, retiring and reordering them; and what the record layer is offered. The workflow over
+ * them is `taskStateWorkflow.test.ts`'s.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
@@ -11,8 +11,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { createSpaceTaskStates, type SpaceTaskStates } from '../src/shared/stores/space/taskStates';
-import { createSpaceWrites } from '../src/shared/stores/space/writes';
-import { createTaskWorkflowLive } from '../src/shared/taskWorkflowLive';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
@@ -30,7 +28,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     spaces: SpaceList;
     states: SpaceTaskStates;
     setOnScreen: Setter<Space | null>;
-    admin: { yes: boolean };
     boardColumns: string[];
     vocabulary: () => ((name: string) => string[] | undefined) | null;
   }
@@ -44,7 +41,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await Space.create((await h.datasets.get(id)).handle, { uuid: id, name: `Space ${id}` });
     }
     const { reactivity } = h;
-    const admin = { yes: true };
     const boardColumns: string[] = [];
     let spaces!: SpaceList;
     let states!: SpaceTaskStates;
@@ -59,25 +55,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites({
-          ...h.ctx,
-          spaces,
-          onScreen: {
-            currentSpace: onScreen,
-            // What a write shows lands on the record on screen, as the navigation part's would.
-            showOnScreen: (_ds, fields) => {
-              const shown = reactivity.untrack(onScreen);
-              if (shown)
-                writeOnScreen(Object.assign(Object.create(Object.getPrototypeOf(shown) as object), shown, fields));
-            },
-          },
-        });
         states = createSpaceTaskStates({
           ...h.ctx,
           onScreen: { currentSpace: onScreen, pushedOnScreen: () => false },
-          writes,
-          canAdministerCurrentSpace: () => admin.yes,
-          taskWorkflowLive: createTaskWorkflowLive(reactivity.signal),
         });
         states.provideSpaceBoard((slug) => {
           boardColumns.push(slug);
@@ -86,7 +66,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       }),
     );
     await spaces.members.loadSpaces();
-    return { h, spaces, states, setOnScreen, admin, boardColumns, vocabulary: () => states.vocabularies };
+    return { h, spaces, states, setOnScreen, boardColumns, vocabulary: () => states.vocabularies };
   }
 
   async function enter(built: Built, id: string) {
@@ -161,15 +141,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(built.states.members.taskStates().map((s) => s.slug)).toEqual(['done', 'to-do']);
   });
 
-  it('lets only whoever administers the space change how tasks move', async () => {
-    const built = await build();
-    await enter(built, 'ds-a');
-    built.admin.yes = false;
-    await expect(built.states.members.setTaskWorkflowRule('next')).rejects.toThrow(/administers/);
-    await expect(built.states.members.setWorkflowArchived('review', true)).rejects.toThrow(/administers/);
-    expect(built.states.members.taskWorkflowEnabled()).toBe(false);
-  });
-
   it('changes a state it has — its name, what it counts as, the agreement it asks for — and keeps its slug', async () => {
     const built = await build();
     await enter(built, 'ds-a');
@@ -202,26 +173,5 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(built.states.members.offeredTaskStates()).toEqual([]);
     await built.states.members.setTaskStateRetired('parked', false);
     expect(built.states.members.offeredTaskStates().map((s) => s.slug)).toEqual(['parked']);
-  });
-
-  it('lets whoever administers the space set how tasks move and put a workflow away', async () => {
-    const built = await build();
-    await enter(built, 'ds-a');
-    await built.states.members.setTaskWorkflowRule('next');
-    await built.states.members.setWorkflowArchived('review', true);
-    expect(built.states.members.archivedWorkflows()).toEqual(['review']);
-    const handle = (await built.h.datasets.get('ds-a')).handle;
-    const [stored] = (await Space.findAll(handle, {})) as Space[];
-    expect(stored.taskWorkflowRule).toBe('next');
-    await built.states.members.setWorkflowArchived('review', false);
-    expect(built.states.members.archivedWorkflows()).toEqual([]);
-  });
-
-  it('agrees with or withdraws from nothing, quietly, when no move is waiting', async () => {
-    const built = await build();
-    await enter(built, 'ds-a');
-    await built.states.members.approveTaskMove('task-1');
-    await built.states.members.withdrawTaskMove('task-1');
-    expect(built.h.toasts.said).toEqual([]);
   });
 });

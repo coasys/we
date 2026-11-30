@@ -381,7 +381,7 @@ the first, and the shape the rest copy:
   `ShellStore`, `RecordStore`, `TemplateStore` and `RuntimeStore` are each an interface and a
   composition in `shared/stores/`, with their parts in `stores/space/`, `stores/shell/`,
   `stores/records/`, `stores/template/` and `stores/runtime/` (split along the backend's ports: model
-  administration, and the runtime's own). A part is a factory
+  administration, and the runtime's own); `WorkflowStore` is composed over `stores/workflow/`. A part is a factory
   (`createSpaceRoles(deps)`, `createShellDocks(deps)`, `createRecordCanvas(deps)`) returning the store
   members it owns, typed as a `Pick` of the store's interface, and what later parts read; the
   composition builds them in order and spreads their members, so a template still reads one

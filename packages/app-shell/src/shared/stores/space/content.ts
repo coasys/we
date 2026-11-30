@@ -22,6 +22,7 @@ import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { uploadOf } from '../../uploadOf';
 import type { ContentHomes } from '../RecordStore';
 import type { SpaceStore } from '../SpaceStore';
+import type { TaskStateWorkflow } from '../workflow/taskStateWorkflow';
 import type { SpaceContext } from './context';
 import type { SpaceNavigation } from './navigation';
 import type { SpaceTaskStates } from './taskStates';
@@ -32,7 +33,8 @@ export interface SpaceContentDeps extends SpaceContext {
     SpaceNavigation,
     'reloadSpaceStructure'
   >;
-  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates' | 'boardWorkflow'>;
+  /** The states a person is offered, and the workflow a board moves a task through. */
+  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'> & Pick<TaskStateWorkflow, 'boardWorkflow'>;
 }
 
 export function createSpaceContent(deps: SpaceContentDeps) {

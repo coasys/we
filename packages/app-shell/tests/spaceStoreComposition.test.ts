@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SpaceAppearance } from '../src/shared/spaceAppearance';
 import { createSpaceStore, type SpaceStore, type SpaceStoreLends } from '../src/shared/stores/SpaceStore';
+import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { createTaskWorkflowLive } from '../src/shared/taskWorkflowLive';
 import { reactivityPorts } from './support/engines';
 import { testOperations } from './support/operations';
@@ -49,6 +50,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const segments = () => path().split('/').filter(Boolean);
       ({ store, lends } = createSpaceStore({
         operations: testOperations,
+        workflowWatches: createWorkflowWatches({
+          reactivity,
+          sessionStore: ctx.sessionStore,
+          datasetStore: ctx.datasetStore,
+        }),
         reactivity,
         platform: h.platform,
         toasts: ctx.toasts,

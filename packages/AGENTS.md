@@ -110,7 +110,8 @@ that declares `backends: ['ad4m']` — nothing else. See `docs/architecture/pack
 - Add/adjust a layout/composite component → `packages/design-system/4-components/src/` (Solid).
 - DS-props → CSS logic (shared) → `packages/design-system/utils/src/index.ts`; Solid binding → `.../src/solid/index.ts`.
 - Stores → `packages/app-shell/src/shared/stores/`, all on the reactivity and platform ports; SpaceStore, ShellStore,
-  RecordStore, TemplateStore and RuntimeStore are compositions over one part per job in `stores/space/`, `stores/shell/`, `stores/records/`, `stores/template/`, `stores/runtime/`.
+  RecordStore, TemplateStore and RuntimeStore are compositions over one part per job in `stores/space/`, `stores/shell/`, `stores/records/`, `stores/template/`, `stores/runtime/`;
+  WorkflowStore is composed over `stores/workflow/` (one watch per workflow, and the task-state workflow).
   Composed once by `composeStores` (`shared/composeStores.ts`, which `BootController` calls); components reach them with `useStore` (the Solid binding,
   `frameworks/solid/stores/`).
 - Pure algorithms another host must agree with (board arrangement, tree ranks, connection keys, dock layout)

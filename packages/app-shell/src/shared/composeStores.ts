@@ -60,6 +60,7 @@ import { createSpaceStore, type SpaceHostState } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
 import { createTemplateStore } from './stores/TemplateStore';
 import { createThemeParts, createThemeStore } from './stores/ThemeStore';
+import { createWorkflowWatches } from './stores/workflow/watches';
 import { createWorkflowStore } from './stores/WorkflowStore';
 import type { Toasts } from './toasts';
 import { wireHost } from './wireHost';
@@ -223,7 +224,23 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     editTarget,
   });
   const appStore = createAppStore({ reactivity });
-  const { store: spaceStore, lends: spaceLends } = createSpaceStore({
+  /*
+    Before the space store, for the workflow store's sake: one watch per workflow, which the space's
+    task-state workflow (a part of the workflow store the space store builds, below) and the workflow
+    store, built after both, each hold — so a workflow the board and the Workflows page both follow is
+    watched once.
+  */
+  const workflowWatches = createWorkflowWatches({ reactivity, sessionStore, datasetStore });
+  /*
+    The space store builds one part of a store composed after it, because that part reads the space's
+    own parts and `spaceStore`'s members front it: the task-state workflow, which compiles the space's
+    task states. It comes back beside the store and is handed on below, never lent back.
+  */
+  const {
+    store: spaceStore,
+    lends: spaceLends,
+    parts: spaceParts,
+  } = createSpaceStore({
     reactivity,
     platform,
     toasts,
@@ -237,6 +254,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     routeStore,
     templateStore,
     shellStore,
+    workflowWatches,
   });
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
@@ -266,7 +284,10 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     spaceStore,
     platform,
   });
-  // After the space store, whose task states, involvement kinds, archive list and administrator it reads.
+  /*
+    After the space store, whose task states, involvement kinds and administrator it reads, over the
+    watches built before it and the task-state workflow the space store built.
+  */
   const workflowStore = createWorkflowStore({
     reactivity,
     firstScreen,
@@ -275,6 +296,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     spaceStore,
     shapeStore,
+    parts: { watches: workflowWatches, taskWorkflow: spaceParts.taskWorkflow },
   });
   // After every store an install writes through — templates, themes, record types, modules,
   // settings — none of which has to know what a bundle is.

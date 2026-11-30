@@ -310,6 +310,7 @@ import { createShellStore } from '../src/shared/stores/ShellStore';
 import { createSpaceStore, type SpaceStore } from '../src/shared/stores/SpaceStore';
 import { createTemplateStore } from '../src/shared/stores/TemplateStore';
 import { createThemeParts, createThemeStore } from '../src/shared/stores/ThemeStore';
+import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { testOperations, testPredictions } from './support/operations';
 
 provideSeed({ name: 'test', modules: [] } as never);
@@ -449,6 +450,7 @@ function mountShell(): Stores {
       routeStore,
       templateStore,
       shellStore,
+      workflowWatches: createWorkflowWatches({ reactivity: solidReactivity, sessionStore, datasetStore }),
     });
     /*
       Handed over as `wireHost` does, for the stores built here: the editor, presence and

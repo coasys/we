@@ -6,7 +6,9 @@
  * Several jobs over one surface. Each is a part of its own under `space/`, a factory over the
  * reactivity port; this file is the surface they are composed into — which the generated context and
  * the template surface read every `*Store` interface from — and the composition, built once by
- * `composeStores`.
+ * `composeStores`. One part it builds belongs to the workflow store (`workflow/taskStateWorkflow.ts`):
+ * it compiles the space's task states, and this surface fronts it, so it is built here and returned in
+ * `parts` for the composition to hand on.
  */
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, InvolvementSemantic, MutedAgent, Space } from '@we/entities';
@@ -52,6 +54,8 @@ import type {
 } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceWrites } from './space/writes';
+import { createTaskStateWorkflow, type TaskStateWorkflow } from './workflow/taskStateWorkflow';
+import type { WorkflowWatches } from './workflow/watches';
 
 export interface SpaceStore {
   // State
@@ -648,6 +652,8 @@ export interface SpaceStoreDeps {
     SpaceNavigationDeps['templateStore'] &
     SpaceModulesDeps['templateStore'];
   host: SpaceHostState;
+  /** The composition's one watch per workflow, which the space's task-state workflow watches through. */
+  workflowWatches: Pick<WorkflowWatches, 'hold' | 'views'>;
 }
 
 /**
@@ -680,16 +686,27 @@ export interface SpaceStoreLends {
   identityDomain: (dataset: unknown) => Promise<IdentityDomain>;
 }
 
-/** The space store, and what it lends. */
+/**
+ * Parts of stores composed after this one that the space store builds, because they read its parts
+ * and its members front them. The composition hands each to the store it belongs to.
+ */
+export interface SpaceStoreParts {
+  /** The space's task states as a workflow — the workflow store's part, see `workflow/taskStateWorkflow.ts`. */
+  taskWorkflow: TaskStateWorkflow;
+}
+
+/** The space store, what it lends, and the parts it builds for the stores after it. */
 export interface SpaceStoreWithLends {
   store: SpaceStore;
   lends: SpaceStoreLends;
+  parts: SpaceStoreParts;
 }
 
 /*
   The parts, in the order they are built: the spaces held, how a setting on a space is written, where
-  the agent is, who stands where, what a space runs and shows, what it extracts, its task states, who
-  is on what, what is unread, what people make, and the space's own record. Each is handed what it
+  the agent is, who stands where, what a space runs and shows, what it extracts, its task states and
+  the workflow over them, who is on what, what is unread, what people make, and the space's own
+  record. Each is handed what it
   reads of the ones before. A part reaches a later one only through a function it calls after the
   store is built — never while it is being built, so no part reads one that does not exist yet,
   whichever port runs the effects.
@@ -766,13 +783,22 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     canAdministerCurrentSpace,
   });
 
-  // The states the space's work moves through, and the workflow that counts agreement between them.
-  const taskStates = createSpaceTaskStates({
+  // The states the space's work moves through.
+  const taskStates = createSpaceTaskStates({ ...ctx, onScreen });
+
+  /*
+    The workflow that counts agreement between them — the workflow store's part, built here because it
+    compiles this space's states, the boards below draw through it, and the members it fronts are
+    `spaceStore`'s. Returned, and handed to the workflow store by the composition.
+  */
+  const taskWorkflow = createTaskStateWorkflow({
     ...ctx,
-    onScreen,
+    currentSpace: onScreen.currentSpace,
+    taskStates: taskStates.taskStates,
     writes,
     canAdministerCurrentSpace,
     taskWorkflowLive: host.taskWorkflowLive,
+    watches: deps.workflowWatches,
   });
 
   // Who is on what in each space, and what each person gave.
@@ -788,7 +814,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const content = createSpaceContent({
     ...ctx,
     navigation,
-    taskStates,
+    taskStates: { offeredTaskStates: taskStates.offeredTaskStates, boardWorkflow: taskWorkflow.boardWorkflow },
   });
   taskStates.provideSpaceBoard(content.members.addStateToSpaceBoard);
 
@@ -843,6 +869,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...extraction.members,
     ...roles.members,
     ...taskStates.members,
+    ...taskWorkflow.members,
     ...involvements.members,
     ...unread.members,
     ...content.members,
@@ -871,5 +898,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       writeCheck: roles.writeCheck,
       identityDomain: spaces.identityDomain,
     },
+    parts: { taskWorkflow },
   };
 }
