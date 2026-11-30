@@ -199,8 +199,19 @@ function withAggregates(row: Row, entity: string, aggregates: Aggregation[], dat
 
 /** Restrict rows to those reached from `anchorId` via the anchor's `via` relation. */
 function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryDataset): Row[] {
+  /*
+    `direction: 'in'` reads the records whose `via` holds an anchor, so `via` is the result's own
+    relation. Where it is a to-one, the result row holds the key, which is the shape an outward walk
+    already reads: each row names its parent. Read it that way, walks and per-anchor limits included.
+    It used to be looked up only as the anchor's relation, which the anchor's entity does not have, so
+    "the books these people wrote" through `Book.writtenBy` answered with no books. The one case that
+    covered `in` had an anchor of the same entity as the result.
+  */
+  const own = scope.direction === 'in' ? data.relations?.[entity]?.[scope.via] : undefined;
+  const outward = scope.direction !== 'in' || own?.cardinality === 'one';
+
   // Prefer the declared anchor type; otherwise find a relation named `via` that targets this entity.
-  let rel = scope.anchor ? data.relations?.[scope.anchor]?.[scope.via] : undefined;
+  let rel = own?.cardinality === 'one' ? own : scope.anchor ? data.relations?.[scope.anchor]?.[scope.via] : undefined;
   if (!rel) {
     for (const rels of Object.values(data.relations ?? {})) {
       const cand = rels[scope.via];
@@ -224,16 +235,15 @@ function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryData
   // whatever the anchor's own key names: read the anchors as rows, and follow their key outward.
   const parentOf = (r: Row) => String(r[fk]);
   const idOf = (r: Row) => String(r['id']);
-  const pointingAtAnchors =
-    scope.direction === 'in'
-      ? new Set((data.tables[rel.target] ?? []).filter((r) => anchorSet.has(idOf(r))).map(parentOf))
-      : undefined;
+  const pointingAtAnchors = !outward
+    ? new Set((data.tables[rel.target] ?? []).filter((r) => anchorSet.has(idOf(r))).map(parentOf))
+    : undefined;
   const matches = pointingAtAnchors
     ? (r: Row) => pointingAtAnchors.has(idOf(r))
     : (r: Row) => anchorSet.has(parentOf(r));
 
   let kept: Row[];
-  if (scope.levels && scope.direction !== 'in') {
+  if (scope.levels && outward) {
     // The walk, level by level: each depth keeps `levels[depth]` rows per anchor, and the anchors
     // for the next depth are whatever survived this one. Breadth-first, and deduplicated by id so a
     // node reachable two ways is walked once and a cycle terminates.
@@ -260,7 +270,7 @@ function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryData
     }
     return kept;
   }
-  if (scope.transitive && scope.direction !== 'in') {
+  if (scope.transitive && outward) {
     // Walk down a level at a time until nothing new appears. A real graph store answers this with a
     // path expression; in memory the honest equivalent is the loop, and it terminates on the
     // visited set rather than on depth so a cycle cannot hang it.
@@ -289,7 +299,7 @@ function scopeRows(rows: Row[], entity: string, scope: Scope, data: InMemoryData
   // `executeQueryIR` sorts before a bounded walk, and otherwise whichever order they are stored in.
   const takenPerAnchor = new Map<string, number>();
   return kept.filter((r) => {
-    const key = scope.direction === 'in' ? idOf(r) : parentOf(r);
+    const key = outward ? parentOf(r) : idOf(r);
     const taken = takenPerAnchor.get(key) ?? 0;
     if (taken >= scope.limitPerAnchor!) return false;
     takenPerAnchor.set(key, taken + 1);

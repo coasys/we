@@ -139,7 +139,9 @@ where a theme reaches, how to extend it and what it deliberately cannot do is
 expander/layout/behaviour contracts and address scheme), `@we/graph-core` (the neutral engine —
 store, spatial index, camera, expansion state, pointer behaviours), `@we/graph-expanders` and
 `@we/graph-layouts` (first-party plugins), and `@we/graph-solid` (the Solid adapter). Its data
-binding into the app lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`.
+binding into the app lives at `packages/app-shell/src/frameworks/solid/components/GraphHost.tsx`, and
+its reads go through `createGraphDataHost` (`app-shell/src/shared/graphDataHost.ts`), routed to the
+backend like any `$query`.
 See `packages/graph-system/README.md` for the decisions worth knowing before changing anything.
 
 ## The two fragment kits

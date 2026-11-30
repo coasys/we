@@ -179,7 +179,7 @@ function answer(
         anchor's own list, which the backend keeps as a foreign key on the child's row.
       */
         const { anchor, via, direction } = request.scope;
-        const anchors = ([] as string[]).concat(request.scope.anchorId);
+        const anchors = ([] as (string | number)[]).concat(request.scope.anchorId).map(String);
         rows =
           direction === 'in'
             ? rows.filter((row) =>
@@ -1515,7 +1515,12 @@ describe('a canvas over another record’s members', () => {
   ];
 
   function spaceContext() {
-    const asked: { entities: string[]; anchor?: string | string[]; via?: string; include?: unknown }[] = [];
+    const asked: {
+      entities: string[];
+      anchor?: string | number | (string | number)[];
+      via?: string;
+      include?: unknown;
+    }[] = [];
     const tagged = (entity: string, rows: Record<string, unknown>[]) =>
       rows.map((row) => ({ ...row, [NODE_TYPE_KEY]: entity }));
     const ctx = {

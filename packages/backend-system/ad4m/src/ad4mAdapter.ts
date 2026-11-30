@@ -529,6 +529,32 @@ function projectionWheres(ir: Pick<QueryIR, 'include' | 'aggregate'>, path: stri
  * the neutral `irToFlatQuery`, plus resolving `scope` → `parent` here (AD4M-specific;
  * `irToFlatQuery` throws on `scope` by design).
  */
+/**
+ * An inbound scope through a to-one the result itself declares, as the filter it is.
+ *
+ * `direction: 'in'` asks for the records whose `via` holds an anchor. When `via` is a to-one on the
+ * result's own class, holding the anchor's id, that is a condition on the record's own field —
+ * `where: { writtenBy: [ids] }` — which the executor answers from the record's own links and a live
+ * query follows like any other read. Left as a scope, it is a traversal from the anchors back to
+ * the records. The graph's host made this rewrite for its own reads; here it applies to every read.
+ *
+ * ANDed with whatever filter the read already has, so a `where` on the same field narrows the anchors
+ * rather than replacing them. Left as a scope where it is anything more than one step: a walk
+ * (`transitive`, `levels`) or a per-anchor bound has no filter form.
+ */
+function withInboundAsFilter(ir: QueryIR, entities: EntityManifestEntry[]): QueryIR {
+  const scope = ir.scope;
+  if (!scope || scope.direction !== 'in' || scope.transitive || scope.levels || scope.limitPerAnchor !== undefined) {
+    return ir;
+  }
+  const property = entities.find((entry) => entry.name === ir.entity)?.properties.find((p) => p.name === scope.via);
+  if (!property || property.type !== 'uri' || property.isCollection || property.reverse) return ir;
+  const anchors = Array.isArray(scope.anchorId) ? scope.anchorId : [scope.anchorId];
+  const inbound: Filter = { field: scope.via, op: 'in', value: anchors.map(String) };
+  const { scope: _scope, ...rest } = ir;
+  return { ...rest, filter: ir.filter ? { and: [ir.filter, inbound] } : inbound };
+}
+
 export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[]): QueryAdapter {
   return {
     capabilities: ad4mCapabilities,
@@ -579,7 +605,7 @@ export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[])
     lower(ir: QueryIR): QueryOptions {
       // `scope` is AD4M-resolved here (irToFlatQuery throws on it); everything else lowers neutrally.
       // `entity` is selected via getEntity(entity) separately, so the options carry only the query.
-      const { scope, ...rest } = ir;
+      const { scope, ...rest } = withInboundAsFilter(ir, getEntities());
       const { entity: _entity, ...opts } = irToFlatQuery(rest);
       void _entity;
       if (scope) {
