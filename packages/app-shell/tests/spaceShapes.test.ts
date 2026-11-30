@@ -15,11 +15,11 @@ import {
 } from '../src/shared/shapes/spaceShapes';
 
 /** A model as the wizard would save it: one text field, and a relationship when `to` names a target. */
-function manifestOf(name: string, options: { to?: string; extractable?: boolean } = {}): EntityManifest {
+function manifestOf(name: string, options: { to?: string; interpretable?: boolean } = {}): EntityManifest {
   const members = [draftMember({ name: 'title', required: true })];
   if (options.to) members.push(draftMember({ kind: 'relationship', name: 'about', target: options.to }));
   const lowered = draftToManifest(
-    { ...emptyShapeDraft(), name, extractable: options.extractable ?? false, members },
+    { ...emptyShapeDraft(), name, interpretable: options.interpretable ?? false, members },
     `${name.toLowerCase()}-uuid`,
   );
   if (!lowered.ok) throw new Error(lowered.errors.join('; '));
@@ -76,10 +76,10 @@ describe('shapeViewsOf', () => {
 });
 
 describe('interpretationCandidatesOf', () => {
-  it('lists core vocabulary first, then extractable models, then the space’s own classes', () => {
+  it('lists core vocabulary first, then interpretable models, then the space’s own classes', () => {
     const { candidates, shadowed } = interpretationCandidatesOf(
       [
-        { name: 'Sighting', manifest: manifestOf('Sighting', { extractable: true }) },
+        { name: 'Sighting', manifest: manifestOf('Sighting', { interpretable: true }) },
         { name: 'Diary', manifest: manifestOf('Diary') },
         { name: 'Broken', manifest: null },
       ],
@@ -107,7 +107,7 @@ describe('interpretationCandidatesOf', () => {
 
   it('names a model once when it is named after core vocabulary', () => {
     const { candidates } = interpretationCandidatesOf(
-      [{ name: 'TaskBlock', manifest: manifestOf('TaskBlock', { extractable: true }) }],
+      [{ name: 'TaskBlock', manifest: manifestOf('TaskBlock', { interpretable: true }) }],
       [],
       [],
     );

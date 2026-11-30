@@ -87,13 +87,13 @@ export interface CollectionBlockRecord extends WeNodeRecord {
   version: number;
   sourceRef: string;
   sourceName: string;
-  autoExtract?: boolean;
-  extractionTargets?: unknown;
+  autoInterpret?: boolean;
+  interpretationTargets?: unknown;
   children: string[];
   arranges: string[];
   gathers?: string;
   board?: CollectionBlockRecord;
-  extracted: string[];
+  interpreted: string[];
   recognised: string[];
   amendments: string[];
   addChildren(value: string | { id: string }, batch?: string): Promise<unknown>;
@@ -306,7 +306,7 @@ export interface SpaceRecord extends WeNodeRecord {
   defaultThemeId: string;
   enabledModules?: unknown;
   enabledViews?: unknown;
-  extractionTargets?: unknown;
+  interpretationTargets?: unknown;
   autoInterpret: boolean;
   threadMode: string;
   moduleSettings?: unknown;

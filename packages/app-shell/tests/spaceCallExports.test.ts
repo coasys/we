@@ -159,7 +159,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const run = await h.as(SOMEBODY, () =>
       (getEntity('ModelRun') as unknown as { create: (p: unknown, d: object) => Promise<{ id: string }> }).create(
         handle,
-        { kind: 'extraction', model: 'small-model', prompt: 'Find the tasks', output: '[]' },
+        { kind: 'interpretation', model: 'small-model', prompt: 'Find the tasks', output: '[]' },
       ),
     );
     await CollectionBlock.update(handle, call, { runs: [run.id] } as never);

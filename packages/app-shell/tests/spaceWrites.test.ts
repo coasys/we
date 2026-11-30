@@ -74,16 +74,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('holds an interpretation list being saved over the live read until the last save of it ends', async () => {
     const { h, writes } = await build();
     const ds = await h.datasets.get('ds-a');
-    const first = writes.heldSaveFor(ds, 'extractionTargets');
+    const first = writes.heldSaveFor(ds, 'interpretationTargets');
     first.value = ['Task'];
     first.pending += 1;
-    const second = writes.heldSaveFor(ds, 'extractionTargets');
+    const second = writes.heldSaveFor(ds, 'interpretationTargets');
     expect(second).toBe(first);
     second.value = ['Task', 'Event'];
     second.pending += 1;
-    expect(writes.pendingSaves(ds)).toEqual({ extractionTargets: ['Task', 'Event'] });
+    expect(writes.pendingSaves(ds)).toEqual({ interpretationTargets: ['Task', 'Event'] });
     writes.endHeldSave(first);
-    expect(writes.pendingSaves(ds)).toEqual({ extractionTargets: ['Task', 'Event'] });
+    expect(writes.pendingSaves(ds)).toEqual({ interpretationTargets: ['Task', 'Event'] });
     writes.endHeldSave(second);
     expect(writes.pendingSaves(ds)).toEqual({});
   });
@@ -91,7 +91,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('runs a held save’s writes in the order they were asked, whether or not one fails', async () => {
     const { h, writes } = await build();
     const ds = await h.datasets.get('ds-a');
-    const save = writes.heldSaveFor(ds, 'extractionTargets');
+    const save = writes.heldSaveFor(ds, 'interpretationTargets');
     const ran: string[] = [];
     let release!: () => void;
     const slow = writes.queueHeldWrite(

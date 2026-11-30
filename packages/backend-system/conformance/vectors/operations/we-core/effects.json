@@ -1134,8 +1134,8 @@
         "description": "Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.",
         "params": {
           "space": { "type": "string", "required": true, "description": "The space record’s id." },
-          "autoExtract": { "type": "boolean", "description": "Whether it is interpreted as it grows." },
-          "extractionTargets": { "type": "list", "description": "What it is interpreted for." }
+          "autoInterpret": { "type": "boolean", "description": "Whether it is interpreted as it grows." },
+          "interpretationTargets": { "type": "list", "description": "What it is interpreted for." }
         },
         "errors": { "hasCollection": "This space already has its collection." },
         "steps": [
@@ -1148,8 +1148,8 @@
               "fields": {
                 "kind": "channel",
                 "mode": "feed",
-                "autoExtract": { "$": "autoExtract" },
-                "extractionTargets": { "$": "extractionTargets" }
+                "autoInterpret": { "$": "autoInterpret" },
+                "interpretationTargets": { "$": "interpretationTargets" }
               }
             }
           },
@@ -1868,7 +1868,7 @@
         "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.",
         "params": {
           "collection": { "type": "string", "required": true, "description": "The collection." },
-          "autoExtract": { "type": "boolean", "description": "Interpreted as it grows, or not; absent leaves it." },
+          "autoInterpret": { "type": "boolean", "description": "Interpreted as it grows, or not; absent leaves it." },
           "entity": { "type": "string", "description": "A model to add or remove; absent leaves the list." },
           "on": { "type": "boolean", "description": "Whether the model is wanted." },
           "fallback": {
@@ -1889,17 +1889,17 @@
             "update": {
               "entity": "CollectionBlock",
               "id": { "$": "collection" },
-              "fields": { "autoExtract": { "$": "autoExtract" } }
+              "fields": { "autoInterpret": { "$": "autoInterpret" } }
             },
-            "when": { "$": "autoExtract == true || autoExtract == false" }
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
           },
           {
             "update": {
               "entity": "CollectionBlock",
               "id": { "$": "collection" },
               "fields": {
-                "extractionTargets": {
-                  "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                "interpretationTargets": {
+                  "$": "on == true ? (entity in (record.interpretationTargets ?? fallback ?? []) ? (record.interpretationTargets ?? fallback ?? []) : concat((record.interpretationTargets ?? fallback ?? []), [entity])) : without((record.interpretationTargets ?? fallback ?? []), entity)"
                 }
               }
             },

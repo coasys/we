@@ -70,7 +70,7 @@ export async function rowCount(page, label) {
 export async function enableTargets(page, names, perspective) {
   const Space = getEntityForDataset('Space', perspective);
   // A list of model names, read as the value it is stored as.
-  const stored = async () => (await Space.findAll(perspective))[0]?.extractionTargets ?? [];
+  const stored = async () => (await Space.findAll(perspective))[0]?.interpretationTargets ?? [];
   const has = (name) => (targets) => Array.isArray(targets) && targets.includes(name);
   await openSpaceSettings(page, 'Features');
   await page.getByText('What new calls look for').waitFor({ timeout: 30_000 });

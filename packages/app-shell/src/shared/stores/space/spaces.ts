@@ -659,7 +659,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     const defaults = collectionInterpretationDefaults(space);
     const rootId = await runCore<string>(
       'makeSpaceCollection',
-      { space: space.id, ...defaults, ...(starter?.input !== undefined && { autoExtract: starter.input }) },
+      { space: space.id, ...defaults, ...(starter?.input !== undefined && { autoInterpret: starter.input }) },
       dataset,
     );
     // The record in hand goes into the spaces list as it is, and the list is where a space's

@@ -33,7 +33,7 @@
     },
     "CollectionBlock": {
       "properties": {
-        "autoExtract": {
+        "autoInterpret": {
           "type": "boolean"
         },
         "description": {
@@ -44,7 +44,7 @@
           "type": "string",
           "default": null
         },
-        "extractionTargets": {
+        "interpretationTargets": {
           "type": "json"
         },
         "kind": {
@@ -99,15 +99,6 @@
           "cardinality": "many",
           "ordered": true
         },
-        "extracted": {
-          "target": "",
-          "cardinality": "many"
-        },
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "gathers": {
           "target": "",
           "cardinality": "one"
@@ -120,6 +111,15 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpreted": {
+          "target": "",
+          "cardinality": "many"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -231,11 +231,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -244,6 +239,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -312,11 +312,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -325,6 +320,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -482,11 +482,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -495,6 +490,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -560,11 +560,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -573,6 +568,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -706,7 +706,7 @@
         "enabledViews": {
           "type": "json"
         },
-        "extractionTargets": {
+        "interpretationTargets": {
           "type": "json"
         },
         "moduleSettings": {
@@ -734,11 +734,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -747,6 +742,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "landmarks": {
           "target": "SpaceLandmark",
@@ -852,11 +852,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -865,6 +860,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -951,11 +951,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -964,6 +959,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -1044,11 +1044,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -1057,6 +1052,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -1116,11 +1116,6 @@
         }
       },
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -1129,6 +1124,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",
@@ -1191,11 +1191,6 @@
     "WeNode": {
       "properties": {},
       "relations": {
-        "extractedFrom": {
-          "target": "",
-          "cardinality": "one",
-          "reverseOf": "extracted"
-        },
         "generatedBy": {
           "target": "ModelRun",
           "cardinality": "one"
@@ -1204,6 +1199,11 @@
           "target": "",
           "cardinality": "one",
           "reverseOf": "thread"
+        },
+        "interpretedFrom": {
+          "target": "",
+          "cardinality": "one",
+          "reverseOf": "interpreted"
         },
         "mentions": {
           "target": "",

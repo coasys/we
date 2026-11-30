@@ -2692,14 +2692,14 @@ CollectionBlock extends WeNode:
   - version: number [we://version]
   - sourceRef: string [we://source_ref]
   - sourceName: string [we://source_name]
-  - autoExtract: boolean [we://auto_extract]
-  - extractionTargets: json [we://extraction_targets]
+  - autoInterpret: boolean [we://auto_interpret]
+  - interpretationTargets: json [we://interpretation_targets]
   Relations:
   - children: HasMany [we://child]
   - arranges: HasMany [we://arranges]
   - gathers: HasOne [we://gathers]
   - board: HasOne → CollectionBlock [we://board]
-  - extracted: HasMany [we://extracted]
+  - interpreted: HasMany [we://interpreted]
   - recognised: HasMany [we://recognised]
   - amendments: HasMany → Amendment [we://amendment]
 
@@ -2909,7 +2909,7 @@ Space extends WeNode:
   - defaultThemeId: string [we://default_theme_id]
   - enabledModules: json [we://enabled_modules]
   - enabledViews: json [we://enabled_views]
-  - extractionTargets: json [we://extraction_targets]
+  - interpretationTargets: json [we://interpretation_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
   - threadMode: string = 'fractal' [we://thread_mode]
   - moduleSettings: json [we://module_settings]
@@ -3065,7 +3065,7 @@ WeNode extends Ad4mModel:
   - thread: HasMany [we://thread]
   - inThread: HasOne [we://thread]
   - partOf: HasOne [we://child]
-  - extractedFrom: HasOne [we://extracted]
+  - interpretedFrom: HasOne [we://interpreted]
   - runs: HasMany → ModelRun [we://model_run]
   - generatedBy: HasOne → ModelRun [we://generated_by]
   - signals: HasMany → Signal [we://signal]
@@ -4465,7 +4465,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; adds to Space.landmarks; creates a SpaceLandmark (may write many records in one call)
 
 - ops.core.makeSpaceCollection — Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.
-  Params: space: string (required) — The space record’s id.; autoExtract: boolean — Whether it is interpreted as it grows.; extractionTargets: list — What it is interpreted for.
+  Params: space: string (required) — The space record’s id.; autoInterpret: boolean — Whether it is interpreted as it grows.; interpretationTargets: list — What it is interpreted for.
   Returns: a value, read in onSuccess as result
   Writes: creates a CollectionBlock; edits a Space
 
@@ -4555,7 +4555,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: creates a MutedAgent; deletes a MutedAgent (may write many records in one call, destructive)
 
 - ops.core.setCollectionInterpretation — Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.
-  Params: collection: string (required) — The collection.; autoExtract: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
+  Params: collection: string (required) — The collection.; autoInterpret: boolean — Interpreted as it grows, or not; absent leaves it.; entity: string — A model to add or remove; absent leaves the list.; on: boolean — Whether the model is wanted.; fallback: list — What the collection looks for while it holds no list of its own.
   Returns: nothing
   Writes: edits a CollectionBlock
 

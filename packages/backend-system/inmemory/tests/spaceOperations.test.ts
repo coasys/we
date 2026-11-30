@@ -238,7 +238,7 @@ describe('the space’s settings', () => {
 
   it('a collection’s interpretation: the switch, and one model in or out of its own list or the fallback', async () => {
     const call = await model('CollectionBlock').create(dataset, { kind: 'call' });
-    await run('setCollectionInterpretation', { collection: call.id, autoExtract: false });
+    await run('setCollectionInterpretation', { collection: call.id, autoInterpret: false });
     await run('setCollectionInterpretation', {
       collection: call.id,
       entity: 'Decision',
@@ -247,8 +247,8 @@ describe('the space’s settings', () => {
     });
     await run('setCollectionInterpretation', { collection: call.id, entity: 'TaskBlock', on: false });
     expect(await model('CollectionBlock').findOne(dataset, { where: { id: call.id } })).toMatchObject({
-      autoExtract: false,
-      extractionTargets: ['Decision'],
+      autoInterpret: false,
+      interpretationTargets: ['Decision'],
     });
   });
 
@@ -272,14 +272,14 @@ describe('the space’s settings', () => {
   it('makes the space’s collection once', async () => {
     const root = await run('makeSpaceCollection', {
       space: space.id,
-      autoExtract: true,
-      extractionTargets: ['TaskBlock'],
+      autoInterpret: true,
+      interpretationTargets: ['TaskBlock'],
     });
     expect((await stored()).root).toBe(root);
     expect(await model('CollectionBlock').findOne(dataset, { where: { id: root } })).toMatchObject({
       kind: 'channel',
       mode: 'feed',
-      autoExtract: true,
+      autoInterpret: true,
     });
     expect(await errorOf(run('makeSpaceCollection', { space: space.id }))).toBe('precondition:hasCollection');
   });

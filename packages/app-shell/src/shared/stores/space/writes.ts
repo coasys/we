@@ -123,14 +123,14 @@ export function createSpaceWrites(deps: SpaceWritesDeps) {
    */
   const pendingSaves = (ds: AppDataset): Partial<Space> => {
     const fields: Partial<Space> = {};
-    for (const field of ['extractionTargets'] as const) {
+    for (const field of ['interpretationTargets'] as const) {
       const save = heldSaves.get(`${ds.id}:${field}`);
       if (save) (fields as Record<string, unknown>)[field] = save.value;
     }
     return fields;
   };
 
-  const heldSaveFor = (ds: AppDataset, field: 'extractionTargets') => {
+  const heldSaveFor = (ds: AppDataset, field: 'interpretationTargets') => {
     const key = `${ds.id}:${field}`;
     let save = heldSaves.get(key);
     if (!save) {

@@ -630,7 +630,7 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.',
     params: {
       collection: { type: 'string', required: true, description: 'The collection.' },
-      autoExtract: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
+      autoInterpret: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
       entity: { type: 'string', description: 'A model to add or remove; absent leaves the list.' },
       on: { type: 'boolean', description: 'Whether the model is wanted.' },
       fallback: { type: 'list', description: 'What the collection looks for while it holds no list of its own.' },
@@ -638,15 +638,21 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     steps: [
       { find: { as: 'record', entity: 'CollectionBlock', where: { id: { $: 'collection' } }, one: true } },
       {
-        update: { entity: 'CollectionBlock', id: { $: 'collection' }, fields: { autoExtract: { $: 'autoExtract' } } },
-        when: { $: 'autoExtract == true || autoExtract == false' },
+        update: {
+          entity: 'CollectionBlock',
+          id: { $: 'collection' },
+          fields: { autoInterpret: { $: 'autoInterpret' } },
+        },
+        when: { $: 'autoInterpret == true || autoInterpret == false' },
       },
       {
         update: {
           entity: 'CollectionBlock',
           id: { $: 'collection' },
           fields: {
-            extractionTargets: { $: toggled('(record.extractionTargets ?? fallback ?? [])', 'entity', 'on == true') },
+            interpretationTargets: {
+              $: toggled('(record.interpretationTargets ?? fallback ?? [])', 'entity', 'on == true'),
+            },
           },
         },
         when: { $: 'entity' },
@@ -707,8 +713,8 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       'Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.',
     params: {
       space: spaceParam,
-      autoExtract: { type: 'boolean', description: 'Whether it is interpreted as it grows.' },
-      extractionTargets: { type: 'list', description: 'What it is interpreted for.' },
+      autoInterpret: { type: 'boolean', description: 'Whether it is interpreted as it grows.' },
+      interpretationTargets: { type: 'list', description: 'What it is interpreted for.' },
     },
     errors: { hasCollection: 'This space already has its collection.' },
     steps: [
@@ -726,8 +732,8 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
           fields: {
             kind: 'channel',
             mode: 'feed',
-            autoExtract: { $: 'autoExtract' },
-            extractionTargets: { $: 'extractionTargets' },
+            autoInterpret: { $: 'autoInterpret' },
+            interpretationTargets: { $: 'interpretationTargets' },
           },
         },
       },

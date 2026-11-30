@@ -79,18 +79,18 @@ export function describeJsonValues(name: string, harness: ConformanceHarness, ti
         const created = await Space().create(subject.dataset, {
           name: 'Edited',
           enabledViews: ['posts', 'board'],
-          extractionTargets: ['TaskBlock'],
+          interpretationTargets: ['TaskBlock'],
           moduleSettings: { call: { recording: true } },
         });
         await Space().update(subject.dataset, created.id, {
           enabledViews: ['board', 'posts'],
-          extractionTargets: [],
+          interpretationTargets: [],
           moduleSettings: '',
         });
         for (const row of await readBoth(created.id)) {
           expect(row.enabledViews).toEqual(['board', 'posts']);
           // An empty list is a value — "none" — which is not the same as never having said.
-          expect(row.extractionTargets).toEqual([]);
+          expect(row.interpretationTargets).toEqual([]);
           expect(row.moduleSettings ?? undefined).toBeUndefined();
         }
       },

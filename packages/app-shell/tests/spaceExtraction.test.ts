@@ -43,7 +43,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       name: 'The Bakery',
       autoInterpret: false,
     });
-    const own = (await CollectionBlock.create(handle, { kind: 'call', autoExtract: true })).id;
+    const own = (await CollectionBlock.create(handle, { kind: 'call', autoInterpret: true })).id;
     const inherits = (await CollectionBlock.create(handle, { kind: 'call' })).id;
     const { reactivity } = h;
     const admin = { yes: true };
@@ -129,7 +129,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const stored = await CollectionBlock.findOne((await h.datasets.get('ds-a')).handle, {
       where: { id: collections.inherits },
     });
-    expect(stored?.autoExtract).toBe(true);
+    expect(stored?.autoInterpret).toBe(true);
 
     setRoot(collections.own);
     admin.yes = false;
@@ -140,7 +140,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('narrows the space’s list to what could be extracted, and writes each switch on the one before', async () => {
-    const { extraction, spaces, h } = await build({ extractionTargets: ['TaskBlock', 'Retired'] as never });
+    const { extraction, spaces, h } = await build({ interpretationTargets: ['TaskBlock', 'Retired'] as never });
     expect(extraction.members.interpretationTargets()).toEqual(['TaskBlock']);
     await Promise.all([
       extraction.members.setInterpretationTarget('EventBlock', true),
@@ -148,7 +148,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ]);
     const ds = await h.datasets.get('ds-a');
     const [stored] = await Space.findAll(ds.handle, {});
-    expect(stored.extractionTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
-    expect(spaces.heldSpace(ds)?.extractionTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
+    expect(stored.interpretationTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
+    expect(spaces.heldSpace(ds)?.interpretationTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
   });
 });

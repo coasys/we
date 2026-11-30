@@ -143,7 +143,7 @@ const CORE_INTERPRETATION_TARGETS = interpretableEntities(CORE_MANIFEST);
  * shape in the prompt twice at the community's expense.
  *
  * Candidacy is which models may be extracted into, not which names the registry happens to resolve:
- * an adopted model whose manifest is not extractable resolves all the same.
+ * an adopted model whose manifest is not interpretable resolves all the same.
  */
 export function interpretationCandidatesOf(
   shapes: readonly { name: string; manifest: EntityManifest | null }[],

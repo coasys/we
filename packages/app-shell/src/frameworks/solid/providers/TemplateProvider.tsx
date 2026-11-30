@@ -234,7 +234,7 @@ export default function TemplateProvider() {
     fields: Record<string, unknown>,
     dataset?: DatasetProxy,
   ): Promise<Record<string, unknown>> {
-    if (entity !== 'CollectionBlock' || fields.mode !== 'feed' || 'autoExtract' in fields || !dataset) return fields;
+    if (entity !== 'CollectionBlock' || fields.mode !== 'feed' || 'autoInterpret' in fields || !dataset) return fields;
     const space =
       dataset === datasetStore.currentDataset()?.handle
         ? spaceStore.currentSpace()

@@ -191,7 +191,7 @@ const CASES: HostFunctionCase[] = [
 
   /* ---- generatedRun: whether a model made the record ---- */
   H('generatedRun', { record: { generatedBy: 'run:1' } }),
-  H('generatedRun', { record: { generatedBy: { id: 'run:2', kind: 'extraction' } } }),
+  H('generatedRun', { record: { generatedBy: { id: 'run:2', kind: 'interpretation' } } }),
   H('generatedRun', { record: { id: 'r:1' } }),
   H('generatedRun', { record: {} }),
   H('generatedRun', U),

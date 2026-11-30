@@ -18,9 +18,9 @@ const flush = async () => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-function manifestOf(name: string, extractable = false): EntityManifest {
+function manifestOf(name: string, interpretable = false): EntityManifest {
   const lowered = draftToManifest(
-    { ...emptyShapeDraft(), name, extractable, members: [draftMember({ name: 'title', required: true })] },
+    { ...emptyShapeDraft(), name, interpretable, members: [draftMember({ name: 'title', required: true })] },
     `${name.toLowerCase()}-uuid`,
   );
   if (!lowered.ok) throw new Error(lowered.errors.join('; '));

@@ -259,7 +259,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     `moduleSettings.ts` owns the resolution and the reasoning; this owns only the reading.
 
     A capability could be switched on and off four ways here and could not carry a single *value*,
-    which is why `autoInterpret` and `extractionTargets` are columns on the core `Space` entity.
+    which is why `autoInterpret` and `interpretationTargets` are columns on the core `Space` entity.
     Those two stay where they are — they are interpretation's configuration, and where that lands is a
     question about wires rather than about settings — but nothing new joins them.
   */

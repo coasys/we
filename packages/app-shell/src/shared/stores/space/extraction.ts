@@ -4,7 +4,7 @@
  * messages typed straight into it, and the extraction runtime modules reach. Part of `SpaceStore` —
  * see `../SpaceStore.ts`.
  *
- * The space's defaults are columns on its record (`autoInterpret`, `extractionTargets`); a collection
+ * The space's defaults are columns on its record (`autoInterpret`, `interpretationTargets`); a collection
  * holds a copy of its own, made when it was (see `collectionInterpretation` in `@we/entities`).
  */
 import {
@@ -32,7 +32,7 @@ import type { SpaceList } from './spaces';
 import type { SpaceWrites } from './writes';
 
 /** What a collection's extraction settings are read from — see `autoInterpretFor`. */
-const COLLECTION_SETTINGS_FIELDS = ['autoExtract', 'extractionTargets'] as const;
+const COLLECTION_SETTINGS_FIELDS = ['autoInterpret', 'interpretationTargets'] as const;
 
 export interface SpaceExtractionDeps extends SpaceContext {
   shapeStore: Pick<
@@ -81,7 +81,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     space reads false: a decision nobody has made is not a decision to spend somebody's LLM budget.
 
     A default and nothing more. Each collection holds its own answer, copied from this when it was
-    made (`CollectionBlock.autoExtract`); see `collectionInterpretation` in `@we/entities` for why a copy.
+    made (`CollectionBlock.autoInterpret`); see `collectionInterpretation` in `@we/entities` for why a copy.
   */
   const autoInterpret = memo<boolean>(() => currentSpace()?.autoInterpret === true);
 
@@ -90,14 +90,14 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
 
     Intersected with the candidates rather than trusted as stored, and that is load bearing: a name
     the dataset has no shape for fails `assertShapesInstalled` and takes the whole pass down, so
-    a list naming a model since deleted — or one whose `extractable` was withdrawn in a release —
+    a list naming a model since deleted — or one whose `interpretable` was withdrawn in a release —
     has to narrow quietly instead of breaking extraction for the space.
 
     Order follows the candidates, so a settings list reads the same way every time rather than in
     whatever order somebody happened to tick things.
   */
   const interpretationTargets = memo<string[]>(() =>
-    resolveSpaceInterpretationTargets(shapeStore.interpretationCandidates(), currentSpace()?.extractionTargets),
+    resolveSpaceInterpretationTargets(shapeStore.interpretationCandidates(), currentSpace()?.interpretationTargets),
   );
 
   /**
@@ -113,7 +113,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
    * watch for a call its participants had switched off for the moment it took to read.
    */
   const [collectionSettings, setCollectionSettings, updateCollectionSettings] = updatingSignal<
-    Record<string, { autoExtract?: boolean; extractionTargets?: unknown }>
+    Record<string, { autoInterpret?: boolean; interpretationTargets?: unknown }>
   >(reactivity, {});
   const [loadedCollections, setLoadedCollections] = reactivity.signal<ReadonlySet<string>>(new Set());
   const [askedCollections, setAskedCollections, updateAskedCollections] = updatingSignal<string[]>(reactivity, []);
@@ -159,7 +159,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
       updateCollectionSettings((current) => {
         const next = { ...current };
         for (const row of rows) {
-          next[row.id] = { autoExtract: row.autoExtract, extractionTargets: row.extractionTargets };
+          next[row.id] = { autoInterpret: row.autoInterpret, interpretationTargets: row.interpretationTargets };
         }
         return next;
       });
@@ -194,7 +194,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     if (!collectionId) return false;
     askCollection(collectionId);
     if (!loadedCollections().has(collectionId)) return false;
-    return resolveCollectionAutoInterpret(autoInterpret(), collectionSettings()[collectionId]?.autoExtract);
+    return resolveCollectionAutoInterpret(autoInterpret(), collectionSettings()[collectionId]?.autoInterpret);
   };
 
   /** The models one collection extracts: its own list, else the space's default, narrowed to the candidates. */
@@ -202,8 +202,8 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     askCollection(collectionId);
     return resolveCollectionInterpretationTargets(
       shapeStore.interpretationCandidates(),
-      currentSpace()?.extractionTargets,
-      collectionSettings()[collectionId]?.extractionTargets,
+      currentSpace()?.interpretationTargets,
+      collectionSettings()[collectionId]?.interpretationTargets,
     );
   };
 
@@ -224,7 +224,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
    */
   async function writeCollectionSettings(
     collectionId: string,
-    shown: { autoExtract?: boolean; extractionTargets?: string[] },
+    shown: { autoInterpret?: boolean; interpretationTargets?: string[] },
     args: Record<string, unknown>,
     what: string,
   ): Promise<void> {
@@ -254,8 +254,8 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
   const setAutoInterpretFor = (collectionId: string, on: boolean): Promise<void> =>
     writeCollectionSettings(
       collectionId,
-      { autoExtract: on },
-      { autoExtract: on },
+      { autoInterpret: on },
+      { autoInterpret: on },
       'whether this is interpreted as it happens',
     );
 
@@ -270,7 +270,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     const next = on ? [...new Set([...resolved, entity])] : resolved.filter((name) => name !== entity);
     await writeCollectionSettings(
       collectionId,
-      { extractionTargets: next },
+      { interpretationTargets: next },
       { entity, on, fallback: resolved },
       'what this interprets',
     );
@@ -323,10 +323,13 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     const liveCandidates =
       onScreen && shapeStore.interpretationCandidatesLoaded() ? shapeStore.interpretationCandidates() : undefined;
     const space = shownSpace ?? (ds ? (await Space.findAll(handle, { where: spaceSelfWhere(ds) }))[0] : undefined);
-    const own = liveSettings ?? { autoExtract: row?.autoExtract, extractionTargets: row?.extractionTargets };
+    const own = liveSettings ?? {
+      autoInterpret: row?.autoInterpret,
+      interpretationTargets: row?.interpretationTargets,
+    };
     /*
       Narrowed by candidacy — the same rule the live list intersects, read for this dataset —
-      not by resolvability: an adopted model whose manifest is not extractable resolves in the
+      not by resolvability: an adopted model whose manifest is not interpretable resolves in the
       registry all the same, and a check that only asks "does the name resolve" kept it. The
       resolvable check stays: a candidate whose class is not installed in this dataset yet has no
       shape there and would take the whole pass down.
@@ -344,16 +347,16 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
       installed.includes(entity) || getEntityForDataset(entity, handle) !== undefined;
     return {
       spaceName: space?.name,
-      spaceTargets: resolveSpaceInterpretationTargets(candidates, space?.extractionTargets).filter(resolvable),
+      spaceTargets: resolveSpaceInterpretationTargets(candidates, space?.interpretationTargets).filter(resolvable),
       // A record that could not be read has not said it inherits: the space's default must not start
       // a watch the record's own switch may forbid, and nothing re-registers it once the record arrives.
       auto:
         (liveSettings !== undefined || row !== undefined) &&
-        resolveCollectionAutoInterpret(space?.autoInterpret === true, own.autoExtract),
+        resolveCollectionAutoInterpret(space?.autoInterpret === true, own.autoInterpret),
       classes: resolveCollectionInterpretationTargets(
         candidates,
-        space?.extractionTargets,
-        own.extractionTargets,
+        space?.interpretationTargets,
+        own.interpretationTargets,
       ).filter(resolvable),
     };
   }
@@ -465,23 +468,23 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     const ds = targetDataset(spaceUuid);
     const space = ds ? heldSpace(ds) : undefined;
     if (!ds || !space) return;
-    const save = heldSaveFor(ds, 'extractionTargets');
+    const save = heldSaveFor(ds, 'interpretationTargets');
     const isNewest = save.ops.begin();
-    const base = save.pending > 0 && save.value !== undefined ? save.value : space.extractionTargets;
+    const base = save.pending > 0 && save.value !== undefined ? save.value : space.interpretationTargets;
     const current = entityListOf(base) ?? LEGACY_INTERPRETATION_TARGETS;
     const next = new Set(current);
     if (on) next.add(entity);
     else next.delete(entity);
-    const extractionTargets = [...next];
-    save.value = extractionTargets;
+    const interpretationTargets = [...next];
+    save.value = interpretationTargets;
     save.pending += 1;
     try {
-      publishSpaceFields(ds, { extractionTargets });
-      await queueHeldWrite(save, async () => writeSpaceFields(ds, space, { extractionTargets }, isNewest));
-      save.confirmed = extractionTargets;
+      publishSpaceFields(ds, { interpretationTargets });
+      await queueHeldWrite(save, async () => writeSpaceFields(ds, space, { interpretationTargets }, isNewest));
+      save.confirmed = interpretationTargets;
     } catch (error) {
       // Only the newest save takes the paint back — an earlier one failing leaves the later one's.
-      if (isNewest()) publishSpaceFields(ds, { extractionTargets: save.confirmed });
+      if (isNewest()) publishSpaceFields(ds, { interpretationTargets: save.confirmed });
       throw error;
     } finally {
       endHeldSave(save);

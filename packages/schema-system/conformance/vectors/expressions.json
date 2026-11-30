@@ -3537,11 +3537,11 @@
     {
       "id": "bundle.042",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Extracted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `",
+      "source": "row.interpretedFrom || row.id in first(local.inspectedCall).interpreted ? `Extracted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `",
       "env": "stock",
       "core": false,
       "result": "Added by  · ",
-      "print": "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Extracted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `"
+      "print": "row.interpretedFrom || row.id in first(local.inspectedCall).interpreted ? `Extracted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `"
     },
     {
       "id": "bundle.043",

@@ -833,7 +833,7 @@
         "record": {
           "generatedBy": {
             "id": "run:2",
-            "kind": "extraction"
+            "kind": "interpretation"
           }
         }
       },

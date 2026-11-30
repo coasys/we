@@ -500,7 +500,7 @@
         "enabledViews": {
           "type": "json"
         },
-        "extractionTargets": {
+        "interpretationTargets": {
           "type": "json"
         },
         "moduleSettings": {
