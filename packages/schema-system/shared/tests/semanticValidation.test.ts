@@ -1135,7 +1135,7 @@ describe('WE-host-only store members', () => {
     expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'info')).toEqual([]);
   });
 
-  it('says nothing about a member written under its profile namespace', () => {
+  it('says nothing about a member written under its contract namespace', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'navigation.currentPath' }] },
       { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } } },
@@ -1156,7 +1156,7 @@ describe('WE-host-only store members', () => {
     expect(found[0].message).toContain('sessionStore.bootState ×2');
   });
 
-  it('refuses a profile member named under the store that holds it, naming the namespace', () => {
+  it('refuses a contract member named under the store that holds it, naming the namespace', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'routeStore.currentPath' }] },
       { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate', args: ['~/'] } } },
@@ -1164,10 +1164,10 @@ describe('WE-host-only store members', () => {
     const errors = validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error');
     expect(errors.map((e) => e.message)).toEqual([
       expect.stringContaining(
-        'routeStore.currentPath is not reachable under its store: it is a profile member, written navigation.currentPath',
+        'routeStore.currentPath is not reachable under its store: it is a contract member, written navigation.currentPath',
       ),
       expect.stringContaining(
-        'routeStore.navigate is not reachable under its store: it is a profile member, written navigation.navigate',
+        'routeStore.navigate is not reachable under its store: it is a contract member, written navigation.navigate',
       ),
     ]);
   });

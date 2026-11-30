@@ -1,10 +1,10 @@
-# Capability profiles: members
+# Host contracts: members
 
-Every member of every profile, with its shape, its arguments, its capability group and the change
+Every member of every contract, with its shape, its arguments, its capability group and the change
 events it is part of. The normative rules for reading this listing are in [the README](README.md);
-the same data, for tooling, is [`profiles.json`](profiles.json).
+the same data, for tooling, is [`contracts.json`](contracts.json).
 
-| Profile | Namespace | Version | Members |
+| Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.1.0 | 12 |
 | [View state](#view-state) | `viewState` | 0.1.0 | 15 |
@@ -86,7 +86,7 @@ the same data, for tooling, is [`profiles.json`](profiles.json).
 
 ## layout
 
-**Layout, version 0.1.0, written under `layout`.** How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this profile out and still provides view-state.
+**Layout, version 0.1.0, written under `layout`.** How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.
 
 ### State
 
@@ -164,7 +164,7 @@ the same data, for tooling, is [`profiles.json`](profiles.json).
 
 ## space-settings
 
-**Space settings, version 0.1.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this profile’s.
+**Space settings, version 0.1.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.
 
 ### State
 
@@ -182,7 +182,7 @@ the same data, for tooling, is [`profiles.json`](profiles.json).
 | --- | --- | --- | --- | --- | --- |
 | `spaceSettings.prepareSpaceImage` | `field: 'avatar' \| 'coverImage'`, `image: File` | `space-settings` | no | — | Makes a picture the person chose into what the space’s record stores for that field — sized for it — and answers with it, for `ops.core.setSpaceImage` to write. Stores nothing itself. |
 | `spaceSettings.setViewVisible` | `viewId: string`, `visible: boolean` | `space-settings` | no | `space` | Shows or hides a section for this person only, without changing what the community has. The sections `navigation` lists follow (its `space` event). |
-| `spaceSettings.setModuleVisible` | `moduleId: string`, `visible: boolean` | `space-settings` | no | — | Shows or hides a module for this person only, without changing what the community runs. Nothing else in a profile reads which modules this person hides, so no event follows. |
+| `spaceSettings.setModuleVisible` | `moduleId: string`, `visible: boolean` | `space-settings` | no | — | Shows or hides a module for this person only, without changing what the community runs. Nothing else in a contract reads which modules this person hides, so no event follows. |
 | `spaceSettings.setMyModuleSetting` | `group: string`, `key: string`, `value?: unknown` | `space-settings` | no | `settings` | Sets this person’s own value of one setting in the space on screen; with no value, clears it. |
 
 ### Events
@@ -231,5 +231,5 @@ the same data, for tooling, is [`profiles.json`](profiles.json).
 
 ---
 
-Generated from [`profiles.ts`](../../../packages/schema-system/shared/src/profiles/profiles.ts) by
-`pnpm --filter @we/schema-shared generate:profiles`, which the package build runs. Do not edit it by hand.
+Generated from [`contracts.ts`](../../../packages/schema-system/shared/src/contracts/contracts.ts) by
+`pnpm --filter @we/schema-shared generate:contracts`, which the package build runs. Do not edit it by hand.

@@ -1,27 +1,27 @@
 import type { StoreEntry } from '@we/schema-shared';
-import { CAPABILITY_PROFILES } from '@we/schema-shared';
+import { HOST_CONTRACTS } from '@we/schema-shared';
 
 /**
- * The store entries as a template sees them: each capability profile's members moved out of the
- * stores that hold them into an entry for the profile's namespace, which carries the store of each
- * member as `homes`. The namespaces come first, in the profiles' order and each in its profile's
+ * The store entries as a template sees them: each host contract's members moved out of the
+ * stores that hold them into an entry for the contract's namespace, which carries the store of each
+ * member as `homes`. The namespaces come first, in the contracts' order and each in its contract's
  * member order, so the reference shows what travels before what is WE's.
  *
- * `homes` is the host's own table (`PROFILE_HOMES` in the template surface), by namespace then
+ * `homes` is the host's own table (`CONTRACT_HOMES` in the template surface), by namespace then
  * member. A member a store does not declare is left out, as the bag would leave it out.
  */
-export function profileNamespaces(
+export function contractNamespaces(
   entries: readonly StoreEntry[],
   homes: ReadonlyMap<string, ReadonlyMap<string, string>>,
 ): StoreEntry[] {
   const stores = new Map(entries.map((entry) => [entry.name, { ...entry, state: { ...entry.state } }]));
   const namespaces: StoreEntry[] = [];
 
-  for (const profile of CAPABILITY_PROFILES) {
-    const byMember = homes.get(profile.namespace);
-    if (!byMember) throw new Error(`the host keeps no members of the ${profile.id} profile`);
-    const entry: StoreEntry = { name: profile.namespace, state: {}, actions: [], homes: {} };
-    for (const { path } of profile.members) {
+  for (const contract of HOST_CONTRACTS) {
+    const byMember = homes.get(contract.namespace);
+    if (!byMember) throw new Error(`the host keeps no members of the ${contract.id} contract`);
+    const entry: StoreEntry = { name: contract.namespace, state: {}, actions: [], homes: {} };
+    for (const { path } of contract.members) {
       const member = path.slice(path.indexOf('.') + 1);
       const home = byMember.get(member);
       const store = home ? stores.get(home) : undefined;

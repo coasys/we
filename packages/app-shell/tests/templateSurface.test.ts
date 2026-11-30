@@ -25,8 +25,8 @@ import {
   buildTemplateBag,
   CAPABILITY_GROUPS,
   CHROME_TIER,
+  CONTRACT_HOMES,
   inspectTemplateSurface,
-  PROFILE_HOMES,
   SPACE_TIER,
   TEMPLATE_SURFACE,
 } from '../src/shared/registries/templateSurface';
@@ -570,7 +570,7 @@ describe('a template cannot send a chat question or pick its scope', () => {
   });
 });
 
-describe('profile namespaces', () => {
+describe('contract namespaces', () => {
   const asked = <T>(fn: () => T): T => runWithGesture({ at: {} as Event }, fn);
 
   function bagOver(gesture?: 'enforce' | 'report') {
@@ -594,14 +594,14 @@ describe('profile namespaces', () => {
     return { bag, calls, params, move: (id: string) => (space = { id }) };
   }
 
-  it('reach a profile member under its namespace and never under its store', () => {
+  it('reach a contract member under its namespace and never under its store', () => {
     const { bag } = bagOver();
     expect(Object.keys(bag.navigation).sort()).toEqual(['navigate', 'params']);
     expect(Object.keys(bag.spaceSettings).sort()).toEqual(['currentSpace', 'setViewVisible']);
     expect('params' in bag.routeStore).toBe(false);
     expect('navigate' in bag.routeStore).toBe(false);
     expect('currentSpace' in bag.spaceStore).toBe(false);
-    // What no profile holds stays under the store, so the name says it is WE's.
+    // What no contract holds stays under the store, so the name says it is WE's.
     expect('policy' in bag.spaceStore).toBe(true);
   });
 
@@ -632,7 +632,7 @@ describe('profile namespaces', () => {
     expect(Object.keys(bag.navigation)).toEqual(['navigate']);
   });
 
-  it('are what the surface inspection classifies, and a store path to a profile member is absent', () => {
+  it('are what the surface inspection classifies, and a store path to a contract member is absent', () => {
     const schema = {
       type: 'Column',
       children: [
@@ -659,7 +659,7 @@ describe('profile namespaces', () => {
   });
 
   it('cover every namespace’s stores with a classification', () => {
-    for (const stores of Object.values(PROFILE_HOMES))
+    for (const stores of Object.values(CONTRACT_HOMES))
       for (const [store, members] of Object.entries(stores))
         for (const member of members) expect(TEMPLATE_SURFACE[store]?.[member], `${store}.${member}`).toBeDefined();
   });

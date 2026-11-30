@@ -40,9 +40,9 @@
  * ## What another host provides
  *
  * This file is WE's bag. Which of its members a template may expect of any host is a separate
- * question, answered by the capability profiles (`profiles/` in `@we/schema-shared`): seven versioned
- * member lists, each member keeping the group it has here. `capabilityProfiles.test.ts` holds the
- * two together. A member outside every profile is WE-host-only, and the validator says so.
+ * question, answered by the host contracts (`contracts/` in `@we/schema-shared`): seven versioned
+ * member lists, each member keeping the group it has here. `hostContracts.test.ts` holds the
+ * two together. A member outside every contract is WE-host-only, and the validator says so.
  */
 import { RENDERER_BINDING_NAMES } from '@we/backend-shared';
 import { memberAmbient, memberKind } from '@we/module-shared';
@@ -1780,10 +1780,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 };
 
 /**
- * Where WE keeps each capability profile member: by profile namespace, the store whose member of the
+ * Where WE keeps each host contract member: by contract namespace, the store whose member of the
  * same name implements it.
  *
- * A profile member is written under its profile's namespace — `navigation.params`,
+ * A contract member is written under its contract's namespace — `navigation.params`,
  * `viewState.openPanel` — and the bag builds each namespace as a thin object over these store
  * members: the same accessor, tagged as the store's would be, and the same gesture gate and grant on
  * each action. It is not also reachable under its store. The store is how WE happens to be built
@@ -1792,10 +1792,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
  * stores. A store name in a template therefore always means a member that works only in WE.
  *
  * Classification stays per store, in `TEMPLATE_SURFACE`, so the group a member is granted under is
- * said once. `capabilityProfiles.test.ts` holds this table to the profiles: every member homed once,
+ * said once. `hostContracts.test.ts` holds this table to the contracts: every member homed once,
  * in a store that classifies it.
  */
-export const PROFILE_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   navigation: {
     routeStore: ['currentPath', 'segments', 'templateSegments', 'params', 'navigate', 'setParam', 'back'],
     spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef'],
@@ -1850,10 +1850,10 @@ export const PROFILE_HOMES: Readonly<Record<string, Readonly<Record<string, read
   },
 };
 
-/** By store, then member: the profile namespace a store member is reached under. */
+/** By store, then member: the contract namespace a store member is reached under. */
 const NAMESPACE_OF: ReadonlyMap<string, ReadonlyMap<string, string>> = (() => {
   const out = new Map<string, Map<string, string>>();
-  for (const [namespace, stores] of Object.entries(PROFILE_HOMES))
+  for (const [namespace, stores] of Object.entries(CONTRACT_HOMES))
     for (const [store, members] of Object.entries(stores)) {
       const byMember = out.get(store) ?? new Map<string, string>();
       for (const member of members) byMember.set(member, namespace);
@@ -1862,9 +1862,9 @@ const NAMESPACE_OF: ReadonlyMap<string, ReadonlyMap<string, string>> = (() => {
   return out;
 })();
 
-/** The store holding a profile namespace's member in WE, or undefined when the namespace has none. */
-export function profileHome(namespace: string, member: string): string | undefined {
-  const stores = PROFILE_HOMES[namespace];
+/** The store holding a contract namespace's member in WE, or undefined when the namespace has none. */
+export function contractHome(namespace: string, member: string): string | undefined {
+  const stores = CONTRACT_HOMES[namespace];
   if (!stores) return undefined;
   return Object.keys(stores).find((store) => stores[store].includes(member));
 }
@@ -2068,9 +2068,9 @@ function operationNamespaces(
  * every such answer is an oracle. What is copied is the member itself — an accessor stays the
  * store's accessor — so a read through the bag is as reactive as one on the store.
  *
- * Three kinds of name come out: data (`record`, `ops`, `$query` through the bindings), the profile
- * namespaces (`navigation`, `viewState`, …, from {@link PROFILE_HOMES}), and the stores, holding only
- * what no profile does.
+ * Three kinds of name come out: data (`record`, `ops`, `$query` through the bindings), the contract
+ * namespaces (`navigation`, `viewState`, …, from {@link CONTRACT_HOMES}), and the stores, holding only
+ * what no contract does.
  */
 export function buildTemplateBag<T extends Record<string, unknown>>(
   stores: T,
@@ -2081,8 +2081,8 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
   // the bag where naming a space is the point rather than the danger. See `MemberSpec.arity`.
   const mayNameASpace = granted.has('space-admin');
   const bag: Record<string, unknown> = {};
-  // The profile namespaces, filled from whichever of their stores the host passed.
-  const profiles: Record<string, Record<string, unknown>> = {};
+  // The contract namespaces, filled from whichever of their stores the host passed.
+  const contracts: Record<string, Record<string, unknown>> = {};
 
   for (const key of Object.keys(stores)) {
     /*
@@ -2148,9 +2148,9 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
       const spec = members[name];
       if (spec === undefined || spec === WIRING) continue;
       if (!granted.has(spec.group)) continue;
-      // A profile member goes into its profile's namespace instead, and only there.
+      // A contract member goes into its contract's namespace instead, and only there.
       const namespace = homed?.get(name);
-      const into = namespace ? (profiles[namespace] ??= {}) : filtered;
+      const into = namespace ? (contracts[namespace] ??= {}) : filtered;
 
       if (spec.kind === 'state') {
         /*
@@ -2233,7 +2233,7 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
     }
     bag[key] = filtered;
   }
-  Object.assign(bag, profiles);
+  Object.assign(bag, contracts);
 
   return bag as T;
 }
@@ -2290,15 +2290,15 @@ const EXPRESSION_ROOTS = new Set([
 ]);
 
 /**
- * A reference's root and member, and the classification the bag would build it from. A profile
- * namespace's member is classified where its store holds it; a profile member named under its store
+ * A reference's root and member, and the classification the bag would build it from. A contract
+ * namespace's member is classified where its store holds it; a contract member named under its store
  * has none, since the bag does not put it there.
  */
 function classify(path: string): { store: string; member: string; spec: Classification | undefined } | null {
   const [store, member] = path.split('.');
   if (!store || !member) return null;
-  if (store in PROFILE_HOMES) {
-    const home = profileHome(store, member);
+  if (store in CONTRACT_HOMES) {
+    const home = contractHome(store, member);
     return { store, member, spec: home ? TEMPLATE_SURFACE[home]?.[member] : undefined };
   }
   if (NAMESPACE_OF.get(store)?.has(member)) return { store, member, spec: undefined };
@@ -2418,16 +2418,16 @@ export function inspectTemplateSurface(
     if (
       !parsed ||
       (TEMPLATE_SURFACE[parsed.store] === undefined &&
-        !(root in PROFILE_HOMES) &&
+        !(root in CONTRACT_HOMES) &&
         (EXPRESSION_ROOTS.has(root) || !/Store$/.test(root)))
     )
       continue;
     /*
-      A profile namespace with a member no profile has: a row an enclosing `$each` bound under the
+      A contract namespace with a member no contract has: a row an enclosing `$each` bound under the
       same name (`as: 'layout'`, then `layout.name`), or a typo. Neither is a grant question — the
       validator, which knows the bound names, reports the second.
     */
-    if (root in PROFILE_HOMES && !profileHome(root, parsed.member)) continue;
+    if (root in CONTRACT_HOMES && !contractHome(root, parsed.member)) continue;
     if (parsed.spec === undefined || parsed.spec === WIRING) {
       // Unclassified or host wiring. Blocked either way — an undecided member is not an open one —
       // but with a null group, so a caller can word "there is no such thing" differently from

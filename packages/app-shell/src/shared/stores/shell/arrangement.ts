@@ -2,7 +2,7 @@
  * What the reader has done to the arrangement, and what the interface declared: where each panel was
  * put and how recently it was touched, the panels closed, the instances open, the home lanes' widths
  * and folds, the layouts saved by name — and the declarations those are read against. Everything a
- * view-state profile member answers is here; the geometry that draws it is `docks.ts`.
+ * view-state contract member answers is here; the geometry that draws it is `docks.ts`.
  * Part of `ShellStore` — see `../ShellStore.ts`.
  */
 import { type FloatPlacement, frontOf } from '@shared/dockGeometry';

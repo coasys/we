@@ -5,7 +5,7 @@
  * `storeEntries` is the structured source of truth; the `stores` text is derived from it.
  */
 
-import { CAPABILITY_PROFILES, HOST_ONLY_EQUIVALENTS, NEUTRAL_NAMESPACES, PROFILE_NAMESPACES } from '@we/schema-shared';
+import { CONTRACT_NAMESPACES, HOST_CONTRACTS, HOST_ONLY_EQUIVALENTS, NEUTRAL_NAMESPACES } from '@we/schema-shared';
 
 import type { StoreEntry } from '../types.js';
 
@@ -2399,7 +2399,7 @@ export function generateStoresText(entries: StoreEntry[], undescribed: string[] 
     'Stores provide state (readable values) and actions (methods) for dynamic logic in schemas.',
     'Read state in an expression ({ "$": "storeName.member" }) and call actions with $invoke.',
     'For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).',
-    ...profilesIntro(),
+    ...contractsIntro(),
   ];
 
   for (const entry of entries) {
@@ -2412,14 +2412,14 @@ export function generateStoresText(entries: StoreEntry[], undescribed: string[] 
       documentation is a smaller problem than absent documentation that reads as absent capability.
     */
     const desc = descriptions[entry.name] ?? { state: {}, actions: {} };
-    const profile = PROFILE_NAMESPACES.get(entry.name);
-    // A store every member of which belongs to a profile has nothing left a template names under it.
-    if (!profile && !Object.keys(entry.state).length && !entry.actions.length) continue;
+    const contract = CONTRACT_NAMESPACES.get(entry.name);
+    // A store every member of which belongs to a contract has nothing left a template names under it.
+    if (!contract && !Object.keys(entry.state).length && !entry.actions.length) continue;
 
     lines.push('');
     lines.push(
-      profile
-        ? `${entry.name} (the ${profile.id} profile, ${profile.version}):`
+      contract
+        ? `${entry.name} (the ${contract.id} contract, ${contract.version}):`
         : NEUTRAL_NAMESPACES.has(entry.name)
           ? `${entry.name} (every host):`
           : `${entry.name} (WE-host-only):`,
@@ -2444,19 +2444,19 @@ export function generateStoresText(entries: StoreEntry[], undescribed: string[] 
 }
 
 /*
-  The capability profiles, said before any store so a model reaches for them first.
+  The host contracts, said before any store so a model reaches for them first.
 
   The intro is the part of this section every lookup carries, whichever stores it asks for, so it
-  holds the profiles whole: a model choosing between two members has to see every namespace to know
+  holds the contracts whole: a model choosing between two members has to see every namespace to know
   which one travels. Each namespace's own entry, listed first below, describes its members.
 */
-function profilesIntro(): string[] {
+function contractsIntro(): string[] {
   return [
     '',
-    `Capability profiles come first. A profile's members are written under its namespace — ${CAPABILITY_PROFILES.map((profile) => profile.namespace).join(', ')} — and every host providing the profile offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.policy) works only in WE: it is WE-host-only, the validator reports it, and where it has a neutral equivalent its entry names it. A profile member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.`,
-    ...CAPABILITY_PROFILES.map(
-      (profile) =>
-        `- ${profile.namespace} (${profile.id} ${profile.version}): ${profile.members.map((member) => member.path.slice(profile.namespace.length + 1)).join(', ')}`,
+    `Host contracts come first. A contract's members are written under its namespace — ${HOST_CONTRACTS.map((contract) => contract.namespace).join(', ')} — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.policy) works only in WE: it is WE-host-only, the validator reports it, and where it has a neutral equivalent its entry names it. A contract member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.`,
+    ...HOST_CONTRACTS.map(
+      (contract) =>
+        `- ${contract.namespace} (${contract.id} ${contract.version}): ${contract.members.map((member) => member.path.slice(contract.namespace.length + 1)).join(', ')}`,
     ),
   ];
 }
@@ -2468,7 +2468,7 @@ const hostOnlyNote = (store: string, key: string): string => {
 
 /**
  * The prose block for the reference, built from the hand-authored entries — stores as they are
- * declared, before the profile members move to their namespaces.
+ * declared, before the contract members move to their namespaces.
  *
  * Kept as a default export for consumers that only want the hand-authored view; `generate.ts` calls
  * `generateStoresText` again over the *merged* entries instead, so the documented list and the list

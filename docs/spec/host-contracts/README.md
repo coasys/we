@@ -1,36 +1,36 @@
-# Capability profiles
+# Host contracts
 
-**Spec version 1.0.** Each profile carries its own semantic version, and every profile is still a
+**Spec version 1.0.** Each contract carries its own semantic version, and every contract is still a
 draft at `0.x` ([Versioning](#versioning)).
 
 A template reads and changes records through neutral surfaces every host provides: `$query`,
 `record.*` and declared operations ([Template format](../template/README.md),
 [Operations](../operations/README.md)). Some of what a template needs is not records: where the person
 is, what they are looking at and how it is arranged, who else is here, who people are, the space the
-template is drawn in, and which template and theme are on screen. A **capability profile** is a named, versioned contract for that host state: a
+template is drawn in, and which template and theme are on screen. A **host contract** is a named, versioned description of that host state: a
 list of members, each a piece of state a template reads or an action it calls, and the change events
 that say when the state moves.
 
-A host provides profiles. How it holds the state behind them, and how it notices a change, is the
+A host provides contracts. How it holds the state behind them, and how it notices a change, is the
 host's own: a signal graph, a struct updated each frame, a server round trip. This spec says what a
 template can rely on, never how a host is built.
 
-> **Why profiles.** Without them a template can name anything its first host happens to hold, and
-> every member becomes part of the contract by accident. Seven coarse profiles are few enough for
+> **Why contracts.** Without them a template can name anything its first host happens to hold, and
+> every member becomes part of the contract by accident. Seven coarse contracts are few enough for
 > another host to implement on purpose and to test against, and coarse enough that a template's
 > needs are a short list.
 
 ## Contents
 
-| File                             | What it holds                                                                                            |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [This file](#the-profiles)       | What a profile is, its members and events, grants, providing one, WE-host-only, versioning, conformance. |
-| [Members](members.md)            | Every member of every profile: shape, arguments, group, events. Generated from the definitions.          |
-| [`profiles.json`](profiles.json) | The same, as data, for tooling and for a host checking itself. Generated.                                |
+| File                               | What it holds                                                                                             |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [This file](#the-contracts)        | What a contract is, its members and events, grants, providing one, WE-host-only, versioning, conformance. |
+| [Members](members.md)              | Every member of every contract: shape, arguments, group, events. Generated from the definitions.          |
+| [`contracts.json`](contracts.json) | The same, as data, for tooling and for a host checking itself. Generated.                                 |
 
-## The profiles
+## The contracts
 
-| Profile                                       | What it covers                                                                                                                                                             |
+| Contract                                      | What it covers                                                                                                                                                             |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`navigation`](members.md#navigation)         | The address and moving around it: the path, its query, the person's spaces, the sections of the one on screen.                                                             |
 | [`view-state`](members.md#view-state)         | What is on screen and never stored in a space: the panels a template declared and their instances, scrolling to something, named clocks. Every host that draws has these.  |
@@ -40,23 +40,23 @@ template can rely on, never how a host is built.
 | [`space-settings`](members.md#space-settings) | The space a template is drawn in, what this person sees of it and their own settings for it. The space's own record changes through its operations.                        |
 | [`appearance`](members.md#appearance)         | Which template and theme this person sees and may choose between: those on offer, those on screen, switching, and their own choice for the space on screen.                |
 
-The listing in [Members](members.md) and [`profiles.json`](profiles.json) is normative; the
+The listing in [Members](members.md) and [`contracts.json`](contracts.json) is normative; the
 descriptions in it are part of each member's meaning.
 
 ## Members
 
 A member has a **name**, a **kind**, a **capability group**, and either a **shape** or **arguments**.
 
-- **The name** is what a template writes: the profile's **namespace** and the member, read as
-  `{ "$": "navigation.params.id" }` or called as `{ "$invoke": "navigation.navigate" }`. Each profile
+- **The name** is what a template writes: the contract's **namespace** and the member, read as
+  `{ "$": "navigation.params.id" }` or called as `{ "$invoke": "navigation.navigate" }`. Each contract
   has one namespace, the camelCase of its id where they differ: `navigation`, `viewState`, `layout`,
   `presence`, `identity`, `spaceSettings`, `appearance`. A member's name is unique across the
-  profiles. The namespace says nothing about how the host holds the value; another host provides
+  contracts. The namespace says nothing about how the host holds the value; another host provides
   `navigation.params` by that name whatever it keeps behind it.
-- A host MUST provide a profile member under its namespace and MUST NOT provide it under any other
+- A host MUST provide a contract member under its namespace and MUST NOT provide it under any other
   name. A template that names one some other way — under a store its first host happened to keep it
   in — names nothing, and a validator SHOULD say which name to write. So the first segment of a name
-  tells a reader whether it travels: a profile namespace does; any other host name is
+  tells a reader whether it travels: a contract namespace does; any other host name is
   [host-only](#we-host-only).
 - **State** is read in expressions. Its **shape** is written as a type expression (`string`,
   `string[]`, `Record<string, string>`, `{ id: string, … }[]`); a capitalised name such as `Space` is
@@ -65,14 +65,14 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
   never changes anything.
 - **An action** is called through `$invoke` with its **arguments**, in order. A host MUST accept every
   argument listed and MUST ignore arguments beyond them: a template-tier call passes no more, and a
-  host that read extra arguments could be steered by a template past what the profile promises. What
-  an action answers is not part of the profile unless its description says so.
+  host that read extra arguments could be steered by a template past what the contract promises. What
+  an action answers is not part of the contract unless its description says so.
 - **Ambient** actions change only what this person is looking at and MAY run with nobody asking; every
   other action runs only during a gesture ([Gestures](../template/safety.md#gestures)).
 
 ## Change events
 
-Each profile lists its **events**: the changes a template can observe, each naming the state members
+Each contract lists its **events**: the changes a template can observe, each naming the state members
 whose values it moves. A member's listing names the events that change it (for state) or that it may
 cause (for an action).
 
@@ -80,7 +80,7 @@ cause (for an action).
   drawn from them is drawn again. A template never sees half an event: after a navigation,
   `navigation.currentPath` and `navigation.params` describe the same address.
 - A state member changes only through an event that names it. An action changes only state its
-  events name, and the events of other profiles its description names (showing a section changes
+  events name, and the events of other contracts its description names (showing a section changes
   the sections `navigation` lists).
 - How a host delivers an event (a notification, a re-read, a frame) is its own; only what reads
   return before and after is specified.
@@ -88,27 +88,27 @@ cause (for an action).
 ## Grants
 
 Every member carries the [capability group](../template/safety.md#capability-grants) that grants it.
-A profile says what a host provides; the group still decides whether a template may have it, exactly
-as for anything else in the bag. A template granted some of a profile's groups sees those members
+A contract says what a host provides; the group still decides whether a template may have it, exactly
+as for anything else in the bag. A template granted some of a contract's groups sees those members
 and not the others, which are absent rather than blocked.
 
-A profile groups members by what they are, not by the group that grants them, so one profile can hold
-members of several groups and one group can grant members of several profiles: `currentSpace` is in
+A contract groups members by what they are, not by the group that grants them, so one contract can hold
+members of several groups and one group can grant members of several contracts: `currentSpace` is in
 `space-settings` and `mutedDids` and `readMarkers` are in `identity`, and all three grant as `content`;
-the address is in `navigation` and grants as `view-state`. Which profile a member is in says what a
+the address is in `navigation` and grants as `view-state`. Which contract a member is in says what a
 host must provide alongside it; which group it is in says whether a template may have it.
 
 Actions in `space-settings` and `appearance` are pinned to the space on screen: none takes an argument
 naming another space, and a host MUST NOT let one reach another.
 
-## Providing a profile
+## Providing a contract
 
-A host that **provides** a profile at a version MUST provide every member that version lists, with
-the shapes, arguments and events it gives. A host MAY provide several profiles, all seven, or none. A
-host that does not provide a profile answers its members as it answers any name outside the bag: no
+A host that **provides** a contract at a version MUST provide every member that version lists, with
+the shapes, arguments and events it gives. A host MAY provide several contracts, all seven, or none. A
+host that does not provide a contract answers its members as it answers any name outside the bag: no
 value, and an action that does nothing ([Degradation](../template/degradation-and-versioning.md#degradation)).
 
-A host SHOULD say which profiles, at which versions, it provides.
+A host SHOULD say which contracts, at which versions, it provides.
 
 A host that provides `layout` provides `view-state` too: the panels a layout arranges are the ones
 `view-state` declares and opens. The other way round does not hold. A host that shows one panel at a
@@ -116,10 +116,10 @@ time, a phone, or a host that renders a page once and sends it MAY provide `view
 a declared panel and opening an instance still mean what they say, and nothing in `view-state` reads
 how panels are arranged.
 
-A host shows it provides a profile by passing that profile's vectors ([Conformance](#conformance)).
+A host shows it provides a contract by passing that contract's vectors ([Conformance](#conformance)).
 
 `layout` is the contract, not how WE arranges its docks. What a template may ask of a host is the
-profile's members and what its vectors say they do; WE's dock kernel
+contract's members and what its vectors say they do; WE's dock kernel
 (`packages/app-shell/src/shared/kernels/dockLayout.ts`, with its recorded scenarios) is how WE
 computes its own chrome, and a host uses it only if it wants WE's arrangement. A host that docks
 panels some other way, or not at all, conforms to `layout` without it. Two of WE's kernels are
@@ -127,39 +127,39 @@ different: board arrangement and tree ranks answer with data other members of a 
 card a column shows and where a card sits — so a host that draws boards or trees MUST give their
 answers.
 
-A template names the profiles it needs, by id, in `meta.requires.profiles`
+A template names the contracts it needs, by id, in `meta.requires.contracts`
 ([Declaring what a template requires](../template/catalogs.md#declaring-what-a-template-requires)),
 so a host can say what it lacks before drawing. Writing the list declares the template portable, and a
-validator then errs on a profile it names but does not list and warns on every host-only member it uses.
+validator then errs on a contract it names but does not list and warns on every host-only member it uses.
 
 ## WE-host-only
 
-A member a host offers templates outside every profile is **host-only**: it works on that host and
+A member a host offers templates outside every contract is **host-only**: it works on that host and
 nowhere else. WE writes each under the store that holds it (`spaceStore.policy`), so a store name
 in a template always means a host-only member. WE's own host has many: its account and runtime settings, its library and editor, and
 view models and writes that predate the neutral surfaces.
 
 A validator SHOULD report every host-only member a template uses, without refusing the template, and
-SHOULD name the neutral equivalent where one exists (a `$query`, a field of a record a profile
+SHOULD name the neutral equivalent where one exists (a `$query`, a field of a record a contract
 provides, `record.*` or a declared operation). Nothing a template writes may make a host-only member
-part of a profile; only a new profile version can.
+part of a contract; only a new contract version can.
 
 ## Versioning
 
-Each profile carries a semantic version, `major.minor.patch`.
+Each contract carries a semantic version, `major.minor.patch`.
 
-**Every profile is a draft, `0.x`, until a second host implements it.** While WE is the only host
-providing a profile, the profile MAY change in place: a member added, removed, renamed or reshaped,
+**Every contract is a draft, `0.x`, until a second host implements it.** While WE is the only host
+providing a contract, the contract MAY change in place: a member added, removed, renamed or reshaped,
 an event dropped, with the minor version raised (`0.1.0` to `0.2.0`) and the vectors re-recorded. A
 template written against a draft relies on it at its own risk, and a host providing a draft provides
 the version its vectors were recorded against, not an earlier one.
 
 > **Why drafts.** A contract with one implementation is a description of that implementation. The
-> profiles took members and lost them while the first host was being reshaped around them; calling
+> contracts took members and lost them while the first host was being reshaped around them; calling
 > each of those states `1.0.0` claimed a stability nobody had tested. The version says what is true:
-> nothing outside WE depends on a profile yet.
+> nothing outside WE depends on a contract yet.
 
-**A profile freezes at `1.0.0`** when a second host implements it and passes its vectors. From then
+**A contract freezes at `1.0.0`** when a second host implements it and passes its vectors. From then
 on it changes under the rules the operations borrow from AT Protocol Lexicon
 ([Changing an operation](../operations/versioning.md#changing-an-operation)): a change that could
 make an existing template wrong is never made under the same major version.
@@ -171,20 +171,20 @@ make an existing template wrong is never made under the same major version.
   removal is always a new major version, never a minor one.
 - **Patch** changes descriptions without changing meaning.
 
-From `1.0.0` on, a host providing a profile at `1.2` provides everything `1.0` and `1.1` did, and a
+From `1.0.0` on, a host providing a contract at `1.2` provides everything `1.0` and `1.1` did, and a
 template written against `1.0` runs on any `1.x` host. No such promise holds between two `0.x`
 versions.
 
 ## Conformance
 
-The profiles' suite is a set of **vectors**: language-neutral JSON cases, each a world a host starts
-with, an address, and one action of a profile with its arguments, and what a conforming host's state
+The contracts' suite is a set of **vectors**: language-neutral JSON cases, each a world a host starts
+with, an address, and one action of a contract with its arguments, and what a conforming host's state
 reads before and after the action, with the change events it caused. A case with no action records
-what the host reads out of its world. A host runs every vector of the profiles it provides and
-compares; it conforms to a profile when every vector of that profile matches. A host providing
-`layout` runs `view-state`'s vectors too, as it provides that profile as well.
+what the host reads out of its world. A host runs every vector of the contracts it provides and
+compares; it conforms to a contract when every vector of that contract matches. A host providing
+`layout` runs `view-state`'s vectors too, as it provides that contract as well.
 
-The vectors name only profile members and plain values. They do not say how a host holds its state,
+The vectors name only contract members and plain values. They do not say how a host holds its state,
 and running them needs nothing of the reference implementation but the file.
 
 ### The file
@@ -192,10 +192,10 @@ and running them needs nothing of the reference implementation but the file.
 One JSON file:
 
 ```json
-{ "version": 1, "profiles": { … }, "worlds": { … }, "entities": { … }, "cases": [ … ] }
+{ "version": 1, "contracts": { … }, "worlds": { … }, "entities": { … }, "cases": [ … ] }
 ```
 
-`version` is the vector file's own format version. `profiles` names each profile at the version the
+`version` is the vector file's own format version. `contracts` names each contract at the version the
 cases were recorded against. `entities` lists the record types the worlds hold records of, each as
 `{ "properties": { name: { "type", "default"? } } }`: what a record reads back with is its fields, or
 the default where it has none.
@@ -215,20 +215,20 @@ the default where it has none.
 
 Each case:
 
-| Key               | Value                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`              | The case's name, unique in the file: the profile it is about, a dot, then what it shows.                                                                                             |
-| `profile`         | The profile the case is about.                                                                                                                                                       |
-| `note`            | One sentence saying what the case shows.                                                                                                                                             |
-| `world`           | The name of the world in `worlds` the host starts with.                                                                                                                              |
-| `address`         | The address the host is at when the case begins.                                                                                                                                     |
-| `history`         | Optional. Addresses visited before it, oldest first, so going back has somewhere to go.                                                                                              |
-| `setup`           | Optional. Actions taken before anything is read, each `{ "action", "args" }`, to reach the state the case starts from.                                                               |
-| `observe`         | The state members the case reads.                                                                                                                                                    |
-| `action`, `args`  | Optional. The action called, by its member name, and its arguments in order.                                                                                                         |
-| `state`           | For a case with no action: what each member in `observe` reads.                                                                                                                      |
-| `before`, `after` | For a case with an action: what each member in `observe` reads before the call, and once the host has finished answering it.                                                         |
-| `events`          | For a case with an action: per profile, the events the call caused, in the order the profile lists them. A profile with none is left out, so `{}` is an action that changed nothing. |
+| Key               | Value                                                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | The case's name, unique in the file: the contract it is about, a dot, then what it shows.                                                                                               |
+| `contract`        | The contract the case is about.                                                                                                                                                         |
+| `note`            | One sentence saying what the case shows.                                                                                                                                                |
+| `world`           | The name of the world in `worlds` the host starts with.                                                                                                                                 |
+| `address`         | The address the host is at when the case begins.                                                                                                                                        |
+| `history`         | Optional. Addresses visited before it, oldest first, so going back has somewhere to go.                                                                                                 |
+| `setup`           | Optional. Actions taken before anything is read, each `{ "action", "args" }`, to reach the state the case starts from.                                                                  |
+| `observe`         | The state members the case reads.                                                                                                                                                       |
+| `action`, `args`  | Optional. The action called, by its member name, and its arguments in order.                                                                                                            |
+| `state`           | For a case with no action: what each member in `observe` reads.                                                                                                                         |
+| `before`, `after` | For a case with an action: what each member in `observe` reads before the call, and once the host has finished answering it.                                                            |
+| `events`          | For a case with an action: per contract, the events the call caused, in the order the contract lists them. A contract with none is left out, so `{}` is an action that changed nothing. |
 
 Two kinds of argument are not plain JSON. `{ "$file": { "name", "type", "base64" } }` is a file the
 person chose, its bytes base64-encoded. `{ "$read": [member, key, …] }` is a value read from the
@@ -244,25 +244,25 @@ For each case, on a host that starts with nothing but the case's world:
    present where its `focus` says, offer each module's settings, and have the template on screen
    declare `panels`.
 2. **Open.** Visit each address in `history`, then `address`. Wait until the host has finished
-   answering: the peers the world puts in the space on screen are present, and nothing any profile
+   answering: the peers the world puts in the space on screen are present, and nothing any contract
    reads is changing.
 3. **Set up.** Call each action in `setup`, in order, waiting after each as in step 2.
 4. **Read.** Read each member in `observe`. With no `action`, this is `state`, and the case is done.
    Otherwise it is `before`.
 5. **Act.** Call `action` with `args`, and wait until the host has finished answering it. While it
-   does, note each state member of every profile whose value a reader sees change.
-6. **Read again**, as `after`. The case's `events` are, for each profile, every event naming a member
-   noted in step 5. One change can be two events: a member named by two events of a profile puts both
+   does, note each state member of every contract whose value a reader sees change.
+6. **Read again**, as `after`. The case's `events` are, for each contract, every event naming a member
+   noted in step 5. One change can be two events: a member named by two events of a contract puts both
    in the list.
 7. **Compare** `state`, or `before`, `after` and `events`, with the case, as JSON values: equal keys,
-   equal values, lists in the same order — `events` for the profiles this host provides. A case
-   records what its action did to every profile WE provides, so a host without `layout` leaves
+   equal values, lists in the same order — `events` for the contracts this host provides. A case
+   records what its action did to every contract WE provides, so a host without `layout` leaves
    `layout`'s entry out of the comparison, and one without `navigation` leaves that out.
 
 **Time does not pass in a case.** A clock that starts playing is read before it has moved, so a
 case's clock reads are exact.
 
-**A value as compared.** Every value read is compared as the profile's shape describes it, and no
+**A value as compared.** Every value read is compared as the contract's shape describes it, and no
 more:
 
 - An object's keys compare as a set. A key with no value is left out, and so are the backend's own
@@ -275,9 +275,9 @@ more:
   `type`, `value`, `source`, `set`, `locked` and `lockedBy`; a panel instance by `panel`, `inputs`
   and `title`; a profile by the fields `ownProfile`'s shape names.
 - `mySpaces` compares as a list of `{ id, name }` sorted by `id`, and `profiles` sorted by `did`, each
-  in code-point order: neither profile promises an order.
+  in code-point order: neither contract promises an order.
 - An image the host stored is `{ "$image": true }`. What a host keeps for a picture is its own
-  encoding of it; that one is set is what the profile promises.
+  encoding of it; that one is set is what the contract promises.
 - **Template and theme ids are opaque.** Which templates and themes a host brings itself, what it
   calls them and the ids it gives them are its own, so a vector names only those the world made — its
   `Template` and `Theme` records, by their ids, and a template by the `id` its own JSON gives it. An
@@ -293,7 +293,7 @@ for them, and are not compared.
 
 ### The cases
 
-| Profile          | What its cases show                                                                                                                                                                                                                                                                                                                                         |
+| Contract         | What its cases show                                                                                                                                                                                                                                                                                                                                         |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `navigation`     | The address read apart, inside a space and out; each form of path `navigate` resolves (`~/`, `?`, `..`, absolute, a query of record ids); `setParam` writing, removing, pushing and writing what is there; Back; going to another space with and without the section on screen, or to one named; following a reference to a record, a space and a person.   |
 | `view-state`     | Declared panels closed and put back, opened again with inputs, brought forward and closed by instance; a scroll that is no state; a clock configured, played with and without a range, paused, toggled, sought by milliseconds, by date, to everything and by fraction, and its speed and loop set.                                                         |
@@ -303,7 +303,7 @@ for them, and are not compared.
 | `space-settings` | The space on screen and outside one, with its defaults; a picture made ready for the record, which changes nothing; a section hidden and shown again; a module hidden; this person's own setting set and cleared.                                                                                                                                           |
 | `appearance`     | What is on offer in a space and outside one, and the theme on screen in each; a space's own template on screen on arrival, where the host follows the space; switching to the space's template; choosing it over the default; a theme chosen for the space, the one that shows anyway, withdrawn, chosen by option, and following the person's own default. |
 
-Every action of every profile is called by at least one case, and every state member is read by at
+Every action of every contract is called by at least one case, and every state member is read by at
 least one.
 
 ### What a vector does not carry
@@ -317,29 +317,29 @@ least one.
 
 ---
 
-Implemented by: [`profileHost.ts`](../../../packages/app-shell/tests/support/profileHost.ts) (WE's
+Implemented by: [`contractHost.ts`](../../../packages/app-shell/tests/support/contractHost.ts) (WE's
 host for a case: its stores composed by `composeStores` on the in-memory backend, with the world
 written in, on the test reactivity port and test platform or, through
-[`profileHostSolid.ts`](../../../packages/app-shell/tests/support/profileHostSolid.ts), on Solid and the
+[`contractHostSolid.ts`](../../../packages/app-shell/tests/support/contractHostSolid.ts), on Solid and the
 browser platform),
-[`cases/profiles.ts`](../../../packages/schema-system/conformance/src/cases/profiles.ts) (the cases and
-worlds), [`record-profiles.test.tsx`](../../../packages/schema-system/conformance/tests/record-profiles.test.tsx)
+[`cases/contracts.ts`](../../../packages/schema-system/conformance/src/cases/contracts.ts) (the cases and
+worlds), [`record-contracts.test.tsx`](../../../packages/schema-system/conformance/tests/record-contracts.test.tsx)
 (recording, `pnpm --filter @we/template-conformance record`). The vectors:
-[`vectors/profiles.json`](../../../packages/schema-system/conformance/vectors/profiles.json). Pinned by:
-[`profiles.test.tsx`](../../../packages/schema-system/conformance/tests/profiles.test.tsx) (every vector
+[`vectors/contracts.json`](../../../packages/schema-system/conformance/vectors/contracts.json). Pinned by:
+[`contracts.test.tsx`](../../../packages/schema-system/conformance/tests/contracts.test.tsx) (every vector
 run again from the file on WE's stores, under Solid),
-[`profilesNeutral.test.ts`](../../../packages/schema-system/conformance/tests/profilesNeutral.test.ts)
+[`contractsNeutral.test.ts`](../../../packages/schema-system/conformance/tests/contractsNeutral.test.ts)
 (the same with no framework and no DOM) and
-[`profilesCoverage.test.ts`](../../../packages/schema-system/conformance/tests/profilesCoverage.test.ts)
+[`contractsCoverage.test.ts`](../../../packages/schema-system/conformance/tests/contractsCoverage.test.ts)
 (every action called, every state member read).
 
 ---
 
-Implemented by: [`profiles.ts`](../../../packages/schema-system/shared/src/profiles/profiles.ts)
+Implemented by: [`contracts.ts`](../../../packages/schema-system/shared/src/contracts/contracts.ts)
 (the definitions), [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts)
-(WE's bag, whose groups each member keeps), [`hostOnly.ts`](../../../packages/schema-system/shared/src/profiles/hostOnly.ts)
-and [`equivalents.ts`](../../../packages/schema-system/shared/src/profiles/equivalents.ts) (the
-WE-host-only report). Pinned by: [`profiles.test.ts`](../../../packages/schema-system/shared/tests/profiles.test.ts),
-[`profileSpec.test.ts`](../../../packages/schema-system/shared/tests/profileSpec.test.ts) (the listing is
-current), [`capabilityProfiles.test.ts`](../../../packages/app-shell/tests/capabilityProfiles.test.ts)
+(WE's bag, whose groups each member keeps), [`hostOnly.ts`](../../../packages/schema-system/shared/src/contracts/hostOnly.ts)
+and [`equivalents.ts`](../../../packages/schema-system/shared/src/contracts/equivalents.ts) (the
+WE-host-only report). Pinned by: [`contracts.test.ts`](../../../packages/schema-system/shared/tests/contracts.test.ts),
+[`contractSpec.test.ts`](../../../packages/schema-system/shared/tests/contractSpec.test.ts) (the listing is
+current), [`hostContracts.test.ts`](../../../packages/app-shell/tests/hostContracts.test.ts)
 (every member is classified as the bag classifies it).

@@ -19,11 +19,11 @@ import {
 import { radius, role, semanticValues, space, TONES } from '@we/tokens';
 
 import type { ContextData, OperationEntry, StateMemberMeta } from './contextTypes';
+import { catalogsNamedBy, CONTRACT_NAMESPACES, describeHostOnly, hostOnlyUses } from './contracts';
 import { expandDefinitions, REF_TYPE, type RefProps, unresolvedRef } from './definitions';
 import { defineFormFunctions } from './formFunctions';
 import { HOST_PART_IDS, isHostPartId } from './hostPartIds';
 import { isRelativePath } from './navigationPaths';
-import { catalogsNamedBy, describeHostOnly, hostOnlyUses, PROFILE_NAMESPACES } from './profiles';
 import { parseRecordViewKey } from './recordViews';
 import { isTemplateElement } from './templateElements';
 import { TEMPLATE_SCHEMA_VERSION, templateVersionProblem } from './templateFormat';
@@ -68,8 +68,8 @@ export type ValidationContext = {
   storeMembers: Map<string, Set<string>>;
   storeMemberMeta: Map<string, Map<string, StateMemberMeta>>;
   /**
-   * Profile members by the store path that holds them in this host — `routeStore.params` →
-   * `navigation.params`. Not reachable that way: a profile member is written under its profile's
+   * Contract members by the store path that holds them in this host — `routeStore.params` →
+   * `navigation.params`. Not reachable that way: a contract member is written under its contract's
    * namespace only, and a template naming the store path is told what to write.
    */
   movedMembers: Map<string, string>;
@@ -123,7 +123,7 @@ export type ValidationContext = {
     Map<string, { key: string; categories: string[]; names: Map<string, string[]>; bare?: boolean }>
   >;
   /**
-   * Report the store members a schema uses outside every capability profile — see
+   * Report the store members a schema uses outside every host contract — see
    * {@link withHostOnlyReport}. Off unless asked for.
    */
   reportHostOnly?: boolean;
@@ -2919,7 +2919,7 @@ export function withOwnModule(context: ValidationContext, moduleId: string): Val
  * only question, and is not warned about. See {@link checkSelfConfirmed}.
  */
 /**
- * The same context, reporting every store member a schema uses that no capability profile holds:
+ * The same context, reporting every store member a schema uses that no host contract holds:
  * one `info` per schema, naming the neutral equivalent where there is one.
  *
  * Such a member works in WE and nowhere else, which is worth knowing about a template meant to
@@ -3122,7 +3122,7 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
   }
 
   /*
-    What this schema needs of a host beyond the profiles, said once for the whole schema: a host's
+    What this schema needs of a host beyond the contracts, said once for the whole schema: a host's
     own chrome names hundreds of such members, and each is advice rather than a fault.
   */
   if (context.reportHostOnly) {
@@ -3146,12 +3146,12 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
  *   `modules` or `optionalModules`, or a host that lacks it would find out only by drawing absences.
  *   Either list says the template knows it names the module; only `modules` says it cannot do
  *   without it, which is what an install and turning the module off are judged by;
- * - with `profiles` written, the template declares itself portable: every profile whose namespace it
- *   names must be listed, a listed id must be a profile, and every WE-host-only use is a warning
+ * - with `contracts` written, the template declares itself portable: every contract whose namespace it
+ *   names must be listed, a listed id must be a contract, and every WE-host-only use is a warning
  *   rather than advice, since a portable template that leans on WE's stores is not one.
  *
  * `modules` alone keeps its earlier meaning — a WE template saying which modules it leans on — so a
- * template that lists modules and no profiles is not judged as portable.
+ * template that lists modules and no contracts is not judged as portable.
  */
 function checkRequires(
   schema: unknown,
@@ -3161,10 +3161,10 @@ function checkRequires(
   const requires = (schema as { meta?: { requires?: unknown } } | null)?.meta?.requires;
   if (!requires || typeof requires !== 'object') return;
   const {
-    profiles: listedProfiles,
+    contracts: listedContracts,
     modules: listedModules,
     optionalModules: listedOptional,
-  } = requires as { profiles?: unknown; modules?: unknown; optionalModules?: unknown };
+  } = requires as { contracts?: unknown; modules?: unknown; optionalModules?: unknown };
   const strings = (value: unknown) =>
     new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
   const modules = new Set([...strings(listedModules), ...strings(listedOptional)]);
@@ -3178,22 +3178,22 @@ function checkRequires(
         severity: 'error',
       });
 
-  if (listedProfiles === undefined) return;
-  const profiles = strings(listedProfiles);
-  const known = new Set([...PROFILE_NAMESPACES.values()].map((profile) => profile.id));
-  [...profiles].forEach((id) => {
+  if (listedContracts === undefined) return;
+  const contracts = strings(listedContracts);
+  const known = new Set([...CONTRACT_NAMESPACES.values()].map((contract) => contract.id));
+  [...contracts].forEach((id) => {
     if (!known.has(id))
       errors.push({
-        path: 'meta.requires.profiles',
-        message: `"${id}" is not a capability profile. The profiles are: ${[...known].join(', ')}.`,
+        path: 'meta.requires.contracts',
+        message: `"${id}" is not a host contract. The contracts are: ${[...known].join(', ')}.`,
         severity: 'error',
       });
   });
-  for (const [id, via] of named.profiles)
-    if (!profiles.has(id))
+  for (const [id, via] of named.contracts)
+    if (!contracts.has(id))
       errors.push({
-        path: 'meta.requires.profiles',
-        message: `Names ${via}, a member of the "${id}" profile, which meta.requires.profiles does not list. Add "${id}" to it.`,
+        path: 'meta.requires.contracts',
+        message: `Names ${via}, a member of the "${id}" contract, which meta.requires.contracts does not list. Add "${id}" to it.`,
         severity: 'error',
       });
 
@@ -3201,7 +3201,7 @@ function checkRequires(
   if (uses.length)
     errors.push({
       path: 'meta.requires',
-      message: `Declares what it requires (meta.requires.profiles), so it is meant to run on any host providing those, but it uses members only WE has. ${describeHostOnly(uses)}`,
+      message: `Declares what it requires (meta.requires.contracts), so it is meant to run on any host providing those, but it uses members only WE has. ${describeHostOnly(uses)}`,
       severity: 'warning',
     });
 }

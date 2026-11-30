@@ -75,12 +75,12 @@ A template MAY declare in `meta.requires` what it needs of a host beyond the cor
 and operations:
 
 ```json
-"requires": { "profiles": ["navigation", "view-state"], "modules": ["call"], "optionalModules": ["flux"] }
+"requires": { "contracts": ["navigation", "view-state"], "modules": ["call"], "optionalModules": ["flux"] }
 ```
 
 | Key               | Value                                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `profiles`        | The [capability profiles](../profiles/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                        |
+| `contracts`       | The [host contracts](../host-contracts/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                       |
 | `modules`         | The modules whose store (`modules.<id>.<member>`), parts (`$part`) or panels (`meta.panels` naming `module`) it names and cannot work without.    |
 | `optionalModules` | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works. |
 
@@ -93,13 +93,13 @@ own), may name whatever that host offers, and is checked as before.
 **Written, it is a promise a host reads before drawing.** A validator MUST then report as an error:
 
 - a module the template names that neither `modules` nor `optionalModules` lists;
-- when `profiles` is written, a profile whose namespace the template names that `profiles` does not
-  list, and an id in `profiles` that is not a profile.
+- when `contracts` is written, a contract whose namespace the template names that `contracts` does not
+  list, and an id in `contracts` that is not a contract.
 
-**Writing `profiles` declares the template portable**: it runs on any host that provides those
-profiles and modules. A validator SHOULD warn about every [host-only](../profiles/README.md#we-host-only)
-member such a template uses, since it would not run elsewhere. `profiles: []` is a template that
-needs no profile at all, only records and operations. `modules` written alone keeps the older
+**Writing `contracts` declares the template portable**: it runs on any host that provides those
+contracts and modules. A validator SHOULD warn about every [host-only](../host-contracts/README.md#we-host-only)
+member such a template uses, since it would not run elsewhere. `contracts: []` is a template that
+needs no contract at all, only records and operations. `modules` written alone keeps the older
 meaning — a template for its own host saying which modules it leans on — and does not declare the
 template portable.
 
@@ -119,20 +119,20 @@ only tells a validator the template names it knowingly.
 A validator that knows the deployment's modules reports a module in `modules` that it lacks.
 
 > **Why declare.** A host can walk the component types a template mounts, but a module named inside
-> an expression or a part is invisible to that walk, and a profile member reads as no value on a host
-> without the profile. A template that says what it needs lets a host refuse or warn before anything
+> an expression or a part is invisible to that walk, and a contract member reads as no value on a host
+> without the contract. A template that says what it needs lets a host refuse or warn before anything
 > is drawn, instead of degrading part by part, and lets a validator hold a shared template to what it
 > claims.
 
-> **Planned.** Versions in `profiles` (each profile at the version the template was written
-> against, once profiles leave draft), and `requires` for the other extension catalogs: engines, host
+> **Planned.** Versions in `contracts` (each contract at the version the template was written
+> against, once contracts leave draft), and `requires` for the other extension catalogs: engines, host
 > functions, foreign elements.
 
 ---
 
 Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts) (`TemplateMeta.requires`),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (`checkRequires`,
-required modules), [`requires.ts`](../../../packages/schema-system/shared/src/profiles/requires.ts)
+required modules), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
 (`catalogsNamedBy`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
 (refusal at install), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
 (`isUndefinedWeElement`).
@@ -140,27 +140,27 @@ Pinned by: validate vectors `validate.requires.*`;
 [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts);
 [`templateAcceptance.test.ts`](../../../packages/app-shell/tests/templateAcceptance.test.ts).
 
-## Profiles
+## Contracts
 
-A **profile** is the part of a host's bag that is neither a store of a module nor the core library:
+A **contract** is the part of a host's bag that is neither a store of a module nor the core library:
 the host state and actions a template reaches beyond records, queries and operations. Seven are
 specified, each a versioned member list with change events, in
-[Capability profiles](../profiles/README.md): `navigation`, `view-state`, `layout`, `presence`,
-`identity`, `space-settings` and `appearance`. A template writes each profile's members under the
-profile's namespace (`navigation.params`, `viewState.openPanel`, `spaceSettings.currentSpace`), never
+[Host contracts](../host-contracts/README.md): `navigation`, `view-state`, `layout`, `presence`,
+`identity`, `space-settings` and `appearance`. A template writes each contract's members under the
+contract's namespace (`navigation.params`, `viewState.openPanel`, `spaceSettings.currentSpace`), never
 under a store. Each member keeps the [capability group](safety.md#capability-grants) that grants it.
 
 Beside them are the host values every host provides by name (`me`, the person viewing;
 `currentDataset`, the dataset on screen; the person's profile as `$agent` binds it) and the actions on
-records (`record.*`), specified with the format itself. A member a host offers outside every profile
-is [host-only](../profiles/README.md#we-host-only): a template naming one depends on that host, and a
+records (`record.*`), specified with the format itself. A member a host offers outside every contract
+is [host-only](../host-contracts/README.md#we-host-only): a template naming one depends on that host, and a
 validator says so.
 
 ---
 
-Implemented by: [`profiles.ts`](../../../packages/schema-system/shared/src/profiles/profiles.ts),
+Implemented by: [`contracts.ts`](../../../packages/schema-system/shared/src/contracts/contracts.ts),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts)
 (`withHostOnlyReport`).
-Pinned by: the profile vectors (`navigation.*`, `view-state.*` and the rest, in
-[`profiles.json`](../../../packages/schema-system/conformance/vectors/profiles.json)),
-[`profilesCoverage.test.ts`](../../../packages/schema-system/conformance/tests/profilesCoverage.test.ts).
+Pinned by: the contract vectors (`navigation.*`, `view-state.*` and the rest, in
+[`contracts.json`](../../../packages/schema-system/conformance/vectors/contracts.json)),
+[`contractsCoverage.test.ts`](../../../packages/schema-system/conformance/tests/contractsCoverage.test.ts).

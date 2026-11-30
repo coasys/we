@@ -1327,8 +1327,8 @@
       ]
     },
     {
-      "id": "validate.requires.profile-unlisted",
-      "note": "with profiles written, a profile namespace the template names and does not list is an error",
+      "id": "validate.requires.contract-unlisted",
+      "note": "with contracts written, a contract namespace the template names and does not list is an error",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1336,7 +1336,7 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "profiles": []
+            "contracts": []
           }
         },
         "type": "Column",
@@ -1354,14 +1354,14 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "profiles"],
-          "message": "Names navigation.params, a member of the \"navigation\" profile, which meta.requires.profiles does not list. Add \"navigation\" to it."
+          "at": ["meta", "requires", "contracts"],
+          "message": "Names navigation.params, a member of the \"navigation\" contract, which meta.requires.contracts does not list. Add \"navigation\" to it."
         }
       ]
     },
     {
-      "id": "validate.requires.profile-listed",
-      "note": "a profile the template names and lists, by id, is valid",
+      "id": "validate.requires.contract-listed",
+      "note": "a contract the template names and lists, by id, is valid",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1369,7 +1369,7 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "profiles": ["navigation", "view-state"]
+            "contracts": ["navigation", "view-state"]
           }
         },
         "type": "Column",
@@ -1398,8 +1398,8 @@
       "errors": []
     },
     {
-      "id": "validate.requires.profile-unknown",
-      "note": "a listed profile that is not a capability profile is an error",
+      "id": "validate.requires.contract-unknown",
+      "note": "a listed contract that is not a host contract is an error",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1407,7 +1407,7 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "profiles": ["navigation", "nowhere"]
+            "contracts": ["navigation", "nowhere"]
           }
         },
         "type": "Column",
@@ -1425,14 +1425,14 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "profiles"],
-          "message": "\"nowhere\" is not a capability profile. The profiles are: navigation, view-state, layout, presence, identity, space-settings, appearance."
+          "at": ["meta", "requires", "contracts"],
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance."
         }
       ]
     },
     {
       "id": "validate.requires.modules-only-not-portable",
-      "note": "modules alone do not declare a template portable: profiles it names need not be listed",
+      "note": "modules alone do not declare a template portable: contracts it names need not be listed",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1460,7 +1460,7 @@
     },
     {
       "id": "validate.requires.host-only-warned",
-      "note": "a template that writes profiles declares itself portable, so a member only its first host has is warned about",
+      "note": "a template that writes contracts declares itself portable, so a member only its first host has is warned about",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1468,7 +1468,7 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "profiles": []
+            "contracts": []
           }
         },
         "type": "Column",
@@ -1488,13 +1488,13 @@
       "warnings": [
         {
           "at": ["meta", "requires"],
-          "message": "Declares what it requires (meta.requires.profiles), so it is meant to run on any host providing those, but it uses members only WE has. WE-host-only: 1 use of 1 store member outside every capability profile. With a neutral equivalent: spaceStore.root → spaceSettings.currentSpace.root."
+          "message": "Declares what it requires (meta.requires.contracts), so it is meant to run on any host providing those, but it uses members only WE has. WE-host-only: 1 use of 1 store member outside every host contract. With a neutral equivalent: spaceStore.root → spaceSettings.currentSpace.root."
         }
       ]
     },
     {
       "id": "validate.requires.unknown-key",
-      "note": "meta.requires holds profiles, modules and optionalModules only; another key is an error, not something a host may skip",
+      "note": "meta.requires holds contracts, modules and optionalModules only; another key is an error, not something a host may skip",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1502,7 +1502,7 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "profiles": [],
+            "contracts": [],
             "engines": ["forest"]
           }
         },

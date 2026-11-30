@@ -1611,7 +1611,7 @@ function RenderNode(
     A relative `href` is resolved by the renderer's own rule (`resolveHref`), from the route this node
     is in (`$nav`) or from the template's root for `~/`, so a link a template draws goes where a press
     on it would. Left alone, the browser resolved it against the address bar, a rule no other path in
-    a template follows. The address comes from the navigation profile, never from one host's router,
+    a template follows. The address comes from the navigation contract, never from one host's router,
     so any host providing the profile draws the same links — and the memo reads it, so the link
     follows the address.
   */

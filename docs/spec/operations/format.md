@@ -233,7 +233,7 @@ several nodes wrote, the writes land on one record rather than making two.
 
 > **Why on the create.** The id has to be known when the record is made, by whoever makes it, with
 > no read: a read sees only what this node has, and two nodes naming the same thing at once would
-> each see nothing and make one each. The name is the model's (the `identity` profile of the shared
+> each see nothing and make one each. The name is the model's (the `identity` contract of the shared
 > model spec), for the same meaning: these fields say which record this is.
 
 ### `update`

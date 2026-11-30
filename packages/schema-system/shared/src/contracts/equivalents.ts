@@ -1,7 +1,7 @@
 /**
- * Store members outside every profile that already have a neutral equivalent, and what that is.
+ * Store members outside every contract that already have a neutral equivalent, and what that is.
  *
- * Each is WE-host-only like every other member outside a profile, and the validator says so; for
+ * Each is WE-host-only like every other member outside a contract, and the validator says so; for
  * these it also names what to write instead — a record read through the Space record or a `$query`,
  * a host value (`me`, `currentDataset`), `record.*`, or a declared operation (`ops.core.<name>`),
  * which every host provides. A member leaves this list when templates stop using it and it leaves

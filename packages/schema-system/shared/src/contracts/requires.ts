@@ -1,26 +1,26 @@
 import { isExpressionToken, parseExpression, referencedPaths } from '@we/expressions';
 
-import { PROFILE_NAMESPACES } from './lookup';
+import { CONTRACT_NAMESPACES } from './lookup';
 
 /**
- * The profiles and modules a template names, each with the first name that reached it — what
+ * The contracts and modules a template names, each with the first name that reached it — what
  * `meta.requires` is checked against.
  *
- * A profile is named by writing a member under its namespace (`viewState.openPanel` names
+ * A contract is named by writing a member under its namespace (`viewState.openPanel` names
  * `view-state`). A module is named by its store (`modules.call.inCall`), a part of its
  * (`{ type: '$part', props: { id: 'call.controls' } }`) or a panel placing it (`meta.panels` with
  * `module`). The walk reads the same places the host-only report does: expressions, `$invoke` and a
  * query's dataset.
  */
 export interface NamedCatalogs {
-  /** By profile id, the first member named under its namespace. */
-  profiles: Map<string, string>;
+  /** By contract id, the first member named under its namespace. */
+  contracts: Map<string, string>;
   /** By module id, the first name that reached it. */
   modules: Map<string, string>;
 }
 
 export function catalogsNamedBy(schema: unknown): NamedCatalogs {
-  const profiles = new Map<string, string>();
+  const contracts = new Map<string, string>();
   const modules = new Map<string, string>();
   const note = (path: string) => {
     const [root, first] = path.split('.');
@@ -29,8 +29,8 @@ export function catalogsNamedBy(schema: unknown): NamedCatalogs {
       if (!modules.has(first)) modules.set(first, path);
       return;
     }
-    const profile = PROFILE_NAMESPACES.get(root);
-    if (profile && !profiles.has(profile.id)) profiles.set(profile.id, `${root}.${first}`);
+    const contract = CONTRACT_NAMESPACES.get(root);
+    if (contract && !contracts.has(contract.id)) contracts.set(contract.id, `${root}.${first}`);
   };
 
   const walk = (value: unknown): void => {
@@ -72,7 +72,7 @@ export function catalogsNamedBy(schema: unknown): NamedCatalogs {
         modules.set(module, `the panel ${module}`);
     }
 
-  return { profiles, modules };
+  return { contracts, modules };
 }
 
 /**

@@ -186,7 +186,7 @@ export function sectionsContext(preamble: string, reference: string): PreparedCo
                 stores: {
                   type: 'array',
                   items: { type: 'string' },
-                  description: 'Profile namespaces or store names, e.g. "navigation" or "spaceStore".',
+                  description: 'Contract namespaces or store names, e.g. "navigation" or "spaceStore".',
                 },
               },
               required: ['stores'],
@@ -217,7 +217,7 @@ interface Entries {
 /** Component entries start `- name (Kind)`, `- name — description` or a bare `- name`. */
 const COMPONENT_ENTRY = /^- ([A-Za-z][\w-]*)(?: \(| —|$)/;
 /**
- * Entries start with the name a template writes and what it is — `navigation (the navigation profile,
+ * Entries start with the name a template writes and what it is — `navigation (the navigation contract,
  * 1.0.0):`, `spaceStore (WE-host-only):` — and are asked for by that name.
  */
 const STORE_ENTRY = /^([a-z]\w*)(?: \([^)]*\))?:$/;
@@ -334,7 +334,7 @@ function componentsIn(node: unknown, found = new Set<string>()): Set<string> {
 }
 
 /**
- * Profile namespaces and stores named anywhere in the template or the request, as written — a store
+ * Contract namespaces and stores named anywhere in the template or the request, as written — a store
  * by its name alone (`spaceStore`), a namespace by a member read off it (`navigation.params`), since
  * a namespace is often an ordinary word.
  */
@@ -460,7 +460,7 @@ export function lookupContext(
             stores: {
               type: 'array',
               items: { type: 'string' },
-              description: 'Profile namespaces or store names, e.g. "navigation" or "spaceStore".',
+              description: 'Contract namespaces or store names, e.g. "navigation" or "spaceStore".',
             },
             sections: { type: 'array', items: { type: 'string', enum: Object.keys(LOOKUP_SECTIONS) } },
           },

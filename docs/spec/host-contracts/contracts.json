@@ -1,5 +1,5 @@
 {
-  "profiles": [
+  "contracts": [
     {
       "id": "navigation",
       "namespace": "navigation",
@@ -485,7 +485,7 @@
       "namespace": "layout",
       "version": "0.1.0",
       "title": "Layout",
-      "description": "How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this profile out and still provides view-state.",
+      "description": "How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.",
       "members": [
         {
           "path": "layout.layoutDirty",
@@ -800,7 +800,7 @@
       "namespace": "spaceSettings",
       "version": "0.1.0",
       "title": "Space settings",
-      "description": "The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this profile’s.",
+      "description": "The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.",
       "members": [
         {
           "path": "spaceSettings.currentSpace",
@@ -902,7 +902,7 @@
               "type": "boolean"
             }
           ],
-          "description": "Shows or hides a module for this person only, without changing what the community runs. Nothing else in a profile reads which modules this person hides, so no event follows.",
+          "description": "Shows or hides a module for this person only, without changing what the community runs. Nothing else in a contract reads which modules this person hides, so no event follows.",
           "events": []
         },
         {

@@ -1,9 +1,9 @@
 import { isExpressionToken, parseExpression, referencedPaths } from '@we/expressions';
 
 import { HOST_ONLY_EQUIVALENTS } from './equivalents';
-import { NEUTRAL_NAMESPACES, PROFILE_NAMESPACES } from './lookup';
+import { CONTRACT_NAMESPACES, NEUTRAL_NAMESPACES } from './lookup';
 
-/** One store member a template names that no profile holds, and how often it names it. */
+/** One store member a template names that no contract holds, and how often it names it. */
 export interface HostOnlyUse {
   /** `store.member` — only the first two segments of the path written. */
   member: string;
@@ -14,8 +14,8 @@ export interface HostOnlyUse {
 
 /**
  * Every store member a schema names, read in an expression, called through `$invoke` or given as a
- * query's dataset — counted, most used first. A profile member is never one: it is written under its
- * profile's namespace, so a name under a store is outside every profile by construction.
+ * query's dataset — counted, most used first. A contract member is never one: it is written under its
+ * contract's namespace, so a name under a store is outside every contract by construction.
  *
  * `members` is the host's store members by store, so only a member the host actually has counts: a
  * root an expression binds itself (`item`, `local`, a `$each` name) is not a store, a member nobody
@@ -27,8 +27,8 @@ export function hostOnlyUses(schema: unknown, members: ReadonlyMap<string, Reado
   const counts = new Map<string, number>();
   const note = (path: string) => {
     const [store, member] = path.split('.');
-    // A profile namespace travels by its name, whatever host the template is drawn in.
-    if (!store || !member || NEUTRAL_NAMESPACES.has(store) || PROFILE_NAMESPACES.has(store)) return;
+    // A contract namespace travels by its name, whatever host the template is drawn in.
+    if (!store || !member || NEUTRAL_NAMESPACES.has(store) || CONTRACT_NAMESPACES.has(store)) return;
     if (!members.get(store)?.has(member)) return;
     const key = `${store}.${member}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -76,7 +76,7 @@ export function describeHostOnly(uses: readonly HostOnlyUse[]): string {
   const movable = uses.filter((use) => use.equivalent);
   const rest = uses.filter((use) => !use.equivalent);
   const parts = [
-    `WE-host-only: ${total} use${total === 1 ? '' : 's'} of ${uses.length} store member${uses.length === 1 ? '' : 's'} outside every capability profile.`,
+    `WE-host-only: ${total} use${total === 1 ? '' : 's'} of ${uses.length} store member${uses.length === 1 ? '' : 's'} outside every host contract.`,
   ];
   if (movable.length)
     parts.push(

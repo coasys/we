@@ -39,7 +39,7 @@ import {
   buildTemplateBag,
   CAPABILITY_GROUPS,
   type CapabilityGroup,
-  profileHome,
+  contractHome,
 } from '../../../../app-shell/src/shared/registries/templateSurface.ts';
 import { type PassScope, RenderSchema } from '../../../frameworks/solid/src/index.ts';
 import type { RouteSchema, SchemaNode } from '../../../shared/src/index.ts';
@@ -222,14 +222,14 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
   let calls: RenderExpect['actions'] = [];
   const gatedStores: Record<string, Record<string, unknown>> = {};
   /*
-    A case drawn through the host's bag hands it a profile member under the store that holds it, as
+    A case drawn through the host's bag hands it a contract member under the store that holds it, as
     the host's own stores do, and the bag puts it under its namespace; one drawn without a bag reads
     the namespace as written.
   */
   const throughBag = (path: string) => Boolean(c.grants) || Boolean(c.gated?.includes(path));
   for (const [path, outcome] of Object.entries(c.actions ?? {})) {
     const [written, method] = path.split('.');
-    const store = (throughBag(path) && profileHome(written, method)) || written;
+    const store = (throughBag(path) && contractHome(written, method)) || written;
     const fn = (...args: unknown[]) => {
       calls.push({ call: path, args: args.map(encodeValue) });
       if ('reject' in outcome) return Promise.reject(new Error(outcome.reject));

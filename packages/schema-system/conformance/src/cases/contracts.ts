@@ -1,19 +1,23 @@
 /**
- * Capability-profile vector inputs: a world, an address, and one action of a profile — or none, for
- * what a host reads out of its world. Recorded against WE's own stores (`profileHost.ts` in
- * app-shell), they are what a second host runs to show it provides the same profiles; the format is
- * `docs/spec/profiles/README.md`'s.
+ * Host-contract vector inputs: a world, an address, and one action of a contract — or none, for
+ * what a host reads out of its world. Recorded against WE's own stores (`contractHost.ts` in
+ * app-shell), they are what a second host runs to show it provides the same contracts; the format is
+ * `docs/spec/host-contracts/README.md`'s.
  *
- * A case names only profile members and plain values. A host's own words for a thing (a section's
+ * A case names only contract members and plain values. A host's own words for a thing (a section's
  * label, a moment's label), the ids it mints and the bytes it stores an image as are not in them.
  */
-import type { ProfileCaseInput, ProfileWorld, WorldRecord } from '../../../../app-shell/tests/support/profileHost.ts';
+import type {
+  ContractCaseInput,
+  ContractWorld,
+  WorldRecord,
+} from '../../../../app-shell/tests/support/contractHost.ts';
 
-export interface ProfileCase extends Omit<ProfileCaseInput, 'world'> {
-  /** The world the case's host starts with, by its name in {@link PROFILE_WORLDS}. */
+export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
+  /** The world the case's host starts with, by its name in {@link CONTRACT_WORLDS}. */
   world: string;
-  /** The profile the case is about. Its events are recorded for every profile. */
-  profile: 'navigation' | 'view-state' | 'layout' | 'presence' | 'identity' | 'space-settings' | 'appearance';
+  /** The contract the case is about. Its events are recorded for every contract. */
+  contract: 'navigation' | 'view-state' | 'layout' | 'presence' | 'identity' | 'space-settings' | 'appearance';
   /** What the case shows, in a sentence. */
   note: string;
 }
@@ -38,7 +42,7 @@ const space = (id: string, fields: Record<string, unknown>): WorldRecord => ({
 });
 
 /** The world most cases share: two shared spaces, a personal one, three people, two of them here. */
-const COMMUNITY: ProfileWorld = {
+const COMMUNITY: ContractWorld = {
   me: ME,
   profiles: [
     { did: ME, firstName: 'Mae', lastName: 'Rivers', handle: 'mae' },
@@ -159,7 +163,7 @@ const THEMES = [
 const RANGE = { action: 'viewState.configure', args: ['main', { from: 0, to: 60000 }] };
 
 /** The worlds the cases start from, by name. */
-export const PROFILE_WORLDS: Record<string, ProfileWorld> = {
+export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   community: COMMUNITY,
   // Two people who each write from two devices: the viewing person, and Ada, who is muted by the DID
   // of one of her devices and joined the garden from both.
@@ -194,28 +198,28 @@ export const PROFILE_WORLDS: Record<string, ProfileWorld> = {
   },
 };
 
-type Shape = Omit<ProfileCase, 'world'> & { world?: string };
-const c = (shape: Shape): ProfileCase => ({ world: 'community', ...shape });
+type Shape = Omit<ContractCase, 'world'> & { world?: string };
+const c = (shape: Shape): ContractCase => ({ world: 'community', ...shape });
 
-export const PROFILE_CASES: ProfileCase[] = [
+export const CONTRACT_CASES: ContractCase[] = [
   // ── navigation ────────────────────────────────────────────────────────────
   c({
     id: 'navigation.read-address',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'The address read apart: its path, segments, the segments below the space, its query.',
     address: '/space/garden/cards?sort=new&id=urn:example:post',
     observe: [...ADDRESS, ...SPACE, 'navigation.mySpaces'],
   }),
   c({
     id: 'navigation.read-outside-a-space',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'Outside a space the template segments are the whole path, and there is no space path.',
     address: '/settings',
     observe: [...ADDRESS, 'navigation.spacePath'],
   }),
   c({
     id: 'navigation.navigate-from-root',
-    profile: 'navigation',
+    contract: 'navigation',
     note: '"~/x" goes from the template’s root, the space it is mounted under.',
     address: '/space/garden/about',
     observe: ADDRESS,
@@ -224,7 +228,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.navigate-with-query',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'A record id goes in the query, written so it reads back exactly.',
     address: '/space/garden/about',
     observe: ADDRESS,
@@ -233,7 +237,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.navigate-query-only',
-    profile: 'navigation',
+    contract: 'navigation',
     note: '"?q" is the page on screen with that query.',
     address: '/space/garden/cards',
     observe: ADDRESS,
@@ -242,7 +246,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.navigate-up',
-    profile: 'navigation',
+    contract: 'navigation',
     note: '".." from the root route stays at the root: a template cannot climb out of its space that way.',
     address: '/space/garden/cards',
     observe: ADDRESS,
@@ -251,7 +255,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.navigate-absolute',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'An absolute path leaves the template.',
     address: '/space/garden/cards',
     observe: [...ADDRESS, ...SPACE],
@@ -260,7 +264,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.navigate-to-where-it-is',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'Going to the page on screen changes nothing and says nothing.',
     address: '/space/garden/cards',
     observe: ADDRESS,
@@ -269,7 +273,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.set-param',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'One query parameter written; the path is unchanged.',
     address: '/space/garden/cards?sort=new',
     observe: ADDRESS,
@@ -278,7 +282,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.set-param-null',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'null removes the parameter.',
     address: '/space/garden/cards?sort=new&type=posts',
     observe: ADDRESS,
@@ -287,7 +291,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.set-param-same',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'Writing the value a parameter already holds changes nothing and says nothing.',
     address: '/space/garden/cards?sort=new',
     observe: ADDRESS,
@@ -296,7 +300,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.set-param-push',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'With push, the write is a history entry of its own: Back returns to the query before it.',
     address: '/space/garden/cards?type=posts',
     setup: [{ action: 'navigation.setParam', args: ['type', 'events', { push: true }] }],
@@ -306,7 +310,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.back',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'Back goes to the entry before, query and all.',
     address: '/space/garden/cards',
     history: ['/space/garden/about?tab=people'],
@@ -316,7 +320,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.navigate-to-space',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'Going to another space carries the section across when that space has it, and its sections follow.',
     address: '/space/garden/cards',
     observe: [...ADDRESS, ...SPACE],
@@ -325,7 +329,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.navigate-to-space-without-the-section',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'A section the destination does not have is not carried: the space itself is opened.',
     address: '/space/garden/boards',
     observe: [...ADDRESS, ...SPACE],
@@ -334,7 +338,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.navigate-to-space-section',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'A named section is always taken.',
     address: '/space/garden/cards',
     observe: [...ADDRESS, ...SPACE],
@@ -343,7 +347,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.open-record-ref',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'A record reference opens its space, and the record’s own page in it.',
     address: '/space/garden/cards',
     observe: [...ADDRESS, ...SPACE],
@@ -352,7 +356,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.open-dataset-ref',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'A reference naming only a space opens the space.',
     address: '/space/garden/cards',
     observe: [...ADDRESS, ...SPACE],
@@ -361,7 +365,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'navigation.open-person-ref',
-    profile: 'navigation',
+    contract: 'navigation',
     note: 'A reference naming a person goes nowhere.',
     address: '/space/garden/cards',
     observe: ADDRESS,
@@ -372,14 +376,14 @@ export const PROFILE_CASES: ProfileCase[] = [
   // ── view-state ────────────────────────────────────────────────────────────
   c({
     id: 'view-state.read-declared',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'A template’s declared panels, untouched: no instances opened beyond them.',
     address: '/space/garden',
     observe: PANELS,
   }),
   c({
     id: 'view-state.close-template-panel',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Closing a declared panel opens or closes no instance; the arrangement it changes is layout’s.',
     address: '/space/garden',
     observe: PANELS,
@@ -388,7 +392,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.open-template-panel',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Putting a closed declared panel back.',
     address: '/space/garden',
     setup: [{ action: 'viewState.closeTemplatePanel', args: ['inspector'] }],
@@ -398,7 +402,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.open-panel',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Another instance of a declared panel, with what it was opened with.',
     address: '/space/garden',
     observe: PANELS,
@@ -407,7 +411,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.open-panel-again',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'The same inputs again bring the open instance forward rather than opening a second.',
     address: '/space/garden',
     setup: [{ action: 'viewState.openPanel', args: ['inspector', { record: 'urn:example:post' }] }],
@@ -417,7 +421,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.close-panel',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Closing an instance by the id the host gave it, read from panelInstances.',
     address: '/space/garden',
     setup: [{ action: 'viewState.openPanel', args: ['inspector', { record: 'urn:example:post' }] }],
@@ -427,8 +431,8 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.scroll-to-id',
-    profile: 'view-state',
-    note: 'Scrolling is not state: nothing a profile reads changes.',
+    contract: 'view-state',
+    note: 'Scrolling is not state: nothing a contract reads changes.',
     address: '/space/garden',
     observe: PANELS,
     action: 'viewState.scrollToId',
@@ -438,14 +442,14 @@ export const PROFILE_CASES: ProfileCase[] = [
   // ── layout ────────────────────────────────────────────────────────────────
   c({
     id: 'layout.read-declared',
-    profile: 'layout',
+    contract: 'layout',
     note: 'A template’s declared panels as it arranged them: nothing moved, no lane folded.',
     address: '/space/garden',
     observe: LAYOUT,
   }),
   c({
     id: 'layout.close-template-panel',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Closing a declared panel is a change to the arrangement the template declared.',
     address: '/space/garden',
     observe: LAYOUT,
@@ -454,7 +458,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'layout.open-template-panel',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Putting the only closed panel back leaves the arrangement as the template declared it.',
     address: '/space/garden',
     setup: [{ action: 'viewState.closeTemplatePanel', args: ['inspector'] }],
@@ -464,7 +468,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'layout.toggle-lane',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Folding a lane away.',
     address: '/space/garden',
     observe: LAYOUT,
@@ -473,7 +477,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'layout.toggle-lane-back',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Toggling a folded lane brings it back.',
     address: '/space/garden',
     setup: [{ action: 'layout.toggleLane', args: ['side'] }],
@@ -483,7 +487,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'layout.set-lane-collapsed',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Folding a lane as said rather than flipped.',
     address: '/space/garden',
     observe: LAYOUT,
@@ -492,7 +496,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'layout.set-lane-collapsed-same',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Saying a folded lane is folded changes nothing.',
     address: '/space/garden',
     setup: [{ action: 'layout.setLaneCollapsed', args: ['side', true] }],
@@ -502,7 +506,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'layout.unfold-lane',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Unfolding a folded lane, as said.',
     address: '/space/garden',
     setup: [{ action: 'layout.setLaneCollapsed', args: ['side', true] }],
@@ -512,7 +516,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'layout.reset-template-layout',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Reset puts back every declared panel and unfolds every lane.',
     address: '/space/garden',
     setup: [
@@ -525,7 +529,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'layout.reset-untouched',
-    profile: 'layout',
+    contract: 'layout',
     note: 'Resetting what nobody moved changes nothing.',
     address: '/space/garden',
     observe: LAYOUT,
@@ -536,7 +540,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   // ── view-state: clocks ────────────────────────────────────────────────────
   c({
     id: 'view-state.configure',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'A clock named for the first time, given a range.',
     address: '/space/garden',
     observe: CLOCKS,
@@ -545,7 +549,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.play',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Playing from no moment starts at the range’s start. Time does not pass in a case.',
     address: '/space/garden',
     setup: [RANGE],
@@ -555,7 +559,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.play-without-a-range',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'With no range to cross, play does nothing.',
     address: '/space/garden',
     setup: [{ action: 'viewState.setLoop', args: ['main', false] }],
@@ -565,7 +569,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.pause',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Pausing stops the clock where it is.',
     address: '/space/garden',
     setup: [RANGE, { action: 'viewState.play', args: ['main'] }],
@@ -575,7 +579,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.toggle',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Toggling a stopped clock plays it.',
     address: '/space/garden',
     setup: [RANGE],
@@ -585,7 +589,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.seek',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Seeking shows a moment, kept inside the range.',
     address: '/space/garden',
     setup: [RANGE],
@@ -595,7 +599,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.seek-iso',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'A moment may be given as an ISO date.',
     address: '/space/garden',
     setup: [{ action: 'viewState.configure', args: ['main', { from: '2026-01-01', to: '2026-12-31' }] }],
@@ -605,7 +609,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.seek-null',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'null shows everything again.',
     address: '/space/garden',
     setup: [RANGE, { action: 'viewState.seek', args: ['main', 30000] }],
@@ -615,7 +619,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.seek-progress',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'A fraction of the way through the range.',
     address: '/space/garden',
     setup: [RANGE],
@@ -625,7 +629,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.set-speed',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Speed is a multiple of the clock’s own pace.',
     address: '/space/garden',
     setup: [RANGE],
@@ -635,7 +639,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'view-state.set-loop',
-    profile: 'view-state',
+    contract: 'view-state',
     note: 'Looping is a setting the clock reports.',
     address: '/space/garden',
     setup: [RANGE],
@@ -647,21 +651,21 @@ export const PROFILE_CASES: ProfileCase[] = [
   // ── presence ──────────────────────────────────────────────────────────────
   c({
     id: 'presence.read-roster',
-    profile: 'presence',
+    contract: 'presence',
     note: 'Who is here: everyone present in the space on screen, the viewing person included, and who is on this page.',
     address: '/space/garden/cards',
     observe: ROSTER,
   }),
   c({
     id: 'presence.read-personal-space',
-    profile: 'presence',
+    contract: 'presence',
     note: 'A personal space has nobody to be present to.',
     address: '/space/notebook',
     observe: ROSTER,
   }),
   c({
     id: 'presence.set-availability',
-    profile: 'presence',
+    contract: 'presence',
     note: 'The status said with this person’s presence.',
     address: '/space/garden/cards',
     observe: ROSTER,
@@ -670,7 +674,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'presence.set-availability-invisible',
-    profile: 'presence',
+    contract: 'presence',
     note: 'Invisible stops saying anything.',
     address: '/space/garden/cards',
     observe: ROSTER,
@@ -679,7 +683,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'presence.set-activity',
-    profile: 'presence',
+    contract: 'presence',
     note: 'Saying what this person is doing.',
     address: '/space/garden/cards',
     observe: ROSTER,
@@ -688,7 +692,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'presence.replace-activity',
-    profile: 'presence',
+    contract: 'presence',
     note: 'An activity of the same type and id replaces the one said before.',
     address: '/space/garden/cards',
     setup: [{ action: 'presence.setActivity', args: [{ type: 'editing', id: 'urn:example:post', field: 'title' }] }],
@@ -698,7 +702,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'presence.clear-activity',
-    profile: 'presence',
+    contract: 'presence',
     note: 'Withdrawing one activity by type and id.',
     address: '/space/garden/cards',
     setup: [
@@ -711,7 +715,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'presence.clear-activity-type',
-    profile: 'presence',
+    contract: 'presence',
     note: 'With no id, every activity of that type.',
     address: '/space/garden/cards',
     setup: [
@@ -724,7 +728,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'presence.move-page',
-    profile: 'presence',
+    contract: 'presence',
     note: 'Moving to another page changes who shares it.',
     address: '/space/garden/cards',
     observe: ['presence.onlineHere'],
@@ -735,7 +739,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   // ── identity ──────────────────────────────────────────────────────────────
   c({
     id: 'identity.read',
-    profile: 'identity',
+    contract: 'identity',
     note: 'Profiles as people published them, who is in the space, whom this person muted and what they read.',
     address: '/space/garden',
     observe: [
@@ -750,7 +754,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'identity.read-unnamed',
-    profile: 'identity',
+    contract: 'identity',
     note: 'Somebody who published no name is still named: the name is assembled and never empty.',
     world: 'unnamed',
     address: '/space/notebook',
@@ -758,7 +762,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'identity.devices-are-their-person',
-    profile: 'identity',
+    contract: 'identity',
     note: 'A person writing from two devices is one member, is found under each device’s DID with their profile, is muted under every DID the host knows, and is the viewing person under all of theirs.',
     world: 'devices',
     address: '/space/garden',
@@ -766,7 +770,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'identity.members-follow-the-space',
-    profile: 'identity',
+    contract: 'identity',
     note: 'Another space on screen, other members; the person’s own mutes and read markers go with them.',
     address: '/space/garden',
     observe: ['identity.memberDids', 'identity.mutedDids', 'identity.readMarkers'],
@@ -777,21 +781,21 @@ export const PROFILE_CASES: ProfileCase[] = [
   // ── space-settings ────────────────────────────────────────────────────────
   c({
     id: 'space-settings.read',
-    profile: 'space-settings',
+    contract: 'space-settings',
     note: 'The space on screen, whether this person may change it, its defaults and this person’s settings.',
     address: '/space/garden',
     observe: [...SETTINGS, 'spaceSettings.myModuleSettings'],
   }),
   c({
     id: 'space-settings.read-outside-a-space',
-    profile: 'space-settings',
+    contract: 'space-settings',
     note: 'Outside a space there is no space, and nothing to administer.',
     address: '/settings',
     observe: SETTINGS,
   }),
   c({
     id: 'space-settings.prepare-avatar',
-    profile: 'space-settings',
+    contract: 'space-settings',
     note: 'Making a chosen picture into what the record stores changes nothing: writing it is the space’s operation.',
     address: '/space/garden',
     observe: ['spaceSettings.currentSpace'],
@@ -809,7 +813,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'space-settings.hide-view',
-    profile: 'space-settings',
+    contract: 'space-settings',
     note: 'Hiding a section for this person only: the space keeps it, navigation drops it.',
     address: '/space/garden',
     observe: ['spaceSettings.currentSpace', 'navigation.viewNav'],
@@ -818,7 +822,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'space-settings.show-view',
-    profile: 'space-settings',
+    contract: 'space-settings',
     note: 'Showing a hidden section again.',
     address: '/space/garden',
     setup: [{ action: 'spaceSettings.setViewVisible', args: ['cards', false] }],
@@ -828,7 +832,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'space-settings.hide-module',
-    profile: 'space-settings',
+    contract: 'space-settings',
     note: 'Hiding a module for this person only.',
     address: '/space/garden',
     observe: ['spaceSettings.currentSpace', 'spaceSettings.myModuleSettings'],
@@ -837,7 +841,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'space-settings.set-my-setting',
-    profile: 'space-settings',
+    contract: 'space-settings',
     note: 'This person’s own value decides over the space’s.',
     address: '/space/garden',
     observe: ['spaceSettings.myModuleSettings'],
@@ -846,7 +850,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'space-settings.clear-my-setting',
-    profile: 'space-settings',
+    contract: 'space-settings',
     note: 'With no value, this person’s own is withdrawn and the next level decides again.',
     address: '/space/garden',
     setup: [{ action: 'spaceSettings.setMyModuleSetting', args: ['reader', 'compact', true] }],
@@ -858,14 +862,14 @@ export const PROFILE_CASES: ProfileCase[] = [
   // ── appearance ────────────────────────────────────────────────────────────
   c({
     id: 'appearance.read',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'In a space: its own template and theme on offer beside this person’s, under a template the host brings that brings a theme of its own.',
     address: '/space/garden',
     observe: [...TEMPLATES, ...THEMES],
   }),
   c({
     id: 'appearance.read-the-space-template',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'A space that names its own template, on a host that follows the space: that template is on screen on arrival, with the space’s theme.',
     world: 'planted',
     address: '/space/garden',
@@ -873,14 +877,14 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'appearance.read-outside-a-space',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'Outside a space nothing of a space is on offer, and what is on screen is the host’s for this person.',
     address: '/settings',
     observe: [...TEMPLATES, ...THEMES],
   }),
   c({
     id: 'appearance.switch-template',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'Switching to the space’s own template, by its switcher row.',
     address: '/space/garden',
     observe: ['appearance.currentSwitcherId'],
@@ -889,7 +893,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'appearance.set-template-override',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'Choosing to see the space’s own template here, over a default that names none, as this person alone.',
     address: '/space/garden',
     observe: ['appearance.currentSwitcherId', 'appearance.templateOverrideOptions'],
@@ -898,7 +902,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'appearance.set-template-override-own-default',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'The second option follows this person’s own default template here — the host’s, in this world — under which the space’s own theme shows.',
     address: '/space/garden',
     observe: ['appearance.currentSwitcherId', 'appearance.currentThemeId'],
@@ -907,7 +911,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'appearance.apply-theme',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'A theme of this person’s own, chosen for the space on screen: shown, and a choice there is to undo.',
     address: '/space/garden',
     observe: ['appearance.currentThemeId', 'appearance.spaceThemePinned'],
@@ -916,7 +920,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'appearance.apply-the-space-theme-over-the-template',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'Under a template that brings its own theme, choosing the space’s is a choice of its own, and one there is to undo.',
     address: '/space/garden',
     observe: ['appearance.currentThemeId', 'appearance.spaceThemePinned'],
@@ -925,7 +929,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'appearance.clear-space-theme-pin',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'Withdrawing the choice shows what showed before it.',
     address: '/space/garden',
     setup: [{ action: 'appearance.applyTheme', args: [DUSK] }],
@@ -935,7 +939,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'appearance.set-theme-override',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'Choosing a theme for the space by its override option, as a picker does.',
     address: '/space/garden',
     observe: ['appearance.currentThemeId', 'appearance.spaceThemePinned'],
@@ -944,7 +948,7 @@ export const PROFILE_CASES: ProfileCase[] = [
   }),
   c({
     id: 'appearance.set-theme-override-own-default',
-    profile: 'appearance',
+    contract: 'appearance',
     note: 'The second option follows this person’s own default theme here, whatever the space’s is: the host’s, in this world.',
     address: '/space/garden',
     observe: ['appearance.currentThemeId', 'appearance.spaceThemePinned'],
@@ -954,7 +958,7 @@ export const PROFILE_CASES: ProfileCase[] = [
 ];
 
 /** The record types the worlds hold. */
-export function profileWorldEntities(worlds: Record<string, ProfileWorld> = PROFILE_WORLDS): string[] {
+export function contractWorldEntities(worlds: Record<string, ContractWorld> = CONTRACT_WORLDS): string[] {
   const names = new Set<string>();
   for (const world of Object.values(worlds)) {
     for (const record of [...(world.own ?? []), ...(world.spaces ?? []).flatMap((s) => s.records ?? [])])

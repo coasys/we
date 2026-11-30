@@ -25,7 +25,12 @@ import { activePanels as panelsFor } from '@shared/panelScope';
 import { registerHostChromeReserve } from '@shared/registries/dockRegistry';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { holdTemplatePanels, setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, type CapabilityGroup, CHROME_TIER, PROFILE_HOMES } from '@shared/registries/templateSurface';
+import {
+  buildTemplateBag,
+  type CapabilityGroup,
+  CHROME_TIER,
+  CONTRACT_HOMES,
+} from '@shared/registries/templateSurface';
 import { isValidThemeKey } from '@shared/registries/themeRegistry';
 import { createShellRouteStore } from '@shared/stores/ShellRouteStore';
 import type { Stores } from '@shared/stores/storeBag';
@@ -145,12 +150,12 @@ function ShellOverlayInner(props: {
     all. The bag also drops `setCurrentPath`/`setNavigateFunction`, which are ShellRouterRoot's to
     call and no schema's.
 
-    The address is the navigation profile's, which also holds the spaces, so the namespace is built
+    The address is the navigation contract's, which also holds the spaces, so the namespace is built
     again over the host's stores with this router in the route store's place: the overlay's
     `navigation.params` is its own address, and `navigation.mySpaces` the same list as anywhere.
   */
   const navigationStores = untrack(() =>
-    Object.fromEntries(Object.keys(PROFILE_HOMES.navigation).map((store) => [store, props.stores[store]])),
+    Object.fromEntries(Object.keys(CONTRACT_HOMES.navigation).map((store) => [store, props.stores[store]])),
   );
   // A bundle's page is a stranger's work, so its address is gated on gestures as the rest of its bag is.
   const grants = untrack(() => props.grants);

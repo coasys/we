@@ -59,28 +59,21 @@ export type {
   OperationEntry,
 } from './contextTypes';
 
-// What a host provides a template beyond records, queries and operations — see `profiles/profiles.ts`.
+// What a host provides a template beyond records, queries and operations — see `contracts/contracts.ts`.
 export {
-  CAPABILITY_PROFILES,
+  HOST_CONTRACTS,
   catalogsNamedBy,
   declaredModules,
   describeHostOnly,
   HOST_ONLY_EQUIVALENTS,
   hostOnlyUses,
   NEUTRAL_NAMESPACES,
-  PROFILE_MEMBERS,
-  PROFILE_NAMESPACES,
-  profileMemberNamed,
-  profileOf,
-} from './profiles';
-export type {
-  CapabilityProfile,
-  HostOnlyUse,
-  NamedCatalogs,
-  ProfileArg,
-  ProfileEvent,
-  ProfileMember,
-} from './profiles';
+  CONTRACT_MEMBERS,
+  CONTRACT_NAMESPACES,
+  contractMemberNamed,
+  contractOf,
+} from './contracts';
+export type { HostContract, HostOnlyUse, NamedCatalogs, ContractArg, ContractEvent, ContractMember } from './contracts';
 
 export {
   asHostChrome,

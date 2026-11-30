@@ -6,7 +6,7 @@ import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { ContextData } from '../contextTypes.js';
-import { hostOnlyUses as hostOnlyUsesOf } from '../profiles/index.js';
+import { hostOnlyUses as hostOnlyUsesOf } from '../contracts/index.js';
 import {
   asHostChrome,
   buildValidationContext,
@@ -137,7 +137,7 @@ try {
 }
 // context.json is written by @we/ai-context's generator from the same ContextData type.
 const contextData = JSON.parse(contextJson) as ContextData;
-// Every schema is also told which store members it uses outside the capability profiles — one line
+// Every schema is also told which store members it uses outside the host contracts — one line
 // each, as advice: see `withHostOnlyReport`.
 const validationContext = withHostOnlyReport(buildValidationContext(contextData));
 
@@ -296,7 +296,7 @@ if (totalErrors === 0 && totalWarnings === 0) {
 }
 if (hostOnlyFiles.size > 0)
   console.log(
-    `${blue}ℹ${reset} ${hostOnlyUses} WE-host-only store use${hostOnlyUses === 1 ? '' : 's'} in ${hostOnlyFiles.size} file${hostOnlyFiles.size === 1 ? '' : 's'}: members outside every capability profile, which work only in WE`,
+    `${blue}ℹ${reset} ${hostOnlyUses} WE-host-only store use${hostOnlyUses === 1 ? '' : 's'} in ${hostOnlyFiles.size} file${hostOnlyFiles.size === 1 ? '' : 's'}: members outside every host contract, which work only in WE`,
   );
 
 /*
