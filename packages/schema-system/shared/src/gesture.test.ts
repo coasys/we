@@ -57,6 +57,20 @@ describe('gesture', () => {
     expect(seen).toBe(true);
   });
 
+  /*
+    A dispatched event keeps its path. Held until somebody next asked, the press that left a canvas
+    kept the whole canvas's DOM alive until the following press. Read off the state directly, since
+    asking `hasGesture` would prune it and hide the hold.
+  */
+  it('lets go of a finished press without waiting for another', async () => {
+    const held = () =>
+      (globalThis as unknown as Record<symbol, { dispatching: Event[] }>)[Symbol.for('we.gesture.state')].dispatching;
+    const button = document.body.appendChild(document.createElement('button'));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(held()).toEqual([]);
+  });
+
   it('survives a nested activation ending inside the outer one', () => {
     const el = document.body.appendChild(document.createElement('button'));
     let afterInner = false;
