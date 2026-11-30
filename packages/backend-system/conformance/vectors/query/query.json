@@ -3103,6 +3103,169 @@
       }
     },
     {
+      "id": "query.live.scope-anchor-list-follows",
+      "level": "live",
+      "note": "a scope from several anchors follows a record added under any of them",
+      "query": {
+        "entity": "Section",
+        "scope": {
+          "anchor": "Section",
+          "via": "subsections",
+          "anchorId": ["urn:example:b", "urn:example:c"]
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:b1"
+          }
+        ]
+      },
+      "then": {
+        "writes": [
+          {
+            "op": "create",
+            "entity": "Section",
+            "id": "urn:example:c9",
+            "fields": {
+              "title": "c9",
+              "rank": 9
+            }
+          },
+          {
+            "op": "add",
+            "entity": "Section",
+            "id": "urn:example:c",
+            "relation": "subsections",
+            "target": "urn:example:c9"
+          }
+        ],
+        "expect": {
+          "rows": [
+            {
+              "id": "urn:example:b1"
+            },
+            {
+              "id": "urn:example:c9"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "query.live.scope-in-follows",
+      "level": "live",
+      "note": "a direction-in scope follows a record added that points at an anchor",
+      "query": {
+        "entity": "Book",
+        "scope": {
+          "anchor": "Person",
+          "via": "writtenBy",
+          "anchorId": ["urn:example:ann", "urn:example:bob"],
+          "direction": "in"
+        }
+      },
+      "expect": {
+        "rows": [
+          {
+            "id": "urn:example:dune"
+          },
+          {
+            "id": "urn:example:emma"
+          }
+        ]
+      },
+      "then": {
+        "writes": [
+          {
+            "op": "create",
+            "entity": "Book",
+            "id": "urn:example:sequel",
+            "fields": {
+              "title": "Sequel",
+              "writtenBy": "urn:example:bob"
+            }
+          }
+        ],
+        "expect": {
+          "rows": [
+            {
+              "id": "urn:example:dune"
+            },
+            {
+              "id": "urn:example:emma"
+            },
+            {
+              "id": "urn:example:sequel"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "query.live.scope-levels-follows",
+      "level": "live",
+      "note": "a walk by levels follows a record added below a record it reached",
+      "query": {
+        "entity": "Section",
+        "scope": {
+          "anchor": "Section",
+          "via": "subsections",
+          "anchorId": "urn:example:c",
+          "levels": [10, 10]
+        }
+      },
+      "expect": {
+        "rows": []
+      },
+      "then": {
+        "writes": [
+          {
+            "op": "create",
+            "entity": "Section",
+            "id": "urn:example:c7",
+            "fields": {
+              "title": "c7",
+              "rank": 7
+            }
+          },
+          {
+            "op": "add",
+            "entity": "Section",
+            "id": "urn:example:c",
+            "relation": "subsections",
+            "target": "urn:example:c7"
+          },
+          {
+            "op": "create",
+            "entity": "Section",
+            "id": "urn:example:c7a",
+            "fields": {
+              "title": "c7a",
+              "rank": 1
+            }
+          },
+          {
+            "op": "add",
+            "entity": "Section",
+            "id": "urn:example:c7",
+            "relation": "subsections",
+            "target": "urn:example:c7a"
+          }
+        ],
+        "expect": {
+          "rows": [
+            {
+              "id": "urn:example:c7"
+            },
+            {
+              "id": "urn:example:c7a"
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "query.live.read-once",
       "level": "live",
       "note": "subscribe false reads once: the answer stays what it was",
