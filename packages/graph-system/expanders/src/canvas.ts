@@ -671,8 +671,13 @@ export function canvasSeed(): SeedSource {
           ),
         ),
       ];
-      const origin = options.origin ? { [options.origin]: true } : undefined;
-      const madeBy = options.madeBy ? { [options.madeBy]: true } : undefined;
+      /*
+        By id alone: a card draws its source and its maker as ids (`idAt`). Asked for whole, each card
+        carried its source record with that record's relation lists — a call's list of everything
+        extracted from it, on every one of those cards: 84 KB a card where the card was 0.4 KB.
+      */
+      const origin = options.origin ? { [options.origin]: { select: ['id'] } } : undefined;
+      const madeBy = options.madeBy ? { [options.madeBy]: { select: ['id'] } } : undefined;
       /*
         A child the pull draws is read the way every card is — counts, reactions, where it came
         from and what made it, and the relation fields its edges are read back off. Reading less
