@@ -147,9 +147,26 @@ export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
   // A projection's `where` over an untyped relation, which the executor drops, answered here. See
   // `untypedProjectionWheres.ts`.
   const name = (Model as unknown as { className?: string }).className;
-  const answered = name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted;
+  const answered = inModelNames(name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted);
   rendererEntities.set(Model, answered);
   return answered;
+}
+
+/**
+ * A handle whose reads are renamed into the model's own names before anything below it sees them.
+ *
+ * The renderer's options are neutral (`select`); `Ad4mModel` and the reverse fill read `properties`.
+ * The rename sat only in the query adapter's `lower`, so `$query` had it and every other caller — the
+ * graph engine's reads among them — sent `select` as it was, which the model ignores without a word:
+ * a canvas asking for each card's source by id got the whole source record, its relation lists
+ * included, on every card. On the handle, every caller is renamed, whichever way it came. Renaming
+ * twice is harmless: options `lower` already renamed carry no `select`.
+ */
+function inModelNames(handle: RendererEntityClass): RendererEntityClass {
+  return {
+    query: (dataset, opts) => handle.query(dataset, selectAsProperties(opts)),
+    findAll: (dataset, opts, ctl) => handle.findAll(dataset, selectAsProperties(opts), ctl),
+  };
 }
 
 /** Where a projection's members are asked again — see `untypedProjectionWheres.ts`. */
@@ -174,13 +191,16 @@ const untypedWhereDeps = {
  */
 export function toRendererUnion(Models: Ad4mEntityClass[]): RendererEntityClass {
   const classes = Models as unknown as (typeof Ad4mModel)[];
-  return withUndeclaredReverse(
-    {
-      query: (dataset, opts) => namingLive(Ad4mModel.queryOf(asPerspective(dataset), classes, opts as Query), dataset),
-      findAll: async (dataset, opts, ctl) =>
-        nameRecordTypes(await Ad4mModel.findAllOf(asPerspective(dataset), classes, opts as Query, ctl), dataset),
-    },
-    reverseHolders,
+  return inModelNames(
+    withUndeclaredReverse(
+      {
+        query: (dataset, opts) =>
+          namingLive(Ad4mModel.queryOf(asPerspective(dataset), classes, opts as Query), dataset),
+        findAll: async (dataset, opts, ctl) =>
+          nameRecordTypes(await Ad4mModel.findAllOf(asPerspective(dataset), classes, opts as Query, ctl), dataset),
+      },
+      reverseHolders,
+    ),
   );
 }
 
