@@ -1353,7 +1353,8 @@
               "entity": "CollectionBlock",
               "id": { "$": "from" },
               "relation": "arranges",
-              "target": { "$": "card" }
+              "target": { "$": "card" },
+              "moveTo": { "$": "to" }
             },
             "when": { "$": "from && from != to" }
           },
@@ -1364,12 +1365,12 @@
         ]
       },
       "summary": {
-        "entities": { "CollectionBlock": ["add:arranges", "remove:arranges"], "TaskBlock": ["edit"] },
+        "entities": { "CollectionBlock": ["add:arranges", "move:arranges"], "TaskBlock": ["edit"] },
         "categories": {},
         "bulk": false,
-        "destructive": true
+        "destructive": false
       },
-      "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-moveUnder",
@@ -1390,23 +1391,29 @@
               "oneOf": [{ "category": "any" }],
               "id": { "$": "from" },
               "relation": { "$": "relation" },
-              "target": { "$": "record" }
+              "target": { "$": "record" },
+              "moveTo": { "$": "to" }
             },
-            "when": { "$": "from && from != to" }
+            "when": { "$": "to && to != from" }
           },
           {
-            "link": {
+            "unlink": {
               "entity": { "$": "holder" },
               "oneOf": [{ "category": "any" }],
-              "id": { "$": "to" },
+              "id": { "$": "from" },
               "relation": { "$": "relation" },
               "target": { "$": "record" }
             },
-            "when": { "$": "to && to != from" }
+            "when": { "$": "from && !to" }
           }
         ]
       },
-      "summary": { "entities": {}, "categories": { "any": ["add:*", "remove:*"] }, "bulk": false, "destructive": true },
+      "summary": {
+        "entities": {},
+        "categories": { "any": ["move:*", "remove:*"] },
+        "bulk": false,
+        "destructive": true
+      },
       "permission": { "group": "content", "chosen": ["any"], "destructive": true, "writes": true }
     },
     {

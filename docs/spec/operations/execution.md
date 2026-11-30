@@ -80,7 +80,7 @@ and one that reads an unbound name is static `unboundName`.
 properties, its relations as the backend reads them, its `id`), never anything a backend uses to
 represent it. An expression reads values, never methods.
 
-**Ids from values.** Where a step takes "a value giving a record or its id" (`id`, `target`,
+**Ids from values.** Where a step takes "a value giving a record or its id" (`id`, `target`, `moveTo`,
 `parent.id`, `scope.anchorId`), the value is read as: a non-empty string is the id; an object with a
 non-empty string `id` is that id; anything else fails with static `malformed` (except where a rule
 below says what no value means). Where it takes a list of records or ids (`targets`, a to-many field),
@@ -167,6 +167,22 @@ the read widened. So the runner rewrites the evaluated where first:
 5. Otherwise the target is added (appended, on an ordered relation) or removed, in the operation's
    transaction.
 6. Result: no value.
+
+An `unlink` with `moveTo` runs as one move instead:
+
+1. The entity and `relation` are resolved as above; `target` and `moveTo` are evaluated to ids. A
+   `moveTo` that gives no value fails with static `malformed`: read as "nowhere" it would be a plain
+   `unlink`, which the effect summary did not count. `id` is evaluated, and MAY give no value.
+2. When `id` gives a record other than `moveTo`, the target is taken out of `id`'s relation as a
+   lenient or strict `unlink` would (steps 2 to 5 above). When `id` gives no value, or gives
+   `moveTo`, nothing is taken out, and `strict` asserts nothing.
+3. Then, if `moveTo`'s membership of the relation (as step 2 above defines it, so including what
+   earlier steps of the operation wrote) does not hold the target, the target is added to it
+   (appended, on an ordered relation). If it does, nothing changes: a place an earlier step gave it,
+   such as an ordered `setRelation` with `keep`, is kept.
+4. Both writes are in the operation's transaction, and each is judged by the write check as the
+   `unlink` and the `link` it amounts to would be.
+5. Result: no value.
 
 The backend judges the relation itself: a relation the record's entity does not declare, or a to-one
 relation, is refused by the backend.
@@ -584,18 +600,20 @@ not what one run will. Record, per entity:
 | `update`                           | `edit`                                                                                                                          |
 | `delete`                           | `delete`; `deleteOwn` with `own`                                                                                                |
 | `link`                             | `add:<relation>`                                                                                                                |
-| `unlink`                           | `remove:<relation>`                                                                                                             |
+| `unlink`                           | `remove:<relation>`; `move:<relation>` with `moveTo`                                                                            |
 | `setRelation`                      | `add:<relation>` and `remove:<relation>`; `add:<relation>` alone with `keep`                                                    |
 | `find`, `check`, `forEach`, `call` | nothing themselves                                                                                                              |
 
 - A literal `entity` records under its name. A chosen entity records under each name in its `oneOf`,
   and under each category in `oneOf` in `categories`, as the category itself, never expanded into its
   members.
-- A `relation` given as an expression is recorded as `*` (`add:*`, `remove:*`).
+- A `relation` given as an expression is recorded as `*` (`add:*`, `remove:*`, `move:*`).
 - `bulk` is true when any write sits inside a `forEach`, directly or through a call made from one.
-- `destructive` is true when any `delete` or `remove:` verb is recorded (so every `unlink`, and every
-  `setRelation` without `keep`). `deleteOwn` is not destructive: the run cannot reach beyond the
-  invoker's own records with it, and taking back what one gave destroys nothing of anybody else's.
+- `destructive` is true when any `delete` or `remove:` verb is recorded (so every `unlink` without
+  `moveTo`, and every `setRelation` without `keep`). `deleteOwn` is not destructive: the run cannot
+  reach beyond the invoker's own records with it, and taking back what one gave destroys nothing of
+  anybody else's. `move:` is not destructive either: the run cannot end with the target held by
+  neither holder, so what it takes out of one it puts in the other, and destroys nothing.
 - Entity and category keys, and each list of verbs, are sorted by code point.
 
 An operation **writes** when `entities` or `categories` is non-empty. One that writes nothing (only

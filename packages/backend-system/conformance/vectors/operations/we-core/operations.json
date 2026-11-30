@@ -4703,6 +4703,9 @@
                   "relation": "arranges",
                   "target": {
                     "$": "card"
+                  },
+                  "moveTo": {
+                    "$": "to"
                   }
                 },
                 "when": {
@@ -6672,14 +6675,17 @@
                   },
                   "target": {
                     "$": "record"
+                  },
+                  "moveTo": {
+                    "$": "to"
                   }
                 },
                 "when": {
-                  "$": "from && from != to"
+                  "$": "to && to != from"
                 }
               },
               {
-                "link": {
+                "unlink": {
                   "entity": {
                     "$": "holder"
                   },
@@ -6689,7 +6695,7 @@
                     }
                   ],
                   "id": {
-                    "$": "to"
+                    "$": "from"
                   },
                   "relation": {
                     "$": "relation"
@@ -6699,7 +6705,7 @@
                   }
                 },
                 "when": {
-                  "$": "to && to != from"
+                  "$": "from && !to"
                 }
               }
             ]

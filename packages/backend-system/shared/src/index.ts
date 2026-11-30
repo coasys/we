@@ -105,6 +105,7 @@ export type {
   OperationValue,
   OperationVerb,
   SetRelationStep,
+  UnlinkStep,
   UpdateStep,
   EntityManifest,
   EntitySchema,

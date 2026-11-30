@@ -148,6 +148,26 @@
       "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
     },
     {
+      "id": "effects.unlink-move",
+      "note": "an unlink that moves the record to another holder is a move, and is not destructive",
+      "operation": {
+        "description": "A case.",
+        "steps": [
+          {
+            "unlink": {
+              "entity": "Item",
+              "id": { "$": "id" },
+              "relation": "contents",
+              "target": { "$": "card" },
+              "moveTo": { "$": "card" }
+            }
+          }
+        ]
+      },
+      "summary": { "entities": { "Item": ["move:contents"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.set-relation",
       "note": "a setRelation adds and removes, and is destructive",
       "operation": {

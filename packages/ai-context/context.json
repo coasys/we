@@ -11826,12 +11826,12 @@
       "returns": false,
       "effects": {
         "entities": {
-          "CollectionBlock": ["add:arranges", "remove:arranges"],
+          "CollectionBlock": ["add:arranges", "move:arranges"],
           "TaskBlock": ["edit"]
         },
         "categories": {},
         "bulk": false,
-        "destructive": true
+        "destructive": false
       }
     },
     {
@@ -11866,7 +11866,7 @@
       "effects": {
         "entities": {},
         "categories": {
-          "any": ["add:*", "remove:*"]
+          "any": ["move:*", "remove:*"]
         },
         "bulk": false,
         "destructive": true

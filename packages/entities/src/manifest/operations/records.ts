@@ -137,6 +137,20 @@ export const RECORD_OPERATIONS: Record<string, OperationDefinition> = {
       to: { type: 'string', description: 'The holder it joins; absent to take it off and put it nowhere.' },
     },
     steps: [
+      // Onto the new holder and off the old as one move, so the record never leaves the graph; with
+      // no `from` it only joins.
+      {
+        unlink: {
+          entity: { $: 'holder' },
+          oneOf: ANY,
+          id: { $: 'from' },
+          relation: { $: 'relation' },
+          target: { $: 'record' },
+          moveTo: { $: 'to' },
+        },
+        when: { $: 'to && to != from' },
+      },
+      // Taken off and put nowhere: a removal, and counted as one.
       {
         unlink: {
           entity: { $: 'holder' },
@@ -145,17 +159,7 @@ export const RECORD_OPERATIONS: Record<string, OperationDefinition> = {
           relation: { $: 'relation' },
           target: { $: 'record' },
         },
-        when: { $: 'from && from != to' },
-      },
-      {
-        link: {
-          entity: { $: 'holder' },
-          oneOf: ANY,
-          id: { $: 'to' },
-          relation: { $: 'relation' },
-          target: { $: 'record' },
-        },
-        when: { $: 'to && to != from' },
+        when: { $: 'from && !to' },
       },
     ],
   },

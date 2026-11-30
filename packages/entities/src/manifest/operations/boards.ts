@@ -410,8 +410,18 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
         link: { entity: 'CollectionBlock', id: { $: 'to' }, relation: 'arranges', target: { $: 'card' } },
         when: { $: '!(card in (ids ?? []))' },
       },
+      /*
+        It leaves the column it was in as a move, not a removal: the place the steps above gave it is
+        kept, and the card is never held by no column, so a drag is not something to confirm.
+      */
       {
-        unlink: { entity: 'CollectionBlock', id: { $: 'from' }, relation: 'arranges', target: { $: 'card' } },
+        unlink: {
+          entity: 'CollectionBlock',
+          id: { $: 'from' },
+          relation: 'arranges',
+          target: { $: 'card' },
+          moveTo: { $: 'to' },
+        },
         when: { $: 'from && from != to' },
       },
       {

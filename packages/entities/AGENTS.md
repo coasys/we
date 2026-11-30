@@ -623,12 +623,12 @@ An app installed at runtime brings its own, which this list does not show.
 - ops.core.moveCard — Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.
   Params: to: string (required) — The column it joins.; from: string — The column it leaves.; card: string (required) — The card.; ids: list — The joined column’s order with the card where it was dropped. Omit to append.
   Returns: nothing
-  Writes: adds to CollectionBlock.arranges; removes from CollectionBlock.arranges; edits a TaskBlock (destructive)
+  Writes: adds to CollectionBlock.arranges; moves between holders through CollectionBlock.arranges; edits a TaskBlock
 
 - ops.core.moveUnder — Move a record from one holder to another through a to-many relation the holders declare — off the old list and onto the new in one write, so nobody reads it on neither or on both.
   Params: holder: string (required) — The holders’ entity.; relation: string (required) — The relation holding it.; record: string (required) — The record moved.; from: string — The holder it leaves.; to: string — The holder it joins; absent to take it off and put it nowhere.
   Returns: nothing
-  Writes: adds to any relation of any record type; removes from any relation of any record type (destructive)
+  Writes: moves between holders through any relation of any record type; removes from any relation of any record type (destructive)
 
 - ops.core.openBoardFor — The board a collection points at, made — gathering from the collection, inside it — when it has none yet. Answers with its id, or nothing when the collection is not there.
   Params: anchor: string (required) — The collection whose board this is.; title: string — What a board made here is called; "This call" when omitted.; states: list (required) — The slugs a new board gets a column for, in order.

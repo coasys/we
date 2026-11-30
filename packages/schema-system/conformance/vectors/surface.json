@@ -3715,8 +3715,7 @@
     },
     "core.moveCard": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
     },
     "core.moveUnder": {
       "group": "content",

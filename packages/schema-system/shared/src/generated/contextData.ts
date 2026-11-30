@@ -6139,10 +6139,10 @@ export const contextData: ContextData = {
       },
       returns: false,
       effects: {
-        entities: { CollectionBlock: ['add:arranges', 'remove:arranges'], TaskBlock: ['edit'] },
+        entities: { CollectionBlock: ['add:arranges', 'move:arranges'], TaskBlock: ['edit'] },
         categories: {},
         bulk: false,
-        destructive: true,
+        destructive: false,
       },
     },
     {
@@ -6157,7 +6157,7 @@ export const contextData: ContextData = {
         to: { type: 'string', description: 'The holder it joins; absent to take it off and put it nowhere.' },
       },
       returns: false,
-      effects: { entities: {}, categories: { any: ['add:*', 'remove:*'] }, bulk: false, destructive: true },
+      effects: { entities: {}, categories: { any: ['move:*', 'remove:*'] }, bulk: false, destructive: true },
     },
     {
       name: 'core.openBoardFor',

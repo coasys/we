@@ -66,7 +66,8 @@ it, assigned by the host: `core` for WE's own manifest, a module's id for what i
 `contributes.entities.manifest` declares (registered while the module is), a bundle's id for an
 app's. What a template may invoke is **derived**, never written: the effect summary says which
 entities it writes, `operationGroups.ts` maps those to the narrowest capability group that covers
-them, and a destructive one (a delete, an unlink) is confirmed by the host as `record.delete` is. An
+them, and a destructive one (a delete, an unlink that puts the record nowhere) is confirmed by the
+host as `record.delete` is; a move from one holder to another (`unlink` with `moveTo`) is not. An
 operation that writes counts as a write for the gesture rule; one that only reads does not.
 
 An entity the operation **chooses when it is called** (`oneOf` with a category: any record type, any

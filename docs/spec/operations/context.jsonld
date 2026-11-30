@@ -78,6 +78,7 @@
     "target": { "@id": "op:target", "@type": "@json" },
     "targets": { "@id": "op:targets", "@type": "@json" },
     "strict": { "@id": "op:strict", "@type": "@json" },
+    "moveTo": { "@id": "op:moveTo", "@type": "@json" },
     "keep": { "@id": "op:keep", "@type": "@json" },
     "in": { "@id": "op:in", "@type": "@json" },
     "key": { "@id": "op:key", "@type": "@json" },
