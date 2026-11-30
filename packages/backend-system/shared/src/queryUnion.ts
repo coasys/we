@@ -20,6 +20,12 @@ export interface UnionPart {
   entity: string;
   Model: EntityClass;
   relations: ReadonlySet<string>;
+  /**
+   * The read this entity is sent, already routed for it — in place of the union's own, which then
+   * gives only the `order` and `limit` the combined list is cut by. For a read whose lowering depends
+   * on the entity: an inbound scope resolves through each entity's own relation.
+   */
+  options?: QueryOptions;
 }
 
 /**
@@ -75,13 +81,26 @@ export function unionByFanOut(parts: readonly UnionPart[]): EntityClass {
 
 /** The read one entity of a union is sent: the union's, less what it cannot answer. */
 function optionsFor(part: UnionPart, opts: QueryOptions): QueryOptions {
-  if (!opts.include) return opts;
+  if (part.options) return part.options;
+  return withIncludesOf(opts, part.relations);
+}
+
+/**
+ * A read less the `include` keys, and `$` projections, over relations an entity does not declare —
+ * which is what a native union does with them, and what keeps one kind that cannot answer a count
+ * from taking every kind off the list.
+ */
+export function withIncludesOf<T extends { include?: Record<string, unknown> }>(
+  read: T,
+  relations: ReadonlySet<string>,
+): T {
+  if (!read.include) return read;
   const include = Object.fromEntries(
-    Object.entries(opts.include).filter(([key, spec]) => {
+    Object.entries(read.include).filter(([key, spec]) => {
       const from = key.startsWith('$') ? (spec as { from?: unknown } | null)?.from : key;
-      return typeof from !== 'string' || part.relations.has(from);
+      return typeof from !== 'string' || relations.has(from);
     }),
   );
-  const { include: _include, ...rest } = opts;
-  return Object.keys(include).length ? { ...rest, include } : rest;
+  const { include: _include, ...rest } = read;
+  return (Object.keys(include).length ? { ...rest, include } : rest) as T;
 }

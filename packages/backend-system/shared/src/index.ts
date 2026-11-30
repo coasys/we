@@ -144,8 +144,10 @@ export * from '@we/query';
 export { queryIRSchema, filterSchema, validateQueryIR } from './queryIRSchema';
 export type { IRError } from './queryIRSchema';
 export { validateQueryAgainstManifest } from './queryValidation';
-export { unionByFanOut } from './queryUnion';
+export { unionByFanOut, withIncludesOf } from './queryUnion';
 export type { UnionPart } from './queryUnion';
+export { resolveRead } from './resolveRead';
+export type { ReadSources, ResolvedRead } from './resolveRead';
 export type {
   AgentIdentity,
   AgentCredentials,
