@@ -147,9 +147,26 @@ export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
   // A projection's `where` over an untyped relation, which the executor drops, answered here. See
   // `untypedProjectionWheres.ts`.
   const name = (Model as unknown as { className?: string }).className;
-  const answered = name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted;
+  const answered = inModelNames(name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted);
   rendererEntities.set(Model, answered);
   return answered;
+}
+
+/**
+ * A handle whose reads are renamed into the model's own names before anything below it sees them.
+ *
+ * The renderer's options are neutral (`select`); `Ad4mModel` and the reverse fill read `properties`.
+ * The rename sat only in the query adapter's `lower`, so `$query` had it and every other caller — the
+ * graph engine's reads among them — sent `select` as it was, which the model ignores without a word:
+ * a canvas asking for each card's source by id got the whole source record, its relation lists
+ * included, on every card. On the handle, every caller is renamed, whichever way it came. Renaming
+ * twice is harmless: options `lower` already renamed carry no `select`.
+ */
+function inModelNames(handle: RendererEntityClass): RendererEntityClass {
+  return {
+    query: (dataset, opts) => handle.query(dataset, selectAsProperties(opts)),
+    findAll: (dataset, opts, ctl) => handle.findAll(dataset, selectAsProperties(opts), ctl),
+  };
 }
 
 /** Where a projection's members are asked again — see `untypedProjectionWheres.ts`. */
@@ -174,13 +191,16 @@ const untypedWhereDeps = {
  */
 export function toRendererUnion(Models: Ad4mEntityClass[]): RendererEntityClass {
   const classes = Models as unknown as (typeof Ad4mModel)[];
-  return withUndeclaredReverse(
-    {
-      query: (dataset, opts) => namingLive(Ad4mModel.queryOf(asPerspective(dataset), classes, opts as Query), dataset),
-      findAll: async (dataset, opts, ctl) =>
-        nameRecordTypes(await Ad4mModel.findAllOf(asPerspective(dataset), classes, opts as Query, ctl), dataset),
-    },
-    reverseHolders,
+  return inModelNames(
+    withUndeclaredReverse(
+      {
+        query: (dataset, opts) =>
+          namingLive(Ad4mModel.queryOf(asPerspective(dataset), classes, opts as Query), dataset),
+        findAll: async (dataset, opts, ctl) =>
+          nameRecordTypes(await Ad4mModel.findAllOf(asPerspective(dataset), classes, opts as Query, ctl), dataset),
+      },
+      reverseHolders,
+    ),
   );
 }
 
@@ -509,6 +529,32 @@ function projectionWheres(ir: Pick<QueryIR, 'include' | 'aggregate'>, path: stri
  * the neutral `irToFlatQuery`, plus resolving `scope` → `parent` here (AD4M-specific;
  * `irToFlatQuery` throws on `scope` by design).
  */
+/**
+ * An inbound scope through a to-one the result itself declares, as the filter it is.
+ *
+ * `direction: 'in'` asks for the records whose `via` holds an anchor. When `via` is a to-one on the
+ * result's own class, holding the anchor's id, that is a condition on the record's own field —
+ * `where: { writtenBy: [ids] }` — which the executor answers from the record's own links and a live
+ * query follows like any other read. Left as a scope, it is a traversal from the anchors back to
+ * the records. The graph's host made this rewrite for its own reads; here it applies to every read.
+ *
+ * ANDed with whatever filter the read already has, so a `where` on the same field narrows the anchors
+ * rather than replacing them. Left as a scope where it is anything more than one step: a walk
+ * (`transitive`, `levels`) or a per-anchor bound has no filter form.
+ */
+function withInboundAsFilter(ir: QueryIR, entities: EntityManifestEntry[]): QueryIR {
+  const scope = ir.scope;
+  if (!scope || scope.direction !== 'in' || scope.transitive || scope.levels || scope.limitPerAnchor !== undefined) {
+    return ir;
+  }
+  const property = entities.find((entry) => entry.name === ir.entity)?.properties.find((p) => p.name === scope.via);
+  if (!property || property.type !== 'uri' || property.isCollection || property.reverse) return ir;
+  const anchors = Array.isArray(scope.anchorId) ? scope.anchorId : [scope.anchorId];
+  const inbound: Filter = { field: scope.via, op: 'in', value: anchors.map(String) };
+  const { scope: _scope, ...rest } = ir;
+  return { ...rest, filter: ir.filter ? { and: [ir.filter, inbound] } : inbound };
+}
+
 export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[]): QueryAdapter {
   return {
     capabilities: ad4mCapabilities,
@@ -559,7 +605,7 @@ export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[])
     lower(ir: QueryIR): QueryOptions {
       // `scope` is AD4M-resolved here (irToFlatQuery throws on it); everything else lowers neutrally.
       // `entity` is selected via getEntity(entity) separately, so the options carry only the query.
-      const { scope, ...rest } = ir;
+      const { scope, ...rest } = withInboundAsFilter(ir, getEntities());
       const { entity: _entity, ...opts } = irToFlatQuery(rest);
       void _entity;
       if (scope) {

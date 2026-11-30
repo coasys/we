@@ -165,6 +165,49 @@ describe('relations', () => {
   });
 });
 
+/*
+  A key this backend does not read used to be dropped without a word, so a read meant for another
+  backend's names answered a different question — the way a field list sent as `select` to a backend
+  reading `properties` brought back every field, and tests here passed. Refused now, with where it was.
+*/
+describe('what a read may say', () => {
+  async function templateWithShot() {
+    const template = await Template.create(dataset, { name: 'Docs' });
+    const shot = await ImageBlock.create(dataset, { src: 'inmemory://shot.png', altText: 'A shot' });
+    await (template as unknown as { addScreenshots(i: unknown): Promise<void> }).addScreenshots(shot);
+  }
+
+  it('refuses a key it does not read, at the top of a read and inside an include', async () => {
+    await expect(Space.findAll(dataset, { deepQuery: true })).rejects.toThrow(/does not read deepQuery/);
+    await expect(Template.findAll(dataset, { include: { screenshots: { linkStatus: 'shared' } } })).rejects.toThrow(
+      /does not read include\.screenshots\.linkStatus/,
+    );
+    await expect(
+      Template.findAll(dataset, { include: { $shotCount: { from: 'screenshots', count: true, offset: 2 } } }),
+    ).rejects.toThrow(/does not read include\.\$shotCount\.offset/);
+  });
+
+  it('reads `properties` inside an include as it does at the top of a read', async () => {
+    await templateWithShot();
+    for (const screenshots of [{ select: ['src'] }, { properties: ['src'] }]) {
+      const [loaded] = await Template.findAll(dataset, { include: { screenshots } });
+      const [shot] = loaded.screenshots as Record<string, unknown>[];
+      expect(shot.src).toBe('inmemory://shot.png');
+      expect(shot).not.toHaveProperty('altText');
+    }
+  });
+
+  it('accepts what a lowered read and the record contract carry that changes nothing here', async () => {
+    await templateWithShot();
+    // `subscribe` is in every lowered read; `polymorphic` asks for how this engine always reads.
+    const [loaded] = await Template.findAll(dataset, {
+      subscribe: false,
+      include: { screenshots: { polymorphic: true } },
+    });
+    expect(loaded.screenshots as unknown[]).toHaveLength(1);
+  });
+});
+
 describe('live queries', () => {
   it('opens on the current results, then makes a snapshot per change to that dataset', async () => {
     const live = Space.query(dataset, { order: { name: 'asc' } });

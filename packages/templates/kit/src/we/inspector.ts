@@ -583,7 +583,7 @@ function endType(stored: string, end: string): string {
  *
  * - **Direction** compares the source end with the selected id. An end arrives as a hydrated record
  *   or as a bare id depending on what the backend could hydrate, so it reads `.id` and falls back to
- *   the value itself — the same tolerance `reverseLookup` has. The parentheses matter: `??` binds more
+ *   the value itself, since either can arrive. The parentheses matter: `??` binds more
  *   loosely than `==`.
  * - **The verb** reads from this card's side. Outgoing is the kind's name; incoming is its
  *   `inverseName` where the community gave one — "is blocked by" rather than "blocks" pointing the

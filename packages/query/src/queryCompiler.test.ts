@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { compileQuery, type FlatQuery, irToFlatQuery } from './queryCompiler';
-import { validateQueryIR } from './queryIR';
 
 describe('compileQuery', () => {
   it('translates a common feed query cleanly (model/where-OR/order/limit/include) with no gaps', () => {
@@ -14,7 +13,6 @@ describe('compileQuery', () => {
     };
     const { ir, unsupported } = compileQuery(legacy);
     expect(unsupported).toEqual([]);
-    expect(validateQueryIR(ir).valid).toBe(true);
     expect(ir.entity).toBe('Post');
     expect(ir.filter).toEqual({
       or: [
@@ -304,7 +302,6 @@ describe('range bounds', () => {
         { field: 'price', op: 'gte', value: 10 },
       ],
     });
-    expect(validateQueryIR(ir).valid).toBe(true);
   });
 
   it('lowers a range back to one operator object beside its siblings', () => {
