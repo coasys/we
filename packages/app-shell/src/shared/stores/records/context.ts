@@ -10,7 +10,7 @@ import type { EntityStatic, RecordInstance } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 
-import type { Operations } from '../../invokeOperation';
+import type { InvokeOptions, Operations } from '../../invokeOperation';
 import type { Toasts } from '../../toasts';
 import type { DatasetStore } from '../DatasetStore';
 import type { SessionStore } from '../SessionStore';
@@ -31,18 +31,31 @@ export interface RecordContext {
    * declared so every host and an agent make the same ones, and run as the host runs every one
    * (`operations.invoke`), drawn before they land; the undo stays here.
    */
-  runOp: <T = unknown>(name: string, args: Record<string, unknown>, handle: unknown) => Promise<T>;
+  runOp: <T = unknown>(
+    name: string,
+    args: Record<string, unknown>,
+    handle: unknown,
+    options?: RunOpPreviews,
+  ) => Promise<T>;
 }
+
+/** What a part hands `runOp` about previews — see `InvokeOptions`. */
+export type RunOpPreviews = Pick<InvokeOptions, 'preview' | 'replacesPreview' | 'previews'>;
 
 /** `runOp` for a session: refuses with nobody signed in, rather than writing as nobody. */
 export function operationRunner(
   sessionStore: Pick<SessionStore, 'me'>,
   operations: Operations,
 ): RecordContext['runOp'] {
-  return async <T>(name: string, args: Record<string, unknown>, handle: unknown): Promise<T> => {
+  return async <T>(
+    name: string,
+    args: Record<string, unknown>,
+    handle: unknown,
+    options?: RunOpPreviews,
+  ): Promise<T> => {
     const invoker = sessionStore.me()?.did;
     if (!invoker) throw new Error(`${name}: nobody is signed in`);
-    return (await operations.invoke(name, args, { dataset: handle, invoker })) as T;
+    return (await operations.invoke(name, args, { ...options, dataset: handle, invoker })) as T;
   };
 }
 

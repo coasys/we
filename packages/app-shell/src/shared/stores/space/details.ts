@@ -70,8 +70,9 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
   */
   const hostSteps: Record<string, HostSteps> = {
     'core.updateSpaceMeta': {
-      prepare: async (args, { dataset }) => {
-        if (args?.location) await session.backendPorts()?.schemas.ensure(dataset, LocationBlock);
+      prepare: async (args, { dataset, preview }) => {
+        // Installing is a write of its own, so a preview, which writes nothing, leaves it to the real call.
+        if (args?.location && !preview) await session.backendPorts()?.schemas.ensure(dataset, LocationBlock);
         return args;
       },
       landed: async (args, _result, { dataset }) => {

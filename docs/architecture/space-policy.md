@@ -102,7 +102,10 @@ through the record, which is an edit.) For the same reason, setting a relation's
   space this agent has open, and nothing else: the agent's own datasets are not spaces. It reads the
   record acted on only when the permission needs it, for an author to compare or a field to hold. A
   refusal is shown in a toast as well as rejected, so a store that swallows its own errors still tells
-  the person why nothing happened.
+  the person why nothing happened. It is shown once: a write the host's speculative run of an
+  operation asks about (`EntityWrite.speculative`, the run that draws it before it lands, or a
+  preview) is refused the same way but not shown, since the real run's write is, and a preview's was
+  never pressed.
 - **A task's agreement.** The same check holds one rule beside the policy: a write setting a task's
   state into a state that asks for agreement, past the space's workflow, is refused with the reason
   `needs-agreement` ("Moving this to Review needs agreement. Ask for the move instead."), and while the

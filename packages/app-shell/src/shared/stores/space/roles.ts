@@ -133,8 +133,10 @@ export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceS
 
 /**
  * The one check every backend asks before a write, made of the rules a space keeps — its policy, and
- * the agreement its task states ask for — asked in order. A refusal is said here, once, for every
- * write, so a store that swallows its own errors still tells the person why nothing happened.
+ * the agreement its task states ask for — asked in order. A refusal of a real write is said here, so
+ * a store that swallows its own errors still tells the person why nothing happened. A speculative
+ * write (`speculative`) is refused as any write is, and draws nothing, but is not said: the
+ * speculation a real run follows would say it a second time, and a preview's was never pressed.
  */
 export function composeWriteCheck(
   toasts: Pick<SpaceContext['toasts'], 'error'>,
@@ -144,7 +146,7 @@ export function composeWriteCheck(
     try {
       for (const rule of rules) await rule(write);
     } catch (error) {
-      if (isPolicyRefusal(error)) toasts.error(error.message);
+      if (isPolicyRefusal(error) && !write.speculative) toasts.error(error.message);
       throw error;
     }
   };

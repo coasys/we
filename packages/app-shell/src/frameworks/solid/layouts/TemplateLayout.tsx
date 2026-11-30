@@ -30,6 +30,7 @@ import {
   type CapabilityGroup,
   CHROME_TIER,
   CONTRACT_HOMES,
+  dropPreviews,
 } from '@shared/registries/templateSurface';
 import { isValidThemeKey } from '@shared/registries/themeRegistry';
 import { createShellRouteStore } from '@shared/stores/ShellRouteStore';
@@ -673,14 +674,18 @@ export function TemplateLayout(
                       });
                       return (
                         <Show when={tier()} keyed>
-                          {(drawn) => (
-                            <ShellOverlayInner
-                              stores={stores}
-                              chromeStores={drawn.bag}
-                              grants={drawn.grants}
-                              view={entry}
-                            />
-                          )}
+                          {(drawn) => {
+                            // What the page previewed goes with it, closed or drawn again.
+                            onCleanup(() => dropPreviews(drawn.bag));
+                            return (
+                              <ShellOverlayInner
+                                stores={stores}
+                                chromeStores={drawn.bag}
+                                grants={drawn.grants}
+                                view={entry}
+                              />
+                            );
+                          }}
                         </Show>
                       );
                     }}

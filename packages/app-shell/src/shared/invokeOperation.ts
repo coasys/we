@@ -12,7 +12,8 @@
  * is the real one, with the same id, so the records it makes have the ids the prediction drew, and
  * its rows replace the prediction exactly as they arrive. A real run that fails withdraws the
  * prediction; a speculation that fails draws nothing, so a write that will be refused is never shown
- * as having worked.
+ * as having worked. The write check is told the speculation's writes are speculative
+ * (`speculative: 'run'`), so a refusal is said once, when the real run is refused.
  *
  * The queues, the speculations and the predictions are one composition's (`createOperations`, made
  * once by `composeStores`), never the module's, so two compositions — two tests, or two hosts in one
@@ -59,7 +60,10 @@
  * - `prepare` turns the args as the caller gave them into the args the operation reads, after the
  *   adapter's own preparation and inside the same shared promise, so press order holds and the
  *   speculation draws what the real run will write. Failing, it fails the invocation, and nothing is
- *   drawn. It never changes a param a `serial` key reads: the key is worked out before it runs.
+ *   drawn. It never changes a param a `serial` key reads: the key is worked out before it runs. It
+ *   runs for a preview too (`preview: true` in its context), where nothing is written after it: a
+ *   prepare that does more than work out args — installs a shape the write needs — skips that then,
+ *   and one that only reads runs as for a real call, so the preview draws what the call would.
  * - `landed` runs once the real run has succeeded, with the prepared args and the result, and is
  *   awaited before the invocation answers, so a caller's next step sees what it did. What it throws
  *   is logged and never reaches the caller: the operation succeeded. Never after a failure, and never
@@ -67,6 +71,23 @@
  *
  * Several may be registered under one name; they run in the order they were, each `prepare` handed
  * the last one's args. Each registration comes with its own taking away.
+ *
+ * ## Previewed on the surface that asked
+ *
+ * A caller still choosing — a colour under the pointer, a card mid-drag — may ask what an invocation
+ * would write without making it (`preview: { key }`). Only the speculation runs, over the args
+ * prepared as for a real run (each `prepare` told it is a preview, so it skips any side effect): no
+ * queue, no `before`, no real run, so no `landed` either and no file let go. Its writes are drawn
+ * into the caller's own preview layer (`previews`, `@we/entities`' `predictions/previews.ts`), which
+ * only that surface's reads lay over what they read — never into the predictions every read draws,
+ * and never into what a speculation reads. It answers with what the operation would, or `undefined`
+ * when it would fail; a refusal is not said to anybody, since nobody pressed anything (the write
+ * check is told `speculative: 'preview'`).
+ *
+ * A later preview under the key replaces it, and `end` stops drawing it. A real call naming the key
+ * (`replacesPreview`) is speculated from what is real — not from the preview — and its prediction
+ * goes in as the preview comes out, in one change the surface's reads are told of once; a real call
+ * whose speculation fails takes the preview away too, since the press will not happen.
  *
  * ## Said when it fails
  *
@@ -77,9 +98,11 @@
  */
 import {
   createPredictions,
+  createPreviewLayer,
   datasetKey,
   onSpeculationMiss,
   type Predictions,
+  type PreviewLayer,
   runOperation,
   serialKey,
   speculateOperation,
@@ -108,6 +131,18 @@ export interface InvokeOptions {
    * staged suggestion settled so it cannot overwrite the write. Failing, it fails the invocation.
    */
   before?: () => Promise<unknown>;
+  /**
+   * Run as a preview under the caller's key — the speculation alone, drawn only into `previews` —
+   * or, with `end`, stop drawing the one under it. See "Previewed on the surface that asked".
+   */
+  preview?: { key: string; end?: true };
+  /**
+   * On a real call: the previews it replaces, taken out of `previews` in the same change that draws
+   * its own prediction.
+   */
+  replacesPreview?: string | readonly string[];
+  /** The preview layer of the surface that asked — the one a preview draws into, and is replaced in. */
+  previews?: PreviewLayer;
 }
 
 /*
@@ -163,12 +198,22 @@ export interface HostStepContext {
   invoker: string;
 }
 
+/** What a `prepare` is told besides: whether the args are prepared for a preview, which writes nothing. */
+export interface PrepareContext extends HostStepContext {
+  /**
+   * The args are for a preview's speculation: nothing is written after it, so a `prepare` that does
+   * anything besides working out args — installs a shape, writes a record — skips that here. One that
+   * only reads still runs, so the preview draws what the real call would.
+   */
+  preview: boolean;
+}
+
 /** The host's work around one operation, whoever invokes it — see the file's note. */
 export interface HostSteps {
   /** The args the operation reads, from the args as the caller gave them (and the adapter prepared). */
   prepare?(
     args: Record<string, unknown> | undefined,
-    context: HostStepContext,
+    context: PrepareContext,
   ): Record<string, unknown> | undefined | Promise<Record<string, unknown> | undefined>;
   /** After the real run has succeeded, with the prepared args and what the operation answered. */
   landed?(args: Record<string, unknown> | undefined, result: unknown, context: HostStepContext): void | Promise<void>;
@@ -182,6 +227,11 @@ export interface Operations {
   hostSteps(name: string, steps: HostSteps): () => void;
   /** The predictions every invocation draws into, and every read of this composition draws from. */
   predictions: Predictions;
+  /**
+   * A preview layer for one surface, over these predictions: what that surface previews is drawn
+   * into it, and only that surface's reads lay it over what they read.
+   */
+  previewLayer(): PreviewLayer;
 }
 
 /**
@@ -214,7 +264,12 @@ export function createOperations(
     args: Record<string, unknown> | undefined,
     options: InvokeOptions,
   ): Promise<unknown> {
+    if (options.preview) return preview(name, args, options, options.preview);
     const { dataset, invoker, admitChosen, notify, failure } = options;
+    // What this call replaces, and the layer it is replaced in; a pending preview under it is stale now.
+    const previews = options.previews;
+    const replaces = previews && options.replacesPreview !== undefined ? keysOf(options.replacesPreview) : [];
+    for (const key of replaces) previews!.claim(key);
     const invocation = {
       dataset,
       invoker,
@@ -231,21 +286,23 @@ export function createOperations(
     const context: HostStepContext = { dataset, invoker };
     // As registered when the invocation was made, so a step taken away meanwhile still finishes its half.
     const steps = registered.get(name) ?? [];
-    const prepared = (adapter.prepareArgs ? adapter.prepareArgs(args) : Promise.resolve(args)).then(async (given) => {
-      let ready = given;
-      for (const step of steps) if (step.prepare) ready = await step.prepare(ready, context);
-      return ready;
-    });
+    const prepared = prepare(args, steps, { ...context, preview: false });
     prepared.catch(() => undefined);
 
     // Drawn as soon as it is predicted, which does not wait for any queue the real run joins.
     void after(speculations, datasetKey(dataset), async () => {
       try {
         const { writes } = await speculateOperation(name, await prepared, { ...invocation, predictions });
-        if (!settled) predictions.predict(dataset, invocation.invocationId, writes);
+        if (!settled) {
+          if (replaces.length) previews!.replace(dataset, replaces, invocation.invocationId, writes);
+          else predictions.predict(dataset, invocation.invocationId, writes);
+          return;
+        }
       } catch {
         // A run that would fail draws nothing; the real run says why.
       }
+      // Nothing of this call is drawn, so nor is what it was to replace: the press will not happen.
+      if (replaces.length) previews!.end(replaces);
     });
 
     const real = async () => {
@@ -288,5 +345,57 @@ export function createOperations(
     }
   }
 
-  return { invoke, hostSteps, predictions };
+  /** The args as the operation reads them: the adapter's preparation, then each host step's. */
+  function prepare(
+    args: Record<string, unknown> | undefined,
+    steps: readonly HostSteps[],
+    context: PrepareContext,
+  ): Promise<Record<string, unknown> | undefined> {
+    return (adapter.prepareArgs ? adapter.prepareArgs(args) : Promise.resolve(args)).then(async (given) => {
+      let ready = given;
+      for (const step of steps) if (step.prepare) ready = await step.prepare(ready, context);
+      return ready;
+    });
+  }
+
+  /** A preview: the speculation alone, drawn into the caller's layer — see the file's note. */
+  async function preview(
+    name: string,
+    args: Record<string, unknown> | undefined,
+    options: InvokeOptions,
+    { key, end }: { key: string; end?: true },
+  ): Promise<unknown> {
+    const { dataset, invoker, admitChosen, previews } = options;
+    if (!previews || !key) return undefined;
+    if (end) {
+      previews.end(key);
+      return undefined;
+    }
+    const current = previews.claim(key);
+    const invocation = {
+      dataset,
+      invoker,
+      invocationId: crypto.randomUUID(),
+      invokedAt: new Date().toISOString(),
+      ...(admitChosen ? { admitChosen } : {}),
+    };
+    try {
+      const ready = await prepare(args, registered.get(name) ?? [], { dataset, invoker, preview: true });
+      return await after(speculations, datasetKey(dataset), async () => {
+        const { result, writes } = await speculateOperation(name, ready, { ...invocation, predictions, preview: true });
+        // A later preview, an end or a real call under the key came meanwhile: theirs is what is drawn.
+        if (current()) previews.preview(dataset, key, writes);
+        return result;
+      });
+    } catch {
+      // What would fail is not drawn, and nor is the last preview under the key, which it replaces.
+      if (current()) previews.end(key);
+      return undefined;
+    }
+  }
+
+  return { invoke, hostSteps, predictions, previewLayer: () => createPreviewLayer(predictions) };
 }
+
+const keysOf = (keys: string | readonly string[]): string[] =>
+  (typeof keys === 'string' ? [keys] : [...keys]).filter((key) => typeof key === 'string' && key !== '');

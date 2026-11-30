@@ -1561,7 +1561,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setCardStyle:
         "(canvas: string, node: string | string[], field: string, value): sets one presentation property of one card — or of a whole selection — on one canvas: 'color', 'cardShape', 'contentScale', 'rotation' (degrees clockwise) and 'z' (stacking order). Takes the field name so one action serves a swatch, a picker and a slider, and one id or a list so a selection is not a special case. 0 is unset for the numbers, so a card is un-rotated by writing 0. Undoable, each card keeping its own baseline — putting back a colour applied to nine cards restores nine different colours",
       previewCardStyle:
-        '(nodeId: string, field: string, value): shows a presentation change without writing it — for a slider that reports while it moves. Pair with setCardStyle on release; both go through the same pending map so the card never jumps',
+        "(nodeId: string, field: string, value): shows a presentation change without writing it — for a slider or a picker that reports while it moves. Drawn on the canvas only, on every placement of the card. Pair with setCardStyle on release, whose write takes the preview's place in one change, so the card never jumps",
       setTypeColor:
         "(canvas: string, nodeType: string, color): sets the colour every card of one type is drawn in, on one canvas — the canvas's key, made writable. An empty colour clears it",
       dropOnCanvas:

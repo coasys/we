@@ -93,6 +93,14 @@ So two compositions in one process never wait on, or draw, each other's writes.
   the same ids and they have arrived. A failed run withdraws what was drawn. This replaced the
   per-store holds (a board's, an involvement's, a reaction's): one mechanism, built on
   `@we/optimism`'s rules for when to stop believing a held value, judged per read.
+- **It previews, on the surface that asked.** An invocation with `preview: { key }` runs the
+  speculation alone — no real run, no queue — and draws its writes into the caller's own preview
+  layer (`createPreviewLayer` in `@we/entities`; one per template bag, made by `buildTemplateBag`,
+  and the canvas's own for `recordStore.previewCardStyle`). Only that surface's reads lay it over
+  theirs, and no speculation reads it, so a commit is predicted from what is real. A real call with
+  `replacesPreview` draws its prediction and takes the preview away in one change, so the surface
+  never shows the old value between them. The same mechanism as the prediction, scoped to one
+  surface: there is no store-side preview of its own.
 - **It queues by the operation's `serial` key**, so two presses that both read before either wrote
   run one after another, whatever called them.
 - **It says a failure once**: an error the operation declares in its own words, a refusal not at all
@@ -118,7 +126,10 @@ So two compositions in one process never wait on, or draw, each other's writes.
   operation's name (`operations.hostSteps(name, { prepare, landed })`, from `wireHost`, taken away
   with the composition). `prepare` turns the args as given into the args the operation reads, inside
   the same shared preparation as the files, so press order holds and the speculation draws what the
-  real run will write. `landed` runs after a real run that succeeded, with the prepared args and the
+  real run will write. It runs for a preview as well, told so (`preview: true`): a `prepare` with a
+  side effect — installing the shape a place is written with — skips it there, since a preview writes
+  nothing, and one that only reads runs as for a real call, so the preview draws what the call
+  would. `landed` runs after a real run that succeeded, with the prepared args and the
   result, and is awaited before the invocation answers; what it throws is logged, never the
   caller's, since the operation succeeded. So a template, WE's own settings, a module and an agent
   invoking `core.updateSpaceMeta` all get the same follow-on work, and no store action exists only to

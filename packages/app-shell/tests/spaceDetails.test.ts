@@ -9,7 +9,7 @@
 import type { AgentProfileSummary } from '@we/backend-shared';
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createSpaceDetails, type SpaceDetails } from '../src/shared/stores/space/details';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
@@ -22,6 +22,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
     testPredictions.clear();
+    vi.restoreAllMocks();
   });
 
   interface Built {
@@ -127,5 +128,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(spaces.heldSpace(ds)).toMatchObject({ name: 'The Big Allotment', location: { city: 'Leeds' } });
     await h.ctx.runCore('updateSpaceMeta', { space: space.id, clearLocation: true });
     expect(spaces.heldSpace(ds)?.location).toBeNull();
+  });
+
+  it('installs the place’s shape before a real core.updateSpaceMeta, and not for a preview of one', async () => {
+    const { h, spaces, details } = await build();
+    for (const [name, steps] of Object.entries(details.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
+    const ensure = vi.spyOn(h.ports.schemas, 'ensure');
+    const ds = await h.datasets.get('ds-a');
+    const args = { space: spaces.heldSpace(ds)!.id, location: { latitude: 1, longitude: 2, city: 'Leeds' } };
+    // A preview writes nothing, so it installs nothing; its args are still prepared.
+    await h.ctx.operations.invoke('core.updateSpaceMeta', args, {
+      dataset: ds.handle,
+      invoker: ME,
+      preview: { key: 'place' },
+      previews: h.ctx.operations.previewLayer(),
+    });
+    expect(ensure).not.toHaveBeenCalled();
+    await h.ctx.operations.invoke('core.updateSpaceMeta', args, { dataset: ds.handle, invoker: ME });
+    expect(ensure).toHaveBeenCalledTimes(1);
   });
 });

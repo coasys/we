@@ -103,6 +103,30 @@ describe('the host’s work before an operation', () => {
   });
 });
 
+describe('the host’s work before a preview', () => {
+  it('prepares a preview’s args too, telling the step it is one, and a real call’s that it is not', async () => {
+    const told: boolean[] = [];
+    operations.hostSteps('core.upsertSignal', {
+      prepare: (args, { preview }) => {
+        told.push(preview);
+        return { ...args, value: 5 };
+      },
+    });
+    const previews = operations.previewLayer();
+    const answer = await operations.invoke('core.upsertSignal', react(1), {
+      dataset,
+      invoker: ME,
+      preview: { key: 'like' },
+      previews,
+    });
+    // Prepared as for a real call: the preview drew the prepared value.
+    expect(answer).toBeDefined();
+    expect(JSON.stringify(previews.for(dataset))).toContain('"value":5');
+    await operations.invoke('core.upsertSignal', react(1), { dataset, invoker: ME });
+    expect(told).toEqual([true, false]);
+  });
+});
+
 describe('the host’s work after an operation', () => {
   it('is told the prepared args, the result and where it ran, and is done before the invocation answers', async () => {
     const told: { args: unknown; context: HostStepContext }[] = [];

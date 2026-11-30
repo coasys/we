@@ -12,6 +12,11 @@ Four things carry versions, and they move independently:
 A template's `templateVersion`, a count of its author's edits, is not a format version, and nor is a
 theme's own `schemaVersion`, which numbers the theme's parameters.
 
+| Spec version | What it added                                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1.0          | The format.                                                                                                                                                                                            |
+| 1.1          | `preview`, `end` and `replacesPreview` in an operation call's options ([Handlers](handlers.md#invoke)). A host of 1.0 runs a call carrying them as a real call, so a template that previews needs 1.1. |
+
 ## The format version
 
 Every template root carries `schemaVersion`, the template format it is written in. This spec defines

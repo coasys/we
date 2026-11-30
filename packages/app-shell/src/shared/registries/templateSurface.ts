@@ -52,6 +52,7 @@
  * @we/template-conformance record`); the conformance tests fail until the file agrees.
  */
 import { RENDERER_BINDING_NAMES } from '@we/backend-shared';
+import type { PreviewLayer } from '@we/entities';
 import { memberAmbient, memberKind } from '@we/module-shared';
 import {
   claimGesture,
@@ -62,6 +63,7 @@ import {
   REFUSED,
 } from '@we/schema-shared';
 
+import { withPredictedReads } from '../predictedBindings';
 import { admitsChosen, operationMemberSpec, operationSurfaceEntries } from './operationGroups';
 
 /**
@@ -868,6 +870,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // a property declaration. Wiring between two stores, never something a template names.
     provideVocabularies: WIRING,
     provideContentHomes: WIRING,
+    // What the canvas's own reads lay a previewed look over (`GraphHost`); never a template's to read.
+    canvasPreviews: WIRING,
     recordDraft: state('content'),
     recordDraftDirty: state('content'),
     recordErrors: state('content'),
@@ -1918,7 +1922,7 @@ type AnyFn = (...args: unknown[]) => unknown;
 const reported = new Set<string>();
 
 /** `method`, refused unless somebody is doing something. */
-function gated(path: string, method: AnyFn, gate: GestureGate): AnyFn {
+function gated(path: string, method: AnyFn, gate: GestureGate, refused?: (args: unknown[]) => void): AnyFn {
   if (!gate) return method;
   return (...args: unknown[]) => {
     if (claimGesture()) return method(...args);
@@ -1931,7 +1935,9 @@ function gated(path: string, method: AnyFn, gate: GestureGate): AnyFn {
             : ' It ran, because the gate is reporting rather than enforcing.'),
       );
     }
-    return gate === 'enforce' ? undefined : method(...args);
+    if (gate !== 'enforce') return method(...args);
+    refused?.(args);
+    return undefined;
   };
 }
 
@@ -1941,15 +1947,40 @@ function gated(path: string, method: AnyFn, gate: GestureGate): AnyFn {
  * `options.space` names another space by its dataset id, and reaches the runner only from a bag
  * holding `space-admin`; `options.admitChosen` is the bag's judgement of an entity an operation
  * chooses at call time, which the host hands the runner (`RunOperationOptions.admitChosen`).
+ *
+ * `preview` and `replacesPreview` are the template's, as it wrote them (`{ preview: key }`,
+ * `{ preview: key, end: true }`, `{ replacesPreview: key }`); `previews` is the bag's own layer, which
+ * the template never names — so what it previews is drawn on its own surface and nowhere else.
  */
 export interface OperationRunOptions {
   dataset?: string;
   space?: string;
   admitChosen?: (entity: string) => boolean;
+  preview?: { key: string; end?: true };
+  replacesPreview?: string | string[];
+  previews?: PreviewLayer;
 }
 
 export interface OperationHost {
   run(name: string, params?: Record<string, unknown>, options?: OperationRunOptions): Promise<unknown>;
+  /** A preview layer for one bag's surface. Absent, a host draws no previews and a preview does nothing. */
+  previewLayer?(): PreviewLayer;
+}
+
+/** The preview a template asked for in an operation's options, or undefined when it asked for none. */
+function previewAsked(given: Record<string, unknown>): { key: string; end?: true } | undefined {
+  const { preview, end } = given;
+  if (typeof preview !== 'string' || !preview) return undefined;
+  return end === true ? { key: preview, end: true } : { key: preview };
+}
+
+/** The previews a real call replaces, as the template named them: one key, or a list of them. */
+function previewsReplaced(given: Record<string, unknown>): string[] | undefined {
+  const { replacesPreview: named } = given;
+  const keys = (Array.isArray(named) ? named : [named]).filter(
+    (key): key is string => typeof key === 'string' && key !== '',
+  );
+  return keys.length ? keys : undefined;
 }
 
 /**
@@ -1967,6 +1998,7 @@ function operationNamespaces(
   host: OperationHost,
   granted: ReadonlySet<CapabilityGroup>,
   options: BuildBagOptions,
+  previews: PreviewLayer | undefined,
 ): Record<string, Record<string, AnyFn>> {
   const out: Record<string, Record<string, AnyFn>> = {};
   for (const [name, spec] of Object.entries(operationSurfaceEntries())) {
@@ -1981,24 +2013,82 @@ function operationNamespaces(
     */
     const admitChosen = (entity: string) => admitsChosen(granted, entity);
     const otherSpaces = granted.has('space-admin');
-    let method: AnyFn = (params?: unknown, given?: unknown) => {
-      const { dataset, space } = (given && typeof given === 'object' ? given : {}) as OperationRunOptions;
+    const run: AnyFn = (params?: unknown, given?: unknown) => {
+      const asked = (given && typeof given === 'object' ? given : {}) as Record<string, unknown>;
+      const { dataset, space } = asked as OperationRunOptions;
+      const preview = previewAsked(asked);
+      const replacesPreview = previewsReplaced(asked);
+      // A preview the host cannot draw is nothing to run.
+      if (preview && !previews) return Promise.resolve(undefined);
       return host.run(name, params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined, {
         ...(typeof dataset === 'string' ? { dataset } : {}),
         ...(otherSpaces && typeof space === 'string' ? { space } : {}),
         admitChosen,
+        ...(preview ? { preview } : {}),
+        ...(replacesPreview && !preview ? { replacesPreview } : {}),
+        ...(previews ? { previews } : {}),
       });
     };
+    /*
+      A call that does not run — the person said no to the host's question, or nobody asked for it —
+      replaces nothing either, so the previews it named stop being drawn now rather than at their
+      backstop: a preview that outlives the cancel reads as the thing having happened.
+    */
+    const notRun = (args: unknown[]) => {
+      const given = args[1];
+      const keys = given && typeof given === 'object' ? previewsReplaced(given as Record<string, unknown>) : undefined;
+      if (keys && previews) previews.end(keys);
+    };
+    let method = run;
     if (spec.destructive && options.onDestructive) {
       const guard = options.onDestructive;
-      const bound = method;
-      method = async (...args: unknown[]) => ((await guard(path, args)) ? bound(...args) : undefined);
+      method = async (...args: unknown[]) => {
+        if (await guard(path, args)) return run(...args);
+        notRun(args);
+        return undefined;
+      };
     }
+    const asked = spec.ambient ? method : gated(path, method, options.gesture, notRun);
+    /*
+      A preview writes nothing, so it is ambient — a colour under a pointer is nobody pressing — and
+      never confirmed, even of a destructive operation: there is nothing to confirm until it is
+      committed, and the commit is asked as any call is. It still needs the operation's group, since
+      an operation the bag does not hold is not here to call.
+    */
     const dot = name.indexOf('.');
     const namespace = name.slice(0, dot);
-    (out[namespace] ??= {})[name.slice(dot + 1)] = spec.ambient ? method : gated(path, method, options.gesture);
+    (out[namespace] ??= {})[name.slice(dot + 1)] = (params?: unknown, given?: unknown) =>
+      given && typeof given === 'object' && previewAsked(given as Record<string, unknown>)
+        ? run(params, given)
+        : asked(params, given);
   }
   return out;
+}
+
+/** Each bag's preview layer, for the host to drop when the surface it serves goes. */
+const layers = new WeakMap<object, PreviewLayer>();
+
+/** The renderer bindings a template reads records through, which a bag's previews are laid over. */
+const PREVIEWED_READS = new Set(['$getEntity', '$getEntityForDataset', '$getEntitiesForDataset']);
+
+/** One wrapper per lookup and layer, so a bag answers with the same function each time it is read. */
+const previewedLookups = new WeakMap<PreviewLayer, WeakMap<object, unknown>>();
+
+/** A binding lookup (`key` names which) whose classes' reads lay `previews` over what they read. */
+function previewed(key: string, lookup: unknown, previews: PreviewLayer): unknown {
+  if (typeof lookup !== 'function') return lookup;
+  const byLookup = previewedLookups.get(previews) ?? new WeakMap<object, unknown>();
+  previewedLookups.set(previews, byLookup);
+  if (!byLookup.has(lookup)) byLookup.set(lookup, (withPredictedReads({ [key]: lookup }, previews) as never)[key]);
+  return byLookup.get(lookup);
+}
+
+/**
+ * Stop drawing everything a bag previewed — the surface it served has gone. A bag that is never
+ * dropped keeps its previews until each one's backstop.
+ */
+export function dropPreviews(bag: object): void {
+  layers.get(bag)?.clear();
 }
 
 /**
@@ -2024,6 +2114,13 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
   const bag: Record<string, unknown> = {};
   // The contract namespaces, filled from whichever of their stores the host passed.
   const contracts: Record<string, Record<string, unknown>> = {};
+  /*
+    What this bag's surface previews (`ops.<ns>.<name>(params, { preview: key })`): drawn into a layer
+    of its own, which only this bag's data bindings lay over their reads. See `previews.ts` in
+    `@we/entities` for why never the composition's predictions.
+  */
+  const previews = (stores.ops as OperationHost | undefined)?.previewLayer?.();
+  if (previews) layers.set(bag, previews);
 
   for (const key of Object.keys(stores)) {
     /*
@@ -2056,7 +2153,7 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
       const host = stores[key] as OperationHost | undefined;
       Object.defineProperty(bag, key, {
         enumerable: true,
-        get: () => (host ? operationNamespaces(host, granted, options) : {}),
+        get: () => (host ? operationNamespaces(host, granted, options, previews) : {}),
       });
       continue;
     }
@@ -2072,7 +2169,14 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
     */
     if (ALWAYS_PRESENT.has(key)) {
       const descriptor = Object.getOwnPropertyDescriptor(stores, key);
-      if (descriptor) Object.defineProperty(bag, key, descriptor);
+      if (!descriptor) continue;
+      if (previews && PREVIEWED_READS.has(key)) {
+        // Read through the host's descriptor as before, with this bag's previews laid over each read.
+        const read = () => (descriptor.get ? descriptor.get.call(stores) : descriptor.value) as unknown;
+        Object.defineProperty(bag, key, { enumerable: true, get: () => previewed(key, read(), previews) });
+        continue;
+      }
+      Object.defineProperty(bag, key, descriptor);
       continue;
     }
 

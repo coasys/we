@@ -1571,6 +1571,9 @@
     "recordStore.provideContentHomes": {
       "wiring": true
     },
+    "recordStore.canvasPreviews": {
+      "wiring": true
+    },
     "recordStore.recordDraft": {
       "group": "content",
       "kind": "state"

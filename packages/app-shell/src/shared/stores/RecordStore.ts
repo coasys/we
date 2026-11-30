@@ -30,6 +30,7 @@
  * A surface that offers both should offer the composer for that case and this for the rest — one
  * entry point, two bodies. Folding a document editor into a generated form would serve neither.
  */
+import type { PreviewLayer } from '@we/entities';
 import type { HistoryState } from '@we/history';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
@@ -464,10 +465,16 @@ export interface RecordStore {
    *
    * The half of `setCardStyle` that costs nothing: a slider emits continuously as it is dragged and
    * a write per frame would be absurd, but waiting for the release to see the result means choosing
-   * a size blind. So the drag previews and the release writes, and because both are drawn as
-   * predictions over the same placements the card never jumps between them.
+   * a size blind. So the drag previews and the release writes, and because the write's prediction
+   * replaces the preview in one change the card never jumps between them. Drawn on the canvas alone
+   * (`canvasPreviews`): nothing else reads a look nobody has chosen yet.
    */
   previewCardStyle: (node: string | string[], field: string, value: unknown) => void;
+  /**
+   * The canvas surface's preview layer: what `previewCardStyle` draws into, and what a canvas's reads
+   * lay over theirs (`GraphHost`). Host wiring, never a template's.
+   */
+  canvasPreviews: PreviewLayer;
   /**
    * Set the colour every card of one type is drawn in, on one canvas.
    *
@@ -616,6 +623,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     undoCanvas: onCanvas.undoCanvas,
     redoCanvas: onCanvas.redoCanvas,
     previewCardStyle: onCanvas.previewCardStyle,
+    canvasPreviews: onCanvas.canvasPreviews,
     resizeOnCanvas: onCanvas.resizeOnCanvas,
     anchorOnCanvas: onCanvas.anchorOnCanvas,
     rerouteOnCanvas: onCanvas.rerouteOnCanvas,

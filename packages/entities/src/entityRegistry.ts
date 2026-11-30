@@ -284,6 +284,14 @@ export interface EntityWrite {
    * edited in one act is edited by its author (see `runEntityTransaction`).
    */
   record?: () => Promise<WrittenRecord | null> | WrittenRecord | null;
+  /**
+   * Set when the write is a speculative run's, recorded rather than made: `'run'` for the speculation
+   * a real run follows, with the same writes; `'preview'` for a preview's, which shows the surface
+   * that asked what it would write and has no real run after it. Judged as any write is, so a write
+   * that would be refused draws nothing; but a check says nothing to the person about it — the real
+   * run's own write is said, once, and a preview's was never pressed. Absent for a real write.
+   */
+  speculative?: 'run' | 'preview';
 }
 
 /** Throws when a write is not allowed, and returns when it is. */

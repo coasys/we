@@ -8,8 +8,14 @@
  * a case can look at the screen while the write is still on its way — which is the only moment
  * drawing it before it lands is visible at all.
  */
+import type { InvokeOptions } from '@shared/invokeOperation';
 import { withPredictedReads } from '@shared/predictedBindings';
-import { buildTemplateBag, CHROME_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
+import {
+  buildTemplateBag,
+  CHROME_TIER,
+  type OperationRunOptions,
+  SPACE_TIER,
+} from '@shared/registries/templateSurface';
 import { hostSourceBag } from '@shared/sources';
 import { createSpaceList } from '@shared/stores/space/spaces';
 import { componentRegistry } from '@solid/registries/componentRegistry';
@@ -37,12 +43,70 @@ const model = (name: string) =>
 let waiting: (() => void)[] = [];
 let held = true;
 let dispose: (() => void) | undefined;
-let invoke: ((name: string, params: Record<string, unknown>) => Promise<unknown>) | undefined;
+let invoke:
+  ((name: string, params: Record<string, unknown>, options?: Partial<InvokeOptions>) => Promise<unknown>) | undefined;
 
 /** The records a case addresses, by name. */
 export type ProbeIds = Record<string, string>;
 
-async function seed(kind: 'reaction' | 'board', dataset: unknown): Promise<{ node: SchemaNode; ids: ProbeIds }> {
+async function seed(
+  kind: 'reaction' | 'board' | 'preview',
+  dataset: unknown,
+): Promise<{ node: SchemaNode; ids: ProbeIds }> {
+  if (kind === 'preview') {
+    /*
+      One card placed twice on a canvas, as a peer's concurrent drop leaves it: a colour previewed on
+      both placements, then committed through `core.placeCard`, which writes the drawn one and takes
+      the duplicate away — what `recordStore.setCardStyle` does.
+    */
+    const place = (x: number) =>
+      model('Placement').create(dataset, { node: 'card', nodeType: 'TaskBlock', x, y: 0, color: 'blue' });
+    const [first, second] = [await place(10), await place(20)];
+    const key = (id: string) => `'colour ${id}'`;
+    const preview = (id: string) => ({
+      $invoke: 'ops.core.editRecord',
+      args: [{ entity: 'Placement', id, fields: { color: 'red' } }, { preview: { $: key(id) } }],
+    });
+    const node: SchemaNode = {
+      type: 'Column',
+      $queries: { placements: { entity: 'Placement', where: { node: 'card' }, order: { x: 'asc' } } },
+      children: [
+        {
+          type: 'we-text',
+          props: { id: 'colours' },
+          children: [{ $: "'colours ' + join(local.placements.map(p, p.color), ',')" }],
+        },
+        {
+          type: 'we-button',
+          props: { id: 'preview', onClick: [preview(first.id), preview(second.id)] },
+          children: ['Preview'],
+        },
+        {
+          type: 'we-button',
+          props: {
+            id: 'commit',
+            onClick: {
+              $invoke: 'ops.core.placeCard',
+              args: [
+                {
+                  canvas: 'canvas',
+                  node: 'card',
+                  fields: { color: 'red' },
+                  placement: first.id,
+                  duplicates: [second.id],
+                  create: false,
+                },
+                { replacesPreview: [`colour ${first.id}`, `colour ${second.id}`] },
+              ],
+            },
+          },
+          children: ['Commit'],
+        },
+      ],
+    };
+    return { node, ids: { first: first.id, second: second.id } };
+  }
+
   if (kind === 'reaction') {
     const post = await model('CollectionBlock').create(dataset, { kind: 'post', title: 'A post' });
     const like = await model('SignalType').create(dataset, { name: 'Like', slug: 'like', mode: 'toggle' });
@@ -200,7 +264,7 @@ async function mountDefaults(): Promise<ProbeIds> {
 }
 
 /** Mount the probe's schema over a fresh in-memory dataset, real runs held. Resolves with the ids it seeded. */
-export async function operationsProbe(kind: 'reaction' | 'board' | 'defaults'): Promise<ProbeIds> {
+export async function operationsProbe(kind: 'reaction' | 'board' | 'preview' | 'defaults'): Promise<ProbeIds> {
   dispose?.();
   testPredictions.clear();
   waiting = [];
@@ -231,12 +295,19 @@ export async function operationsProbe(kind: 'reaction' | 'board' | 'defaults'): 
     } as never),
     testPredictions,
   );
-  invoke = (name, params) => testOperations.invoke(name, params, { dataset, invoker: ME });
+  invoke = (name, params, options) => testOperations.invoke(name, params, { ...options, dataset, invoker: ME });
   const stores = {
     ...bindings,
     $me: { did: ME },
     $sources: hostSourceBag(),
-    ops: { run: (name: string, params?: Record<string, unknown>) => invoke!(name, params ?? {}) },
+    ops: {
+      // The bag's preview options pass through as the host's do; its dataset is the probe's.
+      run: (name: string, params?: Record<string, unknown>, options?: OperationRunOptions) => {
+        const { dataset: _named, space: _space, ...rest } = options ?? {};
+        return invoke!(name, params ?? {}, rest);
+      },
+      previewLayer: () => testOperations.previewLayer(),
+    },
   };
 
   const host = document.getElementById('mount') as HTMLElement;

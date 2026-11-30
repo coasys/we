@@ -9,7 +9,9 @@ import { registerEntity, unregisterEntity } from '../src/entityRegistry';
 import {
   applyPredictions,
   createPredictions,
+  createPreviewLayer,
   type Prediction,
+  type PreviewLayer,
   readShapeOf,
   withPredictedPages,
   withPredictions,
@@ -196,6 +198,85 @@ describe('a live read with predictions', () => {
     expect(wrapped.other()).toBe('untouched');
     predictions.landed('inv-1');
     expect(await wrapped.findAll(DS)).toEqual([{ id: 'c1', arranges: ['a'] }]);
+  });
+});
+
+describe('replacing one prediction with another', () => {
+  const edit = (title: string) => [{ kind: 'edit' as const, entity: 'CollectionBlock', id: 'c1', fields: { title } }];
+
+  it('takes one out and puts the other in as one change', async () => {
+    const data = source([{ id: 'c1', title: 'Old' }]);
+    const live = withPredictedPages(predictions, data.live, DS, readShapeOf(['CollectionBlock'], {}));
+    await live.first;
+    const seen: unknown[] = [];
+    live.subscribe((s) => void seen.push(s.data?.results[0]?.title));
+    predictions.predict(DS, 'first', edit('New'));
+    seen.length = 0;
+    let told = 0;
+    const stop = predictions.onChange(() => told++);
+    predictions.replace(DS, 'first', 'second', edit('Newer'));
+    stop();
+    expect(told).toBe(1);
+    expect(seen).toEqual(['Newer']);
+    expect(predictions.for(DS).map((p) => p.invocationId)).toEqual(['second']);
+  });
+});
+
+describe("a surface's previews", () => {
+  const edit = (title: string) => [{ kind: 'edit' as const, entity: 'CollectionBlock', id: 'c1', fields: { title } }];
+
+  /** A read as a surface makes one: the composition's predictions, and the surface's previews over them. */
+  async function surfaceRead(previews: PreviewLayer) {
+    const data = source([{ id: 'c1', title: 'Old' }]);
+    const shape = readShapeOf(['CollectionBlock'], {});
+    const live = withPredictedPages(previews, withPredictedPages(predictions, data.live, DS, shape), DS, shape);
+    await live.first;
+    const seen: unknown[] = [];
+    live.subscribe((s) => void seen.push(s.data?.results[0]?.title));
+    return { seen, title: () => live.getSnapshot().data?.results[0]?.title };
+  }
+
+  it('draws on the surface that holds the layer, and holds nothing a speculation reads', async () => {
+    const previews = createPreviewLayer(predictions);
+    const read = await surfaceRead(previews);
+    const elsewhere = withPredictedPages(
+      predictions,
+      source([{ id: 'c1', title: 'Old' }]).live,
+      DS,
+      readShapeOf(['CollectionBlock'], {}),
+    );
+    await elsewhere.first;
+    previews.preview(DS, 'k', edit('Draft'));
+    expect(read.title()).toBe('Draft');
+    expect(elsewhere.getSnapshot().data?.results[0]?.title).toBe('Old');
+    expect(predictions.heldRows('CollectionBlock', DS).map((row) => row.title)).not.toContain('Draft');
+    previews.end('k');
+    expect(read.title()).toBe('Old');
+  });
+
+  it('is replaced by a prediction in one change, never showing the old value between', async () => {
+    const previews = createPreviewLayer(predictions);
+    const read = await surfaceRead(previews);
+    previews.preview(DS, 'k', edit('Red'));
+    read.seen.length = 0;
+    previews.replace(DS, 'k', 'commit', edit('Red'));
+    expect(read.seen).toEqual(['Red']);
+    expect(previews.for(DS)).toEqual([]);
+    expect(predictions.for(DS).map((p) => p.invocationId)).toEqual(['commit']);
+  });
+
+  it('lets a later claim on a key make an earlier one stale, and forgets everything when cleared', async () => {
+    const previews = createPreviewLayer(predictions);
+    const read = await surfaceRead(previews);
+    const first = previews.claim('k');
+    const second = previews.claim('k');
+    expect(first()).toBe(false);
+    expect(second()).toBe(true);
+    previews.preview(DS, 'k', edit('Draft'));
+    previews.preview(DS, 'other', edit('Draft'));
+    previews.clear();
+    expect(read.title()).toBe('Old');
+    expect(previews.any()).toBe(false);
   });
 });
 

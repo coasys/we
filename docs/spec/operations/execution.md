@@ -452,7 +452,9 @@ before they land by running it twice with **one invocation**: first speculativel
 - **The speculative run** is the same runner over a view of the dataset that answers each `find`
   from what the host currently sees — the committed records, with the host's own pending predictions
   laid over them — and records each write instead of making it. It asks the [write check](#the-write-check)
-  as the real run will. What it recorded is the **prediction**.
+  as the real run will, telling it the write is speculative, so a check that reports a refusal to
+  the person reports the real run's and not the speculation's as well. What it recorded is the
+  **prediction**.
 - **The real run** is the invocation as this spec describes it, with the same `invocationId` and
   `invokedAt`.
 
@@ -488,6 +490,28 @@ to run an operation).
 Pinned by: [`backend-inmemory/tests/speculativeRun.test.ts`](../../../packages/backend-system/inmemory/tests/speculativeRun.test.ts),
 [`entities/tests/predictions.test.ts`](../../../packages/entities/tests/predictions.test.ts),
 [`app-shell/tests/invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts).
+
+### Previewing
+
+**Previewing.** A host MAY run an invocation's speculative run alone, to show the one surface that
+asked what it would write while somebody is still choosing — a colour under the pointer, a card
+mid-drag. A preview is never written, has no real run, and is drawn only for the caller that asked
+for it, never into what other surfaces or other speculative runs read. A later preview under the
+same key replaces it; a real invocation that names the key replaces it in the same change that
+draws its own prediction; the caller may end it; a backstop retires it. A preview casts nothing
+and writes nothing, so a host need not confirm one, and it does not report a refusal.
+
+> **Why only the caller's.** A prediction is drawn everywhere because the write is on its way; a
+> preview's writes are not, and drawn everywhere they would be state nobody wrote on every surface,
+> put there by whoever asked. And a real invocation speculated over its own preview would read the
+> previewed value: a write guarded on the value differing would predict nothing, and the surface
+> would show the old value until the real rows arrived.
+
+Implemented by: [`predictions/previews.ts`](../../../packages/entities/src/predictions/previews.ts)
+(one surface's preview layer), [`invokeOperation.ts`](../../../packages/app-shell/src/shared/invokeOperation.ts)
+(`preview`, `replacesPreview`).
+Pinned by: [`app-shell/tests/invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts),
+[`entities/tests/predictions.test.ts`](../../../packages/entities/tests/predictions.test.ts).
 
 ## The write check
 
