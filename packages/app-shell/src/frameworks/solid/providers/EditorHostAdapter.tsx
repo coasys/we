@@ -103,7 +103,7 @@ export function EditorHostAdapter(props: ParentProps) {
     identity: {
       me: () => sessionStore.me(),
       currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-      orderedSidebarItems: () => space.orderedSidebarItems(),
+      spaces: () => space.spaces(),
       marketplaceJoined: () => datasetStore.marketplaceJoined(),
       spaceDefaultTemplateId: () => space.spaceDefaultTemplateId(),
       spaceDefaultThemeId: () => space.spaceDefaultThemeId(),

@@ -25,6 +25,7 @@ import { sameDataset } from '../datasetIdentity';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { hostListeners } from '../hostSlot';
+import { inStoredOrder } from '../kernels/spaceOrder';
 import { reportModuleRefusal } from '../moduleSchemaRefusal';
 import type { PlatformPort } from '../platform/port';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
@@ -368,20 +369,14 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
     return Array.isArray(order) ? order.filter((id): id is string => typeof id === 'string') : [];
   }
 
-  // Derived: datasets sorted by user-defined order (falls back to load order), system datasets excluded
-  const orderedDatasets = memo(() => {
-    const all = datasets().filter((d) => !isSystemDataset(d.name));
-    const order = getDatasetOrder();
-    if (order.length === 0) return all;
-    const byUuid = new Map(all.map((d) => [d.id, d]));
-    const ordered = order.flatMap((uuid) => {
-      const p = byUuid.get(uuid);
-      return p ? [p] : [];
-    });
-    const inOrder = new Set(order);
-    const appended = all.filter((d) => !inOrder.has(d.id));
-    return [...ordered, ...appended];
-  });
+  // Derived: datasets in the person's stored order (then load order), system datasets excluded — the
+  // order rule is the space order kernel's.
+  const orderedDatasets = memo(() =>
+    inStoredOrder(
+      datasets().filter((d) => !isSystemDataset(d.name)),
+      getDatasetOrder(),
+    ),
+  );
 
   /*
     Seed URLs are backend-native deployment values (full URIs). Which shared id one names is the

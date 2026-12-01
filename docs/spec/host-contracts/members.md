@@ -18,7 +18,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Vocabulary](#vocabulary) | `vocabulary` | 0.1.0 | 6 |
 | [Entities](#entities) | `entities` | 0.2.0 | 6 |
 | [Workflows](#workflows) | `workflows` | 0.1.0 | 12 |
-| [Shell](#shell) | `shell` | 0.1.0 | 10 |
+| [Shell](#shell) | `shell` | 0.2.0 | 11 |
 
 ## navigation
 
@@ -333,12 +333,13 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## shell
 
-**Shell, version 0.1.0, written under `shell`.** The app’s own chrome, for an app that draws it: the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
+**Shell, version 0.2.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
 
 ### State
 
 | Member | Shape | Group | Events | Own | Peers | Holds |
 | --- | --- | --- | --- | --- | --- | --- |
+| `shell.spaces` | `{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' \| 'shared' \| 'foreign' \| 'joinable', loading: boolean, canAdminister: boolean, discovery: 'listed' \| 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } \| null, defaultTemplateId: string, defaultThemeId: string }[]` | `navigation` | `spaces` | `landed` | `on-visit` | The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person may change what everyone there sees. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. A host may carry more fields on a row, which are its own. |
 | `shell.activeView` | `string` | `navigation` | `view` | `held` | `on-visit` | The view open above everything: `settings`, `profile`, `about`, one of the app’s own pages by its id, or another view of the host’s own. Empty while none is. |
 | `shell.spaceSettingsOpen` | `boolean` | `navigation` | `spaceSettings` | `held` | `on-visit` | The panel of the space’s settings is open. |
 | `shell.moduleLaunchers` | `{ id: string, icon: string, label: string, active: boolean, busy: boolean, concealed: boolean }[]` | `navigation` | `modules` | `held` | `on-visit` | A launcher for each panel a module available here asks a button for, then each launcher a module declares beside its panels, in the order the modules are listed. `active` says its panel is open (or the module says it is doing what the launcher starts), `busy` that the module is working in the background, `concealed` that its panel is open where nobody can see it. Ordering or grouping them further is the template’s. |
@@ -359,6 +360,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 | Event | Changes | When |
 | --- | --- | --- |
+| `spaces` | `shell.spaces` | A space was made, joined, left or put in another place in the person’s order, or what a space says of itself was read or changed. |
 | `view` | `shell.activeView` | A view above everything was opened or closed. |
 | `spaceSettings` | `shell.spaceSettingsOpen` | The panel of the space’s settings was opened or closed. |
 | `modules` | `shell.moduleLaunchers` | A module became available or stopped being, a panel opened or closed, or a module changed what a launcher says; or a different space is on screen. |

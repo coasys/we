@@ -2,7 +2,8 @@ import type { SchemaNode } from '@we/schema-shared';
 import { emptyNote } from '@we/template-kit';
 
 /**
- * One row per joined dataset, space or not — see `spaceStore.spaceList`.
+ * One row per joined dataset, space or not, in the person's own order — `shell.spaces`, less the
+ * row for joining the deployment's global space, which is not something held to configure.
  *
  * This replaces three sections: every dataset, shared spaces and personal spaces. Shared and
  * personal were the same model differing by one field, so the split bought a second heading and a
@@ -23,7 +24,7 @@ const kindBadge: SchemaNode = {
     then: {
       type: '$if',
       props: {
-        condition: { $: 'space.isWeSpace' },
+        condition: { $: "space.kind != 'foreign'" },
         then: {
           type: 'we-badge',
           props: {
@@ -75,7 +76,7 @@ const spaceCard: SchemaNode = {
               props: {
                 image: { $: 'space.avatar' },
                 initials: { $: 'space.name' },
-                icon: { $: "space.isWeSpace || space.loading ? '' : 'intersect-three'" },
+                icon: { $: "space.kind != 'foreign' || space.loading ? '' : 'intersect-three'" },
                 size: 'sm',
               },
             },
@@ -124,6 +125,9 @@ const spaceCard: SchemaNode = {
   ],
 };
 
+/** The spaces held: every row but the one for joining a space. */
+const HELD = "filter(shell.spaces, { kind: ['personal', 'shared', 'foreign'] })";
+
 export const spacesListSection: SchemaNode = {
   type: 'Column',
   props: { gap: '300' },
@@ -139,14 +143,14 @@ export const spacesListSection: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'count(spaceStore.spaceList)' },
+        condition: { $: `count(${HELD})` },
         then: {
           type: 'Column',
           props: { gap: '200' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'spaceStore.spaceList' }, as: 'space' },
+              props: { items: { $: HELD }, as: 'space' },
               children: [spaceCard],
             },
           ],

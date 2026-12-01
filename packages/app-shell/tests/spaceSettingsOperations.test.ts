@@ -122,8 +122,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     return { h, store, lends, op, record };
   }
 
-  /** The row the spaces list draws for a dataset. */
-  const row = (store: SpaceStore, id: string) => store.spaceList().find((entry) => entry.id === id);
+  /** The row the list of spaces draws for a dataset. */
+  const row = (store: SpaceStore, id: string) => store.spaces().find((entry) => entry.id === id);
 
   async function enter(h: SpaceHarness, id: string) {
     h.datasets.show(id);

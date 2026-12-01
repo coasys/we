@@ -10,35 +10,44 @@ import type { FileData, Space } from '@we/entities';
  */
 
 /**
- * One row of the spaces list — every joined dataset the agent can act on, space or not.
+ * One row of the person's list of spaces — what the sidebar, the home page and Settings' list of spaces
+ * all draw, and what `shell.spaces` is. Every joined dataset the agent can act on, space or not, in the
+ * person's own order (the space order kernel, `kernels/spaceOrder.ts`), with a row for joining the
+ * deployment's global space first while it is configured and not joined.
  *
  * Built over datasets rather than over `mySpaces` because a dataset that is *not* yet a WE space
  * still belongs in the list: a community synced in from another app is a thing you have joined and
  * can act on (by initializing it). A space you cannot see is a space you cannot leave.
  *
  * Shared and personal differ by exactly one field on the same model, which is a badge (`kind`), not
- * a heading — it is one list.
+ * a heading — it is one list. How to reach a space from outside is not on the row: that is
+ * `SpaceStore.spaceInvites`, which only WE's own chrome reads.
  */
-export interface SpaceListEntry {
+export interface SpaceRow {
   /**
    * The dataset id — stable whether or not a Space record exists, so it keys navigation and settings,
    * and what a page keeps the row by while its fields change, so a settings screen drawn over the
-   * list is not drawn again on every write.
+   * list is not drawn again on every write. A row to join has no dataset, and is known by `spaceId`.
    */
   id: string;
+  /** The id the space is reached at: its shared id, or the dataset's own for a personal space. */
+  spaceId: string;
   /**
    * The id of the space's own Space record — what an operation on the space names it by — or `''`
-   * for a dataset with no record (yet).
+   * for a dataset with no record (yet), and for a row to join.
    */
   recordId: string;
   name: string;
   description: string;
   avatar: string;
-  kind: 'shared' | 'personal' | 'foreign';
-  /** False for a joined dataset with no WE Space record — the "initialize" state. */
-  isWeSpace: boolean;
   /**
-   * This row's Space record has not been read yet, so `isWeSpace` and `kind` do not know yet.
+   * `personal` or `shared` for a WE space; `foreign` for a joined dataset with no WE Space record —
+   * the "initialize" state — and for one whose record has not been read yet (see `loading`);
+   * `joinable` for the deployment's global space, which the agent has not joined.
+   */
+  kind: 'personal' | 'shared' | 'foreign' | 'joinable';
+  /**
+   * This row's Space record has not been read yet, so `kind` does not know yet.
    *
    * True only for the first seconds of a boot: the space on screen is read before the app appears,
    * and the others after its first screen has drawn (see `startBoot` in `composeStores.ts`). A row that is loading is
@@ -84,6 +93,14 @@ export interface SpaceListEntry {
   /** This agent's override: FOLLOW_SPACE, AGENT_DEFAULT, or a concrete id. Private to this agent. */
   templateOverride: string;
   themeOverride: string;
+}
+
+/**
+ * How a space is reached from outside, and how sharing it is going — `SpaceStore.spaceInvites`, by
+ * dataset id. Off the rows of `SpaceStore.spaces` so that no app drawing a list of spaces is handed
+ * the link into every one of them.
+ */
+export interface SpaceInvite {
   /**
    * A link that gets someone else into this space, or `''` when there is nothing to share.
    *

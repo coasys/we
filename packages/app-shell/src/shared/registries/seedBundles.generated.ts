@@ -279,11 +279,11 @@ export const seedBundles: Bundle[] = [
                                       children: [
                                         {
                                           type: '$each',
-                                          props: { items: { $: 'spaceStore.orderedSidebarItems' }, as: 'space' },
+                                          props: { items: { $: 'shell.spaces' }, as: 'space' },
                                           children: [
                                             {
                                               type: 'div',
-                                              props: { 'data-we-id': { $: 'space.uuid' }, style: { width: '100%' } },
+                                              props: { 'data-we-id': { $: 'space.id' }, style: { width: '100%' } },
                                               children: [
                                                 {
                                                   type: 'we-button',
@@ -335,7 +335,7 @@ export const seedBundles: Bundle[] = [
                                                               props: {
                                                                 image: { $: 'space.avatar' },
                                                                 initials: { $: 'space.name' },
-                                                                hash: { $: 'space.uuid' },
+                                                                hash: { $: 'space.id' },
                                                                 size: 'sm',
                                                                 ringColor: 'success',
                                                                 ringWidth: '2.5px',
@@ -371,7 +371,7 @@ export const seedBundles: Bundle[] = [
                                                           props: {
                                                             image: { $: 'space.avatar' },
                                                             initials: { $: 'space.name' },
-                                                            hash: { $: 'space.uuid' },
+                                                            hash: { $: 'space.id' },
                                                             size: 'sm',
                                                             flexShrink: '0',
                                                           },

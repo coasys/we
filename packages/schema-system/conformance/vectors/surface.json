@@ -1080,8 +1080,12 @@
       "group": "space-settings",
       "kind": "action"
     },
-    "spaceStore.spaceList": {
+    "spaceStore.spaces": {
       "group": "navigation",
+      "kind": "state"
+    },
+    "spaceStore.spaceInvites": {
+      "group": "host-layout",
       "kind": "state"
     },
     "spaceStore.mySpaces": {
@@ -1090,10 +1094,6 @@
     },
     "spaceStore.personalSpaces": {
       "wiring": true
-    },
-    "spaceStore.orderedSidebarItems": {
-      "group": "navigation",
-      "kind": "state"
     },
     "spaceStore.routeSpaceUnjoined": {
       "wiring": true
@@ -3173,7 +3173,7 @@
         "openCreateSpace",
         "openJoinSpace"
       ],
-      "spaceStore": ["moduleLaunchers", "launchModule"]
+      "spaceStore": ["spaces", "moduleLaunchers", "launchModule"]
     }
   },
   "operations": {

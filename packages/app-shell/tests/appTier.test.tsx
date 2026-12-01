@@ -150,6 +150,22 @@ describe('an installed app’s bag', () => {
     expect(app.panelMaximised).toBeDefined();
   });
 
+  it('reads the person’s spaces, and never how to reach one from outside', () => {
+    /*
+      WE's Settings shows a space's invite and guest links; an app drawing a list of spaces is handed
+      the rows and not a way into every one of them, at the most an install may grant.
+    */
+    const spaceStore = {
+      spaces: () => [{ id: 'ds-a', spaceId: 'garden', name: 'Garden', kind: 'shared' }],
+      spaceInvites: () => ({ 'ds-a': { shareLink: 'https://we.example/space/garden', guestLink: '' } }),
+    };
+    const app = buildStrangerBag({ spaceStore }, APP_TIER, { destructive: async () => true, join: async () => true });
+    expect((app.shell as Record<string, () => unknown[]>).spaces()).toHaveLength(1);
+    expect((app.spaceStore as Record<string, unknown> | undefined)?.spaceInvites).toBeUndefined();
+    const chrome = buildTemplateBag({ spaceStore }, { grants: CHROME_TIER });
+    expect((chrome.spaceStore as Record<string, () => unknown>).spaceInvites()).toEqual(spaceStore.spaceInvites());
+  });
+
   it('cannot reach runtimeStore.trustAgent', () => {
     const { bag } = appBag();
     expect((bag.runtimeStore as Record<string, unknown> | undefined)?.trustAgent).toBeUndefined();

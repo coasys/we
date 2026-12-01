@@ -683,10 +683,18 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setPolicyPreset: action('space-settings'),
 
     // ── navigation ──
-    spaceList: state('navigation'),
+    // The person's list of spaces, in their order: `shell.spaces` to a template.
+    spaces: state('navigation'),
+    /*
+      How each space is reached from outside — its invite and guest links, and a share in flight. Off
+      the rows of `spaces` and in no contract, and granted with `host-layout`, the one group WE's own
+      chrome holds and no installed app does (see `APP_TIER`): Settings shows a space's links, and an
+      app drawing a list of spaces is never handed the link into every one of them. `space-admin`
+      would not do it, since an app may be granted that.
+    */
+    spaceInvites: state('host-layout'),
     mySpaces: state('navigation'),
     personalSpaces: WIRING,
-    orderedSidebarItems: state('navigation'),
     /*
       What stands at a space's address while the space cannot be drawn, and what a join in flight has
       come to. WE's own chrome reads them — the gate's parts and the join dialog — and an app that
@@ -795,7 +803,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       id — a new space's, an app's install. A template invokes `ops.core.setViewEnabled` and
       `ops.core.reorderViews`, which do the same, host work included.
 
-      The settings *list* — every section with both layers' answers — travels on each `spaceList`
+      The settings *list* — every section with both layers' answers — travels on each `spaces`
       row rather than being a member of its own, exactly as `modules` does: the page configures the
       space you clicked, which is usually not the one you are standing in.
     */
@@ -1803,7 +1811,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openCreateSpace',
       'openJoinSpace',
     ],
-    spaceStore: ['moduleLaunchers', 'launchModule'],
+    spaceStore: ['spaces', 'moduleLaunchers', 'launchModule'],
   },
 };
 

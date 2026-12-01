@@ -3020,7 +3020,7 @@ const coasysSpaceFeed = (): Scenario => {
 /**
  * The space settings panel over a store that hands out plain lists, rebuilt on every change.
  *
- * `spaceStore.spaceList` and `spaceStore.spaceModuleSettings` are built afresh here each time
+ * `spaceStore.spaces` (`shell.spaces`) and `spaceStore.spaceModuleSettings` are built afresh here each time
  * anything in them changes — new arrays of new objects, as a memo makes them — with nothing held
  * between one answer and the next. What keeps a row's mount, and the half-typed name in it, is the
  * renderer keeping rows by `id`; this is the page that broke when nothing did.
@@ -3030,10 +3030,11 @@ const spaceSettingsRows = (): Scenario => {
   const [recording, setRecording] = createSignal(false);
   const spaceRow = () => ({
     id: 'space-1',
+    spaceId: 'space-1',
+    recordId: 'urn:space-1',
     ...space(),
     avatar: '',
     kind: 'shared',
-    isWeSpace: true,
     loading: false,
     canAdminister: true,
     modules: [],
@@ -3044,10 +3045,6 @@ const spaceSettingsRows = (): Scenario => {
     defaultThemeId: '',
     templateOverride: '',
     themeOverride: '',
-    shareLink: '',
-    guestLink: '',
-    sharing: '',
-    shareError: '',
   });
   const settingRow = (key: string, label: string, value: boolean) => ({
     id: `call.${key}`,
@@ -3069,11 +3066,12 @@ const spaceSettingsRows = (): Scenario => {
       datasetStore: { currentDataset: { id: 'space-1' } },
       shellStore: { spaceSettingsTab: 'about' },
       spaceStore: {
-        mutedDids: [],
-        members: [],
-        get spaceList() {
+        get spaces() {
           return [spaceRow()];
         },
+        mutedDids: [],
+        members: [],
+        spaceInvites: { 'space-1': { shareLink: '', guestLink: '', sharing: '', shareError: '' } },
         get spaceModuleSettings() {
           return [settingRow('record', 'Record calls', recording()), settingRow('captions', 'Show captions', true)];
         },
@@ -3121,14 +3119,14 @@ const spacePeople = (): Scenario => ({
     spaceStore: {
       mutedDids: [],
       memberDids: ['did:test:ann', 'did:test:ben', 'did:test:cy'],
-      spaceList: [
+      spaces: [
         {
           id: 'space-1',
+          spaceId: 'space-1',
           name: 'Riverside',
           description: '',
           avatar: '',
           kind: 'shared',
-          isWeSpace: true,
           loading: false,
           canAdminister: true,
           modules: [],
