@@ -2,14 +2,12 @@ import { peopleTooltip } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
 
-import { profileOf } from './profileOf.ts';
-
 export interface PeopleRowOptions {
   /** The people. Profile objects by default; bare DIDs when `dids` is set. */
   items: SchemaProp;
   /**
    * The items are DIDs rather than profiles, so pictures and names are joined from
-   * `profileStore.profiles`.
+   * `identity.profiles`.
    *
    * The join happens per row rather than as a filter over the cache, because the order has to
    * follow *this* list — and because `$filter` has no set-membership operator to express "profiles
@@ -62,7 +60,7 @@ export function peopleRow(opts: PeopleRowOptions): SchemaNode {
    * join runs in two scopes: the stack's comprehension addresses a person as `m`, the roster rows
    * as `<as>`.
    */
-  const lookup = (did: string, field: string) => `${profileOf(did)}.${field}`;
+  const lookup = (did: string, field: string) => `find(identity.profiles, { did: ${did} }).${field}`;
   const count = expr`count(${opts.items})`;
 
   return peopleTooltip({

@@ -5,8 +5,8 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-  '@coasys/ad4m-connect': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
+  '@coasys/ad4m-connect': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@3146d7e6deb1979498543f94b7803546cd9d4ef8
   prettier: 3.9.10
   '@xmldom/xmldom': '>=0.9.12'
   plist: '>=3.1.1'
@@ -251,8 +251,8 @@ importers:
         version: 14.0.3
     devDependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -372,8 +372,8 @@ importers:
   apps/we-tauri:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -433,11 +433,11 @@ importers:
   apps/we-web:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@3146d7e6deb1979498543f94b7803546cd9d4ef8
       '@we/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -598,8 +598,8 @@ importers:
   packages/app-shell:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
       '@solidjs/router':
         specifier: ^0.16.3
         version: 0.16.3(solid-js@1.9.18)
@@ -693,6 +693,12 @@ importers:
       '@we/primitives':
         specifier: workspace:*
         version: link:../design-system/3-primitives
+      '@we/reactivity':
+        specifier: workspace:*
+        version: link:../reactivity-system/shared
+      '@we/reactivity-solid':
+        specifier: workspace:*
+        version: link:../reactivity-system/frameworks/solid
       '@we/schema-kit':
         specifier: workspace:*
         version: link:../schema-system/kit
@@ -748,12 +754,24 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      '@types/react':
+        specifier: 19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: 19.2.7
+        version: 19.2.7(@types/react@19.2.18)
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
       '@vitest/coverage-v8':
         specifier: ^5.0.5
         version: 5.0.5(vitest@5.0.5)
+      '@vue/reactivity':
+        specifier: 3.5.45
+        version: 3.5.45
+      '@we/backend-conformance':
+        specifier: workspace:*
+        version: link:../backend-system/conformance
       '@we/backend-inmemory':
         specifier: workspace:*
         version: link:../backend-system/inmemory
@@ -781,6 +799,12 @@ importers:
       playwright-core:
         specifier: ^1.64.1
         version: 1.64.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
       sass:
         specifier: ^1.107.1
         version: 1.107.1
@@ -800,8 +824,8 @@ importers:
   packages/backend-system/ad4m:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../shared
@@ -843,15 +867,27 @@ importers:
         specifier: workspace:*
         version: link:../../entities
     devDependencies:
+      '@types/jsonld':
+        specifier: ^1.5.15
+        version: 1.5.15
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
       '@we/cli':
         specifier: workspace:*
         version: link:../../cli
+      '@we/expressions':
+        specifier: workspace:*
+        version: link:../../schema-system/expressions
+      jsonld:
+        specifier: ^8.3.3
+        version: 8.3.3(web-streams-polyfill@3.3.3)
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       vitest:
         specifier: ^5.0.5
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
@@ -883,6 +919,9 @@ importers:
 
   packages/backend-system/shared:
     dependencies:
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1388,11 +1427,11 @@ importers:
   packages/e2e:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
       '@coasys/ad4m-connect':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@3146d7e6deb1979498543f94b7803546cd9d4ef8
       '@we/csp':
         specifier: workspace:*
         version: link:../csp
@@ -1446,6 +1485,12 @@ importers:
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../backend-system/shared
+      '@we/expressions':
+        specifier: workspace:*
+        version: link:../schema-system/expressions
+      '@we/optimism':
+        specifier: workspace:*
+        version: link:../optimism
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -1599,6 +1644,10 @@ importers:
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/graph-system/protocol:
+    dependencies:
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -1617,6 +1666,10 @@ importers:
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/history:
+    dependencies:
+      '@we/reactivity':
+        specifier: workspace:*
+        version: link:../reactivity-system/shared
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -1717,8 +1770,8 @@ importers:
   packages/module-system/flux:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8
     devDependencies:
       '@we/cli':
         specifier: workspace:*
@@ -2070,6 +2123,12 @@ importers:
       '@we/clock':
         specifier: workspace:*
         version: link:../../clock
+      '@we/entities':
+        specifier: workspace:*
+        version: link:../../entities
+      '@we/reactivity':
+        specifier: workspace:*
+        version: link:../../reactivity-system/shared
       '@we/schema-shared':
         specifier: workspace:*
         version: link:../../schema-system/shared
@@ -2164,6 +2223,159 @@ importers:
         specifier: ^5.0.5
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/query:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../cli
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/reactivity-system/frameworks/solid:
+    dependencies:
+      '@we/reactivity':
+        specifier: workspace:*
+        version: link:../../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../../cli
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      solid-js:
+        specifier: ^1.9.18
+        version: 1.9.18
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/reactivity-system/shared:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/schema-system/conformance:
+    dependencies:
+      '@we/design-utils':
+        specifier: workspace:*
+        version: link:../../design-system/utils
+      '@we/expressions':
+        specifier: workspace:*
+        version: link:../expressions
+      '@we/schema-shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@solidjs/router':
+        specifier: ^0.16.3
+        version: 0.16.3(solid-js@1.9.18)
+      '@solidjs/testing-library':
+        specifier: ^0.8.10
+        version: 0.8.10(@solidjs/router@0.16.3(solid-js@1.9.18))(solid-js@1.9.18)
+      '@types/jsonld':
+        specifier: ^1.5.15
+        version: 1.5.15
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/app-shell':
+        specifier: workspace:*
+        version: link:../../app-shell
+      '@we/themes':
+        specifier: workspace:*
+        version: link:../../design-system/2-themes
+      '@we/tokens':
+        specifier: workspace:*
+        version: link:../../design-system/1-tokens
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      esbuild-plugin-solid:
+        specifier: ^0.6.0
+        version: 0.6.0(esbuild@0.28.2)(solid-js@1.9.18)
+      jsdom:
+        specifier: ~30.0.1
+        version: 30.0.1(@noble/hashes@2.3.0)
+      jsonld:
+        specifier: ^8.3.3
+        version: 8.3.3(web-streams-polyfill@3.3.3)
+      playwright-core:
+        specifier: ^1.64.1
+        version: 1.64.1
+      sass:
+        specifier: ^1.107.1
+        version: 1.107.1
+      solid-js:
+        specifier: ^1.9.10
+        version: 1.9.18
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      vite-plugin-solid:
+        specifier: ^2.11.15
+        version: 2.11.15(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/schema-system/expressions:
+    dependencies:
+      '@we/backend-shared':
+        specifier: workspace:*
+        version: link:../../backend-system/shared
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@vitest/coverage-v8':
+        specifier: ^5.0.5
+        version: 5.0.5(vitest@5.0.5)
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      jsdom:
+        specifier: ~30.0.1
+        version: 30.0.1(@noble/hashes@2.3.0)
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/schema-system/frameworks/solid:
     dependencies:
       '@we/backend-shared':
@@ -2172,6 +2384,9 @@ importers:
       '@we/design-types':
         specifier: workspace:*
         version: link:../../../design-system/types
+      '@we/reactivity-solid':
+        specifier: workspace:*
+        version: link:../../../reactivity-system/frameworks/solid
       '@we/schema-shared':
         specifier: workspace:*
         version: link:../../shared
@@ -2228,6 +2443,12 @@ importers:
       '@we/design-utils':
         specifier: workspace:*
         version: link:../../design-system/utils
+      '@we/expressions':
+        specifier: workspace:*
+        version: link:../expressions
+      '@we/reactivity':
+        specifier: workspace:*
+        version: link:../../reactivity-system/shared
       '@we/themes':
         specifier: workspace:*
         version: link:../../design-system/2-themes
@@ -2575,13 +2796,13 @@ packages:
     resolution: {integrity: sha512-ui0Rp2FR9H8QKsoR9iID/JZZbC7V8Kc6djewuFn7zXPlWa/cb4/vZ8ogIrRneZHFxh0vBrieYDaLeNn346bcEw==}
     engines: {node: '>=22.0.0'}
 
-  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2d02d89ac7627a85c5a8a18caf05606d66cc8c60':
-    resolution: {integrity: sha512-cC8DhjwQHoowadCWl+fsSmAX1hlVceipAwoBckSaW2LBp2Jy4BiNrhfNn05L1WVgYRIrjHyHyVL6ZkO4qOJzCg==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2d02d89ac7627a85c5a8a18caf05606d66cc8c60}
-    version: 0.13.1-staging.21
+  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@3146d7e6deb1979498543f94b7803546cd9d4ef8':
+    resolution: {integrity: sha512-m/u26/uOBsWE1HDMwu8QTHfZqCac5hM9X4Y+YXWGHExUGXfQxXLyapp8ItfZeNwCTkw8Yqh9boybywXMRvfZJQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@3146d7e6deb1979498543f94b7803546cd9d4ef8}
+    version: 0.13.1-staging.22
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60':
-    resolution: {integrity: sha512-nCBY0Kl3TASULTZCiidKkyyB7zA/0TAXV0dCU2BZx8HfcnY7MTdIB5LAPIuoHZpWePXnchaDCH4K5wRuvmE/Zw==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60}
-    version: 0.13.1-staging.21
+  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8':
+    resolution: {integrity: sha512-JzxQCb/3jY+wkc87Tfbo5qCt4Flp8hAOK/6SKiQD7ZXzmm/NPmMop+wHxgoTmMYMarQ/cG8VLaTfyagVphBZIQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8}
+    version: 0.13.1-staging.22
     engines: {node: '>=22'}
 
   '@codemirror/autocomplete@6.20.3':
@@ -2675,6 +2896,10 @@ packages:
 
   '@custom-elements-manifest/find-dependencies@0.0.7':
     resolution: {integrity: sha512-icHEBPHcOXSrpDOFkQhvM7vljEbqrEReW251RBxSzDctXzYWIL0Hk2yMDINn3d6mZ4KSsqLZlaFiGFp/2nn9rA==}
+
+  '@digitalbazaar/http-client@3.4.1':
+    resolution: {integrity: sha512-Ahk1N+s7urkgj7WvvUND5f8GiWEPfUw0D41hdElaqLgu8wZScI8gdI0q+qWw5N1d35x7GCRH2uk9mi+Uzo9M3g==}
+    engines: {node: '>=14.0'}
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
@@ -2933,6 +3158,10 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fastify/busboy@2.1.1':
+    resolution: {integrity: sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==}
+    engines: {node: '>=14'}
 
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
@@ -3720,6 +3949,9 @@ packages:
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
 
+  '@types/jsonld@1.5.15':
+    resolution: {integrity: sha512-PlAFPZjL+AuGYmwlqwKEL0IMP8M8RexH0NIPGfCVWSQ041H2rR/8OlyZSD7KsCVoN8vCfWdtWDBxX8yBVP+xow==}
+
   '@types/keyv@3.1.4':
     resolution: {integrity: sha512-BQ5aZNSCpj7D6K2ksrRCTmKRLEpnPvWDiLPfoGyhZ++8YtiK9d/3DBKPJgry359X/P1PfruyYwvnvwFjuEiEIg==}
 
@@ -3734,6 +3966,14 @@ packages:
 
   '@types/node@26.6.6':
     resolution: {integrity: sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==}
+
+  '@types/react-dom@19.2.7':
+    resolution: {integrity: sha512-I8bPpDLcHBv1qiIiXDCy71Rt8eQDKJP0sMSWJphDdAcdqiJ1sGpZamavoEIRZmYzjia9LuEb2HlYdDpmoENpvQ==}
+    peerDependencies:
+      '@types/react': ^19.2.0
+
+  '@types/react@19.2.18':
+    resolution: {integrity: sha512-AnzbBERsrLKtk2XSfTbYRLjQPdy116Sty4q+T+Bp3IC4l6jNBvreVPAHmpq9qhXQM7CXZPjLVmGMw9sy+hxQ3w==}
 
   '@types/responselike@1.0.3':
     resolution: {integrity: sha512-H/+L+UkTV33uf49PH5pCAUBVPNj2nDBXTN+qS1dOwyyg24l3CcicicCA7ca+HMvJBZcFgl5r8e+RR6elsb4Lyw==}
@@ -3852,6 +4092,12 @@ packages:
   '@vitest/spy@5.0.5':
     resolution: {integrity: sha512-lwJRExuH417257Q5wv9QYugN9IMJkoxcrKrYxGPQkBzl7wlNpTUxD/5yNX4ESKVUIShKPgkGchYPFMWOOk0wzw==}
 
+  '@vue/reactivity@3.5.45':
+    resolution: {integrity: sha512-WqkyubNWpI4OYBOipSrjIssMdJO8K1i9Zts/Wm8Er10/0msOEwCyWWWvZnAI7WW3kQsTong6DJp8Cbb+vd4cPA==}
+
+  '@vue/shared@3.5.45':
+    resolution: {integrity: sha512-ue9fgHmVNPlP7iW3+cxoBX/Cnlw53dHlVSw0JKGY6z1lObg8pHoj928M2nzG4/yVsMZ3NaRZ2s2z61uC16NDwQ==}
+
   '@web/config-loader@0.1.3':
     resolution: {integrity: sha512-XVKH79pk4d3EHRhofete8eAnqto1e8mCRAqPV00KLNFzCWSe8sWmLnqKCqkPNARC6nksMaGrATnA5sPDRllMpQ==}
     engines: {node: '>=10.0.0'}
@@ -3921,6 +4167,10 @@ packages:
   abbrev@4.0.0:
     resolution: {integrity: sha512-a1wflyaL0tHtJSmLSOVybYhy22vRih4eduhhrkcjgrWGnRfrZtovJ2FRjxuTtkkj47O/baf0R86QU5OuYpz8fA==}
     engines: {node: ^20.17.0 || >=22.9.0}
+
+  abort-controller@3.0.0:
+    resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
+    engines: {node: '>=6.5'}
 
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
@@ -4223,6 +4473,9 @@ packages:
   caniuse-lite@1.0.30001820:
     resolution: {integrity: sha512-gfWD6MxqVCqAOwmODfZf7DchWvlrA+SRdNX7ceLfg3xRqe5ssjjpF7EgslC/0tiLiNTajdaNN/q8c/5u/7Gz8w==}
 
+  canonicalize@1.0.8:
+    resolution: {integrity: sha512-0CNTVCLZggSh7bc5VkX5WWPWO+cyZbNd07IHIsSXLia/eAq+r836hgk+8BKoEh7949Mda87VUOitx5OddVj64A==}
+
   canvas-renderer@2.2.1:
     resolution: {integrity: sha512-RrBgVL5qCEDIXpJ6NrzyRNoTnXxYarqm/cS/W6ERhUJts5UQtt/XPEosGN3rqUkZ4fjBArlnCbsISJ+KCFnIAg==}
 
@@ -4428,6 +4681,10 @@ packages:
   d3-timer@3.0.1:
     resolution: {integrity: sha512-ndfJ/JxxMd3nw31uyKoY2naivF+r29V+Lc0svZxe1JvvIRmi8hUsrMvdOwgS1o6uBHmiz91geQ0ylPP0aj1VUA==}
     engines: {node: '>=12'}
+
+  data-uri-to-buffer@4.0.1:
+    resolution: {integrity: sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A==}
+    engines: {node: '>= 12'}
 
   data-urls@7.0.0:
     resolution: {integrity: sha512-23XHcCF+coGYevirZceTVD7NdJOqVn+49IHyxgszm+JIiHLoB2TkmPtsYkNWT1pvRSGkc35L6NHs0yHkN2SumA==}
@@ -4759,6 +5016,10 @@ packages:
     resolution: {integrity: sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg==}
     engines: {node: '>= 0.6'}
 
+  event-target-shim@5.0.1:
+    resolution: {integrity: sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ==}
+    engines: {node: '>=6'}
+
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
@@ -4813,6 +5074,10 @@ packages:
       picomatch:
         optional: true
 
+  fetch-blob@3.2.0:
+    resolution: {integrity: sha512-7yAQpD2UMJzLi1Dqv7qFYnPbaPx7ZfFK6PiIxQ4PfkGPyNyl2Ugx+a/umUonmKqjhM4DnfbMvdX6otXq83soQQ==}
+    engines: {node: ^12.20 || >= 14.13}
+
   fflate@0.8.3:
     resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
@@ -4859,6 +5124,10 @@ packages:
   form-data@4.0.6:
     resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
     engines: {node: '>= 6'}
+
+  formdata-polyfill@4.0.10:
+    resolution: {integrity: sha512-buewHzMvYL29jdeQTVILecSaZKnt/RJWjoZCF5OW60Z67/GmSLBkOFM7qh1PI3zFNtJbaZL5eQu1vLfazOwj4g==}
+    engines: {node: '>=12.20.0'}
 
   forwarded@0.2.0:
     resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
@@ -5308,6 +5577,10 @@ packages:
   jsonfile@6.2.1:
     resolution: {integrity: sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q==}
 
+  jsonld@8.3.3:
+    resolution: {integrity: sha512-9YcilrF+dLfg9NTEof/mJLMtbdX1RJ8dbWtJgE00cMOIohb1lIyJl710vFiTaiHTl6ZYODJuBd32xFvUhmv3kg==}
+    engines: {node: '>=14'}
+
   kdbush@4.1.0:
     resolution: {integrity: sha512-e9vurzrXJQrFX6ckpHP3bvj5l+9CnYzkxDNnNQ1h2QTqdWsUAJgXiKdGNcOa1EY85dU8KbQ+z/FdQdB7P+9yfQ==}
 
@@ -5332,6 +5605,20 @@ packages:
 
   ktx-parse@2.0.0:
     resolution: {integrity: sha512-PW38i6SBZagE7c4yCYru636ICCkhJ8FNjOzAdjGkC65BZ0gElQJvFenSGc62SHFj5Fg0ft+U38PPhMZsWYQLCg==}
+
+  ky-universal@0.11.0:
+    resolution: {integrity: sha512-65KyweaWvk+uKKkCrfAf+xqN2/epw1IJDtlyCPxYffFCMR8u1sp2U65NtWpnozYfZxQ6IUzIlvUcw+hQ82U2Xw==}
+    engines: {node: '>=14.16'}
+    peerDependencies:
+      ky: '>=0.31.4'
+      web-streams-polyfill: '>=3.2.1'
+    peerDependenciesMeta:
+      web-streams-polyfill:
+        optional: true
+
+  ky@0.33.3:
+    resolution: {integrity: sha512-CasD9OCEQSFIam2U8efFK81Yeg8vNMTBUqtMOHlrcWQHqUX3HeCl9Dr31u4toV7emlH8Mymk5+9p0lL6mKb/Xw==}
+    engines: {node: '>=14.16'}
 
   lazy-val@1.0.5:
     resolution: {integrity: sha512-0/BnGCCfyUMkBpeDgWihanIAF9JmZhHBgUhEqzvf+adhNGLoP6TaiI5oF8oyb3I45P+PcnrqihSf01M0l0G5+Q==}
@@ -5671,6 +5958,15 @@ packages:
 
   node-api-version@0.2.1:
     resolution: {integrity: sha512-2xP/IGGMmmSQpI1+O/k72jF/ykvZ89JeuKX3TLJAYPDVLUalrshrLHkeVcCCZqG/eEa635cr8IBYzgnDvM2O8Q==}
+
+  node-domexception@1.0.0:
+    resolution: {integrity: sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==}
+    engines: {node: '>=10.5.0'}
+    deprecated: Use your platform's native DOMException instead
+
+  node-fetch@3.3.2:
+    resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
+    engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
   node-gyp@12.4.0:
     resolution: {integrity: sha512-OMcPNvqTCFUnNaBlmdgq+lfNqY7gTiSmNRDjY3uAXRyudeKZEZxu3CLtjMQrx4zZxCX2b/mpNqTtwuCJgXhHkw==}
@@ -6062,8 +6358,21 @@ packages:
   rbush@4.0.1:
     resolution: {integrity: sha512-IP0UpfeWQujYC8Jg162rMNc01Rf0gWMMAb2Uxus/Q0qOFw4lCcq6ZnQEZwUoJqWyUGJ9th7JjwI4yIWo+uvoAQ==}
 
+  rdf-canonize@3.4.0:
+    resolution: {integrity: sha512-fUeWjrkOO0t1rg7B2fdyDTvngj+9RlUyL92vOdiB7c0FPguWVsniIMjEtHH+meLBO9rzkUlUzBVXgWrjI8P9LA==}
+    engines: {node: '>=12'}
+
+  react-dom@19.3.1:
+    resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
+    peerDependencies:
+      react: ^19.3.1
+
   react-is@17.0.2:
     resolution: {integrity: sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w==}
+
+  react@19.3.1:
+    resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
+    engines: {node: '>=0.10.0'}
 
   read-binary-file-arch@1.0.6:
     resolution: {integrity: sha512-BNg9EN3DD3GsDXX7Aa8O4p92sryjkmzYYgmgTAc6CA4uGLEDzFfxOxugu21akOxpcXHiEgsYkC6nPsQvLLLmEg==}
@@ -6193,6 +6502,9 @@ packages:
     resolution: {integrity: sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==}
     engines: {node: '>=v12.22.7'}
 
+  scheduler@0.28.0:
+    resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
+
   semver-compare@1.0.0:
     resolution: {integrity: sha512-YM3/ITh2MJ5MtzaM429anh+x2jiLVjqILF4m4oyQB18W7Ggea7BfqdH/wGMK7dDiMghv/6WG7znWMwUDzJiXow==}
 
@@ -6235,6 +6547,9 @@ packages:
   serve-static@2.2.1:
     resolution: {integrity: sha512-xRXBn0pPqQTVQiC8wyQrKs2MOlX24zQ0POGaj0kultvoOCstBQM5yvOhAVSUwOMjQtTvsPWoNCHfPGwaaQJhTw==}
     engines: {node: '>= 18'}
+
+  setimmediate@1.0.5:
+    resolution: {integrity: sha512-MATJdZp8sLqDl/68LfQmbP8zKPLQNV6BIZoIgrscFDQ+RsvK/BxeDQOgyxKKoh0y/8h3BqVFnCqQ/gd+reiIXA==}
 
   setprototypeof@1.2.0:
     resolution: {integrity: sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw==}
@@ -6614,6 +6929,10 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
+  undici@5.29.0:
+    resolution: {integrity: sha512-raqeBD6NQK4SkWhQzeYKd1KmIG6dllBOTt55Rmkt4HtI9mwdWtJljnrXjAFUBLTSN67HWrOIZ3EPF4kjUw80Bg==}
+    engines: {node: '>=14.0'}
+
   undici@6.29.1:
     resolution: {integrity: sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA==}
     engines: {node: '>=18.17'}
@@ -6794,6 +7113,10 @@ packages:
     resolution: {integrity: sha512-bOtj1wRY6u+GPnNskZLcgZNHOaL5NC4+5hRCbEpVoVX6MbMrCLCqIBM2bjsAfrgst3ZC0siIo7vLb4LuYFfIow==}
     engines: {node: '>=20.0.0'}
     hasBin: true
+
+  web-streams-polyfill@3.3.3:
+    resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
+    engines: {node: '>= 8'}
 
   webcrypto-core@1.9.2:
     resolution: {integrity: sha512-gsXecm82UQNlTBURJGuqOWy1Ww08S3kZUcr3aOJS02Pk0xLtkfeUAVC0u0xhgdonFme80edSJUIJyuvL/7250Q==}
@@ -7229,14 +7552,14 @@ snapshots:
       '@cesium/engine': 26.4.0
       nosleep.js: 0.12.0
 
-  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@2d02d89ac7627a85c5a8a18caf05606d66cc8c60':
+  '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@3146d7e6deb1979498543f94b7803546cd9d4ef8':
     dependencies:
       '@undecaf/barcode-detector-polyfill': 0.9.23
       '@undecaf/zbar-wasm': 0.9.16
       auto-bind: 5.0.1
       lit: 2.8.0
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2d02d89ac7627a85c5a8a18caf05606d66cc8c60':
+  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@3146d7e6deb1979498543f94b7803546cd9d4ef8':
     dependencies:
       '@holochain/client': 0.16.0
       base64-js: 1.5.1
@@ -7361,6 +7684,14 @@ snapshots:
     dependencies:
       oxc-resolver: 11.24.2
       rs-module-lexer: 2.8.0
+
+  '@digitalbazaar/http-client@3.4.1(web-streams-polyfill@3.3.3)':
+    dependencies:
+      ky: 0.33.3
+      ky-universal: 0.11.0(ky@0.33.3)(web-streams-polyfill@3.3.3)
+      undici: 5.29.0
+    transitivePeerDependencies:
+      - web-streams-polyfill
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 
@@ -7580,6 +7911,8 @@ snapshots:
   '@exodus/bytes@1.15.1(@noble/hashes@2.3.0)':
     optionalDependencies:
       '@noble/hashes': 2.3.0
+
+  '@fastify/busboy@2.1.1': {}
 
   '@floating-ui/core@1.8.0':
     dependencies:
@@ -8217,6 +8550,8 @@ snapshots:
 
   '@types/json-schema@7.0.15': {}
 
+  '@types/jsonld@1.5.15': {}
+
   '@types/keyv@3.1.4':
     dependencies:
       '@types/node': 26.6.6
@@ -8234,6 +8569,14 @@ snapshots:
   '@types/node@26.6.6':
     dependencies:
       undici-types: 8.9.0
+
+  '@types/react-dom@19.2.7(@types/react@19.2.18)':
+    dependencies:
+      '@types/react': 19.2.18
+
+  '@types/react@19.2.18':
+    dependencies:
+      csstype: 3.2.3
 
   '@types/responselike@1.0.3':
     dependencies:
@@ -8388,6 +8731,12 @@ snapshots:
 
   '@vitest/spy@5.0.5': {}
 
+  '@vue/reactivity@3.5.45':
+    dependencies:
+      '@vue/shared': 3.5.45
+
+  '@vue/shared@3.5.45': {}
+
   '@web/config-loader@0.1.3':
     dependencies:
       semver: 7.8.5
@@ -8424,6 +8773,10 @@ snapshots:
   '@zip.js/zip.js@2.24.0': {}
 
   abbrev@4.0.0: {}
+
+  abort-controller@3.0.0:
+    dependencies:
+      event-target-shim: 5.0.1
 
   accepts@2.0.0:
     dependencies:
@@ -8823,6 +9176,8 @@ snapshots:
 
   caniuse-lite@1.0.30001820: {}
 
+  canonicalize@1.0.8: {}
+
   canvas-renderer@2.2.1:
     dependencies:
       '@types/node': 26.6.6
@@ -9023,6 +9378,8 @@ snapshots:
   d3-quadtree@3.0.1: {}
 
   d3-timer@3.0.1: {}
+
+  data-uri-to-buffer@4.0.1: {}
 
   data-urls@7.0.0(@noble/hashes@2.3.0):
     dependencies:
@@ -9403,6 +9760,8 @@ snapshots:
 
   etag@1.8.1: {}
 
+  event-target-shim@5.0.1: {}
+
   expect-type@1.4.0: {}
 
   exponential-backoff@3.1.3: {}
@@ -9477,6 +9836,11 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
+  fetch-blob@3.2.0:
+    dependencies:
+      node-domexception: 1.0.0
+      web-streams-polyfill: 3.3.3
+
   fflate@0.8.3: {}
 
   file-entry-cache@11.1.5:
@@ -9534,6 +9898,10 @@ snapshots:
       es-set-tostringtag: 2.1.0
       hasown: 2.0.4
       mime-types: 2.1.35
+
+  formdata-polyfill@4.0.10:
+    dependencies:
+      fetch-blob: 3.2.0
 
   forwarded@0.2.0: {}
 
@@ -9988,6 +10356,15 @@ snapshots:
     optionalDependencies:
       graceful-fs: 4.2.11
 
+  jsonld@8.3.3(web-streams-polyfill@3.3.3):
+    dependencies:
+      '@digitalbazaar/http-client': 3.4.1(web-streams-polyfill@3.3.3)
+      canonicalize: 1.0.8
+      lru-cache: 6.0.0
+      rdf-canonize: 3.4.0
+    transitivePeerDependencies:
+      - web-streams-polyfill
+
   kdbush@4.1.0: {}
 
   kebab-case@1.0.2: {}
@@ -10007,6 +10384,16 @@ snapshots:
   known-css-properties@0.37.0: {}
 
   ktx-parse@2.0.0: {}
+
+  ky-universal@0.11.0(ky@0.33.3)(web-streams-polyfill@3.3.3):
+    dependencies:
+      abort-controller: 3.0.0
+      ky: 0.33.3
+      node-fetch: 3.3.2
+    optionalDependencies:
+      web-streams-polyfill: 3.3.3
+
+  ky@0.33.3: {}
 
   lazy-val@1.0.5: {}
 
@@ -10312,6 +10699,14 @@ snapshots:
   node-api-version@0.2.1:
     dependencies:
       semver: 7.8.5
+
+  node-domexception@1.0.0: {}
+
+  node-fetch@3.3.2:
+    dependencies:
+      data-uri-to-buffer: 4.0.1
+      fetch-blob: 3.2.0
+      formdata-polyfill: 4.0.10
 
   node-gyp@12.4.0:
     dependencies:
@@ -10717,7 +11112,18 @@ snapshots:
     dependencies:
       quickselect: 3.0.0
 
+  rdf-canonize@3.4.0:
+    dependencies:
+      setimmediate: 1.0.5
+
+  react-dom@19.3.1(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      scheduler: 0.28.0
+
   react-is@17.0.2: {}
+
+  react@19.3.1: {}
 
   read-binary-file-arch@1.0.6:
     dependencies:
@@ -10910,6 +11316,8 @@ snapshots:
     dependencies:
       xmlchars: 2.2.0
 
+  scheduler@0.28.0: {}
+
   semver-compare@1.0.0:
     optional: true
 
@@ -10956,6 +11364,8 @@ snapshots:
       send: 1.2.1
     transitivePeerDependencies:
       - supports-color
+
+  setimmediate@1.0.5: {}
 
   setprototypeof@1.2.0: {}
 
@@ -11385,6 +11795,10 @@ snapshots:
 
   undici-types@8.9.0: {}
 
+  undici@5.29.0:
+    dependencies:
+      '@fastify/busboy': 2.1.1
+
   undici@6.29.1: {}
 
   undici@7.30.1:
@@ -11513,6 +11927,8 @@ snapshots:
     transitivePeerDependencies:
       - debug
       - supports-color
+
+  web-streams-polyfill@3.3.3: {}
 
   webcrypto-core@1.9.2:
     dependencies:

@@ -1,7 +1,7 @@
 /**
  * The expander contract — the graph system's primary extension point.
  *
- * "Show the whole perspective", "map these query results", "open this collection's children", "zoom a
+ * "Show the whole dataset", "map these query results", "open this collection's children", "zoom a
  * model out into its properties", "explore spaces and neighbourhoods" are not five features. They are
  * one: a lazily-explored frontier, where each *kind* of node knows what is adjacent to it. An
  * expander answers that question for the kinds it claims, and the core does the rest — dedup,
@@ -23,6 +23,8 @@
  * It lives here for now because there is one consumer; when a second appears it should move to a
  * package of its own rather than have that consumer depend on the graph.
  */
+import type { Query } from '@we/query';
+
 import type { GraphFragment } from './graph';
 
 /** Which way an expansion walks. */
@@ -149,31 +151,22 @@ export interface ExpanderContext {
   trace?(event: string, detail?: Record<string, unknown>): void;
 }
 
-/** A read an expander asks for, in neutral terms. */
-export interface ExpanderQuery {
-  /**
-   * The entity to read — or several, for one read over all of them: one round trip, and one watch,
-   * where a read per entity costs one of each. Every row then carries the entity it was read as
-   * under `NODE_TYPE_KEY`; `where`, `order` and `limit` apply once over the whole; a record two of
-   * them answer comes back once; and an `include` or count over a relation one of them lacks is
-   * left off that entity's rows rather than refusing the read.
-   */
-  entity: string | string[];
-  dataset?: string;
-  where?: Record<string, unknown>;
-  order?: Record<string, 'asc' | 'desc'>;
-  limit?: number;
-  offset?: number;
-  include?: Record<string, unknown>;
-  /**
-   * Drill down from an anchor instance through one of its relations — or from several at once.
-   *
-   * A list asks the same question of every anchor in one read, the way the query IR's `scope` does
-   * (`boundedTraversal.multiAnchor`): a level of a tree is one round trip rather than one per parent.
-   * `direction: 'in'` reads `result --via--> anchor`, so `via` is then the *result's* relation —
-   * "what points at these through `replyTo`".
-   */
-  scope?: { anchor: string; via: string; anchorId: string | string[]; direction?: 'in' | 'out' };
+/**
+ * A read an expander asks for: a query in the query language (`@we/query`), the same one a template's
+ * `$query` writes, so the host routes it to its backend the same way, through `routeQuery`.
+ *
+ * `entity` may name several, for one read over all of them: one round trip, and one watch, where a
+ * read per entity costs one of each. Every row then carries the entity it was read as under
+ * `NODE_TYPE_KEY`; `where`, `order` and `limit` apply once over the whole; a record two of them
+ * answer comes back once; and an `include` or count over a relation one of them lacks is left off
+ * that entity's rows rather than refusing the read. `scope` may name several anchors in one read, the
+ * way a level of a tree is one round trip rather than one per parent; `direction: 'in'` reads
+ * `result --via--> anchor`, so `via` is then the *result's* relation.
+ *
+ * Imported as a type only: this package still depends on nothing at run time.
+ */
+export interface ExpanderQuery extends WatchQuery {
+  /** The load that made the read; cancelling it cancels the read. */
   signal?: AbortSignal;
 }
 
@@ -183,7 +176,10 @@ export interface ExpanderQuery {
  * The signal belongs to the load that made the read and is already spent by the time anything
  * subscribes; carrying it would tie a standing watch to a cancelled fetch.
  */
-export type WatchQuery = Omit<ExpanderQuery, 'signal'>;
+export interface WatchQuery extends Query {
+  /** The dataset the read names; the host decides which datasets a graph may read. */
+  dataset?: string;
+}
 
 /**
  * Whether the record holding a declared link is the tree's *child* — the one direction rule.

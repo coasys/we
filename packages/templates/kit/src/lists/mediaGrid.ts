@@ -51,7 +51,7 @@ export function mediaGrid(opts: MediaGridOptions): SchemaNode {
         // The mute filter, as unconditional here as in `collectionFeed` — a grid is a feed with a
         // different arrangement, and a block list that works in one view and not the other is
         // worse than none.
-        not: { $: 'spaceStore.mutedDids' },
+        not: { $: 'identity.mutedDids' },
       },
       // Its own clause: beside `not` on one key it was never read. A list (`me.dids`) matches any.
       ...(opts.author !== undefined && { AND: [{ author: opts.author }] }),

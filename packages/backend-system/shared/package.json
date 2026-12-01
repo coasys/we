@@ -18,6 +18,7 @@
     }
   },
   "dependencies": {
+    "@we/query": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,5 +28,8 @@
     "tsup": "^9.0.0",
     "vitest": "^5.0.5"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "we": {
+    "neutral": true
+  }
 }

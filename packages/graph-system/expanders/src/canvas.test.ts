@@ -179,7 +179,7 @@ function answer(
         anchor's own list, which the backend keeps as a foreign key on the child's row.
       */
         const { anchor, via, direction } = request.scope;
-        const anchors = ([] as string[]).concat(request.scope.anchorId);
+        const anchors = ([] as (string | number)[]).concat(request.scope.anchorId).map(String);
         rows =
           direction === 'in'
             ? rows.filter((row) =>
@@ -1044,21 +1044,20 @@ describe('canvas connection waypoints', () => {
     ],
   };
 
-  it('carries the stored blob through untouched', async () => {
-    // Passed on as the string it was stored as rather than parsed here: a data bag holds scalars, and
-    // parsing at the seed only to re-serialise for the router would be the same work done twice.
-    const points = '[{"along":0.5,"across":0.3}]';
+  it('carries the stored list into the data bag as the JSON the router reads', async () => {
+    // A data bag holds scalars, so the list travels in it as text.
+    const points = [{ along: 0.5, across: 0.3 }];
     const { context: ctx } = context({ ...twoCards, EdgeRoute: [{ id: 'e1', connection: 'r1', points }] });
 
     const { edges } = await canvasSeed().seed({ canvas: 'b1', connections: 'Relationship', routes: 'EdgeRoute' }, ctx);
 
-    expect(edges[0].data?.waypoints).toBe(points);
+    expect(edges[0].data?.waypoints).toBe(JSON.stringify(points));
   });
 
   it('leaves a route carrying only anchors without a waypoints field', async () => {
     const { context: ctx } = context({
       ...twoCards,
-      EdgeRoute: [{ id: 'e1', connection: 'r1', sourceAnchor: 'n', points: '' }],
+      EdgeRoute: [{ id: 'e1', connection: 'r1', sourceAnchor: 'n', points: [] }],
     });
 
     const { edges } = await canvasSeed().seed({ canvas: 'b1', connections: 'Relationship', routes: 'EdgeRoute' }, ctx);
@@ -1275,7 +1274,7 @@ describe('weighSignals', () => {
 
   it('gives one person one voice, however many records they hold', () => {
     /*
-      A shared perspective is last-write-wins and writable by every member, so one agent can end up
+      A shared dataset is last-write-wins and writable by every member, so one agent can end up
       holding two reactions of a kind on one record — two devices, or a write either side of a
       partition. Counting both lets a card gain weight from somebody having been offline.
     */
@@ -1516,7 +1515,12 @@ describe('a canvas over another record’s members', () => {
   ];
 
   function spaceContext() {
-    const asked: { entities: string[]; anchor?: string | string[]; via?: string; include?: unknown }[] = [];
+    const asked: {
+      entities: string[];
+      anchor?: string | number | (string | number)[];
+      via?: string;
+      include?: unknown;
+    }[] = [];
     const tagged = (entity: string, rows: Record<string, unknown>[]) =>
       rows.map((row) => ({ ...row, [NODE_TYPE_KEY]: entity }));
     const ctx = {
@@ -1567,7 +1571,25 @@ describe('a canvas over another record’s members', () => {
     ]);
     expect(asked.filter((a) => a.entities.includes('Placement')).map((a) => a.anchor)).toEqual(['canvas-1']);
     // Where each came from rides in the read the canvas makes anyway.
-    expect(asked.find((a) => a.anchor === 'root')?.include).toMatchObject({ extractedFrom: true });
+    expect(asked.find((a) => a.anchor === 'root')?.include).toMatchObject({ extractedFrom: { select: ['id'] } });
+  });
+
+  /*
+    A card draws its source and its maker as ids, so it asks for nothing else. Asked for whole, every
+    card carried its source record with that record's relation lists — a call's list of everything
+    extracted from it, repeated on each of those cards: 84 KB a card where the card itself was 0.4 KB,
+    growing as cards × cards per call.
+  */
+  it('asks for where each card came from and what made it by id alone, placed or not', async () => {
+    const { asked, ctx } = spaceContext();
+    await canvasSeed().seed({ ...options, madeBy: 'generatedBy' }, ctx);
+    const byId = { extractedFrom: { select: ['id'] }, generatedBy: { select: ['id'] } };
+
+    expect(asked.find((a) => a.anchor === 'root')?.include).toMatchObject(byId);
+    const placements = asked.find((a) => a.entities.includes('Placement'))?.include as {
+      node: { include: Record<string, unknown> };
+    };
+    expect(placements.node.include).toMatchObject(byId);
   });
 
   it('says which run made a card, placed or not, and nothing for a card a person made', async () => {

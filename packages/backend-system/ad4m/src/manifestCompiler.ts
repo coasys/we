@@ -32,12 +32,14 @@ import {
   CONTAINMENT_PREDICATE,
   type EntityManifest,
   type EntitySchema,
+  type RelationSchema,
   resolvesPolymorphically,
 } from '@we/backend-shared';
 import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
 import { toAd4mPredicate } from './containment';
+import { registerJsonFields } from './jsonValues';
 import type { EntityManifestEntry } from './manifestTypes';
 import { toAd4mOptions } from './options';
 
@@ -287,6 +289,27 @@ export function manifestToEntries(manifest: EntityManifest, opts: CompileManifes
     };
   };
 
+  /*
+    The predicate a relation is stored under. A `reverseOf` relation reads the link its forward
+    writes, so with no predicate of its own it takes the forward's: minted under its own name it
+    would read a predicate nothing writes, and come back empty. Where both ends name the other as
+    `reverseOf`, neither is the forward, so both take the one minted for the end whose
+    `Entity.relation` sorts first, and still agree. `validateManifest` refuses that pair, since
+    neither end can then be written; this only keeps a manifest compiled unvalidated from splitting.
+  */
+  const relationPredicate = (entityName: string, relName: string, spec: RelationSchema): string => {
+    if (spec.containment) return CONTAINMENT_PREDICATE;
+    if (spec.predicate) return spec.predicate;
+    const forward = spec.reverseOf && spec.target ? resolved(spec.target).relations[spec.reverseOf] : undefined;
+    if (!forward) return resolvePredicate(entityName, relName);
+    if (forward.containment) return CONTAINMENT_PREDICATE;
+    if (forward.predicate) return forward.predicate;
+    if (!forward.reverseOf) return resolvePredicate(spec.target, spec.reverseOf!);
+    const own = `${entityName}.${relName}`;
+    const other = `${spec.target}.${spec.reverseOf}`;
+    return own < other ? resolvePredicate(entityName, relName) : resolvePredicate(spec.target, spec.reverseOf!);
+  };
+
   return Object.keys(manifest.entities).map((name) => {
     const entity = resolved(name);
     return {
@@ -330,7 +353,7 @@ export function manifestToEntries(manifest: EntityManifest, opts: CompileManifes
           // Containment has one name on every backend, whatever a manifest spelled — see
           // `RelationSchema.containment`. The name, not the stored predicate: these entries are
           // also what `schemas.entries` reports, and the compiled class translates it.
-          predicate: spec.containment ? CONTAINMENT_PREDICATE : (spec.predicate ?? resolvePredicate(name, relName)),
+          predicate: relationPredicate(name, relName, spec),
           type: 'uri' as const,
           isCollection: spec.cardinality === 'many',
           required: false,
@@ -382,6 +405,9 @@ export function compileManifest(
     resolver at build time instead. The walk is stable: declaration order wherever `extends` does
     not say otherwise.
   */
+  // Which of these entities' properties are `json` is not something an AD4M class can carry, so
+  // the value handling in `jsonValues.ts` reads it from the declaration, by entity name.
+  registerJsonFields(manifest, CORE_MANIFEST);
   const entries = manifestToEntries(manifest, opts);
   const declared = new Map(entries.map((entry) => [entry.name, entry]));
   const ordered: CompilableEntry[] = [];

@@ -15,8 +15,8 @@
  * ## What it draws from
  *
  * The weighing the canvas seed put on the card — the score, how many people gave it, how it was read and
- * what the reader gave — with this agent's own answer in place from the moment of the press, through the
- * same hold every other reaction surface uses. Nothing is fetched to draw it, which is what lets a tree of
+ * what the reader gave. A press is in it from the moment it is made: the seed reads the cards' reactions
+ * through the same reads every surface uses, and those draw an invoked operation's predicted writes. Nothing is fetched to draw it, which is what lets a tree of
  * a hundred cards carry a hundred of them. The popover reads the card's reactions when it is opened,
  * because the control shows every answer and the card carries only the total.
  *
@@ -26,22 +26,18 @@
  * then records that person's answer on this device instead of writing a reaction — nothing can be
  * written as another agent — and the canvas seed, which is handed the same answers, re-weighs with it.
  */
-import { Column, CountMark, Row, SignalControl, type SignalTypeData } from '@we/components/solid';
+import { Column, CountMark, Row, SignalControl, type SignalTypeData, toastService } from '@we/components/solid';
 import { Signal, SignalType } from '@we/entities';
 import type { GraphNode } from '@we/graph-protocol';
+import { newestPerPerson } from '@we/optimism';
 import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-js';
 
-import { actingAs, answerAs } from '../../../shared/pretendPeople';
-import { readWeighed, roundScore, withHeld } from '../../../shared/reactionScore';
-import { signalOptimism } from '../../../shared/signalOptimism';
-import { reactions } from '../../../shared/sources/signalTally';
-import { useDatasetStore } from '../stores/DatasetStore';
-import { useProfileStore } from '../stores/ProfileStore';
-import { useSessionStore } from '../stores/SessionStore';
-import { useSpaceStore } from '../stores/SpaceStore';
+import { readWeighed, roundScore } from '../../../shared/reactionScore';
+import { actingAs, answerAs } from '../stores/hostState';
+import { useStore } from '../stores/useStore';
 
 type TypeRow = SignalTypeData & { id: string; name?: string };
-type ReactionRow = { signalTypeId: string; value: number; author: string };
+type ReactionRow = { signalTypeId: string; value: number; author: string; id?: string; createdAt?: string | number };
 
 /**
  * Reaction types by dataset and id, read once each.
@@ -69,10 +65,11 @@ export function ReactionBadge(props: {
   recordType?: string;
   keepStill?: (on: boolean) => void;
 }) {
-  const datasetStore = useDatasetStore();
-  const profileStore = useProfileStore();
-  const sessionStore = useSessionStore();
-  const spaceStore = useSpaceStore();
+  const datasetStore = useStore('datasetStore');
+  const sessionStore = useStore('sessionStore');
+  const spaceStore = useStore('spaceStore');
+  const profileStore = useStore('profileStore');
+  const operations = useStore('operations');
 
   const typeId = () => {
     const value = props.node.data?.weightType;
@@ -93,19 +90,10 @@ export function ReactionBadge(props: {
   const weighed = createMemo(() => readWeighed(props.node.data as Record<string, unknown> | undefined, typeId()));
   // The pretend person answered as, or empty — in which case every answer here is the reader's own.
   const pretend = () => actingAs();
-  const held = () => (record() && typeId() && !pretend() ? signalOptimism.held(record(), typeId()) : undefined);
-
-  // What the card says the reader gave is the evidence a held answer waits for — see `@we/optimism`.
-  createEffect(() => {
+  const shown = () => {
     const read = weighed();
-    // Not while acting: the card then reports the pretend person's answer, which is no evidence about ours.
-    if (read && record() && !pretend()) signalOptimism.settleObserved(record(), typeId(), read.mine ?? null);
-  });
-
-  const shown = createMemo(() => {
-    const read = weighed();
-    return read ? withHeld(read, held()) : null;
-  });
+    return read ? { score: read.weight, mine: read.mine } : null;
+  };
   const score = () => {
     const read = weighed();
     const value = shown()?.score;
@@ -116,7 +104,23 @@ export function ReactionBadge(props: {
   const give = (value: number | null) => {
     if (!record() || !typeId()) return;
     if (pretend()) return answerAs(pretend(), record(), value);
-    void spaceStore.upsertSignal(record(), typeId(), value);
+    const dataset = datasetStore.currentDataset()?.handle;
+    const invoker = sessionStore.me()?.did;
+    if (!dataset || !invoker) return;
+    const target = { node: record(), signalType: typeId() };
+    void operations
+      .invoke(
+        value === null ? 'core.withdrawSignal' : 'core.upsertSignal',
+        value === null ? target : { ...target, value },
+        {
+          dataset,
+          invoker,
+          notify: (message) => toastService.error(message),
+          failure: 'Could not record that reaction.',
+        },
+      )
+      // The open control reads everybody's answers again, now with this one among them.
+      .then(readRows, () => undefined);
   };
 
   /*
@@ -134,21 +138,21 @@ export function ReactionBadge(props: {
     setRows(
       found
         .filter((row) => row.signalTypeId === typeId() && !muted.has(row.author))
-        .map((row) => ({ signalTypeId: row.signalTypeId, value: Number(row.value), author: row.author })),
+        // The id and the time are what decide which of one person's reactions is their newest.
+        .map((row) => ({
+          signalTypeId: row.signalTypeId,
+          value: Number(row.value),
+          author: row.author,
+          id: row.id,
+          createdAt: row.createdAt,
+        })),
     );
   };
   const answers = () => {
     const acting = pretend();
-    if (!acting) {
-      return reactions({
-        signals: rows(),
-        record: record(),
-        type: typeId(),
-        me: sessionStore.me()?.dids ?? sessionStore.me()?.did,
-        profiles: profileStore.profiles(),
-        pending: signalOptimism.overlay(),
-      }) as ReactionRow[];
-    }
+    // One person's two computers may each have left one: each person counts once, as their newest,
+    // so every reader counts the same.
+    if (!acting) return [...newestPerPerson(rows(), profileStore.personOf).values()];
     // The pretend person's answer is the one the card reports — made up, or given while acting as them.
     const mine = weighed()?.mine;
     return mine === undefined ? rows() : [...rows(), { signalTypeId: typeId(), value: mine, author: acting }];

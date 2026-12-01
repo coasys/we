@@ -32,21 +32,15 @@
  *
  * ## One row per person
  *
- * `members` and `profiles` are one entry per person (`did` the person, `devices` the keys seen for
- * them), while an involvement names whichever key wrote it. A holder is found by any of those DIDs,
+ * `profiles` are one entry per person (`did` the person, `devices` the keys seen for them), and
+ * `members` the DIDs found in them, while an involvement names whichever key wrote it. A holder is found by any of those DIDs,
  * so somebody who took the work on their laptop is ticked on their one row, and the row's `id` is
  * the DID the involvement holds — what unticking has to remove. A row nobody holds offers the
  * member's first device key, the same kind of DID a record's author is; "Assign to me" offers this
  * device. `me` is `me.dids`, so the viewer is the viewer from any of their computers.
  */
 import { byAnyDid, selfDids } from '../personProfile';
-import {
-  involvement,
-  type InvolvementKindInput,
-  type InvolvementRowInput,
-  type PendingInvolvement,
-  TONE_BY_SEMANTIC,
-} from './involvement';
+import { involvement, type InvolvementKindInput, type InvolvementRowInput, TONE_BY_SEMANTIC } from './involvement';
 
 interface Member {
   did: string;
@@ -70,15 +64,14 @@ export interface InvolvementMenuOptions {
   rows?: InvolvementRowInput[] | null;
   /** `spaceStore.offeredInvolvementTypes`. */
   types?: Kind[] | null;
-  /** `spaceStore.members`. */
-  members?: Member[] | null;
-  /** `profileStore.profiles`, for somebody who holds a part and is no longer a member. */
+  /** Who is in the space, by DID — `identity.memberDids`. */
+  members?: string[] | null;
+  /** `identity.profiles`: who each member is, and somebody who holds a part and is no longer one. */
   profiles?: Member[] | null;
   /** The viewer: `me.dids` (this device first), or one DID. */
   me?: string | readonly string[] | null;
   /** A name somebody said for who should do it — `TaskBlock.assignee`. See above. */
   said?: string | null;
-  pending?: readonly PendingInvolvement[] | null;
 }
 
 const asRows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
@@ -102,13 +95,18 @@ export function involvementMenu(options: InvolvementMenuOptions | null | undefin
   const on = involvement({
     rows: options?.rows ?? null,
     types: options?.types ?? null,
-    pending: options?.pending ?? null,
   }).byNode[node];
   const holdersOf = (slug: string) => (on?.people ?? []).filter((p) => p.kind === slug).map((p) => p.did);
 
-  const memberRows = asRows<Member>(options?.members).filter((member) => member?.did);
-  const memberByDid = byAnyDid<Member>(memberRows);
   const profileByDid = byAnyDid<Member>(options?.profiles);
+  // A member is offered once their profile has arrived, as the space's people are listed elsewhere:
+  // one row per person, found by any DID that names them.
+  const memberRows: Member[] = [];
+  for (const did of asRows<string>(options?.members)) {
+    const profile = typeof did === 'string' ? profileByDid.get(did) : undefined;
+    if (profile && !memberRows.includes(profile)) memberRows.push(profile);
+  }
+  const memberByDid = byAnyDid<Member>(memberRows);
   const members = new Map<string, Member>(memberRows.map((member) => [member.did, member]));
   // Somebody holding a part who has since left is still somebody the menu has to be able to untick.
   for (const person of on?.people ?? []) {

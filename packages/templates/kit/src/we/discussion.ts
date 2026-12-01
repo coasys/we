@@ -368,7 +368,7 @@ function replyBody(
             {
               type: '$if',
               props: {
-                condition: { $: `${as}.author in me.dids` },
+                condition: { $: `${as}.author == me.did` },
                 then: {
                   type: 'Row',
                   props: {

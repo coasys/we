@@ -675,8 +675,13 @@ export function canvasSeed(): SeedSource {
           ),
         ),
       ];
-      const origin = options.origin ? { [options.origin]: true } : undefined;
-      const madeBy = options.madeBy ? { [options.madeBy]: true } : undefined;
+      /*
+        By id alone: a card draws its source and its maker as ids (`idAt`). Asked for whole, each card
+        carried its source record with that record's relation lists — a call's list of everything
+        extracted from it, on every one of those cards: 84 KB a card where the card was 0.4 KB.
+      */
+      const origin = options.origin ? { [options.origin]: { select: ['id'] } } : undefined;
+      const madeBy = options.madeBy ? { [options.madeBy]: { select: ['id'] } } : undefined;
       /*
         A child the pull draws is read the way every card is — counts, reactions, where it came
         from and what made it, and the relation fields its edges are read back off. Reading less
@@ -810,10 +815,9 @@ export function canvasSeed(): SeedSource {
         // the other free is the ordinary case, and passing `''` on would be a side nobody named.
         if (typeof row.sourceAnchor === 'string' && row.sourceAnchor) anchors.sourceAnchor = row.sourceAnchor;
         if (typeof row.targetAnchor === 'string' && row.targetAnchor) anchors.targetAnchor = row.targetAnchor;
-        // The waypoints travel as the stored blob. A data bag holds scalars, and parsing here to
-        // re-serialise for the edge would be work done twice — `waypointsOf` does it once, where the
-        // router needs them.
-        if (typeof row.points === 'string' && row.points) anchors.waypoints = row.points;
+        // A data bag holds scalars, so the stored list travels in it as JSON text, which
+        // `waypointsOf` reads where the router needs it.
+        if (Array.isArray(row.points) && row.points.length) anchors.waypoints = JSON.stringify(row.points);
         if (Object.keys(anchors).length) routeFor.set(connection, anchors);
       }
 

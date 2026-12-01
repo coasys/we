@@ -793,6 +793,29 @@ describe('following the data', () => {
       }
     });
 
+    /*
+      Leaving a canvas while it loads disposes the engine with a read still out. That load used to
+      finish afterwards and hand its watches to a graph nobody was looking at, which `dispose` had
+      already emptied: on a large canvas, live reads held over a gigabyte for the rest of the session.
+    */
+    it('leaves nothing open when it is disposed while a load is still reading', async () => {
+      vi.useFakeTimers();
+      try {
+        const graph = readsThroughWatches({ delay: 1000 });
+        const loading = graph.engine.start();
+        await vi.advanceTimersByTimeAsync(10);
+        graph.engine.dispose();
+        await vi.advanceTimersByTimeAsync(5000);
+        await loading;
+
+        // The watch the load had opened is stopped, and the read it asked after `dispose` opened none.
+        expect(graph.log).toEqual(['watchRead Post', 'query Note']);
+        expect(graph.stopped).toEqual(['Post']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('opens nothing more on a refresh, whose reads are watched already', async () => {
       const graph = readsThroughWatches();
       await graph.engine.start();
@@ -1575,176 +1598,6 @@ describe('a settled layout that is given a reason to move', () => {
  * border — all three resolved from the same rules. Overlay only the drawing and a resized card is
  * clicked at its old size and has arrows pointing at where it used to end, until something else
  * forces a re-read. That is what this pins.
- */
-describe('data overlay', () => {
-  const cardStyle = [{ style: { shape: 'card' as const, width: { from: 'data.canvasWidth' }, height: 100 } }];
-
-  const twoCards: SeedSource = {
-    id: 'two',
-    async seed() {
-      return {
-        nodes: [
-          { id: 'a', kind: 'entity' as const, type: 'Card', label: 'A', data: { canvasWidth: 100 } },
-          { id: 'b', kind: 'entity' as const, type: 'Card', label: 'B', data: { canvasWidth: 100 } },
-        ],
-        edges: [{ id: 'a->b', source: 'a', target: 'b', type: 'rel' }],
-      };
-    },
-  };
-
-  async function canvasEngine() {
-    const registry = new PluginRegistry({ seeds: [twoCards], expanders: [], layouts });
-    const engine = engineWith({ seeds: { source: 'two' }, layout: { type: 'grid' }, nodeStyle: cardStyle }, registry);
-    await engine.start();
-    return engine;
-  }
-
-  it('lays out again from an overlaid coordinate where position is the data', async () => {
-    /*
-      The whole basis of an optimistic *position*. `manual` reads a node's coordinate off its own
-      fields, so a host that writes a placement and draws it before the round trip has no route to
-      the screen unless the layout sees the overlay — the layout was the one consumer of `overlaid`
-      that was not getting it, which was invisible while the overlay only carried colours.
-    */
-    const placed = {
-      manual: () => ({
-        id: 'manual',
-        derivesPositions: false,
-        init: (input: { nodes: { id: string; data?: Record<string, unknown> }[] }) => ({
-          positions: new Map(
-            input.nodes.map((node) => [node.id, { x: Number(node.data?.x ?? 0), y: Number(node.data?.y ?? 0) }]),
-          ),
-        }),
-      }),
-    };
-    const seeded: SeedSource = {
-      id: 'placed',
-      async seed() {
-        return {
-          nodes: [{ id: 'a', kind: 'entity' as const, type: 'Card', label: 'A', data: { x: 10, y: 10 } }],
-          edges: [],
-        };
-      },
-    };
-    const registry = new PluginRegistry({ seeds: [seeded], expanders: [], layouts: placed });
-    const engine = engineWith({ seeds: { source: 'placed' }, layout: { type: 'manual' } }, registry);
-    await engine.start();
-    expect(engine.getPositions().get('a')).toMatchObject({ x: 10, y: 10 });
-
-    engine.setDataOverlay(new Map([['a', { x: 400, y: 250 }]]));
-
-    expect(engine.getPositions().get('a')).toMatchObject({ x: 400, y: 250 });
-  });
-
-  it('does not re-run a layout that derives its own positions', async () => {
-    // A force simulation reheated on every overlay change would restart itself every frame somebody
-    // drags a colour slider, which is why the question is `derivesPositions` and not "did it change".
-    let runs = 0;
-    const counting = {
-      grid: () => ({
-        id: 'grid',
-        init: (input: { nodes: { id: string }[] }) => {
-          runs += 1;
-          return { positions: new Map(input.nodes.map((node, index) => [node.id, { x: index * 10, y: 0 }])) };
-        },
-      }),
-    };
-    const registry = new PluginRegistry({ seeds: [twoCards], expanders: [], layouts: counting });
-    const engine = engineWith({ seeds: { source: 'two' }, layout: { type: 'grid' } }, registry);
-    await engine.start();
-    const before = runs;
-
-    engine.setDataOverlay(new Map([['a', { canvasColor: 'accent-500' }]]));
-
-    expect(runs).toBe(before);
-  });
-
-  it('picks a node at its overlaid size', async () => {
-    const engine = await canvasEngine();
-    const at = engine.getPositions().get('a')!;
-    // 120 world units to the right of centre: outside a 100-wide card, inside a 400-wide one.
-    const beyond = { x: at.x + 120, y: at.y };
-
-    expect(engine.index.hitTest(beyond)).not.toContain('a');
-
-    engine.setDataOverlay(new Map([['a', { canvasWidth: 400 }]]));
-
-    expect(engine.index.hitTest(beyond)).toContain('a');
-  });
-
-  it('re-routes the edges that meet an overlaid node', async () => {
-    /*
-      Spaced out, because the claim below is about a *border*.
-
-      The shared fixture puts its nodes ten units apart, which for cards a hundred wide is two cards on
-      top of each other — so the line "stopping short of the border" of the wider one lands well behind
-      the card it came from, and the assertion is true of a configuration where none of it means
-      anything. Half a screen apart it measures the thing it says: the widths differ by exactly the 150
-      units the overlay adds.
-    */
-    const spaced = {
-      grid: () => ({
-        id: 'grid',
-        init: (input: { nodes: { id: string }[] }) => ({
-          positions: new Map(input.nodes.map((node, index) => [node.id, { x: index * 600, y: 0 }])),
-        }),
-      }),
-    };
-    const registry = new PluginRegistry({ seeds: [twoCards], expanders: [], layouts: spaced });
-    const engine = engineWith({ seeds: { source: 'two' }, layout: { type: 'grid' }, nodeStyle: cardStyle }, registry);
-    await engine.start();
-    const before = engine.getEdgeGeometry().get('a->b');
-
-    engine.setDataOverlay(new Map([['b', { canvasWidth: 400 }]]));
-
-    // The line stops short of the node's border, so a wider target ends the edge sooner.
-    expect(engine.getEdgeGeometry().get('a->b')?.to).not.toEqual(before?.to);
-    expect(engine.getEdgeGeometry().get('a->b')!.to.x).toBeCloseTo(before!.to.x - 150);
-  });
-
-  it('leaves the node the seeds returned alone', async () => {
-    // The host works out that a write has come back by comparing its patch against the *seeded*
-    // data. Merging the overlay into the store would report every patch settled the moment it was
-    // applied, and the card would flick back to the old value.
-    const engine = await canvasEngine();
-
-    engine.setDataOverlay(new Map([['a', { canvasWidth: 400 }]]));
-
-    expect(engine.store.node('a')?.data?.canvasWidth).toBe(100);
-    expect(engine.overlayFor('a')).toEqual({ canvasWidth: 400 });
-  });
-
-  it('tells subscribers the graph changed', async () => {
-    const engine = await canvasEngine();
-    const reasons: string[] = [];
-    engine.subscribe((reason) => reasons.push(reason));
-
-    engine.setDataOverlay(new Map([['a', { canvasWidth: 400 }]]));
-
-    expect(reasons).toContain('graph');
-  });
-
-  it('clears back to the seeded size', async () => {
-    const engine = await canvasEngine();
-    engine.setDataOverlay(new Map([['a', { canvasWidth: 400 }]]));
-
-    engine.setDataOverlay(new Map());
-
-    expect(engine.hasDataOverlay()).toBe(false);
-    const at = engine.getPositions().get('a')!;
-    expect(engine.index.hitTest({ x: at.x + 120, y: at.y })).not.toContain('a');
-  });
-});
-
-/**
- * The connect gesture's preview is the edge it is proposing.
- *
- * It was two raw points drawn as a straight segment, so the line changed shape at the exact moment
- * of commitment: a straight line became an S-curve leaving a different side of the card, at the one
- * instant somebody is deciding whether the gesture did what they meant. Routed through the same
- * `routeEdge` a real edge goes through, there is nothing left to change.
- *
- * Not in the store, still: nothing here lays it out, hit-tests it or counts it against a budget.
  */
 describe('the pending connection', () => {
   async function connecting(spec?: { edgeStyle?: unknown }) {

@@ -41,6 +41,7 @@ import type {
   DatasetHandle,
   EntityClass as RendererEntityClass,
   EphemeralPort,
+  Filter,
   QueryAdapter,
   QueryIR,
   QueryOptions,
@@ -55,6 +56,7 @@ import { toAd4mPredicate } from './containment';
 import type { EntityManifestEntry } from './manifestTypes';
 import { nameRecordTypes, namingLive } from './recordTypes';
 import { linksEndingAt, withUndeclaredReverse } from './undeclaredReverse';
+import { type MemberReader, withUntypedProjectionWheres } from './untypedProjectionWheres';
 
 /**
  * Where a record's reverse relations are read from when its own class does not declare them — see
@@ -142,9 +144,37 @@ export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
     },
     reverseHolders,
   );
-  rendererEntities.set(Model, adapted);
-  return adapted;
+  // A projection's `where` over an untyped relation, which the executor drops, answered here. See
+  // `untypedProjectionWheres.ts`.
+  const name = (Model as unknown as { className?: string }).className;
+  const answered = inModelNames(name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted);
+  rendererEntities.set(Model, answered);
+  return answered;
 }
+
+/**
+ * A handle whose reads are renamed into the model's own names before anything below it sees them.
+ *
+ * The renderer's options are neutral (`select`); `Ad4mModel` and the reverse fill read `properties`.
+ * The rename sat only in the query adapter's `lower`, so `$query` had it and every other caller — the
+ * graph engine's reads among them — sent `select` as it was, which the model ignores without a word:
+ * a canvas asking for each card's source by id got the whole source record, its relation lists
+ * included, on every card. On the handle, every caller is renamed, whichever way it came. Renaming
+ * twice is harmless: options `lower` already renamed carry no `select`.
+ */
+function inModelNames(handle: RendererEntityClass): RendererEntityClass {
+  return {
+    query: (dataset, opts) => handle.query(dataset, selectAsProperties(opts)),
+    findAll: (dataset, opts, ctl) => handle.findAll(dataset, selectAsProperties(opts), ctl),
+  };
+}
+
+/** Where a projection's members are asked again — see `untypedProjectionWheres.ts`. */
+const untypedWhereDeps = {
+  // Every class registered on this backend is an Ad4mModel subclass, whose `findAll` this is.
+  entity: (name: string, dataset: DatasetHandle) =>
+    getEntityForDataset(name, dataset) as unknown as MemberReader | undefined,
+};
 
 /**
  * Several model classes as one handle, which the executor answers as one query: `findAllOf` for a
@@ -161,13 +191,16 @@ export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
  */
 export function toRendererUnion(Models: Ad4mEntityClass[]): RendererEntityClass {
   const classes = Models as unknown as (typeof Ad4mModel)[];
-  return withUndeclaredReverse(
-    {
-      query: (dataset, opts) => namingLive(Ad4mModel.queryOf(asPerspective(dataset), classes, opts as Query), dataset),
-      findAll: async (dataset, opts, ctl) =>
-        nameRecordTypes(await Ad4mModel.findAllOf(asPerspective(dataset), classes, opts as Query, ctl), dataset),
-    },
-    reverseHolders,
+  return inModelNames(
+    withUndeclaredReverse(
+      {
+        query: (dataset, opts) =>
+          namingLive(Ad4mModel.queryOf(asPerspective(dataset), classes, opts as Query), dataset),
+        findAll: async (dataset, opts, ctl) =>
+          nameRecordTypes(await Ad4mModel.findAllOf(asPerspective(dataset), classes, opts as Query, ctl), dataset),
+      },
+      reverseHolders,
+    ),
   );
 }
 
@@ -338,10 +371,37 @@ function resolveScopeToParent(
     anchor, which keeps a tree read through one relation (`children` from both ends) as it was. A
     name both declare therefore means the result's, whatever predicate the anchor gives it.
   */
+  /*
+    A scope naming no anchor entity reads the relation called `via` that holds the query's entity,
+    as the query spec says: every entity declaring a `via` whose target is this one is asked, and
+    they must agree on its predicate and on its direction. Two that disagree leave the scope
+    ambiguous, and it is refused rather than answered along whichever was found first: a forward
+    relation and a reverse one sharing a predicate read the same link from opposite ends.
+  */
+  const targeting = () => {
+    if (typeof entity !== 'string') return undefined;
+    const found = models.flatMap((m) =>
+      m.properties
+        .filter((p) => p.name === scope.via && p.relatedEntity === entity && p.predicate)
+        .map((p) => ({ holder: m.name, p })),
+    );
+    const readings = new Set(found.map(({ p }) => `${p.predicate} ${p.reverse === true ? 'in' : 'out'}`));
+    if (readings.size > 1) {
+      const directions = new Set(found.map(({ p }) => p.reverse === true));
+      throw new Error(
+        `ad4mQueryAdapter: scope { via: "${scope.via}" } with no anchor is ambiguous — ` +
+          `${found.map(({ holder, p }) => `${holder}.${scope.via}${p.reverse ? ' (read backwards)' : ''}`).join(', ')} ` +
+          `${directions.size > 1 ? 'read the link from opposite ends' : 'are stored differently'}; name the anchor`,
+      );
+    }
+    return found[0]?.p;
+  };
   const prop =
     scope.direction === 'in' && typeof entity === 'string'
       ? (relationOn(entity) ?? relationOn(scope.anchor))
-      : relationOn(scope.anchor);
+      : scope.anchor
+        ? relationOn(scope.anchor)
+        : targeting();
   if (!prop?.predicate) {
     throw new Error(
       `ad4mQueryAdapter: cannot resolve scope { anchor: "${scope.anchor}", via: "${scope.via}" } — ` +
@@ -404,6 +464,62 @@ function selectAsProperties(query: Record<string, unknown>): Record<string, unkn
 }
 
 /**
+ * Where a projection (a `$`-key reading `from` a relation) asks for a field list, at any depth.
+ *
+ * The model takes no field list on a projection, so `selectAsProperties` leaves it as it is and the
+ * records come back with every field: a select silently dropped, which the query is refused for
+ * rather than answered without.
+ */
+function projectionSelects(include: QueryIR['include'], path: string): string[] {
+  const found: string[] = [];
+  for (const [key, spec] of Object.entries(include ?? {})) {
+    if (spec === true) continue;
+    if (spec.over && spec.select) found.push(`${path}.${key}.select`);
+    found.push(...projectionSelects(spec.include, `${path}.${key}.include`));
+  }
+  return found;
+}
+
+/**
+ * Whether a projection's or a count's `where` is one the executor compiles: equality on fields, one
+ * value or a list of them, ANDed by naming several fields once each.
+ */
+function equalityOnly(filter: Filter): boolean {
+  if ('field' in filter) return filter.op === 'eq' || filter.op === 'in';
+  if (!('and' in filter)) return false;
+  const fields = filter.and.map((part) => ('field' in part ? part.field : undefined));
+  return filter.and.every(equalityOnly) && new Set(fields).size === fields.length;
+}
+
+/**
+ * Where a projection's or a count's `where` asks for more than equality, at any depth.
+ *
+ * Workaround for ad4m-issue:projection-where-operators. The executor compiles a projection's
+ * `where` (the list form and `count: true` alike) from bare values, lists and `eq` only. A range,
+ * `not`, `contains`, a relation quantifier or `OR`/`AND`/`NOT` is dropped without an error, so the
+ * projection lists or counts every member. The query is refused instead; delete this once the
+ * executor compiles a projection's `where` with the grammar a top-level one has, or refuses it.
+ *
+ * This is not every `where` the executor drops. Over a relation with no target class (`thread`,
+ * `responses`, `children`) it drops equality too, since it resolves the keys through the target
+ * class (coasys/ad4m#1417). That one is not refused here, because the feed's reply counts are such
+ * projections: `untypedProjectionWheres.ts` answers it on the renderer's one-class reads. A read over
+ * several classes, or one made through a model's statics directly, still gets every member.
+ */
+function projectionWheres(ir: Pick<QueryIR, 'include' | 'aggregate'>, path: string): string[] {
+  const found: string[] = [];
+  (ir.aggregate ?? []).forEach((aggregate, i) => {
+    if (aggregate.filter && !equalityOnly(aggregate.filter)) found.push(`${path}aggregate.${i}.filter`);
+  });
+  for (const [key, spec] of Object.entries(ir.include ?? {})) {
+    if (spec === true) continue;
+    if (spec.over && spec.filter && !equalityOnly(spec.filter)) found.push(`${path}include.${key}.filter`);
+    found.push(...projectionWheres(spec, `${path}include.${key}.`));
+  }
+  return found;
+}
+
+/**
  * Build the AD4M {@link QueryAdapter}. A factory (not a singleton) because `lower` needs the current
  * perspective's model manifest to resolve a `scope` drill-down — so `getEntities` returns the SHACL model
  * entries (including synced ones, e.g. Flux's) at call time.
@@ -413,6 +529,32 @@ function selectAsProperties(query: Record<string, unknown>): Record<string, unkn
  * the neutral `irToFlatQuery`, plus resolving `scope` → `parent` here (AD4M-specific;
  * `irToFlatQuery` throws on `scope` by design).
  */
+/**
+ * An inbound scope through a to-one the result itself declares, as the filter it is.
+ *
+ * `direction: 'in'` asks for the records whose `via` holds an anchor. When `via` is a to-one on the
+ * result's own class, holding the anchor's id, that is a condition on the record's own field —
+ * `where: { writtenBy: [ids] }` — which the executor answers from the record's own links and a live
+ * query follows like any other read. Left as a scope, it is a traversal from the anchors back to
+ * the records. The graph's host made this rewrite for its own reads; here it applies to every read.
+ *
+ * ANDed with whatever filter the read already has, so a `where` on the same field narrows the anchors
+ * rather than replacing them. Left as a scope where it is anything more than one step: a walk
+ * (`transitive`, `levels`) or a per-anchor bound has no filter form.
+ */
+function withInboundAsFilter(ir: QueryIR, entities: EntityManifestEntry[]): QueryIR {
+  const scope = ir.scope;
+  if (!scope || scope.direction !== 'in' || scope.transitive || scope.levels || scope.limitPerAnchor !== undefined) {
+    return ir;
+  }
+  const property = entities.find((entry) => entry.name === ir.entity)?.properties.find((p) => p.name === scope.via);
+  if (!property || property.type !== 'uri' || property.isCollection || property.reverse) return ir;
+  const anchors = Array.isArray(scope.anchorId) ? scope.anchorId : [scope.anchorId];
+  const inbound: Filter = { field: scope.via, op: 'in', value: anchors.map(String) };
+  const { scope: _scope, ...rest } = ir;
+  return { ...rest, filter: ir.filter ? { and: [ir.filter, inbound] } : inbound };
+}
+
 export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[]): QueryAdapter {
   return {
     capabilities: ad4mCapabilities,
@@ -441,13 +583,29 @@ export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[])
           });
         }
       }
+      for (const path of projectionSelects(ir.include, 'include')) {
+        gaps.push({
+          feature: 'projection:select',
+          path,
+          disposition: 'unsupported',
+          note: "a projection's records cannot be narrowed to a field list; sent, the select would be dropped",
+        });
+      }
+      for (const path of projectionWheres(ir, '')) {
+        gaps.push({
+          feature: 'projection:where',
+          path,
+          disposition: 'unsupported',
+          note: "a projection's or a count's `where` compiles equality only; sent, a range, `not`, `contains` or a combinator would be dropped",
+        });
+      }
       return { runnable: base.runnable && !gaps.some((g) => g.disposition === 'unsupported'), gaps };
     },
 
     lower(ir: QueryIR): QueryOptions {
       // `scope` is AD4M-resolved here (irToFlatQuery throws on it); everything else lowers neutrally.
       // `entity` is selected via getEntity(entity) separately, so the options carry only the query.
-      const { scope, ...rest } = ir;
+      const { scope, ...rest } = withInboundAsFilter(ir, getEntities());
       const { entity: _entity, ...opts } = irToFlatQuery(rest);
       void _entity;
       if (scope) {

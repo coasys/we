@@ -443,7 +443,7 @@ export const callsList: SchemaNode = {
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'spaceStore.autoInterpret' },
+                                condition: { $: 'spaceSettings.currentSpace.autoInterpret' },
                                 then: {
                                   type: 'Row',
                                   props: { gap: '100', ay: 'center' },
@@ -764,7 +764,7 @@ export const callsList: SchemaNode = {
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: 'call.author in me.dids' },
+                                    condition: { $: 'call.author == me.did' },
                                     then: {
                                       type: 'Row',
                                       props: { gap: '100' },

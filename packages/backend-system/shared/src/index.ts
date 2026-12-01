@@ -15,17 +15,13 @@
 
 export type {
   DatasetHandle,
-  QueryOptions,
   EntityClass,
   MutationApi,
   DataSource,
-  QueryAdapter,
   RendererDataBindings,
   RendererStores,
 } from './dataSource';
 export { RENDERER_BINDING_NAMES } from './dataSource';
-export { combineLiveQueries, createLiveQuery, mapLiveQuery } from './liveQuery';
-export type { LiveQuery, Page as LivePage, Snapshot } from './liveQuery';
 
 export { createInMemoryEphemeralPort, InMemoryBus, inMemoryEphemeralCapabilities, planEphemeral } from './ephemeral';
 export type {
@@ -76,15 +72,40 @@ export type { TraceSink } from './trace';
 export {
   blockableEntities,
   CONTAINMENT_PREDICATE,
+  inCategory,
   interpretableEntities,
   getEntity,
   getProperty,
   getRelation,
   modelManifestSchema,
+  OPERATION_CATEGORIES,
+  OPERATION_VERBS,
+  operationDefinitionSchema,
+  operationsSchema,
   resolvesPolymorphically,
+  stepVerb,
   validateManifest,
 } from './manifest';
 export type {
+  CallStep,
+  CheckStep,
+  CreateStep,
+  DeleteStep,
+  FindStep,
+  ForEachStep,
+  LinkStep,
+  OneOfEntry,
+  OperationCategory,
+  OperationDefinition,
+  OperationExpression,
+  OperationParam,
+  OperationParamType,
+  OperationScope,
+  OperationStep,
+  OperationValue,
+  OperationVerb,
+  SetRelationStep,
+  UpdateStep,
   EntityManifest,
   EntitySchema,
   PropertySchema,
@@ -112,33 +133,21 @@ export {
 } from './recordRef';
 export type { DatasetKind, RecordRef } from './recordRef';
 
-export { queryIRSchema, filterSchema, validateQueryIR } from './queryIR';
+/*
+  The query language lives in `@we/query`, which has no runtime dependencies so a graph seed or any
+  other description of a read can name it without the backend contract. Every name it exports is
+  re-exported here, so nothing that imported it from this package changes. What stays here needs the
+  contract or zod: the IR's structural schemas, validation against a manifest, and the union over
+  model handles.
+*/
+export * from '@we/query';
+export { queryIRSchema, filterSchema, validateQueryIR } from './queryIRSchema';
+export type { IRError } from './queryIRSchema';
 export { validateQueryAgainstManifest } from './queryValidation';
-export { planQuery } from './queryCapabilities';
-export type { AdapterCapabilities, AggregateFn, Disposition, CapabilityGap, QueryPlan } from './queryCapabilities';
-export { compileQuery, irToFlatQuery } from './queryCompiler';
-export type { FlatQuery, CompileResult } from './queryCompiler';
-export { routeQuery } from './queryRouting';
-export { combineEntityRows, entityNamesOf, unionByFanOut } from './queryUnion';
-export type { EntityRows, UnionPart } from './queryUnion';
-export type { QueryDiagnostic, QueryRouting } from './queryRouting';
-export { executeQueryIR } from './queryEngine';
-export { rangeCompare, isRangeOp, RANGE_OPS } from './rangeCompare';
-export type { RangeOp } from './rangeCompare';
-export type { Row, InMemoryDataset, InMemoryRelation } from './queryEngine';
-export type {
-  QueryIR,
-  Filter,
-  Op,
-  Scalar,
-  SortKey,
-  Page,
-  IncludeSpec,
-  IncludeMap,
-  Aggregation,
-  Scope,
-  IRError,
-} from './queryIR';
+export { unionByFanOut, withIncludesOf } from './queryUnion';
+export type { UnionPart } from './queryUnion';
+export { resolveRead } from './resolveRead';
+export type { ReadSources, ResolvedRead } from './resolveRead';
 export type {
   AgentIdentity,
   AgentCredentials,
@@ -213,6 +222,7 @@ export type {
   IncludeOf,
   NewRecord,
   ParentRef,
+  ParentScope,
   RecordDataKeys,
   RecordInstance,
   EntityStatic,
@@ -226,7 +236,8 @@ export type {
   TypedWhere,
   WriteProperties,
 } from './recordContract';
-export { RECORD_TYPE_KEY, recordTypeOf } from './recordContract';
+export { isRecordExists, RECORD_BASE_FIELDS, RECORD_TYPE_KEY, RecordExistsError, recordTypeOf } from './recordContract';
+export { JsonValueError, readJsonValue, writtenJsonValue } from './jsonValue';
 export type {
   ConversationReply,
   ConversationRequest,

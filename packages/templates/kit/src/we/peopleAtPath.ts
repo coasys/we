@@ -3,7 +3,7 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
 
 export interface PeopleAtPathOptions {
-  /** The route's absolute path, as `spaceStore.spacePath` builds one. */
+  /** The route's absolute path, as `navigation.spacePath` builds one. */
   path: SchemaProp;
   max?: number;
   size?: string;
@@ -40,18 +40,16 @@ export interface PeopleAtPathOptions {
  * ## Why this agent is left out
  *
  * The strip already says where *you* are, by marking the page you are on. A face for yourself beside
- * it is the same fact twice, and it makes an empty page look occupied. *You* is every computer you
- * write from (`me.dids`): presence is per device, and your laptop left open on the same page is not
- * somebody else looking at it.
+ * it is the same fact twice, and it makes an empty page look occupied.
  */
 export function peopleAtPath(opts: PeopleAtPathOptions): SchemaNode {
-  const here = expr`presenceStore.online.filter(p, !(p.did in me.dids) && startsWith(p.focus.path, ${opts.path}))`;
+  const here = expr`presence.online.filter(p, p.did != me.did && startsWith(p.focus.path, ${opts.path}))`;
 
   const faces: SchemaNode = peopleTooltip({
     items: here,
     as: 'person',
     image: { $: 'person.avatar' },
-    hash: { $: 'person.person' },
+    hash: { $: 'person.did' },
     name: { $: 'person.name' },
     placement: 'bottom',
     children: [
@@ -60,7 +58,7 @@ export function peopleAtPath(opts: PeopleAtPathOptions): SchemaNode {
         props: {
           // `hash` unconditionally, never as a fallback for a missing picture: it is what keeps two
           // people whose profiles have not arrived from being two identical blank discs.
-          avatars: expr`${here}.map(p, { image: p.avatar, hash: p.person })`,
+          avatars: expr`${here}.map(p, { image: p.avatar, hash: p.did })`,
           max: opts.max ?? 3,
           size: opts.size ?? 'xs',
           ...(opts.edge ? { edge: opts.edge } : {}),

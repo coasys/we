@@ -3,14 +3,14 @@
  *
  * ## Why this exists at all
  *
- * Modules are registered in `PlatformProvider`, which sits *above* `StoreProvider`: the launcher
- * template has to be in the registry before the stores render, so registration cannot wait. But the
+ * Modules are registered in `PlatformProvider`, which sits *above* `BootController`: the launcher
+ * template has to be in the registry before the stores are built, so registration cannot wait. But the
  * ports a module wants (transport, presence, the current dataset) all live in stores that do not
  * exist yet at that moment.
  *
  * Rather than reorder the tree, the deps handed to a module store are **stable objects whose methods
  * dereference at call time**. A module holds `deps.kernels.presence` forever; what it points at is
- * filled in when `PresenceStoreProvider` mounts. Every accessor answers safely before then, which is
+ * filled in when the presence store is built. Every accessor answers safely before then, which is
  * the same degrade-don't-throw contract the kernels already require for a personal space with no
  * neighbourhood.
  *
@@ -51,8 +51,9 @@ import type {
   ViewKernel,
 } from '@we/module-shared';
 import { coalesceByKey } from '@we/module-shared';
+import type { ReactivityPort } from '@we/reactivity';
 
-import { clockRegistry } from '../clocks';
+import { appClocks } from '../clocks';
 import type { FirstScreen } from '../firstScreen';
 import { addLiveMarks, addLivePointerListener } from '../liveView';
 
@@ -182,10 +183,14 @@ export interface ModuleHostServices {
   ) => () => void;
   /** Composed documents in the space on screen — the records kernel's `documents`. */
   documents?: DocumentAccess;
+  /** The subject of the thread a response to a record joins — the records kernel's `threadSubject`. */
+  threadSubject?: (id: string, options?: DatasetTarget) => Promise<{ id: string; entity: string } | null>;
   /** This agent's own records, in their personal space. */
   agentData?: AgentDataKernel;
   /** How the current dataset is named in a record reference. */
   datasetRefKey?: () => string;
+  /** Run a declared operation as the signed-in agent — the host's `ops.<ns>.<name>`, imperative. */
+  runOperation?: (name: string, args?: Record<string, unknown>, target?: DatasetTarget) => Promise<unknown>;
 }
 
 const services: ModuleHostServices = {};
@@ -358,17 +363,18 @@ export const HOST_KERNELS: readonly KernelName[] = [
 /**
  * Build the deps bag handed to every module store.
  *
- * `signal` and `effect` come from the framework, because only the host knows which one it is running.
+ * `signal` and `effect` come from the host's reactivity port, because only the host knows which
+ * framework it is running.
  * Everything else reads through the late-bound registry above. The registry narrows `kernels` per
  * module and injects `state`, `action`, `onDispose` and `settings`; the placeholders here are what a
  * store built with the bag directly — a test — gets.
  */
-export function createModuleStoreDeps(framework: {
-  signal: <T>(initial: T) => [() => T, (next: T) => void];
-  effect: (fn: () => void) => void;
-  /** The host's first-screen gate — see `shared/firstScreen.ts`. Absent: nothing is held. */
-  firstScreen?: FirstScreen;
-}): ModuleStoreDeps {
+export function createModuleStoreDeps(
+  framework: Pick<ReactivityPort, 'signal' | 'effect'> & {
+    /** The host's first-screen gate — see `shared/firstScreen.ts`. Absent: nothing is held. */
+    firstScreen?: FirstScreen;
+  },
+): ModuleStoreDeps {
   // A signal for the published stream, so a consumer reading `input()` inside a derived value re-runs
   // when the publisher changes it.
   const [mediaInput, setMediaInput] = framework.signal<MediaStream | null>(null);
@@ -395,6 +401,7 @@ export function createModuleStoreDeps(framework: {
       find: async (entity, query, target) => (await services.findEntities?.(entity, query, target)) ?? [],
       subscribe: (entity, query, cb, target) => services.subscribeEntities?.(entity, query, cb, target) ?? (() => {}),
       documents: forwardDocuments(() => services.documents),
+      threadSubject: async (id, target) => (await services.threadSubject?.(id, target)) ?? null,
       onCopiedIn: (cb) => {
         copiedInListeners.add(cb);
         return () => copiedInListeners.delete(cb);
@@ -413,6 +420,10 @@ export function createModuleStoreDeps(framework: {
       },
       remove: async (entity, id) => {
         await services.agentData?.remove(entity, id);
+      },
+      run: async (name, args) => {
+        if (!services.agentData) throw new Error(`Cannot run ${name} yet: the host is still starting`);
+        return services.agentData.run(name, args);
       },
       documents: forwardDocuments(() => services.agentData?.documents),
     },
@@ -607,7 +618,7 @@ export function createModuleStoreDeps(framework: {
         return run(collectionId);
       },
       // A named dataset that cannot be resolved refuses, as every targeted write does: registering the
-      // watch in whichever space is on screen would interpret a call into a perspective that does not
+      // watch in whichever space is on screen would interpret a call into a dataset that does not
       // hold it.
       watchCollection: async (collectionId, target) => {
         const start = services.watchCollection;
@@ -673,7 +684,7 @@ export function createModuleStoreDeps(framework: {
     // The app's own registry, the one `clockStore` and the globe read, so a name is one clock to all
     // of them. Nothing to bind late: a clock needs no store and no backend.
     clocks: {
-      clock: (id) => clockRegistry.get(id),
+      clock: (id) => appClocks().get(id),
     },
   };
 
@@ -723,6 +734,13 @@ export function createModuleStoreDeps(framework: {
     identities: {
       get: (agentId) => services.identities?.get(agentId),
       fetch: (agentId) => services.identities?.fetch(agentId),
+    },
+    // Forwarded like the rest: the runner needs the session and the datasets, bound after stores mount.
+    operations: {
+      run: async (name, args, target) => {
+        if (!services.runOperation) throw new Error(`Cannot run ${name} yet: the host is still starting`);
+        return services.runOperation(name, args, target);
+      },
     },
 
     kernels,

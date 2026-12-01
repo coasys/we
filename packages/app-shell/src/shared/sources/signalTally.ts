@@ -4,9 +4,6 @@
   without a document.
 */
 import { tallyEverything, tallySignals } from '@we/components/signals';
-import { newestPerPerson, type Written } from '@we/optimism';
-
-import { byAnyDid, selfDids } from '../personProfile';
 
 /**
  * What a record's reactions say, as one number.
@@ -49,72 +46,4 @@ export function signalTally(options: unknown): number {
     return tallyEverything(rows as never);
   }
   return tallySignals(type as never, rows as never);
-}
-
-/**
- * A record's reactions with this agent's own newest answer in place, whether or not it has been read
- * back yet.
- *
- * The overlay every reaction surface draws through. A reaction is a press-and-see control, and the
- * write it makes is answered by a subscription a second later — so without this the glyph stays
- * unfilled, the count stays put, and the press reads as having failed. `signalOptimism` holds what
- * was written; this is where the holds meet the list.
- *
- * The **list**, rather than the count, because everything a surface draws comes off it: the tally
- * reads it for the number, the mark reads it for whether the reaction is yours, and the control
- * reads it for which star to fill. Overlaying the list is what makes all three agree by
- * construction — overlay the count alone and the heart sits unfilled beside a number that moved,
- * which reads as somebody else's reaction arriving rather than as your own registering.
- *
- * Returns the **same array** when nothing is held for this record and type, which is the ordinary
- * case on every frame: a fresh array per call would defeat every identity check downstream and
- * re-render each mark on every push.
- *
- * Total, like every function an expression can call.
- */
-export function reactions(options: unknown): unknown[] {
-  const { signals, record, type, me, profiles, pending } = (options ?? {}) as {
-    signals?: unknown;
-    record?: unknown;
-    type?: unknown;
-    me?: unknown;
-    profiles?: unknown;
-    pending?: unknown;
-  };
-  const rows: unknown[] = Array.isArray(signals) ? signals : [];
-  // `me.dids` (this device first) or one DID: a held reaction stands in for the one my other computer
-  // gave too, since `upsertSignal` replaces that one as well.
-  const selves = selfDids(me);
-  const self = [...selves][0];
-  const isMine = (row: unknown) => selves.has((row as { author?: unknown } | null)?.author as string);
-  // One person's two computers may each have left one, where a removal was refused or both changed at
-  // once: each person counts once, as their newest — for everybody, not only me, so every reader
-  // counts the same. `profiles` joins another person's keys; mine are known from `me` before any
-  // profile arrives. A key no profile lists yet is its own person.
-  const known = byAnyDid<{ did?: unknown; devices?: unknown }>(profiles);
-  const personOf = (did: string) => {
-    if (selves.has(did)) return '\u0000me';
-    const person = known.get(did)?.did;
-    return typeof person === 'string' && person ? person : did;
-  };
-  const isStored = (row: unknown): row is Written & { author?: unknown } => !!row && typeof row === 'object';
-  const stored = rows.filter(isStored);
-  const kept = new Set<unknown>(newestPerPerson(stored, personOf).values());
-  const settled = kept.size < stored.length ? rows.filter((row) => !isStored(row) || kept.has(row)) : rows;
-  if (!Array.isArray(pending) || typeof record !== 'string' || typeof type !== 'string' || !self) {
-    return settled;
-  }
-  const held = (pending as { record?: unknown; type?: unknown; value?: unknown }[]).find(
-    (entry) => entry?.record === record && entry?.type === type,
-  );
-  // `null` is a held WITHDRAWAL and has to reach the branch below; only an entry holding neither a
-  // number nor a withdrawal is nothing to apply.
-  if (!held || (typeof held.value !== 'number' && held.value !== null)) return settled;
-
-  // This agent's stored reaction of this type goes, whatever it says — the held one stands in for
-  // it, so changing a rating does not count twice and withdrawing one does not leave it behind.
-  const others = settled.filter((row) => !isMine(row));
-  // A withdrawal is `null`, not a zero: a zero is an ordinary reaction and is put back like any
-  // other. See `upsertSignal` for why the two stopped being the same thing.
-  return held.value === null ? others : [...others, { author: self, signalTypeId: type, value: held.value }];
 }
