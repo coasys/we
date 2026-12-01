@@ -80,6 +80,9 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       showPushed(null);
       return;
     }
+    // Read for the dependency alone: this read can fail on a shape the switch's upkeep installs
+    // afterwards, and the bump is what asks it again.
+    datasetStore.schemaRevision(ds.handle);
     // `taskStates` too: the order of the space's states rides on the same record — see the effect
     // beside `loadTaskStateOrder`.
     const live = Space.query(ds.handle, {

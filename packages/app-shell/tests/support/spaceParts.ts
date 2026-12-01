@@ -91,6 +91,9 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
     testDataset: () => null,
     globalDataset: () => directories.global,
     marketplaceDataset: () => directories.marketplace,
+    // No switch upkeep here: no shapes are ever written late, and a write never waits.
+    schemaRevision: () => 0,
+    schemaReady: async () => {},
     globalSpaceId: () => null,
     marketplaceId: () => null,
     systemDatasetUuids: () =>

@@ -1,6 +1,11 @@
 export { RenderSchema } from './SchemaRenderer';
 export type { PassScope } from './SchemaRenderer';
-export { resetSubscriptionPool, subscriptionPoolConfig } from './subscriptionPool';
+export {
+  clearLastAnswers,
+  clearLastAnswersFor,
+  resetSubscriptionPool,
+  subscriptionPoolConfig,
+} from './subscriptionPool';
 
 /*
   The measuring half of a surface, for hosts.

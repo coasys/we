@@ -181,6 +181,26 @@ describe('a live read with predictions', () => {
     expect(ids(live)).toEqual(['v2']);
   });
 
+  it('can be disposed before it answers without leaving a rejection nobody hears', async () => {
+    const unheard: unknown[] = [];
+    const hear = (reason: unknown) => unheard.push(reason);
+    process.on('unhandledRejection', hear);
+    try {
+      const never = createLiveQuery<LivePage<Record<string, unknown>>>({
+        read: () => new Promise(() => undefined),
+        watch: () => () => undefined,
+      });
+      const live = withPredictedPages(predictions, never, DS, readShapeOf(['Involvement'], {}));
+      live.dispose();
+      // Nobody reads `first` here, which is the case that must stay quiet.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unheard).toEqual([]);
+      await expect(live.first).rejects.toThrow('disposed before it answered');
+    } finally {
+      process.off('unhandledRejection', hear);
+    }
+  });
+
   it('reaches one-shot reads through an entity wrapper, for predictions still running', async () => {
     const cls = {
       findAll: async (_dataset?: unknown) => [{ id: 'c1', arranges: ['a'] }],
