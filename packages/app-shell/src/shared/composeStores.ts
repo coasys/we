@@ -22,12 +22,14 @@
  * already unlocked, and again after login().
  */
 import { trace } from '@we/backend-shared';
+import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 
 import type { BackendConnector } from './backend/types';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
+import { editorSessionHost } from './editorSessionHost';
 import { createFileTable } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
@@ -221,7 +223,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     safe,
     prompts,
   });
-  const themeStore = createThemeStore({
+  const { store: themeStore, editing: themeEditing } = createThemeStore({
     reactivity,
     platform,
     toasts,
@@ -234,18 +236,26 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   /** What the editing session edits — the editor's plumbing, reached by its host adapter. */
   const editTarget = createEditTarget({ reactivity, templateStore });
-  const editorStore = createEditorStore({
+  /*
+    The editing session is the editor package's, over this composition's stores; the editor store is
+    the stub of it a template may reach, and what the host's docks read.
+  */
+  const editorSession = createEditorSession(
+    editorSessionHost({
+      reactivity,
+      platform,
+      toasts,
+      firstScreen,
+      sessionStore,
+      datasetStore,
+      shapeStore,
+      templateStore,
+      themes: themeEditing,
+      editTarget,
+    }),
     reactivity,
-    platform,
-    toasts,
-    firstScreen,
-    sessionStore,
-    datasetStore,
-    templateStore,
-    themeStore,
-    shapeStore,
-    editTarget,
-  });
+  );
+  const editorStore = createEditorStore(editorSession);
   const appStore = createAppStore({ reactivity });
   /*
     Before the space store, for the workflow store's sake: one watch per workflow, which the space's
@@ -376,6 +386,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     clockStore,
     datasetStore,
     deviceStore,
+    editorSession,
     editorStore,
     editTarget,
     files,

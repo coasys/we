@@ -46,7 +46,7 @@ export function PartFrame(props: {
 }) {
   const spaceStore = useStore('spaceStore');
   const datasetStore = useStore('datasetStore');
-  const editorStore = useStore('editorStore');
+  const editorSession = useStore('editorSession');
 
   const moduleId = () => props.part.split('.')[0] ?? '';
 
@@ -72,7 +72,7 @@ export function PartFrame(props: {
           part={props.part}
           at={props.at}
           subject={props.subject}
-          editing={editorStore.contentMode() === 'visual'}
+          editing={editorSession.contentMode() === 'visual'}
         >
           {props.children}
         </PresentPart>
@@ -205,7 +205,7 @@ function frameAttrs(of: { part: string; at?: string }) {
 function MissingPart(props: { part: string; at?: string; why: MissingPartReason }) {
   const spaceStore = useStore('spaceStore');
   const shellStore = useStore('shellStore');
-  const editorStore = useStore('editorStore');
+  const editorSession = useStore('editorSession');
   const datasetStore = useStore('datasetStore');
 
   const moduleId = () => props.part.split('.')[0] ?? '';
@@ -227,7 +227,7 @@ function MissingPart(props: { part: string; at?: string; why: MissingPartReason 
     <MissingMarker
       label={label()}
       reason={reason()}
-      editing={editorStore.contentMode() === 'visual'}
+      editing={editorSession.contentMode() === 'visual'}
       fix={fix() ?? undefined}
     />
   );

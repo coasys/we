@@ -959,7 +959,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     currentTheme: state('view-state'),
     defaultThemeId: WIRING,
     themeManagementList: state('library'),
-    editingTheme: WIRING,
+    // The draft the editing session hands this store to wear — the session's, not a template's.
+    previewTheme: WIRING,
     operationLoading: state('appearance'),
     themeScope: WIRING,
     themeScopePreference: WIRING,
@@ -1010,25 +1011,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     restorePersonalTheme: WIRING,
     clearSpaceTheme: WIRING,
-    // Editing a theme, and forking one, from any list of themes — a space's own included. Opening the
-    // editor writes nothing; its saves are the host's own controls. And a fork only opens the host's
-    // naming dialog: the theme is made by a press there, never by the template asking.
-    startEditing: action('appearance'),
+    // Forking a theme from any list of themes — a space's own included. A fork only opens the host's
+    // naming dialog: the theme is made by a press there, never by the template asking. Editing one is
+    // the editor's (`editorStore.enterThemeEditing`).
     themeFork: state('appearance'),
     startThemeFork: ambient('appearance'),
     cancelThemeFork: ambient('appearance'),
-    // The editor tier, with `startEditing` — this is the second half of the same gesture: open the
-    // theme editor, and say which role you came for. Nothing a template has any business setting.
-    focusedRole: WIRING,
-    focusRole: WIRING,
-    changeBasePreset: WIRING,
-    updateEditingOverrides: WIRING,
-    updateEditingCss: WIRING,
-    updateEditingMeta: WIRING,
-    cancelEditing: WIRING,
-    createAndStartEditing: action('editor'),
-    saveEditingTheme: WIRING,
-    saveEditingThemeAs: WIRING,
+    // What the naming dialog's press calls: a write into the agent's library or the space on screen,
+    // in the tier the dialog is drawn with.
+    createTheme: action('editor'),
     deleteTheme: destructive('library'),
     installFromMarketplace: action('library'),
     writeLibraryTheme: WIRING,
@@ -1039,8 +1030,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     publishToSpace: WIRING,
 
     replaceTheme: WIRING,
-    registerHistoryCallbacks: WIRING,
-    applySnapshot: WIRING,
     // Host wiring, deliberately. A template's channel for a named theme is the declarative
     // `theme: { themeName }` prop, which the renderer stamps and this store then satisfies. Exposing
     // the injector itself would let a template pull any installed theme's stylesheet into the
@@ -1602,34 +1591,31 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     provideInstalledModules: WIRING,
   },
 
+  /*
+    The stub over the editing session (`@we/editor/session`): what a template names, and what the
+    host's docks read. The session's other members are the editor's own and in no bag.
+  */
   editorStore: {
-    messages: WIRING,
-    isOpen: WIRING,
-    isStreaming: WIRING,
-    streamingContent: WIRING,
-    assistantAvailable: WIRING,
-    assistantStatus: WIRING,
-    refreshAssistant: WIRING,
-    templateName: WIRING,
-    templateIcon: WIRING,
     isReadOnly: state('editor'),
     pickerOpen: state('editor'),
     pickerAction: state('editor'),
     pickerDefaultName: state('editor'),
     pickerDefaultIcon: state('editor'),
     pickerShowDestination: state('editor'),
-    sessions: WIRING,
-    activeSessionId: WIRING,
-    contentMode: WIRING,
-    schemaJson: WIRING,
-    canUndo: WIRING,
-    canRedo: WIRING,
-    isEditingTemplate: WIRING,
-    editAction: WIRING,
-    isEditingTheme: WIRING,
-    codePanelOpen: WIRING,
-    themePanelOpen: WIRING,
-    visualPanelOpen: WIRING,
+    /*
+      Opening the host's naming dialog for a fork or a new template, and an editing session over one
+      the agent can edit — from the rail's picker or a space's own list of templates or themes. None
+      writes: the template is made by a press in the host's dialog, and an edit is saved by the
+      editor's own controls. `appearance` rather than `editor`, so a space template can offer them.
+    */
+    startFork: ambient('appearance'),
+    startFresh: ambient('appearance'),
+    confirmPicker: action('editor'),
+    cancelPicker: ambient('editor'),
+    enterTemplateEditing: action('appearance'),
+    enterThemeEditing: action('appearance'),
+    editApp: action('editor'),
+    forkApp: action('editor'),
     /*
       Where each panel opens, and how — read by the *host's* dock system rather than by a template.
 
@@ -1643,46 +1629,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     visualDockEdge: WIRING,
     editorDockSize: WIRING,
     editorDockFloat: WIRING,
-    newChat: WIRING,
-    switchSession: WIRING,
-    deleteSession: WIRING,
-    setContentMode: WIRING,
-    undo: WIRING,
-    redo: WIRING,
-    /*
-      Opening the host's naming dialog for a fork or a new template, and an editing session over one
-      the agent can edit — from the rail's picker or a space's own list of templates. Neither writes:
-      the template is made by a press in the host's dialog, and an edit is saved by the editor's own
-      controls. `appearance` rather than `editor`, so a space template can offer them.
-    */
-    startFork: ambient('appearance'),
-    startFresh: ambient('appearance'),
-    confirmPicker: action('editor'),
-    cancelPicker: ambient('editor'),
-    enterTemplateEditing: action('appearance'),
-    editApp: action('editor'),
-    forkApp: action('editor'),
-    exitTemplateEditing: WIRING,
-    toggle: WIRING,
-    open: WIRING,
+    // The docks' close buttons, by the keys `registries/editorDocks.ts` names.
     close: WIRING,
-    toggleCodePanel: WIRING,
-    openCodePanel: WIRING,
     closeCodePanel: WIRING,
-    toggleThemePanel: WIRING,
-    openThemePanel: WIRING,
     closeThemePanel: WIRING,
     toggleVisualPanel: WIRING,
-    enterThemeEditing: action('appearance'),
-    exitThemeEditing: WIRING,
-    toggleThemeEditing: WIRING,
-    sendMessage: WIRING,
-    clearHistory: WIRING,
-
-    onSchemaEdit: WIRING,
-    pushSnapshot: WIRING,
-    // The editor's own save path. A template rendering itself has no edit to commit.
-    commitEdit: WIRING,
   },
 
   /*

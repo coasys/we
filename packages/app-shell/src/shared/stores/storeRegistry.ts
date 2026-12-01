@@ -8,6 +8,8 @@
  * `{ $: 'spaceStore.x' }`, the store bag (`Stores`) and the template surface list `spaceStore`, and
  * the AI context describes `spaceStore`. One name per store, whichever side reaches for it.
  */
+import type { EditorSession, EditTargetPort } from '@we/editor/session';
+
 import type { FileTable } from '../fileTable';
 import type { Operations } from '../invokeOperation';
 import type { LeaveGuards } from '../leaveGuards';
@@ -19,7 +21,6 @@ import type { ClockStore } from './ClockStore';
 import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
-import type { EditTargetPort } from './editTarget';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { PresenceStore } from './PresenceStore';
@@ -44,6 +45,12 @@ export interface StoreRegistry {
   clockStore: ClockStore;
   datasetStore: DatasetStore;
   deviceStore: DeviceStore;
+  /**
+   * Not a store: this composition's editing session (`@we/editor/session`), which the editor's host
+   * adapter hands the editor and the renderer reads for whether visual editing is on. A template
+   * reaches only its stub, `editorStore`; no template bag is built from this registry.
+   */
+  editorSession: EditorSession;
   editorStore: EditorStore;
   /**
    * Not a store: what the editing session edits, the editor's own plumbing (`editTarget.ts`).

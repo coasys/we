@@ -1554,7 +1554,7 @@ async function themeDrag(steps: number, roots: number, live = false): Promise<{ 
  */
 function themePanelProbe(overrides = '{"themeName":"dark"}'): void {
   const [editing, setEditing] = createSignal({ id: 'probe', name: 'Probe', icon: 'palette', overrides, css: '' });
-  const theme = {
+  const session = {
     editingTheme: editing,
     focusedRole: () => '',
     saveEditingTheme: async () => null,
@@ -1570,7 +1570,7 @@ function themePanelProbe(overrides = '{"themeName":"dark"}'): void {
   const dispose = render(
     () =>
       createComponent(EditorHostProvider, {
-        value: { theme } as never,
+        value: { session } as never,
         get children() {
           return createComponent(ThemePanel, {});
         },

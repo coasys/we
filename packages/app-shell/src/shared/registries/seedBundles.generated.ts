@@ -3144,10 +3144,9 @@ export const seedBundles: Bundle[] = [
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                         {
-                                                          $invoke: 'themeStore.startEditing',
+                                                          $invoke: 'editorStore.enterThemeEditing',
                                                           args: [{ $: 'theme.id' }],
                                                         },
-                                                        { $invoke: 'editorStore.enterThemeEditing' },
                                                       ],
                                                     },
                                                     children: [

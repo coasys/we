@@ -10,21 +10,7 @@
  *
  * Framework-free: the store does the watching and the applying.
  */
-import type { TemplateSchema } from '@we/schema-shared';
-
 import { selfDids } from './personProfile';
-
-/**
- * Whether two copies of a template are the same design, setting aside what saving stamps on — the
- * version, the author, and where it was read from. A save that changed nothing else is not news.
- */
-export function sameTemplateContent(a: TemplateSchema, b: TemplateSchema): boolean {
-  const bare = (t: TemplateSchema) => {
-    const { templateVersion: _v, author: _a, _fromSpace: _s, _fromStranger: _f, ...rest } = t;
-    return JSON.stringify(rest);
-  };
-  return bare(a) === bare(b);
-}
 
 /**
  * The fields a watch reads: enough to say a record changed, and never its content — a template is

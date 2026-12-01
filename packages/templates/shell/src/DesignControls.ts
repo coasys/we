@@ -659,10 +659,11 @@ export const themeNameDialog: SchemaNode = nameDialog({
   showDestination: true,
   confirmLabel: { $: "themeStore.themeFork.source ? 'Fork' : 'Create'" },
   confirm: ({ name, icon, destination }) => ({
-    $invoke: 'themeStore.createAndStartEditing',
+    $invoke: 'themeStore.createTheme',
     args: [name, icon, { $: 'themeStore.themeFork.source' }, destination],
-    // Resolves `false` when the create failed rather than rejecting, so the close and the mode
-    // switch are guarded on the result — otherwise a failed create closes over its own error.
+    // Resolves to the new theme's id, or empty when the create failed rather than rejecting, so the
+    // close and the editor opening on it are guarded on the result — otherwise a failed create closes
+    // over its own error.
     onSuccess: [
       /*
         In a space, the new theme becomes this agent's choice there, as picking it would make it.
@@ -675,7 +676,12 @@ export const themeNameDialog: SchemaNode = nameDialog({
           then: { $invoke: 'appearance.applyTheme', args: [{ $: 'appearance.currentThemeId' }] },
         },
       },
-      { $if: { condition: { $: 'result' }, then: { $invoke: 'editorStore.enterThemeEditing' } } },
+      {
+        $if: {
+          condition: { $: 'result' },
+          then: { $invoke: 'editorStore.enterThemeEditing', args: [{ $: 'result' }] },
+        },
+      },
       { $if: { condition: { $: 'result' }, then: { $invoke: 'themeStore.cancelThemeFork' } } },
     ],
     onFinally: [{ $setLocal: 'saving', value: false }],

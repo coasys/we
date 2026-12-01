@@ -11,7 +11,7 @@ import { viewRegistry } from '../src/shared/registries/viewRegistry';
 const STORE = join(__dirname, '../src/shared/stores/TemplateStore.ts');
 /** The template store's parts, each a file of its own. */
 const STORE_PARTS = join(__dirname, '../src/shared/stores/template');
-const EDITOR_STORE = join(__dirname, '../src/shared/stores/EditorStore.ts');
+const EDITOR_SESSION = join(__dirname, '../../editor/src/session/createEditorSession.ts');
 
 /**
  * `node.id` is the visual editor's only handle on the tree.
@@ -64,7 +64,7 @@ describe('every schema that becomes the live template gets node ids', () => {
  */
 describe('the starter template', () => {
   it('carries no ids in source, and gets a full set from ensureNodeIds', () => {
-    const source = readFileSync(EDITOR_STORE, 'utf8');
+    const source = readFileSync(EDITOR_SESSION, 'utf8');
     const starter = /const starterTemplate: SchemaNode = \{[\s\S]*?\n\};/.exec(source)?.[0] ?? '';
     expect(starter, 'starterTemplate not found').toBeTruthy();
     expect(starter).not.toMatch(/\bid:\s*'/);

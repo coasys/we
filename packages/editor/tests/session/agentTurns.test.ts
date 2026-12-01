@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { agentTurns, type PanelMessage } from '../src/shared/agentTurns';
+import { agentTurns, type PanelMessage } from '../../src/session/agentTurns';
 
 describe('the conversation an agent is sent', () => {
   it('is what was said, in order, the request last', () => {

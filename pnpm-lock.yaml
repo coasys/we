@@ -1448,9 +1448,18 @@ importers:
 
   packages/editor:
     dependencies:
+      '@we/agent-tools':
+        specifier: workspace:*
+        version: link:../agent-tools
+      '@we/backend-shared':
+        specifier: workspace:*
+        version: link:../backend-system/shared
       '@we/design-utils':
         specifier: workspace:*
         version: link:../design-system/utils
+      '@we/reactivity':
+        specifier: workspace:*
+        version: link:../reactivity-system/shared
       '@we/schema-kit':
         specifier: workspace:*
         version: link:../schema-system/kit
@@ -1470,6 +1479,9 @@ importers:
       '@we/primitives':
         specifier: workspace:*
         version: link:../design-system/3-primitives
+      '@we/reactivity-solid':
+        specifier: workspace:*
+        version: link:../reactivity-system/frameworks/solid
       '@we/schema-solid':
         specifier: workspace:*
         version: link:../schema-system/frameworks/solid
