@@ -18,13 +18,11 @@ import type { Accessor } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
 import { type FileTable, type FileToken, isFileToken, type PickedFile, tokensIn } from '../../fileTable';
-import { imagePropertyOf } from '../../shapes/recordDraft';
+import { creationPath, imagePropertyOf, placeEntry } from '../../kernels/recordForm';
 import {
   asEntityName,
-  creationPath,
   emptyRecordDraft,
   entryLabel,
-  placeEntry,
   type RecordDraft,
   recordDraftChanged,
   recordDraftErrors,
@@ -270,7 +268,7 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
     const current = recordDraft();
     if (!relation || !found || !current) return;
     const existing = relation.many ? undefined : relation.entries[0];
-    const place = placeEntry(found.schema, existing?.fields, detail);
+    const place = placeEntry({ fields: found.schema.properties }, existing?.fields, detail);
     if (!place) return;
     setRecordDraft(
       withRelationEntry(current, field, {
@@ -297,7 +295,7 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   async function addRelationImage(field: string, file: unknown): Promise<void> {
     const relation = relationFieldOf(field);
     const found = relation ? schemaFor(relation.target) : undefined;
-    const property = found ? imagePropertyOf(found.schema) : '';
+    const property = found ? imagePropertyOf(found.schema.properties) : '';
     const picked: unknown = Array.isArray(file) ? file[0] : file;
     if (!relation || !property || !(isFileToken(picked) || isPickedFile(picked))) return;
     try {

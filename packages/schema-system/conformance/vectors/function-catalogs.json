@@ -3573,6 +3573,4584 @@
         "$undefined": true
       },
       "result": ""
+    },
+    {
+      "id": "records.recordForm.1",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "Sighting",
+        "declared": [
+          {
+            "name": "Sighting",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Sighting",
+            "icon": "binoculars",
+            "authorable": true,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              },
+              "count": {
+                "type": "number",
+                "default": 1
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "confirmed": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "photo": {
+                "type": "string",
+                "format": "file"
+              },
+              "site": {
+                "type": "string",
+                "control": "url"
+              }
+            },
+            "relations": {
+              "species": {
+                "target": "Species",
+                "many": true
+              },
+              "picture": {
+                "target": "ImageBlock",
+                "many": false
+              },
+              "place": {
+                "target": "LocationBlock",
+                "many": false
+              },
+              "anything": {
+                "target": "",
+                "many": true
+              }
+            },
+            "nameProperty": "name"
+          },
+          {
+            "name": "TaskBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Task",
+            "icon": "check-square",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
+            "fields": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "default": "todo",
+                "options": ["todo", "doing", "done"]
+              },
+              "dueDate": {
+                "type": "string",
+                "control": "date"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "version": {
+                "type": "number"
+              }
+            },
+            "relations": {},
+            "nameProperty": "title"
+          },
+          {
+            "name": "Species",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Species",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "ImageBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Image",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["src", "altText"],
+            "fields": {
+              "src": {
+                "type": "string",
+                "format": "file",
+                "required": true
+              },
+              "altText": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "LocationBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Location",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["name", "latitude", "longitude"],
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "city": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "TextBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Text",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": true,
+            "authoring": ["text"],
+            "fields": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "DividerBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Divider",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {},
+            "relations": {}
+          },
+          {
+            "name": "Legacy",
+            "source": "foreign",
+            "plumbing": false,
+            "properties": [],
+            "label": "Legacy",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "title": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        ]
+      },
+      "result": {
+        "entity": "Sighting",
+        "label": "Sighting",
+        "icon": "binoculars",
+        "nameProperty": "name",
+        "path": "form",
+        "place": true,
+        "rows": [
+          {
+            "id": "name",
+            "name": "name",
+            "label": "Name",
+            "control": "text",
+            "required": true,
+            "rules": [
+              {
+                "rule": "required",
+                "message": "Name is required."
+              },
+              {
+                "rule": "pattern",
+                "value": "\\S",
+                "message": "Name is required."
+              }
+            ],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "count",
+            "name": "count",
+            "label": "Count",
+            "control": "number",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": 1,
+            "relation": null
+          },
+          {
+            "id": "notes",
+            "name": "notes",
+            "label": "Notes",
+            "control": "textarea",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "confirmed",
+            "name": "confirmed",
+            "label": "Confirmed",
+            "control": "switch",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": false,
+            "relation": null
+          },
+          {
+            "id": "latitude",
+            "name": "latitude",
+            "label": "Latitude",
+            "control": "number",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "longitude",
+            "name": "longitude",
+            "label": "Longitude",
+            "control": "number",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "photo",
+            "name": "photo",
+            "label": "Photo",
+            "control": "file",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "image/*",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "site",
+            "name": "site",
+            "label": "Site",
+            "control": "url",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "https://…",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "species",
+            "name": "species",
+            "label": "Species",
+            "control": "relation",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": {
+              "target": "Species",
+              "targetLabel": "Species",
+              "many": true,
+              "canCreate": true,
+              "canPick": true,
+              "inline": "",
+              "imageField": ""
+            }
+          },
+          {
+            "id": "picture",
+            "name": "picture",
+            "label": "Picture",
+            "control": "relation",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": {
+              "target": "ImageBlock",
+              "targetLabel": "Image",
+              "many": false,
+              "canCreate": true,
+              "canPick": false,
+              "inline": "image",
+              "imageField": "src"
+            }
+          },
+          {
+            "id": "place",
+            "name": "place",
+            "label": "Place",
+            "control": "relation",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": {
+              "target": "LocationBlock",
+              "targetLabel": "Location",
+              "many": false,
+              "canCreate": true,
+              "canPick": false,
+              "inline": "location",
+              "imageField": ""
+            }
+          }
+        ],
+        "initial": {
+          "name": "",
+          "count": 1,
+          "notes": "",
+          "confirmed": false,
+          "latitude": "",
+          "longitude": "",
+          "photo": "",
+          "site": ""
+        }
+      }
+    },
+    {
+      "id": "records.recordForm.2",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "TaskBlock",
+        "declared": [
+          {
+            "name": "Sighting",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Sighting",
+            "icon": "binoculars",
+            "authorable": true,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              },
+              "count": {
+                "type": "number",
+                "default": 1
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "confirmed": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "photo": {
+                "type": "string",
+                "format": "file"
+              },
+              "site": {
+                "type": "string",
+                "control": "url"
+              }
+            },
+            "relations": {
+              "species": {
+                "target": "Species",
+                "many": true
+              },
+              "picture": {
+                "target": "ImageBlock",
+                "many": false
+              },
+              "place": {
+                "target": "LocationBlock",
+                "many": false
+              },
+              "anything": {
+                "target": "",
+                "many": true
+              }
+            },
+            "nameProperty": "name"
+          },
+          {
+            "name": "TaskBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Task",
+            "icon": "check-square",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
+            "fields": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "default": "todo",
+                "options": ["todo", "doing", "done"]
+              },
+              "dueDate": {
+                "type": "string",
+                "control": "date"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "version": {
+                "type": "number"
+              }
+            },
+            "relations": {},
+            "nameProperty": "title"
+          },
+          {
+            "name": "Species",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Species",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "ImageBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Image",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["src", "altText"],
+            "fields": {
+              "src": {
+                "type": "string",
+                "format": "file",
+                "required": true
+              },
+              "altText": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "LocationBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Location",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["name", "latitude", "longitude"],
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "city": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "TextBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Text",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": true,
+            "authoring": ["text"],
+            "fields": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "DividerBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Divider",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {},
+            "relations": {}
+          },
+          {
+            "name": "Legacy",
+            "source": "foreign",
+            "plumbing": false,
+            "properties": [],
+            "label": "Legacy",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "title": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        ]
+      },
+      "result": {
+        "entity": "TaskBlock",
+        "label": "Task",
+        "icon": "check-square",
+        "nameProperty": "title",
+        "path": "form",
+        "place": false,
+        "rows": [
+          {
+            "id": "title",
+            "name": "title",
+            "label": "Title",
+            "control": "text",
+            "required": true,
+            "rules": [
+              {
+                "rule": "required",
+                "message": "Title is required."
+              },
+              {
+                "rule": "pattern",
+                "value": "\\S",
+                "message": "Title is required."
+              }
+            ],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "status",
+            "name": "status",
+            "label": "Status",
+            "control": "select",
+            "required": false,
+            "rules": [],
+            "options": [
+              {
+                "label": "Todo",
+                "value": "todo"
+              },
+              {
+                "label": "Doing",
+                "value": "doing"
+              },
+              {
+                "label": "Done",
+                "value": "done"
+              }
+            ],
+            "placeholder": "",
+            "accept": "",
+            "initial": "todo",
+            "relation": null
+          },
+          {
+            "id": "dueDate",
+            "name": "dueDate",
+            "label": "Due date",
+            "control": "date",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "estimate",
+            "name": "estimate",
+            "label": "Estimate",
+            "control": "number",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          }
+        ],
+        "initial": {
+          "title": "",
+          "status": "todo",
+          "dueDate": "",
+          "estimate": ""
+        }
+      }
+    },
+    {
+      "id": "records.recordForm.3",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "Sighting",
+        "declared": [
+          {
+            "name": "Sighting",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Sighting",
+            "icon": "binoculars",
+            "authorable": true,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              },
+              "count": {
+                "type": "number",
+                "default": 1
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "confirmed": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "photo": {
+                "type": "string",
+                "format": "file"
+              },
+              "site": {
+                "type": "string",
+                "control": "url"
+              }
+            },
+            "relations": {
+              "species": {
+                "target": "Species",
+                "many": true
+              },
+              "picture": {
+                "target": "ImageBlock",
+                "many": false
+              },
+              "place": {
+                "target": "LocationBlock",
+                "many": false
+              },
+              "anything": {
+                "target": "",
+                "many": true
+              }
+            },
+            "nameProperty": "name"
+          },
+          {
+            "name": "TaskBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Task",
+            "icon": "check-square",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
+            "fields": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "default": "todo",
+                "options": ["todo", "doing", "done"]
+              },
+              "dueDate": {
+                "type": "string",
+                "control": "date"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "version": {
+                "type": "number"
+              }
+            },
+            "relations": {},
+            "nameProperty": "title"
+          },
+          {
+            "name": "Species",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Species",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "ImageBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Image",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["src", "altText"],
+            "fields": {
+              "src": {
+                "type": "string",
+                "format": "file",
+                "required": true
+              },
+              "altText": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "LocationBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Location",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["name", "latitude", "longitude"],
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "city": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "TextBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Text",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": true,
+            "authoring": ["text"],
+            "fields": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "DividerBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Divider",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {},
+            "relations": {}
+          },
+          {
+            "name": "Legacy",
+            "source": "foreign",
+            "plumbing": false,
+            "properties": [],
+            "label": "Legacy",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "title": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        ],
+        "nested": true
+      },
+      "result": {
+        "entity": "Sighting",
+        "label": "Sighting",
+        "icon": "binoculars",
+        "nameProperty": "name",
+        "path": "form",
+        "place": true,
+        "rows": [
+          {
+            "id": "name",
+            "name": "name",
+            "label": "Name",
+            "control": "text",
+            "required": true,
+            "rules": [
+              {
+                "rule": "required",
+                "message": "Name is required."
+              },
+              {
+                "rule": "pattern",
+                "value": "\\S",
+                "message": "Name is required."
+              }
+            ],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "count",
+            "name": "count",
+            "label": "Count",
+            "control": "number",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": 1,
+            "relation": null
+          },
+          {
+            "id": "notes",
+            "name": "notes",
+            "label": "Notes",
+            "control": "textarea",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "confirmed",
+            "name": "confirmed",
+            "label": "Confirmed",
+            "control": "switch",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": false,
+            "relation": null
+          },
+          {
+            "id": "latitude",
+            "name": "latitude",
+            "label": "Latitude",
+            "control": "number",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "longitude",
+            "name": "longitude",
+            "label": "Longitude",
+            "control": "number",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "photo",
+            "name": "photo",
+            "label": "Photo",
+            "control": "file",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "image/*",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "site",
+            "name": "site",
+            "label": "Site",
+            "control": "url",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "https://…",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          }
+        ],
+        "initial": {
+          "name": "",
+          "count": 1,
+          "notes": "",
+          "confirmed": false,
+          "latitude": "",
+          "longitude": "",
+          "photo": "",
+          "site": ""
+        }
+      }
+    },
+    {
+      "id": "records.recordForm.4",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "TextBlock",
+        "declared": [
+          {
+            "name": "Sighting",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Sighting",
+            "icon": "binoculars",
+            "authorable": true,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              },
+              "count": {
+                "type": "number",
+                "default": 1
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "confirmed": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "photo": {
+                "type": "string",
+                "format": "file"
+              },
+              "site": {
+                "type": "string",
+                "control": "url"
+              }
+            },
+            "relations": {
+              "species": {
+                "target": "Species",
+                "many": true
+              },
+              "picture": {
+                "target": "ImageBlock",
+                "many": false
+              },
+              "place": {
+                "target": "LocationBlock",
+                "many": false
+              },
+              "anything": {
+                "target": "",
+                "many": true
+              }
+            },
+            "nameProperty": "name"
+          },
+          {
+            "name": "TaskBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Task",
+            "icon": "check-square",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
+            "fields": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "default": "todo",
+                "options": ["todo", "doing", "done"]
+              },
+              "dueDate": {
+                "type": "string",
+                "control": "date"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "version": {
+                "type": "number"
+              }
+            },
+            "relations": {},
+            "nameProperty": "title"
+          },
+          {
+            "name": "Species",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Species",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "ImageBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Image",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["src", "altText"],
+            "fields": {
+              "src": {
+                "type": "string",
+                "format": "file",
+                "required": true
+              },
+              "altText": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "LocationBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Location",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["name", "latitude", "longitude"],
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "city": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "TextBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Text",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": true,
+            "authoring": ["text"],
+            "fields": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "DividerBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Divider",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {},
+            "relations": {}
+          },
+          {
+            "name": "Legacy",
+            "source": "foreign",
+            "plumbing": false,
+            "properties": [],
+            "label": "Legacy",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "title": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        ]
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordForm.5",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "DividerBlock",
+        "declared": [
+          {
+            "name": "Sighting",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Sighting",
+            "icon": "binoculars",
+            "authorable": true,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              },
+              "count": {
+                "type": "number",
+                "default": 1
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "confirmed": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "photo": {
+                "type": "string",
+                "format": "file"
+              },
+              "site": {
+                "type": "string",
+                "control": "url"
+              }
+            },
+            "relations": {
+              "species": {
+                "target": "Species",
+                "many": true
+              },
+              "picture": {
+                "target": "ImageBlock",
+                "many": false
+              },
+              "place": {
+                "target": "LocationBlock",
+                "many": false
+              },
+              "anything": {
+                "target": "",
+                "many": true
+              }
+            },
+            "nameProperty": "name"
+          },
+          {
+            "name": "TaskBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Task",
+            "icon": "check-square",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
+            "fields": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "default": "todo",
+                "options": ["todo", "doing", "done"]
+              },
+              "dueDate": {
+                "type": "string",
+                "control": "date"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "version": {
+                "type": "number"
+              }
+            },
+            "relations": {},
+            "nameProperty": "title"
+          },
+          {
+            "name": "Species",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Species",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "ImageBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Image",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["src", "altText"],
+            "fields": {
+              "src": {
+                "type": "string",
+                "format": "file",
+                "required": true
+              },
+              "altText": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "LocationBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Location",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["name", "latitude", "longitude"],
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "city": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "TextBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Text",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": true,
+            "authoring": ["text"],
+            "fields": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "DividerBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Divider",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {},
+            "relations": {}
+          },
+          {
+            "name": "Legacy",
+            "source": "foreign",
+            "plumbing": false,
+            "properties": [],
+            "label": "Legacy",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "title": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        ]
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordForm.6",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "Legacy",
+        "declared": [
+          {
+            "name": "Sighting",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Sighting",
+            "icon": "binoculars",
+            "authorable": true,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              },
+              "count": {
+                "type": "number",
+                "default": 1
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "confirmed": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "photo": {
+                "type": "string",
+                "format": "file"
+              },
+              "site": {
+                "type": "string",
+                "control": "url"
+              }
+            },
+            "relations": {
+              "species": {
+                "target": "Species",
+                "many": true
+              },
+              "picture": {
+                "target": "ImageBlock",
+                "many": false
+              },
+              "place": {
+                "target": "LocationBlock",
+                "many": false
+              },
+              "anything": {
+                "target": "",
+                "many": true
+              }
+            },
+            "nameProperty": "name"
+          },
+          {
+            "name": "TaskBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Task",
+            "icon": "check-square",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
+            "fields": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "default": "todo",
+                "options": ["todo", "doing", "done"]
+              },
+              "dueDate": {
+                "type": "string",
+                "control": "date"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "version": {
+                "type": "number"
+              }
+            },
+            "relations": {},
+            "nameProperty": "title"
+          },
+          {
+            "name": "Species",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Species",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "ImageBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Image",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["src", "altText"],
+            "fields": {
+              "src": {
+                "type": "string",
+                "format": "file",
+                "required": true
+              },
+              "altText": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "LocationBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Location",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["name", "latitude", "longitude"],
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "city": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "TextBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Text",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": true,
+            "authoring": ["text"],
+            "fields": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "DividerBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Divider",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {},
+            "relations": {}
+          },
+          {
+            "name": "Legacy",
+            "source": "foreign",
+            "plumbing": false,
+            "properties": [],
+            "label": "Legacy",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "title": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        ]
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordForm.7",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "Nope",
+        "declared": [
+          {
+            "name": "Sighting",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Sighting",
+            "icon": "binoculars",
+            "authorable": true,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              },
+              "count": {
+                "type": "number",
+                "default": 1
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "confirmed": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "photo": {
+                "type": "string",
+                "format": "file"
+              },
+              "site": {
+                "type": "string",
+                "control": "url"
+              }
+            },
+            "relations": {
+              "species": {
+                "target": "Species",
+                "many": true
+              },
+              "picture": {
+                "target": "ImageBlock",
+                "many": false
+              },
+              "place": {
+                "target": "LocationBlock",
+                "many": false
+              },
+              "anything": {
+                "target": "",
+                "many": true
+              }
+            },
+            "nameProperty": "name"
+          },
+          {
+            "name": "TaskBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Task",
+            "icon": "check-square",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
+            "fields": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "default": "todo",
+                "options": ["todo", "doing", "done"]
+              },
+              "dueDate": {
+                "type": "string",
+                "control": "date"
+              },
+              "estimate": {
+                "type": "number"
+              },
+              "version": {
+                "type": "number"
+              }
+            },
+            "relations": {},
+            "nameProperty": "title"
+          },
+          {
+            "name": "Species",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Species",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "name": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "ImageBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Image",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["src", "altText"],
+            "fields": {
+              "src": {
+                "type": "string",
+                "format": "file",
+                "required": true
+              },
+              "altText": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "LocationBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Location",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": ["name", "latitude", "longitude"],
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "city": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "relations": {},
+            "nameProperty": "name"
+          },
+          {
+            "name": "TextBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Text",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": true,
+            "authoring": ["text"],
+            "fields": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          {
+            "name": "DividerBlock",
+            "source": "core",
+            "plumbing": false,
+            "properties": [],
+            "label": "Divider",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "fields": {},
+            "relations": {}
+          },
+          {
+            "name": "Legacy",
+            "source": "foreign",
+            "plumbing": false,
+            "properties": [],
+            "label": "Legacy",
+            "icon": "cube",
+            "authorable": false,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "fields": {
+              "title": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        ]
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordForm.8",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "Sighting",
+        "declared": "not a list"
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordForm.9",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordFormArgs.1",
+      "note": "recordFormArgs, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormArgs",
+      "options": {
+        "form": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "nameProperty": "title",
+          "path": "form",
+          "place": false,
+          "rows": [
+            {
+              "id": "title",
+              "name": "title",
+              "label": "Title",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Title is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Title is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "label": "Status",
+              "control": "select",
+              "required": false,
+              "rules": [],
+              "options": [
+                {
+                  "label": "Todo",
+                  "value": "todo"
+                },
+                {
+                  "label": "Doing",
+                  "value": "doing"
+                },
+                {
+                  "label": "Done",
+                  "value": "done"
+                }
+              ],
+              "placeholder": "",
+              "accept": "",
+              "initial": "todo",
+              "relation": null
+            },
+            {
+              "id": "dueDate",
+              "name": "dueDate",
+              "label": "Due date",
+              "control": "date",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "estimate",
+              "name": "estimate",
+              "label": "Estimate",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            }
+          ],
+          "initial": {
+            "title": "",
+            "status": "todo",
+            "dueDate": "",
+            "estimate": ""
+          }
+        },
+        "values": {
+          "title": "Ring the council",
+          "status": "todo",
+          "dueDate": "",
+          "estimate": "3"
+        }
+      },
+      "result": {
+        "entity": "TaskBlock",
+        "fields": {
+          "title": "Ring the council",
+          "status": "todo",
+          "estimate": 3
+        },
+        "label": "Ring the council"
+      }
+    },
+    {
+      "id": "records.recordFormArgs.2",
+      "note": "recordFormArgs, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormArgs",
+      "options": {
+        "form": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "nameProperty": "title",
+          "path": "form",
+          "place": false,
+          "rows": [
+            {
+              "id": "title",
+              "name": "title",
+              "label": "Title",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Title is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Title is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "label": "Status",
+              "control": "select",
+              "required": false,
+              "rules": [],
+              "options": [
+                {
+                  "label": "Todo",
+                  "value": "todo"
+                },
+                {
+                  "label": "Doing",
+                  "value": "doing"
+                },
+                {
+                  "label": "Done",
+                  "value": "done"
+                }
+              ],
+              "placeholder": "",
+              "accept": "",
+              "initial": "todo",
+              "relation": null
+            },
+            {
+              "id": "dueDate",
+              "name": "dueDate",
+              "label": "Due date",
+              "control": "date",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "estimate",
+              "name": "estimate",
+              "label": "Estimate",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            }
+          ],
+          "initial": {
+            "title": "",
+            "status": "todo",
+            "dueDate": "",
+            "estimate": ""
+          }
+        },
+        "values": {
+          "title": "",
+          "estimate": ""
+        }
+      },
+      "result": {
+        "entity": "TaskBlock",
+        "fields": {
+          "title": ""
+        },
+        "label": "Task"
+      }
+    },
+    {
+      "id": "records.recordFormArgs.3",
+      "note": "recordFormArgs, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormArgs",
+      "options": {
+        "form": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "nameProperty": "name",
+          "path": "form",
+          "place": true,
+          "rows": [
+            {
+              "id": "name",
+              "name": "name",
+              "label": "Name",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Name is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Name is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "count",
+              "name": "count",
+              "label": "Count",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": 1,
+              "relation": null
+            },
+            {
+              "id": "notes",
+              "name": "notes",
+              "label": "Notes",
+              "control": "textarea",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "confirmed",
+              "name": "confirmed",
+              "label": "Confirmed",
+              "control": "switch",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": false,
+              "relation": null
+            },
+            {
+              "id": "latitude",
+              "name": "latitude",
+              "label": "Latitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "longitude",
+              "name": "longitude",
+              "label": "Longitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "photo",
+              "name": "photo",
+              "label": "Photo",
+              "control": "file",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "image/*",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "site",
+              "name": "site",
+              "label": "Site",
+              "control": "url",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "https://…",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "species",
+              "name": "species",
+              "label": "Species",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "Species",
+                "targetLabel": "Species",
+                "many": true,
+                "canCreate": true,
+                "canPick": true,
+                "inline": "",
+                "imageField": ""
+              }
+            },
+            {
+              "id": "picture",
+              "name": "picture",
+              "label": "Picture",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "ImageBlock",
+                "targetLabel": "Image",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "image",
+                "imageField": "src"
+              }
+            },
+            {
+              "id": "place",
+              "name": "place",
+              "label": "Place",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "LocationBlock",
+                "targetLabel": "Location",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "location",
+                "imageField": ""
+              }
+            }
+          ],
+          "initial": {
+            "name": "",
+            "count": 1,
+            "notes": "",
+            "confirmed": false,
+            "latitude": "",
+            "longitude": "",
+            "photo": "",
+            "site": ""
+          }
+        },
+        "values": {
+          "name": "Heron",
+          "count": 2,
+          "notes": "  ",
+          "confirmed": false
+        },
+        "entries": {
+          "species": [
+            {
+              "id": "sp:1",
+              "label": "Grey heron",
+              "entity": "Species"
+            }
+          ]
+        }
+      },
+      "result": {
+        "entity": "Sighting",
+        "fields": {
+          "name": "Heron",
+          "count": 2,
+          "confirmed": false,
+          "species": ["sp:1"]
+        },
+        "label": "Heron"
+      }
+    },
+    {
+      "id": "records.recordFormArgs.4",
+      "note": "recordFormArgs, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormArgs",
+      "options": {
+        "form": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "nameProperty": "name",
+          "path": "form",
+          "place": true,
+          "rows": [
+            {
+              "id": "name",
+              "name": "name",
+              "label": "Name",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Name is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Name is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "count",
+              "name": "count",
+              "label": "Count",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": 1,
+              "relation": null
+            },
+            {
+              "id": "notes",
+              "name": "notes",
+              "label": "Notes",
+              "control": "textarea",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "confirmed",
+              "name": "confirmed",
+              "label": "Confirmed",
+              "control": "switch",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": false,
+              "relation": null
+            },
+            {
+              "id": "latitude",
+              "name": "latitude",
+              "label": "Latitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "longitude",
+              "name": "longitude",
+              "label": "Longitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "photo",
+              "name": "photo",
+              "label": "Photo",
+              "control": "file",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "image/*",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "site",
+              "name": "site",
+              "label": "Site",
+              "control": "url",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "https://…",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "species",
+              "name": "species",
+              "label": "Species",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "Species",
+                "targetLabel": "Species",
+                "many": true,
+                "canCreate": true,
+                "canPick": true,
+                "inline": "",
+                "imageField": ""
+              }
+            },
+            {
+              "id": "picture",
+              "name": "picture",
+              "label": "Picture",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "ImageBlock",
+                "targetLabel": "Image",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "image",
+                "imageField": "src"
+              }
+            },
+            {
+              "id": "place",
+              "name": "place",
+              "label": "Place",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "LocationBlock",
+                "targetLabel": "Location",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "location",
+                "imageField": ""
+              }
+            }
+          ],
+          "initial": {
+            "name": "",
+            "count": 1,
+            "notes": "",
+            "confirmed": false,
+            "latitude": "",
+            "longitude": "",
+            "photo": "",
+            "site": ""
+          }
+        },
+        "values": {
+          "name": "",
+          "photo": {
+            "fileToken": "f1",
+            "name": "heron.jpg",
+            "type": "image/jpeg",
+            "size": 2048
+          }
+        },
+        "entries": {
+          "species": [
+            {
+              "id": "sp:1",
+              "label": "Grey heron",
+              "entity": "Species"
+            },
+            {
+              "id": "new-1",
+              "label": "Egret",
+              "entity": "Species",
+              "fields": {
+                "name": "Egret"
+              }
+            }
+          ],
+          "picture": [
+            {
+              "id": "new-2",
+              "label": "a.jpg",
+              "entity": "ImageBlock",
+              "fields": {
+                "src": {
+                  "fileToken": "f1",
+                  "name": "heron.jpg",
+                  "type": "image/jpeg",
+                  "size": 2048
+                }
+              }
+            },
+            {
+              "id": "new-3",
+              "label": "b.jpg",
+              "entity": "ImageBlock",
+              "fields": {
+                "src": {
+                  "fileToken": "f1",
+                  "name": "heron.jpg",
+                  "type": "image/jpeg",
+                  "size": 2048
+                }
+              }
+            }
+          ],
+          "place": "not a list"
+        }
+      },
+      "result": {
+        "entity": "Sighting",
+        "fields": {
+          "name": "heron.jpg",
+          "photo": {
+            "fileToken": "f1",
+            "name": "heron.jpg",
+            "type": "image/jpeg",
+            "size": 2048
+          }
+        },
+        "relations": [
+          {
+            "name": "species",
+            "many": true,
+            "entries": [
+              {
+                "id": "sp:1"
+              },
+              {
+                "key": "new-1",
+                "entity": "Species",
+                "fields": {
+                  "name": "Egret"
+                }
+              }
+            ]
+          },
+          {
+            "name": "picture",
+            "many": false,
+            "entries": [
+              {
+                "key": "new-2",
+                "entity": "ImageBlock",
+                "fields": {
+                  "src": {
+                    "fileToken": "f1",
+                    "name": "heron.jpg",
+                    "type": "image/jpeg",
+                    "size": 2048
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "label": "heron.jpg"
+      }
+    },
+    {
+      "id": "records.recordFormArgs.5",
+      "note": "recordFormArgs, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormArgs",
+      "options": {
+        "form": "not a form",
+        "values": {}
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordFormArgs.6",
+      "note": "recordFormArgs, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormArgs",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordFormChanged.1",
+      "note": "recordFormChanged, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormChanged",
+      "options": {
+        "form": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "nameProperty": "title",
+          "path": "form",
+          "place": false,
+          "rows": [
+            {
+              "id": "title",
+              "name": "title",
+              "label": "Title",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Title is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Title is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "label": "Status",
+              "control": "select",
+              "required": false,
+              "rules": [],
+              "options": [
+                {
+                  "label": "Todo",
+                  "value": "todo"
+                },
+                {
+                  "label": "Doing",
+                  "value": "doing"
+                },
+                {
+                  "label": "Done",
+                  "value": "done"
+                }
+              ],
+              "placeholder": "",
+              "accept": "",
+              "initial": "todo",
+              "relation": null
+            },
+            {
+              "id": "dueDate",
+              "name": "dueDate",
+              "label": "Due date",
+              "control": "date",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "estimate",
+              "name": "estimate",
+              "label": "Estimate",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            }
+          ],
+          "initial": {
+            "title": "",
+            "status": "todo",
+            "dueDate": "",
+            "estimate": ""
+          }
+        },
+        "values": {
+          "title": "",
+          "status": "todo"
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "records.recordFormChanged.2",
+      "note": "recordFormChanged, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormChanged",
+      "options": {
+        "form": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "nameProperty": "title",
+          "path": "form",
+          "place": false,
+          "rows": [
+            {
+              "id": "title",
+              "name": "title",
+              "label": "Title",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Title is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Title is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "label": "Status",
+              "control": "select",
+              "required": false,
+              "rules": [],
+              "options": [
+                {
+                  "label": "Todo",
+                  "value": "todo"
+                },
+                {
+                  "label": "Doing",
+                  "value": "doing"
+                },
+                {
+                  "label": "Done",
+                  "value": "done"
+                }
+              ],
+              "placeholder": "",
+              "accept": "",
+              "initial": "todo",
+              "relation": null
+            },
+            {
+              "id": "dueDate",
+              "name": "dueDate",
+              "label": "Due date",
+              "control": "date",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "estimate",
+              "name": "estimate",
+              "label": "Estimate",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            }
+          ],
+          "initial": {
+            "title": "",
+            "status": "todo",
+            "dueDate": "",
+            "estimate": ""
+          }
+        },
+        "values": {
+          "title": "  ",
+          "status": "todo"
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "records.recordFormChanged.3",
+      "note": "recordFormChanged, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormChanged",
+      "options": {
+        "form": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "nameProperty": "title",
+          "path": "form",
+          "place": false,
+          "rows": [
+            {
+              "id": "title",
+              "name": "title",
+              "label": "Title",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Title is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Title is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "label": "Status",
+              "control": "select",
+              "required": false,
+              "rules": [],
+              "options": [
+                {
+                  "label": "Todo",
+                  "value": "todo"
+                },
+                {
+                  "label": "Doing",
+                  "value": "doing"
+                },
+                {
+                  "label": "Done",
+                  "value": "done"
+                }
+              ],
+              "placeholder": "",
+              "accept": "",
+              "initial": "todo",
+              "relation": null
+            },
+            {
+              "id": "dueDate",
+              "name": "dueDate",
+              "label": "Due date",
+              "control": "date",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "estimate",
+              "name": "estimate",
+              "label": "Estimate",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            }
+          ],
+          "initial": {
+            "title": "",
+            "status": "todo",
+            "dueDate": "",
+            "estimate": ""
+          }
+        },
+        "values": {
+          "title": "",
+          "status": "done"
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "records.recordFormChanged.4",
+      "note": "recordFormChanged, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormChanged",
+      "options": {
+        "form": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "nameProperty": "name",
+          "path": "form",
+          "place": true,
+          "rows": [
+            {
+              "id": "name",
+              "name": "name",
+              "label": "Name",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Name is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Name is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "count",
+              "name": "count",
+              "label": "Count",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": 1,
+              "relation": null
+            },
+            {
+              "id": "notes",
+              "name": "notes",
+              "label": "Notes",
+              "control": "textarea",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "confirmed",
+              "name": "confirmed",
+              "label": "Confirmed",
+              "control": "switch",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": false,
+              "relation": null
+            },
+            {
+              "id": "latitude",
+              "name": "latitude",
+              "label": "Latitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "longitude",
+              "name": "longitude",
+              "label": "Longitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "photo",
+              "name": "photo",
+              "label": "Photo",
+              "control": "file",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "image/*",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "site",
+              "name": "site",
+              "label": "Site",
+              "control": "url",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "https://…",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "species",
+              "name": "species",
+              "label": "Species",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "Species",
+                "targetLabel": "Species",
+                "many": true,
+                "canCreate": true,
+                "canPick": true,
+                "inline": "",
+                "imageField": ""
+              }
+            },
+            {
+              "id": "picture",
+              "name": "picture",
+              "label": "Picture",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "ImageBlock",
+                "targetLabel": "Image",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "image",
+                "imageField": "src"
+              }
+            },
+            {
+              "id": "place",
+              "name": "place",
+              "label": "Place",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "LocationBlock",
+                "targetLabel": "Location",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "location",
+                "imageField": ""
+              }
+            }
+          ],
+          "initial": {
+            "name": "",
+            "count": 1,
+            "notes": "",
+            "confirmed": false,
+            "latitude": "",
+            "longitude": "",
+            "photo": "",
+            "site": ""
+          }
+        },
+        "values": {},
+        "entries": {
+          "species": [
+            {
+              "id": "sp:1",
+              "label": "Grey heron",
+              "entity": "Species"
+            }
+          ]
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "records.recordFormChanged.5",
+      "note": "recordFormChanged, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormChanged",
+      "options": {
+        "form": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "nameProperty": "name",
+          "path": "form",
+          "place": true,
+          "rows": [
+            {
+              "id": "name",
+              "name": "name",
+              "label": "Name",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Name is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Name is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "count",
+              "name": "count",
+              "label": "Count",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": 1,
+              "relation": null
+            },
+            {
+              "id": "notes",
+              "name": "notes",
+              "label": "Notes",
+              "control": "textarea",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "confirmed",
+              "name": "confirmed",
+              "label": "Confirmed",
+              "control": "switch",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": false,
+              "relation": null
+            },
+            {
+              "id": "latitude",
+              "name": "latitude",
+              "label": "Latitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "longitude",
+              "name": "longitude",
+              "label": "Longitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "photo",
+              "name": "photo",
+              "label": "Photo",
+              "control": "file",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "image/*",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "site",
+              "name": "site",
+              "label": "Site",
+              "control": "url",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "https://…",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "species",
+              "name": "species",
+              "label": "Species",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "Species",
+                "targetLabel": "Species",
+                "many": true,
+                "canCreate": true,
+                "canPick": true,
+                "inline": "",
+                "imageField": ""
+              }
+            },
+            {
+              "id": "picture",
+              "name": "picture",
+              "label": "Picture",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "ImageBlock",
+                "targetLabel": "Image",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "image",
+                "imageField": "src"
+              }
+            },
+            {
+              "id": "place",
+              "name": "place",
+              "label": "Place",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "LocationBlock",
+                "targetLabel": "Location",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "location",
+                "imageField": ""
+              }
+            }
+          ],
+          "initial": {
+            "name": "",
+            "count": 1,
+            "notes": "",
+            "confirmed": false,
+            "latitude": "",
+            "longitude": "",
+            "photo": "",
+            "site": ""
+          }
+        },
+        "values": {
+          "confirmed": true
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "records.recordFormChanged.6",
+      "note": "recordFormChanged, from the records catalog",
+      "catalog": "records",
+      "fn": "recordFormChanged",
+      "options": {
+        "$undefined": true
+      },
+      "result": false
+    },
+    {
+      "id": "records.placedValues.1",
+      "note": "placedValues, from the records catalog",
+      "catalog": "records",
+      "fn": "placedValues",
+      "options": {
+        "form": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "nameProperty": "name",
+          "path": "form",
+          "place": true,
+          "rows": [
+            {
+              "id": "name",
+              "name": "name",
+              "label": "Name",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Name is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Name is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "count",
+              "name": "count",
+              "label": "Count",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": 1,
+              "relation": null
+            },
+            {
+              "id": "notes",
+              "name": "notes",
+              "label": "Notes",
+              "control": "textarea",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "confirmed",
+              "name": "confirmed",
+              "label": "Confirmed",
+              "control": "switch",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": false,
+              "relation": null
+            },
+            {
+              "id": "latitude",
+              "name": "latitude",
+              "label": "Latitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "longitude",
+              "name": "longitude",
+              "label": "Longitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "photo",
+              "name": "photo",
+              "label": "Photo",
+              "control": "file",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "image/*",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "site",
+              "name": "site",
+              "label": "Site",
+              "control": "url",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "https://…",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "species",
+              "name": "species",
+              "label": "Species",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "Species",
+                "targetLabel": "Species",
+                "many": true,
+                "canCreate": true,
+                "canPick": true,
+                "inline": "",
+                "imageField": ""
+              }
+            },
+            {
+              "id": "picture",
+              "name": "picture",
+              "label": "Picture",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "ImageBlock",
+                "targetLabel": "Image",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "image",
+                "imageField": "src"
+              }
+            },
+            {
+              "id": "place",
+              "name": "place",
+              "label": "Place",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "LocationBlock",
+                "targetLabel": "Location",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "location",
+                "imageField": ""
+              }
+            }
+          ],
+          "initial": {
+            "name": "",
+            "count": 1,
+            "notes": "",
+            "confirmed": false,
+            "latitude": "",
+            "longitude": "",
+            "photo": "",
+            "site": ""
+          }
+        },
+        "values": {
+          "name": "",
+          "count": 2
+        },
+        "detail": {
+          "latitude": 51.5,
+          "longitude": -0.12,
+          "city": "London",
+          "address": "1 Mall",
+          "country": "UK"
+        }
+      },
+      "result": {
+        "name": "London",
+        "count": 2,
+        "latitude": 51.5,
+        "longitude": -0.12
+      }
+    },
+    {
+      "id": "records.placedValues.2",
+      "note": "placedValues, from the records catalog",
+      "catalog": "records",
+      "fn": "placedValues",
+      "options": {
+        "form": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "nameProperty": "name",
+          "path": "form",
+          "place": true,
+          "rows": [
+            {
+              "id": "name",
+              "name": "name",
+              "label": "Name",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Name is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Name is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "count",
+              "name": "count",
+              "label": "Count",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": 1,
+              "relation": null
+            },
+            {
+              "id": "notes",
+              "name": "notes",
+              "label": "Notes",
+              "control": "textarea",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "confirmed",
+              "name": "confirmed",
+              "label": "Confirmed",
+              "control": "switch",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": false,
+              "relation": null
+            },
+            {
+              "id": "latitude",
+              "name": "latitude",
+              "label": "Latitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "longitude",
+              "name": "longitude",
+              "label": "Longitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "photo",
+              "name": "photo",
+              "label": "Photo",
+              "control": "file",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "image/*",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "site",
+              "name": "site",
+              "label": "Site",
+              "control": "url",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "https://…",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "species",
+              "name": "species",
+              "label": "Species",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "Species",
+                "targetLabel": "Species",
+                "many": true,
+                "canCreate": true,
+                "canPick": true,
+                "inline": "",
+                "imageField": ""
+              }
+            },
+            {
+              "id": "picture",
+              "name": "picture",
+              "label": "Picture",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "ImageBlock",
+                "targetLabel": "Image",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "image",
+                "imageField": "src"
+              }
+            },
+            {
+              "id": "place",
+              "name": "place",
+              "label": "Place",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "LocationBlock",
+                "targetLabel": "Location",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "location",
+                "imageField": ""
+              }
+            }
+          ],
+          "initial": {
+            "name": "",
+            "count": 1,
+            "notes": "",
+            "confirmed": false,
+            "latitude": "",
+            "longitude": "",
+            "photo": "",
+            "site": ""
+          }
+        },
+        "values": {
+          "name": "Mine"
+        },
+        "detail": {
+          "latitude": 0,
+          "longitude": 0,
+          "address": "Sea"
+        }
+      },
+      "result": {
+        "name": "Mine",
+        "latitude": 0,
+        "longitude": 0
+      }
+    },
+    {
+      "id": "records.placedValues.3",
+      "note": "placedValues, from the records catalog",
+      "catalog": "records",
+      "fn": "placedValues",
+      "options": {
+        "form": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "nameProperty": "name",
+          "path": "form",
+          "place": true,
+          "rows": [
+            {
+              "id": "name",
+              "name": "name",
+              "label": "Name",
+              "control": "text",
+              "required": true,
+              "rules": [
+                {
+                  "rule": "required",
+                  "message": "Name is required."
+                },
+                {
+                  "rule": "pattern",
+                  "value": "\\S",
+                  "message": "Name is required."
+                }
+              ],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "count",
+              "name": "count",
+              "label": "Count",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": 1,
+              "relation": null
+            },
+            {
+              "id": "notes",
+              "name": "notes",
+              "label": "Notes",
+              "control": "textarea",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "confirmed",
+              "name": "confirmed",
+              "label": "Confirmed",
+              "control": "switch",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": false,
+              "relation": null
+            },
+            {
+              "id": "latitude",
+              "name": "latitude",
+              "label": "Latitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "longitude",
+              "name": "longitude",
+              "label": "Longitude",
+              "control": "number",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "photo",
+              "name": "photo",
+              "label": "Photo",
+              "control": "file",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "image/*",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "site",
+              "name": "site",
+              "label": "Site",
+              "control": "url",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "https://…",
+              "accept": "",
+              "initial": "",
+              "relation": null
+            },
+            {
+              "id": "species",
+              "name": "species",
+              "label": "Species",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "Species",
+                "targetLabel": "Species",
+                "many": true,
+                "canCreate": true,
+                "canPick": true,
+                "inline": "",
+                "imageField": ""
+              }
+            },
+            {
+              "id": "picture",
+              "name": "picture",
+              "label": "Picture",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "ImageBlock",
+                "targetLabel": "Image",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "image",
+                "imageField": "src"
+              }
+            },
+            {
+              "id": "place",
+              "name": "place",
+              "label": "Place",
+              "control": "relation",
+              "required": false,
+              "rules": [],
+              "options": [],
+              "placeholder": "",
+              "accept": "",
+              "initial": "",
+              "relation": {
+                "target": "LocationBlock",
+                "targetLabel": "Location",
+                "many": false,
+                "canCreate": true,
+                "canPick": false,
+                "inline": "location",
+                "imageField": ""
+              }
+            }
+          ],
+          "initial": {
+            "name": "",
+            "count": 1,
+            "notes": "",
+            "confirmed": false,
+            "latitude": "",
+            "longitude": "",
+            "photo": "",
+            "site": ""
+          }
+        },
+        "values": {
+          "name": "Mine"
+        },
+        "detail": {
+          "latitude": "north"
+        }
+      },
+      "result": {
+        "name": "Mine"
+      }
+    },
+    {
+      "id": "records.placedValues.4",
+      "note": "placedValues, from the records catalog",
+      "catalog": "records",
+      "fn": "placedValues",
+      "options": {
+        "$undefined": true
+      },
+      "result": {}
+    },
+    {
+      "id": "records.placeEntry.1",
+      "note": "placeEntry, from the records catalog",
+      "catalog": "records",
+      "fn": "placeEntry",
+      "options": {
+        "declaration": {
+          "name": "LocationBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": [],
+          "label": "Location",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["name", "latitude", "longitude"],
+          "fields": {
+            "name": {
+              "type": "string"
+            },
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            },
+            "city": {
+              "type": "string"
+            },
+            "address": {
+              "type": "string"
+            }
+          },
+          "relations": {},
+          "nameProperty": "name"
+        },
+        "detail": {
+          "latitude": 59.91,
+          "longitude": 10.75,
+          "city": "Oslo",
+          "countryCode": "NO"
+        }
+      },
+      "result": {
+        "fields": {
+          "latitude": 59.91,
+          "longitude": 10.75,
+          "city": "Oslo",
+          "name": "Oslo"
+        },
+        "label": "Oslo"
+      }
+    },
+    {
+      "id": "records.placeEntry.2",
+      "note": "placeEntry, from the records catalog",
+      "catalog": "records",
+      "fn": "placeEntry",
+      "options": {
+        "declaration": {
+          "name": "LocationBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": [],
+          "label": "Location",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["name", "latitude", "longitude"],
+          "fields": {
+            "name": {
+              "type": "string"
+            },
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            },
+            "city": {
+              "type": "string"
+            },
+            "address": {
+              "type": "string"
+            }
+          },
+          "relations": {},
+          "nameProperty": "name"
+        },
+        "existing": {
+          "name": "Cabin"
+        },
+        "detail": {
+          "latitude": 59.91,
+          "longitude": 10.75,
+          "city": "Oslo"
+        }
+      },
+      "result": {
+        "fields": {
+          "name": "Cabin",
+          "latitude": 59.91,
+          "longitude": 10.75,
+          "city": "Oslo"
+        },
+        "label": "Cabin"
+      }
+    },
+    {
+      "id": "records.placeEntry.3",
+      "note": "placeEntry, from the records catalog",
+      "catalog": "records",
+      "fn": "placeEntry",
+      "options": {
+        "declaration": {
+          "name": "Legacy",
+          "source": "foreign",
+          "plumbing": false,
+          "properties": [],
+          "label": "Legacy",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": false,
+          "composed": false,
+          "authoring": null,
+          "fields": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "relations": {}
+        },
+        "detail": {
+          "latitude": 1.23456,
+          "longitude": 2
+        }
+      },
+      "result": {
+        "fields": {},
+        "label": "1.2346, 2.0000"
+      }
+    },
+    {
+      "id": "records.placeEntry.4",
+      "note": "placeEntry, from the records catalog",
+      "catalog": "records",
+      "fn": "placeEntry",
+      "options": {
+        "declaration": {
+          "name": "LocationBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": [],
+          "label": "Location",
+          "icon": "cube",
+          "authorable": false,
+          "blockable": true,
+          "composed": false,
+          "authoring": ["name", "latitude", "longitude"],
+          "fields": {
+            "name": {
+              "type": "string"
+            },
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            },
+            "city": {
+              "type": "string"
+            },
+            "address": {
+              "type": "string"
+            }
+          },
+          "relations": {},
+          "nameProperty": "name"
+        },
+        "detail": "Oslo"
+      },
+      "result": null
+    },
+    {
+      "id": "records.placeEntry.5",
+      "note": "placeEntry, from the records catalog",
+      "catalog": "records",
+      "fn": "placeEntry",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "records.recordForm.10",
+      "note": "recordForm, from the records catalog",
+      "catalog": "records",
+      "fn": "recordForm",
+      "options": {
+        "entity": "Album",
+        "declared": [
+          {
+            "name": "Photo",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Photo",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": true,
+            "composed": false,
+            "authoring": null,
+            "relations": {},
+            "fields": {
+              "attachment": {
+                "type": "string",
+                "format": "file"
+              },
+              "image": {
+                "type": "string",
+                "format": "file",
+                "required": true
+              }
+            }
+          },
+          {
+            "name": "Album",
+            "source": "space",
+            "plumbing": false,
+            "properties": [],
+            "label": "Album",
+            "icon": "cube",
+            "authorable": true,
+            "blockable": false,
+            "composed": false,
+            "authoring": null,
+            "relations": {
+              "cover": {
+                "target": "Photo",
+                "many": false
+              }
+            },
+            "fields": {
+              "title": {
+                "type": "string",
+                "required": true
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "entity": "Album",
+        "label": "Album",
+        "icon": "cube",
+        "nameProperty": "",
+        "path": "form",
+        "place": false,
+        "rows": [
+          {
+            "id": "title",
+            "name": "title",
+            "label": "Title",
+            "control": "text",
+            "required": true,
+            "rules": [
+              {
+                "rule": "required",
+                "message": "Title is required."
+              },
+              {
+                "rule": "pattern",
+                "value": "\\S",
+                "message": "Title is required."
+              }
+            ],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": null
+          },
+          {
+            "id": "cover",
+            "name": "cover",
+            "label": "Cover",
+            "control": "relation",
+            "required": false,
+            "rules": [],
+            "options": [],
+            "placeholder": "",
+            "accept": "",
+            "initial": "",
+            "relation": {
+              "target": "Photo",
+              "targetLabel": "Photo",
+              "many": false,
+              "canCreate": true,
+              "canPick": false,
+              "inline": "image",
+              "imageField": "image"
+            }
+          }
+        ],
+        "initial": {
+          "title": ""
+        }
+      }
     }
   ]
 }

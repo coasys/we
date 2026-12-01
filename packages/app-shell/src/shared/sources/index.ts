@@ -23,6 +23,7 @@ import { entryFor } from './entryFor';
 import { involvement } from './involvement';
 import { involvementMenu } from './involvementMenu';
 import { reactors } from './reactors';
+import { placedValues, placeEntry, recordForm, recordFormArgs, recordFormChanged } from './recordForm';
 import { requirementLabel } from './requirementLabel';
 import { signalTally } from './signalTally';
 import { signalTypesByUse } from './signalTypesByUse';
@@ -55,6 +56,12 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   requirementLabel,
   // permissions
   can,
+  // records
+  recordForm,
+  recordFormArgs,
+  recordFormChanged,
+  placedValues,
+  placeEntry,
 };
 
 /** The graph module's functions, as the host answers them. */

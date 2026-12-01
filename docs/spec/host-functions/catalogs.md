@@ -14,6 +14,7 @@ function is called by its own name, never through its catalog’s
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
 | [Requirements](#requirements) `requirements` | 0.1.0 | `requirementLabel` |
 | [Permissions](#permissions) `permissions` | 0.1.0 | `can` |
+| [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
 
 ## calendar
 
@@ -217,6 +218,70 @@ Answers `boolean`. For example, `can({ policy: spaceSettings.policy, action: 'Co
 | `policy` | `Policy` | no | The space’s policy, as the host reads it for the viewer. |
 | `action` | `string` | no | "Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove". |
 | `record` | `Record` | yes | The record acted on, for an edit or a delete: the answer often depends on who made it. |
+
+## records
+
+**Records, version 0.1.0.** A form for making a record of any kind, as data: its rows from the kind’s declaration, and the operation’s arguments from what was typed.
+
+### recordForm
+
+The form for one kind, or null for a kind the declarations do not have (a class the space only holds included), one made only in the composer, or a built-in kind with nothing to fill in. Rows are the fields a person fills in, in order: a built-in kind’s `authoring`, or every field and then every relation of a model the community defined. `control` is text, textarea, url, number, switch, select, date, datetime, color, icon, file or relation: a closed vocabulary is a select, a file is chosen, then the declared control, then the type. `rules` are in the `$localState` vocabulary, for `error(field, key, rules)`: a required row is required, and a typed one also not only whitespace, with the message "<Label> is required.". A relation is a row only where its target can be made (it has rows of its own) or picked (it is not a block); `inline` is "location" for a place and "image" for a kind whose picture is required, and then `imageField` is the target’s field the picture goes in. `initial` holds each field row’s declared default, or false for a switch and "" otherwise. `place` is true when latitude and longitude are both rows. Rows keep their `id` (the field’s name), so a form drawn with `$each` keeps every row while values change.
+
+Answers `{ entity, label, icon, nameProperty, path: 'form' \| 'composer', place, rows: { id, name, label, control, required, rules, options, placeholder, accept, initial, relation: null \| { target, targetLabel, many, canCreate, canPick, inline, imageField } }[], initial } \| null`. For example, `recordForm({ entity: local.recordForm.entity, declared: entities.declared })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `entity` | `string` | no | The kind to make. |
+| `declared` | `DeclaredClass[]` | no | The space’s declarations: `entities.declared`. |
+| `nested` | `boolean` | yes | A form opened inside another for one of its relations: no relation rows of its own. |
+
+### recordFormArgs
+
+What `ops.core.createRecord` is called with. A blank optional field is left out; a number row’s value is written as a number; a `name` row nobody filled takes a chosen file’s name. A relation holding only picked records goes in `fields` as a list of ids; one with a record still to be made goes in `relations` as { name, many, entries }, each entry { id } or { key, entity, fields }. A to-one keeps its first entry. `label` is what a chip for the record reads: its name, else its file’s, else the kind’s label. Null when `form` is not a form.
+
+Answers `{ entity, fields, relations?, label } \| null`. For example, `recordFormArgs({ form: local.recordFormModel, values: local.recordValues, entries: local.recordEntries })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `form` | `RecordForm` | no | What `recordForm` answered. |
+| `values` | `Record<string, unknown>` | no | Each field row’s value, by name. |
+| `entries` | `Record<string, { id, label, entity, fields? }[]>` | yes | Each relation row’s records: one picked (its `id`) or one still to be made (with `fields`, and an `id` of the form’s own). |
+
+### recordFormChanged
+
+Whether anything differs from how the form opened: a value other than its row’s `initial` (text compared trimmed), or a relation holding a record. For a discard question, or a guard on leaving.
+
+Answers `boolean`. For example, `recordFormChanged({ form: local.recordFormModel, values: local.recordValues, entries: local.recordEntries })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `form` | `RecordForm` | no | What `recordForm` answered. |
+| `values` | `Record<string, unknown>` | no | Each field row’s value, by name. |
+| `entries` | `Record<string, unknown[]>` | yes | Each relation row’s records. |
+
+### placedValues
+
+The values with a picked place written in: whichever of latitude, longitude, address, city, country and countryCode the form has rows for, and `name`, where it is a row nobody filled, from the city or else the address. The values as they were when `detail` is not a place.
+
+Answers `Record<string, unknown>`. For example, `placedValues({ form: local.recordFormModel, values: local.recordValues, detail: event.detail })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `form` | `RecordForm` | no | What `recordForm` answered. |
+| `values` | `Record<string, unknown>` | no | The form’s values. |
+| `detail` | `Place` | no | What a location picker reported: { latitude, longitude, … }. |
+
+### placeEntry
+
+A picked place as the fields of a record still to be made for a relation, and its chip’s label: the place fields the target declares, over `existing`, and its name from the city or address where it has none. The label is the name, else the coordinate to four places. Null when `detail` is not a place.
+
+Answers `{ fields, label } \| null`. For example, `placeEntry({ declaration: find(entities.declared, { name: 'LocationBlock' }), detail: event.detail })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `declaration` | `DeclaredClass` | no | The relation target’s row of `entities.declared`. |
+| `existing` | `Record<string, unknown>` | yes | The fields of the entry being moved, so a name typed for it survives. |
+| `detail` | `Place` | no | What a location picker reported. |
 
 ---
 

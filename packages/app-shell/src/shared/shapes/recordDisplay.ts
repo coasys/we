@@ -1,5 +1,5 @@
 /**
- * Turning a model into a display — the read-side counterpart of `recordDraft.ts`.
+ * Turning a model into a display — the read-side counterpart of the record form (`kernels/recordForm.ts`).
  *
  * ## Why this exists
  *
@@ -24,7 +24,7 @@
 import { type EntitySchema, namePropertyOf, type PropertySchema } from '@we/backend-shared';
 import { WE_NODE_RELATIONS } from '@we/entities/manifest';
 
-import { humanise } from './recordDraft';
+import { humanise } from '../kernels/recordForm';
 
 /**
  * How a field is shown. Resolved once, here, so a template switches on one word rather than

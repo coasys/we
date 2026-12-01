@@ -6,14 +6,12 @@
  * property that can never be cleared afterwards — none of which throws, and all of which look like
  * "the form is a bit wrong".
  */
+import { controlFor, humanise, placeEntry } from '@shared/kernels/recordForm';
 import {
   asEntityName,
-  controlFor,
   emptyRecordDraft,
   entryLabel,
   fieldsFor,
-  humanise,
-  placeEntry,
   recordDraftChanged,
   recordDraftErrors,
   recordDraftFields,
@@ -359,21 +357,29 @@ describe('placeEntry', () => {
   } as unknown as EntitySchema;
 
   it('takes only the fields the target declares, and names the place after its city', () => {
-    expect(placeEntry(location, undefined, { latitude: 1, longitude: 2, city: 'Oslo', countryCode: 'NO' })).toEqual({
+    expect(
+      placeEntry({ fields: location.properties }, undefined, {
+        latitude: 1,
+        longitude: 2,
+        city: 'Oslo',
+        countryCode: 'NO',
+      }),
+    ).toEqual({
       fields: { latitude: 1, longitude: 2, city: 'Oslo', name: 'Oslo' },
       label: 'Oslo',
     });
   });
 
   it('keeps a name the author typed when the pin moves, and labels a nameless place by its coordinate', () => {
-    expect(placeEntry(location, { name: 'Cabin' }, { latitude: 1, longitude: 2, city: 'Oslo' })?.label).toBe('Cabin');
     expect(
-      placeEntry({ properties: {}, relations: {} } as never, undefined, { latitude: 1, longitude: 2 })?.label,
-    ).toBe('1.0000, 2.0000');
+      placeEntry({ fields: location.properties }, { name: 'Cabin' }, { latitude: 1, longitude: 2, city: 'Oslo' })
+        ?.label,
+    ).toBe('Cabin');
+    expect(placeEntry({ fields: {} }, undefined, { latitude: 1, longitude: 2 })?.label).toBe('1.0000, 2.0000');
   });
 
   it('is not a place without both coordinates', () => {
-    expect(placeEntry(location, undefined, { latitude: 1 })).toBeNull();
-    expect(placeEntry(location, undefined, 'Oslo')).toBeNull();
+    expect(placeEntry({ fields: location.properties }, undefined, { latitude: 1 })).toBeNull();
+    expect(placeEntry({ fields: location.properties }, undefined, 'Oslo')).toBeNull();
   });
 });

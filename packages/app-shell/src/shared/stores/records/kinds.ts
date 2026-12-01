@@ -12,9 +12,10 @@ import { getEntity, getEntityForDataset, TypeStyle } from '@we/entities';
 import { followLive } from '../../followLive';
 import { hostSlot } from '../../hostSlot';
 import { type KindSchema, kindSchemaOf } from '../../kernels/recordCatalog';
+import { inlineEditorFor, type RelationTargetAbilities } from '../../kernels/recordForm';
 import { presentationFields, presentationOf, type TypePresentation } from '../../shapes/presentation';
 import { titleFieldOf } from '../../shapes/recordDisplay';
-import { fieldsFor, inlineEditorFor, type RelationTargetAbilities } from '../../shapes/recordDraft';
+import { fieldsFor } from '../../shapes/recordDraft';
 import { CORE_CATALOG } from '../../shapes/spaceShapes';
 import type { RecordStore } from '../RecordStore';
 import type { ShapeStore } from '../ShapeStore';
@@ -85,7 +86,7 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
       canCreate: fieldsFor(found.schema, found.authorable).length > 0,
       canPick: !found.schema.blockable,
       label: found.label,
-      inline: inlineEditorFor(target, found.schema),
+      inline: inlineEditorFor(target, found.schema.properties),
     };
   }
 
