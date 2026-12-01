@@ -62,6 +62,7 @@ export {
   moduleCapabilities,
   modulePredicatePrefix,
   modulePredicateViolations,
+  NO_FUNCTION_HOST,
   seedCapabilityToModule,
 } from './module';
 export type {
@@ -75,6 +76,7 @@ export type {
   DockEdge,
   DockMin,
   DockSize,
+  FunctionHost,
   ModuleCompatibility,
   ModuleContributions,
   ModuleDataset,

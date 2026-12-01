@@ -110,6 +110,12 @@ export interface ProfileWorld {
    * a space's own default template needs a host that follows the space.
    */
   followSpaceTemplates?: boolean;
+  /**
+   * Who each DID speaks for, where a person writes from several devices: a device's DID to its
+   * person's. The viewing person's other devices are the DIDs naming the same person as `me`.
+   * Without it every DID is its own person.
+   */
+  persons?: Record<string, string>;
 }
 
 /** A call of a profile action: the member and its arguments, as JSON. */
@@ -305,6 +311,9 @@ function projected(path: string, value: unknown): unknown {
         .sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
     case 'identity.ownProfile':
       return value ? pick(value, PROFILE_KEYS) : null;
+    case 'identity.mutedDids':
+      // A set: which DIDs a muted person is listed under, not in what order the host found them.
+      return [...(value as string[])].sort();
     case 'identity.profiles':
       return (value as Record<string, unknown>[])
         .map((profile) => pick(profile, PROFILE_KEYS))
@@ -525,6 +534,29 @@ async function backendFor(world: ProfileWorld) {
   };
   await write('own', world.own ?? []);
   for (const space of spaces) await write(space.id, space.records ?? [], space);
+  if (world.persons) {
+    const persons = world.persons;
+    const personOf = (did: string) => persons[did] ?? did;
+    const myPerson = personOf(world.me);
+    const myDevices = Object.keys(persons).filter((did) => persons[did] === myPerson);
+    ports.persons = { personOf: (did) => Promise.resolve(did ? personOf(did) : null) };
+    ports.identity = {
+      ...ports.identity,
+      status: () => Promise.resolve({ did: myPerson }),
+      devices: () =>
+        Promise.resolve(
+          myDevices.map((author, at) => ({
+            keyId: `k${at}`,
+            sign: author,
+            author,
+            thisDevice: author === world.me,
+            addedSeq: at,
+            unlinkedSeq: null,
+            revokedSeq: null,
+          })),
+        ),
+    } as never;
+  }
   return ports;
 }
 
