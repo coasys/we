@@ -66,6 +66,12 @@ android {
         }
     }
     buildTypes {
+        // A test build is its own app, `org.coasys.app.debug`, named "Coasys Dev"
+        // (src/debug/res/values/strings.xml). It installs beside the real app and can never update
+        // it: the public debug key never signs an update that would receive a person's data.
+        debug {
+            applicationIdSuffix '.debug'
+        }
         release {
             signingConfig signingConfigs.release
             minifyEnabled false

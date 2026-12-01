@@ -1,6 +1,7 @@
 # Coasys phone app (`apps/we-mobile`)
 
-WE on a phone: `org.coasys.app`, shown as "Coasys". A Capacitor 8 shell around the Coasys app's web
+WE on a phone: `org.coasys.app`, shown as "Coasys" (a debug build: `org.coasys.app.debug`, "Coasys
+Dev"). A Capacitor 8 shell around the Coasys app's web
 build (`apps/coasys/dist`), copied unchanged. It runs in the platform WebView and reaches its
 executor with the WebView's own `WebSocket` and `fetch`, the same way it does in a browser. Nothing
 is replaced or patched in.
@@ -375,7 +376,8 @@ cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build, CI's included, is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
-keeps its data.
+keeps its data. A debug build is its own app, `org.coasys.app.debug`, named "Coasys Dev": it installs
+beside the release app and never over it.
 
 **A debug APK must never reach a real person.** Its key is in the repository, so anyone can sign an
 update with it, and Android hands an update the app's data and user ID: that update could unseal the
@@ -413,7 +415,7 @@ fails.)
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.coasys.app/.MainActivity
+adb shell am start -n org.coasys.app.debug/org.coasys.app.MainActivity
 ```
 
 The emulator needs a system image whose WebView is at least the floor (below). An Android 11 image
