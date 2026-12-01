@@ -2169,11 +2169,11 @@ describe('the workshop’s tree', () => {
     */
     expect(canvas).toContain("{ type: 'forest', options: { spine:");
     /*
-      The spine is read once, by `treeSpine`, which knows its kinds — `rel:*`, `rel:Class.prop`, or a
-      bare connection kind, so a `?spine=<kindId>` link saved before relations existed still means the
+      The spine is read once, by `graphTreeSpine`, which knows its kinds — `rel:*`, `rel:Class.prop`,
+      or a bare connection kind, so a `?spine=<kindId>` link saved before relations existed still means the
       same tree. No reader here decodes the spelling for itself.
     */
-    expect(canvas).toContain("{ type: 'forest', options: { spine: treeSpine({ value: local.spine }).selector");
+    expect(canvas).toContain("{ type: 'forest', options: { spine: graphTreeSpine({ value: local.spine }).selector");
     expect(canvas).not.toContain('startsWith(local.spine');
     expect(canvas).not.toContain('split(local.spine');
     expect(canvas).toContain("{ type: 'manual', options: { size: { width: 180, height: 135 }");
@@ -2246,7 +2246,7 @@ describe('the workshop’s tree', () => {
       community's vocabulary and this reader's choice, neither of which a store can know.
     */
     expect(canvas).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
-    expect(canvas).toContain('{"$":"treeSpine({ value: local.spine })"}');
+    expect(canvas).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
     expect(canvas).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
   });
 
@@ -2284,7 +2284,7 @@ describe('the workshop’s tree', () => {
       still drawn, and a connection of another kind entirely is exactly what a reader following a
       decision pathway wants to notice. Faint rather than absent, or the shape is lost in the tangle.
     */
-    expect(canvas).toContain('{ when: treeSpine({ value: local.spine }).offSpine,');
+    expect(canvas).toContain('{ when: graphTreeSpine({ value: local.spine }).offSpine,');
     expect(canvas).toContain('opacity: 0.25');
     /*
       And every child is met at its own top, from its parent's bottom.
@@ -2323,9 +2323,9 @@ describe('the workshop’s tree', () => {
     // select would render empty. Guarded globally as well, and stated here where the temptation was.
     expect(canvas).toContain('"placeholder":"Any connection"');
     expect(canvas).toContain('"$setLocal":"spine","value":""');
-    // The kinds still come from the RelationshipType query — `treeSpines` merges the model
+    // The kinds still come from the RelationshipType query — `graphTreeSpines` merges the model
     // relations the installed classes declare into the same list.
-    expect(canvas).toContain('treeSpines({ kinds: local.relationshipKinds');
+    expect(canvas).toContain('graphTreeSpines({ kinds: local.relationshipKinds');
   });
 });
 

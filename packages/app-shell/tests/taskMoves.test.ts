@@ -30,7 +30,6 @@ import { createSpaceStore, type SpaceStore, type SpaceStoreLends } from '../src/
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { createWorkflowStore, type WorkflowStore } from '../src/shared/stores/WorkflowStore';
 import { TASK_WORKFLOW } from '../src/shared/taskWorkflow';
-import { createTaskWorkflowLive } from '../src/shared/taskWorkflowLive';
 import { reactivityPorts } from './support/engines';
 import { testOperations, testPredictions } from './support/operations';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
@@ -129,7 +128,7 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
           draftOf: () => undefined,
           defaultTemplateId: () => '',
         } as never,
-        host: { signalOrder: { reset: () => {} }, taskWorkflowLive: createTaskWorkflowLive(reactivity.signal) },
+        host: { signalOrder: { reset: () => {} } },
       });
       ({ store, lends } = built);
       workflows = createWorkflowStore({

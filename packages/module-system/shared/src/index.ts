@@ -59,7 +59,9 @@ export type {
 export {
   checkModuleCompatibility,
   defineModule,
+  isModuleFunctionName,
   moduleCapabilities,
+  moduleFunctionPrefix,
   modulePredicatePrefix,
   modulePredicateViolations,
   NO_FUNCTION_HOST,

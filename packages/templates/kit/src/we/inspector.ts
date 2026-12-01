@@ -10,6 +10,7 @@ import {
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { discussionSection } from './discussion.ts';
+import { GENERATED_BY } from './generatedBy.ts';
 import { involvementToggle } from './involvementToggle.ts';
 import { linkedRecords } from './linkedRecords.ts';
 import { signalDisplay } from './signalDisplay.ts';
@@ -1060,12 +1061,11 @@ const peopleSection: SchemaNode = {
 };
 
 /**
- * Whether a model made the selected record: a run marks it (`generatedRun`), or it came out of a
+ * Whether a model made the selected record: a run marks it (`GENERATED_BY`), or it came out of a
  * conversation — `extractedFrom`, or the call on screen listing it, for what a standing watch
  * extracts with no run on it. The rule the cards' `modelMark` follows.
  */
-const MODEL_MADE =
-  'generatedRun({ record: row }) || row.extractedFrom || row.id in first(local.inspectedCall).extracted';
+const MODEL_MADE = `${GENERATED_BY('row')} || row.extractedFrom || row.id in first(local.inspectedCall).extracted`;
 
 /**
  * Where the selected record came from — extracted from the conversation, written by AI, or added by
@@ -1129,7 +1129,7 @@ const originLine: SchemaNode = {
                     {
                       $:
                         `row.extractedFrom || row.id in first(local.inspectedCall).extracted ? \`Interpreted from the conversation · run by \${author.name} · \` : ` +
-                        `generatedRun({ record: row }) ? \`Written by AI · run by \${author.name} · \` : ` +
+                        `${GENERATED_BY('row')} ? \`Written by AI · run by \${author.name} · \` : ` +
                         "`Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
                     },
                     { type: 'we-timestamp', props: { value: { $: 'row.createdAt' }, relative: true, fontSize: '100' } },

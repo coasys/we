@@ -1,9 +1,11 @@
 import type { SchemaNode } from '@we/schema-shared';
 
+import { GENERATED_BY } from './generatedBy.ts';
+
 /**
  * A sparkle on a record a model made, saying where it came from when somebody hovers it.
  *
- * Whether a model made it is `generatedRun`'s to say, so every surface draws the same records as
+ * Whether a model made it is `GENERATED_BY`'s to say, so every surface draws the same records as
  * model-made: a task an interpretation pass wrote, an event the agent added from a chat, anything else a
  * run marks in the future. A record a person made has nothing unusual to explain, and draws nothing.
  *
@@ -16,7 +18,7 @@ import type { SchemaNode } from '@we/schema-shared';
  */
 export function modelMark(opts: { as: string; extracted?: string }): SchemaNode {
   const { as } = opts;
-  const generated = `generatedRun({ record: ${as} })`;
+  const generated = GENERATED_BY(as);
   return {
     type: '$if',
     props: {

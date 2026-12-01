@@ -3454,13 +3454,14 @@ export const workshopTemplate: TemplateSchema = {
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
     icon: 'compass-tool',
     /*
-      This interface is built around two modules and says so. It reads `modules.call.*` and
-      `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, and puts a
-      call part on its own pages — none of which the host can see by walking component types. With
-      the declaration, a deployment that omits either module sees the reason in `missingModules`
-      rather than a canvas with a dead call button and two empty panels.
+      This interface is built around three modules and says so. It reads `modules.call.*` and
+      `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, puts a
+      call part on its own pages, and draws its canvas as a tree through the graph module's
+      functions — none of which the host can see by walking component types. With the declaration,
+      a deployment that omits a module sees the reason in `missingModules` rather than a canvas with
+      a dead call button and two empty panels.
     */
-    requires: { modules: ['call', 'transcribe'] },
+    requires: { modules: ['call', 'transcribe', 'graph'] },
     /*
       The band the two floating pills occupy, so panels clear them.
 

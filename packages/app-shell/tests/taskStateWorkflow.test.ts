@@ -15,7 +15,6 @@ import { createTaskStateWorkflow, type TaskStateWorkflow } from '../src/shared/s
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { createWorkflowStore, type WorkflowStore } from '../src/shared/stores/WorkflowStore';
 import { TASK_WORKFLOW } from '../src/shared/taskWorkflow';
-import { createTaskWorkflowLive, type TaskWorkflowLive } from '../src/shared/taskWorkflowLive';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
@@ -33,7 +32,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     spaces: SpaceList;
     workflow: TaskStateWorkflow;
     workflowStore: WorkflowStore;
-    live: TaskWorkflowLive;
     admin: { yes: boolean };
     /** Every watch the backend was asked to begin, by workflow name. */
     watched: string[];
@@ -52,7 +50,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       watched.push(name);
       return watch(dataset, name, onChange);
     };
-    const live = createTaskWorkflowLive(reactivity.signal);
     let spaces!: SpaceList;
     let workflow!: TaskStateWorkflow;
     let workflowStore!: WorkflowStore;
@@ -84,7 +81,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           taskStatesRead: states.taskStatesRead,
           writes,
           canAdministerCurrentSpace: () => admin.yes,
-          taskWorkflowLive: live,
           watches,
         });
         workflowStore = createWorkflowStore({
@@ -104,7 +100,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       }),
     );
     await spaces.members.loadSpaces();
-    return { h, spaces, workflow, workflowStore, live, admin, watched };
+    return { h, spaces, workflow, workflowStore, admin, watched };
   }
 
   async function enter(built: Built, id: string) {
@@ -147,7 +143,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await withAgreement(built);
     await enter(built, 'ds-a');
     expect(built.workflow.members.taskWorkflowEnabled()).toBe(true);
-    expect(built.live.view()).toMatchObject({ view: { workflow: TASK_WORKFLOW }, rules: { review: { approvals: 2 } } });
+    expect(built.workflow.members.taskRuns()).toEqual([]);
   });
 
   it('watches the task workflow once, with the board and the Workflows page both following it', async () => {
@@ -161,7 +157,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // Closed on the page, the board still has it — the same watch, not a new one.
     built.workflowStore.closeWorkflow();
     await flush();
-    expect(built.live.view()).not.toBeNull();
+    expect(built.workflow.members.taskRuns()).toBeDefined();
     expect(built.watched.filter((name) => name === TASK_WORKFLOW)).toEqual([TASK_WORKFLOW]);
   });
 });

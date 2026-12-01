@@ -55,7 +55,6 @@ export type {
   PluginEntry,
   ModuleCatalogEntry,
   ForeignElementEntry,
-  SourceEntry,
   OperationEntry,
 } from './contextTypes';
 
@@ -82,6 +81,13 @@ export type {
   ContractFreshness,
   ContractMember,
 } from './contracts';
+
+// The renderer's own `formatJson`, which store code that lays out the same text calls too.
+export { formatJson } from './rendererFunctions';
+
+// Functions a host lends to expressions, in named, versioned catalogs — see `catalogs/functions.ts`.
+export { CATALOG_OF_FUNCTION, FUNCTION_CATALOG_OF, FUNCTION_CATALOGS, renderFunctionCatalogSpec } from './catalogs';
+export type { CatalogFunction, CatalogFunctionOption, FunctionCatalog } from './catalogs';
 
 export {
   asHostChrome,

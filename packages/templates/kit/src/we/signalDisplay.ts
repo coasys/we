@@ -220,7 +220,7 @@ function typeSet(opts: Resolved): string {
  * from a row with space for four.
  */
 function typesShown(opts: Resolved, limit?: number): string {
-  return `signalTypesByUse({ of: ${opts.record}.id, types: ${typeSet(opts)}, signals: ${opts.record}.signals, muted: identity.mutedDids${
+  return `signalTypesByUse({ types: ${typeSet(opts)}, signals: ${opts.record}.signals, muted: identity.mutedDids${
     limit === undefined ? '' : `, limit: ${limit}`
   } })`;
 }

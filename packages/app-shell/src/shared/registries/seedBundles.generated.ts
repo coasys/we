@@ -4308,7 +4308,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: 'we-icon',
                                                                 props: {
                                                                   name: {
-                                                                    $: "(generatedRun({ record: row }) || row.extractedFrom || row.id in first(local.inspectedCall).extracted) ? 'sparkle' : 'pencil-simple-line'",
+                                                                    $: "((row.generatedBy.id ?? row.generatedBy) || row.extractedFrom || row.id in first(local.inspectedCall).extracted) ? 'sparkle' : 'pencil-simple-line'",
                                                                   },
                                                                   size: 'xs',
                                                                   color: 'text-faint',
@@ -4326,7 +4326,7 @@ export const seedBundles: Bundle[] = [
                                                             },
                                                             children: [
                                                               {
-                                                                $: "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Interpreted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
+                                                                $: "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Interpreted from the conversation · run by ${author.name} · ` : (row.generatedBy.id ?? row.generatedBy) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
                                                               },
                                                               {
                                                                 type: 'we-timestamp',
@@ -6295,7 +6295,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$each',
                                                         props: {
                                                           items: {
-                                                            $: 'signalTypesByUse({ of: row.id, types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids })',
+                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids })',
                                                           },
                                                           as: 'sig',
                                                         },
@@ -6789,7 +6789,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$each',
                                                                 props: {
                                                                   items: {
-                                                                    $: 'signalTypesByUse({ of: row.id, types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids })',
+                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids })',
                                                                   },
                                                                   as: 'sig',
                                                                 },
@@ -8190,7 +8190,7 @@ export const seedBundles: Bundle[] = [
                                                                                                         type: '$each',
                                                                                                         props: {
                                                                                                           items: {
-                                                                                                            $: 'signalTypesByUse({ of: focused.id, types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, limit: 4 })',
                                                                                                           },
                                                                                                           as: 'focusedSig',
                                                                                                         },
@@ -9029,7 +9029,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                 props: {
                                                                                                                   items:
                                                                                                                     {
-                                                                                                                      $: 'signalTypesByUse({ of: focused.id, types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids })',
+                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids })',
                                                                                                                     },
                                                                                                                   as: 'focusedSig',
                                                                                                                 },
@@ -11245,7 +11245,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                 props: {
                                                                                                                   items:
                                                                                                                     {
-                                                                                                                      $: 'signalTypesByUse({ of: reply.id, types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, limit: 4 })',
                                                                                                                     },
                                                                                                                   as: 'replySig',
                                                                                                                 },
@@ -12103,7 +12103,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                               {
                                                                                                                                 items:
                                                                                                                                   {
-                                                                                                                                    $: 'signalTypesByUse({ of: reply.id, types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids })',
+                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids })',
                                                                                                                                   },
                                                                                                                                 as: 'replySig',
                                                                                                                               },
@@ -14630,7 +14630,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                               {
                                                                                                                                                                                 items:
                                                                                                                                                                                   {
-                                                                                                                                                                                    $: 'signalTypesByUse({ of: reply2.id, types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, limit: 4 })',
                                                                                                                                                                                   },
                                                                                                                                                                                 as: 'reply2Sig',
                                                                                                                                                                               },
@@ -15491,7 +15491,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                           {
                                                                                                                                                                                             items:
                                                                                                                                                                                               {
-                                                                                                                                                                                                $: 'signalTypesByUse({ of: reply2.id, types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids })',
+                                                                                                                                                                                                $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids })',
                                                                                                                                                                                               },
                                                                                                                                                                                             as: 'reply2Sig',
                                                                                                                                                                                           },
@@ -18120,7 +18120,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                         {
                                                                                                                                                                                                                                           items:
                                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                                              $: 'signalTypesByUse({ of: reply3.id, types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                                                                                                                                              $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, limit: 4 })',
                                                                                                                                                                                                                                             },
                                                                                                                                                                                                                                           as: 'reply3Sig',
                                                                                                                                                                                                                                         },
@@ -18981,7 +18981,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                     {
                                                                                                                                                                                                                                                       items:
                                                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                                                          $: 'signalTypesByUse({ of: reply3.id, types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids })',
+                                                                                                                                                                                                                                                          $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids })',
                                                                                                                                                                                                                                                         },
                                                                                                                                                                                                                                                       as: 'reply3Sig',
                                                                                                                                                                                                                                                     },
@@ -22343,7 +22343,7 @@ export const seedBundles: Bundle[] = [
                                   },
                                   weights: { $: 'local.voices' },
                                   relations: {
-                                    $: 'local.treeMode && treeSpine({ value: local.spine }).relations ? { children: true } : false',
+                                    $: 'local.treeMode && graphTreeSpine({ value: local.spine }).relations ? { children: true } : false',
                                   },
                                   hideWhere: {
                                     $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open) ? [{ 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }] : null) : null",
@@ -22351,7 +22351,7 @@ export const seedBundles: Bundle[] = [
                                 },
                               },
                               layout: {
-                                $: "local.treeMode ? { type: 'forest', options: { spine: treeSpine({ value: local.spine }).selector, sortBy: (local.order == 'manual' ? 'canvasRank' : ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'weight' : 'createdAt')), sortDirection: (((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) || local.order == 'newest') ? 'desc' : 'asc'), card: (local.cardSize == 'sm' ? { width: 120, height: 90 } : (local.cardSize == 'lg' ? { width: 260, height: 195 } : { width: 180, height: 135 })), unattachedLabel: 'Unconnected' } } : { type: 'manual', options: { size: { width: 200, height: 140 }, kindSizes: { property: { width: 170, height: 44 } }, widthField: 'canvasWidth', heightField: 'canvasHeight' } }",
+                                $: "local.treeMode ? { type: 'forest', options: { spine: graphTreeSpine({ value: local.spine }).selector, sortBy: (local.order == 'manual' ? 'canvasRank' : ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'weight' : 'createdAt')), sortDirection: (((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) || local.order == 'newest') ? 'desc' : 'asc'), card: (local.cardSize == 'sm' ? { width: 120, height: 90 } : (local.cardSize == 'lg' ? { width: 260, height: 195 } : { width: 180, height: 135 })), unattachedLabel: 'Unconnected' } } : { type: 'manual', options: { size: { width: 200, height: 140 }, kindSizes: { property: { width: 170, height: 44 } }, widthField: 'canvasWidth', heightField: 'canvasHeight' } }",
                               },
                               expansion: { maxNodes: 3000 },
                               reframeOn: { $: "local.treeMode ? local.cardSize : ''" },
@@ -22425,7 +22425,7 @@ export const seedBundles: Bundle[] = [
                               ],
                               edgeStyle: [
                                 {
-                                  $: "local.treeMode ? (treeSpine({ value: local.spine }).offSpine ? [{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: true } }, { when: treeSpine({ value: local.spine }).offSpine, style: { opacity: 0.25, dashed: true, arrow: 'none' } }] : [{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: true } }]) : []",
+                                  $: "local.treeMode ? (graphTreeSpine({ value: local.spine }).offSpine ? [{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: true } }, { when: graphTreeSpine({ value: local.spine }).offSpine, style: { opacity: 0.25, dashed: true, arrow: 'none' } }] : [{ style: { sourceAnchor: 's', targetAnchor: 'n', ignoreRoute: true } }]) : []",
                                 },
                               ],
                               behaviours: {
@@ -22702,7 +22702,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                   },
-                                  { $: 'treeSpine({ value: local.spine })' },
+                                  { $: 'graphTreeSpine({ value: local.spine })' },
                                   { $: 'event' },
                                 ],
                               },
@@ -22946,7 +22946,7 @@ export const seedBundles: Bundle[] = [
                                               placeholder: 'Any connection',
                                               value: { $: 'local.spine' },
                                               options: {
-                                                $: 'treeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
+                                                $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
                                               },
                                               onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                                             },
@@ -23070,7 +23070,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$if',
                                                             props: {
                                                               condition: {
-                                                                $: 'count(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }))',
+                                                                $: 'count(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }))',
                                                               },
                                                               else: {
                                                                 type: 'we-text',
@@ -23093,7 +23093,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: '$each',
                                                                     props: {
                                                                       items: {
-                                                                        $: 'voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }).map(v, v.did)',
+                                                                        $: 'graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }).map(v, v.did)',
                                                                       },
                                                                       as: 'voiceDid',
                                                                     },
@@ -23115,14 +23115,14 @@ export const seedBundles: Bundle[] = [
                                                                                 props: {
                                                                                   size: 'xs',
                                                                                   image: {
-                                                                                    $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).avatar',
+                                                                                    $: '(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).avatar',
                                                                                   },
                                                                                   hash: { $: 'voiceDid' },
                                                                                   initials: {
-                                                                                    $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name',
+                                                                                    $: '(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name',
                                                                                   },
                                                                                   icon: {
-                                                                                    $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).pretend ? 'robot' : ''",
+                                                                                    $: "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).pretend ? 'robot' : ''",
                                                                                   },
                                                                                 },
                                                                               },
@@ -23135,7 +23135,7 @@ export const seedBundles: Bundle[] = [
                                                                                     props: { truncate: true },
                                                                                     children: [
                                                                                       {
-                                                                                        $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mine ? (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name + ' (you)' : (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name",
+                                                                                        $: "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mine ? (find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name + ' (you)' : (find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name",
                                                                                       },
                                                                                     ],
                                                                                   },
@@ -23147,7 +23147,7 @@ export const seedBundles: Bundle[] = [
                                                                                     },
                                                                                     children: [
                                                                                       {
-                                                                                        $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards + ' ' + plural((find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards, 'card', 'cards') + ' · average ' + (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mean",
+                                                                                        $: "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards + ' ' + plural((find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards, 'card', 'cards') + ' · average ' + (find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mean",
                                                                                       },
                                                                                     ],
                                                                                   },
@@ -23161,7 +23161,7 @@ export const seedBundles: Bundle[] = [
                                                                                 },
                                                                                 children: [
                                                                                   {
-                                                                                    $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).share + '%'",
+                                                                                    $: "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).share + '%'",
                                                                                   },
                                                                                 ],
                                                                               },
@@ -23173,7 +23173,7 @@ export const seedBundles: Bundle[] = [
                                                                                   onClick: {
                                                                                     $setLocal: 'voices',
                                                                                     value: {
-                                                                                      $: 'voicesParam({ param: local.voices, only: voiceDid, voices: voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }) })',
+                                                                                      $: 'graphVoicesParam({ param: local.voices, only: voiceDid, voices: graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }) })',
                                                                                     },
                                                                                   },
                                                                                 },
@@ -23190,12 +23190,12 @@ export const seedBundles: Bundle[] = [
                                                                               max: 100,
                                                                               step: 5,
                                                                               value: {
-                                                                                $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).weight',
+                                                                                $: '(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).weight',
                                                                               },
                                                                               onInput: {
                                                                                 $setLocal: 'voices',
                                                                                 value: {
-                                                                                  $: 'voicesParam({ param: local.voices, did: voiceDid, weight: event.detail })',
+                                                                                  $: 'graphVoicesParam({ param: local.voices, did: voiceDid, weight: event.detail })',
                                                                                 },
                                                                               },
                                                                             },

@@ -33,7 +33,7 @@
  * See `shared/taskWorkflow.ts` for when a space has a task workflow and what it compiles to, and
  * docs/architecture/boards.md for what the board does with it.
  */
-import type { DatasetHandle, InterpretationPort } from '@we/backend-shared';
+import type { DatasetHandle, InterpretationPort, WorkflowItem } from '@we/backend-shared';
 import { isPolicyRefusal, itemFor, PolicyRefusal } from '@we/backend-shared';
 import { type EntityWrite, getEntityForDataset, type Space, type TaskBlock } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -58,9 +58,9 @@ import {
   TASK_WORKFLOW,
   type TaskStateRule,
   type TaskWorkflowRule,
+  type TaskWorkflowView,
   workflowStateOf,
 } from '../../taskWorkflow';
-import type { TaskWorkflowLive } from '../../taskWorkflowLive';
 import { idListOf } from '../../viewResolution';
 import { refusalWords } from '../../workflowViews';
 import type { SpaceContext } from '../space/context';
@@ -105,8 +105,6 @@ export interface TaskStateWorkflowDeps extends Pick<
   writes: Pick<SpaceWrites, 'reportSpaceSave'>;
   /** Whether this agent administers the space on screen — the roles' answer. */
   canAdministerCurrentSpace: () => boolean;
-  /** The space's task workflow as the board draws it — the app's one, published here. */
-  taskWorkflowLive: TaskWorkflowLive;
   /** The composition's one watch per workflow. */
   watches: Pick<WorkflowWatches, 'hold' | 'views'>;
 }
@@ -124,7 +122,6 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     taskStatesRead,
     writes,
     canAdministerCurrentSpace,
-    taskWorkflowLive,
     watches,
   } = deps;
   const { memo, effect, untrack, onCleanup } = reactivity;
@@ -275,23 +272,30 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   });
 
   /*
-    What the board draws from — the view and the rules, together, or nothing.
+    The workflow as moves read it — the view and the rules, together, or nothing.
 
-    A view is published only under the key it was watched under, so a view of the last definition is
-    never drawn beside the rules of the next, whichever of the two hears the change first.
+    A view is read only under the key it was watched under, so a view of the last definition is never
+    read beside the rules of the next, whichever of the two hears the change first.
   */
-  effect(() => {
+  const taskWorkflowView = memo<TaskWorkflowView | null>(() => {
     const held = watches.views()[TASK_WORKFLOW];
     const key = taskWorkflowKey();
+    if (!key || held?.generation !== key) return null;
     const rules = Object.fromEntries(
       taskWorkflowRules().map((rule) => [
         rule.slug,
         { approvals: approvalsOf(rule), approverKind: rule.approverKind ?? '' },
       ]),
     );
-    taskWorkflowLive.set(key && held?.generation === key ? { view: held.view, rules } : null);
+    return { view: held.view, rules };
   });
-  onCleanup(() => taskWorkflowLive.set(null));
+
+  /*
+    The runs the board draws from (`arrangedBoard`'s `runs`), under the same key: none where the
+    space's states ask for no agreement, or before the watch of this definition has answered. The
+    rules are not here — the board reads them from the states it is given.
+  */
+  const taskRuns = memo<WorkflowItem[] | undefined>(() => taskWorkflowView()?.view.items);
 
   // ─── The agreed moves, and the write check ──────────────────────────────────
 
@@ -329,7 +333,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     const entry = entries?.get(task);
     if (entry && platform.now() - entry.since < LEDGER_BACKSTOP_MS) return entry.state;
     if (entry) entries!.delete(task);
-    return workflowStateOf(taskWorkflowLive.view(), task);
+    return workflowStateOf(taskWorkflowView(), task);
   }
 
   /**
@@ -545,7 +549,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
         await writeMove(task, move, dataset, invoker);
         return 'moved';
       }
-      const from = move.from ?? workflowStateOf(taskWorkflowLive.view(), task) ?? (await stateOfTask(dataset, task));
+      const from = move.from ?? workflowStateOf(untrack(taskWorkflowView), task) ?? (await stateOfTask(dataset, task));
       const known = workflow.states.some((state) => state.slug === from);
       if (known && !taskWorkflow.allows(from, to)) {
         say('not-allowed', from, to);
@@ -663,8 +667,9 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     }
   }
 
-  const members: Pick<SpaceStore, 'taskWorkflowEnabled' | 'archivedWorkflows' | 'setWorkflowArchived'> = {
+  const members: Pick<SpaceStore, 'taskWorkflowEnabled' | 'taskRuns' | 'archivedWorkflows' | 'setWorkflowArchived'> = {
     taskWorkflowEnabled,
+    taskRuns,
     archivedWorkflows,
     setWorkflowArchived,
   };

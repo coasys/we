@@ -20,6 +20,11 @@ export interface ValidateCase {
    * it out: what a validator advises is its own, and only a warning the format asks for is pinned.
    */
   warnings?: true;
+  /**
+   * Modules the catalog is judged with, besides its own, each with the names of the functions it
+   * lends — for a case about a module's functions, so it names none of a real deployment's modules.
+   */
+  modules?: { id: string; functions: string[] }[];
 }
 
 const meta = { name: 'Case', description: 'A validator case', icon: 'check' };
@@ -41,7 +46,12 @@ const requiring = (requires: Record<string, string[]>, children: unknown[]): unk
 
 const text = (...children: unknown[]): SchemaNode => ({ type: 'we-text', children }) as SchemaNode;
 
-const C = (id: string, note: string, document: unknown, opts: { warnings?: true } = {}): ValidateCase => ({
+const C = (
+  id: string,
+  note: string,
+  document: unknown,
+  opts: { warnings?: true; modules?: ValidateCase['modules'] } = {},
+): ValidateCase => ({
   id,
   note,
   document,
@@ -324,7 +334,45 @@ export const VALIDATE_CASES: ValidateCase[] = [
   ),
   C(
     'validate.requires.unknown-key',
-    'meta.requires holds contracts, modules and optionalModules only; another key is an error, not something a host may skip',
+    'meta.requires holds contracts, functions, modules and optionalModules only; another key is an error, not something a host may skip',
     requiring({ contracts: [], engines: ['forest'] }, [text('x')]),
+  ),
+  /* ── meta.requires.functions ────────────────────────────────────────────────────────────── */
+  C(
+    'validate.requires.functions.unlisted',
+    'with functions written, a function catalog the template calls and does not list is an error',
+    requiring({ functions: [] }, [text({ $: 'monthLabel({ offset: 1 })' })]),
+  ),
+  C(
+    'validate.requires.functions.listed',
+    'a catalog the template calls and lists, by id, is valid; a core function names no catalog',
+    requiring({ functions: ['calendar'] }, [text({ $: "join([monthLabel({ offset: 1 }), yearLabel()], ' ')" })]),
+  ),
+  C(
+    'validate.requires.functions.unknown',
+    'a listed catalog id that is not a function catalog is an error',
+    requiring({ functions: ['calendar', 'weather'] }, [text({ $: 'monthLabel()' })]),
+  ),
+  C(
+    'validate.requires.functions.method-call',
+    'x.f(y) is f(x, y): a catalog function called as a method names its catalog too, here where contracts alone is written',
+    requiring({ contracts: [] }, [text({ $: "'2026-02-01'.monthLabel()" })]),
+  ),
+  C(
+    'validate.requires.functions.module',
+    "a module's function names its module, which requires.modules must list; it names no catalog",
+    requiring({ functions: [], modules: [] }, [text({ $: "count(votesTally({ options: 'a, b' }))" })]),
+    { modules: [{ id: 'votes', functions: ['votesTally'] }] },
+  ),
+  C(
+    'validate.module-function.clash',
+    'a function two modules both lend is an error where it is called: which one answers is not known',
+    template([text({ $: 'count(sharedName())' })]),
+    {
+      modules: [
+        { id: 'one', functions: ['sharedName'] },
+        { id: 'two', functions: ['sharedName'] },
+      ],
+    },
   ),
 ];

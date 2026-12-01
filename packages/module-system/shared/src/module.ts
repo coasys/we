@@ -35,7 +35,7 @@
  */
 import type { DatasetHandle, EntityManifest } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { CatalogFunction, SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { KernelName, ModuleKernels } from './kernels';
 import type { ModuleStore } from './store';
@@ -418,18 +418,17 @@ export interface BlockContribution {
 }
 
 /**
- * A function a module lends to expressions, catalogued beside the host's own — the same shape as a
- * host source. Pure and total: wrong-typed input answers with the empty value of its kind.
+ * A function a module lends to expressions, described as a catalog's function is — its options, what
+ * it answers, a sentence and an example — and called the same way, with one options object. Pure
+ * and total: wrong-typed input answers with the empty value of its kind.
+ *
+ * Its name starts with the module's id (`pollsTally`, `graphVoices`; see {@link moduleFunctionPrefix}),
+ * which `lintModule` holds every module to. Function names are flat — `x.f(y)` already means
+ * `f(x, y)`, so a call cannot carry a namespace — and the prefix is what keeps two modules, or a
+ * module and a function catalog, from lending the same name. It is also how a call names its module
+ * in `meta.requires`.
  */
-export interface ModuleFunction {
-  /** The name a template calls. */
-  name: string;
-  /** Parameter names, in the library's notation — `?` for optional. */
-  params: readonly string[];
-  /** One sentence for the generated context. */
-  doc: string;
-  /** A call as an expression would write it. */
-  example: string;
+export interface ModuleFunction extends CatalogFunction {
   /**
    * Called with the options a template wrote and, second, what the host lends every function
    * ({@link FunctionHost}). A function that reads nothing from the host takes the options alone.
@@ -452,6 +451,17 @@ export interface FunctionHost {
 
 /** The host a function is given when nobody lends one: every DID its own person. */
 export const NO_FUNCTION_HOST: FunctionHost = { personOf: (did) => did };
+
+/** The prefix a module's function names start with: its id in camel case — `polls`, `myModule`. */
+export function moduleFunctionPrefix(moduleId: string): string {
+  return moduleId.replace(/-([a-z0-9])/g, (_, next: string) => next.toUpperCase());
+}
+
+/** Whether a function name carries a module's prefix: the prefix, then an upper-case letter. */
+export function isModuleFunctionName(moduleId: string, name: string): boolean {
+  const prefix = moduleFunctionPrefix(moduleId);
+  return name.startsWith(prefix) && /^[A-Z]/.test(name.slice(prefix.length));
+}
 
 /** An application embedded in an iframe — see {@link ModuleContributions.embed}. */
 export interface ModuleEmbed {
@@ -568,6 +578,12 @@ export interface ModuleDefinition {
  */
 export interface ModuleHost {
   components: Record<string, unknown>;
+  /**
+   * The host's halves of functions a module declares, by name, for the same round trip as
+   * `components`: the graph module declares `graphTreeSpines`, whose answer is the host's own merge
+   * of the models a space holds. Absent where the host lends none.
+   */
+  functions?: Record<string, (options: never) => unknown>;
 }
 
 /** Identity function that exists for inference and for a greppable declaration site. */

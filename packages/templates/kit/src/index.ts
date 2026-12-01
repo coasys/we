@@ -63,6 +63,7 @@ export {
   withoutHiddenSuggestions,
 } from './we/suggestions.ts';
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
+export { GENERATED_BY } from './we/generatedBy.ts';
 export { modelMark } from './we/modelMark.ts';
 export { moveTaskMenu, PENDING, SPACE_BOARD_ARGS, taskBoard, taskBoardLoading, taskCard } from './we/taskBoard.ts';
 export type { CardSelection, TaskBoardOptions, TaskCardOptions } from './we/taskBoard.ts';

@@ -269,7 +269,7 @@ describe('a transcript with nothing in it', () => {
   it('draws the window the reader’s way round, with the replies flattened in', () => {
     // Reversed exactly when the anchored end is the bottom — see `timelineOrder` in the schema kit.
     expect(linesJson).toContain(
-      '? reverse(threadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })) :',
+      '? reverse(transcribeThreadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })) :',
     );
     // Each line arrives with its thread: a reply is a child of nothing, so this is where it comes from.
     expect(linesJson).toContain('"include":{"thread":true}');

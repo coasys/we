@@ -1,0 +1,379 @@
+/**
+ * The function catalogs: computation a host lends to expressions beyond the core library, in named,
+ * versioned sets a template declares in `meta.requires.functions`.
+ *
+ * ## Why catalogs, and not one list of host functions
+ *
+ * A template that calls `calendarMonth` depends on a host that provides it, and before these existed
+ * nothing said so: the name was simply in WE's table, and another host found out by drawing no value.
+ * Grouped into catalogs with ids and versions, a template can say which it needs and a host can say
+ * which it provides, the way contracts do for host state.
+ *
+ * Function names stay flat — a call is `calendarMonth(…)`, never `calendar.calendarMonth(…)` — because
+ * `x.f(y)` already means `f(x, y)`, so a dotted call would read as a method on a value. That is why a
+ * catalog id is written only in `requires.functions` and never in an expression, and why every
+ * function name here is unique across catalogs.
+ *
+ * ## Data, not code
+ *
+ * Plain JSON like the contracts: another host implements these in its own language, so their
+ * definitions are what `docs/spec/host-functions/` prints. The implementations are the host's; WE's are
+ * mapped by name in app-shell's `shared/sources/index.ts`, and a test holds the two together.
+ */
+
+/** One option a catalog function reads from the object it is called with. */
+export interface CatalogFunctionOption {
+  name: string;
+  /** The value's shape, written as a type expression: `string`, `number`, `Row[]`. */
+  type: string;
+  optional?: boolean;
+  /** What it is, in a sentence. */
+  doc: string;
+}
+
+/**
+ * A function an expression calls with one options object: `name({ option: value, … })`. Pure and
+ * total, as a core function is — the same options give the same answer, and bad input answers with
+ * the empty value of its kind rather than an error. One thing no option can carry is the host's:
+ * who each DID speaks for, so a function counting people counts one person's devices once. A host
+ * that knows no persons answers every DID as itself.
+ */
+export interface CatalogFunction {
+  /** The name a template calls. Unique across every catalog, and never a module's prefix. */
+  name: string;
+  options: CatalogFunctionOption[];
+  /** What it answers, as a type expression or a short shape. */
+  answers: string;
+  /** What it answers, and with what, for a person reading the reference. */
+  doc: string;
+  /** A call as an expression would write it. */
+  example: string;
+}
+
+export interface FunctionCatalog {
+  /** What `requires.functions` names. Distinct from every contract id and capability group. */
+  id: string;
+  /** Semver; a `0.x` catalog is a draft and may change at a minor version. */
+  version: string;
+  title: string;
+  description: string;
+  functions: CatalogFunction[];
+}
+
+const CALENDAR_OPTIONS: CatalogFunctionOption[] = [
+  {
+    name: 'month',
+    type: 'string',
+    optional: true,
+    doc: 'Any day of the month to draw, as YYYY-MM-DD (or a full ISO moment). Defaults to today.',
+  },
+  {
+    name: 'offset',
+    type: 'number',
+    optional: true,
+    doc: 'Months to step from `month`, or from today: negative for back.',
+  },
+  {
+    name: 'weekStartsOn',
+    type: 'number',
+    optional: true,
+    doc: 'The weekday a row starts on, 0 Sunday to 6 Saturday. Defaults to 0.',
+  },
+  {
+    name: 'fixedWeeks',
+    type: 'boolean',
+    optional: true,
+    doc: 'Six rows whatever the month, so the grid does not change height. Defaults to true.',
+  },
+];
+
+export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
+  {
+    id: 'calendar',
+    version: '0.1.0',
+    title: 'Calendar',
+    description: 'A month as rows a template draws, and its labels.',
+    functions: [
+      {
+        name: 'calendarMonth',
+        options: CALENDAR_OPTIONS,
+        answers: '{ date, day, inMonth, isToday, weekday }[]',
+        doc: 'The days of a month as rows, padded to whole weeks. `isToday` is read from the clock when it is evaluated.',
+        example: 'calendarMonth({ offset: local.monthOffset, weekStartsOn: 1 })',
+      },
+      {
+        name: 'calendarMonths',
+        options: CALENDAR_OPTIONS,
+        answers: '{ label, month, year, offset, isThisMonth, isShown }[]',
+        doc: 'The twelve months of the year an offset lands in, each carrying its own offset from today, for a jump-to-month picker.',
+        example: 'calendarMonths({ offset: local.monthOffset })',
+      },
+      {
+        name: 'monthLabel',
+        options: CALENDAR_OPTIONS,
+        answers: 'string',
+        doc: 'The month a calendar is showing, as "August 2026" in the viewer’s language.',
+        example: 'monthLabel({ offset: local.monthOffset })',
+      },
+      {
+        name: 'yearLabel',
+        options: CALENDAR_OPTIONS,
+        answers: 'string',
+        doc: 'The year a calendar is showing, on its own.',
+        example: 'yearLabel({ offset: local.monthOffset })',
+      },
+    ],
+  },
+  {
+    id: 'reactions',
+    version: '0.1.0',
+    title: 'Reactions',
+    description: 'What a record’s reactions say, who gave them, and the order to draw their types in.',
+    functions: [
+      {
+        name: 'signalTally',
+        options: [
+          { name: 'signals', type: 'Signal[]', doc: 'The record’s `signals`, hydrated.' },
+          { name: 'type', type: 'SignalType', optional: true, doc: 'The type to read the signals as.' },
+        ],
+        answers: 'number',
+        doc: "What a record's reactions say, as one number. With `type`, the number that type is read as: a toggle counts, a vote nets out, a rating averages, and a community's own `aggregate` wins unless the mode cannot express it. Without a type, how many people reacted at all: records, never values, since a total summing likes and stars and downvotes is not a number. Retired types still count. Somebody who reacted from two devices counts once, as their newest.",
+        example: 'signalTally({ signals: row.signals, type: sig })',
+      },
+      {
+        name: 'reactors',
+        options: [
+          { name: 'signals', type: 'Signal[]', doc: 'One type’s signals, hydrated.' },
+          { name: 'profiles', type: 'Profile[]', doc: 'The members’ profiles, to join a DID to a face and a name.' },
+          {
+            name: 'me',
+            type: 'string | string[]',
+            optional: true,
+            doc: 'Every DID that is the viewer (`identity.ownDids`), who is listed first; a reaction given on their other device is still `mine`.',
+          },
+          { name: 'search', type: 'string', optional: true, doc: 'Narrows the people by name.' },
+        ],
+        answers: '{ people: { did, name, avatar, value, mine }[], total, unresolved }',
+        doc: 'Who reacted with one type and what each gave, the reader first and then by name. `total` counts everybody before any search; `unresolved` says how many a search could not judge because their profile has not arrived. Somebody who reacted from two devices is one row, their newest. The record already carries the signals, so nothing is fetched.',
+        example:
+          'reactors({ signals: filter(row.signals, { signalTypeId: sig.id }), profiles: identity.profiles, me: identity.ownDids })',
+      },
+      {
+        name: 'signalTypesByUse',
+        options: [
+          { name: 'types', type: 'SignalType[]', doc: 'The rows to order.' },
+          { name: 'signals', type: 'Signal[]', doc: 'The record’s `signals`, hydrated.' },
+          { name: 'muted', type: 'string[]', optional: true, doc: 'DIDs whose reactions are left out of the count.' },
+          { name: 'limit', type: 'number', optional: true, doc: 'Keep the first N of the order.' },
+          {
+            name: 'order',
+            type: 'string[]',
+            optional: true,
+            doc: 'Type ids in an order settled earlier. The types it names keep that order; the rest follow it, by use.',
+          },
+        ],
+        answers: 'SignalType[]',
+        doc: 'Reaction types ordered by how many people reacted with each, most first, never by what they said. Ties keep the order they arrived in, and muted authors are left out of the count. It orders and nothing else: which types a surface draws is a filter in the template, so an overflow count stays an expression. Pass `order` to keep a settled order while somebody is reading: a reaction withdrawn then does not slide down the list under their cursor.',
+        example:
+          'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, limit: 4 })',
+      },
+    ],
+  },
+  {
+    id: 'involvements',
+    version: '0.1.0',
+    title: 'Involvements',
+    description: 'Who is on a record, and the menu that puts somebody on one.',
+    functions: [
+      {
+        name: 'involvement',
+        options: [
+          { name: 'rows', type: 'Involvement[]', doc: 'The `Involvement` records, from a query.' },
+          { name: 'types', type: 'InvolvementType[]', doc: 'The space’s involvement kinds.' },
+          {
+            name: 'me',
+            type: 'string | string[]',
+            optional: true,
+            doc: 'Every DID that is the viewer (`identity.ownDids`): an answer from any of their devices is theirs, and they lead the top-level `dids`.',
+          },
+          {
+            name: 'nodes',
+            type: 'string[]',
+            optional: true,
+            doc: 'Record ids the top-level `dids` is limited to.',
+          },
+        ],
+        answers: '{ byNode, answers, dids }',
+        doc: 'Who is on each record. `byNode[recordId]` is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, person, kind, name, semantic, reflexive, icon, color, tone } (`did` is the key the involvement was written under, `person` who that key speaks for: look a face up by `person`), assignees first then reviewers and so on, and `tone` is the avatar ring the part wears; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; `pairs` is every "did|kind" present, for a menu tick with `in`. `answers[recordId]` is the viewer’s own reflexive answer (going, maybe, …); `dids` is everyone not declined.',
+        example:
+          'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[card.id].responsible',
+      },
+      {
+        name: 'involvementMenu',
+        options: [
+          { name: 'node', type: 'string', doc: 'The record’s id.' },
+          { name: 'entity', type: 'string', doc: 'The record’s entity, for the kinds it is offered.' },
+          { name: 'rows', type: 'Involvement[]', doc: 'The `Involvement` records, from a query.' },
+          { name: 'types', type: 'InvolvementType[]', doc: 'The kinds offered to anybody.' },
+          { name: 'members', type: 'string[]', doc: 'The members’ DIDs.' },
+          { name: 'profiles', type: 'Profile[]', doc: 'The members’ profiles; each member is drawn from one.' },
+          {
+            name: 'me',
+            type: 'string | string[]',
+            optional: true,
+            doc: 'Every DID that is the viewer (`identity.ownDids`): a member on two devices is one row, ticked whichever device took the part.',
+          },
+          {
+            name: 'said',
+            type: 'string',
+            optional: true,
+            doc: 'A name somebody said, offered first when it matches exactly one member and nobody is on the record yet.',
+          },
+        ],
+        answers: 'DropdownMenu entries',
+        doc: 'The entries of a "who is on this" menu for one record: the member a conversation named, "Assign to me" while the viewer is not on it, then a group per kind the entity is offered (the first open, the rest closed unless somebody holds them), each listing members with their faces, current holders ticked and first. Every entry carries `kind` and a toggle `checked`, so one handler serves them all.',
+        example:
+          "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })",
+      },
+    ],
+  },
+  {
+    id: 'boards',
+    version: '0.1.0',
+    title: 'Boards',
+    description: 'A board worked out from its records, and where a task made into a column starts.',
+    functions: [
+      {
+        name: 'arrangedBoard',
+        options: [
+          { name: 'board', type: 'Record', doc: 'The board record, with its children hydrated.' },
+          { name: 'columns', type: 'Record[]', doc: 'Its `kind: "column"` children.' },
+          { name: 'records', type: 'Record[]', doc: 'Everything in scope.' },
+          { name: 'states', type: 'TaskState[]', doc: 'The space’s task states, in the community’s order.' },
+          {
+            name: 'involvements',
+            type: 'Involvement[]',
+            optional: true,
+            doc: 'The `Involvement` records, to read the board by who is on the work.',
+          },
+          { name: 'kinds', type: 'InvolvementType[]', optional: true, doc: 'The space’s involvement kinds.' },
+          { name: 'people', type: 'string[]', optional: true, doc: 'The chosen DIDs. Empty chooses nobody.' },
+          {
+            name: 'show',
+            type: 'string',
+            optional: true,
+            doc: 'How cards nobody chosen is on are drawn: "dim" (the default) lists them in `dimmed` and moves nothing; "hide" drops them while `count` stays true and `shown` says how many are drawn; "rows" adds a row per person plus "nobody".',
+          },
+          { name: 'only', type: 'string[]', optional: true, doc: 'A second narrowing: only these records.' },
+          {
+            name: 'onlyShow',
+            type: 'string',
+            optional: true,
+            doc: 'How cards outside `only` are drawn: "dim" or "hide".',
+          },
+          {
+            name: 'me',
+            type: 'string | string[]',
+            optional: true,
+            doc: 'Every DID that is the viewer (`identity.ownDids`); `involved` leads with them. People, rows and `involved` are persons, so somebody on two devices is one face.',
+          },
+          {
+            name: 'runs',
+            type: 'WorkflowItem[]',
+            optional: true,
+            doc: 'The runs of the space’s task workflow, where its states ask for agreement. A card with a run is drawn where its run is, and the moves waiting on agreement are read from it. Absent, every card is where its `status` says.',
+          },
+          {
+            name: 'awaitingMe',
+            type: 'boolean',
+            optional: true,
+            doc: 'Draw only the cards waiting on the viewer’s approval.',
+          },
+        ],
+        answers:
+          '{ ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }',
+        doc: 'A board worked out from its three subscriptions. `columns` are the caller’s own column records in the board’s order; `contents[columnId]` is { label, icon, color, lane, arranged, unarranged, count, shown, matched, order }; `unplaced` is work no column here shows. With rows, `cells[row][columnId]` is { arranged, unarranged, count }. A drag in a column showing only part of itself passes `contents[columnId].order` on, so the hidden cards keep their places. Given `runs`, `workflow[cardId]` is { to, approvers, counted, needs, mine, canApprove, approverKind } for a card waiting on a move, with the rules read from the states’ approvals and approver kinds, and `awaiting` is the cards whose waiting move the viewer’s approval would help.',
+        example:
+          'arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: spaceStore.taskStates }).columns',
+      },
+      {
+        name: 'entryFor',
+        options: [
+          { name: 'to', type: 'string', doc: 'The slug of the state the task is made in.' },
+          { name: 'states', type: 'TaskState[]', doc: 'The space’s task states.' },
+          { name: 'enabled', type: 'boolean', doc: 'Whether the space’s states ask for agreement.' },
+        ],
+        answers: '{ asks, state }',
+        doc: 'Where a task made straight into a state starts. A state that asks for agreement cannot be the one a task is born in, so `asks` is true and `state` is the first that asks for nothing: make the task there, then ask for the state. Otherwise `asks` is false and `state` is the one given.',
+        example:
+          'entryFor({ to: col.slug, states: spaceStore.taskStates, enabled: spaceStore.taskWorkflowEnabled }).state',
+      },
+    ],
+  },
+  {
+    id: 'requirements',
+    version: '0.1.0',
+    title: 'Requirements',
+    description: 'What a step or a task state asks to be there first, in words.',
+    functions: [
+      {
+        name: 'requirementLabel',
+        options: [
+          {
+            name: 'entity',
+            type: 'string',
+            doc: 'What is asked for: comment, call, task, file, link, image, or an entity name.',
+          },
+          {
+            name: 'via',
+            type: 'string',
+            optional: true,
+            doc: '"responses" for something in response to the record, or empty for anywhere in the space.',
+          },
+          { name: 'min', type: 'number', optional: true, doc: 'How many. Defaults to 1.' },
+        ],
+        answers: 'string',
+        doc: 'What a step or a task state asks to be there first, in the words the app uses for it ("at least 1 comment in response to it"), for a form holding requirements it has not saved yet.',
+        example: 'requirementLabel({ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin })',
+      },
+    ],
+  },
+  {
+    id: 'permissions',
+    version: '0.1.0',
+    title: 'Permissions',
+    description: 'Whether the viewer may take an action under the space’s policy.',
+    functions: [
+      {
+        name: 'can',
+        options: [
+          { name: 'policy', type: 'Policy', doc: 'The space’s policy, as the host reads it for the viewer.' },
+          {
+            name: 'action',
+            type: 'string',
+            doc: '"Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove".',
+          },
+          {
+            name: 'record',
+            type: 'Record',
+            optional: true,
+            doc: 'The record acted on, for an edit or a delete: the answer often depends on who made it.',
+          },
+        ],
+        answers: 'boolean',
+        doc: 'Whether the viewer may take an action under the space’s policy, for hiding what they may not do. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.',
+        example: "can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })",
+      },
+    ],
+  },
+];
+
+/** Each catalog by its id. */
+export const FUNCTION_CATALOG_OF: ReadonlyMap<string, FunctionCatalog> = new Map(
+  FUNCTION_CATALOGS.map((catalog) => [catalog.id, catalog]),
+);
+
+/** The catalog each function belongs to, by the function's name. */
+export const CATALOG_OF_FUNCTION: ReadonlyMap<string, FunctionCatalog> = new Map(
+  FUNCTION_CATALOGS.flatMap((catalog) => catalog.functions.map((fn) => [fn.name, catalog] as const)),
+);

@@ -200,7 +200,7 @@ describe('a board read by who is on the work', () => {
     expect(extracted).toContain("p.semantic == 'reviewing').filter(p, p.kind == part.slug)");
     // Provenance is the interpreted mark's to say, never a people hovercard's.
     expect(extracted).toContain('Interpreted from the conversation');
-    expect(extracted).toContain('generatedRun({ record: card }) || (card.x)');
+    expect(extracted).toContain('(card.generatedBy.id ?? card.generatedBy) || (card.x)');
     expect(extracted).not.toContain('Added by');
   });
 

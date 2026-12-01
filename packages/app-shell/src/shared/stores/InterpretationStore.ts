@@ -47,13 +47,13 @@ import {
 } from '@we/backend-shared';
 import type { DatasetProxy } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { formatJson } from '@we/schema-shared';
 
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { watchPassRecord } from '../interpretation/activityView';
 import type { PlatformPort } from '../platform/port';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
-import { formatJson } from '../sources/formatJson';
 import { holdSubscription } from '../utils';
 import type { SpaceExtraction } from './interpretation/extraction';
 import type { ProfileStore } from './ProfileStore';

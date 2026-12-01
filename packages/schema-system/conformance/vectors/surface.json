@@ -1012,6 +1012,10 @@
       "group": "content",
       "kind": "state"
     },
+    "spaceStore.taskRuns": {
+      "group": "content",
+      "kind": "state"
+    },
     "spaceStore.offeredTaskStates": {
       "group": "content",
       "kind": "state"

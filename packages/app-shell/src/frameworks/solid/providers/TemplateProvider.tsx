@@ -63,7 +63,7 @@ import {
 import type { OwnerRef, VisualEditorContextValue } from '@we/schema-solid';
 import { RenderSchema, VisualEditorProvider } from '@we/schema-solid';
 import { RECORD_ROUTE_PATH, recordPage } from '@we/template-views';
-import { createEffect, createMemo, createSignal, getOwner, onCleanup, onMount, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, onCleanup, onMount, Show, untrack } from 'solid-js';
 
 import { createCollabSession } from '../collab/collabSession';
 import { EdgeLanes } from '../components/EdgeLanes';
@@ -72,7 +72,7 @@ import { PanelHost } from '../components/PanelHost';
 import { registerRecordGhost } from '../drag/recordGhost';
 import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
-import { appFrame, declareAppEdges, declareAppFrame, signalOrder, taskWorkflowLive } from '../stores/hostState';
+import { appFrame, declareAppEdges, declareAppFrame } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { buildRoutes } from '../utils/buildRoutes';
 import { usePlatform } from './PlatformProvider';
@@ -599,78 +599,27 @@ export default function TemplateProvider() {
     than a memo, because a source is a pure function and there is nothing here to react to.
   */
   /*
-    The host's own functions, then the ones registered modules lend — `contributes.functions`. A
-    module may not shadow a host function: the host's vocabulary is what every template was written
-    against, and a module redefining `calendarMonth` would change every calendar at once. Reported,
-    since a silently ignored contribution is the failure this codebase most often meets.
+    The catalog functions, then the ones registered modules lend — `contributes.functions`. A module
+    may not shadow a catalog function: the catalogs are what every template was written against, and
+    a module redefining `calendarMonth` would change every calendar at once. A module's names carry
+    its id (`lintModule`), so this is a backstop; reported, since a silently ignored contribution is
+    the failure this codebase most often meets.
   */
   // Who each DID speaks for, which every function is lent: a template has no value that says it.
   const functionHost = { personOf: profileStore.personOf };
   const hostSources = hostSourceBag(functionHost);
   const moduleSources: Record<string, (options: unknown) => unknown> = {};
   for (const fn of moduleRegistry.functions()) {
-    if (fn.name in hostSources) {
-      console.warn(`module "${fn.moduleId}" function "${fn.name}" would shadow a host function and was not registered`);
+    if (fn.name in hostSources || fn.name in moduleSources) {
+      console.warn(
+        `module "${fn.moduleId}" function "${fn.name}" would shadow another function and was not registered`,
+      );
       continue;
     }
     const call = fn.fn as (options: unknown, host: typeof functionHost) => unknown;
     moduleSources[fn.name] = (options: unknown) => call(options, functionHost);
   }
-  const sources = { ...hostSources, ...moduleSources };
-  const arrangedBoardSource = sources.arrangedBoard;
-  stores.$sources = {
-    ...sources,
-    // Where the space's states ask for agreement, a card is where its run is. See `taskWorkflow.ts`.
-    arrangedBoard: (options: unknown) => arrangedBoardSource({ ...(options ?? {}), workflow: taskWorkflowLive.view() }),
-    /*
-      The order a record's reactions are drawn in, settled once and then held.
-
-      Here rather than in the fragment, because the fragment cannot hold anything: a reaction
-      surface sits inside an `$each` over a query, a subscription answers with fresh objects, and
-      Solid's keyed `<For>` therefore remounts the row — taking any `$localState` initial with it.
-      Writing a reaction re-runs the query that feeds the row you wrote it on, so a snapshot taken
-      at mount was re-taken on exactly the events it was meant to be stable across.
-
-      `of` is the record. Without one there is nothing to key on and the live order is the answer,
-      which is right for a caller that is not drawing a particular record's reactions.
-    */
-    signalTypesByUse: (options: unknown) => {
-      const given = (options ?? {}) as { of?: unknown; limit?: unknown };
-      if (typeof given.of !== 'string') return sources.signalTypesByUse(given);
-
-      /*
-        The WHOLE order is settled, and the limit applied after.
-
-        A compact row asks for four; storing those four as the order would throw away where
-        everything else stood, so opening the sheet — which asks for all of them — would settle a
-        fresh order for the tail every time it opened.
-      */
-      const all = sources.signalTypesByUse({
-        ...given,
-        limit: undefined,
-        order: signalOrder.held(given.of),
-      }) as unknown[];
-      const record = given.of;
-      signalOrder.settle(
-        record,
-        all.map((type) => (type as { id?: unknown }).id).filter((id): id is string => typeof id === 'string'),
-      );
-      /*
-        The order lives exactly as long as this drawing does.
-
-        Held for the session instead, selecting another card and coming back showed the first card's
-        order from minutes ago, with a reaction since given sitting halfway down a list that claims
-        to be sorted by use. Released when the owner goes away, it still survives the remount a
-        subscription causes — that disposes and rebuilds inside one batch, so the order is asked for
-        again before the deferred release fires — and is forgotten once the reader has moved on.
-
-        Only where there is an owner to hang it on: a source called outside a reactive computation
-        has nothing to be cleaned up with, and `onCleanup` there warns and does nothing.
-      */
-      if (getOwner()) onCleanup(() => signalOrder.release(record));
-      return typeof given.limit === 'number' && given.limit >= 0 ? all.slice(0, given.limit) : all;
-    },
-  };
+  stores.$sources = { ...hostSources, ...moduleSources };
 
   const BINDING_KEYS = [
     '$getEntity',

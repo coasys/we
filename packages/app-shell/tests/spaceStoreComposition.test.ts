@@ -17,7 +17,6 @@ import {
   type SpaceStoreParts,
 } from '../src/shared/stores/SpaceStore';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
-import { createTaskWorkflowLive } from '../src/shared/taskWorkflowLive';
 import { reactivityPorts } from './support/engines';
 import { testOperations } from './support/operations';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
@@ -104,7 +103,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         } as never,
         host: {
           signalOrder: { reset: () => {} },
-          taskWorkflowLive: createTaskWorkflowLive(reactivity.signal),
         },
       }));
       // As `composeStores` hands it over.

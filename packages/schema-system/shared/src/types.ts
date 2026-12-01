@@ -335,8 +335,13 @@ export type TemplateMeta = {
    * writing it is what declares the template portable: it runs on any host providing those contracts
    * and modules. The validator errs on a contract namespace the template names but does not list, and
    * warns on every WE-host-only member it uses. Absent, the template is written for WE's host.
+   *
+   * `functions` names the function catalogs it calls (`calendar`, `reactions`), by id. A catalog id
+   * is written here and nowhere else: a function is called by its own name. Wherever `contracts` or
+   * `functions` is written, the validator errs on a catalog called and not listed and on an id that
+   * is not a catalog; `functions` alone does not declare the template portable.
    */
-  requires?: { contracts?: string[]; modules?: string[]; optionalModules?: string[] };
+  requires?: { contracts?: string[]; functions?: string[]; modules?: string[]; optionalModules?: string[] };
   stores?: string[] | StoreDeclaration;
   components?: string[];
 };

@@ -1949,7 +1949,7 @@ const historyPassDetail: SchemaNode = {
         and unreadable as a pane: both arrive as one unbroken line, so the editor came out a
         one-line trough with a horizontal scrollbar rather than a document. `codePane`'s own option
         says "the already-indented text, from the store" — and a query has no store in the way, so
-        the host lends the function a schema cannot have. See `formatJson` in app-shell's sources.
+        this calls the renderer's own `formatJson` (`rendererFunctions.ts` in @we/schema-shared).
       */
       children: [
         codePane({
@@ -3097,7 +3097,7 @@ export const transcriptLines: SchemaNode = {
         said.
       */
       limit: { $: 'modules.transcribe.transcriptShown' },
-      // Each line's whole thread, so its replies are drawn inline — see `threadLines`.
+      // Each line's whole thread, so its replies are drawn inline — see `transcribeThreadLines`.
       include: repliesInclude(),
       when: { $: 'modules.transcribe.collectionId' },
       /*
@@ -3181,11 +3181,11 @@ export const transcriptLines: SchemaNode = {
             */
             /*
               The lines with their replies flattened in, in the order they were said — a reply sent
-              after three more lines belongs after them, quoting what it answers. See `threadLines`.
+              after three more lines belongs after them, quoting what it answers. See `transcribeThreadLines`.
             */
             items: {
               $: timelineOrder(
-                `threadLines({ rows: local.utterances, newestFirst: !${TRANSCRIPT_FROM_START} })`,
+                `transcribeThreadLines({ rows: local.utterances, newestFirst: !${TRANSCRIPT_FROM_START} })`,
                 TRANSCRIPT_FROM_START,
                 TIMELINE_ORIENTATION,
               ),

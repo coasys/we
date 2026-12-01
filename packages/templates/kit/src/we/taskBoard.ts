@@ -76,7 +76,7 @@ const BOARD = 'first(local.board)';
   before the board is worked out rather than after, so every count, the Unplaced column and the people
   filter agree about what is on the board.
 */
-const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns, records: ${withoutHiddenSuggestions('local.pool')}, states: spaceStore.taskStates, involvements: local.involvements, kinds: spaceStore.involvementTypes, people: local.boardPeople, show: local.boardGrouped ? 'rows' : (local.boardShow == 'hide' ? 'hide' : 'dim'), awaitingMe: local.boardAwaiting, me: identity.ownDids, only: local.boardOnlySource ? first(local.boardOnlySource).extracted : null, onlyShow: local.boardOnlyShow })`;
+const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns, records: ${withoutHiddenSuggestions('local.pool')}, states: spaceStore.taskStates, involvements: local.involvements, kinds: spaceStore.involvementTypes, people: local.boardPeople, show: local.boardGrouped ? 'rows' : (local.boardShow == 'hide' ? 'hide' : 'dim'), awaitingMe: local.boardAwaiting, me: identity.ownDids, runs: spaceStore.taskRuns, only: local.boardOnlySource ? first(local.boardOnlySource).extracted : null, onlyShow: local.boardOnlyShow })`;
 
 /**
  * The states a column's heading is read against, as the column operations take them: a bound column
@@ -218,7 +218,7 @@ export interface TaskCardOptions {
   showState?: string;
   /**
    * Whether this card came out of a conversation without a run naming it — an expression, per row.
-   * A card a model made carries the mark anyway (`modelMark`, from `generatedRun`); this widens it to
+   * A card a model made carries the mark anyway (`modelMark`, from `GENERATED_BY`); this widens it to
    * what a standing watch extracts, which no run marks yet. Omit where nothing on the board is extracted.
    *
    * Not the author, which is what this used to show, as a name in the card's own heading type. On an

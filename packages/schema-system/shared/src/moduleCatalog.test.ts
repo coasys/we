@@ -27,7 +27,7 @@ const polls: ModuleCatalogEntry = {
   settings: [],
   activities: {},
   components: ['PollChart'],
-  functions: [{ name: 'tally', params: ['options'], doc: 'x', example: 'tally({})' }],
+  functions: [{ name: 'pollsTally', options: [], answers: 'Row[]', doc: 'x', example: 'pollsTally({})' }],
   views: [],
   blocks: [],
   entities: [{ name: 'Poll', className: 'Poll', fields: [], relations: [] }],
@@ -127,7 +127,7 @@ describe('what a module adds to the vocabulary', () => {
     const schema = template({
       type: 'PollChart',
       $queries: { polls: { entity: 'Poll' } },
-      props: { rows: { $: 'tally({ votes: local.polls })' } },
+      props: { rows: { $: 'pollsTally({ votes: local.polls })' } },
     });
     expect(messages(validateSemantic(schema, ctx))).toEqual([]);
   });

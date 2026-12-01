@@ -13,8 +13,7 @@
  */
 import type { InterpretationProposal, TranscriptTurn } from '@we/backend-shared';
 import { recordTypeOf } from '@we/backend-shared';
-
-import { formatJson } from '../sources/formatJson';
+import { formatJson } from '@we/schema-shared';
 
 /**
  * One line of a plain-text transcript: a name, a time, and what they said.

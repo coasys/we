@@ -14,7 +14,6 @@ import type { InvokeOptions } from '../src/shared/invokeOperation';
 import { resolveEnabledModules } from '../src/shared/stores/space/enabledModules';
 import { createSpaceStore, type SpaceStore, type SpaceStoreLends } from '../src/shared/stores/SpaceStore';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
-import { createTaskWorkflowLive } from '../src/shared/taskWorkflowLive';
 import { reactivityPorts } from './support/engines';
 import { testOperations, testPredictions } from './support/operations';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
@@ -105,7 +104,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           } as never,
           host: {
             signalOrder: { reset: () => {} },
-            taskWorkflowLive: createTaskWorkflowLive(reactivity.signal),
           },
         }));
       }),

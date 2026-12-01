@@ -33,3 +33,7 @@ packages/app-shell/src/shared/kernels/vectors/dockLayout.json
 # The host contracts' listing, printed by @we/schema-shared's build from the definitions.
 docs/spec/host-contracts/members.md
 docs/spec/host-contracts/contracts.json
+
+# The function catalogs' listing, printed by @we/schema-shared's build from the definitions.
+docs/spec/host-functions/catalogs.md
+docs/spec/host-functions/functions.json

@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url';
 // recorded behind UTC would differ from one recorded on it. Pin UTC so the recorder and the tests
 // agree wherever they run; the vitest configs pin it for the test side the same way.
 process.env.TZ = 'UTC';
+// The month labels read the default locale, which the runtime fixes as it starts, so it cannot be
+// set here: `pnpm record` sets it (LC_ALL=en-GB) before this runs, and the vitest configs set it for
+// the test side.
 
 import {
   evaluateExpression,
@@ -36,6 +39,7 @@ import {
   buildValidationContext,
   type ContextData,
   isRelativePath,
+  type ModuleCatalogEntry,
   pruneUnresolvedWhere,
   resolvePath,
   resolveQueryProp,
@@ -43,8 +47,8 @@ import {
   validateSchema,
 } from '../../shared/src/index.ts';
 import { EXPRESSION_CASES, EXPRESSION_ENVS } from './cases/expressions';
+import { FUNCTION_CATALOG_CASES } from './cases/functionCatalogs';
 import { FUNCTION_CASES } from './cases/functions';
-import { HOST_FUNCTION_CASES } from './cases/hostFunctions';
 import { PANEL_CASES } from './cases/panels';
 import { PATH_CASES } from './cases/paths';
 import { QUERY_CASES } from './cases/queryCompile';
@@ -217,23 +221,50 @@ export function recordQueryCompile() {
   };
 }
 
-export function recordHostFunctions() {
+/**
+ * Run `work` with the clock reading `now`: `Date.now()` and a `Date` made with no arguments answer
+ * that instant, and every other `Date` is unchanged. For a case whose answer depends on today.
+ */
+function atInstant<T>(now: string | undefined, work: () => T): T {
+  if (!now) return work();
+  const RealDate = Date;
+  const fixed = new RealDate(now).getTime();
+  class FixedDate extends RealDate {
+    constructor(...args: unknown[]) {
+      if (args.length === 0) super(fixed);
+      else super(...(args as [string]));
+    }
+    static now() {
+      return fixed;
+    }
+  }
+  globalThis.Date = FixedDate as DateConstructor;
+  try {
+    return work();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
+
+export function recordFunctionCatalogs() {
   const bag = hostSourceBag();
   return {
     version: 1,
-    cases: HOST_FUNCTION_CASES.map((c) => {
+    cases: FUNCTION_CATALOG_CASES.map((c) => {
       const fn = bag[c.name];
       let result: unknown;
       try {
-        result = fn ? fn(decodeValue(c.options)) : undefined;
+        result = fn ? atInstant(c.now, () => fn(decodeValue(c.options))) : undefined;
       } catch (error) {
         result = { $error: String((error as Error).message) };
       }
       return {
         id: c.id,
-        note: `the ${c.name} host source`,
+        note: `${c.name}, from the ${c.catalog} catalog`,
+        catalog: c.catalog,
         fn: c.name,
         options: c.options,
+        ...(c.now ? { now: c.now } : {}),
         result: encodeValue(result),
       };
     }),
@@ -278,6 +309,29 @@ function pathSegments(path: string): (string | number)[] {
     .map((part) => (/^\d+$/.test(part) ? Number(part) : part));
 }
 
+/** The catalog with more modules in it, each lending the functions named and nothing else. */
+function withModules(catalog: ContextData, modules: { id: string; functions: string[] }[]): ContextData {
+  const entry = (id: string, functions: string[]): ModuleCatalogEntry => ({
+    id,
+    name: id,
+    scope: 'space',
+    requires: {},
+    capabilities: [],
+    members: [],
+    parts: [],
+    panels: [],
+    launchers: [],
+    settings: [],
+    activities: {},
+    components: [],
+    functions: functions.map((name) => ({ name, options: [], answers: 'unknown', doc: '', example: `${name}()` })),
+    views: [],
+    blocks: [],
+    entities: [],
+  });
+  return { ...catalog, modules: [...(catalog.modules ?? []), ...modules.map((m) => entry(m.id, m.functions))] };
+}
+
 /**
  * The validator's verdicts, against WE's catalog — the one the cases' core vocabulary is listed in.
  * Only errors are recorded: a warning is advice, which a validator may word or withhold as it likes.
@@ -290,7 +344,10 @@ export function recordValidate() {
   return {
     version: 1,
     cases: VALIDATE_CASES.map((c) => {
-      const result = validateSchema(structuredClone(c.document), context);
+      const result = validateSchema(
+        structuredClone(c.document),
+        c.modules ? buildValidationContext(withModules(catalog, c.modules)) : context,
+      );
       const errors = result.errors
         .filter((e) => e.severity === 'error')
         .map((e) => ({ at: pathSegments(e.path), message: e.message }));
@@ -301,6 +358,7 @@ export function recordValidate() {
         id: c.id,
         note: c.note,
         document: c.document,
+        ...(c.modules ? { modules: c.modules } : {}),
         valid: errors.length === 0,
         errors,
         ...(c.warnings ? { warnings } : {}),
@@ -334,7 +392,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   write('functions.json', recordFunctions());
   write('paths.json', recordPaths());
   write('query-compile.json', recordQueryCompile());
-  write('host-functions.json', recordHostFunctions());
+  write('function-catalogs.json', recordFunctionCatalogs());
   write('style.json', recordStyle());
   write('validate.json', recordValidate());
   write('panels.json', recordPanels());

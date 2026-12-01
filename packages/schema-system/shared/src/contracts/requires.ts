@@ -1,27 +1,45 @@
-import { isExpressionToken, parseExpression, referencedPaths } from '@we/expressions';
+import { type Expr, isExpressionToken, parseExpression, referencedPaths, walkExpr } from '@we/expressions';
 
+import { CATALOG_OF_FUNCTION } from '../catalogs/functions';
 import { CONTRACT_NAMESPACES } from './lookup';
 
 /**
- * The contracts and modules a template names, each with the first name that reached it — what
- * `meta.requires` is checked against.
+ * The contracts, function catalogs and modules a template names, each with the first name that
+ * reached it — what `meta.requires` is checked against.
  *
  * A contract is named by writing a member under its namespace (`viewState.openPanel` names
- * `view-state`). A module is named by its store (`modules.call.inCall`), a part of its
- * (`{ type: '$part', props: { id: 'call.controls' } }`) or a panel placing it (`meta.panels` with
- * `module`). The walk reads the same places the host-only report does: expressions, `$invoke` and a
- * query's dataset.
+ * `view-state`). A function catalog is named by calling one of its functions, as `f(…)` or `x.f(…)`;
+ * a core function or a renderer's own names nothing. A module is named by its store
+ * (`modules.call.inCall`), a part of its (`{ type: '$part', props: { id: 'call.controls' } }`), a
+ * panel placing it (`meta.panels` with `module`) or a call of a function it lends. The walk reads the
+ * same places the host-only report does: expressions, `$invoke` and a query's dataset.
  */
 export interface NamedCatalogs {
   /** By contract id, the first member named under its namespace. */
   contracts: Map<string, string>;
+  /** By function catalog id, the first call of one of its functions. */
+  functions: Map<string, string>;
   /** By module id, the first name that reached it. */
   modules: Map<string, string>;
 }
 
-export function catalogsNamedBy(schema: unknown): NamedCatalogs {
+/**
+ * @param moduleFunctions The functions modules lend, by name, to the id of the module lending each.
+ *   Without it a call of a module's function names nothing, as for a name nobody lends.
+ */
+export function catalogsNamedBy(schema: unknown, moduleFunctions?: ReadonlyMap<string, string>): NamedCatalogs {
   const contracts = new Map<string, string>();
+  const functions = new Map<string, string>();
   const modules = new Map<string, string>();
+  const call = (callee: string) => {
+    const catalog = CATALOG_OF_FUNCTION.get(callee);
+    if (catalog) {
+      if (!functions.has(catalog.id)) functions.set(catalog.id, `${callee}()`);
+      return;
+    }
+    const module = moduleFunctions?.get(callee);
+    if (module && !modules.has(module)) modules.set(module, `${callee}()`);
+  };
   const note = (path: string) => {
     const [root, first] = path.split('.');
     if (!root || !first) return;
@@ -43,9 +61,13 @@ export function catalogsNamedBy(schema: unknown): NamedCatalogs {
     if (typeof node.$invoke === 'string') note(node.$invoke);
     if (isExpressionToken(node)) {
       try {
-        for (const { root, path } of referencedPaths(parseExpression(node.$))) {
+        const ast = parseExpression(node.$);
+        for (const { root, path } of referencedPaths(ast)) {
           if (path.length > 0) note([root, ...path].join('.'));
         }
+        walkExpr(ast, (expr: Expr) => {
+          if (expr.kind === 'call') call(expr.callee);
+        });
       } catch {
         // A syntax error is reported by the expression check.
       }
@@ -72,7 +94,7 @@ export function catalogsNamedBy(schema: unknown): NamedCatalogs {
         modules.set(module, `the panel ${module}`);
     }
 
-  return { contracts, modules };
+  return { contracts, functions, modules };
 }
 
 /**

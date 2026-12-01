@@ -61,7 +61,9 @@ Everything else a template may name belongs to an extension catalog, which a hos
   (`meta.panels` entries naming `module`) and its components. Each module is a catalog of its own.
 - **Engines** — a graph's expanders and layouts, a globe's layers: the names a component's
   configuration props accept.
-- **Host functions** — computation a host registers ([Host functions](expressions.md#host-functions)).
+- **Function catalogs** — computation a host lends to expressions, in named, versioned sets
+  ([Host functions](expressions.md#host-functions); the catalogs: [Function catalogs](../host-functions/catalogs.md)).
+  A module may lend functions of its own, named with its id first.
 - **Foreign elements** — custom elements outside `we-` that a deployment names (a library's chart).
 - **Block content types** — the kinds of content a composer stores and draws.
 
@@ -75,16 +77,17 @@ A template MAY declare in `meta.requires` what it needs of a host beyond the cor
 and operations:
 
 ```json
-"requires": { "contracts": ["navigation", "view-state"], "modules": ["call"], "optionalModules": ["flux"] }
+"requires": { "contracts": ["navigation", "view-state"], "functions": ["calendar"], "modules": ["call"], "optionalModules": ["flux"] }
 ```
 
-| Key               | Value                                                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contracts`       | The [host contracts](../host-contracts/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                       |
-| `modules`         | The modules whose store (`modules.<id>.<member>`), parts (`$part`) or panels (`meta.panels` naming `module`) it names and cannot work without.    |
-| `optionalModules` | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works. |
+| Key               | Value                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts`       | The [host contracts](../host-contracts/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                                      |
+| `functions`       | The [function catalogs](../host-functions/catalogs.md) whose functions it calls, by id (`calendar`, `reactions`). A catalog id is written here and nowhere else. |
+| `modules`         | The modules whose store (`modules.<id>.<member>`), parts (`$part`), panels (`meta.panels` naming `module`) or functions it names and cannot work without.        |
+| `optionalModules` | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works.                |
 
-`requires` holds these three keys only; any other is an error, since a host cannot tell an extension
+`requires` holds these four keys only; any other is an error, since a host cannot tell an extension
 it may skip from one the template cannot work without. A module in both lists is required.
 
 **Absent, nothing is promised.** A template with no `requires` is written for one host (in WE, WE's
@@ -93,6 +96,9 @@ own), may name whatever that host offers, and is checked as before.
 **Written, it is a promise a host reads before drawing.** A validator MUST then report as an error:
 
 - a module the template names that neither `modules` nor `optionalModules` lists;
+- when `contracts` or `functions` is written, a function catalog the template calls that `functions`
+  does not list, and an id in `functions` that is not a catalog. A call names a catalog whether it is
+  written `f(x)` or `x.f()`; a core function or a renderer's own names none;
 - when `contracts` is written, a contract whose namespace the template names that `contracts` does not
   list, and an id in `contracts` that is not a contract.
 
@@ -101,7 +107,7 @@ contracts and modules. A validator SHOULD warn about every [host-only](../host-c
 member such a template uses, since it would not run elsewhere. `contracts: []` is a template that
 needs no contract at all, only records and operations. `modules` written alone keeps the older
 meaning — a template for its own host saying which modules it leans on — and does not declare the
-template portable.
+template portable; nor does `functions` written alone.
 
 A host that lacks a module a template's `modules` lists:
 
@@ -124,16 +130,17 @@ A validator that knows the deployment's modules reports a module in `modules` th
 > is drawn, instead of degrading part by part, and lets a validator hold a shared template to what it
 > claims.
 
-> **Planned.** Versions in `contracts` (each contract at the version the template was written
-> against, once contracts leave draft), and `requires` for the other extension catalogs: engines, host
-> functions, foreign elements.
+> **Planned.** Versions in `contracts` and `functions` (each at the version the template was written
+> against, once they leave draft), and `requires` for the other extension catalogs: engines and
+> foreign elements.
 
 ---
 
 Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts) (`TemplateMeta.requires`),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (`checkRequires`,
 required modules), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
-(`catalogsNamedBy`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
+(`catalogsNamedBy`), [`catalogs/functions.ts`](../../../packages/schema-system/shared/src/catalogs/functions.ts)
+(`FUNCTION_CATALOGS`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
 (refusal at install), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
 (`isUndefinedWeElement`).
 Pinned by: validate vectors `validate.requires.*`;

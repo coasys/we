@@ -18,6 +18,7 @@ import { moduleRegistry } from './registries/moduleRegistry';
 import { registerCoreSlots, slotRegistry } from './registries/slotRegistry';
 import { seedModuleIds } from './seedModules';
 import { provideSeed } from './seedRegistry';
+import { graphModuleFunctions } from './sources';
 
 export interface IntegrationDeps {
   /**
@@ -108,10 +109,11 @@ export function initializeIntegrations(
     }
 
     // Activate the feature modules this deployment declares. Components are passed in rather than
-    // imported by each module, so Solid and @we/widgets stay single instances shared with the host.
+    // imported by each module, so Solid and @we/widgets stay single instances shared with the host;
+    // the host's halves of the graph module's functions are lent the same way (`sources/index.ts`).
     const { activated, refused } = activateSeedModules(
       seedModuleIds(seed),
-      { components: deps.components ?? {}, storeDeps: deps.storeDeps },
+      { components: deps.components ?? {}, functions: graphModuleFunctions, storeDeps: deps.storeDeps },
       host,
       moduleRegistry,
     );

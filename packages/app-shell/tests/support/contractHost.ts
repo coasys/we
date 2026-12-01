@@ -48,7 +48,6 @@ import {
 } from '../../src/shared/registries/templateSurface';
 import { provideSeed } from '../../src/shared/seedRegistry';
 import { createSignalOrder } from '../../src/shared/signalOrder';
-import { createTaskWorkflowLive } from '../../src/shared/taskWorkflowLive';
 
 const SEED = { name: 'contract-vectors', modules: [] };
 provideSeed(SEED as never);
@@ -538,7 +537,7 @@ export const neutralContractHost: ContractHostKit = {
       credential: createCredential(reactivity),
       liveTemplates: plainLiveTemplates(reactivity),
       shellHost: { appFrame, appEdgeFrames, laneFrames, publishPanelInstances },
-      spaceHost: { signalOrder: createSignalOrder(), taskWorkflowLive: createTaskWorkflowLive(reactivity.signal) },
+      spaceHost: { signalOrder: createSignalOrder() },
       close: () => {},
     };
   },

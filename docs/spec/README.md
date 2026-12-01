@@ -12,11 +12,12 @@ once those footers are dropped or rewritten.
 
 ## The specs
 
-| Spec                                        | What it covers                                                                                                                                                                                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Operations](operations/README.md)          | Declared operations: named, parameterised compound writes over records, the steps they are built from, how they run, and the expression subset they compute with.                                                                                                |
-| [Host contracts](host-contracts/README.md)  | The host state and actions a template relies on beyond records, queries and operations: five named, versioned contracts (navigation, view state, presence, identity, space settings), their members and change events, and what is host-only.                    |
-| [Template format, core](template/README.md) | The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors. |
+| Spec                                            | What it covers                                                                                                                                                                                                                                                   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Operations](operations/README.md)              | Declared operations: named, parameterised compound writes over records, the steps they are built from, how they run, and the expression subset they compute with.                                                                                                |
+| [Host contracts](host-contracts/README.md)      | The host state and actions a template relies on beyond records, queries and operations: five named, versioned contracts (navigation, view state, presence, identity, space settings), their members and change events, and what is host-only.                    |
+| [Function catalogs](host-functions/catalogs.md) | The computation a host lends to template expressions beyond the core library, in named, versioned catalogs (calendar, reactions, involvements, boards, requirements, permissions): each function's options and what it answers.                                  |
+| [Template format, core](template/README.md)     | The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors. |
 
 ## Conventions
 

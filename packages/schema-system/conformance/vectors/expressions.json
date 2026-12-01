@@ -3537,22 +3537,22 @@
     {
       "id": "bundle.042",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Extracted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `",
+      "source": "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Extracted from the conversation · run by ${author.name} · ` : (row.generatedBy.id ?? row.generatedBy) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `",
       "env": "stock",
       "core": false,
       "result": "Added by  · ",
-      "print": "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Extracted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `"
+      "print": "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Extracted from the conversation · run by ${author.name} · ` : row.generatedBy.id ?? row.generatedBy ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `"
     },
     {
       "id": "bundle.043",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).mine ? (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).name + ' (you)' : (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).name",
+      "source": "(find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).mine ? (find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).name + ' (you)' : (find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).name",
       "env": "stock",
       "core": false,
       "result": {
         "$undefined": true
       },
-      "print": "find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid }).mine ? find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid }).name + ' (you)' : find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid }).name"
+      "print": "find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid }).mine ? find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid }).name + ' (you)' : find(graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid }).name"
     },
     {
       "id": "bundle.044",
@@ -3586,11 +3586,11 @@
     {
       "id": "bundle.047",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "signalTypesByUse({ of: row.id, types: filter(local.signalTypes, { retired: { not: true } }), signals: row.signals, muted: identity.mutedDids })",
+      "source": "signalTypesByUse({ types: filter(local.signalTypes, { retired: { not: true } }), signals: row.signals, muted: identity.mutedDids })",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "signalTypesByUse({ of: row.id, types: filter(local.signalTypes, { retired: { not: true } }), signals: row.signals, muted: identity.mutedDids })"
+      "print": "signalTypesByUse({ types: filter(local.signalTypes, { retired: { not: true } }), signals: row.signals, muted: identity.mutedDids })"
     },
     {
       "id": "bundle.048",
@@ -3604,11 +3604,11 @@
     {
       "id": "bundle.049",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "voicesParam({ param: local.voices, only: voiceDid, voices: voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }) })",
+      "source": "graphVoicesParam({ param: local.voices, only: voiceDid, voices: graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }) })",
       "env": "stock",
       "core": false,
       "result": "did:a=50",
-      "print": "voicesParam({ param: local.voices, only: voiceDid, voices: voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }) })"
+      "print": "graphVoicesParam({ param: local.voices, only: voiceDid, voices: graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }) })"
     },
     {
       "id": "bundle.050",

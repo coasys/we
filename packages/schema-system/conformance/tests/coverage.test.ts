@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseExpression } from '@we/expressions';
+import { CATALOG_OF_FUNCTION, FUNCTION_CATALOGS } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { tokenVar } from '../../../design-system/utils/src/index.ts';
@@ -88,9 +89,9 @@ describe('expressions.json covers the bundle', () => {
   });
 });
 
-describe('functions.json + host-functions.json cover the bundle', () => {
+describe('functions.json + function-catalogs.json cover the bundle', () => {
   const fns = load('functions.json') as { cases: { id: string; fn: string; args: unknown[] }[] };
-  const host = load('host-functions.json') as { cases: { id: string; fn: string; options: unknown }[] };
+  const host = load('function-catalogs.json') as { cases: { id: string; fn: string; options: unknown }[] };
   const byName = new Map<string, { count: number; undef: boolean }>();
   const tally = (name: string, undef: boolean) => {
     const e = byName.get(name) ?? { count: 0, undef: false };
@@ -101,9 +102,21 @@ describe('functions.json + host-functions.json cover the bundle', () => {
   for (const c of fns.cases) tally(c.fn, c.args.some(isUndefinedArg));
   for (const c of host.cases) tally(c.fn, isUndefinedArg(c.options));
 
+  /*
+    A module's functions are the module's, tested with it: the catalog this suite runs against lists
+    them by module (WE's generated context), and they are left out here.
+  */
+  const lent = new Set(
+    (
+      JSON.parse(readFileSync(join(HERE, '..', '..', '..', 'ai-context', 'context.json'), 'utf8')) as {
+        modules?: { functions: { name: string }[] }[];
+      }
+    ).modules?.flatMap((m) => m.functions.map((fn) => fn.name)) ?? [],
+  );
+
   it('every function name the bundle calls has at least three cases, one with an undefined argument', () => {
     const missing = [...features.functions]
-      .filter((f) => !f.startsWith('macro:'))
+      .filter((f) => !f.startsWith('macro:') && !lent.has(f))
       .map((name) => {
         const e = byName.get(name);
         if (!e || e.count < 3) return `${name}: ${e?.count ?? 0} cases`;
@@ -112,6 +125,36 @@ describe('functions.json + host-functions.json cover the bundle', () => {
       })
       .filter(Boolean);
     expect(missing).toEqual([]);
+  });
+});
+
+/*
+  Every function every catalog defines has cases, whether or not a bundle calls it yet: the catalog is
+  what another host implements, and a function with no case is one its answers are not pinned for.
+  A case names its catalog, and it must be the catalog the function is in.
+*/
+describe('function-catalogs.json covers every catalog function', () => {
+  const host = load('function-catalogs.json') as {
+    cases: { id: string; catalog: string; fn: string; options: unknown }[];
+  };
+
+  it('every catalog function has a case, and one with absent options', () => {
+    const missing = FUNCTION_CATALOGS.flatMap((catalog) =>
+      catalog.functions.flatMap((fn) => {
+        const cases = host.cases.filter((c) => c.fn === fn.name);
+        if (!cases.length) return [`${catalog.id}.${fn.name}: no case`];
+        if (!cases.some((c) => isUndefinedArg(c.options))) return [`${catalog.id}.${fn.name}: no absent-options case`];
+        return [];
+      }),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('every case names the catalog its function is in, and nothing outside the catalogs', () => {
+    const wrong = host.cases
+      .filter((c) => CATALOG_OF_FUNCTION.get(c.fn)?.id !== c.catalog)
+      .map((c) => `${c.id}: ${c.fn} in "${c.catalog}"`);
+    expect(wrong).toEqual([]);
   });
 });
 

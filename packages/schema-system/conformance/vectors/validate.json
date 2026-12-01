@@ -1494,7 +1494,7 @@
     },
     {
       "id": "validate.requires.unknown-key",
-      "note": "meta.requires holds contracts, modules and optionalModules only; another key is an error, not something a host may skip",
+      "note": "meta.requires holds contracts, functions, modules and optionalModules only; another key is an error, not something a host may skip",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1519,6 +1519,213 @@
         {
           "at": ["meta", "requires"],
           "message": "Unrecognized key: \"engines\""
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.unlisted",
+      "note": "with functions written, a function catalog the template calls and does not list is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "functions": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "monthLabel({ offset: 1 })"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "functions"],
+          "message": "Calls monthLabel(), a function of the \"calendar\" catalog, which meta.requires.functions does not list. Add \"calendar\" to it."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.listed",
+      "note": "a catalog the template calls and lists, by id, is valid; a core function names no catalog",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "functions": ["calendar"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "join([monthLabel({ offset: 1 }), yearLabel()], ' ')"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.functions.unknown",
+      "note": "a listed catalog id that is not a function catalog is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "functions": ["calendar", "weather"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "monthLabel()"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "functions"],
+          "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.method-call",
+      "note": "x.f(y) is f(x, y): a catalog function called as a method names its catalog too, here where contracts alone is written",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "'2026-02-01'.monthLabel()"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "functions"],
+          "message": "Calls monthLabel(), a function of the \"calendar\" catalog, which meta.requires.functions does not list. Add \"calendar\" to it."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.module",
+      "note": "a module's function names its module, which requires.modules must list; it names no catalog",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "functions": [],
+            "modules": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "count(votesTally({ options: 'a, b' }))"
+              }
+            ]
+          }
+        ]
+      },
+      "modules": [
+        {
+          "id": "votes",
+          "functions": ["votesTally"]
+        }
+      ],
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "modules"],
+          "message": "Names the \"votes\" module (votesTally()), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"votes\" to modules if the template cannot work without it, or to optionalModules if it does without."
+        }
+      ]
+    },
+    {
+      "id": "validate.module-function.clash",
+      "note": "a function two modules both lend is an error where it is called: which one answers is not known",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "count(sharedName())"
+              }
+            ]
+          }
+        ]
+      },
+      "modules": [
+        {
+          "id": "one",
+          "functions": ["sharedName"]
+        },
+        {
+          "id": "two",
+          "functions": ["sharedName"]
+        }
+      ],
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: \"sharedName\" is lent by more than one module (one, two), so which one answers is not known. A module's functions are named with its id first; one of them is not."
         }
       ]
     }

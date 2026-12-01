@@ -41,8 +41,11 @@ export default defineConfig({
           name: 'node',
           globals: true,
           // Vectors are recorded under TZ=UTC (record.ts); the calendar host sources are
-          // timezone-sensitive, so the comparison must run in the same zone for everyone.
-          env: { TZ: 'UTC' },
+          // timezone-sensitive, so the comparison must run in the same zone for everyone. And in one
+          // locale: a month's label is the default locale's ("Sept" in en-GB, "Sep" in en-US). The
+          // runtime reads it once, at start, so it is set here, in the environment each test process
+          // starts with, rather than in a setup file.
+          env: { TZ: 'UTC', LC_ALL: 'en-GB' },
           include: ['tests/**/*.test.{ts,tsx}'],
           exclude: ['**/node_modules/**', ...SOLID_TESTS, ...RECORD_TESTS],
         },
@@ -57,7 +60,7 @@ export default defineConfig({
         test: {
           name: 'solid',
           globals: true,
-          env: { TZ: 'UTC' },
+          env: { TZ: 'UTC', LC_ALL: 'en-GB' },
           environment: 'jsdom',
           include: SOLID_TESTS,
         },

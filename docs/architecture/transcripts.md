@@ -100,6 +100,6 @@ the children:
 }
 ```
 
-Then `threadLines({ rows, newestFirst })` flattens the threads in, sorts by when each line was said,
+Then `threadLines({ rows, newestFirst })` (lent to templates as `transcribeThreadLines`) flattens the threads in, sorts by when each line was said,
 and gives each reply the quote of what it answers. The transcript panel reads exactly this, windowed
 by `modules.transcribe.transcriptShown`; see `Panel.schema.ts`.

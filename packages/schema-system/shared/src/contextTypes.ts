@@ -5,6 +5,7 @@
  * must conform to. They are consumed by `buildValidationContext()` and serialized
  * as `context.json` for offline use by the CLI.
  */
+import type { CatalogFunction } from './catalogs';
 
 /** A primitive web component extracted from CEM */
 export interface PrimitiveEntry {
@@ -177,8 +178,6 @@ export interface ContextData {
   shellComponents?: string[];
   /** Sub-registries a component resolves by name — see {@link PluginCatalog}. */
   pluginCatalogs?: PluginCatalog[];
-  /** Functions the host lends to expressions beyond the built-in library — see {@link SourceEntry}. */
-  sources?: SourceEntry[];
   /**
    * The feature modules this deployment ships, and everything a schema may name of each — see
    * {@link ModuleCatalogEntry}. Absent when the context was built without a seed, in which case
@@ -273,29 +272,17 @@ export interface ModuleCatalogEntry {
   activities: Record<string, Record<string, string>>;
   /** Framework components, by the name a template mounts them under. */
   components: string[];
-  /** Functions lent to expressions — listed with the host's own. */
-  functions: SourceEntry[];
+  /**
+   * Functions lent to expressions, each named with the module's id as its prefix. Called by name like
+   * a catalog's, and naming one names the module (`requires.modules`).
+   */
+  functions: CatalogFunction[];
   /** Sections a space may enable. */
   views: { id: string; name: string; segment?: string }[];
   /** Content types, by the `_type` a composed block carries. */
   blocks: { entity: string; nodeType: string; card: string }[];
   /** Entities the module declares — queryable like any core model. */
   entities: EntityEntry[];
-}
-
-/**
- * A host-registered function — what `$source` reaches by name and an expression calls directly.
- *
- * Catalogued for the same reason a plugin is: a name that is not in the generated context is one an
- * author has to already know. The validator reads the same list, so a call to a registered source
- * is accepted and a typo in one is reported.
- */
-export interface SourceEntry {
-  name: string;
-  /** Parameter names in the library's notation — `?` for optional. */
-  params: string[];
-  doc: string;
-  example: string;
 }
 
 /** A partial context fragment that a single package exports at build time */

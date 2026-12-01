@@ -11,7 +11,7 @@
  * reads the parts here and this surface fronts it, so it is built here and returned in `parts` for the
  * composition to hand on.
  */
-import type { AgentProfileSummary } from '@we/backend-shared';
+import type { AgentProfileSummary, WorkflowItem } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView } from '@we/schema-shared';
@@ -29,7 +29,6 @@ import type { SpaceAppearance } from '../spaceAppearance';
 import type { PolicyPreset, SpacePolicyView } from '../spacePolicy';
 import type { RoleView } from '../spaceRoles';
 import type { LocationData } from '../spaceSync';
-import type { TaskWorkflowLive } from '../taskWorkflowLive';
 import type { Toasts } from '../toasts';
 import type { AppDataset } from './DatasetStore';
 import { createSpaceExtraction, type SpaceExtraction, type SpaceExtractionDeps } from './interpretation/extraction';
@@ -421,6 +420,13 @@ export interface SpaceStore {
    */
   taskWorkflowEnabled: Accessor<boolean>;
   /**
+   * The runs of this space's task workflow, where its states ask for agreement: which state each task
+   * is in by the workflow's reckoning, and the moves waiting on approval. What a board passes to
+   * `arrangedBoard` as `runs`. Nothing where the states ask for no agreement, or before the workflow
+   * has been read.
+   */
+  taskRuns: Accessor<WorkflowItem[] | undefined>;
+  /**
    * The workflows this space has put away, by name (`Space.archivedWorkflows`). An archived workflow keeps its
    * records, which still show and can still finish, but is not offered for starting on anything new.
    */
@@ -491,8 +497,6 @@ export interface SpaceStore {
 export interface SpaceHostState {
   /** The order each record's reactions settled into, forgotten with the space. */
   signalOrder: Pick<SignalOrder, 'reset'>;
-  /** The space's task workflow as the board draws it. */
-  taskWorkflowLive: TaskWorkflowLive;
 }
 
 /** What the space store is built from: the port, and what it reads and lends of the stores before it. */
@@ -676,7 +680,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     shapes: shapeStore.spaceShapes,
     writes,
     canAdministerCurrentSpace,
-    taskWorkflowLive: host.taskWorkflowLive,
     watches: deps.workflowWatches,
   });
 

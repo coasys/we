@@ -1013,18 +1013,14 @@ describe('contracts call sites depend on', () => {
     ).toBe(true);
   });
 
-  it('names the record it is ordering, so the order can be settled once', () => {
+  it('orders its types with a pure call, holding no order of its own', () => {
     /*
-      It settled the order into a `$localState` initial — evaluated at mount and never again, which
-      looked like exactly the right semantics. It was not: a reaction surface sits inside an `$each`
-      over a query, a subscription answers with fresh objects, and Solid's keyed `<For>` therefore
-      remounts the row and takes the snapshot with it. Writing a reaction re-runs the query that
-      feeds the row you wrote it on, so the snapshot was re-taken on precisely the events it existed
-      to be stable across — which is why the column still jumped, and why it jumped late.
-
-      So the template names the record (`of`) and the host holds the order. What is pinned here is
-      that every list passes `of`: without it there is nothing to key on and the live order comes
-      back, which is the bug with no symptom until somebody presses something.
+      `signalTypesByUse` is pure: the same options give the same answer. An order settled earlier is
+      an option (`order`) a caller passes, never something the function remembers by record, so no
+      list here names a record for the host to hold an order against. Nor does the template keep an
+      order in a `$localState` initial: a reaction surface sits inside an `$each` over a query, a
+      subscription answers with fresh objects, and the keyed row remounts and takes the snapshot with
+      it.
     */
     const full = signalDisplay({ record: 'row', mode: 'full', as: 'sig' });
     const lists: string[] = [];
@@ -1035,10 +1031,9 @@ describe('contracts call sites depend on', () => {
 
     expect(lists.length, 'nothing draws a list of types').toBeGreaterThan(0);
     expect(
-      lists.every((e) => e.includes('of: row.id')),
-      `a list ordered itself live: ${lists.join(' | ')}`,
-    ).toBe(true);
-    // And nothing tries to keep the order in the template any more.
+      lists.some((e) => e.includes('of:')),
+      `a list names a record to hold an order against: ${lists.join(' | ')}`,
+    ).toBe(false);
     expect(JSON.stringify(full)).not.toContain('signalTypeOrder');
   });
 

@@ -15,16 +15,18 @@ import {
   movedMessage,
   parseExpression,
   referencedPaths,
+  walkExpr,
 } from '@we/expressions';
 import { radius, role, semanticValues, space, TONES } from '@we/tokens';
 
+import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
 import type { ContextData, OperationEntry, StateMemberMeta } from './contextTypes';
 import { catalogsNamedBy, CONTRACT_NAMESPACES, describeHostOnly, hostOnlyUses } from './contracts';
 import { expandDefinitions, REF_TYPE, type RefProps, unresolvedRef } from './definitions';
-import { defineFormFunctions } from './formFunctions';
 import { HOST_PART_IDS, isHostPartId } from './hostPartIds';
 import { isRelativePath } from './navigationPaths';
 import { parseRecordViewKey } from './recordViews';
+import { defineRendererFunctions } from './rendererFunctions';
 import { isTemplateElement } from './templateElements';
 import { TEMPLATE_SCHEMA_VERSION, templateVersionProblem } from './templateFormat';
 import { type ChildPosition, type ChildPositionKind, childrenOf, forEachChild, nodePropsOf } from './treeUtils';
@@ -33,7 +35,7 @@ import type { ValidationError, ValidationResult } from './validators';
 import { validateStructure } from './validators';
 
 // Calls to the form-state readers are checked against their signatures, so they must be registered.
-defineFormFunctions();
+defineRendererFunctions();
 
 /**
  * What to say when a colour turns up where a style belongs.
@@ -75,7 +77,10 @@ export type ValidationContext = {
   movedMembers: Map<string, string>;
   entityNames: Set<string>;
   dsPropToLayer: Map<string, string>;
-  /** Functions the host lends to expressions, from the generated context's `sources`. */
+  /**
+   * Functions the host lends to expressions beyond the core library and the renderer's own: every
+   * catalog's (`FUNCTION_CATALOGS`), and every function a module in the context lends.
+   */
   hostFunctions: Set<string>;
   /**
    * The module catalogue, when the context carries one. Every check keyed on it is skipped when it
@@ -89,6 +94,11 @@ export type ValidationContext = {
     parts: Set<string>;
     /** Panel names by module id. */
     panels: Map<string, Set<string>>;
+    /**
+     * The ids of the modules lending each function, by its name — more than one where two modules
+     * register the same name, which a template calling it is told about.
+     */
+    functions: Map<string, string[]>;
   };
   /**
    * Action paths known to need somebody to have asked — every classified action not marked `ambient`.
@@ -473,22 +483,30 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     componentNames.add(name);
   }
 
-  const hostFunctions = new Set((data.sources ?? []).map((source) => source.name));
+  const hostFunctions = new Set(FUNCTION_CATALOGS.flatMap((catalog) => catalog.functions.map((fn) => fn.name)));
 
   /*
     The module catalogue, folded into every list a module can add to — and kept as its own map for
     the checks only a module has. Entities a module declares are queryable like core ones; functions
-    it lends are callable like host sources; components it contributes are mountable like the shell's.
+    it lends are callable like a catalog's; components it contributes are mountable like the shell's.
   */
   let modules: ValidationContext['modules'];
   if (data.modules) {
-    modules = { members: new Map<string, Set<string> | null>(), parts: new Set(), panels: new Map() };
+    modules = {
+      members: new Map<string, Set<string> | null>(),
+      parts: new Set(),
+      panels: new Map(),
+      functions: new Map(),
+    };
     for (const entry of data.modules) {
       modules.members.set(entry.id, new Set(entry.members.map((member) => member.name)));
       for (const part of entry.parts) modules.parts.add(`${entry.id}.${part.name}`);
       modules.panels.set(entry.id, new Set(entry.panels.map((panel) => panel.name)));
       for (const entity of entry.entities) entityNames.add(entity.name);
-      for (const fn of entry.functions) hostFunctions.add(fn.name);
+      for (const fn of entry.functions) {
+        hostFunctions.add(fn.name);
+        modules.functions.set(fn.name, [...(modules.functions.get(fn.name) ?? []), entry.id]);
+      }
       for (const component of entry.components) componentNames.add(component);
     }
   }
@@ -1094,6 +1112,25 @@ function checkExpressionToken(
       path: `${path}.$`,
       message: `Expression: ${issue.message} (column ${issue.span[0]})`,
       severity: issue.severity,
+    });
+  }
+  /*
+    A name two modules both lend is a call nobody can say the meaning of: the host keeps whichever
+    registered first. Reported at the call, since that is where it changes what a template draws.
+  */
+  const lenders = ctx.modules?.functions;
+  if (lenders) {
+    const reported = new Set<string>();
+    walkExpr(ast, (node) => {
+      if (node.kind !== 'call' || reported.has(node.callee)) return;
+      const modules = lenders.get(node.callee);
+      if (!modules || modules.length < 2) return;
+      reported.add(node.callee);
+      errors.push({
+        path: `${path}.$`,
+        message: `Expression: "${node.callee}" is lent by more than one module (${modules.join(', ')}), so which one answers is not known. A module's functions are named with its id first; one of them is not.`,
+        severity: 'error',
+      });
     });
   }
   for (const message of includedRelationComparisons(ast, state.queryIncludes)) {
@@ -3040,7 +3077,7 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
     });
   }
 
-  checkRequires(schema, hostMembers, errors);
+  checkRequires(schema, hostMembers, errors, context.modules?.functions);
 
   const panels = (
     schema as {
@@ -3142,10 +3179,13 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
  * Absent, nothing is checked: the template is written for WE's host, and a host-only use is advice.
  * Present, the declaration is a promise a host relies on before drawing anything, so:
  *
- * - every module the template names (`modules.<id>`, a part of its, a panel placing it) must be in
- *   `modules` or `optionalModules`, or a host that lacks it would find out only by drawing absences.
- *   Either list says the template knows it names the module; only `modules` says it cannot do
- *   without it, which is what an install and turning the module off are judged by;
+ * - every module the template names (`modules.<id>`, a part of its, a panel placing it, a call of a
+ *   function it lends) must be in `modules` or `optionalModules`, or a host that lacks it would find
+ *   out only by drawing absences. Either list says the template knows it names the module; only
+ *   `modules` says it cannot do without it, which is what an install and turning the module off are
+ *   judged by;
+ * - with `contracts` or `functions` written, every function catalog it calls must be listed in
+ *   `functions`, and a listed id must be a catalog;
  * - with `contracts` written, the template declares itself portable: every contract whose namespace it
  *   names must be listed, a listed id must be a contract, and every WE-host-only use is a warning
  *   rather than advice, since a portable template that leans on WE's stores is not one.
@@ -3157,18 +3197,23 @@ function checkRequires(
   schema: unknown,
   hostMembers: ReadonlyMap<string, ReadonlySet<string>>,
   errors: ValidationError[],
+  moduleFunctions: ReadonlyMap<string, readonly string[]> | undefined,
 ): void {
   const requires = (schema as { meta?: { requires?: unknown } } | null)?.meta?.requires;
   if (!requires || typeof requires !== 'object') return;
   const {
     contracts: listedContracts,
+    functions: listedFunctions,
     modules: listedModules,
     optionalModules: listedOptional,
-  } = requires as { contracts?: unknown; modules?: unknown; optionalModules?: unknown };
+  } = requires as { contracts?: unknown; functions?: unknown; modules?: unknown; optionalModules?: unknown };
   const strings = (value: unknown) =>
     new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
   const modules = new Set([...strings(listedModules), ...strings(listedOptional)]);
-  const named = catalogsNamedBy(schema);
+  const lenders = moduleFunctions
+    ? new Map([...moduleFunctions].flatMap(([name, ids]) => (ids[0] ? [[name, ids[0]] as const] : [])))
+    : undefined;
+  const named = catalogsNamedBy(schema, lenders);
 
   for (const [id, via] of named.modules)
     if (!modules.has(id))
@@ -3177,6 +3222,30 @@ function checkRequires(
         message: `Names the "${id}" module (${via}), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add "${id}" to modules if the template cannot work without it, or to optionalModules if it does without.`,
         severity: 'error',
       });
+
+  /*
+    The function catalogs, judged wherever the template says what it needs of a host — `contracts` or
+    `functions` written. `functions` alone does not make a template portable: a WE template may say
+    which catalogs it calls without promising it runs elsewhere.
+  */
+  if (listedContracts !== undefined || listedFunctions !== undefined) {
+    const catalogs = strings(listedFunctions);
+    [...catalogs].forEach((id) => {
+      if (!FUNCTION_CATALOG_OF.has(id))
+        errors.push({
+          path: 'meta.requires.functions',
+          message: `"${id}" is not a function catalog. The catalogs are: ${FUNCTION_CATALOGS.map((c) => c.id).join(', ')}.`,
+          severity: 'error',
+        });
+    });
+    for (const [id, via] of named.functions)
+      if (!catalogs.has(id))
+        errors.push({
+          path: 'meta.requires.functions',
+          message: `Calls ${via}, a function of the "${id}" catalog, which meta.requires.functions does not list. Add "${id}" to it.`,
+          severity: 'error',
+        });
+  }
 
   if (listedContracts === undefined) return;
   const contracts = strings(listedContracts);

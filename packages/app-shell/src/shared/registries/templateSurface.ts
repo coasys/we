@@ -612,6 +612,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     landmarks: WIRING,
     landmarksLoaded: WIRING,
     taskWorkflowEnabled: state('content'),
+    taskRuns: state('content'),
     offeredTaskStates: state('content'),
     taskStatesLoaded: WIRING,
     /*
