@@ -68,7 +68,7 @@ export { moveTaskMenu, PENDING, taskBoard, taskBoardLoading, taskCard } from './
 export type { CardSelection, TaskBoardOptions, TaskCardOptions } from './we/taskBoard.ts';
 export { adminSection } from './we/adminSection.ts';
 export type { AdminSectionOptions } from './we/adminSection.ts';
-export { agentByline } from './we/agentByline.ts';
+export { agentByline, VERDICT_WORDS, verdictMark } from './we/agentByline.ts';
 export type { AgentBylineOptions } from './we/agentByline.ts';
 export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';

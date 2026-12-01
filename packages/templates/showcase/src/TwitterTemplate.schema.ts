@@ -434,7 +434,7 @@ export const twitterTemplate: TemplateSchema = {
         collectionFeed({
           kind: KIND.post,
           as: 'post',
-          where: { author: { eq: { $: 'me.did' } } },
+          where: { author: { $: 'identity.ownDids' } },
           include: { signals: true },
           empty: emptyState({ icon: 'user', label: 'posts of your own', delay: 0 }),
           children: [postCard({ clickable: true })],

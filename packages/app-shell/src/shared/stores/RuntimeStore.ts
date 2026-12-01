@@ -62,10 +62,16 @@ export interface RuntimeStore {
   /** The AI models can be changed, not just listed. False for a guest on somebody else's node. */
   canConfigureAi: Accessor<boolean>;
   /**
-   * This host starts the backend, so how it starts it can be changed. False on web, where the app
-   * connects to an executor someone else started.
+   * How the backend starts can be changed: this host starts it, or it is a server this person
+   * operates and reached by its address. False on web, where the app connects to an executor someone
+   * else started, and on a server where this person is only an agent.
    */
   canConfigureExecutor: Accessor<boolean>;
+  /**
+   * The backend is a server reached by its address, not one this computer runs. The executor
+   * settings are that server's, and what only its own machine may change is shown and not offered.
+   */
+  executorOnServer: Accessor<boolean>;
 
   // ── State ────────────────────────────────────────────────────────────────────
   /**
@@ -197,7 +203,10 @@ export interface RuntimeStore {
   executorConfigRows: Accessor<ExecutorConfigRow[]>;
   /** The newest lines of this run's backend log, oldest first, one string. Empty until loaded. */
   executorLogTail: Accessor<string>;
-  /** Restart can be offered: the host starts the backend. */
+  /**
+   * Restart can be offered: the host starts the backend, or the server has not refused it. A server
+   * restarts only from its own machine by default, and once it has said so Restart is not offered.
+   */
   canRestartExecutor: Accessor<boolean>;
   /** The consent request awaiting a decision, if any. Schemas render a modal on this. */
   pendingConsent: Accessor<ConsentRequest | null>;
@@ -284,7 +293,10 @@ export interface RuntimeStore {
   /** Ask for a file, then have the backend read it back in. */
   importDatabase: () => Promise<void>;
   setMcpPort: (port: number) => Promise<void>;
-  /** Start the backend over so the written settings take effect. Does not return. */
+  /**
+   * Start the backend over so the written settings take effect. On this computer the window reloads,
+   * so it does not return; on a server it asks the server's supervisor and returns, with no reload.
+   */
   restartExecutor: () => Promise<void>;
   /** Write one key of the config file. Takes the row's key and the control's value; empty clears it. */
   setExecutorConfigValue: (key: string, value: unknown) => Promise<void>;
@@ -312,11 +324,15 @@ export interface ExecutorConfigRow {
  * What the config file holds, as the rows the settings page draws. A row's control comes from the
  * key's type, not its value, so a key the file leaves to its default — or one just cleared — keeps
  * its control, empty, and can be set.
+ *
+ * `onThisMachine` false is a server reached by its address: a key only its own machine may write
+ * (paths, listeners, ports) is shown, and not offered.
  */
-export function executorConfigRows(config: ExecutorConfig | null): ExecutorConfigRow[] {
+export function executorConfigRows(config: ExecutorConfig | null, onThisMachine = true): ExecutorConfigRow[] {
   return (config?.entries ?? []).map((entry) => {
     const { value } = entry;
     const kind: ExecutorConfigRow['kind'] = entry.kind === 'object' ? 'fixed' : entry.kind;
+    const machineOnly = entry.writableFrom === 'this-machine';
     // Every field is optional in the executor's file, so `null` is unset too.
     const shown =
       value == null
@@ -334,11 +350,13 @@ export function executorConfigRows(config: ExecutorConfig | null): ExecutorConfi
       value: shown,
       kind,
       choice: value == null ? 'default' : value === true ? 'on' : 'off',
-      editable: !entry.pinned && kind !== 'fixed',
+      editable: !entry.pinned && kind !== 'fixed' && (onThisMachine || !machineOnly),
       note: entry.pinned
         ? 'Set automatically'
-        : entry.writableFrom === 'this-machine'
-          ? "Can't be changed remotely"
+        : machineOnly
+          ? onThisMachine
+            ? "Can't be changed remotely"
+            : 'Only on the host'
           : '',
     };
   });
@@ -351,7 +369,7 @@ export function executorConfigRows(config: ExecutorConfig | null): ExecutorConfi
  * mutation always erased its own message before anyone could see it: the user got a control that
  * silently did nothing.
  */
-export type RunResult<T> = { ok: true; value: T | undefined } | { ok: false };
+export type RunResult<T> = { ok: true; value: T | undefined } | { ok: false; error: string };
 
 /**
  * Every action's call runner: one error slot, a record of what is in flight, and a guarantee that a
@@ -415,8 +433,9 @@ function createRuntimeCalls(reactivity: ReactivityPort): RuntimeCalls {
         between 1024 and 65535", "languages is part of the running node and cannot be removed". A
         generic sentence would replace a fix with a shrug.
       */
-      setError(err instanceof Error ? err.message : String(err));
-      return { ok: false };
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      return { ok: false, error: message };
     } finally {
       // One occurrence, not every one: the same action can overlap itself (a double-clicked refresh),
       // and the second call is still running when the first returns.
@@ -455,7 +474,6 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const [backupStatus, setBackupStatus] = signal('');
   const [executorConfig, setExecutorConfig] = signal<ExecutorConfig | null>(null);
   const [executorLogTail, setExecutorLogTail] = signal('');
-  const configRows = memo(() => executorConfigRows(executorConfig()));
   const executorConfigFile = memo(() => executorConfig()?.file ?? '');
 
   // A queue, not a single slot: two apps can ask at once, and dropping the second would leave it
@@ -473,14 +491,25 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const canManageLanguages = memo(() => !!runtime()?.languages);
 
   const executorHost = () => platform.executor;
-  const canConfigureExecutor = memo(() => !!executorHost());
+  /**
+   * The backend serving this session is a server reached by its address, not the executor the host
+   * starts: its settings are the server's, reached through the port alone, and the host's own
+   * controls (its restart, its settings, its file picker) are about the wrong executor.
+   */
+  const onServer = memo(() => runtime()?.onThisMachine === false);
+  /** The server said it restarts only from its own machine, so Restart is no longer offered. */
+  const [restartRefused, setRestartRefused] = signal(false);
+  const configRows = memo(() => executorConfigRows(executorConfig(), !onServer()));
+  const canConfigureExecutor = memo(() => (onServer() ? !!runtime()?.executorConfig : !!executorHost()));
   /**
    * Whether the backend keeps its settings in its own config file, written through the port. Where
    * it does, MCP and log levels are that file's keys; where the host keeps them instead (Tauri), they
    * go through the host.
    */
-  const configInFile = () => !executorHost()?.setSettings && !!runtime()?.setExecutorConfig;
-  const canRestartExecutor = memo(() => !!executorHost());
+  const configInFile = () => onServer() || (!executorHost()?.setSettings && !!runtime()?.setExecutorConfig);
+  const canRestartExecutor = memo(() =>
+    onServer() ? !!runtime()?.restartExecutor && !restartRefused() : !!executorHost(),
+  );
   // Both halves are needed: the backend writes the file, the host is what can name one. Neither is
   // any use alone, which is why this is one flag rather than two.
   const canBackUp = memo(() => !!runtime()?.exportDatabase && !!executorHost()?.chooseFile);
@@ -636,6 +665,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   }
 
   async function loadExecutorSettings(): Promise<void> {
+    if (onServer()) return loadExecutorConfig();
     const host = executorHost();
     if (!host) return;
     if (configInFile()) return loadExecutorConfig();
@@ -652,7 +682,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
 
   async function writeExecutorSettings(update: Partial<ExecutorSettings>): Promise<void> {
     const host = executorHost();
-    if (!host) return;
+    if (!host && !onServer()) return;
     if (configInFile()) {
       const set: Record<string, unknown> = {};
       const unset: string[] = [];
@@ -664,7 +694,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
       }
       return writeExecutorConfig(set, unset);
     }
-    if (!host.setSettings) return;
+    if (!host?.setSettings) return;
     const setSettings = host.setSettings.bind(host);
     const applied = await run('writeExecutorSettings', () => setSettings(update));
     if (!applied.ok || !applied.value) return;
@@ -730,10 +760,23 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
    * it over itself.
    */
   async function restartExecutor(): Promise<void> {
+    const port = runtime();
+    // A server restarts through its own supervisor, if it lets this caller ask; never through the
+    // host, which would restart this computer's executor instead.
+    if (onServer()) {
+      const done = await run('restartExecutor', () => port?.restartExecutor?.());
+      if (!done.ok) return;
+      if (done.value?.refused === 'off-machine') {
+        setRestartRefused(true);
+        setError("You can't restart the host from here. Changes apply at its next start.");
+        return;
+      }
+      setExecutorRestartPending(false);
+      return;
+    }
     const host = executorHost();
     if (!host) return;
     setExecutorRestartPending(false);
-    const port = runtime();
     if (configInFile() && port?.restartExecutor) {
       const restarted = await run('restartExecutor', () => port.restartExecutor?.());
       // Refused: the settings have still not taken effect, so "Restart now" stays.
@@ -871,6 +914,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     canManageApps,
     canManageLanguages,
     canConfigureExecutor,
+    executorOnServer: onServer,
 
     unsupportedCapabilities,
     canBackUp,

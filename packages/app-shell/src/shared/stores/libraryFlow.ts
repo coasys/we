@@ -16,6 +16,7 @@ import { asFileField, compressImageToFileData, ImageBlock, type ImageCodec } fro
 import type { ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../distinctSignal';
+import { selfDids } from '../personProfile';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
 
@@ -56,8 +57,8 @@ export interface LibraryFlowDeps<R extends LibraryRecord, J> {
   space: () => unknown;
   /** The joined dataset with this id, for sharing into one that is not on screen. */
   datasetOf: (id: string) => unknown;
-  /** Who is signed in; only they may update a listing they published. */
-  me: () => string | undefined;
+  /** Who is signed in, from any of their devices; only they may update a listing they published. */
+  me: () => string | readonly string[] | undefined;
   /**
    * Judge a listing before it is installed: what installing it will write, or the reason it will not
    * be installed. A template is accepted at the space tier here; a theme passes as it is.
@@ -143,7 +144,8 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
       return false;
     }
     const existing = await entity.findOne(marketplace, { where: { slug: request.slug } });
-    if (existing && existing.author !== deps.me()) {
+    // Published from any of my devices is mine to update.
+    if (existing && !selfDids(deps.me()).has(existing.author ?? '')) {
       toasts.error(`A ${noun} with slug "${request.slug}" already exists in the marketplace by a different author`);
       return false;
     }

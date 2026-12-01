@@ -42,7 +42,7 @@
  *
  * ## What it never does
  *
- * Fetch profiles. Presence carries `agentId` only; profiles come from `profileStore.profiles()`, the cache
+ * Fetch profiles. Presence carries `agentId` only; profiles come from `profileStore.profileFor`, the cache
  * `$identities` and the `$agent` block already use. Flux's presence map *is* its profile cache, so it
  * re-hydrates every peer profile on every heartbeat — an N-peer `Promise.all` every five seconds.
  */
@@ -71,7 +71,7 @@ import type { DatasetProxy } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import type { FirstScreen } from '../firstScreen';
-import { MAX_LEASES, reconcileLeases, unionPeers, wantedUris } from '../presenceScope';
+import { MAX_LEASES, presentAs, reconcileLeases, unionPeers, wantedUris } from '../presenceScope';
 import { provideModuleHostServices } from '../registries/moduleHostServices';
 import { createTabCoordinator } from '../tabCoordinator';
 import type { ProfileStore } from './ProfileStore';
@@ -91,7 +91,7 @@ export interface PresenceStoreDeps {
     currentDataset: Accessor<PresenceDataset | null>;
     currentDatasetUri: Accessor<string | undefined>;
   };
-  profileStore: Pick<ProfileStore, 'profiles' | 'fetchProfile'>;
+  profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
   routeStore: Pick<RouteStore, 'page'>;
 }
 
@@ -451,24 +451,21 @@ export function createPresenceStore({
    */
   const rawPeers = memo<Peer[]>(() => unionPeers(peersByUri()));
 
-  // Join against the shared agent cache. `find` over `agents()` matches how SpaceStore.members
-  // resolves its dids; both read the same cache that `fetchAgent` populates.
+  // Join against the shared agent cache through `profileFor`, as a byline does: a peer's device is
+  // drawn as its person, and `did` stays the device that is present.
   const peers = memo<PresentAgent[]>(() => {
-    const cached = profileStore.profiles();
     // Sorted most-present-first, with a stable tiebreak — without it, equal-liveness peers reorder
     // as the underlying Map iterates and the avatar row reshuffles on every heartbeat.
     return sortByPresence(rawPeers()).map((peer) => {
-      const profile = cached.find((a) => a.did === peer.agentId);
-      return { ...peer, ...profile, did: peer.agentId, tone: peerTone(peer) };
+      return { ...presentAs(peer, profileStore.profileFor), tone: peerTone(peer) };
     });
   });
 
   // Ask the backend for any peer whose profile we have not cached. The effect re-runs as peers arrive, and
   // `fetchAgent` already deduplicates in-flight requests, so this is safe to call repeatedly.
   effect(() => {
-    const cached = profileStore.profiles();
     for (const peer of rawPeers()) {
-      if (!cached.some((a) => a.did === peer.agentId)) void profileStore.fetchProfile(peer.agentId);
+      if (!profileStore.profileFor(peer.agentId)) void profileStore.fetchProfile(peer.agentId);
     }
   });
 

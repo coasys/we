@@ -1875,7 +1875,7 @@
       "$queries": {
         "loans": {
           "entity": "Loan",
-          "where": { "status": ["requested", "out", "overdue"], "borrower": { "$": "me.did" } },
+          "where": { "status": ["requested", "out", "overdue"], "borrower": { "$": "identity.ownDids" } },
           "include": { "item": true },
           "limit": 500
         }

@@ -20,6 +20,7 @@ import {
   parseAppliesTo,
   resolveInvolvementTypes,
 } from '../../involvements';
+import { selfDids } from '../../personProfile';
 import type { signalOrder } from '../../signalOrder';
 import { deriveSlug } from '../../utils';
 import type { SpaceStore } from '../SpaceStore';
@@ -211,7 +212,8 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
       const node = await CollectionBlock.findOne(p, { where: { id: nodeId } });
       if (!node) return;
       if (attending) await node.addParticipants(me);
-      else await node.removeParticipants(me);
+      // Leaving takes off the entry each of my devices made, or the one from my laptop keeps me going.
+      else for (const did of selfDids(session.me()?.dids ?? me)) await node.removeParticipants(did);
     } catch (error) {
       console.error('SpaceStore: could not update attendance', error);
       toasts.error('Could not update your RSVP');

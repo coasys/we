@@ -33,6 +33,7 @@ const stores = {
   datasetStore: { currentDataset: () => ({ id: 'ds', handle: {} }) },
   sessionStore: { me: () => ({ did: 'did:me' }) },
   spaceStore: { mutedDids: () => [] },
+  profileStore: { personOf: (did: string) => did },
   // The composition's operation runner: what the badge invokes, recorded here.
   operations: {
     invoke: async (name: string, args: Record<string, unknown>) => {

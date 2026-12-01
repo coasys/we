@@ -114,7 +114,7 @@ export const postsList: SchemaNode = {
               */
               $myComments: {
                 from: 'thread',
-                where: { kind: 'reply', author: { $: 'me.did' } },
+                where: { kind: 'reply', author: { $: 'identity.ownDids' } },
                 count: true,
               },
             },
@@ -165,14 +165,14 @@ export const postsList: SchemaNode = {
                       type: '$if',
                       props: {
                         condition: {
-                          $: "count(presence.online.filter(p, p.did != me.did && p.activities.exists(a, a.type == 'edit' && a.nodeId == post.id)))",
+                          $: "count(presence.online.filter(p, !(p.did in identity.ownDids) && p.activities.exists(a, a.type == 'edit' && a.nodeId == post.id)))",
                         },
                         then: {
                           type: 'we-badge',
                           props: { tone: 'warning', size: 'sm' },
                           children: [
                             {
-                              $: "`${presence.online.filter(p, p.did != me.did && p.activities.exists(a, a.type == 'edit' && a.nodeId == post.id)).map(p, p.name).join(', ')} editing`",
+                              $: "`${presence.online.filter(p, !(p.did in identity.ownDids) && p.activities.exists(a, a.type == 'edit' && a.nodeId == post.id)).map(p, p.name).join(', ')} editing`",
                             },
                           ],
                         },
@@ -189,7 +189,7 @@ export const postsList: SchemaNode = {
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'post.author == me.did' },
+                            condition: { $: 'post.author in identity.ownDids' },
                             then: {
                               type: 'Row',
                               props: { gap: '100' },
