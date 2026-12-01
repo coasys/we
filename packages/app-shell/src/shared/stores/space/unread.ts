@@ -199,13 +199,19 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
     const root = datasetStore.rootDataset();
     if (!root || !did) return;
     try {
-      await runCore('setAgentMuted', { did, muted, description }, root.handle);
-      // What the operation leaves: one record while muted, none after. Its id is not needed to read it.
       const rows = untrack(mutedAgents);
+      // A mute covers the person, so an unmute does too: whichever of their DIDs was muted, unmuting
+      // them through any other one clears it, or it would be listed again under every DID.
+      const persons = deps.persons;
+      const person = persons?.personOf(did);
+      const covered = (other: string) => other === did || (!!persons && persons.personOf(other) === person);
+      const targets = muted ? [did] : [...new Set([did, ...rows.map((m) => m.did).filter((d) => d && covered(d))])];
+      for (const target of targets) await runCore('setAgentMuted', { did: target, muted, description }, root.handle);
+      // What the operation leaves: one record while muted, none after. Its id is not needed to read it.
       if (muted) {
         if (!rows.some((m) => m.did === did)) setMutedAgents([...rows, { did, description } as MutedAgent]);
-      } else if (rows.some((m) => m.did === did)) {
-        setMutedAgents(rows.filter((m) => m.did !== did));
+      } else if (rows.some((m) => covered(m.did))) {
+        setMutedAgents(rows.filter((m) => !covered(m.did)));
       }
     } catch (error) {
       console.error('SpaceStore: could not update mute list', error);
