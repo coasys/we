@@ -46,7 +46,7 @@ flagged initial), makes the writes in `then.writes` in order, and checks the lat
 `then.expect` (and that it is not initial), once the answers have [settled](live.md#the-sequence-of-answers).
 
 A write is `{ op, entity, id, fields? }` with `op` one of `create`, `update`, `delete`, as
-[Records](../records/README.md#writes) defines them, or `{ op: "add", entity, id, relation, target }`,
+[Records: writes](../records/writes.md) defines them, or `{ op: "add", entity, id, relation, target }`,
 which adds `target` to a to-many relation.
 
 A case with `subscribe: false` checks that the answer after the writes is still the first one.
