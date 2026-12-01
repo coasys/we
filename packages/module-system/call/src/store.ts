@@ -2389,7 +2389,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
      */
     stageReveal,
     /**
-     * Whether the call-settings popover is up — the gear's flag, now the menu line's too.
+     * Whether the call-settings popover is up — its `open`, so the menu line can open it as the gear does.
      *
      * Unmarked plumbing like `stageOpen`: a space template has no business reaching into the call's
      * chrome, and it could not — `modules.call.*` outside the chrome surface is empty.
@@ -2908,8 +2908,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
     /** Put the video away. The panel declaration's `close`, so the titlebar has a way to dismiss it. */
     closeStage: () => setVisible(false),
     /**
-     * Open or close the call-settings popover — the gear while the row is roomy, the menu line it
-     * folds into below `base`.
+     * Open or close the call-settings popover from the menu line the gear folds into below `base`.
+     * The gear needs none: it is the popover's own trigger, reported through `setCallSettingsOpen`.
      *
      * Unmarked, like the stage plumbing beside it: chrome-tier vocabulary a fragment calls, not
      * state a template asks for.
@@ -2917,6 +2917,11 @@ export function createCallStore(deps: ModuleStoreDeps) {
     toggleCallSettings: () => setSettingsOpen(!settingsOpen()),
     /** Close the popover outright — the panel's own ×, and teardown's. */
     closeCallSettings: () => setSettingsOpen(false),
+    /**
+     * What the popover says it did on its own — the gear pressed, a click outside, Escape — so the
+     * flag follows the panel rather than holding it open after it has gone.
+     */
+    setCallSettingsOpen: (open: boolean) => setSettingsOpen(open),
 
     /**
      * Give this participant the stage, or take it back if they already have it.

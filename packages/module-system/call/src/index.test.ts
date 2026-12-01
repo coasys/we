@@ -363,6 +363,52 @@ describe('the gear below the narrow breakpoint', () => {
     // desync waiting for the second press.
     expect(JSON.stringify(popover)).not.toContain("$setLocal: 'open'");
   });
+
+  it('draws the panel in the top layer, opened by the store from either opener', () => {
+    /*
+      The panel was a Column positioned absolutely inside the stage, which clips what overflows it:
+      in a small call card the header and the topology section were cut off at the card's top edge.
+      A `we-popover` draws its content in the top layer, out of every ancestor's overflow, and keeps
+      it inside the window. Its `open` is the store's flag, so the menu line opens it as the gear
+      does, and the popover writes back whatever it does on its own — a click outside, Escape.
+    */
+    const popover = walk(chrome()).find(
+      (node) => node.type === 'we-popover' && JSON.stringify(node).includes('Quality preference'),
+    ) as SchemaNode;
+    expect(popover, 'Call settings is not a we-popover').toBeDefined();
+    expect(props(popover).open).toEqual({ $: 'modules.call.settingsOpen' });
+    expect(props(popover).onOpenChange).toEqual({
+      $invoke: 'modules.call.setCallSettingsOpen',
+      args: [{ $: 'event.detail.open' }],
+    });
+
+    const [trigger, content] = (popover.children ?? []) as SchemaNode[];
+    expect(trigger.slot).toBe('trigger');
+    expect(content.slot).toBe('content');
+    expect(JSON.stringify(content)).toContain('Quality preference');
+    // Placed by the popover alone: a position of its own would be the second mechanism, and clipped.
+    expect(props(content).position).toBeUndefined();
+
+    // The gear is the trigger, gated on the row having room; the trigger itself is not, so below
+    // `base` the panel still has a box to open from — as tall as the bar, or an empty row measures
+    // as a point at the bar's middle and the panel opens over the buttons.
+    expect(props(trigger).alignSelf).toBe('stretch');
+    const gear = walk(trigger).find(
+      (node) => node.type === 'we-button' && walk(node).some((icon) => props(icon).name === 'gear'),
+    ) as SchemaNode;
+    expect(gear, 'no gear in the trigger').toBeDefined();
+    expect(lineage(trigger, gear)?.some((node) => node.type === '$if')).toBe(true);
+    // Its press is the popover's: a store toggle as well would flip the flag twice.
+    expect(props(gear).onClick).toBeUndefined();
+    // A screen reader hears the state on the button it focuses, not on the popover's wrapper.
+    expect(props(gear).expanded).toEqual({ $: 'modules.call.settingsOpen' });
+
+    // The menu line's write lands on the flag the popover's `open` reads.
+    const line = walk(chrome()).find(
+      (node) => node.type === 'we-menu-item' && JSON.stringify(props(node).onSelect).includes('toggleCallSettings'),
+    );
+    expect(line, 'no Call settings line in the menu').toBeDefined();
+  });
 });
 
 /**

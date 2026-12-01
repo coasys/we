@@ -1579,6 +1579,12 @@ Supports selected and active states; `tone: 'danger'` marks a destructive item.
   Props: page: number = 1, total: number = 1, siblings: number = 1, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-popover (LayoutElement) — Low-level floating panel anchored to a trigger element.
 Use DropdownMenu component for dropdown menus.
+
+It opens and closes itself — its trigger, a click outside, Escape, a dismiss from its content — and
+says so each time with `openchange` (`{ open }`, bound as `onOpenChange`). Setting `open` opens or
+closes it from outside and raises nothing. Together they let `open` live in a store: bind it, and
+write the store back from `openchange`, so an opener that is not the trigger still works and the
+store never says open over a panel that has closed.
   Props: open: boolean = false, placement: 'top' | 'bottom' | 'left' | 'right' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'left-start' | 'left-end' | 'right-start' | 'right-end' = 'bottom', popoverElement: HTMLElement, triggerElement: HTMLElement
 - we-progress-bar (DesignSystemElement)
   Props: value: number = 0, max: number = 100, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', label: string = ''

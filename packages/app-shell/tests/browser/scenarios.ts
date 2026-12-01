@@ -6,6 +6,7 @@
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
 import { resolveParts } from '@shared/registries/moduleParts';
+import { callModule } from '@we/module-call';
 import { feedView } from '@we/module-feed';
 import { transcriptLines } from '@we/module-transcribe';
 import {
@@ -2275,6 +2276,88 @@ const coasysBar = (): Scenario => {
 };
 
 /**
+ * The call module's own stage — one participant and the bar under them — in a docked card of a given
+ * height, at the bottom of a window-sized column, as the call sits in a small window.
+ *
+ * The card clips what overflows it and is positioned, as the dock's panel is, so anything the stage
+ * draws in its own box past the card's edge is cut off there. The store is a stand-in holding what
+ * the stage reads; `settingsOpen` is a real signal, so the gear, the menu line and the popover's own
+ * dismissals all move the same flag the module's store would.
+ */
+const callStageCard = (cardHeight: string): Scenario => {
+  /*
+    The module registry is not running here, so its one `$part` is drawn from the module's own parts
+    and its `$slot` anchors — where other modules contribute — draw nothing, as with nobody joined.
+  */
+  const inline = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.flatMap((child) => (isSlot(child) ? [] : [inline(child)]));
+    if (!node || typeof node !== 'object') return node;
+    const record = node as SchemaNode;
+    if (record.type === '$part') {
+      const id = String((record.props as { id?: unknown } | undefined)?.id ?? '').replace(/^call\./, '');
+      const part = callModule.contributes?.parts?.[id];
+      // A part is a node, or a node with what describes it — the registry's own reading.
+      return inline(part && 'node' in part && !('type' in part) ? part.node : part);
+    }
+    return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, inline(value)]));
+  };
+  const isSlot = (node: unknown) => (node as SchemaNode | undefined)?.type === '$slot';
+  const stage = inline(callModule.contributes?.panels?.find((panel) => panel.name === 'stage')?.node) as SchemaNode;
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '640px', ay: 'end', bg: 'page' },
+      children: [
+        {
+          type: 'Column',
+          props: {
+            width: '100%',
+            height: cardHeight,
+            position: 'relative',
+            overflow: 'hidden',
+            bg: 'surface',
+            border: '1px solid border',
+            r: '300',
+          },
+          children: [{ type: '$surface', children: [stage] }],
+        },
+      ],
+    },
+    tables: {},
+    stores: {
+      sessionStore: { testPeople: false },
+      modules: {
+        call: {
+          active: true,
+          tiles: [{ id: 'did:me', isSelf: true, name: 'Me', stream: null }],
+          media: { audioEnabled: true, videoEnabled: false, screenSharing: false },
+          connectionInfo: { meshLimitReached: false },
+          topology: 'mesh',
+          qualityPreference: 'medium',
+          hasSessionBackend: true,
+          callConfigSupported: true,
+          switchingTopology: false,
+          elsewhere: false,
+          tilesHidden: false,
+          focusedId: '',
+          stageTemplate: '1fr / 1fr',
+          stageRows: 1,
+          get settingsOpen() {
+            return settingsOpen();
+          },
+          toggleCallSettings: () => setSettingsOpen(!settingsOpen()),
+          closeCallSettings: () => setSettingsOpen(false),
+          setCallSettingsOpen: (open: boolean) => setSettingsOpen(open),
+          setStageBox: () => {},
+          setArrangement: () => {},
+        },
+      },
+    },
+  };
+};
+
+/**
  * A running call's bar: Live, the way to the interpretation panel and the transcript export at its end,
  * beside Page and Canvas, in Glow.
  */
@@ -3186,6 +3269,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'perf:feedLines': (scale) => feedLinesAt(scale ?? 50),
   'coasys:space-feed': coasysSpaceFeed,
   'coasys:bar': coasysBar,
+  'call:stage-small-card': () => callStageCard('240px'),
+  'call:stage-tall-card': () => callStageCard('560px'),
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'coasys:calls-page': coasysCallsPage,

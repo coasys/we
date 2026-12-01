@@ -8,6 +8,7 @@
 import { POPOVER_DISMISS } from '@we/design-types';
 import { describe, expect, it } from 'vitest';
 
+import { getStaticDSStyles } from '../shared/helpers';
 import Popover from './popover';
 
 const css = () => {
@@ -27,6 +28,12 @@ describe('the box it does not take', () => {
   it('generates none, and neither does its trigger', () => {
     expect(css()).toContain('display: var(--we-popover-host-display, contents)');
     expect(css()).toMatch(/\[part='trigger'\][^}]*display:\s*contents/);
+  });
+
+  it('says so in the variable the design-system sheet reads, whose own fallback is a box', () => {
+    // That sheet is adopted after the component's and wins the tie, so a fallback alone loses.
+    expect(getStaticDSStyles('popover')).toContain('display: var(--we-popover-host-display, flex)');
+    expect(css()).toMatch(/--we-popover-host-display:\s*contents/);
   });
 });
 
@@ -151,5 +158,86 @@ describe('content can say it is done with the popover', () => {
     host.parentElement!.addEventListener(POPOVER_DISMISS, (e) => asked.push(e));
     host.dispatchEvent(new CustomEvent(POPOVER_DISMISS, { bubbles: true, composed: true }));
     expect(asked).toHaveLength(1);
+  });
+});
+
+describe('open can live outside it', () => {
+  /*
+    A panel with two openers — its trigger, and a menu line elsewhere that cannot reach the popover —
+    keeps `open` in a store. That needs the popover to say when it opened or closed ITSELF, or the
+    store goes on saying open over a panel a click outside has already closed, and the next press
+    of the × or the menu line does nothing. And it must say nothing when the store set it, or the
+    store hears its own write back as a choice.
+  */
+  const mount = async () => {
+    const host = document.createElement('we-popover') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+      open: boolean;
+    };
+    const trigger = document.createElement('button');
+    trigger.slot = 'trigger';
+    host.append(trigger);
+    document.body.append(host);
+    await host.updateComplete;
+    const heard: boolean[] = [];
+    host.addEventListener('openchange', (e) => heard.push((e as CustomEvent<{ open: boolean }>).detail.open));
+    return { host, trigger, heard };
+  };
+
+  it('says so when its trigger opens and closes it', async () => {
+    const { host, trigger, heard } = await mount();
+    trigger.click();
+    await host.updateComplete;
+    trigger.click();
+    await host.updateComplete;
+    expect(heard).toEqual([true, false]);
+  });
+
+  it('says so when Escape, the browser or its content closes it', async () => {
+    const { host, heard } = await mount();
+    const panel = host.shadowRoot!.querySelector('[popover]')!;
+
+    host.open = true;
+    await host.updateComplete;
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await host.updateComplete;
+
+    host.open = true;
+    await host.updateComplete;
+    const closed = new Event('toggle') as Event & { newState?: string };
+    closed.newState = 'closed';
+    panel.dispatchEvent(closed);
+    await host.updateComplete;
+
+    host.open = true;
+    await host.updateComplete;
+    panel.dispatchEvent(new CustomEvent(POPOVER_DISMISS, { bubbles: true, composed: true }));
+    await host.updateComplete;
+
+    expect(heard).toEqual([false, false, false]);
+  });
+
+  it('says nothing when `open` is set from outside, nor when the browser follows that', async () => {
+    const { host, heard } = await mount();
+    const panel = host.shadowRoot!.querySelector('[popover]')!;
+    host.open = true;
+    await host.updateComplete;
+    const opened = new Event('toggle') as Event & { newState?: string };
+    opened.newState = 'open';
+    panel.dispatchEvent(opened);
+    host.open = false;
+    await host.updateComplete;
+    expect(heard).toEqual([]);
+  });
+
+  it('does not bubble, so a popover inside another is not mistaken for it', async () => {
+    const { host } = await mount();
+    const above: Event[] = [];
+    host.parentElement!.addEventListener('openchange', (e) => above.push(e));
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    host.open = true;
+    await host.updateComplete;
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(above).toEqual([]);
   });
 });
