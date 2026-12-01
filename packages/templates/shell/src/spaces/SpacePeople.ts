@@ -290,7 +290,7 @@ const memberRow: SchemaNode = {
     {
       type: 'we-text',
       props: { flex: '1', truncate: true },
-      children: [{ $: "member.did == me.did ? member.name + ' (you)' : member.name" }],
+      children: [{ $: "member.did in identity.ownDids ? member.name + ' (you)' : member.name" }],
     },
     { type: 'Row', props: { gap: '100', wrap: true, ay: 'center' }, children: [memberBadges] },
     memberRoleMenu,

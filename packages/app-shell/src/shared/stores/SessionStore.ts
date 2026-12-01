@@ -31,6 +31,7 @@ import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import type { PlatformAdapter } from '../platform/types';
+import { selfAcrossDevices } from '../selfAcrossDevices';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
 import type { ChatStore } from './ChatStore';
@@ -49,9 +50,19 @@ export type BootState = 'initialising' | 'login' | 'createAgent' | 'finishing' |
 const SESSION_TIMEOUT_MESSAGE =
   'Your account is taking longer than usual to start. It may still be finishing — try again in a moment.';
 
-/** The authenticated identity as the shell holds it — neutral `id` plus the backend's own fields
- * (`did` is template-facing vocabulary: `$me.did`). */
-export type SessionIdentity = AgentIdentity & { did?: string };
+/**
+ * The authenticated identity as the shell holds it — neutral `id` plus the backend's own fields
+ * (`did` is template-facing vocabulary: `$me.did`).
+ *
+ * `did` is this device's key, the `author` of everything it writes. `person` and `dids` are the same
+ * agent across all of its devices (see `shared/selfAcrossDevices.ts`): host fields, which a template
+ * reads only as `identity.ownDids` — never on `me`.
+ */
+export type SessionIdentity = AgentIdentity & {
+  did?: string;
+  person?: string;
+  dids?: string[];
+};
 
 export interface SessionStore {
   // State
@@ -83,6 +94,12 @@ export interface SessionStore {
   /** The full port bundle the connector supplied. Null until connected. */
   backendPorts: Accessor<BackendPorts | null>;
   me: Accessor<SessionIdentity | undefined>;
+  /**
+   * Every DID that is the person signed in: this device's key first, their other devices' keys, then
+   * the person's own DID. `[me.did]` without a key log, and empty with nobody signed in. Templates
+   * read it as `identity.ownDids`, the one answer to "is this me".
+   */
+  ownDids: Accessor<string[]>;
   port: Accessor<number | undefined>;
   token: Accessor<string | undefined>;
   serverUrl: Accessor<string | undefined>;
@@ -275,6 +292,16 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const [agentSession, setAgentSession] = flag<AgentSessionPort | null>(null);
   const [lifecycle, setLifecycle] = flag<DatasetLifecyclePort | null>(null);
   const [me, setMe] = flag<SessionIdentity | undefined>(undefined);
+  // Held as one string, so a `me` replaced with the same DIDs hands back the same list.
+  const ownDidsKey = memo(() => {
+    const self = me();
+    const did = self?.did ?? self?.id;
+    return (self?.dids?.length ? self.dids : did ? [did] : []).join('\n');
+  });
+  const ownDids = memo(() => {
+    const key = ownDidsKey();
+    return key ? key.split('\n') : [];
+  });
   const [port, setPort] = flag<number | undefined>(undefined);
   const [token, setToken] = flag<string | undefined>(undefined);
   const [serverUrl, setServerUrl] = flag<string | undefined>(undefined);
@@ -364,7 +391,22 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     const session = agentSession();
     if (!session) return;
     try {
-      setMe(await session.me());
+      const identity = (await session.me()) as SessionIdentity;
+      const did = identity.did ?? identity.id;
+      // Drawn first with what was known (this device alone, on a first read), so nothing waits on
+      // the key log to know who is signed in, and a re-read does not flicker back to one device.
+      const before = me();
+      const known =
+        before && (before.did ?? before.id) === did && before.person && before.dids
+          ? { person: before.person, dids: before.dids }
+          : { person: did, dids: did ? [did] : [] };
+      setMe({ ...identity, ...known });
+      // A key log that cannot be read now keeps what was known, rather than dropping my other devices.
+      const self = await selfAcrossDevices(did, backendPorts()?.identity, known);
+      // Set again only when the key log changed the answer: everything keyed on `me` re-reads on a
+      // new value, and without a key log there is nothing new to read.
+      const changed = self.person !== known.person || self.dids.join() !== known.dids.join();
+      if (changed && agentSession() === session) setMe({ ...identity, ...self });
     } catch (error) {
       console.error('SessionStore: refreshMe error', error);
     }
@@ -625,6 +667,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     lifecycle,
     backendPorts,
     me,
+    ownDids,
     port,
     token,
     serverUrl,
