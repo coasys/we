@@ -75,7 +75,7 @@ describe.each(reactivityPorts)('presenceStore, under %s', (_name, makePort) => {
             currentDataset: current,
             currentDatasetUri: () => current()?.sharedUri,
           },
-          profileStore: { profiles, fetchProfile },
+          profileStore: { profileFor: (did: string) => profiles().find((p) => p.did === did), fetchProfile },
           routeStore: { page },
         });
       }),

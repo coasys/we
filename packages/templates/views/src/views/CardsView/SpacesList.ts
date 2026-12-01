@@ -74,7 +74,7 @@ export const spacesList: SchemaNode = cardList({
             {
               type: '$if',
               props: {
-                condition: { $: 'spaceSettings.currentSpace.author == me.did' },
+                condition: { $: 'spaceSettings.currentSpace.author in identity.ownDids' },
                 then: {
                   type: 'Row',
                   props: { gap: '100' },
