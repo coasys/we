@@ -105,7 +105,9 @@ The ROOT node carries two more, and both are required:
   layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, shell).
   Writing contracts declares the template portable — it runs on any host with those contracts and
   modules — so a contract it names and lists in neither contracts nor optionalContracts is an error,
-  and every store member only WE has (spaceStore.…, recordStore.…) is warned about.
+  and so is every use of a store member only WE has (spaceStore.…, recordStore.…): write the
+  contract member, a $query, record.* or an op instead. A module listed in modules must be one the
+  deployment ships, and a modules.<id>.<member> must be one the module makes public.
   optionalContracts is for a contract it uses where a host provides it and does without elsewhere —
   shell, which only a host drawing app chrome provides, is the usual one. A contract's namespace read
   whole is true where the host provides it and no value where it does not, so gate those parts on it:

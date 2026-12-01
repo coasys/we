@@ -1906,6 +1906,23 @@ const NAMESPACE_OF: ReadonlyMap<string, ReadonlyMap<string, string>> = (() => {
   return out;
 })();
 
+/**
+ * WE's host-only members, by store: everything a template may name under a store's name — every
+ * classified member that is neither wiring nor a contract member, which is reached under its
+ * namespace instead. What `hostOnlyUses` counts a template's uses against, for an install to say how
+ * far a template leans on WE.
+ */
+export const WE_HOST_ONLY_MEMBERS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  Object.entries(TEMPLATE_SURFACE).map(([store, members]) => [
+    store,
+    new Set(
+      Object.entries(members)
+        .filter(([member, classification]) => classification !== WIRING && !NAMESPACE_OF.get(store)?.has(member))
+        .map(([member]) => member),
+    ),
+  ]),
+);
+
 /** The store holding a contract namespace's member in WE, or undefined when the namespace has none. */
 export function contractHome(namespace: string, member: string): string | undefined {
   const stores = CONTRACT_HOMES[namespace];

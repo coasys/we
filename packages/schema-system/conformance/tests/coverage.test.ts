@@ -295,8 +295,19 @@ describe('validate.json covers the refusals the format names', () => {
     'validate.ref.cycle',
     'validate.scope.route-reads-root',
     'validate.node-prop.judged',
+    'validate.portable.host-only-error',
+    'validate.portable.ratchet-allows',
+    'validate.portable.ratchet-above-fails',
+    'validate.portable.ratchet-below-fails',
+    'validate.portable.ratchet-new-member-fails',
+    'validate.portable.module-member-undeclared',
+    'validate.portable.unknown-module',
+    'validate.portable.unknown-optional-module-ok',
+    'validate.builtin.must-declare',
   ];
-  const cases = (load('validate.json') as { cases: { id: string; valid: boolean; errors: unknown[] }[] }).cases;
+  const cases = (
+    load('validate.json') as { cases: { id: string; valid: boolean; errors: unknown[]; retired?: string }[] }
+  ).cases.filter((c) => !c.retired);
   it('has a case for each', () => {
     const ids = new Set(cases.map((c) => c.id));
     expect(REQUIRED.filter((id) => !ids.has(id))).toEqual([]);

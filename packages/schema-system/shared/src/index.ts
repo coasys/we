@@ -90,11 +90,14 @@ export { CATALOG_OF_FUNCTION, FUNCTION_CATALOG_OF, FUNCTION_CATALOGS, renderFunc
 export type { CatalogFunction, CatalogFunctionOption, FunctionCatalog } from './catalogs';
 
 export {
+  asBuiltIn,
   asHostChrome,
   buildValidationContext,
+  requiresIssues,
   validateSchema,
   validateSemantic,
   withEntities,
+  withHostOnlyBaseline,
   withHostOnlyReport,
   withOperations,
   controlShapedBoxes,

@@ -88,6 +88,8 @@ export interface PendingBundleInstall {
   modulesToTurnOn: string[];
   /** Modules this deployment does not have at all, by id: those parts of the app stay empty. */
   modulesNotInBuild: string[];
+  /** "Works only in WE: …" where it names members no other host has; empty otherwise. Never a refusal. */
+  weOnly: string;
   recordTypes: string[];
   /** Whether the app needs a space set up for it — it brings record types or sections. */
   needsSpace: boolean;
@@ -488,6 +490,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         blocked: judged.blocked,
         modulesToTurnOn: judged.modulesToTurnOn.map((module) => module.name),
         modulesNotInBuild: judged.modulesNotInBuild,
+        weOnly: judged.weOnly ?? '',
         recordTypes,
         needsSpace: recordTypes.length > 0 || judged.adds.sections.length > 0 || judged.adds.workflows.length > 0,
         display: bundle.display?.spaces ?? '',

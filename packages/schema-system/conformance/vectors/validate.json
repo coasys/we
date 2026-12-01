@@ -1461,6 +1461,11 @@
     {
       "id": "validate.requires.host-only-warned",
       "note": "a template that writes contracts declares itself portable, so a member only its first host has is warned about",
+      "retired": "such a member is an error in a portable template, not a warning: validate.portable.host-only-error"
+    },
+    {
+      "id": "validate.portable.host-only-error",
+      "note": "a template that writes contracts declares itself portable, so a member only its first host has is an error",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1483,12 +1488,294 @@
           }
         ]
       },
-      "valid": true,
-      "errors": [],
-      "warnings": [
+      "valid": false,
+      "errors": [
         {
           "at": ["meta", "requires"],
-          "message": "Declares what it requires (meta.requires.contracts), so it is meant to run on any host providing those, but it uses members only WE has. WE-host-only: 1 use of 1 store member outside every host contract. None has one yet: spaceStore.myMentions."
+          "message": "Uses spaceStore.myMentions once, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts)."
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.ratchet-allows",
+      "note": "a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "spaceStore.myMentions.length"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "spaceStore.myMentions": 1
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.portable.ratchet-above-fails",
+      "note": "a use past the baseline is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "spaceStore.myMentions.length"
+              }
+            ]
+          },
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "spaceStore.myMentions"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "spaceStore.myMentions": 1
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires"],
+          "message": "Uses spaceStore.myMentions 2 times, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts). Its recorded baseline allows once."
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.ratchet-below-fails",
+      "note": "a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "spaceStore.myMentions.length"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "spaceStore.myMentions": 2
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires"],
+          "message": "Uses spaceStore.myMentions once, below the 2 its recorded baseline holds: lowered; run `pnpm validate:schemas --lower-baseline` and commit it."
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.ratchet-new-member-fails",
+      "note": "a member the baseline does not hold is an error, however few its uses",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "spaceStore.myMentions.length"
+              }
+            ]
+          },
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "sessionStore.bootState"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": {
+        "spaceStore.myMentions": 1
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires"],
+          "message": "Uses sessionStore.bootState once, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts). Its recorded baseline does not hold it."
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.module-member-undeclared",
+      "note": "a module member the module does not declare public is an error: a module's store cannot hide a host member",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "modules": ["call"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "modules.call.notAMember"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: Unknown member \"notAMember\" on modules.call. A module's store is private unless it marks a member public (column 0)"
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.unknown-module",
+      "note": "a module in modules that the deployment does not ship is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "modules": ["nowhere"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "modules", 0],
+          "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, flux, polls"
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.unknown-optional-module-ok",
+      "note": "a module in optionalModules that the deployment does not ship is never reported: what reads it draws nothing",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "optionalModules": ["nowhere"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$if",
+            "props": {
+              "condition": {
+                "$": "modules.nowhere"
+              },
+              "then": {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "modules.nowhere.count"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.builtin.must-declare",
+      "note": "one of the deployment's own space or view templates must write meta.requires.contracts",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "builtIn": true,
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires"],
+          "message": "A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: [] for none), and its function catalogs and modules beside them."
         }
       ]
     },

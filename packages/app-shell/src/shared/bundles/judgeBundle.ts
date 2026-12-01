@@ -20,13 +20,20 @@ import {
   type Bundle,
   bundleThemes,
   declaredModules,
+  hostOnlyUses,
   type SchemaNode,
   TEMPLATE_SCHEMA_VERSION,
   type TemplateSchema,
 } from '@we/schema-shared';
 
 import { operationSurface } from '../registries/operationGroups';
-import { APP_TIER, type CapabilityGroup, PRE_SIGN_IN_TIER, SPACE_TIER } from '../registries/templateSurface';
+import {
+  APP_TIER,
+  type CapabilityGroup,
+  PRE_SIGN_IN_TIER,
+  SPACE_TIER,
+  WE_HOST_ONLY_MEMBERS,
+} from '../registries/templateSurface';
 import { acceptTemplate, describeCapabilities } from '../templateAcceptance';
 
 /** What the judge needs to know about this build and this agent. */
@@ -84,6 +91,12 @@ export interface BundleJudgement {
   modulesToTurnOn: { id: string; name: string }[];
   /** Modules this build does not have. Those parts of the app will be empty; nothing can fix that here. */
   modulesNotInBuild: string[];
+  /**
+   * "Works only in WE: …", where any piece names a member outside every host contract, said in a
+   * sentence. A label, never a refusal: such an app installs and works here, and the person is told
+   * it would not elsewhere.
+   */
+  weOnly?: string;
 }
 
 /**
@@ -120,6 +133,8 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
   const groups = new Set<CapabilityGroup>();
   const blocked = new Set<string>();
   const modules = new Set<string>();
+  /** Every member outside every host contract a piece names. */
+  const hostOnly = new Set<string>();
 
   /*
     Its own operations are not registered until it is installed, so a template of its invoking one
@@ -151,6 +166,7 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     accepted.blocked.forEach((reference) => blocked.add(reference.path));
     accepted.refusedElements.forEach((tag) => blocked.add(`<${tag}>`));
     for (const id of [...deps.requiredBy(accepted.schema), ...modulesNamedBy(accepted.schema)]) modules.add(id);
+    for (const use of hostOnlyUses(accepted.schema, WE_HOST_ONLY_MEMBERS)) hostOnly.add(use.member);
   };
 
   const shells = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
@@ -247,6 +263,11 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       .filter((id) => deps.hasModule(id) && !deps.moduleInstalled(id))
       .map((id) => ({ id, name: deps.moduleName(id) })),
     modulesNotInBuild: needed.filter((id) => !deps.hasModule(id)),
+    ...(hostOnly.size
+      ? {
+          weOnly: `Works only in WE: uses ${hostOnly.size} member${hostOnly.size === 1 ? '' : 's'} no other host has`,
+        }
+      : {}),
   };
 }
 

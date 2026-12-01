@@ -10,7 +10,9 @@ disagree ([Conventions](../README.md#conventions)).
 
 Every file is `{ "version": 1, "cases": [ … ] }`, with `version` the file's own format version.
 Every case carries `id`, unique in its file and stable (**case ids are append-only**: a case is
-never renamed or reused), and `note`, one line saying what it pins.
+never renamed or reused), and `note`, one line saying what it pins. A case whose rule no longer holds
+is retired rather than removed: it keeps its `id` and `note`, carries `retired`, saying why, and
+nothing else, and a runner skips it.
 
 | File                     | Family            | Input → output                                                                                     | Kind              |
 | ------------------------ | ----------------- | -------------------------------------------------------------------------------------------------- | ----------------- |
@@ -114,7 +116,7 @@ is still `anchored`.
 
 **render.** See [below](#render).
 
-**validate.** `{ id, note, document, modules?, valid, errors }`. Judge `document` as a whole: a template (it
+**validate.** `{ id, note, document, modules?, baseline?, builtIn?, valid, errors }`. Judge `document` as a whole: a template (it
 has `meta`) or, without `meta`, a node on its own. `errors` lists each error as `{ at, message }`,
 where `at` is the path from the document's root as a list of segments (keys as text, list positions
 as numbers) — the position in the document as [expanded](nodes.md#shared-shapes-defs-and-ref), so a
@@ -124,7 +126,12 @@ a validator advises is its own, except in a case whose point is a warning the fo
 case carries `warnings`, as `errors`, and a validator SHOULD warn at each of its paths (the
 `validate.scope.*-advice` cases). The cases name only the core catalog's vocabulary and the function
 catalogs. A case about a module's functions carries `modules`, `{ id, functions }[]`: modules the
-catalog is judged with, each lending the functions named.
+catalog is judged with, each lending the functions named. A case about a deployment holding a
+portable template to a recorded baseline ([Declaring](catalogs.md#declaring-what-a-template-requires))
+carries `baseline`, `{ "<store.member>": count }`: the host-only uses the template is allowed, where
+a use above it, a member it does not hold and a count below it are each an error. A case with
+`builtIn: true` judges `document` as one of the deployment's own space or view templates, which must
+write `meta.requires.contracts`.
 
 **safety.** A host family: a renderer-only implementation MAY skip it. A render case (below) with `grants`, the [capability groups](safety.md#capability-grants)
 the template is granted, and `confirm`, the person's answer to every confirmation the host asks

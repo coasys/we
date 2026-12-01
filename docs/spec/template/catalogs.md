@@ -105,8 +105,11 @@ own), may name whatever that host offers, and is checked as before.
 - wherever `optionalContracts` is written, an id in it that is not a contract.
 
 **Writing `contracts` declares the template portable**: it runs on any host that provides those
-contracts and modules. A validator SHOULD warn about every [host-only](../host-contracts/README.md#we-host-only)
-member such a template uses, since it would not run elsewhere. `contracts: []` is a template that
+contracts and modules. A validator MUST report each [host-only](../host-contracts/README.md#we-host-only)
+member such a template uses as an error, since it would not run elsewhere; a deployment MAY hold its
+own templates to a recorded baseline while they convert, a count per member that a template may not
+rise above and is lowered as uses are converted away, and MAY require every space and view template it
+ships to write `contracts`. `contracts: []` is a template that
 needs no contract at all, only records and operations. `modules` written alone keeps the older
 meaning — a template for its own host saying which modules it leans on — and does not declare the
 template portable; nor does `functions` written alone.
@@ -124,7 +127,10 @@ A module in `optionalModules` does none of this. A host MUST install the templat
 NOT report it as missing, and MUST NOT keep it on for the template's sake. Listing a module there
 only tells a validator the template names it knowingly.
 
-A validator that knows the deployment's modules reports a module in `modules` that it lacks.
+A validator that knows the deployment's modules reports as an error a module in `modules` that it
+lacks, and a member of a module's store (`modules.<id>.<member>`) that the module does not declare
+public; a module's store cannot stand in for a host member. It never reports a module in
+`optionalModules` as missing: what a template reads of one draws no value where it is absent.
 
 A contract in `optionalContracts` is the same promise for a contract. A host that does not provide it
 MUST still draw the template; reading the contract's namespace whole is then no value, where a host
@@ -145,12 +151,14 @@ that provides it reads `true` ([Reach](expressions.md#reach)), so a template dra
 
 Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts) (`TemplateMeta.requires`),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (`checkRequires`,
-required modules), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
+required modules, `withHostOnlyBaseline`), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
 (`catalogsNamedBy`), [`catalogs/functions.ts`](../../../packages/schema-system/shared/src/catalogs/functions.ts)
 (`FUNCTION_CATALOGS`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
-(refusal at install), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
+(refusal at install), [`we-validate-schemas.ts`](../../../packages/schema-system/shared/src/cli/we-validate-schemas.ts)
+and [`portability-baseline.json`](../../../packages/schema-system/shared/portability-baseline.json)
+(WE's own templates, which must declare, and their baseline), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
 (`isUndefinedWeElement`).
-Pinned by: validate vectors `validate.requires.*`;
+Pinned by: validate vectors `validate.requires.*`, `validate.portable.*` and `validate.builtin.*`;
 [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts);
 [`templateAcceptance.test.ts`](../../../packages/app-shell/tests/templateAcceptance.test.ts).
 

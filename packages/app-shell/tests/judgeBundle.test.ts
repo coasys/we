@@ -225,6 +225,20 @@ describe('judging a bundle', () => {
     expect(judged.modulesNotInBuild).toEqual(['globe']);
   });
 
+  it('labels a bundle naming members no other host has as working only in WE, and installs it', () => {
+    expect(judged.refusals).toEqual([]);
+    // `templateStore.appTemplateId` in the app and `runtimeStore.trustAgent` in a section.
+    expect(judged.weOnly).toBe('Works only in WE: uses 2 members no other host has');
+    const { app: _app, templates, ...rest } = bundle();
+    const neutral = templates!.map((t) => ({
+      ...t,
+      children: (t.children as { children?: { $?: string }[] }[]).filter(
+        (child) => !JSON.stringify(child).includes('Store.'),
+      ),
+    }));
+    expect(judgeBundle({ ...rest, templates: neutral } as unknown as Bundle, deps).weOnly).toBeUndefined();
+  });
+
   it('refuses a template that declares a module this build does not have, naming it', () => {
     const { app: _app, templates, ...rest } = bundle();
     const declaring = templates!.map((t) =>

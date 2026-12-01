@@ -36,6 +36,7 @@ import { resolvePlacement } from '../../../app-shell/src/shared/kernels/dockLayo
 import { activePanels } from '../../../app-shell/src/shared/panelScope.ts';
 import { hostSourceBag } from '../../../app-shell/src/shared/sources/index.ts';
 import {
+  asBuiltIn,
   buildValidationContext,
   type ContextData,
   isRelativePath,
@@ -45,6 +46,7 @@ import {
   resolveQueryProp,
   scopeIsAnchored,
   validateSchema,
+  withHostOnlyBaseline,
 } from '../../shared/src/index.ts';
 import { EXPRESSION_CASES, EXPRESSION_ENVS } from './cases/expressions';
 import { FUNCTION_CATALOG_CASES } from './cases/functionCatalogs';
@@ -344,10 +346,11 @@ export function recordValidate() {
   return {
     version: 1,
     cases: VALIDATE_CASES.map((c) => {
-      const result = validateSchema(
-        structuredClone(c.document),
-        c.modules ? buildValidationContext(withModules(catalog, c.modules)) : context,
-      );
+      if (c.retired) return { id: c.id, note: c.note, retired: c.retired };
+      let judged = c.modules ? buildValidationContext(withModules(catalog, c.modules)) : context;
+      if (c.baseline) judged = withHostOnlyBaseline(judged, c.baseline);
+      if (c.builtIn) judged = asBuiltIn(judged);
+      const result = validateSchema(structuredClone(c.document), judged);
       const errors = result.errors
         .filter((e) => e.severity === 'error')
         .map((e) => ({ at: pathSegments(e.path), message: e.message }));
@@ -359,6 +362,8 @@ export function recordValidate() {
         note: c.note,
         document: c.document,
         ...(c.modules ? { modules: c.modules } : {}),
+        ...(c.baseline ? { baseline: c.baseline } : {}),
+        ...(c.builtIn ? { builtIn: c.builtIn } : {}),
         valid: errors.length === 0,
         errors,
         ...(c.warnings ? { warnings } : {}),

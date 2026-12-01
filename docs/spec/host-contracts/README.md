@@ -161,7 +161,7 @@ answers.
 A template names the contracts it needs, by id, in `meta.requires.contracts`
 ([Declaring what a template requires](../template/catalogs.md#declaring-what-a-template-requires)),
 so a host can say what it lacks before drawing. Writing the list declares the template portable, and a
-validator then errs on a contract it names but does not list and warns on every host-only member it uses.
+validator then errs on a contract it names but does not list and on every host-only member it uses.
 
 ## WE-host-only
 
@@ -170,8 +170,10 @@ nowhere else. WE writes each under the store that holds it (`spaceStore.myMentio
 in a template always means a host-only member. WE's own host has many: its account and runtime settings, its library and editor, and
 view models and writes that predate the neutral surfaces.
 
-A validator SHOULD report every host-only member a template uses, without refusing the template, and
-SHOULD name the neutral equivalent where one exists (a `$query`, a field of a record a contract
+In a template that declares itself portable (`meta.requires.contracts`), a validator MUST report each
+host-only member it uses as an error; a deployment MAY hold its own templates to a recorded baseline while they
+convert. In any other template it SHOULD report them as advice, without refusing the template. Either
+way it SHOULD name the neutral equivalent where one exists (a `$query`, a field of a record a contract
 provides, `record.*` or a declared operation). Nothing a template writes may make a host-only member
 part of a contract; only a new contract version can.
 

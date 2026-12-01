@@ -168,11 +168,32 @@ describe('meta.panels and meta.requires', () => {
     expect(messages(bad)[0]).toContain('name one with "dock"');
   });
 
-  it('warns about a required module the deployment does not ship', () => {
+  it('refuses a required module the deployment does not ship', () => {
     const result = validateSemantic(template({ type: 'we-text' }, { requires: { modules: ['polls', 'notes'] } }), ctx);
     expect(result.errors).toHaveLength(1);
-    expect(result.errors[0].severity).toBe('warning');
+    expect(result.errors[0].severity).toBe('error');
     expect(result.errors[0].message).toContain('"notes"');
+  });
+
+  it('says nothing about an optional module the deployment does not ship, read, called or placed', () => {
+    const schema = template(
+      {
+        type: '$if',
+        props: {
+          condition: { $: 'modules.notes' },
+          then: {
+            type: 'Column',
+            children: [
+              { type: 'we-text', children: [{ $: 'modules.notes.count' }] },
+              { type: 'we-text', props: { onClick: { $invoke: 'modules.notes.open' } } },
+              { type: '$part', props: { id: 'notes.list' } },
+            ],
+          },
+        },
+      },
+      { requires: { optionalModules: ['notes'] } },
+    );
+    expect(validateSemantic(schema, ctx).errors.filter((e) => e.severity !== 'info')).toEqual([]);
   });
 });
 

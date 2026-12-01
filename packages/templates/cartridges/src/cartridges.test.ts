@@ -19,7 +19,9 @@ import {
   readBundle,
   type SchemaNode,
   validateSemantic,
+  type ValidationContext,
   withEntities,
+  withHostOnlyBaseline,
 } from '@we/schema-shared';
 import {
   chooseTemplate,
@@ -53,6 +55,24 @@ import { bundleFileName, type Cartridge, cartridgeBundles, coasys, fieldGuide, t
 
 const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
 
+/**
+ * The WE-host-only uses each of WE's own templates is held to while it converts, as the schema
+ * validator holds the bundles. A cartridge's template is keyed as its bundle keys it: by the id an
+ * install gives it (`species`, the shell as `shell`, Coasys's as `space`) and the bundle's file.
+ */
+const portabilityBaseline = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, '../../../schema-system/shared/portability-baseline.json'), 'utf-8'),
+) as { templates: Record<string, Record<string, number>> };
+
+function heldTo(cartridge: Cartridge, id: string, context: ValidationContext): ValidationContext {
+  const piece =
+    id === cartridge.id ? 'shell' : id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id;
+  return withHostOnlyBaseline(
+    context,
+    portabilityBaseline.templates[`${piece}@bundles/${bundleFileName(cartridge.id)}`] ?? {},
+  );
+}
+
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
   const base = buildValidationContext(contextData);
   const context = withShapes
@@ -62,7 +82,7 @@ function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
       )
     : base;
   return [cartridge.shell, ...cartridge.sections].flatMap((template) =>
-    validateSemantic(template, context)
+    validateSemantic(template, heldTo(cartridge, template.id, context))
       .errors.filter((e) => e.severity === 'error')
       .map((e) => `${template.id}: ${e.path}: ${e.message}`),
   );
@@ -140,7 +160,7 @@ describe('the Coasys cartridge', () => {
   it('is valid as it stands', () => {
     const context = buildValidationContext(contextData);
     const errors = [coasys.app!, coasys.shell, ...(coasys.pages ?? [])].flatMap((template) =>
-      validateSemantic(template, context)
+      validateSemantic(template, heldTo(coasys, template.id, context))
         .errors.filter((e) => e.severity === 'error')
         .map((e) => `${template.id}: ${e.path}: ${e.message}`),
     );

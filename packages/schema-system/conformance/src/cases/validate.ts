@@ -25,6 +25,18 @@ export interface ValidateCase {
    * lends — for a case about a module's functions, so it names none of a real deployment's modules.
    */
   modules?: { id: string; functions: string[] }[];
+  /**
+   * The WE-host-only uses, by member, the deployment holds a portable `document` to while it converts
+   * — for a case about that baseline. Absent, a portable template is allowed none.
+   */
+  baseline?: Record<string, number>;
+  /** Judge `document` as one of the deployment's own space or view templates. */
+  builtIn?: true;
+  /**
+   * Why the rule the case pinned no longer holds. A retired case keeps its id, so nothing reuses it,
+   * and is recorded with nothing to compare.
+   */
+  retired?: string;
 }
 
 const meta = { name: 'Case', description: 'A validator case', icon: 'check' };
@@ -50,7 +62,7 @@ const C = (
   id: string,
   note: string,
   document: unknown,
-  opts: { warnings?: true; modules?: ValidateCase['modules'] } = {},
+  opts: Pick<ValidateCase, 'warnings' | 'modules' | 'baseline' | 'builtIn' | 'retired'> = {},
 ): ValidateCase => ({
   id,
   note,
@@ -330,7 +342,64 @@ export const VALIDATE_CASES: ValidateCase[] = [
     'validate.requires.host-only-warned',
     'a template that writes contracts declares itself portable, so a member only its first host has is warned about',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' })]),
-    { warnings: true },
+    {
+      retired: 'such a member is an error in a portable template, not a warning: validate.portable.host-only-error',
+    },
+  ),
+  C(
+    'validate.portable.host-only-error',
+    'a template that writes contracts declares itself portable, so a member only its first host has is an error',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' })]),
+  ),
+  C(
+    'validate.portable.ratchet-allows',
+    'a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' })]),
+    { baseline: { 'spaceStore.myMentions': 1 } },
+  ),
+  C(
+    'validate.portable.ratchet-above-fails',
+    'a use past the baseline is an error',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' }), text({ $: 'spaceStore.myMentions' })]),
+    { baseline: { 'spaceStore.myMentions': 1 } },
+  ),
+  C(
+    'validate.portable.ratchet-below-fails',
+    'a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' })]),
+    { baseline: { 'spaceStore.myMentions': 2 } },
+  ),
+  C(
+    'validate.portable.ratchet-new-member-fails',
+    'a member the baseline does not hold is an error, however few its uses',
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' }), text({ $: 'sessionStore.bootState' })]),
+    { baseline: { 'spaceStore.myMentions': 1 } },
+  ),
+  C(
+    'validate.portable.module-member-undeclared',
+    "a module member the module does not declare public is an error: a module's store cannot hide a host member",
+    requiring({ contracts: [], modules: ['call'] }, [text({ $: 'modules.call.notAMember' })]),
+  ),
+  C(
+    'validate.portable.unknown-module',
+    'a module in modules that the deployment does not ship is an error',
+    requiring({ contracts: [], modules: ['nowhere'] }, [text('x')]),
+  ),
+  C(
+    'validate.portable.unknown-optional-module-ok',
+    'a module in optionalModules that the deployment does not ship is never reported: what reads it draws nothing',
+    requiring({ contracts: [], optionalModules: ['nowhere'] }, [
+      {
+        type: '$if',
+        props: { condition: { $: 'modules.nowhere' }, then: text({ $: 'modules.nowhere.count' }) },
+      },
+    ]),
+  ),
+  C(
+    'validate.builtin.must-declare',
+    "one of the deployment's own space or view templates must write meta.requires.contracts",
+    template([text('x')]),
+    { builtIn: true },
   ),
   C(
     'validate.requires.optional-contract-listed',
