@@ -475,6 +475,7 @@ function mountShell(): Stores {
     shellStore.provideModuleGate(lends.moduleGate);
     onCleanup(recordStore.provideVocabularies(lends.vocabularies));
     onCleanup(recordStore.provideContentHomes(lends.contentHomes));
+    onCleanup(recordStore.provideSpaceRecord(lends.spaceRecord));
     onCleanup(shapeStore.provideInterpretationEnroller(parts.extraction.interpretationEnroller));
     onCleanup(provideModuleHostServices(datasetLends.moduleHostServices));
     onCleanup(provideModuleHostServices(profileLends.moduleHostServices));

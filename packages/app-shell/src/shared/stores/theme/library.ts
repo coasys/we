@@ -17,6 +17,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleTheme } from '@we/schema-shared';
 
 import { distinctSignal } from '../../distinctSignal';
+import { followLive } from '../../followLive';
 import type { PlatformPort } from '../../platform/port';
 import type { SafeModeState } from '../../safeMode';
 import type { Toasts } from '../../toasts';
@@ -37,6 +38,14 @@ export function registryToThemeData(key: string): ThemeData {
     overrides: t.overrides ? JSON.stringify(t.overrides) : null,
     css: t.css,
   };
+}
+
+/**
+ * A list of themes with one written here in it: in place of the row its id already has — the read
+ * may have answered with it first — or added at the end.
+ */
+export function withTheme(list: readonly ThemeData[], theme: ThemeData): ThemeData[] {
+  return list.some((t) => t.id === theme.id) ? list.map((t) => (t.id === theme.id ? theme : t)) : [...list, theme];
 }
 
 export interface ThemeLibraryDeps {
@@ -128,76 +137,119 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     return [...builtInThemes(), ...visible, ...spaceThemes()];
   };
 
-  // Map theme record id → record for save/delete. `NewRecord` because entries arrive
-  // both from a load and from whatever a save or install just wrote, and a create carries no
-  // relations (see `NewRecord`) — nothing here reads one, an entry existing to be saved and deleted.
-  const themeRecordMap = new Map<string, NewRecord<Theme>>();
+  /*
+    The theme records behind the lists, by id, for writing and deleting one: each scope's as its live
+    read last answered — rebuilt from every page, so a theme deleted anywhere leaves it, and a space
+    left behind takes its themes with it — and, until its scope's read answers with it, a record this
+    agent has just written, so a save straight after a create addresses the record rather than making
+    a second one. `NewRecord` because a create answers with less than a read does (see `NewRecord`);
+    nothing here reads a relation off one.
+  */
+  const installedRecords = new Map<string, NewRecord<Theme>>();
+  const spaceRecords = new Map<string, NewRecord<Theme>>();
+  const written = new Map<string, { record: NewRecord<Theme>; handle: unknown }>();
 
-  async function loadSpaceThemes() {
-    const handle = datasetStore.currentDataset()?.handle;
-    if (!handle) {
-      setSpaceThemes([]);
-      return;
-    }
-    try {
-      const models = await Theme.findAll(handle);
-      for (const model of models) themeRecordMap.set(model.id, model);
-      setSpaceThemes(models.map(modelToThemeData));
-    } catch (e) {
-      console.error('ThemeStore: failed to load space themes', e);
+  /** A theme's record, and the dataset that holds it. */
+  function themeRecord(id: string): { record: NewRecord<Theme>; handle: unknown } | undefined {
+    const space = spaceRecords.get(id);
+    const spaceHandle = datasetStore.currentDataset()?.handle;
+    if (space && spaceHandle) return { record: space, handle: spaceHandle };
+    const installed = installedRecords.get(id);
+    const rootHandle = datasetStore.rootDataset()?.handle;
+    if (installed && rootHandle) return { record: installed, handle: rootHandle };
+    return written.get(id);
+  }
+
+  /** Hold a record this agent just wrote until its scope's read answers with it. */
+  function wroteTheme(record: NewRecord<Theme>, handle: unknown): void {
+    written.set(record.id, { record, handle });
+  }
+
+  /** Forget a record this agent just deleted. */
+  function forgetTheme(id: string): void {
+    written.delete(id);
+    installedRecords.delete(id);
+    spaceRecords.delete(id);
+  }
+
+  /** Put a page of one scope's records in its map, and stop holding those this agent wrote. */
+  function placeRecords(into: Map<string, NewRecord<Theme>>, models: readonly Theme[]): void {
+    into.clear();
+    for (const model of models) {
+      into.set(model.id, model);
+      written.delete(model.id);
     }
   }
 
-  async function loadInstalledThemes() {
-    const handle = datasetStore.rootDataset()?.handle;
-    // Deliberately does *not* open the gate below: with no root dataset there is nothing to load
-    // yet, and saying "loaded" here would let a custom theme's id be guessed at before its record
-    // has had any chance to arrive.
-    if (!handle) return;
-    try {
-      const models = await Theme.findAll(handle);
-      for (const model of models) themeRecordMap.set(model.id, model);
-      setInstalledThemes(models.map(modelToThemeData));
-      setThemesLoaded(true);
+  /*
+    The themes in this agent's library: one live read of the root dataset's, the same question any
+    other reader of them asks, so one subscription. A theme written here, on another device or by an
+    app being installed reaches the list with the read.
 
-      // Build visible set from AgentSettings.installedThemes HasMany
-      const prefs = datasetStore.agentSettings();
-      if (prefs) {
-        const refs = prefs.installedThemes || [];
+    Which of them pickers show is the agent's settings' (`AgentSettings.installedThemes`), read when
+    the library first answers. A library nobody has ever chosen from shows everything, and saying so
+    once is what the first answer does.
+  */
+  effect(() => {
+    const root = datasetStore.rootDataset();
+    // Deliberately leaves `themesLoaded` alone with no root dataset: there is nothing to read yet,
+    // and saying "loaded" here would let a custom theme's id be guessed at before its record has had
+    // any chance to arrive.
+    if (!root) return;
+    const handle = root.handle;
+    followLive(reactivity, Theme.query(handle, {}), {
+      store: 'ThemeStore',
+      what: 'installed themes',
+      apply: (models: Theme[], initial) => {
+        placeRecords(installedRecords, models);
+        setInstalledThemes(models.map(modelToThemeData));
+        if (!initial && untrack(themesLoaded)) return;
+        setThemesLoaded(true);
+        const prefs = untrack(datasetStore.agentSettings);
+        if (!prefs) {
+          setVisibleThemeIds(new Set(models.map((m) => m.id)));
+          return;
+        }
         const trackedIds = new Set<string>();
-        for (const ref of refs) {
+        for (const ref of prefs.installedThemes || []) {
           const id = typeof ref === 'string' ? ref : (ref as { id?: string }).id;
           if (id) trackedIds.add(id);
         }
         if (trackedIds.size === 0 && models.length > 0) {
-          // First run: auto-register all existing themes as visible
+          // First run: every theme already there is shown.
           for (const model of models) {
-            await prefs.addInstalledThemes(model).catch(() => {});
+            void prefs.addInstalledThemes(model).catch(() => {});
             trackedIds.add(model.id);
           }
         }
         setVisibleThemeIds(trackedIds);
-      } else {
-        setVisibleThemeIds(new Set(models.map((m) => m.id)));
-      }
-    } catch (e) {
-      console.error('ThemeStore: failed to load installed themes', e);
-    }
-  }
-
-  // Load installed themes when the root dataset is ready
-  effect(() => {
-    if (datasetStore.rootDataset()) void loadInstalledThemes();
+      },
+      stored: { read: () => Theme.findAll(handle) },
+    });
   });
 
-  // Load space themes when the space on screen changes
+  /*
+    The themes the space on screen holds: one live read of its dataset's, so a theme a member adds,
+    changes or deletes reaches every member's pickers while they are in the space.
+  */
   effect(() => {
-    if (datasetStore.currentDataset()) void loadSpaceThemes();
-    else setSpaceThemes([]);
+    const handle = datasetStore.currentDataset()?.handle;
+    spaceRecords.clear();
+    setSpaceThemes([]);
+    if (!handle) return;
+    followLive(reactivity, Theme.query(handle, {}), {
+      store: 'ThemeStore',
+      what: 'the space’s themes',
+      apply: (models: Theme[]) => {
+        placeRecords(spaceRecords, models);
+        setSpaceThemes(models.map(modelToThemeData));
+      },
+      stored: { read: () => Theme.findAll(handle) },
+    });
   });
 
   async function setThemeInstalled(themeId: string, visible: boolean) {
-    const model = themeRecordMap.get(themeId);
+    const model = themeRecord(themeId)?.record;
     const prefs = datasetStore.agentSettings();
     if (!model || !prefs) return;
 
@@ -229,7 +281,9 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     const slug = source.slug || source.name.toLowerCase().replace(/\s+/g, '-');
     // Raw file-storage fields resolve to `data:<mime>;base64,...` strings, so they are decoded
     // before re-encoding — otherwise the data URI itself becomes the new file's content.
-    const files = themeFiles(decodeFileAsString(source.overrides) || null, decodeFileAsString(source.css) || null);
+    const overridesText = decodeFileAsString(source.overrides) || null;
+    const cssText = decodeFileAsString(source.css) || null;
+    const files = themeFiles(overridesText, cssText);
 
     if (destination === 'space') {
       const space = datasetStore.currentDataset()?.handle;
@@ -247,32 +301,32 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
         version: source.version || 1,
         ...files,
       });
-      await loadSpaceThemes();
       toasts.success(`"${source.name}" added to this space`);
       return;
     }
 
     const root = datasetStore.rootDataset()?.handle;
     if (!root) throw new Error('Your library is not available yet');
-    /*
-      Already installed under this slug: updated in place.
-
-      Constrained to models that are actually *installed*, which means the ones living in the root
-      dataset. `themeRecordMap` is also filled by `loadSpaceThemes`, from every space visited
-      this session and never pruned, so an unconstrained slug match could bind the record to a theme
-      belonging to a *space* — and `save()` would then publish marketplace content into that space,
-      for every member, while the toast said "updated" and the installed list showed nothing new.
-      Slugs are not unique across datasets and were never meant to be.
-    */
-    const installedIds = new Set(installedThemes().map((theme) => theme.id));
-    const existing = [...themeRecordMap.values()].find((model) => installedIds.has(model.id) && model.slug === slug);
+    // Already installed under this slug: updated in place. Only among the library's own records —
+    // slugs are not unique across datasets, and a space's theme of the same slug is that space's.
+    const existing = [...installedRecords.values()].find((model) => model.slug === slug);
     if (existing) {
-      existing.name = source.name;
-      existing.icon = source.icon;
-      existing.version = source.version;
-      Object.assign(existing, files);
-      await existing.save();
-      const updated = modelToThemeData(existing);
+      await Theme.update(root, existing.id, {
+        name: source.name,
+        icon: source.icon,
+        version: source.version,
+        ...files,
+      });
+      // A library write is not an operation, so nothing predicts it: the list says it now, and the
+      // read says it again when it answers.
+      const updated: ThemeData = {
+        ...modelToThemeData(existing),
+        name: source.name,
+        icon: source.icon,
+        version: source.version,
+        overrides: overridesText,
+        css: cssText,
+      };
       setInstalledThemes(untrack(installedThemes).map((t) => (t.id === existing.id ? updated : t)));
       toasts.success(`Theme "${source.name}" updated to v${source.version}`);
       return;
@@ -285,8 +339,8 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
       version: source.version,
       ...files,
     });
-    themeRecordMap.set(model.id, model);
-    setInstalledThemes([...untrack(installedThemes), modelToThemeData(model)]);
+    wroteTheme(model, root);
+    setInstalledThemes(withTheme(untrack(installedThemes), modelToThemeData(model)));
     const settings = datasetStore.agentSettings();
     if (settings) await settings.addInstalledThemes(model);
     toasts.success(`Theme "${source.name}" installed`);
@@ -313,20 +367,24 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     const library = datasetStore.rootDataset()?.handle;
     if (!library) throw new Error('Your library is not available yet');
     const { overrides, css } = themeFiles(JSON.stringify(theme.overrides), theme.css);
-    // By slug among the installed ones only — `themeRecordMap` also holds every space's themes, and an
-    // update must never land in a space. See `installFromMarketplace`.
-    const installedIds = new Set(installedThemes().map((t) => t.id));
-    const existing = [...themeRecordMap.values()].find(
-      (model) => installedIds.has(model.id) && model.slug === theme.id,
-    );
+    // By slug among the library's own records only: an update must never land in a space.
+    const existing = [...installedRecords.values()].find((model) => model.slug === theme.id);
     if (existing) {
-      existing.name = theme.name;
-      existing.icon = theme.icon ?? 'palette';
-      existing.version = (existing.version || 1) + 1;
-      existing.overrides = overrides;
-      existing.css = css;
-      await existing.save();
-      const updated = modelToThemeData(existing);
+      await Theme.update(library, existing.id, {
+        name: theme.name,
+        icon: theme.icon ?? 'palette',
+        version: (existing.version || 1) + 1,
+        overrides,
+        css,
+      });
+      const updated: ThemeData = {
+        ...modelToThemeData(existing),
+        name: theme.name,
+        icon: theme.icon ?? 'palette',
+        version: (existing.version || 1) + 1,
+        overrides: JSON.stringify(theme.overrides),
+        css: theme.css ?? null,
+      };
       setInstalledThemes(untrack(installedThemes).map((t) => (t.id === existing.id ? updated : t)));
       setVisibleThemeIds(new Set([...untrack(visibleThemeIds), existing.id]));
       return existing.id;
@@ -340,8 +398,8 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
       overrides,
       css,
     });
-    themeRecordMap.set(model.id, model);
-    setInstalledThemes([...untrack(installedThemes), modelToThemeData(model)]);
+    wroteTheme(model, library);
+    setInstalledThemes(withTheme(untrack(installedThemes), modelToThemeData(model)));
     /*
       Visible as well as installed. Once anything is on the visible list, a theme that is not on it is
       left out of `allThemes`, which is where every theme id is looked up — so an app's templates
@@ -382,11 +440,6 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     installToSpace,
     deleteMarketplaceTheme: flow.removeListing,
     operationLoading: flow.operationLoading,
-    loadInstalledThemes,
-    // Schema-facing alias: templates re-pull the space theme list after a
-    // mutation they performed themselves (e.g. deleting a space theme),
-    // mirroring templateStore.refreshSpaceTemplates.
-    refreshSpaceThemes: loadSpaceThemes,
   } satisfies Partial<ThemeStore>;
 
   return {
@@ -400,8 +453,9 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     visibleThemeIds,
     setVisibleThemeIds,
     allThemes,
-    themeRecordMap,
-    loadSpaceThemes,
+    themeRecord,
+    wroteTheme,
+    forgetTheme,
     flow,
   };
 }

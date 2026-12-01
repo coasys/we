@@ -15,7 +15,7 @@ import type { SpaceShapeView } from '../src/shared/shapes/spaceShapes';
 import { operationRunner } from '../src/shared/stores/records/context';
 import { createRecordKinds, type RecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations } from './support/operations';
+import { testOperations, testPredictions } from './support/operations';
 
 const flush = async () => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
@@ -72,6 +72,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           operations: testOperations,
           runOp: operationRunner(sessionStore, testOperations),
         });
+        // The space store lends the id of the space's own record, which it holds.
+        kinds.provideSpaceRecord(() => (onScreen() ? SPACE : ''));
       }),
     );
     return kinds;
@@ -90,6 +92,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    // What one case's operations drew belongs to that case's backend.
+    testPredictions.clear();
   });
 
   it('offers the space’s own models first, and follows them as they are defined', () => {

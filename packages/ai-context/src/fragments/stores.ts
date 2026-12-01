@@ -870,7 +870,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       mutedDids:
         "string[] — DIDs this agent has muted, everywhere, a muted person under every DID the host knows them by. Private, held in the root dataset. A feed filters on it before rendering: { $: '!(post.author in identity.mutedDids)' }. Hides on this screen only — a neighbourhood is writable by every member, so nothing here removes anything for anyone else",
       readMarkers:
-        '{ nodeId, lastReadAt }[] — when this agent last read each node. No row means never read, so everything is unread. Read with find(identity.readMarkers, { nodeId: item.id }); a keyed map would not be indexable by a row',
+        "{ nodeId, lastReadAt }[] — when this agent last read each node of the space on screen, and no other space's. No row means never read, so everything is unread. Read with find(identity.readMarkers, { nodeId: item.id }); a keyed map would not be indexable by a row",
     },
     actions: {},
   },
@@ -1323,8 +1323,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(options: { name, description, icon?, slug?, screenshots: File[] }): publishes the current theme to the marketplace under those details. Resolves true on success',
       publishToSpace:
         '(datasetId: string, spaceName: string): copies the current theme into that space, so its members get it. Resolves true on success',
-      refreshSpaceThemes:
-        "(): re-reads the current space's themes. The list follows the space on its own; call this after a publish the subscription might have missed",
       setDefaultTheme: '(themeId: string): sets the preferred default theme (persists to AgentSettings.defaultThemeId)',
       setThemeScopeGlobal:
         "(global: boolean): persists whether a space's theme covers the whole window (true) or only the space's own content (false, the default). Takes a boolean because a switch emits one; an expression over event in the args is evaluated when the switch fires, so pass `event.detail` bare",
@@ -1398,8 +1396,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(templateId: string): removes a template this agent published from the marketplace. Only its author may',
       publishToMarketplace:
         '(options: { name, description, icon?, themeId?, slug?, screenshots: File[] }): publishes the current template to the marketplace under those details. Resolves true on success',
-      refreshSpaceTemplates:
-        "(): re-reads the current space's templates. The list follows the space on its own; call this after a publish the subscription might have missed",
       installToSpace:
         '(marketplaceTemplateId: string): copies a marketplace template into the current space, so every member of that community gets it — as opposed to installing it for yourself. Asks first, exactly as installFromMarketplace does. Pair with templateStore.operationLoading to show progress on the row being installed',
     },

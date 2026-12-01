@@ -1557,6 +1557,9 @@
     "recordStore.provideVocabularies": {
       "wiring": true
     },
+    "recordStore.provideSpaceRecord": {
+      "wiring": true
+    },
     "recordStore.provideContentHomes": {
       "wiring": true
     },
@@ -2020,14 +2023,6 @@
     "themeStore.requestNamedThemes": {
       "wiring": true
     },
-    "themeStore.loadInstalledThemes": {
-      "wiring": true
-    },
-    "themeStore.refreshSpaceThemes": {
-      "group": "appearance",
-      "kind": "action",
-      "ambient": true
-    },
     "templateStore.spaceTemplates": {
       "group": "appearance",
       "kind": "state"
@@ -2239,9 +2234,7 @@
       "wiring": true
     },
     "templateStore.refreshSpaceTemplates": {
-      "group": "appearance",
-      "kind": "action",
-      "ambient": true
+      "wiring": true
     },
     "templateStore.clearSpaceTemplates": {
       "wiring": true

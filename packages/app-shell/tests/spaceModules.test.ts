@@ -16,6 +16,7 @@ import { createSpaceModules, type SpaceModules } from '../src/shared/stores/spac
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { reactivityPorts } from './support/engines';
+import { testPredictions } from './support/operations';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 const host = { backend: 'inmemory', framework: 'solid' };
@@ -48,6 +49,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
     for (const id of registered.splice(0)) moduleRegistry.unregister(id);
+    // What one case's operations drew belongs to that case's backend.
+    testPredictions.clear();
   });
 
   interface Built {

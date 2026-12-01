@@ -9738,6 +9738,9 @@
                   "where": {
                     "nodeId": {
                       "$": "node"
+                    },
+                    "spaceUuid": {
+                      "$": "space"
                     }
                   },
                   "order": {
@@ -9772,9 +9775,6 @@
                     "$": "first(rows)"
                   },
                   "fields": {
-                    "spaceUuid": {
-                      "$": "space"
-                    },
                     "lastReadAt": {
                       "$": "invokedAt"
                     }

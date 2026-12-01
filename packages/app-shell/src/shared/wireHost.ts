@@ -115,6 +115,8 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
   // space's canvas, or with no other home, goes in the space's collection.
   bound(recordStore.provideVocabularies(space.vocabularies));
   bound(recordStore.provideContentHomes(space.contentHomes));
+  // The space's key is scoped to the space's own record, which the space store already holds.
+  bound(recordStore.provideSpaceRecord(space.spaceRecord));
   // Ticking "let AI create these" in the model wizard is the space on screen saying yes — the
   // interpretation store's, which holds what the space extracts.
   bound(shapeStore.provideInterpretationEnroller(lends.interpretation.interpretationEnroller));

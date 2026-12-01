@@ -5,9 +5,8 @@
  * Every other part asks this one what a name means (`schemaFor`) and writes through the class it names
  * (`entityClass`), so it is built first.
  */
-import type { LivePage as Page, LiveQuery } from '@we/backend-shared';
 import type { EntitySchema } from '@we/backend-shared';
-import { getEntity, getEntityForDataset, getRegisteredEntityNames, Space, TypeStyle } from '@we/entities';
+import { getEntity, getEntityForDataset, getRegisteredEntityNames, TypeStyle } from '@we/entities';
 
 import { followLive } from '../../followLive';
 import { hostSlot } from '../../hostSlot';
@@ -43,6 +42,7 @@ export interface RecordKinds extends Pick<
   | 'kinds'
   | 'plumbingClasses'
   | 'provideVocabularies'
+  | 'provideSpaceRecord'
   | 'setSpaceTypeColor'
   | 'setSpaceTypePresentation'
 > {
@@ -106,7 +106,7 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
 
   const vocabularies = hostSlot<(vocabulary: string) => string[] | undefined>();
 
-  /** The space's layer of each type's presentation, by type — filled by `reloadSpacePresentation`. */
+  /** The space's layer of each type's presentation, by type — filled by the follow below. */
   const [spacePresentation, setSpacePresentation] = reactivity.signal<Record<string, TypePresentation>>({});
 
   /** The community's own list for each vocabulary a model here draws from, where it has one. */
@@ -176,32 +176,24 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
     return schema ? titleFieldOf(schema) : '';
   }
 
-  /*
-    The space's layer of a type's presentation — see `shared/shapes/presentation.ts`. Read live, as
-    the space's key is drawn: a change somebody else makes reaches every card here.
-  */
-  /** Reads the space's layer. Answers with the space's record id, or '' when there is no space record. */
-  async function reloadSpacePresentation(): Promise<string> {
-    const dataset = datasetStore.currentDataset();
-    if (!dataset) {
-      setSpacePresentation({});
-      return '';
-    }
-    try {
-      const space = (await Space.findOne(dataset.handle)) as { id?: string } | null;
-      if (!space?.id || datasetStore.currentDataset()?.id !== dataset.id) return '';
-      const rows = (await TypeStyle.findAll(dataset.handle, {
-        parent: spaceTypeStyles(space.id),
-      })) as KeyRow[];
-      if (datasetStore.currentDataset()?.id !== dataset.id) return space.id;
-      applySpacePresentation(rows);
-      return space.id;
-    } catch (error) {
-      console.warn("RecordStore: could not read the space's presentation of its types", error);
-      return '';
-    }
+  /**
+   * The id of the space on screen's own record, lent by the space store (`provideSpaceRecord`), which
+   * holds it: built after this one, so it is handed over by the composition. Held in a signal, so the
+   * follow below asks again when it is lent and when the space changes.
+   */
+  const [spaceRecordLend, setSpaceRecordLend] = reactivity.signal<(() => string) | null>(null);
+  function provideSpaceRecord(read: () => string): () => void {
+    setSpaceRecordLend(read);
+    return () => {
+      // Only if it is still ours — see `hostSlot`.
+      if (reactivity.untrack(spaceRecordLend) === read) setSpaceRecordLend(null);
+    };
   }
-  /** The space's layer, from its `TypeStyle` rows — read, or pushed by the watch below. */
+
+  /** The id alone, so the space's record being read again under the same id asks nothing again. */
+  const spaceRecordId = reactivity.memo(() => spaceRecordLend()?.() ?? '');
+
+  /** The space's layer, from its `TypeStyle` rows. */
   function applySpacePresentation(rows: readonly KeyRow[]): void {
     const out: Record<string, TypePresentation> = {};
     for (const row of rows) {
@@ -210,44 +202,27 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
     }
     setSpacePresentation(out);
   }
+
+  /*
+    The space's layer of a type's presentation — see `shared/shapes/presentation.ts`. Followed live, as
+    the space's key is drawn, scoped to the space on screen's own styles (not every canvas's): a change
+    somebody else makes reaches every card here, and this agent's own is drawn by its operation's
+    prediction from the moment it is invoked. The same question as any other reader of it, so one
+    subscription; and the space's record is the one the space store already holds, never read again
+    here.
+  */
   reactivity.effect(() => {
     const dataset = datasetStore.currentDataset();
+    const spaceId = spaceRecordId();
     setSpacePresentation({});
-    if (!dataset) return;
-    const query = (TypeStyle as unknown as { query?: (dataset: unknown, q: object) => LiveQuery<Page<KeyRow>> }).query;
-    // A backend whose records cannot be followed is read once, on entering.
-    if (typeof query !== 'function') {
-      void reactivity.untrack(reloadSpacePresentation);
-      return;
-    }
-    let spaceId: string | undefined;
-    followLive(
-      reactivity,
-      async (current) => {
-        const space = (await reactivity.untrack(() => Space.findOne(dataset.handle))) as { id?: string } | null;
-        if (!current()) return undefined;
-        spaceId = datasetStore.currentDataset()?.id === dataset.id ? space?.id : undefined;
-        /*
-          The watch asks what the layer is — the space's own styles, not every canvas's — and its first
-          result is the layer as it stands, so nothing is read separately before it.
-
-          With no space record to scope to yet — a dataset that becomes a space later — any style
-          written is the cue to look for the space again, so that watch only signals, and asks for ids
-          alone.
-        */
-        return spaceId
-          ? query.call(TypeStyle, dataset.handle, { parent: spaceTypeStyles(spaceId) })
-          : query.call(TypeStyle, dataset.handle, { properties: ['id'] });
-      },
-      {
-        store: 'RecordStore',
-        what: "the space's types",
-        apply: (rows, opened) => {
-          if (spaceId) applySpacePresentation(rows);
-          else if (!opened) void reloadSpacePresentation();
-        },
-      },
-    );
+    if (!dataset || !spaceId) return;
+    const scoped = { parent: spaceTypeStyles(spaceId) };
+    followLive(reactivity, TypeStyle.query(dataset.handle, scoped), {
+      store: 'RecordStore',
+      what: "the space's types",
+      apply: (rows) => applySpacePresentation(rows as KeyRow[]),
+      stored: { read: () => TypeStyle.findAll(dataset.handle, scoped) },
+    });
   });
 
   async function setSpaceTypePresentation(
@@ -266,7 +241,18 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
       // made again with exactly what it should say — the colour it had, and the presentation given.
       const keep = Object.fromEntries(Object.entries({ color, ...fields }).filter(([, v]) => v));
       await runOp('core.restyleSpaceType', { space: spaceId, nodeType, fields: keep }, dataset.handle);
-      await reloadSpacePresentation();
+      /*
+        Read once more after the write, as well as followed. A restyle deletes the type's styles and
+        makes one afresh, and the predictions of the writes before it on the same rows are not all
+        retired by the rows that land (a style's presentation is predicted as written and read back
+        as stored), so the follow alone can draw a style that is gone until their backstop passes.
+        A one-shot read draws only predictions still running.
+      */
+      if (datasetStore.currentDataset()?.id === dataset.id) {
+        applySpacePresentation(
+          (await TypeStyle.findAll(dataset.handle, { parent: spaceTypeStyles(spaceId) })) as KeyRow[],
+        );
+      }
     } catch (error) {
       console.error('RecordStore: saving how the space presents a type failed', error);
       toasts.error('Could not save how that type is shown.');
@@ -311,6 +297,7 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
     kinds: displayableEntities,
     plumbingClasses: () => WE_PLUMBING_CLASSES,
     provideVocabularies: vocabularies.provide,
+    provideSpaceRecord,
     setSpaceTypeColor,
     setSpaceTypePresentation,
     schemaFor,

@@ -558,11 +558,15 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       node: { type: 'string', required: true, description: 'The record read.' },
       space: uuidParam,
     },
+    /*
+      Found by its node within its space, so a host that holds a space's markers — which is what a
+      host shows — can say which marker moves without asking the backend, and draw the move at once.
+    */
     ...upsertOne(
       'ReadMarker',
-      { nodeId: { $: 'node' } },
+      { nodeId: { $: 'node' }, spaceUuid: { $: 'space' } },
       // ISO-8601 UTC, whose text order is time order: the marker is compared with createdAt as text.
-      { spaceUuid: { $: 'space' }, lastReadAt: { $: 'invokedAt' } },
+      { lastReadAt: { $: 'invokedAt' } },
     ),
   },
   setAgentMuted: {

@@ -112,6 +112,12 @@ const COMMUNITY: ContractWorld = {
       id: 'urn:example:read-post',
       fields: { nodeId: 'urn:example:post', spaceUuid: 'garden', lastReadAt: '2026-11-01T10:00:00.000Z' },
     },
+    // A node of the orchard read too: the garden's markers are the garden's alone.
+    {
+      entity: 'ReadMarker',
+      id: 'urn:example:read-orchard-post',
+      fields: { nodeId: 'urn:example:orchard-post', spaceUuid: 'orchard', lastReadAt: '2026-11-02T09:00:00.000Z' },
+    },
   ],
   peers: [
     { did: ADA, availability: 'busy', focus: { space: 'garden', path: '/space/garden/cards' } },
@@ -805,11 +811,31 @@ export const CONTRACT_CASES: ContractCase[] = [
   c({
     id: 'identity.members-follow-the-space',
     contract: 'identity',
-    note: 'Another space on screen, other members; the person’s own mutes and read markers go with them.',
+    note: 'Another space on screen, other members and that space’s read markers; the person’s own mutes go with them.',
     address: '/space/garden',
     observe: ['identity.memberDids', 'identity.mutedDids', 'identity.readMarkers'],
     action: 'navigation.navigateToSpace',
     args: ['orchard'],
+  }),
+
+  c({
+    id: 'identity.read-markers-space-scoped',
+    contract: 'identity',
+    note: 'The read markers are the space on screen’s only: going to another space brings its markers and none of the one left.',
+    address: '/space/garden',
+    observe: ['identity.readMarkers'],
+    action: 'navigation.navigateToSpace',
+    args: ['orchard'],
+  }),
+  c({
+    id: 'identity.read-marker-own',
+    contract: 'identity',
+    note: 'This person opening a node reads its marker moved before the backend has answered.',
+    address: '/space/garden',
+    observe: ['identity.readMarkers'],
+    backend: 'held',
+    action: 'ops.core.markRead',
+    args: [{ node: 'urn:example:garden-plan', space: 'garden' }, { dataset: 'datasetStore.rootDataset' }],
   }),
 
   // ── space-settings ────────────────────────────────────────────────────────
@@ -898,6 +924,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['reader', 'density', 'tight'],
   }),
   c({
+    id: 'space-settings.my-setting-own',
+    contract: 'space-settings',
+    note: 'This person’s own value reads before the backend has answered.',
+    address: '/space/garden',
+    observe: ['spaceSettings.myModuleSettings'],
+    backend: 'held',
+    action: 'spaceSettings.setMyModuleSetting',
+    args: ['reader', 'density', 'tight'],
+  }),
+  c({
     id: 'space-settings.clear-my-setting',
     contract: 'space-settings',
     note: 'With no value, this person’s own is withdrawn and the next level decides again.',
@@ -915,6 +951,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'In a space: its own template and theme on offer beside this person’s, under a template the host brings that brings a theme of its own.',
     address: '/space/garden',
     observe: [...TEMPLATES, ...THEMES],
+  }),
+  c({
+    id: 'appearance.space-theme-own',
+    contract: 'appearance',
+    note: 'This person renaming a theme the space holds reads in the space’s themes before the backend has answered.',
+    address: '/space/garden',
+    observe: ['appearance.spaceThemes'],
+    backend: 'held',
+    action: 'ops.core.editRecord',
+    args: [{ entity: 'Theme', id: MOSS, fields: { name: 'Deep Moss' } }],
   }),
   c({
     id: 'appearance.read-the-space-template',

@@ -28,9 +28,9 @@ Host contracts come first. A contract's members are written under its namespace 
 - viewState (view-state 0.1.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure
 - layout (layout 0.1.0): layoutDirty, collapsedLanes, toggleLane, setLaneCollapsed, resetTemplateLayout
 - presence (presence 0.1.0): available, peers, online, onlineHere, setAvailability, setActivity, clearActivity
-- identity (identity 0.2.0): ownProfile, ownProfileLoaded, profiles, memberDids, ownDids, mutedDids, readMarkers
+- identity (identity 0.3.0): ownProfile, ownProfileLoaded, profiles, memberDids, ownDids, mutedDids, readMarkers
 - spaceSettings (space-settings 0.2.0): currentSpace, canAdministerCurrentSpace, spaceDefaultTemplateId, spaceDefaultThemeId, myModuleSettings, prepareSpaceImage, setViewVisible, setModuleVisible, setMyModuleSetting
-- appearance (appearance 0.1.0): switcherGroups, currentSwitcherId, templateOverrideOptions, builtInThemes, installedThemes, spaceThemes, themeOverrideOptions, currentThemeId, spaceThemePinned, switchTemplate, setSpaceTemplateOverride, applyTheme, clearSpaceThemePin, setSpaceThemeOverride
+- appearance (appearance 0.2.0): switcherGroups, currentSwitcherId, templateOverrideOptions, builtInThemes, installedThemes, spaceThemes, themeOverrideOptions, currentThemeId, spaceThemePinned, switchTemplate, setSpaceTemplateOverride, applyTheme, clearSpaceThemePin, setSpaceThemeOverride
 
 navigation (the navigation contract, 0.2.0):
 - State:
@@ -87,7 +87,7 @@ presence (the presence contract, 0.1.0):
   - setActivity(activity: Activity): adds or replaces a published activity — a call, an edit, a work claim — keyed by its type and id
   - clearActivity(type: string, id?: string): withdraws a published activity; omit id to withdraw every one of that type
 
-identity (the identity contract, 0.2.0):
+identity (the identity contract, 0.3.0):
 - State:
   - ownProfile: AgentProfileSummary | undefined — reactive accessor for the current user's own profile (derived from the cache). Note `name` is assembled for display and falls back to "Anonymous", so it is never empty — test firstName/lastName/handle to ask whether somebody has a name
   - ownProfileLoaded: boolean — the own-profile fetch has answered. An empty profile is otherwise indistinguishable from an unfetched one, so anything asking "has this person set a name?" reads every boot frame as "no". Same reason as datasetStore.datasetsLoaded
@@ -95,7 +95,7 @@ identity (the identity contract, 0.2.0):
   - memberDids: string[] — DIDs of all members in the current space (includes own DID), one per person however many of their devices joined. Their profiles are identity.profiles: the people of the space, drawn, are identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m) — bind it once where a list needs it, and look one person up by DID with find(identity.profiles, { did })
   - ownDids: string[] — every DID that is the person signed in: whichever of their devices wrote a record, and the DID they are listed under among members and profiles. 'Is this me' is { $: 'post.author in identity.ownDids' } — never a comparison with me.did, which is this device alone
   - mutedDids: string[] — DIDs this agent has muted, everywhere, a muted person under every DID the host knows them by. Private, held in the root dataset. A feed filters on it before rendering: { $: '!(post.author in identity.mutedDids)' }. Hides on this screen only — a neighbourhood is writable by every member, so nothing here removes anything for anyone else
-  - readMarkers: { nodeId, lastReadAt }[] — when this agent last read each node. No row means never read, so everything is unread. Read with find(identity.readMarkers, { nodeId: item.id }); a keyed map would not be indexable by a row
+  - readMarkers: { nodeId, lastReadAt }[] — when this agent last read each node of the space on screen, and no other space's. No row means never read, so everything is unread. Read with find(identity.readMarkers, { nodeId: item.id }); a keyed map would not be indexable by a row
 - Actions:
 
 spaceSettings (the space-settings contract, 0.2.0):
@@ -111,7 +111,7 @@ spaceSettings (the space-settings contract, 0.2.0):
   - setModuleVisible(moduleId: string, visible: boolean, spaceUuid?): shows or hides a module for this agent in one space, without changing what the community runs. Private: written to the root dataset, never to the space. Phrased positively so a switch can pass `event.detail` bare — wrapping it in another token would evaluate at render time and send a constant
   - setMyModuleSetting(group: string, key: string, value?, spaceUuid?): the same, for this agent in one space. Private — written to the root dataset, never to the space. Omitting `value` clears it
 
-appearance (the appearance contract, 0.1.0):
+appearance (the appearance contract, 0.2.0):
 - State:
   - switcherGroups: TemplateSwitcherGroup[] — pre-grouped flat items for the template switcher UI; each group has { label: string, items: { id, name, icon, editable }[] }. Groups: "Space templates", "My templates", "Built-in". Use filter(group.items, { name: { contains: local.search } }) for search since items have a flat name field. `editable` says whether editing THAT row would open a session that can be saved — gate a per-row edit control on it rather than on editorStore.isReadOnly, which answers for whichever template is currently rendered and so gives every row the same verdict.
   - currentSwitcherId: string — the id the template switcher should show as selected. The switcher's own spelling of the current template: it differs from currentTemplate.id while a space override or a preview is in effect
@@ -665,7 +665,6 @@ templateStore (WE-host-only):
   - setAppTemplate(id: string): chooses the app this agent is in, everywhere — persisted to AgentSettings.appTemplateId. Safe mode always draws WE's own
   - deleteMarketplaceTemplate(templateId: string): removes a template this agent published from the marketplace. Only its author may
   - setFollowTemplateUpdates(on: boolean): sets followTemplateUpdates, for this agent everywhere. Boolean, so a we-switch can pass `event.detail` bare
-  - refreshSpaceTemplates(): re-reads the current space's templates. The list follows the space on its own; call this after a publish the subscription might have missed
   - leaveSafeMode(): leaves safe mode and reloads with the templates and themes that were chosen
   - leaveSafeModeInto(appId: string): leaves safe mode into another app — a value from appTemplateOptions — chosen first, everywhere, as setAppTemplate does. The way out of an app that hides every way out of it. Does nothing for an id that is not one of the options
 
@@ -702,7 +701,6 @@ themeStore (WE-host-only):
   - installFromMarketplace(marketplaceThemeId: string): installs a marketplace theme into your own library (installedThemes). A personal act — use installToSpace to give the community a theme
   - installToSpace(marketplaceThemeId: string): copies a marketplace theme into the current space, so every member of that community gets it. The counterpart to templateStore.installToSpace. Pair with themeStore.operationLoading to show progress on the row being installed
   - deleteMarketplaceTheme(themeId: string): removes a theme this agent published from the marketplace. Only its author may
-  - refreshSpaceThemes(): re-reads the current space's themes. The list follows the space on its own; call this after a publish the subscription might have missed
 
 workflowStore (WE-host-only):
 - State:

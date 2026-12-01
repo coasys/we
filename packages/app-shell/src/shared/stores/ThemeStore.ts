@@ -27,7 +27,13 @@ import type { Appearance } from './appearance';
 import type { DatasetStore } from './DatasetStore';
 import type { TemplateStore } from './TemplateStore';
 import { createThemeChoice, getInitialThemeId, THEME_KEY, type ThemeChoice } from './theme/choice';
-import { createThemeLibrary, registryToThemeData, type ThemeLibrary, type ThemeLibraryDeps } from './theme/library';
+import {
+  createThemeLibrary,
+  registryToThemeData,
+  type ThemeLibrary,
+  type ThemeLibraryDeps,
+  withTheme,
+} from './theme/library';
 import { themeFiles } from './theme/themeFiles';
 
 /*
@@ -276,8 +282,6 @@ export interface ThemeStore {
     screenshots: File[];
   }) => Promise<boolean>;
   publishToSpace: (datasetId: string, spaceName: string) => Promise<boolean>;
-  loadInstalledThemes: () => Promise<void>;
-  refreshSpaceThemes: () => Promise<void>;
   /**
    * Make sure any theme a schema names by `theme: { themeName }` has its stylesheet in the document.
    *
@@ -536,7 +540,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   const { library, choice } = deps.parts;
   const { appearance, templateStore, appTheme } = deps;
   const { allThemes, builtInThemes, installedThemes, setInstalledThemes, spaceThemes, setSpaceThemes } = library;
-  const { themesLoaded, visibleThemeIds, setVisibleThemeIds, themeRecordMap, loadSpaceThemes, flow } = library;
+  const { themesLoaded, visibleThemeIds, setVisibleThemeIds, themeRecord, wroteTheme, forgetTheme, flow } = library;
   const { currentThemeId, setCurrentThemeId, chosenDefaultThemeId, setDefaultTheme } = choice;
 
   /*
@@ -1229,7 +1233,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         version: 1,
         ...themeFiles(overridesJson, source?.css),
       });
-      themeRecordMap.set(model.id, model);
+      wroteTheme(model, handle);
       const data: ThemeData = {
         id: model.id,
         slug,
@@ -1244,9 +1248,9 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         // It lives in the space, so it joins the space's list, as a reload would put it. Added to
         // this agent's installed list instead, it showed under "My themes" and was missing from
         // the space's own pickers until the next load.
-        setSpaceThemes([...untrack(spaceThemes), data]);
+        setSpaceThemes(withTheme(untrack(spaceThemes), data));
       } else {
-        setInstalledThemes([...untrack(installedThemes), data]);
+        setInstalledThemes(withTheme(untrack(installedThemes), data));
         setVisibleThemeIds(new Set([...untrack(visibleThemeIds), model.id]));
         const prefs = datasetStore.agentSettings();
         if (prefs) await prefs.addInstalledThemes(model).catch(() => {});
@@ -1272,7 +1276,9 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
 
     // Optimistically flush the editing state into the theme signals before clearing
     // editingTheme, so currentTheme() immediately returns the correct data even when
-    // the async save (triggered by ThemePanel.onCleanup) is still in-flight.
+    // the async save (triggered by ThemePanel.onCleanup) is still in-flight. A theme's save writes
+    // the record and its stored files directly, not through a declared operation, so no prediction
+    // draws it: until it is one, this is what does.
     if (editing) {
       if (spaceThemes().some((t) => t.id === editing.id)) {
         setSpaceThemes(untrack(spaceThemes).map((t) => (t.id === editing.id ? editing : t)));
@@ -1296,15 +1302,20 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     if (!handle) return null;
 
     try {
-      const existing = themeRecordMap.get(editing.id);
-      if (existing && existing.origin !== 'built-in') {
-        existing.name = editing.name ?? '';
-        existing.icon = editing.icon ?? '';
-        Object.assign(existing, themeFiles(editing.overrides, editing.css));
+      const held = themeRecord(editing.id);
+      const existing = held?.record;
+      if (held && existing && existing.origin !== 'built-in') {
         // Moved on every save, as a template's is: the theme tools an agent edits with refuse a write
         // against a version that has moved, and a save here that left it alone was invisible to them.
-        existing.version = (existing.version || 1) + 1;
-        await existing.save();
+        const version = (existing.version || 1) + 1;
+        // Written by id rather than through the record: a record a live read answered with is every
+        // reader's, and is not changed in place.
+        await Theme.update(held.handle, existing.id, {
+          name: editing.name ?? '',
+          icon: editing.icon ?? '',
+          version,
+          ...themeFiles(editing.overrides, editing.css),
+        });
         // Use the current signal state (not the captured `editing`) to avoid overwriting
         // changes made while this async save was in flight.
         const current = editingTheme();
@@ -1314,7 +1325,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
           name: current?.name ?? editing.name,
           icon: current?.icon ?? editing.icon,
           origin: existing.origin as ThemeData['origin'],
-          version: existing.version ?? 1,
+          version,
           overrides: current?.overrides ?? editing.overrides,
           css: current?.css ?? editing.css,
         };
@@ -1356,7 +1367,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         version: 1,
         ...themeFiles(editing.overrides, editing.css),
       });
-      themeRecordMap.set(model.id, model);
+      wroteTheme(model, handle);
       const data: ThemeData = {
         id: model.id,
         slug,
@@ -1367,7 +1378,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
         overrides: editing.overrides,
         css: editing.css,
       };
-      setInstalledThemes([...untrack(installedThemes), data]);
+      setInstalledThemes(withTheme(untrack(installedThemes), data));
       // Visible as well, as a new theme is: one left off the list is missing from every picker and
       // from the lookup of the theme on screen, which then fell back to another.
       setVisibleThemeIds(new Set([...untrack(visibleThemeIds), model.id]));
@@ -1385,11 +1396,11 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
   }
 
   async function deleteTheme(themeId: string) {
-    const model = themeRecordMap.get(themeId);
-    if (!model) return;
+    const held = themeRecord(themeId);
+    if (!held) return;
     try {
-      await model.delete();
-      themeRecordMap.delete(themeId);
+      await Theme.delete(held.handle, themeId);
+      forgetTheme(themeId);
       setInstalledThemes(untrack(installedThemes).filter((t) => t.id !== themeId));
       // A space theme lives in spaceThemes, not installedThemes — drop it from
       // both lists so the deletion is visible without reloading the space.
@@ -1436,10 +1447,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
       slug: editing.slug || editing.name.toLowerCase().replace(/\s+/g, '-'),
       content: { icon: editing.icon, ...themeFiles(editing.overrides, editing.css) },
     });
-    // Space themes are read on entering a space, not watched, so the open space's list is read
-    // again here — or the theme just shared is missing from its pickers until the next visit.
-    // Another space reads its own when it is next opened.
-    if (shared && datasetStore.currentDataset()?.id === datasetId) await loadSpaceThemes();
+    // The space's themes are a live read, so the open space's pickers list it once it has landed.
     return shared;
   }
 

@@ -8536,7 +8536,6 @@
         "setAppTemplate",
         "deleteMarketplaceTemplate",
         "setFollowTemplateUpdates",
-        "refreshSpaceTemplates",
         "leaveSafeMode",
         "leaveSafeModeInto"
       ],
@@ -8559,7 +8558,6 @@
         "myTemplates": "library",
         "operationLoading": "appearance",
         "pendingInstall": "library",
-        "refreshSpaceTemplates": "appearance",
         "refusedTemplates": "library",
         "safeMode": "session",
         "setAppTemplate": "library",
@@ -8569,7 +8567,7 @@
         "templateManagementList": "library",
         "toggleInstalled": "library"
       },
-      "ambient": ["cancelInstall", "refreshSpaceTemplates"],
+      "ambient": ["cancelInstall"],
       "destructive": ["deleteTemplate", "deleteRefusedTemplate", "deleteMarketplaceTemplate"],
       "needsArgs": [
         "deleteTemplate",
@@ -8649,8 +8647,7 @@
         "deleteTheme",
         "installFromMarketplace",
         "installToSpace",
-        "deleteMarketplaceTheme",
-        "refreshSpaceThemes"
+        "deleteMarketplaceTheme"
       ],
       "groups": {
         "automaticThemes": "appearance",
@@ -8664,7 +8661,6 @@
         "installFromMarketplace": "library",
         "installToSpace": "space-settings",
         "operationLoading": "appearance",
-        "refreshSpaceThemes": "appearance",
         "setCurrentTheme": "appearance",
         "setDefaultTheme": "library",
         "setDisplayPreference": "agent",
@@ -8685,7 +8681,7 @@
         "themeScopePreviewing": "editor",
         "useTemplateTheme": "view-state"
       },
-      "ambient": ["startThemeFork", "cancelThemeFork", "refreshSpaceThemes"],
+      "ambient": ["startThemeFork", "cancelThemeFork"],
       "destructive": ["deleteTheme", "deleteMarketplaceTheme"],
       "needsArgs": [
         "setCurrentTheme",

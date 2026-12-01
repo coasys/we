@@ -264,6 +264,8 @@ function madeBy(world: ContractWorld): Set<string> {
   const made = new Set<string>();
   for (const record of [...(world.own ?? []), ...(world.spaces ?? []).flatMap((s) => s.records ?? [])]) {
     made.add(record.id);
+    const at = record.fields.lastReadAt;
+    if (typeof at === 'string') made.add(at);
     const schema = record.entity === 'Template' ? record.fields.schema : undefined;
     if (typeof schema === 'string') {
       const id = (JSON.parse(schema) as { id?: unknown }).id;
@@ -278,6 +280,13 @@ const SWITCHER_PREFIX = 'space::';
 const switched = (id: unknown) =>
   typeof id === 'string' && id.startsWith(SWITCHER_PREFIX) ? id.slice(SWITCHER_PREFIX.length) : id;
 const named = (id: unknown) => (typeof id === 'string' && worldMade.has(id) ? id : HOST);
+
+/**
+ * A moment the host stamped as an action ran — when a node was read — rather than one the world wrote.
+ * Every run stamps its own, so the file says only that there is one.
+ */
+const STAMP = { $stamp: true };
+const stamped = (at: unknown) => (typeof at === 'string' && !worldMade.has(at) ? STAMP : at);
 
 const pick = (value: unknown, keys: readonly string[]): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
@@ -335,6 +344,11 @@ function projected(path: string, value: unknown): unknown {
       return Object.fromEntries(
         Object.entries(value as Record<string, unknown>).map(([name, view]) => [name, pick(view, CLOCK_KEYS)]),
       );
+    case 'identity.readMarkers':
+      return (value as Record<string, unknown>[]).map((row) => ({
+        nodeId: row.nodeId,
+        lastReadAt: stamped(row.lastReadAt),
+      }));
     case 'navigation.viewNav':
       // A section's label and icon are the host's names for it; what the contract fixes is which
       // sections there are, in which order, and where each goes.
@@ -645,13 +659,21 @@ export function compose(
     stores = registry as unknown as Stores;
     /*
       Declared operations, run as the app's template host runs them (`TemplateProvider`'s operation
-      host): as the person signed in, in the space on screen, through the composition's one runner,
+      host): as the person signed in, in the dataset the call names the way `record.create` names one
+      (`datasetStore.rootDataset`) or else the space on screen, through the composition's one runner,
       so they are drawn before they land as every caller's are.
     */
     const ops: OperationHost = {
-      run: (name, params) => {
+      run: (name, params, options) => {
         const invoker = registry.sessionStore.me()?.did;
-        const dataset = registry.datasetStore.currentDataset()?.handle;
+        const [store, member] = (options?.dataset ?? '').split('.');
+        const accessor =
+          store === 'datasetStore' ? (registry.datasetStore as unknown as Record<string, unknown>)[member] : undefined;
+        const named =
+          typeof accessor === 'function' ? (accessor as () => { handle?: unknown } | null)()?.handle : undefined;
+        if (options?.dataset && !named)
+          throw new Error(`${name}: "${options.dataset}" names no dataset this host holds`);
+        const dataset = named ?? registry.datasetStore.currentDataset()?.handle;
         if (!invoker || !dataset) throw new Error(`${name} has nobody signed in, or no space to run in`);
         return registry.operations.invoke(name, params, { dataset, invoker });
       },

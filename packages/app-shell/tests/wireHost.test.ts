@@ -136,6 +136,7 @@ describe('every hand-over, made by the composition', () => {
       moduleGate: () => true,
       vocabularies: () => undefined,
       contentHomes: { forCanvas: (canvas: string) => canvas, root: () => '' },
+      spaceRecord: () => '',
       moduleSettings: () => ({}),
       moduleHostServices: {},
       writeCheck: () => {},
@@ -149,6 +150,7 @@ describe('every hand-over, made by the composition', () => {
       recordStore: {
         provideVocabularies: slot('record.vocabularies'),
         provideContentHomes: slot('record.contentHomes'),
+        provideSpaceRecord: slot('record.spaceRecord'),
       },
       sessionStore: { me: () => ({ did: ME }) },
       shapeStore: { provideInterpretationEnroller: slot('shape.interpretationEnroller') },
@@ -184,6 +186,7 @@ describe('every hand-over, made by the composition', () => {
         'app.installedModules',
         'chat.agentDid',
         'record.contentHomes',
+        'record.spaceRecord',
         'record.vocabularies',
         'shape.interpretationEnroller',
         'shell.agentDid',
@@ -201,6 +204,7 @@ describe('every hand-over, made by the composition', () => {
       'operations.hostSteps',
       'operations.hostSteps',
       'record.contentHomes',
+      'record.spaceRecord',
       'record.vocabularies',
       'shape.interpretationEnroller',
     ]);

@@ -127,6 +127,12 @@ export interface RecordStore {
    */
   provideVocabularies: (resolve: (vocabulary: string) => string[] | undefined) => () => void;
   /**
+   * The id of the space on screen's own record, '' outside a space or before it is read — what the
+   * space's key (`Space.typeStyles`) is scoped to. Injected by the store that holds the record, which
+   * is composed after this one.
+   */
+  provideSpaceRecord: (read: () => string) => () => void;
+  /**
    * Where content lives — injected by the store that knows the space's structure.
    *
    * A canvas holds its cards by containment, but a space canvas cannot work that way: what it shows is everything top-level in the space, read
@@ -611,6 +617,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     kinds: kinds.kinds,
     plumbingClasses: kinds.plumbingClasses,
     provideVocabularies: kinds.provideVocabularies,
+    provideSpaceRecord: kinds.provideSpaceRecord,
     setSpaceTypeColor: kinds.setSpaceTypeColor,
     setSpaceTypePresentation: kinds.setSpaceTypePresentation,
     rekeyConnection,

@@ -17,6 +17,7 @@ import * as dockLayout from '../src/shared/kernels/dockLayout';
 import { recordCatalog, type RecordCatalogInput } from '../src/shared/kernels/recordCatalog';
 import { taskStatusRefusal, type TaskStatusWriteInput } from '../src/shared/kernels/taskStatusWrite';
 import { isUnder, rowFor, type RowInput, seatInRow } from '../src/shared/kernels/treeRanks';
+import { unreadContainerIds, type UnreadContainersInput } from '../src/shared/kernels/unreadContainers';
 import {
   type InvolvementKindOrderInput,
   orderInvolvementKinds,
@@ -686,6 +687,100 @@ writeFileSync(
   out('taskStatusWrite'),
   `${JSON.stringify(
     taskStatusCases.map((c) => ({ name: c.name, input: c.input, output: taskStatusRefusal(c.input) })),
+    null,
+    2,
+  )}\n`,
+);
+
+// ── Unread containers ─────────────────────────────────────────────────────────
+
+const at = (day: number, hour = 0) => `2026-09-0${day}T${String(hour).padStart(2, '0')}:00:00Z`;
+const unreadCases: { name: string; input: UnreadContainersInput }[] = [
+  {
+    name: 'a never-opened container with something in it, and one with something newer than its marker',
+    input: {
+      containers: [
+        { id: 'never-opened', $latestChild: { createdAt: at(2) } },
+        { id: 'read-since', $latestChild: { createdAt: at(2) } },
+        { id: 'new-since', $latestChild: { createdAt: at(3) } },
+        { id: 'empty' },
+      ],
+      markers: [
+        { nodeId: 'read-since', lastReadAt: at(2, 12) },
+        { nodeId: 'new-since', lastReadAt: at(2, 12) },
+      ],
+    },
+  },
+  {
+    name: 'a marker moved past everything leaves nothing unread',
+    input: {
+      containers: [
+        { id: 'a', $latestChild: { createdAt: at(2) } },
+        { id: 'b', $latestChild: { createdAt: at(3) } },
+      ],
+      markers: [
+        { nodeId: 'a', lastReadAt: at(4) },
+        { nodeId: 'b', lastReadAt: at(4) },
+      ],
+    },
+  },
+  {
+    name: 'a reply is credited to the container its subject is part of',
+    input: {
+      containers: [
+        { id: 'channel', $latestChild: { createdAt: at(1) } },
+        { id: 'post', partOf: 'channel', $latestReply: { createdAt: at(3) } },
+      ],
+      markers: [
+        { nodeId: 'channel', lastReadAt: at(2) },
+        { nodeId: 'post', lastReadAt: at(4) },
+      ],
+    },
+  },
+  {
+    name: 'partOf as a list of one and as the record',
+    input: {
+      containers: [
+        { id: 'left', $latestChild: { createdAt: at(1) } },
+        { id: 'right', $latestChild: { createdAt: at(1) } },
+        { id: 'p1', partOf: ['left'], $latestReply: { createdAt: at(3) } },
+        { id: 'p2', partOf: { id: 'right' }, $latestReply: { createdAt: at(3) } },
+      ],
+      markers: [
+        { nodeId: 'left', lastReadAt: at(2) },
+        { nodeId: 'right', lastReadAt: at(2) },
+        { nodeId: 'p1', lastReadAt: at(4) },
+        { nodeId: 'p2', lastReadAt: at(4) },
+      ],
+    },
+  },
+  {
+    name: 'a marker equal to the newest is read; a time that is not text is no time',
+    input: {
+      containers: [
+        { id: 'same', $latestChild: { createdAt: at(2) } },
+        { id: 'numeric', $latestChild: { createdAt: 1757000000 } },
+      ],
+      markers: [{ nodeId: 'same', lastReadAt: at(2) }],
+    },
+  },
+  {
+    name: 'the order is the order the containers came in',
+    input: {
+      containers: [
+        { id: 'z', $latestChild: { createdAt: at(1) } },
+        { id: 'a', $latestChild: { createdAt: at(2) } },
+        { id: 'm', $latestChild: { createdAt: at(3) } },
+      ],
+      markers: [],
+    },
+  },
+];
+
+writeFileSync(
+  out('unreadContainers'),
+  `${JSON.stringify(
+    unreadCases.map((c) => ({ name: c.name, input: c.input, output: asJson(unreadContainerIds(c.input)) })),
     null,
     2,
   )}\n`,

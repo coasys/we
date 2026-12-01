@@ -6,6 +6,13 @@
  * The markers and the mute list are this agent's own, kept in the root dataset beside its space
  * preferences and for the same reason: they are not any one space's, and a feed has to filter on the
  * mute list before it can draw a single row.
+ *
+ * Both are live reads, each the same question any other reader asks, so each is one subscription:
+ * the markers **of the space on screen** (each marker names its space), and the whole mute list,
+ * which is small and everywhere. Opening a channel moves one marker, and the read that answers again
+ * is that one space's markers rather than every space's. This agent's own marker and mute are drawn
+ * from the moment the operation is invoked, by its prediction; one made on another device arrives
+ * with the read. Which containers are unread is the unread kernel's (`kernels/unreadContainers.ts`).
  */
 import { CollectionBlock, MutedAgent, ReadMarker } from '@we/entities';
 
@@ -15,11 +22,12 @@ import {
   type MentionRow,
   mentionsOf,
   mergeMentions,
-  unreadContainerIds,
 } from '../../containerActivity';
+import { followLive } from '../../followLive';
+import { unreadContainerIds } from '../../kernels/unreadContainers';
 import type { ProfileStore } from '../ProfileStore';
 import type { SpaceStore } from '../SpaceStore';
-import { type SpaceContext, withRow } from './context';
+import type { SpaceContext } from './context';
 
 export interface SpaceUnreadDeps extends SpaceContext {
   /**
@@ -44,19 +52,31 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
   const [activityRows, setActivityRows] = reactivity.signal<ContainerActivity[]>([]);
   const [mentionRows, setMentionRows] = reactivity.signal<MentionRow[] | null>(null);
 
+  // The space on screen's markers, followed in the root dataset, which holds every space's.
   effect(() => {
     const root = datasetStore.rootDataset();
-    if (!root) {
-      setReadMarkers([]);
-      setMutedAgents([]);
-      return;
-    }
-    void ReadMarker.findAll(root.handle)
-      .then(setReadMarkers)
-      .catch(() => setReadMarkers([]));
-    void MutedAgent.findAll(root.handle)
-      .then(setMutedAgents)
-      .catch(() => setMutedAgents([]));
+    const space = datasetStore.currentDataset()?.id;
+    setReadMarkers([]);
+    if (!root || !space) return;
+    const scoped = { where: { spaceUuid: space } };
+    followLive(reactivity, ReadMarker.query(root.handle, scoped), {
+      store: 'SpaceStore',
+      what: 'the read markers of the space on screen',
+      apply: (rows: ReadMarker[]) => setReadMarkers(rows),
+      stored: { read: () => ReadMarker.findAll(root.handle, scoped) },
+    });
+  });
+
+  effect(() => {
+    const root = datasetStore.rootDataset();
+    setMutedAgents([]);
+    if (!root) return;
+    followLive(reactivity, MutedAgent.query(root.handle, {}), {
+      store: 'SpaceStore',
+      what: 'the mute list',
+      apply: (rows: MutedAgent[]) => setMutedAgents(rows),
+      stored: { read: () => MutedAgent.findAll(root.handle) },
+    });
   });
 
   /**
@@ -71,8 +91,7 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
     const uuid = spaceUuid ?? datasetStore.currentDataset()?.id;
     if (!root || !nodeId || !uuid) return;
     try {
-      const marker = await runCore<Partial<ReadMarker>>('markRead', { node: nodeId, space: uuid }, root.handle);
-      setReadMarkers(withRow(untrack(readMarkers), marker));
+      await runCore('markRead', { node: nodeId, space: uuid }, root.handle);
     } catch (error) {
       console.error('SpaceStore: could not write read marker', error);
     }
@@ -100,7 +119,7 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
    * One read for the whole space rather than a projection per row: the rail asked the same question
    * for every channel, so a space with thirty channels opened thirty of them.
    */
-  const unreadNodeIds = memo(() => unreadContainerIds(activityRows(), readMarkers()));
+  const unreadNodeIds = memo(() => unreadContainerIds({ containers: activityRows(), markers: readMarkers() }));
 
   /*
     Messages in this space naming this agent — posts and transcript lines alike, newest first.
@@ -175,14 +194,14 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
   });
 
   /**
-   * Markers as `{ nodeId, lastReadAt }` rows.
+   * The space on screen's markers as `{ nodeId, lastReadAt }` rows — no other space's.
    *
    * An array rather than a map keyed by node id, because **a schema cannot index a map
    * dynamically**: a store read resolves a static dot path, so `identity.readMarkers.<some context
    * ref>` is not expressible — the path would be taken literally. The read is always "this row's
    * marker" from inside a `$each`, which means `find()` over an array with a context ref in `where`,
    * the only form the resolver supports. Linear per rendered row, over a list the size of the
-   * channels one agent has opened.
+   * nodes one agent has opened in this space.
    */
   const readMarkerRows = memo(() => readMarkers().map((m) => ({ nodeId: m.nodeId, lastReadAt: m.lastReadAt })));
 
@@ -199,20 +218,15 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
     const root = datasetStore.rootDataset();
     if (!root || !did) return;
     try {
-      const rows = untrack(mutedAgents);
       // A mute covers the person, so an unmute does too: whichever of their DIDs was muted, unmuting
       // them through any other one clears it, or it would be listed again under every DID.
       const persons = deps.persons;
       const person = persons?.personOf(did);
       const covered = (other: string) => other === did || (!!persons && persons.personOf(other) === person);
+      const rows = untrack(mutedAgents);
       const targets = muted ? [did] : [...new Set([did, ...rows.map((m) => m.did).filter((d) => d && covered(d))])];
+      // What each operation leaves — one record while muted, none after — is drawn by its prediction.
       for (const target of targets) await runCore('setAgentMuted', { did: target, muted, description }, root.handle);
-      // What the operation leaves: one record while muted, none after. Its id is not needed to read it.
-      if (muted) {
-        if (!rows.some((m) => m.did === did)) setMutedAgents([...rows, { did, description } as MutedAgent]);
-      } else if (rows.some((m) => covered(m.did))) {
-        setMutedAgents(rows.filter((m) => !covered(m.did)));
-      }
     } catch (error) {
       console.error('SpaceStore: could not update mute list', error);
       toasts.error(muted ? 'Could not mute that account' : 'Could not unmute that account');

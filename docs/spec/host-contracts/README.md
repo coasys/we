@@ -294,7 +294,9 @@ For each case, on a host that starts with nothing but the case's world:
 A declared operation in `action` or `setup` is called as the host's own surfaces call it, as the
 person signed in and in the space on screen: what the case shows is what the operation does, and
 whether a template may call it is the operation's own grant ([Operations](../operations/README.md)).
-A case's operation never names another space.
+A case's operation never names another space. Its second argument may name the dataset it runs in
+the way `record.create` names one (`{ "dataset": "datasetStore.rootDataset" }`, the person's own
+records), as a template's call may.
 
 **Time does not pass in a case.** A clock that starts playing is read before it has moved, so a
 case's clock reads are exact.
@@ -309,11 +311,15 @@ more:
   shape names but `atLabel`; a `viewNav` row by `id`, `segment` and `path`; `currentSpace` by `id`,
   `name`, `description`, `avatar`, `coverImage`, `defaultTemplateId`, `defaultThemeId`,
   `enabledModules`, `enabledViews`, `moduleSettings` and `root` (the collection's id, whether the
-  read included the record or not); a `myModuleSettings` row by `group`, `key`,
+  read included the record or not); a `readMarkers` row by `nodeId` and `lastReadAt`; a
+  `myModuleSettings` row by `group`, `key`,
   `type`, `value`, `source`, `set`, `locked` and `lockedBy`; a panel instance by `panel`, `inputs`
   and `title`; a profile by the fields `ownProfile`'s shape names.
 - `mySpaces` compares as a list of `{ id, name }` sorted by `id`, and `profiles` sorted by `did`, each
   in code-point order: neither contract promises an order.
+- A moment the host stamped while the case ran — when a node was read (a read marker's
+  `lastReadAt`) — is `{ "$stamp": true }`. Every run stamps its own; that there is one is what the
+  file can say. A moment the world wrote compares as written.
 - An image the host stored is `{ "$image": true }`. What a host keeps for a picture is its own
   encoding of it; that one is set is what the contract promises.
 - **Template and theme ids are opaque.** Which templates and themes a host brings itself, what it
@@ -337,9 +343,9 @@ for them, and are not compared.
 | `view-state`     | Declared panels closed and put back, opened again with inputs, brought forward and closed by instance; a scroll that is no state; a clock configured, played with and without a range, paused, toggled, sought by milliseconds, by date, to everything and by fraction, and its speed and loop set.                                                                                                                                                                                                 |
 | `layout`         | The arrangement as declared; a declared panel closed and put back; lanes toggled, folded, unfolded and folded again; a reset, and a reset of nothing.                                                                                                                                                                                                                                                                                                                                               |
 | `presence`       | The roster of a shared space and of a personal one; availability, and invisible; activities said, replaced and withdrawn by id and by type; moving page.                                                                                                                                                                                                                                                                                                                                            |
-| `identity`       | Profiles, members, mutes and read markers as the world gives them; an unnamed person's assembled name; members following the space on screen while the person's own lists stay.                                                                                                                                                                                                                                                                                                                     |
-| `space-settings` | The space on screen and outside one, with its defaults; a picture made ready for the record, which changes nothing; a section hidden and shown again; a module hidden; this person's own setting set and cleared.                                                                                                                                                                                                                                                                                   |
-| `appearance`     | What is on offer in a space and outside one, and the theme on screen in each; a space's own template on screen on arrival, where the host follows the space; switching to the space's template; choosing it over the default; a theme chosen for the space, the one that shows anyway, withdrawn, chosen by option, and following the person's own default.                                                                                                                                         |
+| `identity`       | Profiles, members, mutes and read markers as the world gives them; an unnamed person's assembled name; members and read markers following the space on screen while the mute list stays; this person's own read marker moved before the backend answers.                                                                                                                                                                                                                                            |
+| `space-settings` | The space on screen and outside one, with its defaults; a picture made ready for the record, which changes nothing; a section hidden and shown again; a module hidden; this person's own setting set and cleared, and read before the backend answers.                                                                                                                                                                                                                                              |
+| `appearance`     | What is on offer in a space and outside one, and the theme on screen in each; a space's own template on screen on arrival, where the host follows the space; switching to the space's template; choosing it over the default; a theme chosen for the space, the one that shows anyway, withdrawn, chosen by option, and following the person's own default; a theme the space holds renamed by this person, read before the backend answers.                                                        |
 
 Every action of every contract is called by at least one case, and every state member is read by at
 least one.

@@ -12,9 +12,9 @@ tooling, is [`contracts.json`](contracts.json).
 | [View state](#view-state) | `viewState` | 0.1.0 | 15 |
 | [Layout](#layout) | `layout` | 0.1.0 | 5 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
-| [Identity](#identity) | `identity` | 0.2.0 | 7 |
+| [Identity](#identity) | `identity` | 0.3.0 | 7 |
 | [Space settings](#space-settings) | `spaceSettings` | 0.2.0 | 9 |
-| [Appearance](#appearance) | `appearance` | 0.1.0 | 14 |
+| [Appearance](#appearance) | `appearance` | 0.2.0 | 14 |
 
 ## navigation
 
@@ -140,7 +140,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## identity
 
-**Identity, version 0.2.0, written under `identity`.** Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.
+**Identity, version 0.3.0, written under `identity`.** Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.
 
 ### State
 
@@ -151,8 +151,8 @@ tooling, is [`contracts.json`](contracts.json).
 | `identity.profiles` | `AgentProfileSummary[]` | `identity` | `profiles` | — | — | Every profile the host holds, each { did, name, firstName, lastName, handle, bio, avatar, coverImage, location }. Look one up by DID; `$agent` asks for one the host does not hold yet. A DID that one of a person’s devices writes under is answered with that person’s profile, here and in `$agent`, so a record’s author finds the person whichever device wrote it. |
 | `identity.memberDids` | `string[]` | `identity` | `members` | — | — | The DIDs of everybody in the space on screen, the viewing person included: one DID per person, however many of their devices joined. |
 | `identity.ownDids` | `string[]` | `identity` | `self` | — | — | Every DID that is the viewing person — whichever of their devices wrote a record, and the DID they are listed under among members and profiles. "Is this me" is `X in identity.ownDids`: a record’s author, a member, a holder. This device’s DID comes first and the one the person is listed under last, so `last(identity.ownDids)` is the same on every one of their devices. Never empty once somebody is signed in. |
-| `identity.mutedDids` | `string[]` | `content` | `muted` | — | — | The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote. |
-| `identity.readMarkers` | `{ nodeId: string, lastReadAt: string }[]` | `content` | `read` | — | — | When the viewing person last read each node, one row per node they have opened, in every space. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }). |
+| `identity.mutedDids` | `string[]` | `content` | `muted` | `held` | `on-visit` | The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote. |
+| `identity.readMarkers` | `{ nodeId: string, lastReadAt: string }[]` | `content` | `read` | `held` | `on-visit` | When the viewing person last read each node of the space on screen, one row per node they have opened there; no other space’s. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }). |
 
 ### Events
 
@@ -162,7 +162,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `members` | `identity.memberDids` | Somebody joined or left the space on screen, or a different space is on screen. |
 | `self` | `identity.ownDids` | Somebody signed in or out, or the viewing person gained or lost a device. |
 | `muted` | `identity.mutedDids` | The viewing person muted or unmuted somebody. |
-| `read` | `identity.readMarkers` | The viewing person opened a node, so its read marker moved forward. |
+| `read` | `identity.readMarkers` | The viewing person opened a node, so its read marker moved forward; or a different space is on screen, with its own markers. |
 
 ## space-settings
 
@@ -176,7 +176,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `spaceSettings.canAdministerCurrentSpace` | `boolean` | `navigation` | `space` | — | — | Whether this person may change what every member of the space on screen sees. Gate a settings control on it, not on who wrote a record. |
 | `spaceSettings.spaceDefaultTemplateId` | `string` | `space-settings` | `space` | — | — | The template members see when they enter the space on screen; empty outside a space. |
 | `spaceSettings.spaceDefaultThemeId` | `string` | `space-settings` | `space` | — | — | The theme members see when they enter the space on screen; empty outside a space. |
-| `spaceSettings.myModuleSettings` | `{ group: string, groupLabel: string, key: string, label: string, description: string, type: string, options: object[], value: unknown, source: string, set: boolean, locked: boolean, lockedBy: string }[]` | `space-settings` | `settings` | — | — | The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it. |
+| `spaceSettings.myModuleSettings` | `{ group: string, groupLabel: string, key: string, label: string, description: string, type: string, options: object[], value: unknown, source: string, set: boolean, locked: boolean, lockedBy: string }[]` | `space-settings` | `settings` | `held` | `on-visit` | The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it. |
 
 ### Actions
 
@@ -196,7 +196,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## appearance
 
-**Appearance, version 0.1.0, written under `appearance`.** Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.
+**Appearance, version 0.2.0, written under `appearance`.** Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.
 
 ### State
 
@@ -206,8 +206,8 @@ tooling, is [`contracts.json`](contracts.json).
 | `appearance.currentSwitcherId` | `string` | `appearance` | `template` | — | — | The id of the switcher row for the template on screen. |
 | `appearance.templateOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `templates` | — | — | What this person may choose to see in the space on screen instead of its default template, as a picker lists it: following the space, following their own default, then every template they have. A `value` is what `setSpaceTemplateOverride` takes. |
 | `appearance.builtInThemes` | `Theme[]` | `appearance` | `themes` | — | — | The themes the host brings itself. A Theme is { id, name, … }. |
-| `appearance.installedThemes` | `Theme[]` | `appearance` | `themes` | — | — | The themes this person keeps for themselves, which follow them into every space. |
-| `appearance.spaceThemes` | `Theme[]` | `appearance` | `themes` | — | — | The themes the space on screen holds; empty outside a space. |
+| `appearance.installedThemes` | `Theme[]` | `appearance` | `themes` | `held` | `on-visit` | The themes this person keeps for themselves, which follow them into every space. |
+| `appearance.spaceThemes` | `Theme[]` | `appearance` | `themes` | `held` | `on-visit` | The themes the space on screen holds; empty outside a space. |
 | `appearance.themeOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `themes` | — | — | What this person may choose to see in the space on screen instead of its default theme, as `templateOverrideOptions` lists templates. A `value` is what `setSpaceThemeOverride` takes. |
 | `appearance.currentThemeId` | `string` | `view-state` | `theme` | — | — | The id of the theme on screen: this person’s choice for the space on screen where they made one; else the space’s default or a theme the template on screen brings, the space’s first when that template is the space’s own default; else their own default. |
 | `appearance.spaceThemePinned` | `boolean` | `appearance` | `theme` | — | — | This person has chosen a theme for the space on screen other than the one that would show anyway — whether a "use the space’s theme" control has anything to undo. |

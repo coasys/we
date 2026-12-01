@@ -9,7 +9,7 @@ import { FOLLOW_SPACE, SpacePreference } from '@we/entities';
 import type { ResolvedView, TemplateSchema } from '@we/schema-shared';
 import { hasViewsMarker } from '@we/schema-shared';
 
-import { updatingSignal } from '../../distinctSignal';
+import { followLive } from '../../followLive';
 import type { HostSteps } from '../../invokeOperation';
 import {
   clearSetting,
@@ -38,7 +38,7 @@ import {
 import type { ShellStore } from '../ShellStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { TemplateStore } from '../TemplateStore';
-import { type SpaceContext, withRow } from './context';
+import type { SpaceContext } from './context';
 import { moduleSettingsFrom, registeredModules, resolveEnabledModules } from './enabledModules';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
@@ -97,10 +97,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   );
 
   /** This agent's personal choices per space, from the root dataset. See `SpacePreference`. */
-  const [spacePreferences, setSpacePreferences, updateSpacePreferences] = updatingSignal<SpacePreference[]>(
-    reactivity,
-    [],
-  );
+  const [spacePreferences, setSpacePreferences] = reactivity.signal<SpacePreference[]>([]);
 
   const preferenceFor = (spaceUuid: string | undefined): SpacePreference | undefined =>
     spaceUuid ? spacePreferences().find((p) => p.spaceUuid === spaceUuid) : undefined;
@@ -497,17 +494,23 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     return typeof value === 'function' ? Boolean((value as () => unknown)()) : Boolean(value);
   };
 
-  // Personal per-space choices live in the root dataset, so they load with it rather than with any
-  // space — and stay readable for every space at once, which the settings list needs.
+  /*
+    Personal per-space choices live in the root dataset, so they are followed with it rather than with
+    any space — and stay readable for every space at once, which the settings list needs. One live read
+    of them all, the same question any other reader of them asks, so it is one subscription however
+    many ask. This agent's own choice is drawn from the moment it is made, by the prediction of the
+    operation that makes it (`writeSpacePreference`); one made on another device arrives with the read.
+  */
   effect(() => {
     const root = datasetStore.rootDataset();
-    if (!root) {
-      setSpacePreferences([]);
-      return;
-    }
-    void SpacePreference.findAll(root.handle)
-      .then(setSpacePreferences)
-      .catch(() => setSpacePreferences([]));
+    setSpacePreferences([]);
+    if (!root) return;
+    followLive(reactivity, SpacePreference.query(root.handle, {}), {
+      store: 'SpaceStore',
+      what: 'this agent’s space preferences',
+      apply: (rows: SpacePreference[]) => setSpacePreferences(rows),
+      stored: { read: () => SpacePreference.findAll(root.handle) },
+    });
   });
 
   /**
@@ -567,8 +570,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
 
   /**
    * Write one agent-private choice about one space — the operation finds this agent's preference for
-   * it or makes the first — and hold the record it answers with, so the choice is what the next read
-   * of it sees.
+   * it or makes the first. Nothing is held by hand: the operation's prediction draws the choice in the
+   * live read of the preferences from the moment it is invoked, until the write lands there.
    *
    * Always the root dataset, never the space — these are mine, and putting them in the shared
    * dataset would tell every other member which modules I muted and which theme I use.
@@ -577,8 +580,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     const root = datasetStore.rootDataset();
     if (!root) return;
     try {
-      const preference = await runCore<Partial<SpacePreference>>(operation, { space: uuid, ...args }, root.handle);
-      updateSpacePreferences((rows) => withRow(rows, preference));
+      await runCore(operation, { space: uuid, ...args }, root.handle);
     } catch (error) {
       console.error('SpaceStore: could not persist space preference', error);
     }

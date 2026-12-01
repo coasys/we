@@ -537,6 +537,8 @@ export interface SpaceStoreLends {
   vocabularies: (vocabulary: string) => string[] | undefined;
   /** Where content made on a canvas, or with no other home, lives — for the record store. */
   contentHomes: ContentHomes;
+  /** The id of the space on screen's own record, '' when there is none — for the record store. */
+  spaceRecord: () => string;
   /** What each module's settings resolve to here, for the module registry. */
   moduleSettings: (group: string) => Record<string, SettingValue>;
   /** What the space lends modules: where the agent is, a board's hook, and keeping a suggestion that asks for agreement. */
@@ -770,6 +772,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       moduleGate: modules.moduleGate,
       vocabularies: vocabulary.vocabularies,
       contentHomes: content.contentHomes,
+      spaceRecord: () => onScreen.currentSpace()?.id ?? '',
       moduleSettings: modules.moduleSettings,
       moduleHostServices: {
         ...navigation.moduleHostServices,

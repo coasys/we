@@ -5,9 +5,9 @@
     "view-state": "0.1.0",
     "layout": "0.1.0",
     "presence": "0.1.0",
-    "identity": "0.2.0",
+    "identity": "0.3.0",
     "space-settings": "0.2.0",
-    "appearance": "0.1.0"
+    "appearance": "0.2.0"
   },
   "worlds": {
     "community": {
@@ -136,6 +136,15 @@
             "nodeId": "urn:example:post",
             "spaceUuid": "garden",
             "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
           }
         }
       ],
@@ -446,6 +455,15 @@
             "nodeId": "urn:example:post",
             "spaceUuid": "garden",
             "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
           }
         }
       ],
@@ -1295,7 +1313,7 @@
       "events": {
         "navigation": ["address", "space"],
         "presence": ["roster"],
-        "identity": ["members"],
+        "identity": ["members", "read"],
         "space-settings": ["space", "settings"],
         "appearance": ["templates", "themes"]
       }
@@ -1362,7 +1380,7 @@
       "events": {
         "navigation": ["address", "space"],
         "presence": ["roster"],
-        "identity": ["members"],
+        "identity": ["members", "read"],
         "space-settings": ["space", "settings"],
         "appearance": ["templates", "themes"]
       }
@@ -1429,7 +1447,7 @@
       "events": {
         "navigation": ["address", "space"],
         "presence": ["roster"],
-        "identity": ["members"],
+        "identity": ["members", "read"],
         "space-settings": ["space", "settings"],
         "appearance": ["templates", "themes"]
       }
@@ -1475,7 +1493,7 @@
         "navigation": ["address", "space"],
         "presence": ["roster"],
         "identity": ["members"],
-        "space-settings": ["space", "settings"],
+        "space-settings": ["space"],
         "appearance": ["templates", "themes"]
       }
     },
@@ -1650,7 +1668,7 @@
       "events": {
         "navigation": ["address", "space"],
         "presence": ["roster"],
-        "identity": ["members"],
+        "identity": ["members", "read"],
         "space-settings": ["space", "settings"],
         "appearance": ["templates", "themes"]
       }
@@ -1717,7 +1735,7 @@
       "events": {
         "navigation": ["address", "space"],
         "presence": ["roster"],
-        "identity": ["members"],
+        "identity": ["members", "read"],
         "space-settings": ["space", "settings"],
         "appearance": ["templates", "themes"]
       }
@@ -4546,7 +4564,7 @@
     {
       "id": "identity.members-follow-the-space",
       "contract": "identity",
-      "note": "Another space on screen, other members; the person’s own mutes and read markers go with them.",
+      "note": "Another space on screen, other members and that space’s read markers; the person’s own mutes go with them.",
       "world": "community",
       "address": "/space/garden",
       "observe": ["identity.memberDids", "identity.mutedDids", "identity.readMarkers"],
@@ -4567,17 +4585,108 @@
         "identity.mutedDids": ["did:example:bo"],
         "identity.readMarkers": [
           {
-            "lastReadAt": "2026-11-01T10:00:00.000Z",
-            "nodeId": "urn:example:post"
+            "lastReadAt": "2026-11-02T09:00:00.000Z",
+            "nodeId": "urn:example:orchard-post"
           }
         ]
       },
       "events": {
         "navigation": ["address", "space"],
         "presence": ["roster"],
-        "identity": ["members"],
+        "identity": ["members", "read"],
         "space-settings": ["space", "settings"],
         "appearance": ["templates", "themes"]
+      }
+    },
+    {
+      "id": "identity.read-markers-space-scoped",
+      "contract": "identity",
+      "note": "The read markers are the space on screen’s only: going to another space brings its markers and none of the one left.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["identity.readMarkers"],
+      "action": "navigation.navigateToSpace",
+      "args": ["orchard"],
+      "before": {
+        "identity.readMarkers": [
+          {
+            "lastReadAt": "2026-11-01T10:00:00.000Z",
+            "nodeId": "urn:example:post"
+          }
+        ]
+      },
+      "after": {
+        "identity.readMarkers": [
+          {
+            "lastReadAt": "2026-11-02T09:00:00.000Z",
+            "nodeId": "urn:example:orchard-post"
+          }
+        ]
+      },
+      "events": {
+        "navigation": ["address", "space"],
+        "presence": ["roster"],
+        "identity": ["members", "read"],
+        "space-settings": ["space", "settings"],
+        "appearance": ["templates", "themes"]
+      }
+    },
+    {
+      "id": "identity.read-marker-own",
+      "contract": "identity",
+      "note": "This person opening a node reads its marker moved before the backend has answered.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["identity.readMarkers"],
+      "backend": "held",
+      "action": "ops.core.markRead",
+      "args": [
+        {
+          "node": "urn:example:garden-plan",
+          "space": "garden"
+        },
+        {
+          "dataset": "datasetStore.rootDataset"
+        }
+      ],
+      "before": {
+        "identity.readMarkers": [
+          {
+            "lastReadAt": "2026-11-01T10:00:00.000Z",
+            "nodeId": "urn:example:post"
+          }
+        ]
+      },
+      "during": {
+        "identity.readMarkers": [
+          {
+            "lastReadAt": "2026-11-01T10:00:00.000Z",
+            "nodeId": "urn:example:post"
+          },
+          {
+            "lastReadAt": {
+              "$stamp": true
+            },
+            "nodeId": "urn:example:garden-plan"
+          }
+        ]
+      },
+      "after": {
+        "identity.readMarkers": [
+          {
+            "lastReadAt": "2026-11-01T10:00:00.000Z",
+            "nodeId": "urn:example:post"
+          },
+          {
+            "lastReadAt": {
+              "$stamp": true
+            },
+            "nodeId": "urn:example:garden-plan"
+          }
+        ]
+      },
+      "events": {
+        "identity": ["read"]
       }
     },
     {
@@ -4692,7 +4801,7 @@
       "events": {
         "navigation": ["address", "space"],
         "presence": ["roster"],
-        "identity": ["members"],
+        "identity": ["members", "read"],
         "space-settings": ["space", "settings"],
         "appearance": ["templates", "themes"]
       }
@@ -5029,6 +5138,86 @@
       }
     },
     {
+      "id": "space-settings.my-setting-own",
+      "contract": "space-settings",
+      "note": "This person’s own value reads before the backend has answered.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.myModuleSettings"],
+      "backend": "held",
+      "action": "spaceSettings.setMyModuleSetting",
+      "args": ["reader", "density", "tight"],
+      "before": {
+        "spaceSettings.myModuleSettings": [
+          {
+            "group": "reader",
+            "key": "compact",
+            "locked": false,
+            "set": false,
+            "source": "default",
+            "type": "boolean",
+            "value": false
+          },
+          {
+            "group": "reader",
+            "key": "density",
+            "locked": false,
+            "set": false,
+            "source": "space",
+            "type": "enum",
+            "value": "roomy"
+          }
+        ]
+      },
+      "during": {
+        "spaceSettings.myModuleSettings": [
+          {
+            "group": "reader",
+            "key": "compact",
+            "locked": false,
+            "set": false,
+            "source": "default",
+            "type": "boolean",
+            "value": false
+          },
+          {
+            "group": "reader",
+            "key": "density",
+            "locked": false,
+            "set": true,
+            "source": "agent-in-space",
+            "type": "enum",
+            "value": "tight"
+          }
+        ]
+      },
+      "after": {
+        "spaceSettings.myModuleSettings": [
+          {
+            "group": "reader",
+            "key": "compact",
+            "locked": false,
+            "set": false,
+            "source": "default",
+            "type": "boolean",
+            "value": false
+          },
+          {
+            "group": "reader",
+            "key": "density",
+            "locked": false,
+            "set": true,
+            "source": "agent-in-space",
+            "type": "enum",
+            "value": "tight"
+          }
+        ]
+      },
+      "events": {
+        "space-settings": ["settings"]
+      }
+    },
+    {
       "id": "space-settings.clear-my-setting",
       "contract": "space-settings",
       "note": "With no value, this person’s own is withdrawn and the next level decides again.",
@@ -5163,6 +5352,52 @@
           "$host": true
         },
         "appearance.spaceThemePinned": false
+      }
+    },
+    {
+      "id": "appearance.space-theme-own",
+      "contract": "appearance",
+      "note": "This person renaming a theme the space holds reads in the space’s themes before the backend has answered.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["appearance.spaceThemes"],
+      "backend": "held",
+      "action": "ops.core.editRecord",
+      "args": [
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-moss",
+          "fields": {
+            "name": "Deep Moss"
+          }
+        }
+      ],
+      "before": {
+        "appearance.spaceThemes": [
+          {
+            "id": "urn:example:theme-moss",
+            "name": "Moss"
+          }
+        ]
+      },
+      "during": {
+        "appearance.spaceThemes": [
+          {
+            "id": "urn:example:theme-moss",
+            "name": "Deep Moss"
+          }
+        ]
+      },
+      "after": {
+        "appearance.spaceThemes": [
+          {
+            "id": "urn:example:theme-moss",
+            "name": "Deep Moss"
+          }
+        ]
+      },
+      "events": {
+        "appearance": ["themes"]
       }
     },
     {
