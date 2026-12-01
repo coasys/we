@@ -158,6 +158,7 @@ export * from './entityRegistry';
  */
 export { defineEntity } from './entityProxy';
 export { bindLivePool, boundLivePool } from './livePoolBinding';
+export { predictedOnce } from './predictedOnce';
 
 export * from './operations';
 export { COMPOSE_CARD_POST } from './manifest/operations/canvas';

@@ -56,8 +56,31 @@ to choose, since only it knows whether a dispose and a subscribe can race at its
 The rules are specified as data in `vectors/livePool.json`: scripted steps (readers opening and
 letting go, the backend answering and failing, time passing) and what each produced — how many
 handles the backend opened and disposed after every step, and what every view delivered.
-`tests/livePool.test.ts` replays them; `pnpm --filter @we/backend-shared record:live-pool` records
+`tests/livePool.test.ts` replays them; `pnpm --filter @we/backend-shared record:vectors` records
 them again from the cases in that file.
+
+## A read across datasets
+
+`queryAcross.ts` holds `readAcross(open)`: one live result made of a part per dataset, for a host
+listing something it holds in many of them. Each part is data (`AcrossPartSpec`: a key, the dataset,
+the entity, the options, and whether to follow it), and `open` is the host's way of asking one — a
+live part through the pool like any live read, a part read once as a live query that reads again only
+when the host fires it (`predictedOnce` in `@we/entities` is that, with this agent's predictions laid
+over it).
+
+- **It opens at once, on an empty result.** Each part fills in as it answers (`listed[key]`), so one
+  slow dataset never holds the list back.
+- **A part that fails says why** (`failed[key]`) and answers with no rows; the others are untouched,
+  and the whole read never fails.
+- **`setParts` changes only what changed.** A part whose key, `live` and canonical entity and options
+  are the same is kept and never asked again; one whose `live` or question changed gets a new handle,
+  and keeps its rows until that handle's first page replaces them; one taken out is let go of.
+
+Because the parts are data, a backend able to answer the whole set in one call could take the place
+of `open` for all of them; no backend does yet. The rules are specified as data in
+`vectors/readAcross.json` (scripted steps — parts set, datasets answering and failing, once-read parts
+triggered — and every result the read delivered, with what the backend was asked), replayed by
+`tests/readAcross.test.ts` and recorded with `record:vectors`.
 
 ## What doesn't
 

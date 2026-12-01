@@ -6,7 +6,7 @@
  * implementation must reproduce — how many handles the backend was asked to open and to dispose
  * after every step, and what each view delivered, at which step.
  *
- *   pnpm --filter @we/backend-shared record:live-pool
+ *   pnpm --filter @we/backend-shared record:vectors
  *
  * rewrites the vectors from the cases below; a change that alters an answer fails here until it is
  * run again and the diff is reviewed as the behaviour change it is.
