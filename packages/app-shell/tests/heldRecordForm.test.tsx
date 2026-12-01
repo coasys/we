@@ -183,7 +183,26 @@ describe('the template-held record form', () => {
 });
 
 describe('the RecordForm component', () => {
-  function mountComponent(ops: Record<string, unknown> | undefined) {
+  const relationship = {
+    name: 'Relationship',
+    source: 'space',
+    plumbing: false,
+    properties: ['label'],
+    nameProperty: 'label',
+    label: 'Connection',
+    icon: 'arrow-right',
+    authorable: true,
+    blockable: false,
+    composed: false,
+    authoring: null,
+    fields: { label: { type: 'string' } },
+    relations: {},
+  };
+
+  function mountComponent(
+    ops: Record<string, unknown> | undefined,
+    props: Record<string, unknown> = { entity: 'Sighting' },
+  ) {
     const node: SchemaNode = {
       type: 'Column',
       $localState: { made: { type: 'string', initial: '' }, closed: { type: 'boolean', initial: false } },
@@ -191,7 +210,7 @@ describe('the RecordForm component', () => {
         {
           type: 'RecordForm',
           props: {
-            entity: 'Sighting',
+            ...props,
             onSaved: [{ $setLocal: 'made', value: { $: 'event' } }],
             onCancel: [{ $setLocal: 'closed', value: true }],
           },
@@ -201,7 +220,7 @@ describe('the RecordForm component', () => {
     };
     const stores = {
       $sources: hostSourceBag(),
-      entities: { declared, displays: {}, creatable: [] },
+      entities: { declared: [...declared, relationship], displays: {}, creatable: [] },
       spaceSettings: { currentSpace: { root: 'root:1' } },
       ...(ops ? { ops } : {}),
     };
@@ -264,5 +283,35 @@ describe('the RecordForm component', () => {
     const { container } = mountComponent(undefined);
     expect(container.querySelector('we-input')).toBeNull();
     expect(container.textContent).toContain("Records can't be made here.");
+  });
+
+  it('makes a connection on a link with no kind named, keyed by its two ends and the label typed', async () => {
+    const connectRecords = vi.fn(async (_args: unknown) => 'link:1');
+    const link = {
+      source: 's:1',
+      sourceType: 'Sighting',
+      target: 'p:1',
+      targetType: 'Species',
+      sourceTitle: 'Heron',
+      targetTitle: 'Grey heron',
+    };
+    const { container } = mountComponent({ core: { createRecord: vi.fn(), connectRecords } }, { link });
+    expect(container.textContent).toContain('Heron');
+    expect(container.textContent).toContain('Grey heron');
+    container.querySelector('we-input')!.dispatchEvent(new CustomEvent('input', { detail: 'is a', bubbles: true }));
+    const create = [...container.querySelectorAll('we-button')].find((b) => b.textContent?.includes('Create'))!;
+    await click(create);
+    await settle();
+    await settle();
+    expect(connectRecords.mock.calls[0][0]).toEqual({
+      source: 's:1',
+      sourceType: 'Sighting',
+      target: 'p:1',
+      targetType: 'Species',
+      key: 'Heron → Grey heron: is a',
+      fields: { label: 'is a' },
+      home: 'root:1',
+    });
+    expect(container.querySelector('[data-test="made"]')!.textContent).toBe('link:1');
   });
 });

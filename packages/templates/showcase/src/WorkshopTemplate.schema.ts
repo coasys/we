@@ -72,6 +72,7 @@ import {
   field,
   FLOWS_LOCALS,
   formModal,
+  heldRecordForm,
   inspectorPanel,
   kindGlyph,
   landmark,
@@ -86,7 +87,6 @@ import {
   peopleAtPath,
   peopleFilter,
   peopleRow,
-  recordFormModal,
   scopeLens,
   signalDisplay,
   SPACE_BOARD_ARGS,
@@ -2150,26 +2150,19 @@ const canvasBody: Omit<RouteSchema, 'path'> = {
     // rather than in a panel, because a panel can be closed and this is the only way out of the mode.
     treeStrip({ below: CALL_CHROME_BAND.bottom, controls: [fromLensControl, vocabularyToggle] }),
     /*
-      Where a connection is actually written down.
-
-      Drawing a line between two cards sets `recordStore.pendingLink` and opens the record form on a
-      `Relationship` — and a form whose non-nullness mounts a modal needs something to mount it.
-      Nothing here did: the modal is placed by the *default* template's graph view, and this template
-      supplies its own canvas. So the drag completed, the store opened a draft, and the screen showed
-      nothing at all — the connection gesture looked like it had silently failed when what had
-      failed was the surface that asks about it.
-
+      The record form the chooser opens on a kind, held in this route's locals (`CARD_LOCALS`) and
+      saved through `ops.core.createRecord` onto the space's canvas at the point double-clicked.
       Above the canvas rather than inside it, for the reason the graph view gives: a graph is a
       transformed, zoomable surface and text entry on one is its own project, while what is being
       authored is a record and has nothing to do with where it will land.
 
-      No `onCreated`. The default's graph bumps a `revision` to force a reload; this canvas watches
-      the entity it draws connections from, so a new `Relationship` arrives on its own.
+      The kit's held form rather than a `RecordForm` node, for its Back: it goes to the chooser the
+      kind was picked from. No model picker: the kind was just chosen on the screen before. The
+      header's disc takes the kind's colour, as the chooser's card did — `kindGlyph` reads the
+      route's `typeStyles`. No `onCreated`: this canvas watches what it draws, so a new record
+      arrives on its own.
     */
-    // Back goes to the chooser a record was picked from; a drawn connection gets no Back button.
-    // No model picker: the kind was just chosen on the screen before. The header's disc takes the
-    // kind's colour, as the chooser's card did — `kindGlyph` reads the route's `typeStyles`.
-    recordFormModal({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
+    heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
     // What goes here, a new note, and the selected note opened — see `WorkshopCards`.
     newThingChooser(SPACE_CANVAS),
     newNoteModal(SPACE_CANVAS),
@@ -3476,7 +3469,7 @@ export const workshopTemplate: TemplateSchema = {
       ],
       // The key's button for editing the states opens the host's space settings, where it has them.
       optionalContracts: ['shell'],
-      functions: ['calendar', 'reactions', 'involvements', 'boards', 'permissions'],
+      functions: ['calendar', 'reactions', 'involvements', 'boards', 'permissions', 'records'],
       modules: ['call', 'transcribe', 'graph'],
     },
     /*

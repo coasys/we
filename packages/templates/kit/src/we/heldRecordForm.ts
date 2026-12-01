@@ -95,13 +95,20 @@ export function openRecordForm(target: RecordFormTarget = {}): SchemaProp[] {
   return [
     ...cancelRecordForm(),
     { $setLocal: LOCALS.target, merge },
-    // A form opened on no kind starts on the first made with a form; the picker changes it.
+    /*
+      A form opened on no kind starts on the first made with a form, and the picker changes it. A
+      connection is a `Relationship`, which is what `connectRecords` makes.
+    */
     {
       $if: {
-        condition: { $: '!local.recordForm.entity && !local.recordForm.link' },
+        condition: { $: '!local.recordForm.entity' },
         then: {
           $setLocal: LOCALS.target,
-          merge: { entity: { $: "first(entities.creatable.filter(k, k.via == 'form')).value ?? ''" } },
+          merge: {
+            entity: {
+              $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+            },
+          },
         },
       },
     },

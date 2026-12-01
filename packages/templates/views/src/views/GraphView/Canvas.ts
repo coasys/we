@@ -1,5 +1,5 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { composerModal, emptyState, field, formModal } from '@we/template-kit';
+import { composerModal, emptyState, field, formModal, landmark } from '@we/template-kit';
 
 import { canvasLegend } from './Legend';
 import { clearOnEmptySelection, selectNode } from './NodeDetail';
@@ -37,6 +37,31 @@ import { clearOnEmptySelection, selectNode } from './NodeDetail';
 
 /** Which canvas is open. A picker writes it; the seed refuses to load until it is set. */
 const CANVAS = { $: 'local.canvasId' };
+
+/*
+  Where a record made on the open canvas lives: inside the canvas, so the canvas's seed — which asks
+  among its own children — finds it. The space's own canvas is the exception: its cards are read from
+  the space collection, so what is made on it goes there.
+*/
+const CANVAS_HOME = `(local.canvasId == (${landmark('canvas')} ?? '') && spaceSettings.currentSpace.root ? spaceSettings.currentSpace.root : local.canvasId)`;
+
+/**
+ * A line drawn between two records, opened in the record form as a connection: its two ends, named
+ * by the labels the graph drew them with. The form offers the community's kinds of connection, and
+ * keys it by those two names and any label typed. A line touching something that is not a record has
+ * no ends to write, and opens nothing.
+ */
+export const connectWithForm = {
+  $if: {
+    condition: { $: 'event.sourceId && event.targetId' },
+    then: {
+      $setLocal: 'making',
+      value: {
+        $: '{ link: { source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel } }',
+      },
+    },
+  },
+};
 
 const canvasCards: SchemaNode = {
   type: 'GraphView',
@@ -268,9 +293,9 @@ const canvasCards: SchemaNode = {
     // the selection.
     onNodeDoubleClick: { $setLocal: 'cardOpen', value: true },
     onEdgeClick: { $setLocal: 'selectedEdge', value: { $: 'event' } },
-    // The same store call the knowledge map makes: connecting two things means the same thing
-    // wherever you drew the line, and both end up in the same form.
-    onEdgeCreate: { $invoke: 'recordStore.connectNodes', args: [{ $: 'event' }] },
+    // What the knowledge map does: connecting two things means the same thing wherever you drew the
+    // line, and both end up in the same form.
+    onEdgeCreate: connectWithForm,
     /*
       Double-click empty canvas to make something there.
 
@@ -491,10 +516,11 @@ export const canvasBar: SchemaNode = {
             /*
               A model instance, made *onto* this canvas.
 
-              The same form the New button opens anywhere else — `createOnCanvas` only adds the
-              intent, so what is created is placed here rather than left loose in the space. That is
-              the whole difference between a canvas that holds a community's own models and one that
-              holds sticky notes, and it is one store call rather than a second authoring path.
+              The same form the New button opens anywhere else, made inside this canvas (see
+              `CANVAS_HOME`) rather than left loose in the space. That is the whole difference between
+              a canvas that holds a community's own models and one that holds sticky notes, and it is
+              one prop rather than a second authoring path. No point: a toolbar button has none, so
+              the record waits unplaced in the tray rather than landing at the world origin.
             */
             {
               type: '$if',
@@ -506,7 +532,7 @@ export const canvasBar: SchemaNode = {
                   props: {
                     size: 'sm',
                     variant: 'ghost',
-                    onClick: { $invoke: 'recordStore.createOnCanvas', args: [CANVAS] },
+                    onClick: { $setLocal: 'making', value: { $: `{ entity: '', home: ${CANVAS_HOME} }` } },
                   },
                   children: [{ type: 'we-icon', props: { name: 'cube' } }, 'Record'],
                 },

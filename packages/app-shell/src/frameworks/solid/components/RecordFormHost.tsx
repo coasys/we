@@ -19,6 +19,9 @@ import { RenderSchema, useEnclosingBag } from '@we/schema-solid';
 import { heldRecordForm, recordFormLocals } from '@we/template-kit';
 import { createMemo, type JSX, Show, untrack } from 'solid-js';
 
+/** The entity a connection between two records is. */
+const RELATIONSHIP = 'Relationship';
+
 type Bag = {
   ops?: { core?: { createRecord?: unknown; connectRecords?: unknown } };
   /** A contract member reaches a bag as its store's accessor; a test's bag may hold the list itself. */
@@ -38,10 +41,14 @@ const kindsIn = (held: Bag): Kind[] => {
 /** A pass's bag: whatever the template renders against, which is always an object. */
 const isBag = (value: unknown): value is Bag => !!value && typeof value === 'object';
 
-/** What the form is making, as it opens: the props, with a kind chosen where none was named. */
+/**
+ * What the form is making, as it opens: the props, with a kind chosen where none was named — a
+ * connection's own (`Relationship`, what `connectRecords` makes) for a `link`, otherwise the first
+ * kind the space makes with a form, as it was when the form opened.
+ */
 function targetOf(props: RecordFormProps, firstKind: string | undefined): Record<string, unknown> | null {
-  const named = props.entity || (props.link ? '' : firstKind);
-  if (!named && !props.link) return null;
+  const named = props.entity || (props.link ? RELATIONSHIP : firstKind);
+  if (!named) return null;
   return {
     entity: named ?? '',
     ...(props.canvas ? { canvas: props.canvas } : {}),

@@ -27,6 +27,7 @@ import {
   field,
   formModal,
   gatePrompt,
+  heldRecordForm,
   marketplaceList,
   OTHER_APP_CLASS_NAMES,
   pageShell,
@@ -1468,6 +1469,7 @@ describe('Back through a discard guard', () => {
     });
     expect(nested(composer)).toBe(false);
     expect(nested(recordFormModal({ back }))).toBe(false);
+    expect(nested(heldRecordForm({ back }))).toBe(false);
   });
 });
 
