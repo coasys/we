@@ -170,11 +170,11 @@ describe('vocabularies', () => {
       slug: 'shepherd',
       name: 'Guide',
       semantic: 'reviewing',
-      appliesTo: 'TaskBlock',
+      appliesTo: ['TaskBlock'],
     });
     await run('setInvolvementTypeRetired', { slug: 'shepherd', retired: true });
     expect(await all('InvolvementType')).toMatchObject([
-      { name: 'Guide', slug: 'shepherd', semantic: 'reviewing', appliesTo: 'TaskBlock', retired: true },
+      { name: 'Guide', slug: 'shepherd', semantic: 'reviewing', appliesTo: ['TaskBlock'], retired: true },
     ]);
   });
 });

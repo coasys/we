@@ -108,7 +108,7 @@ function assemble(def: CoreEntityDef) {
 }
 
 export const CORE_MANIFEST: EntityManifest = {
-  version: '2',
+  version: '3',
   entities: {
     ...Object.fromEntries(Object.entries(CORE_DEFS).map(([name, def]) => [name, assemble(def)])),
     WeNode: WE_NODE_ENTITY,

@@ -119,7 +119,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       slug: 'shepherd',
       name: 'Steward',
       semantic: 'reviewing',
-      appliesTo: 'TaskBlock, EventBlock',
+      appliesTo: ['TaskBlock', 'EventBlock'],
     });
     expect(involvements.members.involvementTypes()).toMatchObject([
       { slug: 'shepherd', name: 'Steward', semantic: 'reviewing', appliesTo: ['TaskBlock', 'EventBlock'] },

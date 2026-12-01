@@ -278,8 +278,7 @@
     "InvolvementType": {
       "properties": {
         "appliesTo": {
-          "type": "string",
-          "default": ""
+          "type": "json"
         },
         "color": {
           "type": "string",

@@ -496,7 +496,7 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
         type: 'boolean',
         description: 'An answer only its own agent gives, rather than something said about them.',
       },
-      appliesTo: { type: 'string', description: 'The entities it is offered on, comma-separated; empty for all.' },
+      appliesTo: { type: 'list', description: 'The entity names it is offered on; empty or absent for all.' },
       ...stateFields,
     },
     errors: SLUG_ERRORS,
@@ -529,7 +529,7 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       name: { type: 'string', description: 'A new name; empty or absent keeps the old one.' },
       ...stateFields,
       semantic: { type: 'string', description: `One of ${INVOLVEMENT_SEMANTICS}; anything else is ignored.` },
-      appliesTo: { type: 'string', description: 'The entities it is offered on, comma-separated; empty for all.' },
+      appliesTo: { type: 'list', description: 'The entity names it is offered on; empty or absent for all.' },
     },
     errors: { unknownKind: 'This space has no kind of involvement by that slug.' },
     steps: [

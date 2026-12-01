@@ -261,12 +261,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('reads the kinds of involvement again once one is named or retired, since nothing follows them', async () => {
     const { h, store, op } = await build();
     await enter(h, 'ds-a');
-    await op('createInvolvementType', { name: 'Shepherd', appliesTo: ' TaskBlock , EventBlock ' });
+    await op('createInvolvementType', { name: 'Shepherd', appliesTo: ['TaskBlock', 'EventBlock'] });
     expect(store.involvementTypes().map((kind) => [kind.slug, kind.appliesTo])).toEqual([
       ['shepherd', ['TaskBlock', 'EventBlock']],
     ]);
     const handle = (await h.datasets.get('ds-a')).handle;
-    expect((await InvolvementType.findAll(handle))[0].appliesTo).toBe('TaskBlock,EventBlock');
+    expect((await InvolvementType.findAll(handle))[0].appliesTo).toEqual(['TaskBlock', 'EventBlock']);
     await op('setInvolvementTypeRetired', { slug: 'shepherd', retired: true });
     expect(store.offeredInvolvementTypes()).toEqual([]);
   });

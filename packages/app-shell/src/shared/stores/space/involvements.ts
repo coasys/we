@@ -15,7 +15,7 @@ import { CollectionBlock, InvolvementType } from '@we/entities';
 import { distinctSignal } from '../../distinctSignal';
 import type { HostSteps } from '../../invokeOperation';
 import type { InvolvementTypeView } from '../../involvements';
-import { orderInvolvementKinds, parseAppliesTo } from '../../kernels/vocabularyOrder';
+import { orderInvolvementKinds } from '../../kernels/vocabularyOrder';
 import { selfDids } from '../../personProfile';
 import { perSpace } from '../../perSpace';
 import type { SignalOrder } from '../../signalOrder';
@@ -86,20 +86,15 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
 
   /*
     The host's work around the operations that change the space's kinds of involvement, for every
-    caller. Before: where a kind is offered, as the form's comma-separated text normalised to the list
-    of entity names it stores. After: the kinds read again, since they are read on entering a space
-    rather than followed — for the space on screen, which is the one this store holds them for.
+    caller: once one lands, the kinds read again, since they are read on entering a space rather than
+    followed — for the space on screen, which is the one this store holds them for.
   */
   const reread: NonNullable<HostSteps['landed']> = async (_args, _result, { dataset }) => {
     if (dataset === datasetStore.currentDataset()?.handle) await loadInvolvementTypes();
   };
-  const appliesTo: NonNullable<HostSteps['prepare']> = (args) =>
-    args && typeof args.appliesTo === 'string'
-      ? { ...args, appliesTo: parseAppliesTo(args.appliesTo).join(',') }
-      : args;
   const hostSteps: Record<string, HostSteps> = {
-    'core.createInvolvementType': { prepare: appliesTo, landed: reread },
-    'core.updateInvolvementType': { prepare: appliesTo, landed: reread },
+    'core.createInvolvementType': { landed: reread },
+    'core.updateInvolvementType': { landed: reread },
     'core.setInvolvementTypeRetired': { landed: reread },
   };
 

@@ -21,7 +21,8 @@ import { focusRow } from './focusRow';
  *
  * **What it is offered on.** A kind named "Shepherd" belongs in a task's menu and not beside an
  * event's Going and Maybe. The three choices are the two records WE draws people on today, and
- * anything — a kind a community means for its own models too.
+ * anything — a kind a community means for its own models too. The kind stores a list of entity
+ * names, so the form writes a list of the one it picked, or an empty one for anything.
  *
  * ## Why the defaults are shown but not stored, and retired rather than deleted
  *
@@ -134,7 +135,7 @@ const createModal: SchemaNode = formModal({
       {
         name: { $: 'local.kindName' },
         semantic: { $: 'local.kindSemantic' },
-        appliesTo: { $: 'local.kindAppliesTo' },
+        appliesTo: { $: 'local.kindAppliesTo ? [local.kindAppliesTo] : []' },
         icon: { $: 'local.kindIcon' },
         reflexive: { $: "local.kindReflexive == 'self'" },
       },
@@ -196,7 +197,7 @@ const editModal: SchemaNode = formModal({
         slug: { $: 'local.editInvolvementTypeSlug' },
         name: { $: 'local.editKindName' },
         semantic: { $: 'local.editKindSemantic' },
-        appliesTo: { $: 'local.editKindAppliesTo' },
+        appliesTo: { $: 'local.editKindAppliesTo ? [local.editKindAppliesTo] : []' },
         icon: { $: 'local.editKindIcon' },
       },
     ],

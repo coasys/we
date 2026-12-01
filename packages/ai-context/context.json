@@ -4510,7 +4510,7 @@
         },
         {
           "name": "appliesTo",
-          "type": "string",
+          "type": "json",
           "predicate": "we://applies_to",
           "required": false
         },
@@ -11315,8 +11315,8 @@
           "description": "An answer only its own agent gives, rather than something said about them."
         },
         "appliesTo": {
-          "type": "string",
-          "description": "The entities it is offered on, comma-separated; empty for all."
+          "type": "list",
+          "description": "The entity names it is offered on; empty or absent for all."
         },
         "icon": {
           "type": "string",
@@ -12955,8 +12955,8 @@
           "description": "One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored."
         },
         "appliesTo": {
-          "type": "string",
-          "description": "The entities it is offered on, comma-separated; empty for all."
+          "type": "list",
+          "description": "The entity names it is offered on; empty or absent for all."
         }
       },
       "returns": false,
