@@ -680,9 +680,9 @@
     {
       "id": "identity",
       "namespace": "identity",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "title": "Identity",
-      "description": "Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. Profiles only — never keys, devices or accounts.",
+      "description": "Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.",
       "members": [
         {
           "path": "identity.ownProfile",
@@ -709,7 +709,7 @@
           "kind": "state",
           "group": "identity",
           "shape": "AgentProfileSummary[]",
-          "description": "Every profile the host holds, each { did, name, firstName, lastName, handle, bio, avatar, coverImage, location }. Look one up by DID; `$agent` asks for one the host does not hold yet.",
+          "description": "Every profile the host holds, each { did, name, firstName, lastName, handle, bio, avatar, coverImage, location }. Look one up by DID; `$agent` asks for one the host does not hold yet. A DID that one of a person’s devices writes under is answered with that person’s profile, here and in `$agent`, so a record’s author finds the person whichever device wrote it.",
           "events": [
             "profiles"
           ]
@@ -719,9 +719,19 @@
           "kind": "state",
           "group": "identity",
           "shape": "string[]",
-          "description": "The DIDs of everybody in the space on screen, the viewing person included.",
+          "description": "The DIDs of everybody in the space on screen, the viewing person included: one DID per person, however many of their devices joined.",
           "events": [
             "members"
+          ]
+        },
+        {
+          "path": "identity.ownDids",
+          "kind": "state",
+          "group": "identity",
+          "shape": "string[]",
+          "description": "Every DID that is the viewing person — whichever of their devices wrote a record, and the DID they are listed under among members and profiles. \"Is this me\" is `X in identity.ownDids`: a record’s author, a member, a holder. Never empty once somebody is signed in.",
+          "events": [
+            "self"
           ]
         },
         {
@@ -729,7 +739,7 @@
           "kind": "state",
           "group": "content",
           "shape": "string[]",
-          "description": "The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else.",
+          "description": "The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote.",
           "events": [
             "muted"
           ]
@@ -761,6 +771,13 @@
             "identity.memberDids"
           ],
           "description": "Somebody joined or left the space on screen, or a different space is on screen."
+        },
+        {
+          "name": "self",
+          "changes": [
+            "identity.ownDids"
+          ],
+          "description": "Somebody signed in or out, or the viewing person gained or lost a device."
         },
         {
           "name": "muted",

@@ -13,9 +13,12 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
  * A vote just pressed is in `local.votes` from the press: the host draws `polls.vote`'s writes in the
  * card's query before they are stored, so the bars and the selected choice move together.
  */
-const ROWS = { $: 'tally({ votes: local.votes, options: block.options })' };
-/** This agent's own vote, if any. */
-const MY_VOTE = `local.votes.find(v, v.author == me.did).option`;
+const ROWS = { $: 'tally({ votes: local.votes, options: block.options, me: identity.ownDids })' };
+/**
+ * This person's own vote, if any — the newest from any of their devices, the one `tally` counts and
+ * marks `mine`, rather than whichever of two the query listed first.
+ */
+const MY_VOTE = `find(tally({ votes: local.votes, me: identity.ownDids }), { mine: true }).option`;
 /** Whether counts are shown: the community says so, the agent has voted, or the poll is closed. */
 const REVEAL = `modules.polls.revealBeforeVoting || ${MY_VOTE} || block.closed`;
 
