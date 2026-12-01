@@ -172,7 +172,7 @@ describe('the Coasys cartridge', () => {
     expect(JSON.stringify(button)).toContain('sparkle');
     expect(JSON.stringify(button.props)).toContain('modules.transcribe.interpretationOpen');
     // The transcript export it sits beside is still offered the same way.
-    expect(JSON.stringify(callBarAside("'call-1'"))).toContain('spaceStore.exportCallTranscript');
+    expect(JSON.stringify(callBarAside("'call-1'"))).toContain('modules.transcribe.exportTranscript');
   });
 
   /*
@@ -188,7 +188,7 @@ describe('the Coasys cartridge', () => {
     ) as Node | undefined;
     expect((gate?.props?.condition as { $?: string } | undefined)?.$).toBe("'transcribe' in spaceStore.activeModules");
     const exportNode = aside[aside.length - 1];
-    expect(JSON.stringify(exportNode)).toContain('spaceStore.exportCallTranscript');
+    expect(JSON.stringify(exportNode)).toContain('modules.transcribe.exportTranscript');
     expect(JSON.stringify(exportNode)).not.toContain('activeModules');
   });
 

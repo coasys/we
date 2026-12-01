@@ -245,7 +245,7 @@ export interface ShellStore {
    * one (the space chats) shows only while its space is — hidden, not closed, elsewhere. Wiring:
    * the composition hands it `SpaceStore`'s answer, and nothing else should. See `moduleGate`.
    */
-  provideSpaceGate: (gate: (datasetId: string) => boolean) => void;
+  provideDatasetOnScreen: (gate: (datasetId: string) => boolean) => void;
   /**
    * Tell the shell whose instance records these are — the signed-in agent's DID. Wiring: the
    * composition hands it `SessionStore`'s, and nothing else should. Kept panel instances read and write

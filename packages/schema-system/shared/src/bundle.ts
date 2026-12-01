@@ -161,6 +161,14 @@ export interface Bundle {
    */
   bootScreen?: SchemaNode;
   /**
+   * What the app draws at a space's address while the space cannot be drawn — one this person has
+   * not joined, or a dataset another app made that is not a WE space yet — in place of WE's. Drawn
+   * as the app is, with what the install granted it; it places WE's own parts for the two cases
+   * (`host.spaceGate.join`, `host.spaceGate.initialize`) to keep the steps that do the work, and
+   * reads `spaceStore.spaceGate` to tell them apart. See `docs/architecture/apps-as-data.md`.
+   */
+  spaceGate?: SchemaNode;
+  /**
    * What a space made while in this app can start with, its first chosen unless somebody changes it —
    * in the shape a seed's `spaceStarters` take. `defaultTemplateId` and `defaultThemeId` may name the
    * bundle's own pieces by their ids here. Only a bundle the seed builds in has its starters offered;
@@ -323,6 +331,9 @@ export function readBundle(
 
   if (input.bootScreen !== undefined && (!isObject(input.bootScreen) || typeof input.bootScreen.type !== 'string'))
     problem('bootScreen', 'The sign-in screen must be a template node');
+
+  if (input.spaceGate !== undefined && (!isObject(input.spaceGate) || typeof input.spaceGate.type !== 'string'))
+    problem('spaceGate', 'The space gate must be a template node');
 
   if (input.starters !== undefined) {
     if (!Array.isArray(input.starters))

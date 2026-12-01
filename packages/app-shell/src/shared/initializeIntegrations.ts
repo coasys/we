@@ -69,6 +69,10 @@ export function initializeIntegrations(
     if (seed.host?.ui?.bootScreen) {
       slotRegistry.replace('core:bootScreen', seed.host.ui.bootScreen);
     }
+    // And the gate standing at a space's address until the space can be drawn — chrome too.
+    if (seed.host?.ui?.spaceGate) {
+      slotRegistry.replace('core:spaceGate', seed.host.ui.spaceGate);
+    }
 
     const host: ModuleHostProfile = {
       backend: deps.host?.backend ?? 'ad4m',

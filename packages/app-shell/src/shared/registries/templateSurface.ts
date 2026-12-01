@@ -506,12 +506,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     currentDatasetCid: state('content'),
     currentDatasetEntities: state('content'),
     currentDatasetEntitiesLoaded: state('content'),
-    isWeSpace: state('navigation'),
+    // Read by the host, to decide what stands at a space's address — see `spaceStore.spaceGate`.
+    isWeSpace: WIRING,
     joinedSpaceCids: state('navigation'),
     datasetsLoaded: WIRING,
     systemDatasetUuids: state('navigation'),
     globalSpaceConfigured: state('navigation'),
-    globalSpaceId: state('navigation'),
+    // The global space's id, for the space gate's join part to word itself by — WE's own chrome.
+    globalSpaceId: state('space-admin'),
     marketplaceConfigured: state('navigation'),
     marketplaceId: state('navigation'),
     marketplaceJoined: state('navigation'),
@@ -613,7 +615,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     memberDids: state('identity'),
     // The host's own join of the two below; a template joins them itself.
     members: WIRING,
-    setAttending: action('content'),
     readMarkers: state('content'),
     // This person's own note of what they read, so it may run unasked: opening a thread is reading it.
     markRead: ambient('content'),
@@ -654,7 +655,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     mutedDids: state('content'),
     mutedAgents: WIRING,
     setAgentMuted: WIRING,
-    exportCallTranscript: action('content'),
     exportInterpretationLog: action('content'),
     /*
       Extraction's hook, and host wiring rather than a template's business: a template that wants a
@@ -687,11 +687,18 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     mySpaces: state('navigation'),
     personalSpaces: WIRING,
     orderedSidebarItems: state('navigation'),
-    routeSpaceUnjoined: state('navigation'),
+    /*
+      What stands at a space's address while the space cannot be drawn, and what a join in flight has
+      come to. WE's own chrome reads them — the gate's parts and the join dialog — and an app that
+      redraws the gate; a space template never sees them, since it is never mounted while the gate is
+      up. `routeSpaceUnjoined` is the host's input to `spaceGate`.
+    */
+    routeSpaceUnjoined: WIRING,
+    spaceGate: state('space-admin'),
     spacePath: state('navigation'),
-    joiningSpace: state('navigation'),
-    joinSlow: state('navigation'),
-    joinError: state('navigation'),
+    joiningSpace: state('space-admin'),
+    joinSlow: state('space-admin'),
+    joinError: state('space-admin'),
     /*
       A template's ask to join, which the host puts to the person in its own prompt before anything
       happens — the defence a template able to join on somebody's behalf needs, since joining tells a
@@ -724,7 +731,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     spaceDefaultTemplateId: state('space-settings'),
     spaceDefaultThemeId: state('space-settings'),
     creatingSpace: WIRING,
-    foreignSpacePrefill: state('space-settings'),
+    // What setting up another app's dataset as a WE space starts from — the space gate's part.
+    foreignSpacePrefill: state('space-admin'),
     sharingOptions: state('space-admin'),
     defaultSharing: state('space-admin'),
     starterChoices: state('space-admin'),
@@ -763,7 +771,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     moduleInstallSettings: state('space-admin'),
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
-    initializeAsWeSpace: action('space-settings'),
+    initializeAsWeSpace: action('space-admin'),
     removeSpace: destructive('space-admin'),
     /*
       The host's half of setting the space's picture: what the record stores for the one chosen.
@@ -1087,11 +1095,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Appearance, so every template can name the app it is in — WE's own, or a bundle's brand.
     brand: state('appearance'),
     appTemplate: WIRING,
-    // The groups the app in use is drawn with, and its own sign-in screen: read by the host as it
-    // builds the bags, never by a template.
+    // The groups the app in use is drawn with, its own sign-in screen and its space gate: read by
+    // the host as it builds the bags, never by a template.
     appGrants: WIRING,
     grantsOf: WIRING,
     appBootScreen: WIRING,
+    appSpaceGate: WIRING,
     // The overlay opens a bundle's page through this; a template opens one with `openView`.
     bundlePage: WIRING,
     operationLoading: state('appearance'),
@@ -1267,10 +1276,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `provideModuleGate` above, and wiring for the same reason: a template able to call it could
       show a space's chat anywhere, or nowhere.
     */
-    provideSpaceGate: WIRING,
+    provideDatasetOnScreen: WIRING,
     /*
       Who the kept panel instances belong to, `SessionStore`'s answer — the same hand-off as
-      `provideSpaceGate` above, and wiring for the same reason: a template able to call it could
+      `provideDatasetOnScreen` above, and wiring for the same reason: a template able to call it could
       read another agent's records as its own.
     */
     provideAgentDid: WIRING,

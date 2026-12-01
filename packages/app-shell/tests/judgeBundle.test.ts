@@ -169,6 +169,30 @@ describe('judging a bundle', () => {
     expect(judgeBundle(other, deps).refusals.join(' ')).toMatch(/no password field/);
   });
 
+  it('judges a space gate of the app’s own as the app, placing WE’s parts for the steps', () => {
+    const gated = {
+      ...bundle(),
+      spaceGate: {
+        type: 'Column',
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: { $: "spaceStore.spaceGate == 'join'" },
+              then: { type: '$part', props: { id: 'host.spaceGate.join' } },
+              else: { type: '$part', props: { id: 'host.spaceGate.initialize' } },
+            },
+          },
+        ],
+      },
+    } as Bundle;
+    const result = judgeBundle(gated, deps);
+    expect(result.refusals).toEqual([]);
+    expect(result.adds).toMatchObject({ spaceGate: true });
+    // Reading which case stands is chrome's, at the app tier: agreed to, and said.
+    expect(result.groups).toContain('space-admin');
+  });
+
   it('judges the app at the chrome tier and everything else at the space tier', () => {
     // The app reads the agent's library, which only chrome may; that is granted, and said.
     expect(judged.capabilities.join(' ')).toMatch(/templates/i);

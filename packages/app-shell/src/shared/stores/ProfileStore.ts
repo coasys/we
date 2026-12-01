@@ -7,6 +7,7 @@
  * the DID) belongs to SessionStore — this store is about the human-facing profile data.
  */
 import { type AgentProfileSummary, displayName, isProfileEmpty, type PublishProfileFields } from '@we/backend-shared';
+import { saveFile } from '@we/design-utils';
 import { compressImageToFileData, dataURIToFileData, shrinkDataUri } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
@@ -821,8 +822,18 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
           ...(profile.device ? { person: profile.did } : {}),
         };
       },
-      fetch: (agentId) => void fetchProfile(agentId),
+      // Settles once the host has its answer, for a module labelling a list of people.
+      fetch: (agentId) =>
+        fetchProfile(agentId).then(
+          () => undefined,
+          () => undefined,
+        ),
     },
+    /*
+      A file a module hands the person — a call's transcript. Lent beside `notify` for the same reason:
+      what "give somebody a file" means (a save dialog, or a download) is the host's to decide.
+    */
+    saveFile: (file) => saveFile(file),
   };
 
   const store: ProfileStore = {

@@ -183,19 +183,20 @@ the query, compares its first snapshot (flagged initial) with `expect`, makes th
 
 ## Render
 
-A case is `{ id, note, template, data?, actions?, gated?, params?, storage?, identities?, start?,
-steps?, expect }`:
+A case is `{ id, note, template, data?, actions?, gated?, params?, storage?, identities?, spaceGate?,
+start?, steps?, expect }`:
 
-| Key          | Value                                                                                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `template`   | The root node. A template with `routes` is drawn under a router opened at `start` (default `/`); any other is drawn alone.                                                                                         |
-| `data`       | Store members the template reads, `{ store: { member: value } }`, held reactively.                                                                                                                                 |
-| `actions`    | Store actions the template calls, `{ "store.method": outcome }`: `{ "resolve": v }` a promise resolving `v`, `{ "reject": m }` one rejecting with an error whose message is `m`, `{ "returns": v }` a plain value. |
-| `gated`      | The actions the host refuses without a [gesture](safety.md#gestures).                                                                                                                                              |
-| `params`     | The URL query parameters at mount, for `syncParam`.                                                                                                                                                                |
-| `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                               |
-| `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                      |
-| `steps`      | The script, run in order.                                                                                                                                                                                          |
+| Key          | Value                                                                                                                                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `template`   | The root node. A template with `routes` is drawn under a router opened at `start` (default `/`); any other is drawn alone.                                                                                                                                            |
+| `data`       | Store members the template reads, `{ store: { member: value } }`, held reactively.                                                                                                                                                                                    |
+| `actions`    | Store actions the template calls, `{ "store.method": outcome }`: `{ "resolve": v }` a promise resolving `v`, `{ "reject": m }` one rejecting with an error whose message is `m`, `{ "returns": v }` a plain value.                                                    |
+| `gated`      | The actions the host refuses without a [gesture](safety.md#gestures).                                                                                                                                                                                                 |
+| `params`     | The URL query parameters at mount, for `syncParam`.                                                                                                                                                                                                                   |
+| `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                                                                                  |
+| `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                                                                         |
+| `spaceGate`  | What the host knows of the space at `start` — `{ heldKnown, held, onScreen?: { weSpace }, node }` — and its gate's node. The host draws the gate, nothing, or the template, by [A space not held](routing.md#a-space-not-held); its answer is `spaceStore.spaceGate`. |
+| `steps`      | The script, run in order.                                                                                                                                                                                                                                             |
 
 Steps:
 
@@ -206,10 +207,10 @@ Steps:
 - `{ "op": "navigate", "to" }` — the router moves to `to`.
 - `{ "op": "data", "store", "member", "value" }` — a store member changes.
 
-`expect` holds one entry for the mount and one after each step: `{ tree, actions, params?, storage? }`.
-`actions` is the list of actions called during that step, in order, each `{ "call", "args" }`;
-`params` and `storage` are the URL parameters and stored entries after it, where the case reads
-them. Let every promise settle before reading an entry.
+`expect` holds one entry for the mount and one after each step: `{ tree, actions, params?, storage?,
+queries? }`. `actions` is the list of actions called during that step, in order, each `{ "call",
+"args" }`; `params` and `storage` are the URL parameters and stored entries after it, where the case
+reads them; `queries`, in a case with `spaceGate`, is how many queries the template asked during it. Let every promise settle before reading an entry.
 
 ### Render trees
 

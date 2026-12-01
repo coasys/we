@@ -43,6 +43,7 @@ import {
   safeModeBanner,
   screenSourcePrompt,
   sidebar,
+  spaceGate,
   templateEditor,
   templateNameDialog,
   themeNameDialog,
@@ -66,6 +67,13 @@ export interface SlotEntry extends SlotContribution {
 const ANCHOR_ORDER: CoreSlotAnchor[] = ['overlay', 'dock-left', 'dock-right', 'dock-bottom', 'banner'];
 
 const isCoreAnchor = (anchor: SlotAnchor): anchor is CoreSlotAnchor => (ANCHOR_ORDER as string[]).includes(anchor);
+
+/**
+ * Where the host draws what stands in place of a space's routes — not chrome around the app, so not
+ * in {@link ANCHOR_ORDER}: the template's own area draws it, by id (`core:spaceGate`), and only while
+ * the space at the address cannot be drawn. See `spaceGateFor` in `@we/schema-shared`.
+ */
+export const SPACE_ROUTE_ANCHOR: CoreSlotAnchor = 'space-route';
 
 /**
  * Registration is observable, because chrome no longer all arrives before the first render.
@@ -304,7 +312,9 @@ export const slotRegistry = {
 
   /** Every anchor something has been contributed to, for reporting one nobody provides. */
   contributedAnchors(): string[] {
-    return [...new Set(registry.all().map((entry) => entry.anchor))].filter((a) => !isCoreAnchor(a));
+    return [...new Set(registry.all().map((entry) => entry.anchor))].filter(
+      (a) => !isCoreAnchor(a) && a !== SPACE_ROUTE_ANCHOR,
+    );
   },
 
   /**
@@ -447,4 +457,11 @@ export function registerCoreSlots(): void {
   // The one place feature modules are opened from. Core rather than a module contribution, because
   // only the host can stop launchers colliding — see ChromeRail.schema.ts.
   slotRegistry.register({ id: 'core:chromeRail', anchor: 'dock-right', node: chromeRail, order: 10 });
+  /*
+    What stands at a space's address while the space cannot be drawn — one not joined, or a dataset
+    that is not a WE space. In place of the space's routes rather than over them, so no space template
+    mounts beneath it; not a safety prompt, so a seed or an app may redraw it, placing WE's parts for
+    the steps. See `spaceGate` in `@we/template-shell`.
+  */
+  slotRegistry.register({ id: 'core:spaceGate', anchor: SPACE_ROUTE_ANCHOR, node: spaceGate, order: 0 });
 }

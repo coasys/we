@@ -9,6 +9,7 @@
  */
 import { trace } from '@we/backend-shared';
 import { getEntityForDataset, Space, SpaceLandmark } from '@we/entities';
+import { type SpaceGate, spaceGateFor } from '@we/schema-shared';
 
 import { callParamToWrite } from '../../callOnScreen';
 import { datasetAddressedBy } from '../../datasetIdentity';
@@ -355,6 +356,24 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     return !datasetStore.datasets().some((d) => datasetAddressedBy(d, segs[1]));
   });
 
+  /*
+    What stands at the address while the space there cannot be drawn — the host's gate, and which of
+    its two cases, or nothing yet. The rule is `spaceGateFor`'s, so another host draws the same thing
+    at the same moment; this only says what WE knows. The dataset on screen is whichever is current,
+    as the space's routes draw it: during a switch it is still the last one, which keeps the space
+    drawn rather than flashing the gate between two spaces.
+  */
+  const spaceGate = memo<SpaceGate>(() => {
+    const segs = routeStore.segments();
+    const current = datasetStore.currentDataset();
+    return spaceGateFor({
+      segments: segs,
+      heldKnown: datasetStore.datasetsLoaded(),
+      held: !!segs[1] && datasetStore.datasets().some((d) => datasetAddressedBy(d, segs[1])),
+      ...(current ? { onScreen: { weSpace: datasetStore.isWeSpace() } } : {}),
+    });
+  });
+
   // Resolve the route segment to a local dataset whenever the route changes.
   // Handles deep links, page refresh, and browser back/forward navigation.
   // For intentional navigation via navigateToSpace, this becomes a no-op
@@ -560,13 +579,14 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     names a dataset this device does not hold, so a gate on it would hide the chat of every member but
     the creator, and the chat it did open would pin a session to nobody's dataset.
   */
-  const spaceGate = (datasetId: string) => datasetStore.currentDataset()?.id === datasetId;
+  const datasetOnScreen = (datasetId: string) => datasetStore.currentDataset()?.id === datasetId;
 
   const members: Pick<
     SpaceStore,
     | 'currentSpace'
     | 'spacePath'
     | 'routeSpaceUnjoined'
+    | 'spaceGate'
     | 'foreignSpacePrefill'
     | 'landmarks'
     | 'landmarksLoaded'
@@ -576,6 +596,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     currentSpace,
     spacePath,
     routeSpaceUnjoined,
+    spaceGate,
     foreignSpacePrefill,
     landmarks: spaceLandmarks,
     landmarksLoaded,
@@ -583,7 +604,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     openRecordRef,
   };
 
-  return { members, root: spaceRoot, moduleHostServices, spaceGate };
+  return { members, root: spaceRoot, moduleHostServices, datasetOnScreen };
 }
 
 export type SpaceNavigation = ReturnType<typeof createSpaceNavigation>;

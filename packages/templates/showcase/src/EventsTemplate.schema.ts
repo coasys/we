@@ -2,53 +2,68 @@
  * Events with RSVPs — the template with the best coverage-per-line in the set, because almost
  * everything it needs was already built and undemonstrated.
  *
- * RSVP is `WeNode.participants`, which every node has had all along; the calendar is the `Calendar`
- * component; location is `LocationBlock`, the same one the globe module maps. This template added
- * nothing to the substrate at all — it is arrangement over parts that were sitting unused, which
- * makes it the clearest evidence that the vocabulary is ahead of what the templates ask of it.
+ * An answer to an event is an involvement: one of the space's kinds that is somebody's own answer
+ * (`reflexive`) — going, maybe, not going, and whatever this community has added. The calendar is the
+ * `Calendar` component; location is `LocationBlock`, the same one the globe module maps. Arrangement
+ * over parts the substrate already has.
  *
- * ## RSVP is add-only, and that is a correctness property
+ * ## An answer is only ever your own
  *
- * `participants` is a bag of DIDs where **each agent writes only its own entry**. That is what keeps
- * it conflict-free without coordination: nothing here reads the roster and writes it back, so two
- * people RSVPing at once cannot drop each other. The transcribe module got this wrong once — it
- * appended every participant it could see, turning the set into a multiset that grew every session —
- * and the rule is written on `WeNode.participants` because of it.
- *
- * Un-RSVPing removes only your own entry, for the same reason.
+ * `ops.core.respond` writes the invoker's answer and nobody else's, and holds one per record:
+ * pressing Maybe after Going replaces it, and pressing the chosen one again takes it back. Two people
+ * answering at once cannot drop each other, since neither reads the other's answer to write its own.
+ * The roster is who said they are coming — `involvement(...).byNode[id].committed` — never
+ * `participants`, which is who a machine saw in a call: a different fact.
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { agentByline, collectionFeed, emptyState, peopleRow } from '@we/template-kit';
 
 import { composerModal, KIND } from './shared.ts';
 
-/** Am I on this roster? `in` over the DID list — membership, not a scan. */
-const isAttending = (as: string) => ({ $: `${as}.participants.exists(p, p in identity.ownDids)` });
+/** Who is on each event, and the viewer's own answer to it — over the template's involvement query. */
+const ON_EVENTS = 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids })';
 
-const rsvpButton = (as: string): SchemaNode => ({
-  type: '$if',
-  props: {
-    condition: isAttending(as),
-    then: {
-      type: 'we-button',
-      props: {
-        variant: 'soft',
-        size: 'sm',
-        // Removes this agent's own entry and nothing else — see the note on add-only rosters.
-        onClick: { $invoke: 'spaceStore.setAttending', args: [{ $: `${as}.id` }, false] },
-      },
-      children: [{ type: 'we-icon', props: { name: 'check' } }, 'Going'],
+/** The answers somebody can give to an event, as the space names them: its offered reflexive kinds. */
+const ANSWERS =
+  "vocabulary.offeredInvolvementKinds.filter(k, k.reflexive && ('CollectionBlock' in k.appliesTo || !count(k.appliesTo)))";
+
+/** One button per answer, the chosen one filled; pressing it again takes the answer back. */
+const rsvpButtons = (as: string): SchemaNode => ({
+  type: 'Row',
+  props: { gap: '100', ay: 'center' },
+  children: [
+    {
+      type: '$each',
+      props: { items: { $: ANSWERS }, as: 'answer' },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            size: 'sm',
+            variant: { $: `${ON_EVENTS}.answers[${as}.id] == answer.slug ? 'solid' : 'soft'` },
+            onClick: {
+              $invoke: 'ops.core.respond',
+              args: [
+                {
+                  $: `{ node: ${as}.id, kind: ${ON_EVENTS}.answers[${as}.id] == answer.slug ? '' : answer.slug }`,
+                },
+              ],
+            },
+          },
+          children: [
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'answer.icon' },
+                then: { type: 'we-icon', props: { name: { $: 'answer.icon' } } },
+              },
+            },
+            { $: 'answer.name' },
+          ],
+        },
+      ],
     },
-    else: {
-      type: 'we-button',
-      props: {
-        variant: 'solid',
-        size: 'sm',
-        onClick: { $invoke: 'spaceStore.setAttending', args: [{ $: `${as}.id` }, true] },
-      },
-      children: ['RSVP'],
-    },
-  },
+  ],
 });
 
 const eventCard: SchemaNode = {
@@ -74,7 +89,7 @@ const eventCard: SchemaNode = {
             agentByline({ did: { $: 'event.author' }, timestamp: { $: 'event.createdAt' }, avatarSize: 'xs' }),
           ],
         },
-        rsvpButton('event'),
+        rsvpButtons('event'),
       ],
     },
     {
@@ -87,10 +102,10 @@ const eventCard: SchemaNode = {
       type: 'Row',
       props: { gap: '400', ay: 'center', width: '100%', minHeight: '32px' },
       children: [
-        // The roster, drawn from `participants`. `minHeight` on the row because AvatarStack has no
+        // The roster: who said they are coming. `minHeight` on the row because AvatarStack has no
         // height with no avatars, and profiles resolve after the record they belong to — without a
         // floor the row collapses and then shoves everything below it down a second time.
-        peopleRow({ items: { $: 'event.participants' }, dids: true, noun: 'going', max: 6 }),
+        peopleRow({ items: { $: `${ON_EVENTS}.byNode[event.id].committed` }, dids: true, noun: 'going', max: 6 }),
       ],
     },
   ],
@@ -100,7 +115,7 @@ export const eventsTemplate: TemplateSchema = {
   schemaVersion: 1,
   meta: {
     name: 'Events',
-    description: 'Events with RSVPs, built from participants, event blocks and the calendar.',
+    description: 'Events with RSVPs, built from involvements, event blocks and the calendar.',
     icon: 'calendar',
     // Retro's warmer primary hue suits an invitation better than the neutral default.
     themeId: 'retro',
@@ -108,6 +123,9 @@ export const eventsTemplate: TemplateSchema = {
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%', ax: 'center' },
   $localState: { composeOpen: { type: 'boolean', initial: false } },
+  // Who has answered what. Space-wide: an answer is not a child of anything, and there are as many
+  // as people have given.
+  $queries: { involvements: { entity: 'Involvement' } },
   children: [
     {
       type: 'Column',

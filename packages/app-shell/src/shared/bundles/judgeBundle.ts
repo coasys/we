@@ -69,6 +69,8 @@ export interface BundleJudgement {
     brand?: string;
     /** Whether it draws its own sign-in screen. */
     bootScreen?: boolean;
+    /** Whether it draws its own space gate. */
+    spaceGate?: boolean;
   };
   /** What it will be able to do, in the words a person reads. */
   capabilities: string[];
@@ -167,6 +169,12 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
         "Its sign-in screen has no password field — neither the host's (CredentialField) nor WE's sign-in form (host.signIn.form)",
       );
   }
+  /*
+    What stands at a space's address while the space cannot be drawn: the app's own, drawn as the app
+    is and judged at its tier. Its steps are WE's parts, drawn with WE's own grants whatever it places
+    around them.
+  */
+  if (bundle.spaceGate) judge(spaceGateTemplate(bundle), APP_TIER, 'Its space gate');
   for (const template of [...shells, ...sections])
     judge(template, SPACE_TIER, `"${template.meta?.name ?? template.id}"`);
   // A page is the app's own, drawn above everything as the app is: the same tier.
@@ -229,6 +237,7 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       workflows: (bundle.workflows ?? []).map((workflow) => workflow.name),
       ...(bundle.brand ? { brand: bundle.brand.name } : {}),
       ...(bundle.bootScreen ? { bootScreen: true } : {}),
+      ...(bundle.spaceGate ? { spaceGate: true } : {}),
     },
     capabilities: describeCapabilities([...groups]),
     groups: [...groups].sort(),
@@ -252,6 +261,15 @@ export function bootScreenTemplate(bundle: Pick<Bundle, 'bootScreen' | 'name'>):
     ...(bundle.bootScreen as SchemaNode),
     schemaVersion: TEMPLATE_SCHEMA_VERSION,
     meta: { name: `${bundle.name} sign-in`, description: 'The sign-in screen', icon: 'sign-in', role: 'app' },
+  };
+}
+
+/** A bundle's space gate as a template, so it is accepted and judged as one — an app's own chrome. */
+export function spaceGateTemplate(bundle: Pick<Bundle, 'spaceGate' | 'name'>): TemplateSchema {
+  return {
+    ...(bundle.spaceGate as SchemaNode),
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
+    meta: { name: `${bundle.name} space gate`, description: 'A space not held', icon: 'door', role: 'app' },
   };
 }
 

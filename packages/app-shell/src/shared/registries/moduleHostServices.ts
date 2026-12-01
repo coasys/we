@@ -159,6 +159,8 @@ export interface ModuleHostServices {
   interpretationProposalsRevision?: () => number;
   /** The profile cache, so a module can put a face to an agent id. */
   identities?: ModuleIdentityAccess;
+  /** Hand the person a file — a module's `saveFile`. */
+  saveFile?: ModuleStoreDeps['saveFile'];
   /** Naming and reaching spaces, for a module whose state can outlive the space on screen. */
   datasets?: ModuleDatasetAccess;
   /** Write a record — the host's `record.create`, in imperative form. Honours `options.dataset`. */
@@ -767,6 +769,7 @@ export function createModuleStoreDeps(
       get: (agentId) => services.identities?.get(agentId),
       fetch: (agentId) => services.identities?.fetch(agentId),
     },
+    saveFile: async (file) => (services.saveFile ? services.saveFile(file) : 'cancelled'),
     // Forwarded like the rest: the runner needs the session and the datasets, bound after stores mount.
     operations: {
       run: async (name, args, target) => {

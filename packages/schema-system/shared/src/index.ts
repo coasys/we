@@ -245,6 +245,7 @@ export {
   resolveLocalInitial,
 } from './localStateSync';
 export { isTemplatePage } from './routeMatching';
+export { type SpaceGate, spaceGateFor, type SpaceGateInput } from './spaceGate';
 export {
   applyStarterRecords,
   defaultSpaceStarter,

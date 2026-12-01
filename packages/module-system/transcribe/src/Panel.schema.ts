@@ -2908,7 +2908,7 @@ const interpretNow: SchemaNode = {
  * The transcript itself — the utterances, read from the record rather than from this session.
  *
  * The shared record holds every agent's lines, each carrying its author and the moment it was said,
- * and it outlives the session — `spaceStore.exportCallTranscript` reads exactly this too.
+ * and it outlives the session — `exportTranscript` reads exactly this too.
  *
  * Drilled down from the collection rather than hydrated with `include`, because
  * `CollectionBlock.children` is an untyped to-many: the ids arrive but cannot render themselves.
@@ -4427,7 +4427,7 @@ export const panel: SchemaNode = panelShell({
                   size: 'sm',
                   square: true,
                   label: 'Export the transcript',
-                  onClick: { $invoke: 'spaceStore.exportCallTranscript', args: [SUBJECT] },
+                  onClick: { $invoke: 'modules.transcribe.exportTranscript', args: [SUBJECT] },
                 },
                 children: [{ type: 'we-icon', props: { name: 'download' } }],
               },

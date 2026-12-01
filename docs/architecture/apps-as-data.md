@@ -25,6 +25,7 @@ data the host already understands.
 | `themes`                                | The same, for an app offering several looks, its default first. A bundle uses one or the other.             |
 | `brand`                                 | `{ name, mark?, wordmark?, about?, aboutPage? }`: what the app calls itself. See "Whitelabelling".          |
 | `bootScreen`                            | A node: the app's own sign-in screen, placing WE's sign-in form or the host's `CredentialField`. See below. |
+| `spaceGate`                             | A node: what the app draws at a space's address while the space cannot be drawn. See "A space not held".    |
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
@@ -199,6 +200,32 @@ template (a toast, the failure screen) reads `currentProductName()` from `shared
 A deployment that builds a bundle in (`seed.bundles`) is whitelabelled by it from the first frame;
 what its desktop builds are called and installed as is the seed's `desktop` block, not the bundle's
 (see `docs/getting-started/seed-system.md`).
+
+## A space not held
+
+At a space's address the host draws the space's routes only once the space can be drawn. A space
+this person has not joined, and a dataset another app made that is not a WE space yet, get the
+host's **space gate** instead (`core:spaceGate`, anchor `space-route`): in place of the space's
+routes, not over them, so no space template mounts and none of its `$query`s is asked of a dataset
+that is not there or not WE's. While neither is settled — a reload, with the dataset list still
+arriving — nothing is drawn. The rule is `spaceGateFor` in `@we/schema-shared`, and
+`docs/spec/template/routing.md` ("A space not held") specifies it.
+
+The gate WE draws places two of WE's own parts, one for each case: `host.spaceGate.join` (what the
+space is, the button that joins it, how a slow join is going and why one failed) and
+`host.spaceGate.initialize` (setting up another app's dataset as a WE space). Which case stands is
+`spaceStore.spaceGate` (`join`, `initialize`, `pending` or nothing). The gate is not a safety prompt,
+so it can be redrawn at two levels:
+
+- **A deployment** replaces the slot with `seed.host.ui.spaceGate`, drawn as WE's chrome is.
+- **An app** brings `spaceGate` in its bundle, drawn while that app is in use, with the app's own
+  bag — judged at the app tier by `judgeBundle`, as the app is, and listed among what the install
+  adds. Safe mode draws WE's.
+
+Either places the two parts to keep their steps. The parts are WE's and drawn with WE's own grants
+whatever frame is around them, so a press on WE's join button joins at once: the person asked, on
+WE's screen. A join a stranger's template asks for itself (`navigation.joinSpace`) is put to the
+person first, in the host's own prompt.
 
 ## What a space made in the app starts with
 

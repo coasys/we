@@ -69,14 +69,14 @@ Five consumers, and none of them can import the constants from the module that w
 `templates → modules` and `modules → modules` are both sideways edges (see
 `package-conventions.md`), so each spells `'call'` itself.
 
-| Reader                            | What it does                                          |
-| --------------------------------- | ----------------------------------------------------- |
-| `@we/module-transcribe`'s panel   | the live transcript, drilled down from the collection |
-| `CardsView/CallsList`             | a finished meeting, with its findings                 |
-| `CardsView/Header`                | starts a call, which creates the collection           |
-| `views/RecordPage`                | one call's own page, at `/record/CollectionBlock/:id` |
-| `@we/module-graph`'s fragments    | styles a call node on a graph                         |
-| `spaceStore.exportCallTranscript` | writes a `.txt` with real speaker names               |
+| Reader                                | What it does                                          |
+| ------------------------------------- | ----------------------------------------------------- |
+| `@we/module-transcribe`'s panel       | the live transcript, drilled down from the collection |
+| `CardsView/CallsList`                 | a finished meeting, with its findings                 |
+| `CardsView/Header`                    | starts a call, which creates the collection           |
+| `views/RecordPage`                    | one call's own page, at `/record/CollectionBlock/:id` |
+| `@we/module-graph`'s fragments        | styles a call node on a graph                         |
+| `modules.transcribe.exportTranscript` | writes a `.txt` with real speaker names               |
 
 That duplication is deliberate rather than tolerated. The alternative — a shared kind registry — is
 the wrong shape: a free-text `kind` on a generic container is a symptom, and the answer is a

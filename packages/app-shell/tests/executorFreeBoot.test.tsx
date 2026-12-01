@@ -472,7 +472,7 @@ function mountShell(): Stores {
     });
     appearance.provideSpaceAppearance(lends.appearance);
     appStore.provideInstalledModules(lends.installedModules);
-    shellStore.provideSpaceGate(lends.spaceGate);
+    shellStore.provideDatasetOnScreen(lends.datasetOnScreen);
     shellStore.provideModuleGate(lends.moduleGate);
     onCleanup(recordStore.provideVocabularies(lends.vocabularies));
     onCleanup(recordStore.provideContentHomes(lends.contentHomes));

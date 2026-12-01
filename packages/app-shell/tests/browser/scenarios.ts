@@ -29,7 +29,14 @@ import {
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
-import { bootScreen, bundlePrompt, createSpaceModal, safeModeBanner, spaceSettingsPanel } from '@we/template-shell';
+import {
+  bootScreen,
+  bundlePrompt,
+  createSpaceModal,
+  safeModeBanner,
+  spaceGate,
+  spaceSettingsPanel,
+} from '@we/template-shell';
 import { CALL_CHROME_BAND, themeLabTemplate, TREE_LOCALS, TREE_QUERIES, treeStrip } from '@we/template-showcase';
 import { boardsView } from '@we/template-views';
 import {
@@ -2212,6 +2219,45 @@ const coasysSignIn = (): Scenario => {
 };
 
 /**
+ * The space gate WE draws at a space's address while the space cannot be drawn — the slot's node,
+ * its two parts resolved as the host resolves them, on the template's surface. The same gate whatever
+ * the app: WE's under the Workshop, and the Coasys app's in Glow, since Coasys brings none of its own.
+ */
+const spaceGateScenario = (gate: 'join' | 'initialize', theme?: Record<string, unknown>): Scenario => {
+  const resolved = resolveParts(spaceGate);
+  const node = unframe(Array.isArray(resolved) ? resolved[0] : resolved) as SchemaNode;
+  return {
+    node: {
+      type: 'Column',
+      ...(theme ? { theme } : {}),
+      props: { width: '100%', height: '100vh' },
+      children: [node],
+    },
+    tables: {},
+    // The gate's two cases are WE's own parts, drawn with the chrome bag.
+    registry: 'chrome',
+    stores: {
+      routeStore: {
+        params: {},
+        currentPath: '/space/QmFriends',
+        segments: ['space', 'QmFriends'],
+        templateSegments: [],
+      },
+      datasetStore: { globalSpaceId: null },
+      spaceStore: {
+        spaceGate: gate,
+        joiningSpace: '',
+        joinSlow: false,
+        joinError: null,
+        joinSpace: (link: string) => ((globalThis as { __joined?: string }).__joined = link),
+        foreignSpacePrefill: { name: 'Friends of the Allotment', description: '', avatar: '' },
+        initializeAsWeSpace: () => {},
+      },
+    },
+  };
+};
+
+/**
  * A card that lights on hover, with a border at rest: the state stylesheet once reset each side its
  * element had not named, so it drew no border at all, lit or not.
  */
@@ -2306,11 +2352,13 @@ const coasysCallBar = (live = true): Scenario => {
       shellStore: { collapsedLanes: [] },
       modules: {
         call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
-        transcribe: { interpretationOpen: false },
+        transcribe: {
+          interpretationOpen: false,
+          exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
+        },
       },
       spaceStore: {
         activeModules: ['call', 'transcribe'],
-        exportCallTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
         launchModule: (id: string) => ((globalThis as { __launched?: string }).__launched = id),
       },
     },
@@ -2437,11 +2485,13 @@ const coasysCallsPage = (): Scenario => {
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
       shellStore: { collapsedLanes: [] },
-      modules: { call: { liveCalls: [{ recordId: 'call-3', count: 2 }] } },
+      modules: {
+        call: { liveCalls: [{ recordId: 'call-3', count: 2 }] },
+        transcribe: { exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id) },
+      },
       spaceStore: {
         currentSpace: { id: 'space-1', root: 'root' },
         spacePath: '/space/s1',
-        exportCallTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
       },
     },
   };
@@ -3217,6 +3267,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
+  'spaceGate:join': () => spaceGateScenario('join'),
+  'spaceGate:initialize': () => spaceGateScenario('initialize'),
+  'spaceGate:coasys': () =>
+    spaceGateScenario('join', BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {}),
   'coasys:tree-dna': coasysTreeDna,
   'profile:pages': profilePages,
   'tree:caret-end': treeCaretEnd,

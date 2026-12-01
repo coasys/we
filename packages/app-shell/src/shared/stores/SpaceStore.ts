@@ -14,7 +14,7 @@
 import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { ResolvedView } from '@we/schema-shared';
+import type { ResolvedView, SpaceGate } from '@we/schema-shared';
 
 import type { MentionRow } from '../containerActivity';
 import type { FirstScreen } from '../firstScreen';
@@ -72,6 +72,13 @@ export interface SpaceStore {
    * a refresh, so gating on that flashes "Join this Space" at someone already inside.
    */
   routeSpaceUnjoined: Accessor<boolean>;
+  /**
+   * What stands at the address while the space there cannot be drawn: `join` for a space the agent
+   * does not hold, `initialize` for a held dataset that is not a WE space, `pending` while neither is
+   * settled, `null` otherwise. The host draws its gate (`core:spaceGate`) in place of the space's
+   * routes for the first three; see `spaceGateFor` in `@we/schema-shared`.
+   */
+  spaceGate: Accessor<SpaceGate>;
   /** `/space/<segment>` for the space on screen, or empty outside one. */
   spacePath: Accessor<string>;
   creatingSpace: Accessor<boolean>;
@@ -255,11 +262,6 @@ export interface SpaceStore {
   removeSpace: (uuid: string) => Promise<void>;
   /** Make sure a container has a board, but only once it holds a task. What extraction calls. */
   ensureBoardFor: (collectionId: string, dataset?: string) => Promise<string>;
-  /**
-   * Join or leave a node's participant roster — an RSVP. Writes only this agent's own entry, which
-   * is what keeps the roster conflict-free without coordination.
-   */
-  setAttending: (nodeId: string, attending: boolean) => Promise<void>;
   /**
    * DIDs this agent has muted, everywhere. Private, held in the root dataset.
    *
@@ -457,15 +459,6 @@ export interface SpaceStore {
   /** Copy a guest invite link — auto-creates account, auto-joins the space. No-op without a host. */
   copyGuestLink: (uuid: string) => Promise<void>;
   /**
-   * Write a call's transcript to a `.txt` file and download it.
-   *
-   * One line per utterance: `name, ISO timestamp: text`, where the name is the speaker's display
-   * name and their DID when they have none. Read-only and client-side — it builds the blob and
-   * triggers a download rather than writing anywhere the space can see, which is why it is an
-   * imperative action instead of something a template can express.
-   */
-  exportCallTranscript: (callId: string) => Promise<void>;
-  /**
    * Write everything interpretation did with a call to a Markdown file and download it: the settings it
    * ran under, the transcript once, every pass (every member's) with its prompt and response verbatim,
    * the records it wrote as they are stored now, and the suggestions still waiting on a decision.
@@ -534,7 +527,7 @@ export interface SpaceStoreLends {
   /** The modules this agent has installed, for the app store's switcher. */
   installedModules: Accessor<string[]>;
   /** Which dataset is on screen, for the shell's instances bound to one. */
-  spaceGate: (datasetId: string) => boolean;
+  datasetOnScreen: (datasetId: string) => boolean;
   /** Which modules' chrome is live here, for the shell's docks. */
   moduleGate: (moduleId: string) => boolean;
   /** The vocabularies this community owns, for the record layer's pickers. */
@@ -764,7 +757,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...details.members,
     spaceList,
     firstScreenOpen: () => firstScreen.open(),
-    exportCallTranscript: callExports.exportCallTranscript,
     exportInterpretationLog: callExports.exportInterpretationLog,
   };
   return {
@@ -772,7 +764,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     lends: {
       appearance,
       installedModules: modules.installedModules,
-      spaceGate: navigation.spaceGate,
+      datasetOnScreen: navigation.datasetOnScreen,
       moduleGate: modules.moduleGate,
       vocabularies: vocabulary.vocabularies,
       contentHomes: content.contentHomes,

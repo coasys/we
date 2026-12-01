@@ -266,7 +266,12 @@ describe('destructive actions', () => {
     const removed: string[] = [];
     const asked: string[] = [];
     const bag = buildTemplateBag(
-      { spaceStore: { removeSpace: (id: string) => removed.push(id), setAttending: () => removed.push('read') } },
+      {
+        spaceStore: {
+          removeSpace: (id: string) => removed.push(id),
+          exportInterpretationLog: () => removed.push('read'),
+        },
+      },
       {
         grants: CHROME_TIER,
         onDestructive: (path) => {
@@ -278,7 +283,7 @@ describe('destructive actions', () => {
 
     const spaceStore = bag.spaceStore as Record<string, (arg: string) => unknown>;
     spaceStore.removeSpace('space-1');
-    spaceStore.setAttending('x');
+    spaceStore.exportInterpretationLog('x');
 
     // The guard is consulted for the destructive one and nothing else, and refusing means the
     // method never runs — the template gets `REFUSED`, which `$invoke` treats as the nothing any

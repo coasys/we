@@ -45,8 +45,12 @@ import type { ModuleStore } from './store';
 /**
  * Where the *host* lets chrome attach. A small fixed set on purpose: too few and modules fight for
  * position, too many and it becomes a layout system.
+ *
+ * `space-route` is the host's own and drawn apart from the rest: what stands in place of a space's
+ * routes while the space cannot be drawn (`core:spaceGate`). Nothing contributed there is drawn but
+ * that one entry.
  */
-export type CoreSlotAnchor = 'overlay' | 'dock-left' | 'dock-right' | 'dock-bottom' | 'banner';
+export type CoreSlotAnchor = 'overlay' | 'dock-left' | 'dock-right' | 'dock-bottom' | 'banner' | 'space-route';
 
 /**
  * Whose decision a module is, and therefore where its data lives and where its chrome appears.
@@ -643,9 +647,33 @@ export interface CreateEntityOptions extends DatasetTarget {
 export interface ModuleIdentityAccess {
   /** The profile the host has cached for this id, or `undefined`. Reads reactively. */
   get: (agentId: string) => ModuleIdentity | undefined;
-  /** Ask the host to fetch a profile it has not cached. Safe to call repeatedly. */
-  fetch: (agentId: string) => void;
+  /**
+   * Ask the host to fetch a profile it has not cached. Safe to call repeatedly. Settles once the host
+   * has its answer — a module labelling a list of people (a file it writes) waits on it; one drawing
+   * a face need not, since {@link get} reads reactively. An older host answers nothing.
+   */
+  fetch: (agentId: string) => void | Promise<void>;
 }
+
+/** A file a module hands the person — see {@link ModuleStoreDeps.saveFile}. */
+export interface ModuleFile {
+  /** The name it is offered under. */
+  name: string;
+  /** Its media type, `text/plain;charset=utf-8` say. */
+  type: string;
+  /**
+   * What it holds, gathered only once the person has been asked where to put it — so a slow gather
+   * cannot outlast the press that asked. `null` when there turns out to be nothing to write.
+   */
+  content: () => Promise<string | null>;
+}
+
+/**
+ * What came of handing over a file: written where the person chose, the dialog closed, handed to the
+ * browser as a download (whose own interface confirms it), or nothing written because there was
+ * nothing to write.
+ */
+export type ModuleSaveOutcome = 'saved' | 'cancelled' | 'downloaded' | 'empty';
 
 /** How a module's notice reads. */
 export type NotifyTone = 'info' | 'success' | 'warning' | 'error';
@@ -817,6 +845,13 @@ export interface ModuleStoreDeps {
   notify?: (tone: NotifyTone, message: string, options?: NotifyOptions) => void;
   /** Who an agent id belongs to. */
   identities?: ModuleIdentityAccess;
+  /**
+   * Hand the person a file to keep on their own device — the host's save dialog where it has one, a
+   * download where it does not. Host I/O, never a write to a space: a module whose part exports
+   * something (a call's transcript) calls it from the press that asked. Absent on a host with no
+   * device to save to.
+   */
+  saveFile?: (file: ModuleFile) => Promise<ModuleSaveOutcome>;
   /** Declared operations — see {@link ModuleOperations}. Absent on a host that runs none. */
   operations?: ModuleOperations;
   /** Naming and reaching spaces. */

@@ -121,7 +121,7 @@ describe('bundled module chrome', () => {
       inspectTemplateSurface(definition, CHROME_TIER).allowed.map((reference) => reference.path),
     );
 
-    expect(named).toContain('spaceStore.exportCallTranscript');
+    expect(named).toContain('spaceStore.exportInterpretationLog');
   });
 });
 

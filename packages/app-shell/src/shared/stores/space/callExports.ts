@@ -1,6 +1,8 @@
 /**
- * A call's two exports — its transcript as text and everything interpretation did with it as Markdown —
- * and what they share: one gather for the transcript, one label for each person, one report of the save.
+ * Everything interpretation did with a call, written to a Markdown file — the transcript it read, every
+ * member's passes, what was stored and what still waits. The transcript alone is the transcribe
+ * module's export (`modules.transcribe.exportTranscript`); this reads the same lines through the same
+ * gather, so the two never disagree about what was said.
  */
 import { displayName, type InterpretationPort } from '@we/backend-shared';
 import { saveFile, type SaveOutcome } from '@we/design-utils';
@@ -11,7 +13,6 @@ import {
   exportFileName,
   formatInterpretationLog,
   type PassEntry,
-  transcriptLine,
 } from '../../interpretation/callExport';
 import { gatherTranscriptTurns, type TurnRecord } from '../../interpretation/transcriptTurns';
 import type { Toasts } from '../../toasts';
@@ -76,7 +77,7 @@ export function createCallExports(deps: CallExportDeps) {
   }
 
   /**
-   * What a save came to, said once for both exports.
+   * What a save came to.
    *
    * Only a file actually written earns a success message — `saveFile` knows whether one was.
    * A cancelled dialog says nothing, and a plain download is confirmed by the browser's own UI.
@@ -87,33 +88,10 @@ export function createCallExports(deps: CallExportDeps) {
   }
 
   /*
-    Both exports name the file before anything else and gather the content inside `saveFile`. The
-    order is the point: a browser opens a save dialog only while the click that asked for it is still
-    being handled, and gathering a transcript or a log can outlast that. The title is one small read.
+    The file is named before anything else and the content gathered inside `saveFile`. The order is
+    the point: a browser opens a save dialog only while the click that asked for it is still being
+    handled, and gathering a log can outlast that. The title is one small read.
   */
-  async function exportCallTranscript(callId: string): Promise<void> {
-    const dataset = deps.dataset();
-    if (!dataset || !callId) return;
-    const p = dataset.handle;
-    try {
-      const call = await CollectionBlock.findOne(p, { where: { id: callId } });
-      const outcome = await saveFile({
-        name: exportFileName(call?.title, 'call-transcript', 'txt', new Date(deps.now())),
-        type: 'text/plain;charset=utf-8',
-        content: async () => {
-          const { turns } = await callTranscript(p, callId);
-          if (!turns.length) return null;
-          const nameFor = await labelsFor(turns.map((turn) => turn.speaker));
-          return `${turns.map((turn) => transcriptLine(turn, nameFor)).join('\n')}\n`;
-        },
-      });
-      reportSave(outcome, 'Transcript exported.', 'This call has no transcript to export.');
-    } catch (error) {
-      console.error('SpaceStore: exportCallTranscript failed', error);
-      toasts.error('Could not export the transcript.');
-    }
-  }
-
   /**
    * Everything extraction did with one call, as one Markdown file — see `formatInterpretationLog`.
    *
@@ -214,5 +192,5 @@ export function createCallExports(deps: CallExportDeps) {
     }
   }
 
-  return { exportCallTranscript, exportInterpretationLog };
+  return { exportInterpretationLog };
 }

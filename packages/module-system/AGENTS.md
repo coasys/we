@@ -176,6 +176,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - dismissChange — Dismisses one suggested change, leaving the record as it was.
   - editProposal — Opens one suggestion for editing, seeded with what the model proposed.
   - editUtterance — Corrects the words on a line of the transcript, marking a spoken line as corrected.
+  - exportTranscript — Writes a call’s transcript to a text file on this device: one line per thing said, with who said it and when. Takes the call record’s id.
   - flushNow — Writes what has been heard so far without waiting for the buffer to fill.
   - interpret — Runs one interpretation pass over the call this agent is transcribing.
   - interpretCollection — Runs one interpretation pass over any call’s record, by id.

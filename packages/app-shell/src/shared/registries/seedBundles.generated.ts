@@ -21834,7 +21834,7 @@ export const seedBundles: Bundle[] = [
                             square: true,
                             label: 'Export the transcript',
                             onClick: {
-                              $invoke: 'spaceStore.exportCallTranscript',
+                              $invoke: 'modules.transcribe.exportTranscript',
                               args: [{ $: 'navigation.params.id' }],
                             },
                           },
@@ -29471,7 +29471,7 @@ export const seedBundles: Bundle[] = [
                                             $: "'Export the transcript of ' + (call.title ? call.title : 'Call')",
                                           },
                                           onClick: {
-                                            $invoke: 'spaceStore.exportCallTranscript',
+                                            $invoke: 'modules.transcribe.exportTranscript',
                                             args: [{ $: 'call.id' }],
                                           },
                                         },

@@ -1,10 +1,12 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { field, gatePrompt } from '@we/template-kit';
 
-// Shown when a joined dataset has some other app's SDNA installed (e.g. a Flux
-// Community) but not WE's Space model — offers to add WE's space features in place,
-// prefilled from that foreign app's own data where recognized (spaceStore.foreignSpacePrefill).
-export const initializeSpaceGate: SchemaNode = gatePrompt({
+/**
+ * WE's part for a held dataset that is not a WE space — `host.spaceGate.initialize`. Another app made
+ * it (a Flux community, say), so it has none of WE's space; this offers to add WE's space features in
+ * place, prefilled from that app's own data where it is recognised (`spaceStore.foreignSpacePrefill`).
+ */
+export const spaceGateInitialize: SchemaNode = gatePrompt({
   icon: 'rocket',
   title: 'Set Up This Space in WE',
   body: "This space was created in another app. Add WE's space features — templates, themes, signals — to enable it here.",

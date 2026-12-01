@@ -185,7 +185,7 @@ describe('an instance kept under the app', () => {
   it('shows a space-bound one only while its space is — hidden, not closed, elsewhere', async () => {
     const { store, all } = mount();
     const [here, setHere] = createSignal('uuid-a');
-    store.provideSpaceGate((uuid) => uuid === here());
+    store.provideDatasetOnScreen((uuid) => uuid === here());
 
     const bound = store.openPanel(
       'inspector',

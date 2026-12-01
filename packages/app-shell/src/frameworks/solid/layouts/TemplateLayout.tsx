@@ -254,6 +254,13 @@ export function TemplateLayout(
     pageTier: (page: TemplateSchema) => { bag: Stores; grants: readonly CapabilityGroup[] };
     /** The host's own handle, for this layout's own wiring and layout arithmetic. */
     hostStores: Stores;
+    /**
+     * What stands in place of the space's template while the space at the address cannot be drawn —
+     * the host's space gate, with the bag it is drawn with, or nothing while that is not settled.
+     * Given, the template is not mounted at all: not its root, not its routes and not its panels, so
+     * nothing of it reads a dataset that is not there or not a WE space. See `spaceGateFor`.
+     */
+    gate?: () => { node: SchemaNode; stores: Stores } | null;
   },
 ) {
   // `stores` is the *template* bag and is used for exactly one thing: rendering the template.
@@ -277,7 +284,10 @@ export function TemplateLayout(
     reserving the band, or every panel keeps dodging chrome that is not there any more.
   */
   createEffect(() => {
-    registerHostChromeReserve('template', stores.templateStore.currentTemplate?.meta?.chromeReserve);
+    registerHostChromeReserve(
+      'template',
+      props.gate ? undefined : stores.templateStore.currentTemplate?.meta?.chromeReserve,
+    );
   });
 
   /*
@@ -333,7 +343,10 @@ export function TemplateLayout(
     return panelsFor(shell, view, segments, app);
   });
 
-  createEffect(() => setTemplatePanels(activePanels(), stores.templateStore.currentTemplate?.id ?? ''));
+  // None while the gate stands in for the template: a panel's body is the template's too.
+  createEffect(() =>
+    setTemplatePanels(props.gate ? [] : activePanels(), stores.templateStore.currentTemplate?.id ?? ''),
+  );
   // Withdrawn when this layout leaves — unless the layout replacing it declares in the same breath.
   onCleanup(holdTemplatePanels());
 
@@ -568,7 +581,28 @@ export function TemplateLayout(
               </we-button>
             }
           >
-            <Show when={stores.templateStore.currentTemplate.id || 'empty'} keyed>
+            <Show
+              when={!props.gate && (stores.templateStore.currentTemplate.id || 'empty')}
+              keyed
+              fallback={
+                /*
+                  The space gate, in the template's place and on its surface: the same box, theme and
+                  measure, with WE's registry, since what it places are WE's own parts.
+                */
+                <Show when={props.gate?.()} keyed>
+                  {(gate) => (
+                    <RouteSurface.Provider value={templateSurface.surface}>
+                      <RenderSchema
+                        node={gate.node}
+                        stores={gate.stores}
+                        registry={chromeComponentRegistry}
+                        context={{ surface: templateSurface.surface }}
+                      />
+                    </RouteSurface.Provider>
+                  )}
+                </Show>
+              }
+            >
               {(_template) => (
                 /*
                   The template's routes are rendered into `props.children` below, each through a pass

@@ -20,7 +20,7 @@ import {
 import { readDeviceApp, writeDeviceApp } from '@shared/bundles/deviceApp';
 import { appSpaceTemplate } from '@shared/bundles/display';
 import { displaySourceOf, readInstalledBundles } from '@shared/bundles/installedBundles';
-import { bootScreenTemplate, placesCredentialField } from '@shared/bundles/judgeBundle';
+import { bootScreenTemplate, placesCredentialField, spaceGateTemplate } from '@shared/bundles/judgeBundle';
 import {
   appChoiceToKeep,
   appTemplateRegistry,
@@ -33,7 +33,7 @@ import { getSeed } from '@shared/seedRegistry';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { templateThemeIds } from '@we/schema-shared';
 
-import { type CapabilityGroup, PRE_SIGN_IN_TIER } from '../../registries/templateSurface';
+import { type CapabilityGroup, CHROME_TIER, PRE_SIGN_IN_TIER } from '../../registries/templateSurface';
 import { leaveSafeMode } from '../../safeMode';
 import { acceptTemplate } from '../../templateAcceptance';
 import type { AppBrand, TemplateStore } from '../TemplateStore';
@@ -261,6 +261,29 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     return next;
   });
 
+  /*
+    The app's own space gate: the one the bundle its app came in brings, accepted at what the app is
+    drawn with — chrome for one built in, what was agreed for one installed. Not put in the slot: the
+    slot is drawn with the chrome bag, and this is drawn with the app's (see `TemplateProvider`). Safe
+    mode, or an app that brings none, leaves the slot's — WE's, or the seed's.
+  */
+  const appSpaceGate = memo<SchemaNode | null>(() => {
+    if (safe.on) return null;
+    const bundleId = appTemplate().source?.bundle;
+    if (!bundleId) return null;
+    const own =
+      seedBundlePieces.find((pieces) => pieces.bundleId === bundleId)?.spaceGate ??
+      rememberedBundles().find((entry) => entry.id === bundleId)?.spaceGate;
+    if (!own) return null;
+    const accepted = acceptTemplate(spaceGateTemplate({ spaceGate: own, name: brand().name }), {
+      origin: `the app “${brand().name}”`,
+      grants: appGrantsOf() ?? CHROME_TIER,
+    });
+    if (!accepted.schema) return null;
+    const { meta: _meta, ...rest } = accepted.schema;
+    return rest;
+  });
+
   const members = {
     appTemplate,
     appTemplateId,
@@ -271,6 +294,7 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     appGrants: appGrantsOf,
     grantsOf,
     appBootScreen,
+    appSpaceGate,
     leaveSafeModeInto,
   } satisfies Partial<TemplateStore>;
 

@@ -795,8 +795,7 @@
       "kind": "state"
     },
     "datasetStore.isWeSpace": {
-      "group": "navigation",
-      "kind": "state"
+      "wiring": true
     },
     "datasetStore.joinedSpaceCids": {
       "group": "navigation",
@@ -814,7 +813,7 @@
       "kind": "state"
     },
     "datasetStore.globalSpaceId": {
-      "group": "navigation",
+      "group": "space-admin",
       "kind": "state"
     },
     "datasetStore.marketplaceConfigured": {
@@ -965,10 +964,6 @@
     "spaceStore.members": {
       "wiring": true
     },
-    "spaceStore.setAttending": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.readMarkers": {
       "group": "content",
       "kind": "state"
@@ -1056,10 +1051,6 @@
     "spaceStore.setAgentMuted": {
       "wiring": true
     },
-    "spaceStore.exportCallTranscript": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.exportInterpretationLog": {
       "group": "content",
       "kind": "action"
@@ -1105,7 +1096,10 @@
       "kind": "state"
     },
     "spaceStore.routeSpaceUnjoined": {
-      "group": "navigation",
+      "wiring": true
+    },
+    "spaceStore.spaceGate": {
+      "group": "space-admin",
       "kind": "state"
     },
     "spaceStore.spacePath": {
@@ -1113,15 +1107,15 @@
       "kind": "state"
     },
     "spaceStore.joiningSpace": {
-      "group": "navigation",
+      "group": "space-admin",
       "kind": "state"
     },
     "spaceStore.joinSlow": {
-      "group": "navigation",
+      "group": "space-admin",
       "kind": "state"
     },
     "spaceStore.joinError": {
-      "group": "navigation",
+      "group": "space-admin",
       "kind": "state"
     },
     "spaceStore.joinSpace": {
@@ -1197,7 +1191,7 @@
       "wiring": true
     },
     "spaceStore.foreignSpacePrefill": {
-      "group": "space-settings",
+      "group": "space-admin",
       "kind": "state"
     },
     "spaceStore.sharingOptions": {
@@ -1253,7 +1247,7 @@
       "kind": "action"
     },
     "spaceStore.initializeAsWeSpace": {
-      "group": "space-settings",
+      "group": "space-admin",
       "kind": "action"
     },
     "spaceStore.removeSpace": {
@@ -2087,6 +2081,9 @@
     "templateStore.appBootScreen": {
       "wiring": true
     },
+    "templateStore.appSpaceGate": {
+      "wiring": true
+    },
     "templateStore.bundlePage": {
       "wiring": true
     },
@@ -2362,7 +2359,7 @@
     "shellStore.provideModuleGate": {
       "wiring": true
     },
-    "shellStore.provideSpaceGate": {
+    "shellStore.provideDatasetOnScreen": {
       "wiring": true
     },
     "shellStore.provideAgentDid": {

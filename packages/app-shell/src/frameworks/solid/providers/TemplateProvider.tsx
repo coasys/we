@@ -49,7 +49,7 @@ import type { DatasetProxy } from '@we/entities';
 import { getEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
-import type { TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import {
   EDIT_SURFACE_ATTR,
   expandViewRoutes,
@@ -1084,6 +1084,36 @@ export default function TemplateProvider() {
   };
   const CHOOSING_SPACE_TEMPLATE = 'choosing-space-template';
 
+  /*
+    The space gate: what stands in place of the space's routes while the space at the address cannot
+    be drawn — one this person has not joined, or a dataset another app made that is not a WE space
+    (`spaceStore.spaceGate`, by the rule in `spaceGateFor`). In place of, not over: the router is
+    keyed on it, so while it stands no space template is mounted and no `$query` of one is asked of a
+    dataset that is not there or not WE's.
+
+    The app's own gate where the app in use brings one, drawn with the app's bag; otherwise the slot's
+    (WE's, or the seed's) with the chrome bag. Either places WE's parts for the two cases, which draw
+    with WE's own grants. Nothing at all while neither case is settled.
+  */
+  const SPACE_GATE = 'space-gate';
+  const gated = () => spaceStore.spaceGate() !== null;
+  const gateSettled = createMemo(() => {
+    const kind = spaceStore.spaceGate();
+    return kind === 'join' || kind === 'initialize';
+  });
+  const spaceGateView = createMemo<{ node: SchemaNode; stores: Stores } | null>(() => {
+    if (!gateSettled()) return null;
+    const own = templateStore.appSpaceGate();
+    slotVersion();
+    const written = own ?? slotRegistry.nodeOf('core:spaceGate');
+    if (!written) return null;
+    const expanded = resolveParts(written);
+    const node = Array.isArray(expanded)
+      ? { type: 'Column', props: { styles: { display: 'contents' } }, children: expanded }
+      : expanded;
+    return { node, stores: own ? appBag() : chromeBag };
+  });
+
   /** The space on screen is waiting for its own record. */
   const loadingSpaceData = () => {
     const id = datasetStore.currentDataset()?.id;
@@ -1192,6 +1222,8 @@ export default function TemplateProvider() {
    * Sorted, because the table is a set of paths and the router matches rather than scans.
    */
   const routeKey = createMemo(() => {
+    // First: while the gate stands, nothing of the space's template is mounted, whatever else holds.
+    if (gated()) return SPACE_GATE;
     // Its own key, so the router remounts against the real routes once the data is here — reading
     // the address as it stands, which is the link that brought somebody in.
     if (loadingSpaceData()) return LOADING_SPACE_DATA;
@@ -1343,7 +1375,8 @@ export default function TemplateProvider() {
   */
   let landedTemplate: string | undefined;
   createEffect(() => {
-    if (routeKey() === LOADING_SPACE_DATA || routeKey() === CHOOSING_SPACE_TEMPLATE) return;
+    if (routeKey() === LOADING_SPACE_DATA || routeKey() === CHOOSING_SPACE_TEMPLATE || routeKey() === SPACE_GATE)
+      return;
     const id = templateSchema.id || 'empty';
     const previous = landedTemplate;
     landedTemplate = id;
@@ -1366,7 +1399,7 @@ export default function TemplateProvider() {
 
   // TemplateLayout receives stores via closure — SolidJS Router requires `root` to be
   // a component type, so we wrap it to pass stores through.
-  const Layout = (props: { children?: unknown }) => {
+  const Layout = (props: { children?: unknown; gate?: boolean }) => {
     /*
       Read once: the router's children build its route outlet on every read, so reading them again
       would mount a second copy of the routes. And read late — where the template's root draws its
@@ -1379,12 +1412,16 @@ export default function TemplateProvider() {
       chromeStores: chromeBag,
       pageTier,
       hostStores: stores,
+      ...(props.gate ? { gate: spaceGateView } : {}),
       get children() {
         outlet ??= { value: untrack(() => props.children) };
         return outlet.value as never;
       },
     });
   };
+
+  // The same layout with the space gate in the template's place — see `spaceGateView`.
+  const GateLayout = (props: { children?: unknown }) => Layout({ ...props, gate: true });
 
   // Visual editor context — lives here (above the Router) so context is available to all
   /**
@@ -1578,8 +1615,10 @@ export default function TemplateProvider() {
            deliberate acts, and a router whose route table changed underneath it is worse. */}
             <Show when={routeKey()} keyed>
               {(key) => (
-                <Router root={Layout}>
-                  {key === LOADING_SPACE_DATA ? (
+                <Router root={key === SPACE_GATE ? GateLayout : Layout}>
+                  {key === SPACE_GATE ? (
+                    <Route path="*" component={() => null} />
+                  ) : key === LOADING_SPACE_DATA ? (
                     <Route
                       path="*"
                       component={() => RenderSchema({ node: loadingSpaceDataNode, stores: templateBag, registry })}

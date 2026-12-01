@@ -212,6 +212,20 @@ describe('the showcase templates', () => {
  * every click landed on the catch-all saying "Page not found". Nothing in the expression language
  * can percent-encode; `setParam` writes through `URLSearchParams`, so it does not have to.
  */
+describe('the events template’s answers', () => {
+  const events = JSON.stringify(showcase.eventsTemplate);
+
+  it('answers through core.respond, with the space’s own reflexive kinds, read back from involvements', () => {
+    expect(events).toContain('"$invoke":"ops.core.respond"');
+    expect(events).toContain('vocabulary.offeredInvolvementKinds.filter(k, k.reflexive');
+    expect(events).toContain('.answers[event.id]');
+    expect(events).toContain('.byNode[event.id].committed');
+    expect(events).toContain('"involvements":{"entity":"Involvement"}');
+    expect(events).not.toContain('participants');
+    expect(events).not.toContain('setAttending');
+  });
+});
+
 describe('the workshop template’s call selection', () => {
   // `TemplatePanel` rather than a shape written out here: the hand-written one had no `dock`, so
   // adding that field to the real type left this file typechecking against a panel that no longer

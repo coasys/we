@@ -124,7 +124,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'unreadNodeIds',
       'members',
       'spaceList',
-      'exportCallTranscript',
+      'exportInterpretationLog',
     ] as const) {
       expect(store[member], member).toBeTypeOf('function');
     }
@@ -137,7 +137,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(lends.appearance.spaces().map((space) => space.uuid)).toEqual(['ds-a']);
     expect(Array.isArray(lends.installedModules())).toBe(true);
     for (const lent of [
-      lends.spaceGate,
+      lends.datasetOnScreen,
       lends.moduleGate,
       lends.vocabularies,
       lends.moduleSettings,

@@ -111,7 +111,7 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
   */
   appearance.provideSpaceAppearance(space.appearance);
   appStore.provideInstalledModules(space.installedModules);
-  shellStore.provideSpaceGate(space.spaceGate);
+  shellStore.provideDatasetOnScreen(space.datasetOnScreen);
   shellStore.provideModuleGate(space.moduleGate);
   // The record layer's pickers offer the states this community has named, and content made on the
   // space's canvas, or with no other home, goes in the space's collection.

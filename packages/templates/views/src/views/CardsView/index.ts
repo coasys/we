@@ -46,13 +46,15 @@ export const cardsView: TemplateSchema = {
       calls list, `modules.transcribe.*` on each call's card, `modules.flux.*` in a Flux space's
       conversation list. Declared because nothing can derive it:
       the host walks the component types a schema mounts, and an expression naming a store is
-      invisible to that walk. A deployment shipping neither module sees the reason instead of a blank
+      invisible to that walk. A deployment shipping no call module sees the reason instead of a blank
       button, and `spaceStore.missingModules` can say which.
 
-      Flux is optional: its list fills a disclosure in a Flux space and stays empty anywhere else,
-      so Cards installs where there is no Flux and never stops anybody turning Flux off.
+      Transcribe and Flux are optional. A call's card offers interpreting its transcript and
+      exporting it only where transcribe is, and Flux's list fills a disclosure in a Flux space and
+      stays empty anywhere else, so Cards installs without either and never stops anybody turning
+      them off.
     */
-    requires: { optionalContracts: ['shell'], modules: ['call', 'transcribe'], optionalModules: ['flux'] },
+    requires: { optionalContracts: ['shell'], modules: ['call'], optionalModules: ['transcribe', 'flux'] },
   },
   $localState: {
     createPostOpen: { type: 'boolean', initial: false },

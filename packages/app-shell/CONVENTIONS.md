@@ -57,7 +57,7 @@ record:kernels`; prettier the JSON after, except `dockLayout.json`). See
   "Kernels" in `docs/architecture/package-conventions.md`.
   A store needing something from a later one is a design smell — the existing
   upward hand-overs (`provideSpaceAppearance`, `provideInstalledModules`,
-  `provideTemplateSaver`, `provideSpaceGate` / `provideModuleGate`,
+  `provideTemplateSaver`, `provideDatasetOnScreen` / `provideModuleGate`,
   `provideAgentDid`, `provideVocabularies` / `provideContentHomes`,
   `provideInterpretationEnroller`, and, still made inside the editor
   store's builder, `registerHistoryCallbacks` and `provideEditingProbe`) are
