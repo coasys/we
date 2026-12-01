@@ -92,7 +92,7 @@ describe('the Coasys cartridge', () => {
     (function walk(node: unknown, path: string) {
       if (Array.isArray(node)) {
         const invoked = node.map((step) => (step as { $invoke?: string } | null)?.$invoke);
-        const close = invoked.indexOf('shellStore.closeShellView');
+        const close = invoked.indexOf('shell.closeView');
         if (close >= 0 && invoked.indexOf('navigation.navigateToSpace') > close) offenders.push(path);
         node.forEach((item, i) => walk(item, `${path}[${i}]`));
       } else if (node && typeof node === 'object')
@@ -106,8 +106,8 @@ describe('the Coasys cartridge', () => {
   it('offers creating and joining a space as rows of the rail, each opening its dialog', () => {
     const rail = JSON.stringify(coasys.app);
     for (const [label, opens] of [
-      ['Create a space', 'shellStore.setCreateSpaceOpen'],
-      ['Join a space', 'shellStore.setJoinSpaceOpen'],
+      ['Create a space', 'shell.openCreateSpace'],
+      ['Join a space', 'shell.openJoinSpace'],
     ]) {
       const row = findNode(coasys.app!, (n) => (n.props as { label?: unknown } | undefined)?.label === label);
       expect(row, label).toBeDefined();
@@ -166,7 +166,7 @@ describe('the Coasys cartridge', () => {
     );
     expect((tooltip?.props as { content?: unknown } | undefined)?.content).toBe('Interpretation');
     expect(JSON.stringify(callBarAside("'call-1'"))).not.toContain('Extraction');
-    expect(JSON.stringify(button.props)).toContain('spaceStore.launchModule');
+    expect(JSON.stringify(button.props)).toContain('shell.launchModule');
     expect(JSON.stringify(button.props)).toContain('transcribe:interpretation');
     // The panel's own glyph, and its state on the button.
     expect(JSON.stringify(button)).toContain('sparkle');
@@ -1031,7 +1031,7 @@ describe('the Coasys cartridge', () => {
       its own now — the vocabulary map the canvas draws — lit in the tree as the canvas's focus is.
     */
     it('shows Social DNA as a page of its own in Page mode, never the settings', () => {
-      expect(JSON.stringify(treeSection)).not.toContain('"shellStore.openSpaceSettings","args":["vocabulary"');
+      expect(JSON.stringify(treeSection)).not.toContain('"shell.openSpaceSettings","args":["vocabulary"');
       expect(spaceRoutes.map((route) => route.path)).toContain('/dna');
       expect(at(['dna'], { dna: 'all' })({ $: SELECTED_EXPR })).toBe('group|dna');
       expect(at(['dna'], { dna: 'model|SignalType' })({ $: SELECTED_EXPR })).toBe('dna|model|SignalType');

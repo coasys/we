@@ -1505,7 +1505,7 @@ const weAboutPage: SchemaNode = {
               props: {
                 text: 'Back to WE',
                 variant: 'soft',
-                onClick: { $invoke: 'shellStore.closeShellView', args: [] },
+                onClick: { $invoke: 'shell.closeView', args: [] },
               },
             },
           ],

@@ -26,10 +26,8 @@ describe('the way into a space you were invited to', () => {
       and the point of the change is that joining is *discoverable*, which a second glyph nobody
       recognises does not achieve either.
     */
-    expect(sidebarJson).toContain('shellStore.setJoinSpaceOpen');
-    expect(sidebarJson, 'creating a space is still offered from the same menu').toContain(
-      'shellStore.setCreateSpaceOpen',
-    );
+    expect(sidebarJson).toContain('shell.openJoinSpace');
+    expect(sidebarJson, 'creating a space is still offered from the same menu').toContain('shell.openCreateSpace');
     expect(sidebarJson, 'as a menu rather than a bare button').toContain('DropdownMenu');
   });
 
@@ -39,7 +37,7 @@ describe('the way into a space you were invited to', () => {
       join forms in one app is two things to keep in step, and the sidebar could not have reused a
       field that lived inside a settings page anyway.
     */
-    expect(settingsJson).toContain('shellStore.setJoinSpaceOpen');
+    expect(settingsJson).toContain('shell.openJoinSpace');
     expect(settingsJson, 'and not a second copy of the form').not.toContain('neighbourhood:// address');
   });
 

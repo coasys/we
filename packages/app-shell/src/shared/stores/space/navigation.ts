@@ -35,7 +35,7 @@ import type { SpaceList } from './spaces';
 export interface SpaceNavigationDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'currentPath' | 'params' | 'navigate' | 'setParam'>;
   templateStore: Pick<TemplateStore, 'preloadSpaceTemplates' | 'currentTemplate'>;
-  shellStore: Pick<ShellStore, 'activeShellView' | 'closeShellView'>;
+  shellStore: Pick<ShellStore, 'activeView' | 'closeView'>;
   spaces: Pick<SpaceList, 'listedRow' | 'onRemoved'> & {
     members: Pick<SpaceList['members'], 'orderedSidebarItems'>;
   };
@@ -183,14 +183,14 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     */
     const segs = routeStore.segments();
     if (
-      shellStore.activeShellView() &&
+      shellStore.activeView() &&
       !view &&
       ds &&
       datasetStore.currentDataset()?.id === ds.id &&
       segs[0] === 'space' &&
       datasetAddressedBy(ds, segs[1] ?? '')
     ) {
-      shellStore.closeShellView();
+      shellStore.closeView();
       return;
     }
 
@@ -248,7 +248,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       `openRecordRef`'s is a host route rather than a section.
     */
     const section = view ?? (ds && !sections.usesSectionsFor(ds.id) ? '' : carried);
-    shellStore.closeShellView();
+    shellStore.closeView();
     /*
       Back where you were in it, when you have been in it this session and are arriving from somewhere
       else — see `lastPlaceInSpace`. Not for the space already on screen, where a click is the way to

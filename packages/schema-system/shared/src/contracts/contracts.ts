@@ -40,8 +40,10 @@ const STEP =
  *   port rather than from records, so `workflows` carries them.
  * - **View models that are template work.** A sidebar's ordered rows or a picker's option list are
  *   arrangement, which a template expresses over the contract's plain state.
- * - **WE's own chrome.** Accounts, the runtime, the library, the editor, the shell's own overlays:
- *   members a host's own surfaces need and a portable template has no business naming.
+ * - **WE's own chrome.** Accounts, the runtime, the library, the editor, the panels' arrangement:
+ *   members a host's own surfaces need and a portable template has no business naming. An app's
+ *   chrome needs a small vocabulary of its own — open a view, the space's settings, the dialogs for a
+ *   new space, the module launchers — which is `shell`, provided only by a host that draws app chrome.
  *
  * Everything outside every contract is WE-host-only: it still works in WE, and the validator says so
  * wherever a template uses one.
@@ -1267,6 +1269,129 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         name: 'history',
         changes: ['workflows.history'],
         description: 'A record’s moves were read; or a different space is on screen.',
+      },
+    ],
+  },
+  {
+    id: 'shell',
+    namespace: 'shell',
+    version: '0.1.0',
+    title: 'Shell',
+    description:
+      'The app’s own chrome, for an app that draws it: the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
+    members: [
+      {
+        path: 'shell.activeView',
+        kind: 'state',
+        group: 'navigation',
+        shape: 'string',
+        description:
+          'The view open above everything: `settings`, `profile`, `about`, one of the app’s own pages by its id, or another view of the host’s own. Empty while none is.',
+        events: ['view'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'shell.openView',
+        kind: 'action',
+        group: 'navigation',
+        args: [{ name: 'view', type: 'string' }],
+        description:
+          'Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing.',
+        events: ['view'],
+      },
+      {
+        path: 'shell.closeView',
+        kind: 'action',
+        group: 'navigation',
+        ambient: true,
+        args: [],
+        description: 'Closes the view open above everything, if one is.',
+        events: ['view'],
+      },
+      {
+        path: 'shell.spaceSettingsOpen',
+        kind: 'state',
+        group: 'navigation',
+        shape: 'boolean',
+        description: 'The panel of the space’s settings is open.',
+        events: ['spaceSettings'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'shell.openSpaceSettings',
+        kind: 'action',
+        group: 'navigation',
+        args: [
+          { name: 'section', type: 'string', optional: true },
+          { name: 'focus', type: 'string', optional: true },
+        ],
+        description:
+          'Opens the panel of the space’s settings at a section — `about`, `people`, `vocabulary`, `features` or `workflows` — and, where given, at one thing in it: a word of the vocabulary by its id, a workflow by its name. A section the host does not have opens the top one. What the panel then lets the person change is decided inside it, not by whoever opened it.',
+        events: ['spaceSettings'],
+      },
+      {
+        path: 'shell.closeSpaceSettings',
+        kind: 'action',
+        group: 'navigation',
+        ambient: true,
+        args: [],
+        description: 'Closes the panel of the space’s settings.',
+        events: ['spaceSettings'],
+      },
+      {
+        path: 'shell.openCreateSpace',
+        kind: 'action',
+        group: 'navigation',
+        args: [],
+        description:
+          'Opens the host’s own dialog for making a space. Opening it makes nothing: the person fills it in and presses its button.',
+        events: [],
+      },
+      {
+        path: 'shell.openJoinSpace',
+        kind: 'action',
+        group: 'navigation',
+        args: [{ name: 'link', type: 'string', optional: true }],
+        description:
+          'Opens the host’s own dialog for joining a space, holding `link` where one is given. Opening it joins nothing: the person presses its button.',
+        events: [],
+      },
+      {
+        path: 'shell.moduleLaunchers',
+        kind: 'state',
+        group: 'navigation',
+        shape: '{ id: string, icon: string, label: string, active: boolean, busy: boolean, concealed: boolean }[]',
+        description:
+          'A launcher for each panel a module available here asks a button for, then each launcher a module declares beside its panels, in the order the modules are listed. `active` says its panel is open (or the module says it is doing what the launcher starts), `busy` that the module is working in the background, `concealed` that its panel is open where nobody can see it. Ordering or grouping them further is the template’s.',
+        events: ['modules'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'shell.launchModule',
+        kind: 'action',
+        group: 'navigation',
+        args: [{ name: 'id', type: 'string' }],
+        description:
+          'Presses a launcher, by its row’s id: opens its panel, closes it where it is open and in sight, brings it into sight where it is open and hidden, or does what the module’s own launcher does.',
+        events: ['modules'],
+      },
+    ],
+    events: [
+      {
+        name: 'view',
+        changes: ['shell.activeView'],
+        description: 'A view above everything was opened or closed.',
+      },
+      {
+        name: 'spaceSettings',
+        changes: ['shell.spaceSettingsOpen'],
+        description: 'The panel of the space’s settings was opened or closed.',
+      },
+      {
+        name: 'modules',
+        changes: ['shell.moduleLaunchers'],
+        description:
+          'A module became available or stopped being, a panel opened or closed, or a module changed what a launcher says; or a different space is on screen.',
       },
     ],
   },

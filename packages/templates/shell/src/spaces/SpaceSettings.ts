@@ -1332,7 +1332,17 @@ const workflowsSection: SchemaNode = {
   type: 'Column',
   // On a card, as every other tab's contents are: the page's sunken chips would vanish on chrome.
   props: { width: '100%', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
-  $localState: { ...FLOWS_LOCALS },
+  /*
+    Showing the workflow it was opened about, where it was: an inspector's "Open" in a template with
+    no Workflows page of its own asks for this tab with the workflow's name (`shell.openSpaceSettings`).
+  */
+  $localState: {
+    ...FLOWS_LOCALS,
+    flow: {
+      type: 'string',
+      initial: { $: "shellStore.spaceSettingsTab == 'workflows' ? shellStore.spaceSettingsFocus : ''" },
+    },
+  },
   children: [workflowsPage({})],
 };
 

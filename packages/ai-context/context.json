@@ -6703,6 +6703,44 @@
       "needsArgs": ["start", "move", "withdraw", "loadHistory"]
     },
     {
+      "name": "shell",
+      "state": {
+        "activeView": {
+          "type": "string"
+        },
+        "spaceSettingsOpen": {
+          "type": "boolean"
+        },
+        "moduleLaunchers": {
+          "type": "array",
+          "properties": ["id", "icon", "label", "active", "busy", "concealed"]
+        }
+      },
+      "actions": [
+        "openView",
+        "closeView",
+        "openSpaceSettings",
+        "closeSpaceSettings",
+        "openCreateSpace",
+        "openJoinSpace",
+        "launchModule"
+      ],
+      "homes": {
+        "activeView": "shellStore",
+        "openView": "shellStore",
+        "closeView": "shellStore",
+        "spaceSettingsOpen": "shellStore",
+        "openSpaceSettings": "shellStore",
+        "closeSpaceSettings": "shellStore",
+        "openCreateSpace": "shellStore",
+        "openJoinSpace": "shellStore",
+        "moduleLaunchers": "spaceStore",
+        "launchModule": "spaceStore"
+      },
+      "ambient": ["closeView", "closeSpaceSettings"],
+      "needsArgs": ["openView", "launchModule"]
+    },
+    {
       "name": "accountStore",
       "state": {
         "canManageAccounts": {
@@ -8135,23 +8173,20 @@
     {
       "name": "shellStore",
       "state": {
-        "activeShellView": {
-          "type": "string"
-        },
         "createSpaceOpen": {
           "type": "boolean"
         },
         "joinSpaceOpen": {
           "type": "boolean"
         },
+        "joinSpaceLink": {
+          "type": "string"
+        },
         "pendingScreenSources": {
           "type": "array"
         },
         "pendingDestructive": {
           "type": "object"
-        },
-        "spaceSettingsOpen": {
-          "type": "boolean"
         },
         "spaceSettingsTab": {
           "type": "string"
@@ -8215,16 +8250,11 @@
         }
       },
       "actions": [
-        "openShellView",
-        "closeShellView",
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
         "chooseScreenSource",
         "confirmDestructive",
         "cancelDestructive",
-        "toggleSpaceSettings",
-        "openSpaceSettings",
-        "closeSpaceSettings",
         "beginDockResize",
         "resizeDock",
         "endDockResize",
@@ -8253,7 +8283,6 @@
       "groups": {
         "activeInsert": "host-layout",
         "activeLayout": "host-layout",
-        "activeShellView": "navigation",
         "activeSnap": "host-layout",
         "applyLayout": "host-layout",
         "beginDockMove": "host-layout",
@@ -8262,8 +8291,6 @@
         "cancelDestructive": "host-layout",
         "chooseScreenSource": "host-layout",
         "closeModulePanel": "host-layout",
-        "closeShellView": "navigation",
-        "closeSpaceSettings": "navigation",
         "confirmDestructive": "host-layout",
         "createSpaceOpen": "space-admin",
         "customisingLayout": "host-layout",
@@ -8278,16 +8305,15 @@
         "fitDock": "host-layout",
         "hasPanels": "host-layout",
         "insertSlots": "host-layout",
+        "joinSpaceLink": "space-admin",
         "joinSpaceOpen": "space-admin",
         "layoutNames": "host-layout",
         "layoutPinned": "host-layout",
         "moveDock": "host-layout",
         "moveTab": "host-layout",
         "movingDock": "host-layout",
-        "openShellView": "navigation",
-        "openSpaceSettings": "navigation",
         "panelFrames": "host-layout",
-        "panelMaximised": "host-layout",
+        "panelMaximised": "view-state",
         "panelSupplied": "host-layout",
         "panelsHidden": "host-layout",
         "pendingDestructive": "host-layout",
@@ -8298,28 +8324,21 @@
         "returnHome": "host-layout",
         "saveArrangementAsTemplate": "host-layout",
         "saveLayout": "host-layout",
-        "setCreateSpaceOpen": "navigation",
-        "setJoinSpaceOpen": "navigation",
+        "setCreateSpaceOpen": "space-admin",
+        "setJoinSpaceOpen": "space-admin",
         "snapDock": "host-layout",
         "snapTargets": "host-layout",
         "spaceSettingsFocus": "navigation",
-        "spaceSettingsOpen": "navigation",
         "spaceSettingsTab": "navigation",
         "toggleCollapseDock": "host-layout",
         "toggleDockDisplace": "host-layout",
         "toggleMaximiseDock": "host-layout",
         "togglePanelsHidden": "host-layout",
-        "toggleSpaceSettings": "navigation",
         "toggleStowLane": "host-layout"
       },
       "ambient": [
-        "openShellView",
-        "closeShellView",
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
-        "toggleSpaceSettings",
-        "openSpaceSettings",
-        "closeSpaceSettings",
         "resizeDock",
         "endDockResize",
         "raiseDock",
@@ -8331,7 +8350,6 @@
         "togglePanelsHidden"
       ],
       "needsArgs": [
-        "openShellView",
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
         "chooseScreenSource",
@@ -8414,10 +8432,6 @@
           "type": "array",
           "properties": ["id", "name", "description", "icon", "installed", "surface", "switchable", "capabilities"]
         },
-        "moduleLaunchers": {
-          "type": "array",
-          "properties": ["id", "icon", "label", "active", "busy", "concealed"]
-        },
         "sharingOptions": {
           "type": "array"
         },
@@ -8462,7 +8476,6 @@
         "uploadFile",
         "setAgentModuleSetting",
         "setModuleInstalled",
-        "launchModule",
         "createRole",
         "grantRole",
         "revokeRole",
@@ -8491,11 +8504,9 @@
         "joinSlow": "navigation",
         "joinSpace": "navigation",
         "joiningSpace": "navigation",
-        "launchModule": "navigation",
         "markRead": "content",
         "missingModules": "navigation",
         "moduleInstallSettings": "space-admin",
-        "moduleLaunchers": "navigation",
         "myMentions": "content",
         "orderedSidebarItems": "navigation",
         "policy": "content",
@@ -8526,7 +8537,6 @@
         "uploadFile",
         "setAgentModuleSetting",
         "setModuleInstalled",
-        "launchModule",
         "createRole",
         "grantRole",
         "revokeRole",

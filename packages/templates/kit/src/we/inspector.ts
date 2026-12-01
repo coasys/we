@@ -211,14 +211,15 @@ export function vocabularyEditLink(cardType: string): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `${cardType} in ${VOCABULARY_ENTITIES}` },
+      // Where the host has space settings to open (`shell`).
+      condition: { $: `shell && ${cardType} in ${VOCABULARY_ENTITIES}` },
       then: {
         type: 'we-button',
         props: {
           size: 'sm',
           variant: 'soft',
           // About this record, so the settings land on its row — see `spaceSettingsFocus`.
-          onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary', { $: 'row.id' }] },
+          onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary', { $: 'row.id' }] },
         },
         children: [
           { type: 'we-icon', props: { name: 'book-open-text' } },
@@ -1335,6 +1336,11 @@ export interface InspectorPanelOptions {
   empty?: string;
   /** A close button in its header, doing this — for an inspector placed in a page rather than a panel. */
   close?: SchemaProp;
+  /**
+   * The template's own Workflows page, which a workflow's "Open" goes to. Without one it opens the
+   * host's space settings at that workflow, where the host has them.
+   */
+  workflowsPath?: SchemaProp;
 }
 
 /**
@@ -1351,6 +1357,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
     call = { $: "''" },
     empty = 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
     close,
+    workflowsPath,
   } = opts;
   return {
     type: 'Column',
@@ -1917,7 +1924,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                       workflowsSection({
                         type: CARD_TYPE,
                         open: { field: 'workflowsOpen' },
-                        workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+                        workflowsPath,
                       }),
                       // After the disclosure: that is about this record's own fields, and connections
                       // are about other records.

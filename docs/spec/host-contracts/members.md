@@ -18,6 +18,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Vocabulary](#vocabulary) | `vocabulary` | 0.1.0 | 6 |
 | [Entities](#entities) | `entities` | 0.1.0 | 6 |
 | [Workflows](#workflows) | `workflows` | 0.1.0 | 12 |
+| [Shell](#shell) | `shell` | 0.1.0 | 10 |
 
 ## navigation
 
@@ -310,6 +311,38 @@ tooling, is [`contracts.json`](contracts.json).
 | `workflows` | `workflows.workflowsAvailable`, `workflows.capabilities`, `workflows.list`, `workflows.listLoaded`, `workflows.details` | A workflow was made, changed, put away, brought back or removed, or its definition was read; or a different space is on screen. |
 | `runs` | `workflows.list`, `workflows.runs`, `workflows.byRecord`, `workflows.details` | A record was started on a workflow, a move was asked for, agreed, withdrawn or made, or a record was named; or a different space is on screen. |
 | `history` | `workflows.history` | A record’s moves were read; or a different space is on screen. |
+
+## shell
+
+**Shell, version 0.1.0, written under `shell`.** The app’s own chrome, for an app that draws it: the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `shell.activeView` | `string` | `navigation` | `view` | `held` | `on-visit` | The view open above everything: `settings`, `profile`, `about`, one of the app’s own pages by its id, or another view of the host’s own. Empty while none is. |
+| `shell.spaceSettingsOpen` | `boolean` | `navigation` | `spaceSettings` | `held` | `on-visit` | The panel of the space’s settings is open. |
+| `shell.moduleLaunchers` | `{ id: string, icon: string, label: string, active: boolean, busy: boolean, concealed: boolean }[]` | `navigation` | `modules` | `held` | `on-visit` | A launcher for each panel a module available here asks a button for, then each launcher a module declares beside its panels, in the order the modules are listed. `active` says its panel is open (or the module says it is doing what the launcher starts), `busy` that the module is working in the background, `concealed` that its panel is open where nobody can see it. Ordering or grouping them further is the template’s. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `shell.openView` | `view: string` | `navigation` | no | `view` | Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing. |
+| `shell.closeView` | none | `navigation` | yes | `view` | Closes the view open above everything, if one is. |
+| `shell.openSpaceSettings` | `section?: string`, `focus?: string` | `navigation` | no | `spaceSettings` | Opens the panel of the space’s settings at a section — `about`, `people`, `vocabulary`, `features` or `workflows` — and, where given, at one thing in it: a word of the vocabulary by its id, a workflow by its name. A section the host does not have opens the top one. What the panel then lets the person change is decided inside it, not by whoever opened it. |
+| `shell.closeSpaceSettings` | none | `navigation` | yes | `spaceSettings` | Closes the panel of the space’s settings. |
+| `shell.openCreateSpace` | none | `navigation` | no | — | Opens the host’s own dialog for making a space. Opening it makes nothing: the person fills it in and presses its button. |
+| `shell.openJoinSpace` | `link?: string` | `navigation` | no | — | Opens the host’s own dialog for joining a space, holding `link` where one is given. Opening it joins nothing: the person presses its button. |
+| `shell.launchModule` | `id: string` | `navigation` | no | `modules` | Presses a launcher, by its row’s id: opens its panel, closes it where it is open and in sight, brings it into sight where it is open and hidden, or does what the module’s own launcher does. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `view` | `shell.activeView` | A view above everything was opened or closed. |
+| `spaceSettings` | `shell.spaceSettingsOpen` | The panel of the space’s settings was opened or closed. |
+| `modules` | `shell.moduleLaunchers` | A module became available or stopped being, a panel opened or closed, or a module changed what a launcher says; or a different space is on screen. |
 
 ---
 

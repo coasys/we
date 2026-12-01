@@ -28,7 +28,8 @@ export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
     | 'appearance'
     | 'vocabulary'
     | 'entities'
-    | 'workflows';
+    | 'workflows'
+    | 'shell';
   /** What the case shows, in a sentence. */
   note: string;
 }
@@ -337,6 +338,24 @@ const withWorkflows = (base: ContractWorld): ContractWorld => ({
   ),
 });
 
+/**
+ * The garden on a host drawing an app with pages of its own, and a module with a panel and a
+ * launcher of its own.
+ */
+const WITH_APP: ContractWorld = {
+  ...COMMUNITY,
+  app: { pages: ['guide--welcome'] },
+  modules: [
+    ...COMMUNITY.modules!,
+    {
+      id: 'sketch',
+      name: 'Sketch',
+      panels: [{ name: 'pad', title: 'Sketch pad', icon: 'pencil' }],
+      launchers: [{ key: 'tips', icon: 'lightbulb', label: 'Drawing tips' }],
+    },
+  ],
+};
+
 /** The worlds the cases start from, by name. */
 export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   community: COMMUNITY,
@@ -388,6 +407,8 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   },
   // The garden running workflows of its own.
   workflows: withWorkflows(COMMUNITY),
+  // The garden inside an app with pages of its own, beside a module with a panel.
+  app: WITH_APP,
   // The same, with a state that asks two people to agree: the host keeps a workflow of its states too.
   'task-flow': withWorkflows(
     withVocabulary(null, [
@@ -1438,6 +1459,118 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['workflows.runs', 'workflows.byRecord'],
     action: 'workflows.move',
     args: [{ $read: ['vocabulary.taskFlow'] }, T1, 'done'],
+  }),
+
+  // ── shell ─────────────────────────────────────────────────────────────────
+  c({
+    id: 'shell.open-settings',
+    contract: 'shell',
+    note: 'Opening the host’s settings puts them above everything.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.openView',
+    args: ['settings'],
+  }),
+  c({
+    id: 'shell.open-own-page',
+    contract: 'shell',
+    note: 'One of the app’s own pages opens by its id.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.openView',
+    args: ['guide--welcome'],
+  }),
+  c({
+    id: 'shell.close-view',
+    contract: 'shell',
+    note: 'Closing the view above everything leaves none.',
+    world: 'app',
+    address: '/space/garden',
+    setup: [{ action: 'shell.openView', args: ['profile'] }],
+    observe: ['shell.activeView'],
+    action: 'shell.closeView',
+    args: [],
+  }),
+  c({
+    id: 'shell.unknown-view-opens-nothing',
+    contract: 'shell',
+    note: 'An id that is neither one of the host’s views nor one of the app’s pages opens nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.openView',
+    args: ['nowhere'],
+  }),
+  c({
+    id: 'shell.space-settings-section',
+    contract: 'shell',
+    note: 'The space’s settings open at a section, about one thing in it.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.spaceSettingsOpen'],
+    action: 'shell.openSpaceSettings',
+    args: ['workflows', 'review'],
+  }),
+  c({
+    id: 'shell.unknown-section-opens-top',
+    contract: 'shell',
+    note: 'A section the host does not have still opens the panel, at its top section.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.spaceSettingsOpen'],
+    action: 'shell.openSpaceSettings',
+    args: ['nowhere'],
+  }),
+  c({
+    id: 'shell.close-space-settings',
+    contract: 'shell',
+    note: 'Closing the space’s settings.',
+    world: 'app',
+    address: '/space/garden',
+    setup: [{ action: 'shell.openSpaceSettings', args: [] }],
+    observe: ['shell.spaceSettingsOpen'],
+    action: 'shell.closeSpaceSettings',
+    args: [],
+  }),
+  c({
+    id: 'shell.open-create-space',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for a new space makes no space and changes nothing a template reads.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'navigation.mySpaces'],
+    action: 'shell.openCreateSpace',
+    args: [],
+  }),
+  c({
+    id: 'shell.open-join-space',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for joining a space, holding an address, joins nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'navigation.mySpaces'],
+    action: 'shell.openJoinSpace',
+    args: ['neighbourhood://example-meadow'],
+  }),
+  c({
+    id: 'shell.launchers-as-joined',
+    contract: 'shell',
+    note: 'A launcher for each panel a module available here asks one for, then the launchers it declares of its own.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.moduleLaunchers'],
+  }),
+  c({
+    id: 'shell.launch-module',
+    contract: 'shell',
+    note: 'Pressing a panel’s launcher opens the panel, and the launcher says so.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.moduleLaunchers'],
+    action: 'shell.launchModule',
+    args: ['sketch:pad'],
   }),
 ];
 

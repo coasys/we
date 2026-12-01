@@ -89,11 +89,11 @@ The ROOT node carries two more, and both are required:
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
   keys: role: 'view' for a section rather than a shell (absent means shell; 'page' is an app's own
-  page, which only a bundle brings and which opens with shellStore.openShellView), themeId for a theme the
+  page, which only a bundle brings and which opens with shell.openView), themeId for a theme the
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the shell pins over the content. A root node without meta is refused.
 
-- meta.requires: { contracts?, functions?, modules?, optionalModules? } — what the template needs of
+- meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules? } — what the template needs of
   a host. Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
   function it lends, such as pollsTally(…)) goes in one of the two
   module lists; once requires is written, a module in neither is an error. modules is for what it
@@ -102,9 +102,14 @@ The ROOT node carries two more, and both are required:
   and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
   install or keeps the module on.
   contracts lists, by id, the host contracts whose members it names (navigation, view-state,
-  layout, presence, identity, space-settings, appearance). Writing contracts declares the template
-  portable — it runs on any host with those contracts and modules — so a contract it names and does not
-  list is an error, and every store member only WE has (spaceStore.…, recordStore.…) is warned about.
+  layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, shell).
+  Writing contracts declares the template portable — it runs on any host with those contracts and
+  modules — so a contract it names and lists in neither contracts nor optionalContracts is an error,
+  and every store member only WE has (spaceStore.…, recordStore.…) is warned about.
+  optionalContracts is for a contract it uses where a host provides it and does without elsewhere —
+  shell, which only a host drawing app chrome provides, is the usual one. A contract's namespace read
+  whole is true where the host provides it and no value where it does not, so gate those parts on it:
+  { "type": "$if", "props": { "condition": { "$": "shell" }, "then": <the button opening shell.openSpaceSettings> } }.
   contracts: [] is a template that needs only records, $query and ops. functions lists, by id, the
   function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
   or functions is written, a catalog it calls and does not list is an error. Leave requires out for a

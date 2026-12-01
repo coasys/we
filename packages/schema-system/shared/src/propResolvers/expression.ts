@@ -30,6 +30,7 @@ import {
 } from '@we/expressions';
 import type { ReactivityPort } from '@we/reactivity';
 
+import { CONTRACT_NAMESPACES } from '../contracts/lookup';
 import { noMemo, type Props } from './types';
 
 /** Tags a function the action dispatcher must call with the callback argument to get the value. */
@@ -69,7 +70,8 @@ function warnOnce(key: string, message: string): void {
  * 2. A context key — a `$each` variable, `event`, `result`, `surface`.
  * 3. `arg` — the callback argument, an older spelling of `event`.
  * 4. A host global — `me` for `$me`, `currentDataset` for `$currentDataset`.
- * 5. A store — a namespace over the bag's copy of it, read by the tagging rule.
+ * 5. A store — a namespace over the bag's copy of it, read by the tagging rule. A host contract's
+ *    namespace is one too, and reads `true` whole.
  */
 export function buildEnvironment(stores: Props, context: Props): EvaluationEnv {
   const localState = context.$local as Record<string, () => unknown> | undefined;
@@ -84,8 +86,16 @@ export function buildEnvironment(stores: Props, context: Props): EvaluationEnv {
     return markReactive(accessor);
   });
 
-  const storeNamespace = (store: Record<string, unknown>) =>
-    namespace((member) => (member in store ? store[member] : undefined));
+  /*
+    A host contract's namespace reads `true` whole, since the bag holds it only where the host
+    provides the contract: `{ $: 'shell' }` is how a template asks before drawing a button from it.
+    Any other store read whole is no value.
+  */
+  const storeNamespace = (name: string, store: Record<string, unknown>) =>
+    namespace(
+      (member) => (member in store ? store[member] : undefined),
+      CONTRACT_NAMESPACES.has(name) ? true : undefined,
+    );
 
   return {
     root(name) {
@@ -102,7 +112,7 @@ export function buildEnvironment(stores: Props, context: Props): EvaluationEnv {
       }
       const store = bag[name];
       if (store && typeof store === 'object')
-        return { bound: true, value: storeNamespace(store as Record<string, unknown>) };
+        return { bound: true, value: storeNamespace(name, store as Record<string, unknown>) };
       return { bound: false, value: undefined };
     },
     call(name, args) {

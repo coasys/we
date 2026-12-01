@@ -115,8 +115,8 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
         } as never,
         recordStore: { interpretable: () => [], entitiesLoaded: () => true },
         shellStore: {
-          activeShellView: () => null,
-          closeShellView: () => {},
+          activeView: () => '',
+          closeView: () => {},
           dockGeometry: () => ({}),
           revealDock: () => {},
           toggleModulePanel: () => {},

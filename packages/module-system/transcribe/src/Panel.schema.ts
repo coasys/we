@@ -2847,7 +2847,7 @@ const interpretNow: SchemaNode = {
                   variant: 'ghost',
                   square: true,
                   label: "Add a kind of thing to interpret, in this space's vocabulary",
-                  onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] },
+                  onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
                 },
                 children: [{ type: 'we-icon', props: { name: 'plus' } }],
               },
@@ -3422,7 +3422,7 @@ export const captureStatus: SchemaNode = {
                           props: {
                             size: 'sm',
                             variant: 'soft',
-                            onClick: { $invoke: 'shellStore.openShellView', args: ['settings', '/ai'] },
+                            onClick: { $invoke: 'shell.openView', args: ['settings', '/ai'] },
                           },
                           children: ['Open AI settings'],
                         },
@@ -3493,7 +3493,7 @@ export const captureStatus: SchemaNode = {
                   props: {
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'shellStore.openShellView', args: ['settings', '/ai'] },
+                    onClick: { $invoke: 'shell.openView', args: ['settings', '/ai'] },
                   },
                   children: ['Open AI settings'],
                 },

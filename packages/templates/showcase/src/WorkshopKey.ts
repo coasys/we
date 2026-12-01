@@ -1214,7 +1214,7 @@ export function keyPanel(opts: {
                           props: {
                             size: 'xs',
                             variant: 'ghost',
-                            onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] },
+                            onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
                           },
                           children: ['Edit'],
                         },

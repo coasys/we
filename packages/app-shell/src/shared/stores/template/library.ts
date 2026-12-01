@@ -175,7 +175,7 @@ export function createTemplateLibrary(ctx: TemplateContext) {
   }));
 
   // Shell templates — static system pages (profile, settings, testing)
-  // landing-page is now an overlay (activeShellView), not a currentTemplate value
+  // The landing page is an overlay (`shellStore.activeView` is `about`), not a currentTemplate value
   const shellTemplates: TemplateSchema[] = [
     { ...deepClone(withDerivedIds(profileTemplate, 'profile')), id: 'profile' },
     { ...deepClone(withDerivedIds(settingsTemplate, 'settings')), id: 'settings' },
@@ -184,7 +184,7 @@ export function createTemplateLibrary(ctx: TemplateContext) {
 
       This list is a fallback for resolving a *template* — a persisted `defaultTemplateId` on boot,
       or a `switchTemplate` id. The harness is neither: it is only ever reached through
-      `openShellView('schema-tests')`, which goes to the shell-view registry and never looks here. It
+      `openView('schema-tests')`, which goes to the shell-view registry and never looks here. It
       is not in `templateManagementList` either, so it could not be made anyone's default.
 
       Its entry was therefore unreachable, and its cost was a static import of ~97KB of test schemas

@@ -127,7 +127,7 @@ export interface Bundle {
   /**
    * Pages of the app's own (`meta.role: 'page'`): its About page, a guide, anything it wants to say
    * that is not about a space. Each opens above everything, as the host's settings do, at
-   * `shellStore.openShellView('<bundle id>--<page id>')`, and routes inside itself like any template.
+   * `shell.openView('<bundle id>--<page id>')`, and routes inside itself like any template.
    * Judged at the chrome tier, as the app is, and never drawn in safe mode.
    */
   pages?: Array<TemplateSchema & { id: string }>;

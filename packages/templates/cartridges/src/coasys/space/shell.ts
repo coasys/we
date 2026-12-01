@@ -60,6 +60,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
           call: { $: CALL },
           empty: 'Choose something in the tree, or on the canvas, to look inside it.',
           close: CLOSE_INSPECTOR,
+          workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
         }),
         title: 'Inspector',
         home: 'inspector',

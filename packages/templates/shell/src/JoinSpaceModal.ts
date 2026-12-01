@@ -42,7 +42,8 @@ const joinSpaceModal: SchemaNode = formModal({
   close,
   title: 'Join a space',
   size: 'sm',
-  localState: { link: { type: 'string', initial: '' } },
+  // Holding whatever address its opener passed (`shell.openJoinSpace(link)`), or nothing.
+  localState: { link: { type: 'string', initial: { $: 'shellStore.joinSpaceLink' } } },
   /*
     No discard guard. The convention's own rule is that a guard covering one short field costs more
     attention than the field is worth — and what is in here was pasted from somewhere else, so it is

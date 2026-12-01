@@ -994,7 +994,7 @@ export default function TemplateProvider() {
               // The dataset id, never the route segment: for a shared space the segment is the
               // neighbourhood CID, and the settings page keys off the dataset id.
               onClick: {
-                $invoke: 'shellStore.openShellView',
+                $invoke: 'shell.openView',
                 args: ['settings', { $: "'/spaces/space?id=' + datasetStore.currentDataset.id" }],
               },
             },

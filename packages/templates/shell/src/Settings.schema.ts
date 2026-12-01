@@ -1333,7 +1333,7 @@ const spaceActions: SchemaNode = {
         text: 'Create New Space',
         variant: 'solid',
         height: '40px',
-        onClick: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+        onClick: { $invoke: 'shell.openCreateSpace' },
       },
     },
     {
@@ -1342,7 +1342,7 @@ const spaceActions: SchemaNode = {
         text: 'Join a Space',
         variant: 'soft',
         height: '40px',
-        onClick: { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
+        onClick: { $invoke: 'shell.openJoinSpace' },
       },
     },
   ],

@@ -325,7 +325,7 @@ export function createModelAdmin(deps: ModelAdminDeps): ModelAdmin {
    * A page showing the AI settings is up: the settings overlay, or a first run's AI step. What the
    * AI reads and the listeners below wait for, so neither runs for a session nobody is looking at.
    */
-  const aiShown = () => shell.activeShellView() === 'settings' || session.signInStep() === 'setUpAi';
+  const aiShown = () => shell.activeView() === 'settings' || session.signInStep() === 'setUpAi';
 
   const aiServiceOptions = () => [
     ...AI_SERVICES.map((service) => ({ label: service.label, value: service.id })),

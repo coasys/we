@@ -52,7 +52,7 @@ export const cardsView: TemplateSchema = {
       Flux is optional: its list fills a disclosure in a Flux space and stays empty anywhere else,
       so Cards installs where there is no Flux and never stops anybody turning Flux off.
     */
-    requires: { modules: ['call', 'transcribe'], optionalModules: ['flux'] },
+    requires: { optionalContracts: ['shell'], modules: ['call', 'transcribe'], optionalModules: ['flux'] },
   },
   $localState: {
     createPostOpen: { type: 'boolean', initial: false },

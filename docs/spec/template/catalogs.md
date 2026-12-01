@@ -77,17 +77,18 @@ A template MAY declare in `meta.requires` what it needs of a host beyond the cor
 and operations:
 
 ```json
-"requires": { "contracts": ["navigation", "view-state"], "functions": ["calendar"], "modules": ["call"], "optionalModules": ["flux"] }
+"requires": { "contracts": ["navigation", "view-state"], "optionalContracts": ["shell"], "functions": ["calendar"], "modules": ["call"], "optionalModules": ["flux"] }
 ```
 
-| Key               | Value                                                                                                                                                            |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contracts`       | The [host contracts](../host-contracts/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                                      |
-| `functions`       | The [function catalogs](../host-functions/catalogs.md) whose functions it calls, by id (`calendar`, `reactions`). A catalog id is written here and nowhere else. |
-| `modules`         | The modules whose store (`modules.<id>.<member>`), parts (`$part`), panels (`meta.panels` naming `module`) or functions it names and cannot work without.        |
-| `optionalModules` | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works.                |
+| Key                 | Value                                                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts`         | The [host contracts](../host-contracts/README.md) whose members it names, by id (`navigation`, `view-state`, `appearance`).                                      |
+| `optionalContracts` | The contracts whose members it names and does without where a host does not provide them, gating those parts on the namespace read whole (`{ "$": "shell" }`).   |
+| `functions`         | The [function catalogs](../host-functions/catalogs.md) whose functions it calls, by id (`calendar`, `reactions`). A catalog id is written here and nowhere else. |
+| `modules`           | The modules whose store (`modules.<id>.<member>`), parts (`$part`), panels (`meta.panels` naming `module`) or functions it names and cannot work without.        |
+| `optionalModules`   | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works.                |
 
-`requires` holds these four keys only; any other is an error, since a host cannot tell an extension
+`requires` holds these five keys only; any other is an error, since a host cannot tell an extension
 it may skip from one the template cannot work without. A module in both lists is required.
 
 **Absent, nothing is promised.** A template with no `requires` is written for one host (in WE, WE's
@@ -99,8 +100,9 @@ own), may name whatever that host offers, and is checked as before.
 - when `contracts` or `functions` is written, a function catalog the template calls that `functions`
   does not list, and an id in `functions` that is not a catalog. A call names a catalog whether it is
   written `f(x)` or `x.f()`; a core function or a renderer's own names none;
-- when `contracts` is written, a contract whose namespace the template names that `contracts` does not
-  list, and an id in `contracts` that is not a contract.
+- when `contracts` is written, a contract whose namespace the template names that neither `contracts`
+  nor `optionalContracts` lists, and an id in `contracts` that is not a contract;
+- wherever `optionalContracts` is written, an id in it that is not a contract.
 
 **Writing `contracts` declares the template portable**: it runs on any host that provides those
 contracts and modules. A validator SHOULD warn about every [host-only](../host-contracts/README.md#we-host-only)
@@ -123,6 +125,11 @@ NOT report it as missing, and MUST NOT keep it on for the template's sake. Listi
 only tells a validator the template names it knowingly.
 
 A validator that knows the deployment's modules reports a module in `modules` that it lacks.
+
+A contract in `optionalContracts` is the same promise for a contract. A host that does not provide it
+MUST still draw the template; reading the contract's namespace whole is then no value, where a host
+that provides it reads `true` ([Reach](expressions.md#reach)), so a template draws a button from
+`shell` only under `{ "$": "shell" }`. A contract in both lists is required.
 
 > **Why declare.** A host can walk the component types a template mounts, but a module named inside
 > an expression or a part is invisible to that walk, and a contract member reads as no value on a host
@@ -150,10 +157,10 @@ Pinned by: validate vectors `validate.requires.*`;
 ## Contracts
 
 A **contract** is the part of a host's bag that is neither a store of a module nor the core library:
-the host state and actions a template reaches beyond records, queries and operations. Seven are
-specified, each a versioned member list with change events, in
-[Host contracts](../host-contracts/README.md): `navigation`, `view-state`, `layout`, `presence`,
-`identity`, `space-settings` and `appearance`. A template writes each contract's members under the
+the host state and actions a template reaches beyond records, queries and operations. Each is a
+versioned member list with change events, specified in [Host contracts](../host-contracts/README.md):
+`navigation`, `view-state`, `layout`, `presence`, `identity`, `space-settings`, `appearance`,
+`vocabulary`, `entities`, `workflows` and `shell`. A template writes each contract's members under the
 contract's namespace (`navigation.params`, `viewState.openPanel`, `spaceSettings.currentSpace`), never
 under a store. Each member keeps the [capability group](safety.md#capability-grants) that grants it.
 

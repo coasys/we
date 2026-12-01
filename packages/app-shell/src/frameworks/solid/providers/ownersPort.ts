@@ -83,7 +83,7 @@ export function createOwnersPort(deps: {
       ? fixFor(why, {
           canAdminister,
           datasetId: dataset.currentDataset()?.id,
-          openShellView: shell.openShellView,
+          openView: shell.openView,
           openSpaceSettings: shell.openSpaceSettings,
         })
       : null;

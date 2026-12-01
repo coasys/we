@@ -58,6 +58,9 @@ function retiredVariantHint(propName: string, value: string): string {
 /** The handler token's spelling before `$invoke`, which the validator names when it meets one. */
 const RETIRED_INVOKE = '$action'; // invoke-codemod: keep
 
+/** The contract namespaces, which a template may read whole to ask whether the host provides one. */
+const CONTRACT_NAMESPACE_NAMES: ReadonlySet<string> = new Set(CONTRACT_NAMESPACES.keys());
+
 // ── Types ──────────────────────────────────────────────────────────
 
 export type ValidationContext = {
@@ -1098,6 +1101,7 @@ function checkExpressionToken(
   }
   const issues = checkExpression(ast, {
     storeNames: ctx.storeNames,
+    wholeNamespaces: CONTRACT_NAMESPACE_NAMES,
     storeMembers: ctx.storeMembers,
     movedMembers: ctx.movedMembers,
     // A whole template with no `$localState` has an empty scope, not an unknowable one.
@@ -3187,8 +3191,9 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
  * - with `contracts` or `functions` written, every function catalog it calls must be listed in
  *   `functions`, and a listed id must be a catalog;
  * - with `contracts` written, the template declares itself portable: every contract whose namespace it
- *   names must be listed, a listed id must be a contract, and every WE-host-only use is a warning
- *   rather than advice, since a portable template that leans on WE's stores is not one.
+ *   names must be listed in `contracts` or `optionalContracts`, a listed id must be a contract, and
+ *   every WE-host-only use is a warning rather than advice, since a portable template that leans on
+ *   WE's stores is not one. `optionalContracts` is held to being contracts wherever it is written.
  *
  * `modules` alone keeps its earlier meaning — a WE template saying which modules it leans on — so a
  * template that lists modules and no contracts is not judged as portable.
@@ -3203,10 +3208,17 @@ function checkRequires(
   if (!requires || typeof requires !== 'object') return;
   const {
     contracts: listedContracts,
+    optionalContracts: listedOptionalContracts,
     functions: listedFunctions,
     modules: listedModules,
     optionalModules: listedOptional,
-  } = requires as { contracts?: unknown; functions?: unknown; modules?: unknown; optionalModules?: unknown };
+  } = requires as {
+    contracts?: unknown;
+    optionalContracts?: unknown;
+    functions?: unknown;
+    modules?: unknown;
+    optionalModules?: unknown;
+  };
   const strings = (value: unknown) =>
     new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
   const modules = new Set([...strings(listedModules), ...strings(listedOptional)]);
@@ -3247,22 +3259,27 @@ function checkRequires(
         });
   }
 
+  const known = new Set([...CONTRACT_NAMESPACES.values()].map((contract) => contract.id));
+  const optionalContracts = strings(listedOptionalContracts);
+  const unknownContract = (list: 'contracts' | 'optionalContracts', ids: Set<string>) =>
+    [...ids].forEach((id) => {
+      if (!known.has(id))
+        errors.push({
+          path: `meta.requires.${list}`,
+          message: `"${id}" is not a host contract. The contracts are: ${[...known].join(', ')}.`,
+          severity: 'error',
+        });
+    });
+  unknownContract('optionalContracts', optionalContracts);
+
   if (listedContracts === undefined) return;
   const contracts = strings(listedContracts);
-  const known = new Set([...CONTRACT_NAMESPACES.values()].map((contract) => contract.id));
-  [...contracts].forEach((id) => {
-    if (!known.has(id))
-      errors.push({
-        path: 'meta.requires.contracts',
-        message: `"${id}" is not a host contract. The contracts are: ${[...known].join(', ')}.`,
-        severity: 'error',
-      });
-  });
+  unknownContract('contracts', contracts);
   for (const [id, via] of named.contracts)
-    if (!contracts.has(id))
+    if (!contracts.has(id) && !optionalContracts.has(id))
       errors.push({
         path: 'meta.requires.contracts',
-        message: `Names ${via}, a member of the "${id}" contract, which meta.requires.contracts does not list. Add "${id}" to it.`,
+        message: `Names ${via}, a member of the "${id}" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add "${id}" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: '${[...CONTRACT_NAMESPACES.values()].find((c) => c.id === id)?.namespace ?? id}' }.`,
         severity: 'error',
       });
 

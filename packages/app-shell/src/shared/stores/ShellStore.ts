@@ -1,6 +1,6 @@
 /**
  * ShellStore — shell chrome state: which shell overlay (profile, settings, schema-tests,
- * landing-page) is open, the panels and docks and how they are arranged, and the prompts the host
+ * about) is open, the panels and docks and how they are arranged, and the prompts the host
  * raises itself.
  *
  * Lived in TemplateStore historically, but which overlay is open is shell state, not template
@@ -84,8 +84,8 @@ export interface PendingDestructive {
 }
 
 export interface ShellStore {
-  /** Id of the currently open shell overlay, or null. */
-  activeShellView: Accessor<string | null>;
+  /** Id of the shell overlay open above everything, `''` while none is. */
+  activeView: Accessor<string>;
   /**
    * Open an overlay, optionally at a route inside it.
    *
@@ -93,8 +93,13 @@ export interface ShellStore {
    * space opening that space's settings directly, rather than the settings root with the space still
    * to be found. The overlay keeps its own memory router, so this never touches the browser URL.
    */
-  openShellView: (id: string, path?: string) => void;
-  closeShellView: () => void;
+  openView: (id: string, path?: string) => void;
+  closeView: () => void;
+  /**
+   * Tell the shell which ids are the app's own pages, so `openView` opens one and nothing else
+   * unknown. Wiring: the composition hands it `TemplateStore`'s answer, and nothing else should.
+   */
+  provideAppPages: (isAppPage: (id: string) => boolean) => void;
   /**
    * The route the overlay should open at, read once by the overlay's router as it mounts.
    *
@@ -121,6 +126,8 @@ export interface ShellStore {
    */
   createSpaceOpen: Accessor<boolean>;
   setCreateSpaceOpen: (open: boolean) => void;
+  /** Open the create-space dialog. Asking for it makes nothing; the person fills it in. */
+  openCreateSpace: () => void;
   /**
    * Whether the join-a-space dialog is open.
    *
@@ -133,7 +140,11 @@ export interface ShellStore {
    * which left joining a space something you could only do by finding it in settings.
    */
   joinSpaceOpen: Accessor<boolean>;
+  /** The address the join dialog opens holding: whatever its opener passed, or `''`. */
+  joinSpaceLink: Accessor<string>;
   setJoinSpaceOpen: (open: boolean) => void;
+  /** Open the join dialog, holding `link` where one is given. Asking for it joins nothing. */
+  openJoinSpace: (link?: string) => void;
   /**
    * The screens and windows the host is waiting for somebody to choose between, or none.
    *
@@ -200,7 +211,6 @@ export interface ShellStore {
    * An opening bid only: the user drags it wherever they want and the host remembers.
    */
   spaceSettingsEdge: Accessor<DockEdge | null>;
-  /** Open or close the space-settings panel; the rail's gear toggles, the pencil opens. */
   /**
    * Tell the shell which modules are active here, so a dock's *request* is gated the way its frame
    * is. Wiring: the composition hands it `SpaceStore`'s answer, and nothing else should. See
@@ -219,9 +229,10 @@ export interface ShellStore {
    * under it, so a logout without a reload shows the next agent nothing of the last one's.
    */
   provideAgentDid: (did: () => string | undefined) => void;
-  toggleSpaceSettings: () => void;
   /**
-   * Open the panel, optionally on a named tab — `'about'`, `'features'`, `'vocabulary'`, `'workflows'`.
+   * Open the panel, optionally on a named tab — `'about'`, `'people'`, `'appearance'`, `'features'`,
+   * `'vocabulary'`, `'workflows'` — and an unknown one at the first. `focus` is a vocabulary row's id
+   * to scroll to, or a workflow's name for the Workflows tab to show.
    *
    * The tab argument is what lets a control elsewhere point at the setting it is about instead of
    * naming it in prose and leaving the reader to find it. See `spaceSettingsTab`.

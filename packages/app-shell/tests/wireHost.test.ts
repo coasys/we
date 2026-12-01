@@ -156,6 +156,7 @@ describe('every hand-over, made by the composition', () => {
       shapeStore: { provideInterpretationEnroller: slot('shape.interpretationEnroller') },
       shellStore: {
         provideAgentDid: lend('shell.agentDid'),
+        provideAppPages: lend('shell.appPages'),
         provideTemplateSaver: lend('shell.templateSaver'),
         provideSpaceGate: lend('shell.spaceGate'),
         provideModuleGate: lend('shell.moduleGate'),
@@ -190,6 +191,7 @@ describe('every hand-over, made by the composition', () => {
         'record.vocabularies',
         'shape.interpretationEnroller',
         'shell.agentDid',
+        'shell.appPages',
         'shell.moduleGate',
         'shell.spaceGate',
         'shell.templateSaver',

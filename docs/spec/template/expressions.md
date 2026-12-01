@@ -92,7 +92,7 @@ field, which is how a component hands a template something to call later
 ### Namespaces
 
 A store, a contract's namespace ([Host contracts](../host-contracts/README.md)) and `local` are
-namespaces: values whose members are read with `.` (or `[ ]`) and which are not values themselves. A namespace read as a whole (`spaceStore`, or `local` alone) is no value. A
+namespaces: values whose members are read with `.` (or `[ ]`) and which are not values themselves. A namespace read as a whole (`spaceStore`, or `local` alone) is no value, with one exception: a contract's namespace read whole (`shell`) is `true` where the host provides that contract and no value where it does not ([Reach](#reach)). A
 store member the bag does not grant is no value ([Capability grants](safety.md#capability-grants)),
 exactly as an unknown member is. A store's actions are not readable: `spaceStore.markRead` read in
 an expression is no value, and only `$invoke` calls it.
@@ -108,6 +108,11 @@ An expression reads data and nothing else:
 - A host object that is not data (a page element, a window, a storage object) answers only the few
   fields a host lists for it (an event's key and detail, its target's value) and no value for
   anything else.
+- A namespace read whole is no value, except a host contract's: `{ "$": "shell" }` is `true` where
+  the host provides the `shell` contract and no value where it does not. It says only that the host
+  provides the contract, never what any member holds. A template that lists a contract in
+  `meta.requires.optionalContracts` ([Catalogs](catalogs.md#declaring-what-a-template-requires)) gates
+  what it draws from that contract on it, as it gates a module's parts on `modules.<id>`.
 
 An expression has no way to run anything: there is no method call, and `x.f(y)` is the library
 function `f(x, y)`.
@@ -118,7 +123,8 @@ Implemented by: [`expression.ts`](../../../packages/schema-system/shared/src/pro
 (`buildEnvironment`), [`evaluate.ts`](../../../packages/schema-system/expressions/src/evaluate.ts)
 (`readValue`, `callbackValue`, `NAMESPACE`), [`reach.ts`](../../../packages/schema-system/expressions/src/reach.ts),
 [`check.ts`](../../../packages/schema-system/expressions/src/check.ts) (`checkExpression`).
-Pinned by: `expressions.json` family `env`; [`reach.test.ts`](../../../packages/schema-system/expressions/src/reach.test.ts);
+Pinned by: `expressions.json` family `env` (`env.contract-whole-provided`, `env.contract-whole-absent`,
+`env.store-whole`); [`reach.test.ts`](../../../packages/schema-system/expressions/src/reach.test.ts);
 render vectors `render.degrade.failing-expression`, `render.handler.call-local`.
 
 ## Functions

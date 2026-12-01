@@ -85,7 +85,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             setParam: () => {},
           },
           templateStore: { preloadSpaceTemplates: () => Promise.resolve(), currentTemplate: {} } as never,
-          shellStore: { activeShellView: () => null, closeShellView: () => {} } as never,
+          shellStore: { activeView: () => '', closeView: () => {} } as never,
           spaces,
           onScreen,
           modules: {

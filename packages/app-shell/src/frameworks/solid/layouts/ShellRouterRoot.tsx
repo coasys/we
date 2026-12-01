@@ -41,7 +41,7 @@ export function ShellRouterRoot(props: ParentProps<{ store: ShellRouteStore }>):
   });
   createEffect(() => store.setSearch(location.search));
 
-  // A control outside the overlay can ask for a page inside it — see `ShellStore.openShellView`.
+  // A control outside the overlay can ask for a page inside it — see `ShellStore.openView`.
   // Claimed here rather than by the opener because this is the first moment `navigate` exists, and
   // taken rather than read so a later open with no path does not replay the last one.
   //

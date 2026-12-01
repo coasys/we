@@ -10,7 +10,8 @@
     "appearance": "0.2.0",
     "vocabulary": "0.1.0",
     "entities": "0.1.0",
-    "workflows": "0.1.0"
+    "workflows": "0.1.0",
+    "shell": "0.1.0"
   },
   "worlds": {
     "community": {
@@ -2038,6 +2039,242 @@
           }
         }
       ]
+    },
+    "app": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        },
+        {
+          "id": "sketch",
+          "name": "Sketch",
+          "panels": [
+            {
+              "name": "pad",
+              "title": "Sketch pad",
+              "icon": "pencil"
+            }
+          ],
+          "launchers": [
+            {
+              "key": "tips",
+              "icon": "lightbulb",
+              "label": "Drawing tips"
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ],
+      "app": {
+        "pages": ["guide--welcome"]
+      }
     },
     "task-flow": {
       "me": "did:example:me",
@@ -11779,6 +12016,320 @@
       "answer": "waiting",
       "events": {
         "workflows": ["workflows", "runs"]
+      }
+    },
+    {
+      "id": "shell.open-settings",
+      "contract": "shell",
+      "note": "Opening the host’s settings puts them above everything.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.openView",
+      "args": ["settings"],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": "settings"
+      },
+      "events": {
+        "shell": ["view"]
+      }
+    },
+    {
+      "id": "shell.open-own-page",
+      "contract": "shell",
+      "note": "One of the app’s own pages opens by its id.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.openView",
+      "args": ["guide--welcome"],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": "guide--welcome"
+      },
+      "events": {
+        "shell": ["view"]
+      }
+    },
+    {
+      "id": "shell.close-view",
+      "contract": "shell",
+      "note": "Closing the view above everything leaves none.",
+      "world": "app",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "shell.openView",
+          "args": ["profile"]
+        }
+      ],
+      "observe": ["shell.activeView"],
+      "action": "shell.closeView",
+      "args": [],
+      "before": {
+        "shell.activeView": "profile"
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {
+        "shell": ["view"]
+      }
+    },
+    {
+      "id": "shell.unknown-view-opens-nothing",
+      "contract": "shell",
+      "note": "An id that is neither one of the host’s views nor one of the app’s pages opens nothing.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.openView",
+      "args": ["nowhere"],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.space-settings-section",
+      "contract": "shell",
+      "note": "The space’s settings open at a section, about one thing in it.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.spaceSettingsOpen"],
+      "action": "shell.openSpaceSettings",
+      "args": ["workflows", "review"],
+      "before": {
+        "shell.spaceSettingsOpen": false
+      },
+      "after": {
+        "shell.spaceSettingsOpen": true
+      },
+      "events": {
+        "shell": ["spaceSettings"]
+      }
+    },
+    {
+      "id": "shell.unknown-section-opens-top",
+      "contract": "shell",
+      "note": "A section the host does not have still opens the panel, at its top section.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.spaceSettingsOpen"],
+      "action": "shell.openSpaceSettings",
+      "args": ["nowhere"],
+      "before": {
+        "shell.spaceSettingsOpen": false
+      },
+      "after": {
+        "shell.spaceSettingsOpen": true
+      },
+      "events": {
+        "shell": ["spaceSettings"]
+      }
+    },
+    {
+      "id": "shell.close-space-settings",
+      "contract": "shell",
+      "note": "Closing the space’s settings.",
+      "world": "app",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "shell.openSpaceSettings",
+          "args": []
+        }
+      ],
+      "observe": ["shell.spaceSettingsOpen"],
+      "action": "shell.closeSpaceSettings",
+      "args": [],
+      "before": {
+        "shell.spaceSettingsOpen": true
+      },
+      "after": {
+        "shell.spaceSettingsOpen": false
+      },
+      "events": {
+        "shell": ["spaceSettings"]
+      }
+    },
+    {
+      "id": "shell.open-create-space",
+      "contract": "shell",
+      "note": "Asking for the host’s dialog for a new space makes no space and changes nothing a template reads.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView", "navigation.mySpaces"],
+      "action": "shell.openCreateSpace",
+      "args": [],
+      "before": {
+        "shell.activeView": "",
+        "navigation.mySpaces": [
+          {
+            "id": "urn:example:space-garden",
+            "name": "Garden"
+          },
+          {
+            "id": "urn:example:space-notebook",
+            "name": "Notebook"
+          },
+          {
+            "id": "urn:example:space-orchard",
+            "name": "Orchard"
+          }
+        ]
+      },
+      "after": {
+        "shell.activeView": "",
+        "navigation.mySpaces": [
+          {
+            "id": "urn:example:space-garden",
+            "name": "Garden"
+          },
+          {
+            "id": "urn:example:space-notebook",
+            "name": "Notebook"
+          },
+          {
+            "id": "urn:example:space-orchard",
+            "name": "Orchard"
+          }
+        ]
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.open-join-space",
+      "contract": "shell",
+      "note": "Asking for the host’s dialog for joining a space, holding an address, joins nothing.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView", "navigation.mySpaces"],
+      "action": "shell.openJoinSpace",
+      "args": ["neighbourhood://example-meadow"],
+      "before": {
+        "shell.activeView": "",
+        "navigation.mySpaces": [
+          {
+            "id": "urn:example:space-garden",
+            "name": "Garden"
+          },
+          {
+            "id": "urn:example:space-notebook",
+            "name": "Notebook"
+          },
+          {
+            "id": "urn:example:space-orchard",
+            "name": "Orchard"
+          }
+        ]
+      },
+      "after": {
+        "shell.activeView": "",
+        "navigation.mySpaces": [
+          {
+            "id": "urn:example:space-garden",
+            "name": "Garden"
+          },
+          {
+            "id": "urn:example:space-notebook",
+            "name": "Notebook"
+          },
+          {
+            "id": "urn:example:space-orchard",
+            "name": "Orchard"
+          }
+        ]
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.launchers-as-joined",
+      "contract": "shell",
+      "note": "A launcher for each panel a module available here asks one for, then the launchers it declares of its own.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.moduleLaunchers"],
+      "state": {
+        "shell.moduleLaunchers": [
+          {
+            "active": false,
+            "busy": false,
+            "concealed": false,
+            "icon": "pencil",
+            "id": "sketch:pad",
+            "label": "Sketch pad"
+          },
+          {
+            "active": false,
+            "busy": false,
+            "concealed": false,
+            "icon": "lightbulb",
+            "id": "sketch:tips",
+            "label": "Drawing tips"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shell.launch-module",
+      "contract": "shell",
+      "note": "Pressing a panel’s launcher opens the panel, and the launcher says so.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.moduleLaunchers"],
+      "action": "shell.launchModule",
+      "args": ["sketch:pad"],
+      "before": {
+        "shell.moduleLaunchers": [
+          {
+            "active": false,
+            "busy": false,
+            "concealed": false,
+            "icon": "pencil",
+            "id": "sketch:pad",
+            "label": "Sketch pad"
+          },
+          {
+            "active": false,
+            "busy": false,
+            "concealed": false,
+            "icon": "lightbulb",
+            "id": "sketch:tips",
+            "label": "Drawing tips"
+          }
+        ]
+      },
+      "after": {
+        "shell.moduleLaunchers": [
+          {
+            "active": true,
+            "busy": false,
+            "concealed": false,
+            "icon": "pencil",
+            "id": "sketch:pad",
+            "label": "Sketch pad"
+          },
+          {
+            "active": false,
+            "busy": false,
+            "concealed": false,
+            "icon": "lightbulb",
+            "id": "sketch:tips",
+            "label": "Drawing tips"
+          }
+        ]
+      },
+      "events": {
+        "shell": ["modules"]
       }
     }
   ]

@@ -33,7 +33,7 @@ function conditions(node: unknown, out: string[] = []): string[] {
 }
 
 const IN_SPACE = 'currentDataset';
-const TEMPLATE_ON_SCREEN = '!appStore.activeAppId && !shellStore.activeShellView';
+const TEMPLATE_ON_SCREEN = '!appStore.activeAppId && !shell.activeView';
 
 describe('the rail is gated on having contents', () => {
   it('waits for boot, as it always did', () => {
@@ -71,12 +71,12 @@ describe('no divider is stray', () => {
   const dividerGates = conditions(chromeRail).filter((_, i, all) => all[i]);
 
   it('the one under the launchers waits for launchers', () => {
-    expect(dividerGates.some((c) => c.includes('count(spaceStore.moduleLaunchers)'))).toBe(true);
+    expect(dividerGates.some((c) => c.includes('count(shell.moduleLaunchers)'))).toBe(true);
   });
 
   it('the one above the gear waits for both sides', () => {
     // The pickers above it and the gear below — so it names both questions, not one.
-    const both = dividerGates.find((c) => c.includes(IN_SPACE) && c.includes('activeShellView'));
+    const both = dividerGates.find((c) => c.includes(IN_SPACE) && c.includes('activeView'));
     expect(both, 'no divider gate names both the space and the template').toBeTruthy();
   });
 });

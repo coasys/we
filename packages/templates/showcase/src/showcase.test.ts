@@ -1280,7 +1280,7 @@ describe('the workshop’s key', () => {
     expect(key).toContain('spaceSettings.currentSpace.id');
     expect(key).not.toContain('recordStore.setTypeColor');
     expect(key).toContain('"$invoke":"ops.core.updateTaskState"');
-    expect(key).toContain('"$invoke":"shellStore.openSpaceSettings","args":["vocabulary"]');
+    expect(key).toContain('"$invoke":"shell.openSpaceSettings","args":["vocabulary"]');
     expect(key).toContain('vocabulary.offeredTaskStates');
     // A state is addressed by slug, which is what every task holding it stores.
     expect(key).toContain('"args":[{"$":"{ slug: state.slug, color: event.detail }"}]');

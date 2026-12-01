@@ -152,13 +152,13 @@ space's own templates and the agent's override for it still has the last word.
 
 A page is what an app wants to say that is not about a space: its About page, a guide, a changelog.
 It is a template with `meta.role: 'page'`, listed in `pages`, and it opens above everything as the
-host's own settings and profile do — `shellStore.openShellView('<bundle id>--<page id>')`, from any
+host's own settings and profile do — `shell.openView('<bundle id>--<page id>')`, from any
 template — with its own router inside, so one page can hold sub-pages at paths of its own.
 
 - **It is the app's chrome.** Judged and drawn with its bundle's grants, as the app is; never offered
   as a space's template; never drawn in safe mode, where the id opens nothing.
 - **Its id carries the bundle's**, so a page can never take one of the host's views.
-- **`brand.aboutPage`** names the one the host's "About" opens (`landing-page`), in place of WE's
+- **`brand.aboutPage`** names the one the host's "About" opens (`about`), in place of WE's
   About page or the brand's Markdown `about`. Give both and `about` is what a build without pages
   shows.
 - A built-in bundle's pages join the registries (`seedBundlePages`); an installed one's are written
@@ -244,8 +244,13 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
 `shared/bundles/appTier.ts`:
 
 - **`APP_TIER`** — WE's chrome less `runtime-admin` (trusting another agent, importing a database, the
-  AI endpoint and its key) and `editor`. The most an install can grant. An app, its pages and its
-  space templates are judged against it, and the install prompt lists what they reach inside it.
+  AI endpoint and its key), `editor` and `host-layout` (the docks' geometry and drags, the host's own
+  questions — which screen to share, whether a delete goes ahead — and every member a module keeps
+  for its own panel). The most an install can grant. An app, its pages and its space templates are
+  judged against it, and the install prompt lists what they reach inside it. What an app's chrome
+  needs of the host's — its views, the space's settings, the dialogs for a new space, the module
+  launchers — is the `shell` contract; whether a panel covers the window, which an app's rail hides
+  for, is `shellStore.panelMaximised`, in `view-state`.
 - **What was agreed.** An installed app is drawn with `APP_TIER` cut to the groups the person agreed
   to at install (`BundleGrant.groups`), so an app that reaches further after a change nobody agreed to
   finds the rest absent. A built-in bundle is drawn at `APP_TIER` whole: the deployment chose it and

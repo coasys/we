@@ -109,7 +109,7 @@ const spaceCard: SchemaNode = {
       ],
     },
     // Settings for a space you are not standing in. Navigating between spaces closes this overlay
-    // (`navigateToSpace` calls `closeShellView`), so a "current space" page could never be reached
+    // (`navigateToSpace` calls `closeView`), so a "current space" page could never be reached
     // for anywhere but where you already are — the card is what makes any joined space configurable.
     {
       type: 'we-button',

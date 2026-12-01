@@ -120,11 +120,23 @@ export interface WorldPeer {
   activities?: Record<string, unknown>[];
 }
 
-/** A capability the host offers that declares settings, by its declaration alone. */
+/**
+ * A capability the host offers, by its declaration alone: the settings it declares, the panels it
+ * asks a launcher for and the launchers it declares beside them. It runs wherever the person is.
+ */
 export interface WorldModule {
   id: string;
   name: string;
-  settings: Record<string, unknown>[];
+  settings?: Record<string, unknown>[];
+  /** Panels, each by its name, with the title and icon its launcher shows. */
+  panels?: { name: string; title: string; icon: string }[];
+  /** Launchers that are not a panel's, each by its key. Pressing one does what its module does. */
+  launchers?: { key: string; icon: string; label: string }[];
+}
+
+/** The app the host draws around its spaces: its own pages, by the id each opens at. */
+export interface WorldApp {
+  pages: string[];
 }
 
 /** Everything a case's host starts with. */
@@ -137,6 +149,8 @@ export interface ContractWorld {
   own?: WorldRecord[];
   peers?: WorldPeer[];
   modules?: WorldModule[];
+  /** The app in use, where it brings pages of its own. */
+  app?: WorldApp;
   /** The panels the template on screen declares, as its `meta.panels` does. */
   panels?: Record<string, unknown>[];
   /**
@@ -692,6 +706,28 @@ export const neutralContractHost: ContractHostKit = {
  */
 let actingAs: string | undefined;
 
+/**
+ * The app's pages as the host keeps them: each a template in the person's library that the app's
+ * bundle brought, which is how WE finds an app's page by its id.
+ */
+function appPages(world: ContractWorld): WorldRecord[] {
+  return (world.app?.pages ?? []).map((id) => ({
+    entity: 'Template',
+    id: `urn:example:page-${id}`,
+    fields: {
+      name: id,
+      schema: JSON.stringify({
+        schemaVersion: 1,
+        id,
+        type: 'Column',
+        meta: { name: id, description: 'A page of the app', icon: 'file', role: 'page' },
+        source: { bundle: 'app', version: '1', piece: 'page' },
+        children: [],
+      }),
+    },
+  }));
+}
+
 /** Write the world into a fresh in-memory backend. */
 export async function backendFor(world: ContractWorld) {
   const spaces = world.spaces ?? [];
@@ -746,7 +782,7 @@ export async function backendFor(world: ContractWorld) {
       }
     }
   };
-  await write('own', world.own ?? []);
+  await write('own', [...(world.own ?? []), ...appPages(world)]);
   for (const space of spaces) await write(space.id, space.records ?? [], space);
   if (world.persons) {
     const persons = world.persons;
@@ -938,18 +974,26 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed((input.world.followSpaceTemplates ? { ...SEED, host: { ui: { app: DEFAULT_APP_ID } } } : SEED) as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');
+  const env = kit.open([...(input.history ?? []), input.address]);
+  // On the case's engine, so a panel opened from a launcher is told of as any state is.
   const registered = (input.world.modules ?? []).map((module) => {
     moduleRegistry.register(
       {
         manifest: { id: module.id, name: module.name, scope: 'agent' },
-        contributes: { settings: module.settings },
+        contributes: {
+          ...(module.settings ? { settings: module.settings } : {}),
+          ...(module.panels ? { panels: module.panels.map((panel) => ({ ...panel, node: { type: 'span' } })) } : {}),
+          ...(module.launchers
+            ? { launchers: module.launchers.map((launcher) => ({ ...launcher, action: launcher.key })) }
+            : {}),
+        },
       } as never,
       { backend: 'inmemory', framework: 'solid' },
+      { signal: env.reactivity.signal } as never,
     );
     return module.id;
   });
 
-  const env = kit.open([...(input.history ?? []), input.address]);
   const ports = await backendFor(input.world);
   let release: (() => void) | undefined;
   const { host, dispose } = compose(env, ports);

@@ -95,6 +95,8 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
 
   // The shell cannot see the template on screen or a library to save into, for "save this
   // arrangement as a template": the template store's to lend.
+  // Which ids are the app's own pages, so a template opening one by id opens it and nothing else.
+  shellStore.provideAppPages((id) => !!templateStore.bundlePage(id));
   shellStore.provideTemplateSaver({
     current: () => templateStore.currentTemplate,
     save: (schema) => templateStore.saveTemplateAs(schema, 'root'),

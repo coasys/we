@@ -33,7 +33,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('builds whole, with every part’s members on the one store', () => {
     const { store } = build();
     for (const member of [
-      'activeShellView', // views
+      'activeView', // views
       'requestDestructive', // prompts
       'raiseDock', // arrangement
       'dockGeometry', // docks
@@ -61,7 +61,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
     const { store, platform } = build();
     expect(store.dockGeometry()[PANEL]?.edge ?? null).toBeNull();
-    store.toggleSpaceSettings();
+    store.openSpaceSettings();
     platform.flushFrames();
     expect(store.spaceSettingsOpen()).toBe(true);
     expect(store.dockGeometry()[PANEL]).toMatchObject({ edge: 'right', hidden: false });

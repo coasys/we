@@ -87,8 +87,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           } as never,
           recordStore: { interpretable: () => [], entitiesLoaded: () => true },
           shellStore: {
-            activeShellView: () => null,
-            closeShellView: () => {},
+            activeView: () => '',
+            closeView: () => {},
             dockGeometry: () => ({}),
             revealDock: () => {},
             toggleModulePanel: () => {},

@@ -789,13 +789,14 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
         {
           type: '$if',
           props: {
-            condition: { $: taskFlowShown(f) },
+            // The task states are written in the host's space settings, where it has them (`shell`).
+            condition: { $: `shell && (${taskFlowShown(f)})` },
             then: {
               type: 'we-button',
               props: {
                 size: 'sm',
                 variant: 'soft',
-                onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] },
+                onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
               },
               children: [text('Edit in Task states')],
             },
@@ -1633,13 +1634,28 @@ const inspectorMoves: SchemaNode = {
  * Each workflow offers what can be done to the record from here — move it on, agree with a move somebody
  * asked for, or take back one's own ask — so moving a record does not mean leaving it. "Open" goes to
  * the Workflows page with that workflow open, where its whole walk and its history are read: the inspector
- * does not grow a second copy of the stepper.
+ * does not grow a second copy of the stepper. `workflowsPath` is the template's own page; without one,
+ * "Open" opens the host's space settings at the workflow (`shell`), where a host draws them.
  */
 export function workflowsSection(opts: {
   type: string;
   open: { field: string };
-  workflowsPath: SchemaProp;
+  workflowsPath?: SchemaProp;
 }): SchemaNode {
+  const openButton: SchemaNode = {
+    type: 'we-button',
+    props: {
+      size: 'xs',
+      variant: 'ghost',
+      onClick: opts.workflowsPath
+        ? {
+            $invoke: 'navigation.navigate',
+            args: [opts.workflowsPath, { $: '{ query: { flow: inWorkflow.workflow } }' }],
+          }
+        : { $invoke: 'shell.openSpaceSettings', args: ['workflows', { $: 'inWorkflow.workflow' }] },
+    },
+    children: [text('Open')],
+  };
   const mine = '(workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)';
   /* The workflows a record can be started on: not put away, and not the task states' own. */
   const startable = 'workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)';
@@ -1710,18 +1726,9 @@ export function workflowsSection(opts: {
                                 props: { condition: { $: 'inWorkflow.stalled' }, then: chip('Stuck', 'warning-soft') },
                               },
                               { type: 'Row', props: { flex: '1' } },
-                              {
-                                type: 'we-button',
-                                props: {
-                                  size: 'xs',
-                                  variant: 'ghost',
-                                  onClick: {
-                                    $invoke: 'navigation.navigate',
-                                    args: [opts.workflowsPath, { $: '{ query: { flow: inWorkflow.workflow } }' }],
-                                  },
-                                },
-                                children: [text('Open')],
-                              },
+                              opts.workflowsPath
+                                ? openButton
+                                : { type: '$if', props: { condition: { $: 'shell' }, then: openButton } },
                             ],
                           },
                           inspectorMoves,

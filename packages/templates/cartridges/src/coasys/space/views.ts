@@ -383,7 +383,7 @@ export const callBarAside = (callId: string): SchemaNode[] => {
                   $: `${WAITING} ? \`Interpretation, \${${WAITING}} \${plural(${WAITING}, 'suggestion', 'suggestions')} to review\` : 'Interpretation'`,
                 },
                 expanded: { $: 'modules.transcribe.interpretationOpen' },
-                onClick: { $invoke: 'spaceStore.launchModule', args: ['transcribe:interpretation'] },
+                onClick: { $invoke: 'shell.launchModule', args: ['transcribe:interpretation'] },
               },
               children: [
                 {

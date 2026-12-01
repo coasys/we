@@ -220,7 +220,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(room).toBeGreaterThan(0);
 
       vi.useFakeTimers();
-      shell.openShellView('settings');
+      shell.openView('settings');
       // The overlay is somewhere else: no room taken, and the panels fade out and are then hidden.
       expect(shell.contentInset().left).toBe(0);
       expect(shell.dockGeometry()[A]).toMatchObject({ awayFaded: true, hidden: false });
@@ -229,7 +229,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // Not a choice anybody made, so the toggle does not light.
       expect(shell.panelsHidden()).toBe(false);
 
-      shell.closeShellView();
+      shell.closeView();
       expect(shell.contentInset().left).toBe(room);
       twoFrames();
       expect(shell.dockGeometry()[A]).toMatchObject({ hidden: false });
@@ -256,12 +256,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       openBoth('left');
       const shell = mountShellStore();
       shell.togglePanelsHidden();
-      shell.openShellView('settings');
+      shell.openView('settings');
 
       shell.revealDock(A);
 
       expect(shell.panelsHidden()).toBe(false);
-      expect(shell.activeShellView()).toBe(null);
+      expect(shell.activeView()).toBe('');
     });
   });
 });

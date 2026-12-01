@@ -166,13 +166,20 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
 
 /**
  * The most an installed app can be granted, for the app it draws around every space and for its
- * pages. WE's chrome less the two groups no app needs and no stranger should hold:
+ * pages. WE's chrome less the three groups no app needs and no stranger should hold:
  *
  * - `runtime-admin`: trusting another agent, importing a database, restarting the network, the AI
  *   endpoint and its key. The backend's own administration, which is WE's Settings page and nobody
  *   else's.
  * - `editor`: driving the editing surface. The entry points a template needs (fork, start fresh,
  *   edit) are `appearance`; the rest is the editor's own working state.
+ * - `host-layout`: the host's own furniture — the docks' geometry and their drags, the host's
+ *   questions (which screen to share, whether to go ahead with a delete), and every member a module
+ *   keeps private for its own panel. The host draws all of it with its own bag, around and inside
+ *   whatever app is in use, so an app needs none of it; and an app that could read the delete
+ *   prompt's state or call its answer could answer its own question. What an app's chrome does need
+ *   of the host's — its views, the space's settings, the dialogs for a new space, the module
+ *   launchers — is the `shell` contract, in `navigation`.
  *
  * A ceiling, not a grant: an app is drawn with this cut down to the groups the person agreed to when
  * they installed it (`bundles/appTier.ts`), so an app that changes after the install asks again
@@ -184,7 +191,7 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
  * the app around it could not name one member of it.
  */
 export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
-  (group) => group !== 'runtime-admin' && group !== 'editor',
+  (group) => group !== 'runtime-admin' && group !== 'editor' && group !== 'host-layout',
 );
 
 /**
@@ -1067,7 +1074,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     appGrants: WIRING,
     grantsOf: WIRING,
     appBootScreen: WIRING,
-    // The overlay opens a bundle's page through this; a template opens one with `openShellView`.
+    // The overlay opens a bundle's page through this; a template opens one with `openView`.
     bundlePage: WIRING,
     operationLoading: state('appearance'),
     switchTemplate: action('appearance'),
@@ -1168,9 +1175,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   shellStore: {
-    activeShellView: state('navigation'),
-    openShellView: ambient('navigation'),
-    closeShellView: ambient('navigation'),
+    /*
+      The views above everything, which a template reaches as the `shell` contract. Opening one is not
+      ambient: a view covers the page, and a template that opened one on load would take the screen
+      from whoever was reading it. Closing takes nothing away, so it may run unasked.
+    */
+    activeView: state('navigation'),
+    openView: action('navigation'),
+    closeView: ambient('navigation'),
+    // Which ids are the app's own pages, the template store's answer handed over by the composition.
+    provideAppPages: WIRING,
     /*
       Host wiring, not a capability. The overlay's own router calls this on every move so a remount
       can put it back; a template has no overlay to report about, and letting one write another
@@ -1178,22 +1192,26 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     rememberShellPath: WIRING,
     createSpaceOpen: state('space-admin'),
+    // The dialog's own open state, which the dialog closes itself by: chrome's.
+    setCreateSpaceOpen: ambient('space-admin'),
     /*
       Opening the host's create-space dialog, which is not the same act as creating a space —
       `spaceStore.createSpace` stays at `space-admin`. A template asks, chrome's own dialog appears,
       and the user fills it in and presses the button. That indirection is what makes it navigation
       rather than administration: the template can request a destination, never arrive at one on the
-      user's behalf.
+      user's behalf. Not ambient, since the dialog covers the page.
     */
-    setCreateSpaceOpen: ambient('navigation'),
+    openCreateSpace: action('navigation'),
     joinSpaceOpen: state('space-admin'),
+    joinSpaceLink: state('space-admin'),
+    setJoinSpaceOpen: ambient('space-admin'),
     /*
       And the same for the join dialog, by exactly the same argument: asking for chrome's own dialog
-      is not joining anything. `spaceStore.joinSpace` is where that decision is actually taken, and
-      it keeps its own grant — a template that could join a space on the user's behalf could add
-      them to a stranger's neighbourhood without a word.
+      is not joining anything, even holding an address. `spaceStore.joinSpace` is where that decision
+      is actually taken, and it keeps its own grant — a template that could join a space on the
+      user's behalf could add them to a stranger's neighbourhood without a word.
     */
-    setJoinSpaceOpen: ambient('navigation'),
+    openJoinSpace: action('navigation'),
     /*
       `host-layout`, like the destructive prompt beside it and for the same reason: the *chrome*
       draws this, and chrome renders at a tier that sees everything, so the classification is about
@@ -1246,7 +1264,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     /*
       The space-settings panel — which host surface is open, and asking for it.
 
-      `navigation`, on exactly the reasoning above and the reasoning behind `activeShellView`: these
+      `navigation`, on exactly the reasoning above and the reasoning behind `activeView`: these
       say "show me the app's own settings for this space" and nothing more. What that panel then
       permits is decided inside it, by `canAdminister`, not by whoever opened it — so a template
       offering the button is offering a destination, not a capability.
@@ -1258,9 +1276,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     spaceSettingsOpen: state('navigation'),
     spaceSettingsTab: state('navigation'),
     spaceSettingsFocus: state('navigation'),
-    openSpaceSettings: ambient('navigation'),
+    // Not ambient, as a view is not: the panel takes room from the page.
+    openSpaceSettings: action('navigation'),
     closeSpaceSettings: ambient('navigation'),
-    toggleSpaceSettings: ambient('navigation'),
     // Where the host should put that panel — read by the dock resolver in TypeScript, never by a
     // schema, which addresses a dock through `shellStore.dockGeometry` instead.
     spaceSettingsEdge: WIRING,
@@ -1287,8 +1305,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     contentInset: WIRING,
     coveredInset: WIRING,
     dockResizing: state('host-layout'),
-    // Read by the sidebar and the module rail, which hide while a panel is maximised.
-    panelMaximised: state('host-layout'),
+    /*
+      Read by the sidebar and the module rail, and by an installed app's own rail, which all hide while
+      a panel is maximised.
+
+      `view-state` rather than `host-layout`, where the rest of the docks' state is: an installed app
+      draws its own rail and is not granted `host-layout` (see `APP_TIER`), and whether a panel covers
+      the window is a fact about what is on screen, which tells a template nothing it could act on.
+    */
+    panelMaximised: state('view-state'),
     /*
       Written by the host layout, which can see the editor's widths — never by a template.
 
@@ -1807,6 +1832,19 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'loadHistory',
     ],
   },
+  shell: {
+    shellStore: [
+      'activeView',
+      'openView',
+      'closeView',
+      'spaceSettingsOpen',
+      'openSpaceSettings',
+      'closeSpaceSettings',
+      'openCreateSpace',
+      'openJoinSpace',
+    ],
+    spaceStore: ['moduleLaunchers', 'launchModule'],
+  },
 };
 
 /** By store, then member: the contract namespace a store member is reached under. */
@@ -2148,7 +2186,8 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
     if (key === 'modules') {
       Object.defineProperty(bag, key, {
         enumerable: true,
-        // Chrome sees every member; anything below it sees what the module marked public.
+        // WE's chrome sees every member; anything below it — an installed app included, which is not
+        // granted `host-layout` — sees what the module marked public.
         get: () =>
           taggedModuleStores(
             stores[key] as Record<string, Record<string, unknown>>,

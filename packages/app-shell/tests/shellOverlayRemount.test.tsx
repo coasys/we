@@ -76,7 +76,7 @@ function mountOverlay() {
 describe('shell overlay across a route-table rebuild', () => {
   it('comes back where it was', async () => {
     const overlay = mountOverlay();
-    overlay.shell.openShellView('settings');
+    overlay.shell.openView('settings');
     await waitFor(() => expect(overlay.at()).toBe('/'));
 
     overlay.shell.rememberShellPath('/spaces/abc');
@@ -93,7 +93,7 @@ describe('shell overlay across a route-table rebuild', () => {
     // Toggling three sections is three rebuilds, and the second must not be restored from whatever
     // the first left behind.
     const overlay = mountOverlay();
-    overlay.shell.openShellView('settings');
+    overlay.shell.openView('settings');
     await waitFor(() => expect(overlay.at()).toBe('/'));
     overlay.shell.rememberShellPath('/spaces/abc');
 
@@ -106,13 +106,13 @@ describe('shell overlay across a route-table rebuild', () => {
 
   it('still honours a path named at open time', async () => {
     const overlay = mountOverlay();
-    overlay.shell.openShellView('settings');
+    overlay.shell.openView('settings');
     await waitFor(() => expect(overlay.at()).toBe('/'));
     overlay.shell.rememberShellPath('/spaces/abc');
-    overlay.shell.closeShellView();
+    overlay.shell.closeView();
 
     // The About pencil naming a different space must win over where settings was last left.
-    overlay.shell.openShellView('settings', '/spaces/xyz');
+    overlay.shell.openView('settings', '/spaces/xyz');
     overlay.rebuildRouteTable();
 
     await waitFor(() => expect(overlay.at()).toBe('/spaces/xyz'));

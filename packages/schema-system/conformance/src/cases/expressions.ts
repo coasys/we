@@ -122,6 +122,8 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
       $clock: { $thunk: 'tick:tock' },
       $item: { role: 'global-shadowed' },
       counter: { value: 7, fn: { $thunk: 'unreachable' } },
+      // A host contract the host provides, which reads true whole.
+      shell: { activeView: '' },
     },
     local: { page: 2, dirty: false },
     context: {
@@ -244,6 +246,10 @@ export const EXPRESSION_CASES: ExpressionCase[] = [
   C('env.store-member', 'counter.value', 'callback'),
   C('env.store-fn-refused', 'counter.fn', 'callback'),
   C('env.local-with-callback', "local.dirty ? 'd' : event.id", 'callback'),
+  C('env.contract-whole-provided', 'shell', 'callback'),
+  C('env.contract-whole-gate', "shell ? 'open' : 'none'", 'callback'),
+  C('env.contract-whole-absent', 'viewState', 'callback'),
+  C('env.store-whole', 'counter', 'callback'),
 
   /* --- systematic: operators the corpus must pin ---------------------------------------- */
   C('op.mod', '7 % 3'),

@@ -47,9 +47,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('gives the room back while an overlay is up, and takes it again when it closes', () => {
     const { docks, views } = build();
     const left = docks.members.contentInset().left;
-    views.members.openShellView('settings');
+    views.members.openView('settings');
     expect(docks.members.contentInset().left).toBe(0);
-    views.members.closeShellView();
+    views.members.closeView();
     expect(docks.members.contentInset().left).toBe(left);
   });
 

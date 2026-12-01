@@ -101,7 +101,7 @@ export const seedBundles: Bundle[] = [
                                 minWidth: '0',
                                 width: '100%',
                                 cursor: 'pointer',
-                                onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+                                onClick: { $invoke: 'shell.openView', args: ['about'] },
                               },
                               children: [
                                 {
@@ -303,16 +303,16 @@ export const seedBundles: Bundle[] = [
                                                       args: [{ $: 'space.spaceId' }],
                                                     },
                                                     bg: {
-                                                      $: "(space.spaceId == navigation.segments[1] && !shellStore.activeShellView) ? 'accent-soft' : ''",
+                                                      $: "(space.spaceId == navigation.segments[1] && !shell.activeView) ? 'accent-soft' : ''",
                                                     },
                                                     color: {
-                                                      $: "(space.spaceId == navigation.segments[1] && !shellStore.activeShellView) ? 'accent-text' : 'text-muted'",
+                                                      $: "(space.spaceId == navigation.segments[1] && !shell.activeView) ? 'accent-text' : 'text-muted'",
                                                     },
                                                     hoverProps: {
-                                                      $: "(space.spaceId == navigation.segments[1] && !shellStore.activeShellView) ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
+                                                      $: "(space.spaceId == navigation.segments[1] && !shell.activeView) ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
                                                     },
                                                     activeProps: {
-                                                      $: "(space.spaceId == navigation.segments[1] && !shellStore.activeShellView) ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
+                                                      $: "(space.spaceId == navigation.segments[1] && !shell.activeView) ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
                                                     },
                                                   },
                                                   children: [
@@ -424,7 +424,7 @@ export const seedBundles: Bundle[] = [
                                         py: '300',
                                         px: { $: 'local.railInset' },
                                         label: 'Create a space',
-                                        onClick: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+                                        onClick: { $invoke: 'shell.openCreateSpace' },
                                         bg: { $: "false ? 'accent-soft' : ''" },
                                         color: { $: "false ? 'accent-text' : 'text-muted'" },
                                         hoverProps: {
@@ -486,7 +486,7 @@ export const seedBundles: Bundle[] = [
                                         py: '300',
                                         px: { $: 'local.railInset' },
                                         label: 'Join a space',
-                                        onClick: { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
+                                        onClick: { $invoke: 'shell.openJoinSpace' },
                                         bg: { $: "false ? 'accent-soft' : ''" },
                                         color: { $: "false ? 'accent-text' : 'text-muted'" },
                                         hoverProps: {
@@ -564,17 +564,15 @@ export const seedBundles: Bundle[] = [
                                     label: 'Settings',
                                     onClick: [
                                       { $invoke: 'appStore.deactivateApp' },
-                                      { $invoke: 'shellStore.openShellView', args: ['settings'] },
+                                      { $invoke: 'shell.openView', args: ['settings'] },
                                     ],
-                                    bg: { $: "(shellStore.activeShellView == 'settings') ? 'accent-soft' : ''" },
-                                    color: {
-                                      $: "(shellStore.activeShellView == 'settings') ? 'accent-text' : 'text-muted'",
-                                    },
+                                    bg: { $: "(shell.activeView == 'settings') ? 'accent-soft' : ''" },
+                                    color: { $: "(shell.activeView == 'settings') ? 'accent-text' : 'text-muted'" },
                                     hoverProps: {
-                                      $: "(shellStore.activeShellView == 'settings') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
+                                      $: "(shell.activeView == 'settings') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
                                     },
                                     activeProps: {
-                                      $: "(shellStore.activeShellView == 'settings') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
+                                      $: "(shell.activeView == 'settings') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
                                     },
                                   },
                                   children: [
@@ -629,13 +627,13 @@ export const seedBundles: Bundle[] = [
                                       {
                                         $if: {
                                           condition: { $: "arg.id == 'profile'" },
-                                          then: { $invoke: 'shellStore.openShellView', args: ['profile'] },
+                                          then: { $invoke: 'shell.openView', args: ['profile'] },
                                         },
                                       },
                                       {
                                         $if: {
                                           condition: { $: "arg.id == 'about'" },
-                                          then: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+                                          then: { $invoke: 'shell.openView', args: ['about'] },
                                         },
                                       },
                                       {
@@ -666,15 +664,13 @@ export const seedBundles: Bundle[] = [
                                         py: '300',
                                         px: { $: 'local.railInset' },
                                         label: { $: 'identity.ownProfile.name' },
-                                        bg: { $: "(shellStore.activeShellView == 'profile') ? 'accent-soft' : ''" },
-                                        color: {
-                                          $: "(shellStore.activeShellView == 'profile') ? 'accent-text' : 'text-muted'",
-                                        },
+                                        bg: { $: "(shell.activeView == 'profile') ? 'accent-soft' : ''" },
+                                        color: { $: "(shell.activeView == 'profile') ? 'accent-text' : 'text-muted'" },
                                         hoverProps: {
-                                          $: "(shellStore.activeShellView == 'profile') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
+                                          $: "(shell.activeView == 'profile') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-hover', color: 'text' }",
                                         },
                                         activeProps: {
-                                          $: "(shellStore.activeShellView == 'profile') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
+                                          $: "(shell.activeView == 'profile') ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }",
                                         },
                                       },
                                       children: [
@@ -1205,7 +1201,13 @@ export const seedBundles: Bundle[] = [
                               size: 'md',
                               square: true,
                               label: 'Space settings',
-                              onClick: { $invoke: 'shellStore.toggleSpaceSettings' },
+                              onClick: {
+                                $if: {
+                                  condition: { $: 'shell.spaceSettingsOpen' },
+                                  then: { $invoke: 'shell.closeSpaceSettings' },
+                                  else: { $invoke: 'shell.openSpaceSettings' },
+                                },
+                              },
                             },
                             children: [{ type: 'we-icon', props: { name: 'gear-six' } }],
                           },
@@ -1249,7 +1251,7 @@ export const seedBundles: Bundle[] = [
                               p: '300',
                               r: 'surface',
                               border: '1px dashed border-strong',
-                              onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['about'] },
+                              onClick: { $invoke: 'shell.openSpaceSettings', args: ['about'] },
                             },
                             children: [
                               {
@@ -5072,7 +5074,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic']",
+                                        $: "shell && navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic']",
                                       },
                                       then: {
                                         type: 'we-button',
@@ -5080,7 +5082,7 @@ export const seedBundles: Bundle[] = [
                                           size: 'sm',
                                           variant: 'soft',
                                           onClick: {
-                                            $invoke: 'shellStore.openSpaceSettings',
+                                            $invoke: 'shell.openSpaceSettings',
                                             args: ['vocabulary', { $: 'row.id' }],
                                           },
                                         },
@@ -21595,7 +21597,7 @@ export const seedBundles: Bundle[] = [
                                   $: "count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)]) ? `Interpretation, ${count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])} ${plural(count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)]), 'suggestion', 'suggestions')} to review` : 'Interpretation'",
                                 },
                                 expanded: { $: 'modules.transcribe.interpretationOpen' },
-                                onClick: { $invoke: 'spaceStore.launchModule', args: ['transcribe:interpretation'] },
+                                onClick: { $invoke: 'shell.launchModule', args: ['transcribe:interpretation'] },
                               },
                               children: [
                                 {
@@ -22228,7 +22230,7 @@ export const seedBundles: Bundle[] = [
                                   variant: 'ghost',
                                   size: 'sm',
                                   onClick: {
-                                    $invoke: 'shellStore.openSpaceSettings',
+                                    $invoke: 'shell.openSpaceSettings',
                                     args: [
                                       'vocabulary',
                                       {
@@ -27157,7 +27159,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: 'navigation.params.flow == vocabulary.taskFlow',
+                                                            $: 'shell && (navigation.params.flow == vocabulary.taskFlow)',
                                                           },
                                                           then: {
                                                             type: 'we-button',
@@ -27165,7 +27167,7 @@ export const seedBundles: Bundle[] = [
                                                               size: 'sm',
                                                               variant: 'soft',
                                                               onClick: {
-                                                                $invoke: 'shellStore.openSpaceSettings',
+                                                                $invoke: 'shell.openSpaceSettings',
                                                                 args: ['vocabulary'],
                                                               },
                                                             },
@@ -29726,7 +29728,7 @@ export const seedBundles: Bundle[] = [
                       variant: 'ghost',
                       size: 'sm',
                       onClick: {
-                        $invoke: 'shellStore.openSpaceSettings',
+                        $invoke: 'shell.openSpaceSettings',
                         args: [
                           'vocabulary',
                           {
@@ -30900,7 +30902,7 @@ export const seedBundles: Bundle[] = [
                             props: {
                               size: 'sm',
                               variant: 'soft',
-                              onClick: { $invoke: 'shellStore.openShellView', args: ['profile'] },
+                              onClick: { $invoke: 'shell.openView', args: ['profile'] },
                             },
                             children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit profile'],
                           },
@@ -32454,11 +32456,7 @@ export const seedBundles: Bundle[] = [
                     children: [
                       {
                         type: 'we-button',
-                        props: {
-                          variant: 'solid',
-                          size: 'lg',
-                          onClick: { $invoke: 'shellStore.closeShellView', args: [] },
-                        },
+                        props: { variant: 'solid', size: 'lg', onClick: { $invoke: 'shell.closeView', args: [] } },
                         children: ['Open your spaces'],
                       },
                     ],

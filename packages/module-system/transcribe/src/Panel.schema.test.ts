@@ -1371,7 +1371,7 @@ describe('the interpretation panel', () => {
       place to make it.
     */
     const chips = JSON.stringify(interpretationTargets);
-    const add = '{"$invoke":"shellStore.openSpaceSettings","args":["vocabulary"]}';
+    const add = '{"$invoke":"shell.openSpaceSettings","args":["vocabulary"]}';
 
     // In the section's heading, about the list rather than one more thing in it — and not among the chips.
     expect(chips).not.toContain(add);
@@ -2339,7 +2339,7 @@ describe('records a conversation recognised', () => {
 });
 
 describe('the way to AI settings', () => {
-  const opensAiSettings = '{"$invoke":"shellStore.openShellView","args":["settings","/ai"]}';
+  const opensAiSettings = '{"$invoke":"shell.openView","args":["settings","/ai"]}';
   const statusJson = JSON.stringify(captureStatus);
 
   it('is offered only to a connection that can change the models', () => {

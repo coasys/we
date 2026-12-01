@@ -563,7 +563,7 @@ export function TemplateLayout(
           <TemplateBoundary
             what="this space's template"
             action={
-              <we-button variant="ghost" onClick={() => props.hostStores.shellStore.openShellView('settings', '/apps')}>
+              <we-button variant="ghost" onClick={() => props.hostStores.shellStore.openView('settings', '/apps')}>
                 Choose another template
               </we-button>
             }
@@ -612,7 +612,7 @@ export function TemplateLayout(
         <EditorOverlay />
 
         {/* Shell overlay rendered above the template */}
-        <Show when={stores.shellStore.activeShellView()} keyed>
+        <Show when={stores.shellStore.activeView()} keyed>
           {(shellViewId) => {
             // `null` means this build has no such view — an unknown id, or the schema-test harness
             // in a production build. Otherwise an accessor: already filled for the ordinary views,
@@ -643,7 +643,7 @@ export function TemplateLayout(
                 <TemplateBoundary
                   what={shellViewId}
                   action={
-                    <we-button variant="ghost" onClick={() => stores.shellStore.closeShellView()}>
+                    <we-button variant="ghost" onClick={() => stores.shellStore.closeView()}>
                       Close
                     </we-button>
                   }

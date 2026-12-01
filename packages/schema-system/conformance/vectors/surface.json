@@ -31,7 +31,6 @@
       "identity",
       "space-settings",
       "appearance",
-      "host-layout",
       "space-admin",
       "library",
       "agent",
@@ -2297,19 +2296,21 @@
     "routeStore.setCurrentPath": {
       "wiring": true
     },
-    "shellStore.activeShellView": {
+    "shellStore.activeView": {
       "group": "navigation",
       "kind": "state"
     },
-    "shellStore.openShellView": {
+    "shellStore.openView": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.closeView": {
       "group": "navigation",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.closeShellView": {
-      "group": "navigation",
-      "kind": "action",
-      "ambient": true
+    "shellStore.provideAppPages": {
+      "wiring": true
     },
     "shellStore.rememberShellPath": {
       "wiring": true
@@ -2319,18 +2320,30 @@
       "kind": "state"
     },
     "shellStore.setCreateSpaceOpen": {
-      "group": "navigation",
+      "group": "space-admin",
       "kind": "action",
       "ambient": true
+    },
+    "shellStore.openCreateSpace": {
+      "group": "navigation",
+      "kind": "action"
     },
     "shellStore.joinSpaceOpen": {
       "group": "space-admin",
       "kind": "state"
     },
+    "shellStore.joinSpaceLink": {
+      "group": "space-admin",
+      "kind": "state"
+    },
     "shellStore.setJoinSpaceOpen": {
-      "group": "navigation",
+      "group": "space-admin",
       "kind": "action",
       "ambient": true
+    },
+    "shellStore.openJoinSpace": {
+      "group": "navigation",
+      "kind": "action"
     },
     "shellStore.pendingScreenSources": {
       "group": "host-layout",
@@ -2381,15 +2394,9 @@
     },
     "shellStore.openSpaceSettings": {
       "group": "navigation",
-      "kind": "action",
-      "ambient": true
+      "kind": "action"
     },
     "shellStore.closeSpaceSettings": {
-      "group": "navigation",
-      "kind": "action",
-      "ambient": true
-    },
-    "shellStore.toggleSpaceSettings": {
       "group": "navigation",
       "kind": "action",
       "ambient": true
@@ -2420,7 +2427,7 @@
       "kind": "state"
     },
     "shellStore.panelMaximised": {
-      "group": "host-layout",
+      "group": "view-state",
       "kind": "state"
     },
     "shellStore.beginDockResize": {
@@ -3488,6 +3495,19 @@
         "withdraw",
         "loadHistory"
       ]
+    },
+    "shell": {
+      "shellStore": [
+        "activeView",
+        "openView",
+        "closeView",
+        "spaceSettingsOpen",
+        "openSpaceSettings",
+        "closeSpaceSettings",
+        "openCreateSpace",
+        "openJoinSpace"
+      ],
+      "spaceStore": ["moduleLaunchers", "launchModule"]
     }
   },
   "operations": {

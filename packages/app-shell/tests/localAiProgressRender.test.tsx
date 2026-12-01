@@ -42,7 +42,7 @@ const sessionStub = {
 };
 
 // The settings page is open, so the store reads local AI and listens for progress.
-const shellStub = { activeShellView: () => 'settings' };
+const shellStub = { activeView: () => 'settings' };
 
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createRuntimeStore } from '../src/shared/stores/RuntimeStore';

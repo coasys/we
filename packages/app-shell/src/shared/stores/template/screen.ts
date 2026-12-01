@@ -107,7 +107,7 @@ export function createTemplateScreen(deps: TemplateScreenDeps) {
     // Use defaultTemplateId for boot, fall back to currentTemplateId for backward compat
     const bootId = prefs?.defaultTemplateId || prefs?.currentTemplateId;
     // Always boot on the landing page overlay — skip restore for 'default' and 'landing-page'.
-    // 'landing-page' is now an overlay (activeShellView), not a template to restore.
+    // 'landing-page' is now an overlay (activeView), not a template to restore.
     // Only restore explicitly non-default templates (e.g. a custom template the user was editing).
     if (bootId && bootId !== 'default' && bootId !== 'landing-page' && bootId !== untrack(onScreen).id) {
       const persisted = allTemplates().find((t) => t.id === bootId) || shellTemplates.find((t) => t.id === bootId);

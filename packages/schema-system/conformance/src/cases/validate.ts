@@ -333,8 +333,32 @@ export const VALIDATE_CASES: ValidateCase[] = [
     { warnings: true },
   ),
   C(
+    'validate.requires.optional-contract-listed',
+    'a contract the template lists in optionalContracts, gating what it draws from it on the namespace read whole, is valid',
+    requiring({ contracts: ['navigation'], optionalContracts: ['shell'] }, [
+      text({ $: 'navigation.params.tab' }),
+      {
+        type: '$if',
+        props: {
+          condition: { $: 'shell' },
+          then: { type: 'we-button', props: { onClick: { $invoke: 'shell.openCreateSpace' } }, children: ['x'] },
+        },
+      },
+    ]),
+  ),
+  C(
+    'validate.requires.optional-contract-unknown',
+    'an id in optionalContracts that is not a host contract is an error, wherever it is written',
+    requiring({ optionalContracts: ['nowhere'] }, [text('x')]),
+  ),
+  C(
+    'validate.requires.store-read-whole',
+    'a store read whole is still an error: only a contract namespace reads as a value',
+    template([text({ $: 'spaceStore' })]),
+  ),
+  C(
     'validate.requires.unknown-key',
-    'meta.requires holds contracts, functions, modules and optionalModules only; another key is an error, not something a host may skip',
+    'meta.requires holds contracts, optionalContracts, functions, modules and optionalModules only; another key is an error, not something a host may skip',
     requiring({ contracts: [], engines: ['forest'] }, [text('x')]),
   ),
   /* ── meta.requires.functions ────────────────────────────────────────────────────────────── */

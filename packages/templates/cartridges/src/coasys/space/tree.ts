@@ -730,7 +730,13 @@ const header: SchemaNode = {
             size: 'md',
             square: true,
             label: 'Space settings',
-            onClick: { $invoke: 'shellStore.toggleSpaceSettings' },
+            onClick: {
+              $if: {
+                condition: { $: 'shell.spaceSettingsOpen' },
+                then: { $invoke: 'shell.closeSpaceSettings' },
+                else: { $invoke: 'shell.openSpaceSettings' },
+              },
+            },
           },
           children: [{ type: 'we-icon', props: { name: 'gear-six' } }],
         },
@@ -777,7 +783,7 @@ const purpose: SchemaNode = {
             p: '300',
             r: 'surface',
             border: '1px dashed border-strong',
-            onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['about'] },
+            onClick: { $invoke: 'shell.openSpaceSettings', args: ['about'] },
           },
           children: [
             {

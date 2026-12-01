@@ -229,6 +229,9 @@
           "fn": {
             "$thunk": "unreachable"
           }
+        },
+        "shell": {
+          "activeView": ""
         }
       },
       "local": {
@@ -2427,6 +2430,46 @@
       "core": false,
       "result": "ev:9",
       "print": "local.dirty ? 'd' : event.id"
+    },
+    {
+      "id": "env.contract-whole-provided",
+      "note": "a buildEnvironment root rule, under a callback context",
+      "source": "shell",
+      "env": "callback",
+      "core": false,
+      "result": true,
+      "print": "shell"
+    },
+    {
+      "id": "env.contract-whole-gate",
+      "note": "a buildEnvironment root rule, under a callback context",
+      "source": "shell ? 'open' : 'none'",
+      "env": "callback",
+      "core": false,
+      "result": "open",
+      "print": "shell ? 'open' : 'none'"
+    },
+    {
+      "id": "env.contract-whole-absent",
+      "note": "a buildEnvironment root rule, under a callback context",
+      "source": "viewState",
+      "env": "callback",
+      "core": false,
+      "result": {
+        "$undefined": true
+      },
+      "print": "viewState"
+    },
+    {
+      "id": "env.store-whole",
+      "note": "a buildEnvironment root rule, under a callback context",
+      "source": "counter",
+      "env": "callback",
+      "core": false,
+      "result": {
+        "$undefined": true
+      },
+      "print": "counter"
     },
     {
       "id": "op.mod",

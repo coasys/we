@@ -238,7 +238,7 @@ export const editDna: SchemaNode = {
     variant: 'ghost',
     size: 'sm',
     onClick: {
-      $invoke: 'shellStore.openSpaceSettings',
+      $invoke: 'shell.openSpaceSettings',
       args: ['vocabulary', { $: `${DNA_KIND} == '${MODEL}' ? (${MODEL_SHAPE}) ?? '' : ''` }],
     },
   },

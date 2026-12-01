@@ -2,7 +2,7 @@
  * ShellRouteStore
  *
  * Provides an isolated RouteStore for the shell overlay (profile, settings, schema-tests,
- * landing-page). Uses a <MemoryRouter> so shell navigation never touches the browser URL.
+ * about). Uses a <MemoryRouter> so shell navigation never touches the browser URL.
  *
  * ## Why a separate router at all — a trust boundary, not a convenience
  *

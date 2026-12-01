@@ -3625,6 +3625,7 @@ export const workshopTemplate: TemplateSchema = {
         node: inspectorPanel({
           call: CALL,
           empty: 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
+          workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
         }),
         title: 'Inspector',
         snap: 'right',

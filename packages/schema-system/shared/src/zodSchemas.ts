@@ -517,10 +517,11 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     segment: z.string().optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
     keepAlive: z.boolean().optional(),
-    /** The contracts, function catalogs and modules (required and optional) this interface names. See `TemplateMeta.requires`. */
+    /** The contracts and modules (required and optional), and the function catalogs this interface names. See `TemplateMeta.requires`. */
     requires: z
       .object({
         contracts: z.array(z.string()).optional(),
+        optionalContracts: z.array(z.string()).optional(),
         functions: z.array(z.string()).optional(),
         modules: z.array(z.string()).optional(),
         optionalModules: z.array(z.string()).optional(),

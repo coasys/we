@@ -79,7 +79,7 @@ const rail: SchemaNode = railShell({
           ax: 'center',
           ay: 'center',
           cursor: 'pointer',
-          onClick: { $invoke: 'shellStore.openShellView', args: ['landing-page'] },
+          onClick: { $invoke: 'shell.openView', args: ['about'] },
         },
         children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
       },
@@ -107,11 +107,8 @@ const rail: SchemaNode = railShell({
           then: railItem({
             icon: 'flask',
             label: 'Schema Tests',
-            active: { $: "shellStore.activeShellView == 'schema-tests'" },
-            onClick: [
-              { $invoke: 'appStore.deactivateApp' },
-              { $invoke: 'shellStore.openShellView', args: ['schema-tests'] },
-            ],
+            active: { $: "shell.activeView == 'schema-tests'" },
+            onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['schema-tests'] }],
           }),
         },
       },
@@ -155,14 +152,14 @@ const rail: SchemaNode = railShell({
     railItem({
       icon: 'user',
       label: 'Profile',
-      active: { $: "shellStore.activeShellView == 'profile'" },
-      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.openShellView', args: ['profile'] }],
+      active: { $: "shell.activeView == 'profile'" },
+      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['profile'] }],
     }),
     railItem({
       icon: 'gear',
       label: 'Settings',
-      active: { $: "shellStore.activeShellView == 'settings'" },
-      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.openShellView', args: ['settings'] }],
+      active: { $: "shell.activeView == 'settings'" },
+      onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }],
     }),
     // Only where the seed names a marketplace: without one the overlay is a dead end saying so.
     {
@@ -172,11 +169,8 @@ const rail: SchemaNode = railShell({
         then: railItem({
           icon: 'storefront',
           label: 'Marketplace',
-          active: { $: "shellStore.activeShellView == 'marketplace'" },
-          onClick: [
-            { $invoke: 'appStore.deactivateApp' },
-            { $invoke: 'shellStore.openShellView', args: ['marketplace'] },
-          ],
+          active: { $: "shell.activeView == 'marketplace'" },
+          onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['marketplace'] }],
         }),
       },
     },
@@ -227,13 +221,13 @@ const rail: SchemaNode = railShell({
             {
               $if: {
                 condition: { $: "arg.id == 'create'" },
-                then: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+                then: { $invoke: 'shell.openCreateSpace' },
               },
             },
             {
               $if: {
                 condition: { $: "arg.id == 'join'" },
-                then: { $invoke: 'shellStore.setJoinSpaceOpen', args: [true] },
+                then: { $invoke: 'shell.openJoinSpace' },
               },
             },
           ],
@@ -320,9 +314,9 @@ const rail: SchemaNode = railShell({
                   onClick: {
                     $if: {
                       condition: { $: "app.id == 'we'" },
-                      then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shellStore.closeShellView' }],
+                      then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.closeView' }],
                       else: [
-                        { $invoke: 'shellStore.closeShellView' },
+                        { $invoke: 'shell.closeView' },
                         { $invoke: 'appStore.activateApp', args: [{ $: 'app.id' }] },
                       ],
                     },

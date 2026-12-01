@@ -308,7 +308,7 @@ export type RuntimeSession = Pick<
 
 /** What it reads of the shell store: whether the settings overlay is open. */
 export interface RuntimeShell {
-  activeShellView: Accessor<string | null>;
+  activeView: Accessor<string | null>;
 }
 
 export interface RuntimeStoreDeps {
@@ -375,7 +375,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   // overlay is the actual demand signal, and it is already reactive state. The model-admin part
   // keeps its own, since its sections are also on a first run's AI step.
   effect(() => {
-    if (shell.activeShellView() !== 'settings') return;
+    if (shell.activeView() !== 'settings') return;
     // A new backend is read afresh; the reads themselves are not what the effect follows.
     void session.backendPorts();
     const wanted = {

@@ -15,6 +15,12 @@ import { arityOf, CORE_FUNCTIONS, getFunction, listFunctions } from './functions
 export interface ExpressionScope {
   /** Store names a schema may address. */
   storeNames: ReadonlySet<string>;
+  /**
+   * Of those, the ones a schema may also read whole: a host contract's namespace, which reads true
+   * where the host provides the contract and no value where it does not — how a template gates what
+   * it does with a contract it lists as optional. Any other store read whole is an error.
+   */
+  wholeNamespaces?: ReadonlySet<string>;
   /** Known members per store. A store absent here has an open member set (a module store, say). */
   storeMembers: ReadonlyMap<string, ReadonlySet<string>>;
   /**
@@ -150,6 +156,7 @@ export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionI
 
     if (scope.storeNames.has(root)) {
       if (path.length === 0) {
+        if (scope.wholeNamespaces?.has(root)) continue;
         issues.push({
           message: `"${root}" is a store, not a value — name a member: ${root}.<member>`,
           severity: 'error',
