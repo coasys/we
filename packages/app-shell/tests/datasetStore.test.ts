@@ -192,11 +192,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('follows the backend: added, published and removed datasets, telling who asked', async () => {
     const b = backend([ref('a')]);
     const store = mount(b);
+    store.subscribeToChanges();
     await store.loadDatasets([ref('a')] as never);
     await store.switchDataset('a');
     const removed: string[] = [];
     store.onDatasetRemoved((id) => removed.push(id));
-    store.subscribeToChanges();
     b.emit().onAdded!(ref('c'));
     b.emit().onAdded!(ref('c'));
     expect(store.datasets().map((d) => d.id)).toEqual(['a', 'c']);
@@ -206,6 +206,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     b.emit().onRemoved!('c');
     expect(store.datasets().map((d) => d.id)).toEqual(['a']);
     expect(removed).toEqual(['c']);
+  });
+
+  it('applies what it heard before a list was published on top of that list, at every load', async () => {
+    const b = backend([]);
+    const store = mount(b);
+    const read = [ref('a'), ref('b')] as never;
+    // Twice, as signing out and in again loads twice, the second time over a list already published.
+    for (let load = 0; load < 2; load++) {
+      store.subscribeToChanges();
+      b.emit().onAdded!(ref('c'));
+      b.emit().onUpdated!(ref('a', 'a', 'neighbourhood://QmA'));
+      b.emit().onRemoved!('b');
+      await store.loadDatasets(read);
+      expect(store.datasets().map((d) => d.id)).toEqual(['a', 'c']);
+      expect(store.joinedSpaceCids()).toEqual(['QmA']);
+    }
   });
 
   it('tracks a dataset the app made, replacing an entry the backend listed first', async () => {

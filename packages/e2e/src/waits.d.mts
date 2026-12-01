@@ -1,7 +1,7 @@
 export function sleep(ms: number): Promise<void>;
 
 /** Rejects after `ms` with `<what>: no answer in <ms>ms`. */
-export function within<T>(promise: Promise<T>, ms: number, what?: string): Promise<T>;
+export function within<T>(promise: PromiseLike<T>, ms: number, what?: string): Promise<T>;
 
 export interface UntilOptions {
   /** How long to wait in all, in ms. Default one minute. */

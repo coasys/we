@@ -83,11 +83,10 @@ export function parseServerUrl(url: string): string | null {
  */
 export interface DatasetLifecyclePort {
   /**
-   * Every dataset this agent holds. A backend may answer from what it has already heard rather than
-   * asking again; `fresh` asks again. Pass it where the question is whether something arrived that
-   * an event may not have announced — a join the transport gave up on, say.
+   * Every dataset this agent holds. A backend may answer from what it keeps current rather than
+   * asking again, as long as the answer includes what arrived while its connection was down.
    */
-  list(options?: { fresh?: boolean }): Promise<DatasetRef[]>;
+  list(): Promise<DatasetRef[]>;
   get(id: string): Promise<DatasetRef | null>;
   /**
    * The scheme-less shared id a shared dataset's full URI names — the `sharedId` a ref for it

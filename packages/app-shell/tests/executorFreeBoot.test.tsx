@@ -498,7 +498,7 @@ function divertSpaceReads(
   const out: { spy?: ReturnType<typeof vi.spyOn>; asked: string[] } = { asked: [] };
   onPorts = (ports) => {
     const list = ports.lifecycle.list.bind(ports.lifecycle);
-    ports.lifecycle.list = async (options) => {
+    ports.lifecycle.list = async () => {
       if (!out.spy) {
         const Entity = getEntity('Space') as unknown as { findOne: SpaceFindOne };
         const findOne = Entity.findOne.bind(Entity);
@@ -510,7 +510,7 @@ function divertSpaceReads(
             : (findOne(handle, options) as never);
         });
       }
-      return list(options);
+      return list();
     };
   };
   return out;
@@ -531,9 +531,9 @@ describe('boot', () => {
   });
 
   /*
-    A dataset listing can cost a backend a handle per dataset, and some keep resources behind each
-    one nothing releases — so boot reads the list once, and publishes what it read plus
-    what it made. Answering from the first read must still include a system dataset created after it.
+    A dataset listing can be a round trip to the backend, so boot reads the list once, and publishes
+    what it read plus what it made. Answering from the first read must still include a system dataset
+    created after it.
   */
   it('reads the dataset list once, and publishes the system datasets it created', async () => {
     let listed = 0;
@@ -554,6 +554,26 @@ describe('boot', () => {
         .map((d) => d.name)
         .sort(),
     ).toEqual(['we-personal', 'we-root', 'we-test']);
+  });
+
+  it('keeps a dataset the backend added just after the boot read the list', async () => {
+    onPorts = (ports) => {
+      const list = ports.lifecycle.list.bind(ports.lifecycle);
+      let arrived = false;
+      ports.lifecycle.list = async () => {
+        const read = await list();
+        // Joined on another device, say: in no answer the boot has, only in the change it announces.
+        if (!arrived) {
+          arrived = true;
+          await ports.lifecycle.create('Arrived');
+        }
+        return read;
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+
+    expect(stores.datasets.datasets().map((d) => d.name)).toContain('Arrived');
   });
 
   /*
@@ -734,12 +754,12 @@ describe('boot', () => {
     // up yet. Any earlier and the spy sits on a class that registration replaces.
     onPorts = (ports) => {
       const list = ports.lifecycle.list.bind(ports.lifecycle);
-      ports.lifecycle.list = async (options) => {
+      ports.lifecycle.list = async () => {
         // The registered class itself: a spy defined on the neutral stand-in never sees a call.
         findOne ??= vi
           .spyOn(getEntity('AgentSettings') as unknown as { findOne: () => Promise<unknown> }, 'findOne')
           .mockRejectedValueOnce(new Error('No SHACL shape'));
-        return list(options);
+        return list();
       };
     };
     try {
