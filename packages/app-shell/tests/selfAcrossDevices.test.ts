@@ -82,10 +82,11 @@ describe('selfAcrossDevices', () => {
       status: async () => ({ did: PERSON }) as never,
       devices: async () => [device(DESKTOP_KEY, true), device(LAPTOP_KEY, false)],
     };
-    const me = { did: DESKTOP, ...(await selfAcrossDevices(DESKTOP, identity)) };
+    // What the host hands a template as `identity.ownDids`.
+    const { dids } = await selfAcrossDevices(DESKTOP, identity);
     const mine = (author: string) => {
-      const roots: Record<string, unknown> = { me, post: { author } };
-      return evaluateExpression(parseExpression('post.author in me.dids'), {
+      const roots: Record<string, unknown> = { identity: { ownDids: dids }, post: { author } };
+      return evaluateExpression(parseExpression('post.author in identity.ownDids'), {
         root: (name) => ({ bound: name in roots, value: roots[name] }),
         call: () => undefined,
       });

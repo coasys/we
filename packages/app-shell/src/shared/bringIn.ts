@@ -64,7 +64,7 @@ export interface BringInContext {
   hereKey: string;
   /**
    * Who is dropping — the only person whose posts are copied rather than quoted. Every DID that is
-   * them (`me.dids`), or one: a post written on their other computer is theirs too.
+   * them (`identity.ownDids`), or one: a post written on their other computer is theirs too.
    */
   me: string | readonly string[] | undefined;
   /** The dataset a reference's key names, if this agent holds it. */

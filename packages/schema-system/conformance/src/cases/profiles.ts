@@ -21,6 +21,11 @@ export interface ProfileCase extends Omit<ProfileCaseInput, 'world'> {
 const ME = 'did:example:me';
 const ADA = 'did:example:ada';
 const BO = 'did:example:bo';
+/** A person who writes from two devices: their own DID, and the DID of each device. */
+const MAE = 'did:example:mae';
+const ME_PHONE = 'did:example:me-phone';
+const ADA_PERSON = 'did:example:ada-person';
+const ADA_LAPTOP = 'did:example:ada-laptop';
 
 /** A theme the garden holds and opens with, and one the viewing person keeps for themselves. */
 const MOSS = 'urn:example:theme-moss';
@@ -156,6 +161,20 @@ const RANGE = { action: 'viewState.configure', args: ['main', { from: 0, to: 600
 /** The worlds the cases start from, by name. */
 export const PROFILE_WORLDS: Record<string, ProfileWorld> = {
   community: COMMUNITY,
+  // Two people who each write from two devices: the viewing person, and Ada, who is muted by the DID
+  // of one of her devices and joined the garden from both.
+  devices: {
+    me: ME,
+    persons: { [ME]: MAE, [ME_PHONE]: MAE, [ADA]: ADA_PERSON, [ADA_LAPTOP]: ADA_PERSON },
+    // The viewing person's profile as this device holds it, the one edited here; Ada's as she published it.
+    profiles: [
+      { did: ME, firstName: 'Mae', lastName: 'Rivers', handle: 'mae' },
+      { did: ADA_PERSON, firstName: 'Ada', lastName: 'Lind', handle: 'ada' },
+      { did: BO, handle: 'bo' },
+    ],
+    spaces: [{ ...COMMUNITY.spaces![0], members: [ADA, ADA_LAPTOP, BO] }],
+    own: [{ entity: 'MutedAgent', id: 'urn:example:muted-ada', fields: { did: ADA_LAPTOP } }],
+  },
   // Somebody alone with a space of their own, who has published nothing about themselves.
   unnamed: { me: ME, profiles: [{ did: ME }], spaces: [COMMUNITY.spaces![2]] },
   // The same, with the garden naming its own template, on a host that shows a space that way.
@@ -736,6 +755,14 @@ export const PROFILE_CASES: ProfileCase[] = [
     world: 'unnamed',
     address: '/space/notebook',
     observe: ['identity.ownProfile', 'identity.ownProfileLoaded', 'identity.memberDids'],
+  }),
+  c({
+    id: 'identity.devices-are-their-person',
+    profile: 'identity',
+    note: 'A person writing from two devices is one member, is found under each device’s DID with their profile, is muted under every DID the host knows, and is the viewing person under all of theirs.',
+    world: 'devices',
+    address: '/space/garden',
+    observe: ['identity.profiles', 'identity.memberDids', 'identity.mutedDids', 'identity.ownDids'],
   }),
   c({
     id: 'identity.members-follow-the-space',

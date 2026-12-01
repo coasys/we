@@ -244,7 +244,7 @@ export interface TaskMoveCard {
  * count on the card can differ from the backend's. Where the card sits is always the backend's
  * answer; this only says how close a move is.
  *
- * `me` is `me.dids` (this device first) or one DID. An approval given from any of the viewer's
+ * `me` is `identity.ownDids` (this device first) or one DID. An approval given from any of the viewer's
  * computers is theirs (`mine`); whether one more would count is asked of this device, since this
  * device is what would sign it and the backend judges the signer.
  */

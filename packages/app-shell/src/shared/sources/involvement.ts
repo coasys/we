@@ -19,12 +19,11 @@
  * - **Duplicates collapse.** Two members pressing the same toggle at the same instant can leave two
  *   records for one pair; to every reader here they are one involvement.
  * - **One answer per person, the newest.** An answer is one per person, but a person writes from
- *   several device keys, and replacing what my laptop answered deletes a record another key wrote —
- *   which a space's policy may refuse (see `replaceAcrossDevices`). Of one person's reflexive answers
- *   to one record only the latest written counts, so a refused removal never shows a person both
- *   going and not, nor counts them twice. Which is newest is `compareWritten`'s order — later
- *   `createdAt`, then the larger id — the same one `respond` cleans up by, so every reader and every
- *   device agrees whatever order the rows were listed in. A held write is the newest of all.
+ *   several devices, and each device's `core.respond` replaces only the answers that device gave. Of
+ *   one person's reflexive answers to one record only the latest written counts, so two devices'
+ *   answers never show a person both going and not, nor count them twice. Which is newest is
+ *   `compareWritten`'s order — later `createdAt`, then the larger id — so every reader agrees
+ *   whatever order the rows were listed in.
  * - **`dids` leaves out anybody who declined.** It is what a people filter matches on, and somebody
  *   who said they are not going is exactly the person a "who is coming" filter must not surface the
  *   event for.
@@ -33,10 +32,11 @@
  * host lays an invoked operation's predicted writes over the query they come from.
  */
 import type { InvolvementSemantic } from '@we/entities';
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 import { compareWritten } from '@we/optimism';
 
 import { relationId } from '../involvements';
-import { byAnyDid, selfDids } from '../personProfile';
+import { selfDids } from '../personProfile';
 
 export interface InvolvementRowInput {
   id?: string;
@@ -61,18 +61,10 @@ export interface InvolvementOptions {
   /** `spaceStore.involvementTypes` — withdrawn kinds included, since somebody may still hold one. */
   types?: InvolvementKindInput[] | null;
   /**
-   * The viewer, for `answers`, and to lead `dids` when they are in it: `me.dids` (every device key
-   * and the person, so an answer given from my other computer is mine) or one DID.
+   * The viewer, for `answers`, and to lead `dids` when they are in it: `identity.ownDids` (every DID
+   * that is them, so an answer given from their other device is theirs) or one DID.
    */
   me?: string | readonly string[] | null;
-  /**
-   * `profileStore.profiles` (or `spaceStore.members`) — one entry per person, carrying the device
-   * keys seen for them. Given, an involvement held by any of a person's keys counts as the person in
-   * every `dids` list and in each `PersonOn.person`, so somebody on two computers is one face and one
-   * filter chip. `people[].did`, `pairs` and the per-semantic lists keep the key each involvement was
-   * written under: that is what unticking removes and what a workflow judges.
-   */
-  profiles?: unknown;
   /**
    * Only these records count towards `dids` — the people on a board's cards, or a month's events.
    * `byNode` still answers for every record. Omit for everyone on anything.
@@ -84,7 +76,7 @@ export interface InvolvementOptions {
 export interface PersonOn {
   /** The DID the involvement was written under — a device key, usually. */
   did: string;
-  /** The person that DID speaks for, given `profiles`; else `did`. What a face is looked up by. */
+  /** The person that DID speaks for, as the host knows it; else `did`. */
   person: string;
   kind: string;
   name: string;
@@ -116,7 +108,7 @@ export const TONE_BY_SEMANTIC: Record<string, string> = { reviewing: 'warning' }
 
 export interface NodeInvolvement {
   people: PersonOn[];
-  /** Everyone on it who has not declined, as persons given `profiles` — what a people filter matches. */
+  /** Everyone on it who has not declined, as persons — what a people filter matches. */
   dids: string[];
   responsible: string[];
   reviewing: string[];
@@ -169,16 +161,21 @@ function newestAnswers(
   return new Set(newest.values());
 }
 
-export function involvement(options: InvolvementOptions | null | undefined): InvolvementView {
+/**
+ * An involvement held by any of a person's devices counts as the person (`host.personOf`) in every
+ * `dids` list and in each `PersonOn.person`, so somebody on two devices is one face and one filter
+ * chip. `people[].did`, `pairs` and the per-semantic lists keep the DID each involvement was written
+ * under: that is what unticking removes and what a workflow judges.
+ */
+export function involvement(
+  options: InvolvementOptions | null | undefined,
+  host: FunctionHost = NO_FUNCTION_HOST,
+): InvolvementView {
   const types = asRows<InvolvementKindInput>(options?.types).filter((t) => t && t.slug);
   const bySlug = new Map(types.map((t) => [t.slug, t]));
   const rows = asRows<InvolvementRowInput>(options?.rows).filter((r) => r && typeof r === 'object');
   const self = selfDids(options?.me);
-  const known = byAnyDid<{ did?: unknown; devices?: unknown }>(options?.profiles);
-  const personOf = (did: string) => {
-    const person = known.get(did)?.did;
-    return typeof person === 'string' && person ? person : did;
-  };
+  const personOf = (did: string) => host.personOf(did) || did;
   const counted = Array.isArray(options?.nodes) ? new Set(options.nodes) : null;
   const answer = newestAnswers(rows, bySlug, (did) => (self.has(did) ? '\u0000me' : personOf(did)));
 

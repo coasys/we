@@ -9,7 +9,7 @@
  */
 import { parseWeights, voiceSetting } from '@we/graph-expanders';
 
-import { byAnyDid, selfDids } from '../personProfile';
+import { selfDids } from '../personProfile';
 
 interface ProfileRow {
   did?: string;
@@ -47,8 +47,8 @@ const shortDid = (did: string) => (did.length > 16 ? `${did.slice(0, 12)}…${di
 /**
  * The voices from a seed's summary, each with its face, its weight from the address and its share of
  * the say. Options: summary (what `onSeedSummary` reported), param (the address form), profiles
- * (profileStore.profiles — one entry per person, found by any of its device keys), me (me.dids, or
- * me.did).
+ * (identity.profiles, which answers a device's DID with its person's profile), me (identity.ownDids,
+ * or one DID).
  */
 export function voices(options: unknown): VoiceView[] {
   const { summary, param, profiles, me } = (options ?? {}) as {
@@ -58,7 +58,10 @@ export function voices(options: unknown): VoiceView[] {
     me?: unknown;
   };
   const rows = Array.isArray(summary?.voices) ? (summary.voices as VoiceRow[]) : [];
-  const byDid = byAnyDid<ProfileRow & { devices?: unknown }>(profiles);
+  const byDid = new Map<unknown, ProfileRow>();
+  for (const profile of Array.isArray(profiles) ? (profiles as ProfileRow[]) : []) {
+    if (profile && !byDid.has(profile.did)) byDid.set(profile.did, profile);
+  }
   const self = selfDids(me);
   // The reader's own voice is listed under their person; its weight may be under any of their DIDs.
   const selves = [...self];
@@ -90,7 +93,7 @@ export function voices(options: unknown): VoiceView[] {
  * The address form with one voice changed — or, with `only`, every listed voice at nothing but that one.
  * A voice back at full is left out, so a reader who puts everything back has a clean address. Options:
  * param (the address form now), did and weight (0–100), or only (a DID) with voices (the listed rows or
- * their DIDs), and me (me.dids).
+ * their DIDs), and me (identity.ownDids).
  *
  * The reader's own voice is written under the DID it is listed by — their person, which reads the same
  * on every computer of theirs — and whatever stood under their other DIDs goes, so a voice put back to

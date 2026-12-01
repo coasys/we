@@ -7,7 +7,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCredential } from '../src/shared/credential';
-import { byAnyDid, onePerPerson, profileAsPerson, selfDids } from '../src/shared/personProfile';
+import { onePerPerson, profileAsPerson, selfDids } from '../src/shared/personProfile';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { createProfileStore, type ProfileStore } from '../src/shared/stores/ProfileStore';
 import { reactivityPorts } from './support/engines';
@@ -68,7 +68,7 @@ describe('profileAsPerson', () => {
   });
 });
 
-describe('onePerPerson — space members and the profile list', () => {
+describe('onePerPerson — the host’s own list of members', () => {
   const answers: Record<string, ReturnType<typeof profile> & { device?: string }> = {
     [LAPTOP]: { ...profile(PERSON, 'Robin'), device: LAPTOP },
     [DESKTOP]: { ...profile(PERSON, 'Robin'), device: DESKTOP },
@@ -83,69 +83,6 @@ describe('onePerPerson — space members and the profile list', () => {
 
   it('drops a key with no profile yet rather than listing it under nobody', () => {
     expect(onePerPerson(['did:key:z6MkTestUnknown', LONER], profileFor)).toEqual([profile(LONER, 'Sam')]);
-  });
-
-  it('finds a person by the person or by any of their keys', () => {
-    const index = byAnyDid<{ did: string; devices?: string[] }>(onePerPerson([LAPTOP, DESKTOP, LONER], profileFor));
-    expect(index.get(LAPTOP)?.did).toBe(PERSON);
-    expect(index.get(DESKTOP)?.did).toBe(PERSON);
-    expect(index.get(PERSON)?.did).toBe(PERSON);
-    expect(index.get(LONER)?.did).toBe(LONER);
-    expect(byAnyDid(undefined).size).toBe(0);
-  });
-
-  it('reads the viewer from a list or a single DID, ignoring blanks', () => {
-    expect([...selfDids([DESKTOP, LAPTOP, PERSON])]).toEqual([DESKTOP, LAPTOP, PERSON]);
-    expect([...selfDids(DESKTOP)]).toEqual([DESKTOP]);
-    expect([...selfDids(['', null, LAPTOP])]).toEqual([LAPTOP]);
-    expect(selfDids(undefined).size).toBe(0);
-  });
-});
-
-describe('profileAsPerson', () => {
-  const byPerson = profile(PERSON, 'Robin');
-  const byDevice = profile(LAPTOP, 'Laptop');
-
-  it("answers a device author with the person's profile, under the person, keeping the device", () => {
-    expect(profileAsPerson(LAPTOP, PERSON, byPerson, byDevice)).toEqual({ ...byPerson, did: PERSON, device: LAPTOP });
-  });
-
-  it("stands the device's profile in while the person has published nothing, still under the person", () => {
-    const empty = profile(PERSON, '');
-    expect(profileAsPerson(LAPTOP, PERSON, empty, byDevice)).toEqual({ ...byDevice, did: PERSON, device: LAPTOP });
-    expect(profileAsPerson(LAPTOP, PERSON, undefined, byDevice)).toEqual({ ...byDevice, did: PERSON, device: LAPTOP });
-  });
-
-  it('leaves an author who is their own person exactly as it was', () => {
-    expect(profileAsPerson(LONER, LONER, undefined, profile(LONER, 'Sam'))).toEqual(profile(LONER, 'Sam'));
-    expect(profileAsPerson(LAPTOP, PERSON, undefined, undefined)).toBeUndefined();
-  });
-});
-
-describe('onePerPerson — space members and the profile list', () => {
-  const answers: Record<string, ReturnType<typeof profile> & { device?: string }> = {
-    [LAPTOP]: { ...profile(PERSON, 'Robin'), device: LAPTOP },
-    [DESKTOP]: { ...profile(PERSON, 'Robin'), device: DESKTOP },
-    [LONER]: profile(LONER, 'Sam'),
-  };
-  const profileFor = (did: string) => answers[did];
-
-  it("folds a person's member keys into one entry, the keys kept under it, in first-seen order", () => {
-    const members = onePerPerson([LONER, LAPTOP, DESKTOP, LAPTOP], profileFor);
-    expect(members).toEqual([profile(LONER, 'Sam'), { ...profile(PERSON, 'Robin'), devices: [LAPTOP, DESKTOP] }]);
-  });
-
-  it('drops a key with no profile yet rather than listing it under nobody', () => {
-    expect(onePerPerson(['did:key:z6MkTestUnknown', LONER], profileFor)).toEqual([profile(LONER, 'Sam')]);
-  });
-
-  it('finds a person by the person or by any of their keys', () => {
-    const index = byAnyDid<{ did: string; devices?: string[] }>(onePerPerson([LAPTOP, DESKTOP, LONER], profileFor));
-    expect(index.get(LAPTOP)?.did).toBe(PERSON);
-    expect(index.get(DESKTOP)?.did).toBe(PERSON);
-    expect(index.get(PERSON)?.did).toBe(PERSON);
-    expect(index.get(LONER)?.did).toBe(LONER);
-    expect(byAnyDid(undefined).size).toBe(0);
   });
 
   it('reads the viewer from a list or a single DID, ignoring blanks', () => {
@@ -241,7 +178,7 @@ describe.each(reactivityPorts)('ProfileStore — authors as persons, under %s', 
     published[DESKTOP] = profile(DESKTOP, '');
   });
 
-  it("lists a person once, with both computers' keys under them", async () => {
+  it("lists every DID a person writes under with the person's profile, and names no device", async () => {
     me = { did: 'did:key:z6MkTestViewer' };
     const store = mount();
     await store.fetchProfile(LAPTOP);
@@ -249,16 +186,25 @@ describe.each(reactivityPorts)('ProfileStore — authors as persons, under %s', 
     await store.fetchProfile(LONER);
     await settle();
 
-    const robin = store.profiles().filter((p) => p.did === PERSON);
-    expect(robin).toHaveLength(1);
-    expect(robin[0]).toMatchObject({ did: PERSON, name: 'Robin' });
-    expect(robin[0]?.devices).toEqual(expect.arrayContaining([LAPTOP, DESKTOP]));
-    expect(robin[0]).not.toHaveProperty('device');
-    expect(store.profiles().some((p) => p.did === LAPTOP || p.did === DESKTOP)).toBe(false);
-    // An agent that is its own person stays as it was, with no device list.
-    const sam = store.profiles().find((p) => p.did === LONER);
-    expect(sam).toMatchObject({ did: LONER, name: 'Sam' });
-    expect(sam).not.toHaveProperty('devices');
+    const byDid = new Map(store.profiles().map((p) => [p.did, p]));
+    // A device's DID finds the person, so a record's author is found whichever device wrote it.
+    for (const did of [LAPTOP, DESKTOP, PERSON]) expect(byDid.get(did)).toMatchObject({ did, name: 'Robin' });
+    for (const entry of store.profiles()) {
+      expect(entry).not.toHaveProperty('device');
+      expect(entry).not.toHaveProperty('devices');
+    }
+    expect(byDid.get(LONER)).toMatchObject({ did: LONER, name: 'Sam' });
+  });
+
+  it("draws a person who has published nothing as their device, under the person's DID too", async () => {
+    me = { did: 'did:key:z6MkTestViewer' };
+    const store = mount();
+    await store.fetchProfile(SILENT_DEVICE);
+    await settle();
+    const byDid = new Map(store.profiles().map((p) => [p.did, p]));
+    expect(byDid.get(SILENT_PERSON)).toMatchObject({ did: SILENT_PERSON, name: 'Kit' });
+    expect(byDid.get(SILENT_DEVICE)).toMatchObject({ did: SILENT_DEVICE, name: 'Kit' });
+    expect(store.didsOf(SILENT_PERSON)).toEqual(expect.arrayContaining([SILENT_PERSON, SILENT_DEVICE]));
   });
 
   it('asks the backend once per key, however often the author is read', async () => {

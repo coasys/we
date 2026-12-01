@@ -430,8 +430,28 @@ export interface ModuleFunction {
   doc: string;
   /** A call as an expression would write it. */
   example: string;
+  /**
+   * Called with the options a template wrote and, second, what the host lends every function
+   * ({@link FunctionHost}). A function that reads nothing from the host takes the options alone.
+   */
   fn: (...args: never[]) => unknown;
 }
+
+/**
+ * What a host lends a function beside the options a template wrote: answers the template cannot
+ * spell, because they are not in any value it can read.
+ */
+export interface FunctionHost {
+  /**
+   * The person a DID speaks for: a device's person, where the host knows one, and otherwise the DID
+   * itself. Two of a person's devices answer the same, so a function counting people (votes,
+   * reactions) counts each once. A host that has no persons answers every DID as itself.
+   */
+  personOf: (did: string) => string;
+}
+
+/** The host a function is given when nobody lends one: every DID its own person. */
+export const NO_FUNCTION_HOST: FunctionHost = { personOf: (did) => did };
 
 /** An application embedded in an iframe — see {@link ModuleContributions.embed}. */
 export interface ModuleEmbed {

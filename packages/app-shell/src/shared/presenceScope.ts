@@ -134,18 +134,17 @@ function mergeReports(reports: Peer[]): Peer {
 }
 
 /**
- * A peer drawn as its person: the profile its device is answered with, `did` kept as the device that
- * is present, and `person` the DID that device speaks for (the device itself when it speaks for
- * nobody else).
+ * A peer drawn as its person: the profile its device is answered with, and `did` kept as the device
+ * that is present.
  *
  * Presence stays per device — each computer beats on its own, so one person on two computers is two
- * peers with one `person`. What a template does with that is `p.did in me.dids` to leave out every
- * computer of the viewer's, and `p.person` to count or key people rather than computers.
+ * peers drawn alike. A template leaves out every device of the viewer's with
+ * `!(p.did in identity.ownDids)`.
  */
 export function presentAs(
   peer: Peer,
   profileFor: (did: string) => AgentProfileSummary | undefined,
-): Peer & Partial<AgentProfileSummary> & { did: string; person: string } {
-  const profile = profileFor(peer.agentId);
-  return { ...peer, ...profile, did: peer.agentId, person: profile?.did ?? peer.agentId };
+): Peer & Partial<AgentProfileSummary> & { did: string } {
+  const { device: _signer, devices: _keys, ...profile } = profileFor(peer.agentId) ?? {};
+  return { ...peer, ...profile, did: peer.agentId };
 }

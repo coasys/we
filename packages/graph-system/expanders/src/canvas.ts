@@ -288,7 +288,7 @@ export interface CanvasSeedOptions {
     /** DIDs whose reactions are ignored — a reader's muted list. */
     excludeAuthors?: string[];
     /**
-     * The reader's DIDs (`me.dids`, this device first) or one DID, so each card also carries what they
+     * The reader's DIDs (`identity.ownDids`, this device first) or one DID, so each card also carries what they
      * themselves gave — `weightMine` — and their devices count as one voice, kept under their person
      * (the last DID) so a weight or a mute reads the same on every one of their computers.
      */

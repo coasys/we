@@ -208,6 +208,84 @@
         }
       ]
     },
+    "devices": {
+      "me": "did:example:me",
+      "persons": {
+        "did:example:me": "did:example:mae",
+        "did:example:me-phone": "did:example:mae",
+        "did:example:ada": "did:example:ada-person",
+        "did:example:ada-laptop": "did:example:ada-person"
+      },
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada-person",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada"
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:ada-laptop", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-ada",
+          "fields": {
+            "did": "did:example:ada-laptop"
+          }
+        }
+      ]
+    },
     "unnamed": {
       "me": "did:example:me",
       "profiles": [
@@ -4182,6 +4260,69 @@
         },
         "identity.ownProfileLoaded": true,
         "identity.memberDids": ["did:example:me"]
+      }
+    },
+    {
+      "id": "identity.devices-are-their-person",
+      "profile": "identity",
+      "note": "A person writing from two devices is one member, is found under each device’s DID with their profile, is muted under every DID the host knows, and is the viewing person under all of theirs.",
+      "world": "devices",
+      "address": "/space/garden",
+      "observe": ["identity.profiles", "identity.memberDids", "identity.mutedDids", "identity.ownDids"],
+      "state": {
+        "identity.profiles": [
+          {
+            "bio": "",
+            "did": "did:example:ada",
+            "firstName": "Ada",
+            "handle": "ada",
+            "lastName": "Lind",
+            "name": "Ada Lind"
+          },
+          {
+            "bio": "",
+            "did": "did:example:ada-laptop",
+            "firstName": "Ada",
+            "handle": "ada",
+            "lastName": "Lind",
+            "name": "Ada Lind"
+          },
+          {
+            "bio": "",
+            "did": "did:example:ada-person",
+            "firstName": "Ada",
+            "handle": "ada",
+            "lastName": "Lind",
+            "name": "Ada Lind"
+          },
+          {
+            "bio": "",
+            "did": "did:example:bo",
+            "firstName": "",
+            "handle": "bo",
+            "lastName": "",
+            "name": "bo"
+          },
+          {
+            "bio": "",
+            "did": "did:example:mae",
+            "firstName": "Mae",
+            "handle": "mae",
+            "lastName": "Rivers",
+            "name": "Mae Rivers"
+          },
+          {
+            "bio": "",
+            "did": "did:example:me",
+            "firstName": "Mae",
+            "handle": "mae",
+            "lastName": "Rivers",
+            "name": "Mae Rivers"
+          }
+        ],
+        "identity.memberDids": ["did:example:mae", "did:example:ada-person", "did:example:bo"],
+        "identity.mutedDids": ["did:example:ada", "did:example:ada-laptop", "did:example:ada-person"],
+        "identity.ownDids": ["did:example:me", "did:example:me-phone", "did:example:mae"]
       }
     },
     {

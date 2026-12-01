@@ -192,7 +192,8 @@ const everything = (record: string) => `filter(${record}.signals, { author: { no
  * Off the overlaid list, not the raw one: a heart that fills a second after its count moves reads
  * as somebody else's reaction arriving rather than as your own registering.
  */
-const mineOfType = (record: string, as: string) => `count(filter(${forType(record, as)}, { author: me.did }))`;
+const mineOfType = (record: string, as: string) =>
+  `count(filter(${forType(record, as)}, { author: identity.ownDids }))`;
 
 /**
  * The set of types this display draws, which is the whole of what `showUnused` decides.
@@ -355,7 +356,7 @@ function control(opts: Resolved, as: string): SchemaNode {
       ...(opts.size && { size: opts.size }),
       signalType: { $: as },
       signals: { $: forType(opts.record, as) },
-      myDids: { $: 'me.dids' },
+      myDids: { $: 'identity.ownDids' },
       ...(opts.readOnly
         ? {}
         : {
@@ -485,7 +486,7 @@ const SEARCH = 'reactorSearch';
 
 /** Who reacted with this type, joined to their faces and names — see the `reactors` host function. */
 const reactorsOf = (record: string, as: string, search?: string) =>
-  `reactors({ signals: ${forType(record, as)}, profiles: identity.profiles, me: me.did${
+  `reactors({ signals: ${forType(record, as)}, profiles: identity.profiles, me: identity.ownDids${
     search ? `, search: local.${search}` : ''
   } })`;
 
@@ -1216,7 +1217,7 @@ function totalMark(opts: Resolved): SchemaNode {
     props: {
       icon: 'smiley',
       count: { $: `signalTally({ signals: ${everything(opts.record)} })` },
-      mine: { $: `count(filter(${opts.record}.signals, { author: me.did }))` },
+      mine: { $: `count(filter(${opts.record}.signals, { author: identity.ownDids }))` },
       ...(opts.size && { size: opts.size }),
       label: 'Reactions',
       ...(opts.readOnly ? {} : { onPress: { $setLocal: MODAL_OPEN, value: true } }),

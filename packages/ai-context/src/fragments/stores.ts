@@ -313,7 +313,7 @@ export const storeEntries: StoreEntry[] = [
       pendingAvatar: { type: 'string' },
       profiles: {
         type: 'array',
-        properties: ['did', 'devices', 'firstName', 'lastName', 'handle', 'bio', 'avatar', 'coverImage', 'location'],
+        properties: ['did', 'firstName', 'lastName', 'handle', 'bio', 'avatar', 'coverImage', 'location'],
       },
       ownProfile: {
         type: 'object',

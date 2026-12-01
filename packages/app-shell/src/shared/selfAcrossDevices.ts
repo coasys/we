@@ -4,8 +4,8 @@
  * A record's `author` is the device that signed it, so a post written on my other
  * computer has an author that is not `me.did`. A person with a key log is every device key that log
  * has listed, and the person's own DID besides, so one test answers "is this me" for anything that
- * names an agent: `author in me.dids` for a record a device signed, `m.did in me.dids` for a member or
- * a profile, which are listed one per person (see `spaceStore.members`, `profileStore.profiles`).
+ * names an agent: `X in identity.ownDids`, for a record a device signed and for a member, who is
+ * listed under the person.
  *
  * Revoked devices stay in `dids`: what a device wrote while it spoke for the person stays theirs. The
  * backend flags a revoked key's record unless it already held that record before the revocation.

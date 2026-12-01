@@ -27,7 +27,7 @@ export function profileAsPerson(
 /**
  * A list of agents as one entry per person, each carrying the device keys it was seen under.
  *
- * `dids` are whatever the list is made of — the cache's keys, a space's member keys — and
+ * `dids` are whatever the list is made of — a space's member keys — and
  * `profileFor` answers each as its person (see above), so two computers of one person fold into one
  * entry: its `did` is the person, its `devices` every key that spoke for them. The entry's profile is
  * the one its first device is drawn with, so a list and a byline never disagree about a name. An
@@ -56,26 +56,9 @@ export function onePerPerson(
 }
 
 /**
- * The DIDs that are the viewer, from `me.dids` (a list) or `me.did` (one) — what a host function's
+ * The DIDs that are the viewer, from `identity.ownDids` (a list) or one DID — what a host function's
  * `me` option is handed. See `shared/selfAcrossDevices.ts`.
  */
 export function selfDids(me: unknown): Set<string> {
   return new Set((Array.isArray(me) ? me : [me]).filter((did): did is string => typeof did === 'string' && did !== ''));
-}
-
-/**
- * A list of people indexed by every DID that names them: each entry's own `did` and each of its
- * `devices`. A record names the device that wrote it; a list one entry per person names the person,
- * and this is the join between them.
- */
-export function byAnyDid<T extends { did?: unknown; devices?: unknown }>(rows: unknown): Map<string, T> {
-  const index = new Map<string, T>();
-  for (const row of Array.isArray(rows) ? (rows as T[]) : []) {
-    if (typeof row?.did !== 'string' || !row.did) continue;
-    index.set(row.did, row);
-    for (const device of Array.isArray(row.devices) ? row.devices : []) {
-      if (typeof device === 'string' && !index.has(device)) index.set(device, row);
-    }
-  }
-  return index;
 }

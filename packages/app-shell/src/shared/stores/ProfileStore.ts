@@ -14,7 +14,7 @@ import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { createKeyedSignals } from '../keyedSignals';
-import { onePerPerson, profileAsPerson } from '../personProfile';
+import { profileAsPerson } from '../personProfile';
 import type { PlatformPort } from '../platform/port';
 import { provideModuleHostServices } from '../registries/moduleHostServices';
 import type { Toasts } from '../toasts';
@@ -26,10 +26,11 @@ import type { SessionStore } from './SessionStore';
 export interface ProfileStore {
   // State
   /**
-   * Everybody whose profile has been fetched (own + peers), **one entry per person**: a person who
-   * writes from two computers is one entry whose `did` is the person and whose `devices` are the keys
-   * seen for them. A record names a device as its author, so find its author with
-   * `p.did == author || author in p.devices` — or, from code, `profileFor(author)`.
+   * Everybody whose profile has been fetched (own + peers), as `identity.profiles` lists them: one
+   * entry per DID the host knows, each answered with the profile of the person that DID speaks for. A
+   * record names the device that signed it as its author, so a person who writes from two computers
+   * is listed under each device's DID and under their own, with the same profile: looking an author
+   * up by DID finds the person whichever device wrote it. No entry names a device or lists one.
    */
   profiles: Accessor<AgentProfileSummary[]>;
   /**
@@ -52,6 +53,11 @@ export interface ProfileStore {
    * so this is for code that groups or compares authors without drawing them.
    */
   personOf: (did: string) => string;
+  /**
+   * Every DID this host knows to speak for `person`: the person's own and each device key resolved
+   * to them so far. Reactive, so a list built from it grows as authors are resolved.
+   */
+  didsOf: (person: string) => string[];
   /** The current user's own profile, derived from the cache. */
   ownProfile: Accessor<AgentProfileSummary | undefined>;
   /**
@@ -247,6 +253,8 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
    * fetched; a key nobody lists never appears here, and reads as its own person.
    */
   const personByKey = createKeyedSignals<string, string>(reactivity);
+  /** The same answers as one map, for a list that has to read every key the host has resolved. */
+  const [resolvedPersons, setResolvedPersons] = signal<Record<string, string>>({});
   /** The keys being asked about, and those answered with a person: never asked again. */
   const personAsked = new Set<string>();
   /**
@@ -273,7 +281,11 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
           return;
         }
         personMissedAt.delete(did);
-        personByKey.set(did, person);
+        batch(() => {
+          personByKey.set(did, person);
+          const prev = untrack(resolvedPersons);
+          if (prev[did] !== person) setResolvedPersons({ ...prev, [did]: person });
+        });
         void fetchProfile(person);
       })
       .catch((err) => {
@@ -290,6 +302,8 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
     // person in every list from the first frame.
     const me = session.me();
     if (me?.person && did !== me.person && me.dids?.includes(did)) return me.person;
+    // Asked here as well as on a profile read: a function counting people reads only this.
+    resolvePerson(did);
     return personByKey.get(did) ?? did;
   };
 
@@ -310,12 +324,37 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
    * The cache as a list of people — see `ProfileStore.profiles`. The cache itself stays keyed by
    * whatever DID was fetched, which is what `profileFor` and every write path read.
    */
-  const profiles = memo<AgentProfileSummary[]>(() =>
-    onePerPerson(
-      cached().map((profile) => profile.did),
-      profileFor,
-    ),
-  );
+  const didsOf = (person: string): string[] => {
+    if (!person) return [];
+    const dids = new Set([person]);
+    const me = session.me();
+    if (me?.person === person) for (const did of me.dids ?? []) dids.add(did);
+    for (const [key, of] of Object.entries(resolvedPersons())) if (of === person) dids.add(key);
+    return [...dids];
+  };
+
+  /**
+   * The cache as `identity.profiles` lists it — see `ProfileStore.profiles`. Every DID fetched, and
+   * every person a fetched key was resolved to, each answered as its person. A person's own entry is
+   * drawn as their devices are, so a person who has published nothing yet reads as their device's
+   * profile under every DID, the person's included.
+   */
+  const profiles = memo<AgentProfileSummary[]>(() => {
+    const dids = new Set(cached().map((profile) => profile.did));
+    for (const person of Object.values(resolvedPersons())) dids.add(person);
+    const out: AgentProfileSummary[] = [];
+    for (const did of dids) {
+      if (!did) continue;
+      const person = personOf(did);
+      // A person is drawn through one of their devices, the same answer a byline gets.
+      const through = person === did ? (didsOf(person).find((key) => key !== person) ?? did) : did;
+      const answer = profileFor(through);
+      if (!answer) continue;
+      const { device: _signer, devices: _keys, ...profile } = answer;
+      out.push({ ...profile, did });
+    }
+    return out;
+  });
 
   // In-flight deduplication for fetchProfile — prevents concurrent fetches for the same DID
   const inflightFetches = new Map<string, Promise<void>>();
@@ -774,6 +813,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
     profiles,
     profileFor,
     personOf,
+    didsOf,
     ownProfile,
     ownProfileLoaded,
     needsName,

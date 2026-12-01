@@ -35,10 +35,10 @@ const profiles: Record<string, AgentProfileSummary> = {
 };
 const profileFor = (did: string) => profiles[did];
 
-/** `!(p.did in me.dids)` — the filter every "who else is here" list uses — evaluated as a template would. */
-function others(online: unknown[], me: { did: string; dids: string[] }): { did: string }[] {
-  const roots: Record<string, unknown> = { me, presenceStore: { online } };
-  return evaluateExpression(parseExpression('presenceStore.online.filter(p, !(p.did in me.dids))'), {
+/** `!(p.did in identity.ownDids)` — the filter every "who else is here" list uses — evaluated as a template would. */
+function others(online: unknown[], ownDids: string[]): { did: string }[] {
+  const roots: Record<string, unknown> = { identity: { ownDids }, presence: { online } };
+  return evaluateExpression(parseExpression('presence.online.filter(p, !(p.did in identity.ownDids))'), {
     root: (name) => ({ bound: name in roots, value: roots[name] }),
     call: (name, args) =>
       listFunctions()
@@ -48,33 +48,35 @@ function others(online: unknown[], me: { did: string; dids: string[] }): { did: 
 }
 
 describe('presentAs', () => {
-  it('draws a device as its person and keeps the device as the peer', () => {
-    expect(presentAs(peer(LAPTOP), profileFor)).toMatchObject({ did: LAPTOP, person: PERSON, name: 'Robin' });
+  it('draws a device as its person, keeps the device as the peer, and names no device', () => {
+    const drawn = presentAs(peer(LAPTOP), profileFor);
+    expect(drawn).toMatchObject({ did: LAPTOP, name: 'Robin' });
+    expect(drawn).not.toHaveProperty('device');
   });
 
-  it('gives two computers of one person one `person`, and stays two peers', () => {
+  it('draws two computers of one person alike, and stays two peers', () => {
     const online = [peer(DESKTOP), peer(LAPTOP)].map((p) => presentAs(p, profileFor));
-    expect(online.map((p) => p.did)).toEqual([DESKTOP, LAPTOP]);
-    expect(new Set(online.map((p) => p.person))).toEqual(new Set([PERSON]));
+    expect(online.map((p) => [p.did, p.name])).toEqual([
+      [DESKTOP, 'Robin'],
+      [LAPTOP, 'Robin'],
+    ]);
   });
 
   it('leaves a peer that is its own person, or has no profile yet, as itself', () => {
-    expect(presentAs(peer(ANA), profileFor)).toMatchObject({ did: ANA, person: ANA, name: 'Ana' });
-    expect(presentAs(peer(NEWCOMER), profileFor)).toMatchObject({ did: NEWCOMER, person: NEWCOMER });
+    expect(presentAs(peer(ANA), profileFor)).toMatchObject({ did: ANA, name: 'Ana' });
+    expect(presentAs(peer(NEWCOMER), profileFor)).toMatchObject({ did: NEWCOMER });
   });
 });
 
 describe('who else is here', () => {
   it('leaves out my other computer as well as this one', () => {
     const online = [peer(DESKTOP), peer(LAPTOP), peer(ANA)].map((p) => presentAs(p, profileFor));
-    const me = { did: DESKTOP, dids: [DESKTOP, LAPTOP, PERSON] };
-    expect(others(online, me).map((p) => p.did)).toEqual([ANA]);
+    expect(others(online, [DESKTOP, LAPTOP, PERSON]).map((p) => p.did)).toEqual([ANA]);
   });
 
   it('counts my laptop as somebody else when it is not one of mine', () => {
     // Before the device was linked to the person, the laptop was a stranger — and is listed as one.
     const online = [peer(DESKTOP), peer(LAPTOP), peer(ANA)].map((p) => presentAs(p, profileFor));
-    const me = { did: DESKTOP, dids: [DESKTOP] };
-    expect(others(online, me).map((p) => p.did)).toEqual([LAPTOP, ANA]);
+    expect(others(online, [DESKTOP]).map((p) => p.did)).toEqual([LAPTOP, ANA]);
   });
 });

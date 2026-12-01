@@ -529,8 +529,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // nothing for anybody who has not been fetched yet.
     profileFor: WIRING,
     // Host plumbing for grouping authors by person in code. A template reaches the same answer
-    // through `$agent` (`author.did` is the person) and `$me.person` / `$me.dids`.
+    // through `$agent` and `identity.profiles`, which answer a device's DID as its person, and
+    // `identity.ownDids`, which holds every DID that is the viewing person.
     personOf: WIRING,
+    didsOf: WIRING,
     ownProfile: state('identity'),
     ownProfileLoaded: state('identity'),
     fetchProfile: ambient('identity'),

@@ -55,9 +55,8 @@ const SESSION_TIMEOUT_MESSAGE =
  * (`did` is template-facing vocabulary: `$me.did`).
  *
  * `did` is this device's key, the `author` of everything it writes. `person` and `dids` are the same
- * agent across all of its computers (see `shared/selfAcrossDevices.ts`). `dids` holds every device key
- * and the person, so "is this me" is one test whatever names the agent: `author in me.dids` for a
- * record, `m.did in me.dids` for a member or a profile (listed one per person).
+ * agent across all of its devices (see `shared/selfAcrossDevices.ts`): host fields, which a template
+ * reads only as `identity.ownDids` — never on `me`.
  */
 export type SessionIdentity = AgentIdentity & {
   did?: string;

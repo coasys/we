@@ -50,7 +50,7 @@ export interface SignalControlProps {
    */
   signals?: SignalData[];
   /**
-   * Every DID that is the current user — `me.dids`: this device first, then their other devices,
+   * Every DID that is the current user — `identity.ownDids`: this device first, then their other devices,
    * then their person. A reaction given from their other computer is theirs, so the control shows it
    * as their value; where two of their devices both reacted, the newest wins (`compareWritten`), the
    * same one every reader and the next press's cleanup pick.

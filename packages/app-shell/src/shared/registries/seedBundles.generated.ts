@@ -4312,7 +4312,7 @@ export const seedBundles: Bundle[] = [
                                                             },
                                                             children: [
                                                               {
-                                                                $: "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Interpreted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did == me.did ? 'you' : author.name} · `",
+                                                                $: "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Interpreted from the conversation · run by ${author.name} · ` : generatedRun({ record: row }) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
                                                               },
                                                               {
                                                                 type: 'we-timestamp',
@@ -5124,7 +5124,7 @@ export const seedBundles: Bundle[] = [
                                                       searchable: true,
                                                       searchPlaceholder: 'Find a member',
                                                       items: {
-                                                        $: 'involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: me.did, said: row.assignee })',
+                                                        $: 'involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })',
                                                       },
                                                       onSelect: {
                                                         $invoke: 'spaceStore.setInvolvement',
@@ -5158,7 +5158,7 @@ export const seedBundles: Bundle[] = [
                                                         props: { size: 'xs', variant: 'solid' },
                                                         children: [
                                                           {
-                                                            $: 'count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[row.id].people)',
+                                                            $: 'count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id].people)',
                                                           },
                                                         ],
                                                       },
@@ -5190,7 +5190,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$each',
                                                     props: {
                                                       items: {
-                                                        $: 'spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[row.id].people.filter(p, p.kind == k.slug)))',
+                                                        $: 'spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id].people.filter(p, p.kind == k.slug)))',
                                                       },
                                                       as: 'part',
                                                     },
@@ -5211,7 +5211,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$each',
                                                             props: {
                                                               items: {
-                                                                $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[row.id].people.filter(p, p.kind == part.slug)',
+                                                                $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id].people.filter(p, p.kind == part.slug)',
                                                               },
                                                               as: 'holder',
                                                             },
@@ -5237,7 +5237,7 @@ export const seedBundles: Bundle[] = [
                                                                       minWidth: '0',
                                                                       truncate: true,
                                                                       text: {
-                                                                        $: "holder.did == me.did ? find(identity.profiles, { did: holder.did }).name + ' (you)' : find(identity.profiles, { did: holder.did }).name",
+                                                                        $: "holder.did in identity.ownDids ? find(identity.profiles, { did: holder.did }).name + ' (you)' : find(identity.profiles, { did: holder.did }).name",
                                                                       },
                                                                     },
                                                                   },
@@ -5245,7 +5245,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: '$if',
                                                                     props: {
                                                                       condition: {
-                                                                        $: '!holder.reflexive || holder.did == me.did',
+                                                                        $: '!holder.reflexive || holder.did in identity.ownDids',
                                                                       },
                                                                       then: {
                                                                         type: 'we-tooltip',
@@ -5310,7 +5310,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$if',
                                                     props: {
                                                       condition: {
-                                                        $: '!count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[row.id].people)',
+                                                        $: '!count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id].people)',
                                                       },
                                                       then: {
                                                         type: 'we-text',
@@ -6411,7 +6411,7 @@ export const seedBundles: Bundle[] = [
                                                                           signals: {
                                                                             $: 'filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } })',
                                                                           },
-                                                                          myDids: { $: 'me.dids' },
+                                                                          myDids: { $: 'identity.ownDids' },
                                                                           onSignal: {
                                                                             $if: {
                                                                               condition: { $: 'arg == null' },
@@ -6443,13 +6443,13 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total != 1',
+                                                                    $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total != 1',
                                                                   },
                                                                   then: {
                                                                     type: '$if',
                                                                     props: {
                                                                       condition: {
-                                                                        $: 'count(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                        $: 'count(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                       },
                                                                       then: {
                                                                         type: 'we-button',
@@ -6479,7 +6479,7 @@ export const seedBundles: Bundle[] = [
                                                                                 type: 'AvatarStack',
                                                                                 props: {
                                                                                   avatars: {
-                                                                                    $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people.map(p, { image: p.avatar, hash: p.did })',
+                                                                                    $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people.map(p, { image: p.avatar, hash: p.did })',
                                                                                   },
                                                                                   max: 4,
                                                                                   size: 'xs',
@@ -6495,7 +6495,7 @@ export const seedBundles: Bundle[] = [
                                                                                 },
                                                                                 children: [
                                                                                   {
-                                                                                    $: "`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total} ${plural(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total, 'person', 'people')}`",
+                                                                                    $: "`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total} ${plural(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total, 'person', 'people')}`",
                                                                                   },
                                                                                 ],
                                                                               },
@@ -6520,7 +6520,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total == 1 || sig.id in local.expandedReactors',
+                                                                    $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total == 1 || sig.id in local.expandedReactors',
                                                                   },
                                                                   enterTransition: [
                                                                     { type: 'reveal', duration: 200 },
@@ -6530,7 +6530,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: '$if',
                                                                     props: {
                                                                       condition: {
-                                                                        $: 'count(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                        $: 'count(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                       },
                                                                       then: {
                                                                         type: 'Column',
@@ -6540,7 +6540,7 @@ export const seedBundles: Bundle[] = [
                                                                             type: '$each',
                                                                             props: {
                                                                               items: {
-                                                                                $: 'filter(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 8)',
+                                                                                $: 'filter(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 8)',
                                                                               },
                                                                               as: 'sigWho',
                                                                             },
@@ -6629,7 +6629,7 @@ export const seedBundles: Bundle[] = [
                                                                             type: '$if',
                                                                             props: {
                                                                               condition: {
-                                                                                $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 8',
+                                                                                $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 8',
                                                                               },
                                                                               then: {
                                                                                 type: 'we-button',
@@ -6650,7 +6650,7 @@ export const seedBundles: Bundle[] = [
                                                                                     props: { fontSize: '100' },
                                                                                     children: [
                                                                                       {
-                                                                                        $: '`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 8} more…`',
+                                                                                        $: '`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 8} more…`',
                                                                                       },
                                                                                     ],
                                                                                   },
@@ -6670,7 +6670,7 @@ export const seedBundles: Bundle[] = [
                                                                                 },
                                                                                 children: [
                                                                                   {
-                                                                                    $: '`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).unresolved} more whose name has not loaded yet`',
+                                                                                    $: '`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).unresolved} more whose name has not loaded yet`',
                                                                                   },
                                                                                 ],
                                                                               },
@@ -6917,7 +6917,7 @@ export const seedBundles: Bundle[] = [
                                                                                   signals: {
                                                                                     $: 'filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } })',
                                                                                   },
-                                                                                  myDids: { $: 'me.dids' },
+                                                                                  myDids: { $: 'identity.ownDids' },
                                                                                   onSignal: {
                                                                                     $if: {
                                                                                       condition: { $: 'arg == null' },
@@ -6951,13 +6951,13 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total != 1',
+                                                                            $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total != 1',
                                                                           },
                                                                           then: {
                                                                             type: '$if',
                                                                             props: {
                                                                               condition: {
-                                                                                $: 'count(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                $: 'count(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                               },
                                                                               then: {
                                                                                 type: 'we-button',
@@ -6987,7 +6987,7 @@ export const seedBundles: Bundle[] = [
                                                                                         type: 'AvatarStack',
                                                                                         props: {
                                                                                           avatars: {
-                                                                                            $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people.map(p, { image: p.avatar, hash: p.did })',
+                                                                                            $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people.map(p, { image: p.avatar, hash: p.did })',
                                                                                           },
                                                                                           max: 4,
                                                                                           size: 'xs',
@@ -7003,7 +7003,7 @@ export const seedBundles: Bundle[] = [
                                                                                         },
                                                                                         children: [
                                                                                           {
-                                                                                            $: "`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total} ${plural(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total, 'person', 'people')}`",
+                                                                                            $: "`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total} ${plural(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total, 'person', 'people')}`",
                                                                                           },
                                                                                         ],
                                                                                       },
@@ -7028,7 +7028,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: "reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total == 1 || sig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
+                                                                            $: "reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total == 1 || sig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
                                                                           },
                                                                           enterTransition: [
                                                                             { type: 'reveal', duration: 200 },
@@ -7038,7 +7038,7 @@ export const seedBundles: Bundle[] = [
                                                                             type: '$if',
                                                                             props: {
                                                                               condition: {
-                                                                                $: 'count(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                $: 'count(reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                               },
                                                                               then: {
                                                                                 type: 'Column',
@@ -7052,7 +7052,7 @@ export const seedBundles: Bundle[] = [
                                                                                     type: '$each',
                                                                                     props: {
                                                                                       items: {
-                                                                                        $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).people',
+                                                                                        $: 'reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).people',
                                                                                       },
                                                                                       as: 'sigWho',
                                                                                     },
@@ -7144,7 +7144,7 @@ export const seedBundles: Bundle[] = [
                                                                                     type: '$if',
                                                                                     props: {
                                                                                       condition: {
-                                                                                        $: 'trim(local.reactorSearch) && reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved',
+                                                                                        $: 'trim(local.reactorSearch) && reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved',
                                                                                       },
                                                                                       then: {
                                                                                         type: 'we-text',
@@ -7154,7 +7154,7 @@ export const seedBundles: Bundle[] = [
                                                                                         },
                                                                                         children: [
                                                                                           {
-                                                                                            $: '`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
+                                                                                            $: '`${reactors({ signals: filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
                                                                                           },
                                                                                         ],
                                                                                       },
@@ -7906,7 +7906,9 @@ export const seedBundles: Bundle[] = [
                                                                       {
                                                                         type: '$if',
                                                                         props: {
-                                                                          condition: { $: 'focused.author == me.did' },
+                                                                          condition: {
+                                                                            $: 'focused.author in identity.ownDids',
+                                                                          },
                                                                           then: {
                                                                             type: 'Row',
                                                                             props: {
@@ -8222,7 +8224,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                     {
                                                                                                                                       condition:
                                                                                                                                         {
-                                                                                                                                          $: 'count(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                          $: 'count(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                         },
                                                                                                                                       then: {
                                                                                                                                         type: 'Column',
@@ -8241,7 +8243,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 {
                                                                                                                                                   items:
                                                                                                                                                     {
-                                                                                                                                                      $: 'filter(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 5)',
+                                                                                                                                                      $: 'filter(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 5)',
                                                                                                                                                     },
                                                                                                                                                   as: 'focusedSigFace',
                                                                                                                                                 },
@@ -8356,7 +8358,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 {
                                                                                                                                                   condition:
                                                                                                                                                     {
-                                                                                                                                                      $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 5',
+                                                                                                                                                      $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 5',
                                                                                                                                                     },
                                                                                                                                                   then: {
                                                                                                                                                     type: 'we-text',
@@ -8368,7 +8370,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                     children:
                                                                                                                                                       [
                                                                                                                                                         {
-                                                                                                                                                          $: '`${reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 5} more…`',
+                                                                                                                                                          $: '`${reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 5} more…`',
                                                                                                                                                         },
                                                                                                                                                       ],
                                                                                                                                                   },
@@ -8394,7 +8396,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                               $: 'signalTally({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), type: focusedSig })',
                                                                                                                             },
                                                                                                                           mine: {
-                                                                                                                            $: 'count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: me.did }))',
+                                                                                                                            $: 'count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids }))',
                                                                                                                           },
                                                                                                                           size: 'xs',
                                                                                                                           label:
@@ -8406,7 +8408,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                               $if: {
                                                                                                                                 condition:
                                                                                                                                   {
-                                                                                                                                    $: '(count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: me.did })) ? null : focusedSig.rangeMax) == null',
+                                                                                                                                    $: '(count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) == null',
                                                                                                                                   },
                                                                                                                                 then: {
                                                                                                                                   $invoke:
@@ -8422,7 +8424,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                     'ops.core.upsertSignal',
                                                                                                                                   args: [
                                                                                                                                     {
-                                                                                                                                      $: '{ node: focused.id, signalType: focusedSig.id, value: (count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: me.did })) ? null : focusedSig.rangeMax) }',
+                                                                                                                                      $: '{ node: focused.id, signalType: focusedSig.id, value: (count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) }',
                                                                                                                                     },
                                                                                                                                   ],
                                                                                                                                 },
@@ -8545,7 +8547,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 {
                                                                                                                                                   condition:
                                                                                                                                                     {
-                                                                                                                                                      $: 'count(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                      $: 'count(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                     },
                                                                                                                                                   then: {
                                                                                                                                                     type: 'Column',
@@ -8564,7 +8566,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             {
                                                                                                                                                               items:
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'filter(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 5)',
+                                                                                                                                                                  $: 'filter(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 5)',
                                                                                                                                                                 },
                                                                                                                                                               as: 'focusedSigFace',
                                                                                                                                                             },
@@ -8679,7 +8681,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             {
                                                                                                                                                               condition:
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 5',
+                                                                                                                                                                  $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 5',
                                                                                                                                                                 },
                                                                                                                                                               then: {
                                                                                                                                                                 type: 'we-text',
@@ -8691,7 +8693,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                 children:
                                                                                                                                                                   [
                                                                                                                                                                     {
-                                                                                                                                                                      $: '`${reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 5} more…`',
+                                                                                                                                                                      $: '`${reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 5} more…`',
                                                                                                                                                                     },
                                                                                                                                                                   ],
                                                                                                                                                               },
@@ -8717,7 +8719,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           $: 'signalTally({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), type: focusedSig })',
                                                                                                                                         },
                                                                                                                                       mine: {
-                                                                                                                                        $: 'count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: me.did }))',
+                                                                                                                                        $: 'count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids }))',
                                                                                                                                       },
                                                                                                                                       size: 'xs',
                                                                                                                                       label:
@@ -8777,7 +8779,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                         },
                                                                                                                                       myDids:
                                                                                                                                         {
-                                                                                                                                          $: 'me.dids',
+                                                                                                                                          $: 'identity.ownDids',
                                                                                                                                         },
                                                                                                                                       onSignal:
                                                                                                                                         {
@@ -9215,7 +9217,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                               },
                                                                                                                                             myDids:
                                                                                                                                               {
-                                                                                                                                                $: 'me.dids',
+                                                                                                                                                $: 'identity.ownDids',
                                                                                                                                               },
                                                                                                                                             onSignal:
                                                                                                                                               {
@@ -9256,7 +9258,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                               {
                                                                                                                                 condition:
                                                                                                                                   {
-                                                                                                                                    $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total != 1',
+                                                                                                                                    $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total != 1',
                                                                                                                                   },
                                                                                                                                 then: {
                                                                                                                                   type: '$if',
@@ -9264,7 +9266,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                     {
                                                                                                                                       condition:
                                                                                                                                         {
-                                                                                                                                          $: 'count(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                          $: 'count(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                         },
                                                                                                                                       then: {
                                                                                                                                         type: 'we-button',
@@ -9314,7 +9316,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                       {
                                                                                                                                                         avatars:
                                                                                                                                                           {
-                                                                                                                                                            $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people.map(p, { image: p.avatar, hash: p.did })',
+                                                                                                                                                            $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people.map(p, { image: p.avatar, hash: p.did })',
                                                                                                                                                           },
                                                                                                                                                         max: 4,
                                                                                                                                                         size: 'xs',
@@ -9334,7 +9336,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                     children:
                                                                                                                                                       [
                                                                                                                                                         {
-                                                                                                                                                          $: "`${reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total} ${plural(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total, 'person', 'people')}`",
+                                                                                                                                                          $: "`${reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total} ${plural(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total, 'person', 'people')}`",
                                                                                                                                                         },
                                                                                                                                                       ],
                                                                                                                                                   },
@@ -9362,7 +9364,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                               {
                                                                                                                                 condition:
                                                                                                                                   {
-                                                                                                                                    $: "reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total == 1 || focusedSig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
+                                                                                                                                    $: "reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total == 1 || focusedSig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
                                                                                                                                   },
                                                                                                                                 enterTransition:
                                                                                                                                   [
@@ -9381,7 +9383,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                     {
                                                                                                                                       condition:
                                                                                                                                         {
-                                                                                                                                          $: 'count(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                          $: 'count(reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                         },
                                                                                                                                       then: {
                                                                                                                                         type: 'Column',
@@ -9400,7 +9402,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 {
                                                                                                                                                   items:
                                                                                                                                                     {
-                                                                                                                                                      $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).people',
+                                                                                                                                                      $: 'reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).people',
                                                                                                                                                     },
                                                                                                                                                   as: 'focusedSigWho',
                                                                                                                                                 },
@@ -9517,7 +9519,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 {
                                                                                                                                                   condition:
                                                                                                                                                     {
-                                                                                                                                                      $: 'trim(local.reactorSearch) && reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved',
+                                                                                                                                                      $: 'trim(local.reactorSearch) && reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved',
                                                                                                                                                     },
                                                                                                                                                   then: {
                                                                                                                                                     type: 'we-text',
@@ -9531,7 +9533,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                     children:
                                                                                                                                                       [
                                                                                                                                                         {
-                                                                                                                                                          $: '`${reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
+                                                                                                                                                          $: '`${reactors({ signals: filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
                                                                                                                                                         },
                                                                                                                                                       ],
                                                                                                                                                   },
@@ -10842,7 +10844,7 @@ export const seedBundles: Bundle[] = [
                                                                                 type: '$if',
                                                                                 props: {
                                                                                   condition: {
-                                                                                    $: 'reply.author == me.did',
+                                                                                    $: 'reply.author in identity.ownDids',
                                                                                   },
                                                                                   then: {
                                                                                     type: 'Row',
@@ -11259,7 +11261,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 {
                                                                                                                                                   condition:
                                                                                                                                                     {
-                                                                                                                                                      $: 'count(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                      $: 'count(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                     },
                                                                                                                                                   then: {
                                                                                                                                                     type: 'Column',
@@ -11278,7 +11280,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             {
                                                                                                                                                               items:
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'filter(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 5)',
+                                                                                                                                                                  $: 'filter(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 5)',
                                                                                                                                                                 },
                                                                                                                                                               as: 'replySigFace',
                                                                                                                                                             },
@@ -11393,7 +11395,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             {
                                                                                                                                                               condition:
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 5',
+                                                                                                                                                                  $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 5',
                                                                                                                                                                 },
                                                                                                                                                               then: {
                                                                                                                                                                 type: 'we-text',
@@ -11405,7 +11407,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                 children:
                                                                                                                                                                   [
                                                                                                                                                                     {
-                                                                                                                                                                      $: '`${reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 5} more…`',
+                                                                                                                                                                      $: '`${reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 5} more…`',
                                                                                                                                                                     },
                                                                                                                                                                   ],
                                                                                                                                                               },
@@ -11431,7 +11433,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           $: 'signalTally({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), type: replySig })',
                                                                                                                                         },
                                                                                                                                       mine: {
-                                                                                                                                        $: 'count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: me.did }))',
+                                                                                                                                        $: 'count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids }))',
                                                                                                                                       },
                                                                                                                                       size: 'xs',
                                                                                                                                       label:
@@ -11443,7 +11445,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           $if: {
                                                                                                                                             condition:
                                                                                                                                               {
-                                                                                                                                                $: '(count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: me.did })) ? null : replySig.rangeMax) == null',
+                                                                                                                                                $: '(count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) == null',
                                                                                                                                               },
                                                                                                                                             then: {
                                                                                                                                               $invoke:
@@ -11459,7 +11461,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 'ops.core.upsertSignal',
                                                                                                                                               args: [
                                                                                                                                                 {
-                                                                                                                                                  $: '{ node: reply.id, signalType: replySig.id, value: (count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: me.did })) ? null : replySig.rangeMax) }',
+                                                                                                                                                  $: '{ node: reply.id, signalType: replySig.id, value: (count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) }',
                                                                                                                                                 },
                                                                                                                                               ],
                                                                                                                                             },
@@ -11583,7 +11585,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             {
                                                                                                                                                               condition:
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'count(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                  $: 'count(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                 },
                                                                                                                                                               then: {
                                                                                                                                                                 type: 'Column',
@@ -11602,7 +11604,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                         {
                                                                                                                                                                           items:
                                                                                                                                                                             {
-                                                                                                                                                                              $: 'filter(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 5)',
+                                                                                                                                                                              $: 'filter(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 5)',
                                                                                                                                                                             },
                                                                                                                                                                           as: 'replySigFace',
                                                                                                                                                                         },
@@ -11717,7 +11719,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                         {
                                                                                                                                                                           condition:
                                                                                                                                                                             {
-                                                                                                                                                                              $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 5',
+                                                                                                                                                                              $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 5',
                                                                                                                                                                             },
                                                                                                                                                                           then: {
                                                                                                                                                                             type: 'we-text',
@@ -11729,7 +11731,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                             children:
                                                                                                                                                                               [
                                                                                                                                                                                 {
-                                                                                                                                                                                  $: '`${reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 5} more…`',
+                                                                                                                                                                                  $: '`${reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 5} more…`',
                                                                                                                                                                                 },
                                                                                                                                                                               ],
                                                                                                                                                                           },
@@ -11755,7 +11757,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                       $: 'signalTally({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), type: replySig })',
                                                                                                                                                     },
                                                                                                                                                   mine: {
-                                                                                                                                                    $: 'count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: me.did }))',
+                                                                                                                                                    $: 'count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids }))',
                                                                                                                                                   },
                                                                                                                                                   size: 'xs',
                                                                                                                                                   label:
@@ -11815,7 +11817,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                     },
                                                                                                                                                   myDids:
                                                                                                                                                     {
-                                                                                                                                                      $: 'me.dids',
+                                                                                                                                                      $: 'identity.ownDids',
                                                                                                                                                     },
                                                                                                                                                   onSignal:
                                                                                                                                                     {
@@ -12269,7 +12271,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                           },
                                                                                                                                                         myDids:
                                                                                                                                                           {
-                                                                                                                                                            $: 'me.dids',
+                                                                                                                                                            $: 'identity.ownDids',
                                                                                                                                                           },
                                                                                                                                                         onSignal:
                                                                                                                                                           {
@@ -12310,7 +12312,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           {
                                                                                                                                             condition:
                                                                                                                                               {
-                                                                                                                                                $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total != 1',
+                                                                                                                                                $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total != 1',
                                                                                                                                               },
                                                                                                                                             then: {
                                                                                                                                               type: '$if',
@@ -12318,7 +12320,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 {
                                                                                                                                                   condition:
                                                                                                                                                     {
-                                                                                                                                                      $: 'count(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                      $: 'count(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                     },
                                                                                                                                                   then: {
                                                                                                                                                     type: 'we-button',
@@ -12368,7 +12370,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                   {
                                                                                                                                                                     avatars:
                                                                                                                                                                       {
-                                                                                                                                                                        $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people.map(p, { image: p.avatar, hash: p.did })',
+                                                                                                                                                                        $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people.map(p, { image: p.avatar, hash: p.did })',
                                                                                                                                                                       },
                                                                                                                                                                     max: 4,
                                                                                                                                                                     size: 'xs',
@@ -12388,7 +12390,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                 children:
                                                                                                                                                                   [
                                                                                                                                                                     {
-                                                                                                                                                                      $: "`${reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total} ${plural(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total, 'person', 'people')}`",
+                                                                                                                                                                      $: "`${reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total} ${plural(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total, 'person', 'people')}`",
                                                                                                                                                                     },
                                                                                                                                                                   ],
                                                                                                                                                               },
@@ -12416,7 +12418,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           {
                                                                                                                                             condition:
                                                                                                                                               {
-                                                                                                                                                $: "reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total == 1 || replySig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
+                                                                                                                                                $: "reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total == 1 || replySig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
                                                                                                                                               },
                                                                                                                                             enterTransition:
                                                                                                                                               [
@@ -12435,7 +12437,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 {
                                                                                                                                                   condition:
                                                                                                                                                     {
-                                                                                                                                                      $: 'count(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                      $: 'count(reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                     },
                                                                                                                                                   then: {
                                                                                                                                                     type: 'Column',
@@ -12454,7 +12456,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             {
                                                                                                                                                               items:
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).people',
+                                                                                                                                                                  $: 'reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).people',
                                                                                                                                                                 },
                                                                                                                                                               as: 'replySigWho',
                                                                                                                                                             },
@@ -12571,7 +12573,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             {
                                                                                                                                                               condition:
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'trim(local.reactorSearch) && reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved',
+                                                                                                                                                                  $: 'trim(local.reactorSearch) && reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved',
                                                                                                                                                                 },
                                                                                                                                                               then: {
                                                                                                                                                                 type: 'we-text',
@@ -12585,7 +12587,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                 children:
                                                                                                                                                                   [
                                                                                                                                                                     {
-                                                                                                                                                                      $: '`${reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
+                                                                                                                                                                      $: '`${reactors({ signals: filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
                                                                                                                                                                     },
                                                                                                                                                                   ],
                                                                                                                                                               },
@@ -14114,7 +14116,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                               {
                                                                                                                                 condition:
                                                                                                                                   {
-                                                                                                                                    $: 'reply2.author == me.did',
+                                                                                                                                    $: 'reply2.author in identity.ownDids',
                                                                                                                                   },
                                                                                                                                 then: {
                                                                                                                                   type: 'Row',
@@ -14624,7 +14626,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                             {
                                                                                                                                                                                                               condition:
                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                  $: 'count(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                                                                  $: 'count(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               then: {
                                                                                                                                                                                                                 type: 'Column',
@@ -14643,7 +14645,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                         {
                                                                                                                                                                                                                           items:
                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                              $: 'filter(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 5)',
+                                                                                                                                                                                                                              $: 'filter(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 5)',
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           as: 'reply2SigFace',
                                                                                                                                                                                                                         },
@@ -14758,7 +14760,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                         {
                                                                                                                                                                                                                           condition:
                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                              $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 5',
+                                                                                                                                                                                                                              $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 5',
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           then: {
                                                                                                                                                                                                                             type: 'we-text',
@@ -14770,7 +14772,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                             children:
                                                                                                                                                                                                                               [
                                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                                  $: '`${reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 5} more…`',
+                                                                                                                                                                                                                                  $: '`${reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 5} more…`',
                                                                                                                                                                                                                                 },
                                                                                                                                                                                                                               ],
                                                                                                                                                                                                                           },
@@ -14796,7 +14798,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                       $: 'signalTally({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), type: reply2Sig })',
                                                                                                                                                                                                     },
                                                                                                                                                                                                   mine: {
-                                                                                                                                                                                                    $: 'count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: me.did }))',
+                                                                                                                                                                                                    $: 'count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids }))',
                                                                                                                                                                                                   },
                                                                                                                                                                                                   size: 'xs',
                                                                                                                                                                                                   label:
@@ -14808,7 +14810,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                       $if: {
                                                                                                                                                                                                         condition:
                                                                                                                                                                                                           {
-                                                                                                                                                                                                            $: '(count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: me.did })) ? null : reply2Sig.rangeMax) == null',
+                                                                                                                                                                                                            $: '(count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) == null',
                                                                                                                                                                                                           },
                                                                                                                                                                                                         then: {
                                                                                                                                                                                                           $invoke:
@@ -14824,7 +14826,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                             'ops.core.upsertSignal',
                                                                                                                                                                                                           args: [
                                                                                                                                                                                                             {
-                                                                                                                                                                                                              $: '{ node: reply2.id, signalType: reply2Sig.id, value: (count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: me.did })) ? null : reply2Sig.rangeMax) }',
+                                                                                                                                                                                                              $: '{ node: reply2.id, signalType: reply2Sig.id, value: (count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) }',
                                                                                                                                                                                                             },
                                                                                                                                                                                                           ],
                                                                                                                                                                                                         },
@@ -14948,7 +14950,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                         {
                                                                                                                                                                                                                           condition:
                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                              $: 'count(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                                                                              $: 'count(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           then: {
                                                                                                                                                                                                                             type: 'Column',
@@ -14967,7 +14969,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                     {
                                                                                                                                                                                                                                       items:
                                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                                          $: 'filter(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 5)',
+                                                                                                                                                                                                                                          $: 'filter(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 5)',
                                                                                                                                                                                                                                         },
                                                                                                                                                                                                                                       as: 'reply2SigFace',
                                                                                                                                                                                                                                     },
@@ -15082,7 +15084,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                     {
                                                                                                                                                                                                                                       condition:
                                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                                          $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 5',
+                                                                                                                                                                                                                                          $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 5',
                                                                                                                                                                                                                                         },
                                                                                                                                                                                                                                       then: {
                                                                                                                                                                                                                                         type: 'we-text',
@@ -15094,7 +15096,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                         children:
                                                                                                                                                                                                                                           [
                                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                                              $: '`${reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 5} more…`',
+                                                                                                                                                                                                                                              $: '`${reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 5} more…`',
                                                                                                                                                                                                                                             },
                                                                                                                                                                                                                                           ],
                                                                                                                                                                                                                                       },
@@ -15120,7 +15122,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                   $: 'signalTally({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), type: reply2Sig })',
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               mine: {
-                                                                                                                                                                                                                $: 'count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: me.did }))',
+                                                                                                                                                                                                                $: 'count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids }))',
                                                                                                                                                                                                               },
                                                                                                                                                                                                               size: 'xs',
                                                                                                                                                                                                               label:
@@ -15180,7 +15182,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               myDids:
                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                  $: 'me.dids',
+                                                                                                                                                                                                                  $: 'identity.ownDids',
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               onSignal:
                                                                                                                                                                                                                 {
@@ -15637,7 +15639,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                       },
                                                                                                                                                                                                                     myDids:
                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                        $: 'me.dids',
+                                                                                                                                                                                                                        $: 'identity.ownDids',
                                                                                                                                                                                                                       },
                                                                                                                                                                                                                     onSignal:
                                                                                                                                                                                                                       {
@@ -15678,7 +15680,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                       {
                                                                                                                                                                                                         condition:
                                                                                                                                                                                                           {
-                                                                                                                                                                                                            $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total != 1',
+                                                                                                                                                                                                            $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total != 1',
                                                                                                                                                                                                           },
                                                                                                                                                                                                         then: {
                                                                                                                                                                                                           type: '$if',
@@ -15686,7 +15688,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                             {
                                                                                                                                                                                                               condition:
                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                  $: 'count(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                                                                  $: 'count(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               then: {
                                                                                                                                                                                                                 type: 'we-button',
@@ -15736,7 +15738,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                               {
                                                                                                                                                                                                                                 avatars:
                                                                                                                                                                                                                                   {
-                                                                                                                                                                                                                                    $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people.map(p, { image: p.avatar, hash: p.did })',
+                                                                                                                                                                                                                                    $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people.map(p, { image: p.avatar, hash: p.did })',
                                                                                                                                                                                                                                   },
                                                                                                                                                                                                                                 max: 4,
                                                                                                                                                                                                                                 size: 'xs',
@@ -15756,7 +15758,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                             children:
                                                                                                                                                                                                                               [
                                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                                  $: "`${reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total} ${plural(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total, 'person', 'people')}`",
+                                                                                                                                                                                                                                  $: "`${reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total} ${plural(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total, 'person', 'people')}`",
                                                                                                                                                                                                                                 },
                                                                                                                                                                                                                               ],
                                                                                                                                                                                                                           },
@@ -15784,7 +15786,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                       {
                                                                                                                                                                                                         condition:
                                                                                                                                                                                                           {
-                                                                                                                                                                                                            $: "reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total == 1 || reply2Sig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
+                                                                                                                                                                                                            $: "reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total == 1 || reply2Sig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
                                                                                                                                                                                                           },
                                                                                                                                                                                                         enterTransition:
                                                                                                                                                                                                           [
@@ -15803,7 +15805,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                             {
                                                                                                                                                                                                               condition:
                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                  $: 'count(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                                                                  $: 'count(reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               then: {
                                                                                                                                                                                                                 type: 'Column',
@@ -15822,7 +15824,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                         {
                                                                                                                                                                                                                           items:
                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                              $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).people',
+                                                                                                                                                                                                                              $: 'reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).people',
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           as: 'reply2SigWho',
                                                                                                                                                                                                                         },
@@ -15939,7 +15941,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                         {
                                                                                                                                                                                                                           condition:
                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                              $: 'trim(local.reactorSearch) && reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved',
+                                                                                                                                                                                                                              $: 'trim(local.reactorSearch) && reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved',
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           then: {
                                                                                                                                                                                                                             type: 'we-text',
@@ -15953,7 +15955,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                             children:
                                                                                                                                                                                                                               [
                                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                                  $: '`${reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
+                                                                                                                                                                                                                                  $: '`${reactors({ signals: filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
                                                                                                                                                                                                                                 },
                                                                                                                                                                                                                               ],
                                                                                                                                                                                                                           },
@@ -17584,7 +17586,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                         {
                                                                                                                                                                                           condition:
                                                                                                                                                                                             {
-                                                                                                                                                                                              $: 'reply3.author == me.did',
+                                                                                                                                                                                              $: 'reply3.author in identity.ownDids',
                                                                                                                                                                                             },
                                                                                                                                                                                           then: {
                                                                                                                                                                                             type: 'Row',
@@ -18094,7 +18096,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                       {
                                                                                                                                                                                                                                                                         condition:
                                                                                                                                                                                                                                                                           {
-                                                                                                                                                                                                                                                                            $: 'count(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                                                                                                                            $: 'count(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                         then: {
                                                                                                                                                                                                                                                                           type: 'Column',
@@ -18113,7 +18115,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                   {
                                                                                                                                                                                                                                                                                     items:
                                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                                        $: 'filter(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 5)',
+                                                                                                                                                                                                                                                                                        $: 'filter(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 5)',
                                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                                     as: 'reply3SigFace',
                                                                                                                                                                                                                                                                                   },
@@ -18228,7 +18230,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                   {
                                                                                                                                                                                                                                                                                     condition:
                                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                                        $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 5',
+                                                                                                                                                                                                                                                                                        $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 5',
                                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                                     then: {
                                                                                                                                                                                                                                                                                       type: 'we-text',
@@ -18240,7 +18242,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                       children:
                                                                                                                                                                                                                                                                                         [
                                                                                                                                                                                                                                                                                           {
-                                                                                                                                                                                                                                                                                            $: '`${reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 5} more…`',
+                                                                                                                                                                                                                                                                                            $: '`${reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 5} more…`',
                                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                                         ],
                                                                                                                                                                                                                                                                                     },
@@ -18266,7 +18268,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                 $: 'signalTally({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), type: reply3Sig })',
                                                                                                                                                                                                                                                               },
                                                                                                                                                                                                                                                             mine: {
-                                                                                                                                                                                                                                                              $: 'count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: me.did }))',
+                                                                                                                                                                                                                                                              $: 'count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids }))',
                                                                                                                                                                                                                                                             },
                                                                                                                                                                                                                                                             size: 'xs',
                                                                                                                                                                                                                                                             label:
@@ -18278,7 +18280,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                 $if: {
                                                                                                                                                                                                                                                                   condition:
                                                                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                                                                      $: '(count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: me.did })) ? null : reply3Sig.rangeMax) == null',
+                                                                                                                                                                                                                                                                      $: '(count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) == null',
                                                                                                                                                                                                                                                                     },
                                                                                                                                                                                                                                                                   then: {
                                                                                                                                                                                                                                                                     $invoke:
@@ -18294,7 +18296,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                       'ops.core.upsertSignal',
                                                                                                                                                                                                                                                                     args: [
                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                        $: '{ node: reply3.id, signalType: reply3Sig.id, value: (count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: me.did })) ? null : reply3Sig.rangeMax) }',
+                                                                                                                                                                                                                                                                        $: '{ node: reply3.id, signalType: reply3Sig.id, value: (count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) }',
                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                     ],
                                                                                                                                                                                                                                                                   },
@@ -18418,7 +18420,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                   {
                                                                                                                                                                                                                                                                                     condition:
                                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                                        $: 'count(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                                                                                                                                        $: 'count(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                                     then: {
                                                                                                                                                                                                                                                                                       type: 'Column',
@@ -18437,7 +18439,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                               {
                                                                                                                                                                                                                                                                                                 items:
                                                                                                                                                                                                                                                                                                   {
-                                                                                                                                                                                                                                                                                                    $: 'filter(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people, {}, 5)',
+                                                                                                                                                                                                                                                                                                    $: 'filter(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people, {}, 5)',
                                                                                                                                                                                                                                                                                                   },
                                                                                                                                                                                                                                                                                                 as: 'reply3SigFace',
                                                                                                                                                                                                                                                                                               },
@@ -18552,7 +18554,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                               {
                                                                                                                                                                                                                                                                                                 condition:
                                                                                                                                                                                                                                                                                                   {
-                                                                                                                                                                                                                                                                                                    $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total > 5',
+                                                                                                                                                                                                                                                                                                    $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total > 5',
                                                                                                                                                                                                                                                                                                   },
                                                                                                                                                                                                                                                                                                 then: {
                                                                                                                                                                                                                                                                                                   type: 'we-text',
@@ -18564,7 +18566,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                                   children:
                                                                                                                                                                                                                                                                                                     [
                                                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                                                        $: '`${reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total - 5} more…`',
+                                                                                                                                                                                                                                                                                                        $: '`${reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total - 5} more…`',
                                                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                                                     ],
                                                                                                                                                                                                                                                                                                 },
@@ -18590,7 +18592,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                             $: 'signalTally({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), type: reply3Sig })',
                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                         mine: {
-                                                                                                                                                                                                                                                                          $: 'count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: me.did }))',
+                                                                                                                                                                                                                                                                          $: 'count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids }))',
                                                                                                                                                                                                                                                                         },
                                                                                                                                                                                                                                                                         size: 'xs',
                                                                                                                                                                                                                                                                         label:
@@ -18650,7 +18652,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                         myDids:
                                                                                                                                                                                                                                                                           {
-                                                                                                                                                                                                                                                                            $: 'me.dids',
+                                                                                                                                                                                                                                                                            $: 'identity.ownDids',
                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                         onSignal:
                                                                                                                                                                                                                                                                           {
@@ -19107,7 +19109,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                 },
                                                                                                                                                                                                                                                                               myDids:
                                                                                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                                                                                  $: 'me.dids',
+                                                                                                                                                                                                                                                                                  $: 'identity.ownDids',
                                                                                                                                                                                                                                                                                 },
                                                                                                                                                                                                                                                                               onSignal:
                                                                                                                                                                                                                                                                                 {
@@ -19148,7 +19150,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                 {
                                                                                                                                                                                                                                                                   condition:
                                                                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                                                                      $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total != 1',
+                                                                                                                                                                                                                                                                      $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total != 1',
                                                                                                                                                                                                                                                                     },
                                                                                                                                                                                                                                                                   then: {
                                                                                                                                                                                                                                                                     type: '$if',
@@ -19156,7 +19158,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                       {
                                                                                                                                                                                                                                                                         condition:
                                                                                                                                                                                                                                                                           {
-                                                                                                                                                                                                                                                                            $: 'count(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                                                                                                                            $: 'count(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                         then: {
                                                                                                                                                                                                                                                                           type: 'we-button',
@@ -19206,7 +19208,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                         {
                                                                                                                                                                                                                                                                                           avatars:
                                                                                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                                                                                              $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people.map(p, { image: p.avatar, hash: p.did })',
+                                                                                                                                                                                                                                                                                              $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people.map(p, { image: p.avatar, hash: p.did })',
                                                                                                                                                                                                                                                                                             },
                                                                                                                                                                                                                                                                                           max: 4,
                                                                                                                                                                                                                                                                                           size: 'xs',
@@ -19226,7 +19228,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                       children:
                                                                                                                                                                                                                                                                                         [
                                                                                                                                                                                                                                                                                           {
-                                                                                                                                                                                                                                                                                            $: "`${reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total} ${plural(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total, 'person', 'people')}`",
+                                                                                                                                                                                                                                                                                            $: "`${reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total} ${plural(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total, 'person', 'people')}`",
                                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                                         ],
                                                                                                                                                                                                                                                                                     },
@@ -19254,7 +19256,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                 {
                                                                                                                                                                                                                                                                   condition:
                                                                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                                                                      $: "reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).total == 1 || reply3Sig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
+                                                                                                                                                                                                                                                                      $: "reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).total == 1 || reply3Sig.id in local.expandedReactors || trim(local.reactorSearch) != ''",
                                                                                                                                                                                                                                                                     },
                                                                                                                                                                                                                                                                   enterTransition:
                                                                                                                                                                                                                                                                     [
@@ -19273,7 +19275,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                       {
                                                                                                                                                                                                                                                                         condition:
                                                                                                                                                                                                                                                                           {
-                                                                                                                                                                                                                                                                            $: 'count(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did }).people)',
+                                                                                                                                                                                                                                                                            $: 'count(reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids }).people)',
                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                         then: {
                                                                                                                                                                                                                                                                           type: 'Column',
@@ -19292,7 +19294,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                   {
                                                                                                                                                                                                                                                                                     items:
                                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                                        $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).people',
+                                                                                                                                                                                                                                                                                        $: 'reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).people',
                                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                                     as: 'reply3SigWho',
                                                                                                                                                                                                                                                                                   },
@@ -19409,7 +19411,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                   {
                                                                                                                                                                                                                                                                                     condition:
                                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                                        $: 'trim(local.reactorSearch) && reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved',
+                                                                                                                                                                                                                                                                                        $: 'trim(local.reactorSearch) && reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved',
                                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                                     then: {
                                                                                                                                                                                                                                                                                       type: 'we-text',
@@ -19423,7 +19425,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                       children:
                                                                                                                                                                                                                                                                                         [
                                                                                                                                                                                                                                                                                           {
-                                                                                                                                                                                                                                                                                            $: '`${reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: me.did, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
+                                                                                                                                                                                                                                                                                            $: '`${reactors({ signals: filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), profiles: identity.profiles, me: identity.ownDids, search: local.reactorSearch }).unresolved} more whose name has not loaded yet`',
                                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                                         ],
                                                                                                                                                                                                                                                                                     },
@@ -22226,7 +22228,7 @@ export const seedBundles: Bundle[] = [
                                   counts: ['signals', 'responses'],
                                   limit: 1000,
                                   weigh: {
-                                    $: "(local.treeMode || local.order == 'signal') && (local.signalType ? local.signalType : first(local.treeSignalTypes).id) ? { signalTypeId: (local.signalType ? local.signalType : first(local.treeSignalTypes).id), aggregate: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).aggregate, mode: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).mode, rangeMin: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).rangeMin, rangeMax: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).rangeMax, step: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).step, excludeAuthors: identity.mutedDids, me: me.did } : null",
+                                    $: "(local.treeMode || local.order == 'signal') && (local.signalType ? local.signalType : first(local.treeSignalTypes).id) ? { signalTypeId: (local.signalType ? local.signalType : first(local.treeSignalTypes).id), aggregate: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).aggregate, mode: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).mode, rangeMin: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).rangeMin, rangeMax: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).rangeMax, step: find(local.treeSignalTypes, { id: (local.signalType ? local.signalType : first(local.treeSignalTypes).id) }).step, excludeAuthors: identity.mutedDids, me: identity.ownDids } : null",
                                   },
                                   weights: { $: 'local.voices' },
                                   relations: {
@@ -22957,7 +22959,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$if',
                                                             props: {
                                                               condition: {
-                                                                $: 'count(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }))',
+                                                                $: 'count(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }))',
                                                               },
                                                               else: {
                                                                 type: 'we-text',
@@ -22980,7 +22982,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: '$each',
                                                                     props: {
                                                                       items: {
-                                                                        $: 'voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }).map(v, v.did)',
+                                                                        $: 'voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }).map(v, v.did)',
                                                                       },
                                                                       as: 'voiceDid',
                                                                     },
@@ -23002,14 +23004,14 @@ export const seedBundles: Bundle[] = [
                                                                                 props: {
                                                                                   size: 'xs',
                                                                                   image: {
-                                                                                    $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).avatar',
+                                                                                    $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).avatar',
                                                                                   },
                                                                                   hash: { $: 'voiceDid' },
                                                                                   initials: {
-                                                                                    $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).name',
+                                                                                    $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name',
                                                                                   },
                                                                                   icon: {
-                                                                                    $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).pretend ? 'robot' : ''",
+                                                                                    $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).pretend ? 'robot' : ''",
                                                                                   },
                                                                                 },
                                                                               },
@@ -23022,7 +23024,7 @@ export const seedBundles: Bundle[] = [
                                                                                     props: { truncate: true },
                                                                                     children: [
                                                                                       {
-                                                                                        $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).mine ? (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).name + ' (you)' : (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).name",
+                                                                                        $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mine ? (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name + ' (you)' : (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).name",
                                                                                       },
                                                                                     ],
                                                                                   },
@@ -23034,7 +23036,7 @@ export const seedBundles: Bundle[] = [
                                                                                     },
                                                                                     children: [
                                                                                       {
-                                                                                        $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).cards + ' ' + plural((find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).cards, 'card', 'cards') + ' · average ' + (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).mean",
+                                                                                        $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards + ' ' + plural((find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).cards, 'card', 'cards') + ' · average ' + (find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).mean",
                                                                                       },
                                                                                     ],
                                                                                   },
@@ -23048,7 +23050,7 @@ export const seedBundles: Bundle[] = [
                                                                                 },
                                                                                 children: [
                                                                                   {
-                                                                                    $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).share + '%'",
+                                                                                    $: "(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).share + '%'",
                                                                                   },
                                                                                 ],
                                                                               },
@@ -23060,7 +23062,7 @@ export const seedBundles: Bundle[] = [
                                                                                   onClick: {
                                                                                     $setLocal: 'voices',
                                                                                     value: {
-                                                                                      $: 'voicesParam({ param: local.voices, only: voiceDid, voices: voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }) })',
+                                                                                      $: 'voicesParam({ param: local.voices, only: voiceDid, voices: voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }) })',
                                                                                     },
                                                                                   },
                                                                                 },
@@ -23077,7 +23079,7 @@ export const seedBundles: Bundle[] = [
                                                                               max: 100,
                                                                               step: 5,
                                                                               value: {
-                                                                                $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did }), { did: voiceDid })).weight',
+                                                                                $: '(find(voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids }), { did: voiceDid })).weight',
                                                                               },
                                                                               onInput: {
                                                                                 $setLocal: 'voices',
@@ -30736,7 +30738,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'person.did == me.did' },
+                          condition: { $: 'person.did in identity.ownDids' },
                           then: {
                             type: 'we-button',
                             props: {

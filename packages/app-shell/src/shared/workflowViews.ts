@@ -302,7 +302,7 @@ export function recordView(
   model: WorkflowLanes,
   item: WorkflowItem,
   subject: SubjectName,
-  /** Every DID that is the viewer (`me.dids`), or one: an ask from their other computer is theirs. */
+  /** Every DID that is the viewer (`identity.ownDids`), or one: an ask from their other computer is theirs. */
   me: string | readonly string[] | undefined,
   labels: WorkflowLabels = defaultLabels,
 ): RecordView {

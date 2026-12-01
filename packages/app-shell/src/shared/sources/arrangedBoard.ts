@@ -82,6 +82,7 @@
  * Row keys are strings — a DID, or `nobody` — rather than objects, for the identity reason above: a
  * fresh object per row per push would remount every row and the sortables inside it.
  */
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 import { fillForSemantic, iconForSemantic } from '@we/template-kit';
 
 import {
@@ -91,7 +92,6 @@ import {
   type ColumnRow,
   type StateRow as KernelStateRow,
 } from '../kernels/boardArrangement';
-import { byAnyDid } from '../personProfile';
 import { type TaskMoveCard, taskMoveCard, type TaskWorkflowView, workflowStateOf } from '../taskWorkflow';
 import { involvement, type InvolvementKindInput, type InvolvementRowInput } from './involvement';
 
@@ -111,13 +111,6 @@ export interface ArrangedBoardOptions {
   kinds?: InvolvementKindInput[] | null;
   /** The DIDs of the people chosen. Empty means nobody is chosen, and nothing is filtered. */
   people?: string[] | null;
-  /**
-   * `identity.profiles` — one entry per person with the device keys seen for them. Given, the
-   * people filter, the rows and `involved` speak in persons: somebody on two computers is one face,
-   * and choosing them finds the cards either computer took. See `involvement`'s option of the same
-   * name.
-   */
-  profiles?: unknown;
   /** How cards nobody chosen is on are drawn — `dim` (the default), `hide`, or `rows`. See above. */
   show?: string | null;
   /**
@@ -127,7 +120,7 @@ export interface ArrangedBoardOptions {
   only?: string[] | null;
   /** How the cards outside `only` are drawn — `dim` or `hide`. Anything else narrows nothing. */
   onlyShow?: string | null;
-  /** The viewer — `me.dids` (this device first) or one DID — so `involved` can lead with them. */
+  /** The viewer — `identity.ownDids` (this device first) or one DID — so `involved` can lead with them. */
   me?: string | readonly string[] | null;
   /**
    * The space's task workflow, where its states ask for agreement — supplied by the host.
@@ -268,7 +261,10 @@ const LANE_COLOR = 'text-muted';
 
 const asRows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
-export function arrangedBoard(options: ArrangedBoardOptions | null | undefined): ArrangedBoard {
+export function arrangedBoard(
+  options: ArrangedBoardOptions | null | undefined,
+  host: FunctionHost = NO_FUNCTION_HOST,
+): ArrangedBoard {
   const board = options?.board ?? null;
   const columnRows = asRows<ColumnRow>(options?.columns).filter((c) => c && typeof c.id === 'string');
   const records = asRows<CardRow>(options?.records).filter((r) => r && typeof r.id === 'string');
@@ -320,12 +316,9 @@ export function arrangedBoard(options: ArrangedBoardOptions | null | undefined):
     runs exactly the code it ran before this existed.
   */
   const show: ArrangedBoard['show'] = options?.show === 'hide' || options?.show === 'rows' ? options.show : 'dim';
-  // A chosen device key (an address written before people were folded) is its person.
-  const known = byAnyDid<{ did?: unknown; devices?: unknown }>(options?.profiles);
-  const asPerson = (did: string) => {
-    const person = known.get(did)?.did;
-    return typeof person === 'string' && person ? person : did;
-  };
+  // The people filter, the rows and `involved` speak in persons: somebody on two devices is one
+  // face, and choosing them finds the cards either device took. A chosen device's DID is its person.
+  const asPerson = (did: string) => host.personOf(did) || did;
   const people = [
     ...new Set(
       asRows<string>(options?.people)
@@ -335,12 +328,10 @@ export function arrangedBoard(options: ArrangedBoardOptions | null | undefined):
   ];
   const filtering = people.length > 0;
   const chosen = new Set(people);
-  const everyoneOn = involvement({
-    rows: options?.involvements ?? null,
-    types: options?.kinds ?? null,
-    me: options?.me ?? null,
-    profiles: options?.profiles ?? null,
-  });
+  const everyoneOn = involvement(
+    { rows: options?.involvements ?? null, types: options?.kinds ?? null, me: options?.me ?? null },
+    host,
+  );
   const on = everyoneOn.byNode;
   const peopleOn = (record: CardRow) => on[record.id]?.dids ?? [];
   const byPeople = (record: CardRow) => !filtering || peopleOn(record).some((did) => chosen.has(did));

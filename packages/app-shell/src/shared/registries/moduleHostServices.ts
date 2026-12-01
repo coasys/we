@@ -90,7 +90,7 @@ export interface ModuleHostServices {
   showPart?: (part: string) => boolean;
   /** This device's key — `sessionStore.me.did`. Forwarded as `selfId`. */
   selfId?: () => string | null;
-  /** Every id that is this agent, this device first — `sessionStore.me.dids`. Forwarded as `selfIds`. */
+  /** Every id that is this agent, this device first — `sessionStore.ownDids`. Forwarded as `selfIds`. */
   selfIds?: () => string[];
   ephemeral?: EphemeralPort;
   presence?: {

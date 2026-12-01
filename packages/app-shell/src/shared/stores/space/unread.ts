@@ -17,10 +17,19 @@ import {
   mergeMentions,
   unreadContainerIds,
 } from '../../containerActivity';
+import type { ProfileStore } from '../ProfileStore';
 import type { SpaceStore } from '../SpaceStore';
 import { type SpaceContext, withRow } from './context';
 
-export function createSpaceUnread(deps: SpaceContext) {
+export interface SpaceUnreadDeps extends SpaceContext {
+  /**
+   * Who each DID speaks for, so a muted person is muted under every DID the host knows them by.
+   * Without it each DID is its own person.
+   */
+  persons?: Pick<ProfileStore, 'personOf' | 'didsOf'>;
+}
+
+export function createSpaceUnread(deps: SpaceUnreadDeps) {
   const { reactivity, toasts, sessionStore: session, datasetStore, runCore } = deps;
   const { memo, effect, untrack } = reactivity;
 
@@ -149,8 +158,21 @@ export function createSpaceUnread(deps: SpaceContext) {
     return dids.length ? mentionsOf(activityRows(), dids) : [];
   });
 
-  /** Just the DIDs — what a feed filter wants, without every consumer mapping the records. */
-  const mutedDids = memo(() => mutedAgents().map((m) => m.did));
+  /**
+   * Just the DIDs — what a feed filter wants, without every consumer mapping the records. A muted
+   * person is listed under every DID the host knows them by: the one muted, the person, and each of
+   * their devices resolved so far, so what any of their devices wrote is hidden.
+   */
+  const mutedDids = memo(() => {
+    const persons = deps.persons;
+    const dids = new Set<string>();
+    for (const { did } of mutedAgents()) {
+      if (!did) continue;
+      dids.add(did);
+      if (persons) for (const key of persons.didsOf(persons.personOf(did))) dids.add(key);
+    }
+    return [...dids];
+  });
 
   /**
    * Markers as `{ nodeId, lastReadAt }` rows.

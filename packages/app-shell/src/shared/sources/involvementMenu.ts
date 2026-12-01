@@ -32,20 +32,20 @@
  *
  * ## One row per person
  *
- * `profiles` are one entry per person (`did` the person, `devices` the keys seen for them), and
- * `members` the DIDs found in them, while an involvement names whichever key wrote it. A holder is found by any of those DIDs,
- * so somebody who took the work on their laptop is ticked on their one row, and the row's `id` is
- * the DID the involvement holds — what unticking has to remove. A row nobody holds offers the
- * member's first device key, the same kind of DID a record's author is; "Assign to me" offers this
- * device. `me` is `me.dids`, so the viewer is the viewer from any of their computers.
+ * `members` is one DID per person (`identity.memberDids`), while an involvement names whichever DID
+ * it was written under — one of a person's devices, or the person. A holder is found by the person
+ * the host says that DID speaks for (`host.personOf`), so somebody who took the work on their laptop
+ * is ticked on their one row, and the row's `id` is the DID the involvement holds — what unticking
+ * has to remove. A row nobody holds offers the member's DID; "Assign to me" offers this device.
+ * `me` is `identity.ownDids`, so the viewer is the viewer from any of their devices.
  */
-import { byAnyDid, selfDids } from '../personProfile';
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
+
+import { selfDids } from '../personProfile';
 import { involvement, type InvolvementKindInput, type InvolvementRowInput, TONE_BY_SEMANTIC } from './involvement';
 
 interface Member {
   did: string;
-  /** The device keys this person was seen under — see `AgentProfileSummary.devices`. */
-  devices?: string[];
   name?: string;
   avatar?: string;
 }
@@ -68,7 +68,7 @@ export interface InvolvementMenuOptions {
   members?: string[] | null;
   /** `identity.profiles`: who each member is, and somebody who holds a part and is no longer one. */
   profiles?: Member[] | null;
-  /** The viewer: `me.dids` (this device first), or one DID. */
+  /** The viewer: `identity.ownDids` (this device first), or one DID. */
   me?: string | readonly string[] | null;
   /** A name somebody said for who should do it — `TaskBlock.assignee`. See above. */
   said?: string | null;
@@ -76,7 +76,10 @@ export interface InvolvementMenuOptions {
 
 const asRows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
-export function involvementMenu(options: InvolvementMenuOptions | null | undefined): unknown[] {
+export function involvementMenu(
+  options: InvolvementMenuOptions | null | undefined,
+  host: FunctionHost = NO_FUNCTION_HOST,
+): unknown[] {
   const node = options?.node ?? '';
   const entity = options?.entity ?? '';
   const self = selfDids(options?.me);
@@ -98,27 +101,25 @@ export function involvementMenu(options: InvolvementMenuOptions | null | undefin
   }).byNode[node];
   const holdersOf = (slug: string) => (on?.people ?? []).filter((p) => p.kind === slug).map((p) => p.did);
 
-  const profileByDid = byAnyDid<Member>(options?.profiles);
+  const personOf = (did: string) => host.personOf(did) || did;
+  // `identity.profiles` answers any DID, a device's included, with its person's profile.
+  const profiles = new Map(asRows<Member>(options?.profiles).map((p) => [p.did, p]));
   // A member is offered once their profile has arrived, as the space's people are listed elsewhere:
-  // one row per person, found by any DID that names them.
-  const memberRows: Member[] = [];
+  // one row per person, keyed by the person.
+  const members = new Map<string, Member>();
   for (const did of asRows<string>(options?.members)) {
-    const profile = typeof did === 'string' ? profileByDid.get(did) : undefined;
-    if (profile && !memberRows.includes(profile)) memberRows.push(profile);
+    const profile = typeof did === 'string' ? profiles.get(did) : undefined;
+    if (profile && !members.has(personOf(did))) members.set(personOf(did), { ...profile, did });
   }
-  const memberByDid = byAnyDid<Member>(memberRows);
-  const members = new Map<string, Member>(memberRows.map((member) => [member.did, member]));
+  const memberRows = [...members.values()];
   // Somebody holding a part who has since left is still somebody the menu has to be able to untick.
   for (const person of on?.people ?? []) {
-    if (memberByDid.has(person.did)) continue;
-    const known = profileByDid.get(person.did) ?? { did: person.did };
-    if (!members.has(known.did)) members.set(known.did, known);
-    memberByDid.set(person.did, members.get(known.did)!);
+    const key = personOf(person.did);
+    if (!members.has(key)) members.set(key, { ...(profiles.get(person.did) ?? {}), did: person.did });
   }
-  const rowOf = (did: string) => memberByDid.get(did);
-  const didsOf = (member: Member) => [member.did, ...(member.devices ?? [])];
-  const isMe = (member: Member) => didsOf(member).some((did) => self.has(did));
-  const writeAs = (member: Member) => member.devices?.[0] ?? member.did;
+  const rowOf = (did: string) => members.get(personOf(did));
+  const isMe = (member: Member) => self.has(member.did) || self.has(personOf(member.did));
+  const writeAs = (member: Member) => member.did;
 
   const nameOf = (member: Member) => member.name || `${member.did.slice(0, 16)}…`;
   const byName = [...members.values()].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));

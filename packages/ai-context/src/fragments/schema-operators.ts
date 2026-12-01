@@ -367,9 +367,9 @@ Examples:
 { "$": "filter(local.tasks, { dueDate: { gte: local.weekStart, lt: local.weekEnd } })" }
 { "$": "find(local.signalTypes, { slug: 'like' }).id" }                                — undefined when nothing matches
 { "$": "count(local.rows) > 0 && local.searchText != ''" }
-{ "$": "item.author == me.did ? 'mine' : 'theirs'" }
+{ "$": "item.author in identity.ownDids ? 'mine' : 'theirs'" }
 { "$": "\`\${count(identity.memberDids)} \${plural(count(identity.memberDids), 'Member', 'Members')}\`" }
-{ "$": "identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m && m.did != me.did).map(m, m.handle).join(', ')" }
+{ "$": "identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m && !(m.did in identity.ownDids)).map(m, m.handle).join(', ')" }
 { "$": "post.author in identity.mutedDids" }
 
 Rules:
@@ -454,7 +454,7 @@ Backend-neutral identity & dataset refs — prefer these over backend-store path
   A host store's dataset accessor (e.g. \`dataset: 'datasetStore.marketplaceDataset'\`) works as a dataset value too.
   When passing a dataset to a *component prop* rather than a query, append \`.handle\` — component props take the
   backend's own dataset handle: { "dataset": { "$": "datasetStore.currentDataset.handle" } }.
-- me — the current agent's identity object. Use me.did for their DID (ownership checks, author filters, e.g. { "$": "post.author == me.did" }); me.handle / me.avatar for profile fields once loaded.
+- me — the current agent's identity object, as this device: me.did is the DID this device writes under, what a record it makes carries as author; me.handle / me.avatar for profile fields once loaded. A person may write from several devices, so ownership checks never compare with me.did: "is this mine" is { "$": "post.author in identity.ownDids" }, and an author filter for "my posts" is { "author": { "$": "identity.ownDids" } }.
 
 Eager-loading relations with include (most common relational pattern):
 include hydrates related model instances in the same query — no extra fetches needed.
@@ -523,7 +523,7 @@ read the field in the UI (e.g. { "$": "space.location.country" }).
 Combine with a ternary the same way as count-projection ordering to let the user toggle between sort fields.
 
 Single-item projection — add a derived field that resolves to one instance or null:
-{ "$query": { "entity": "Post", "include": { "$myLike": { "from": "likes", "where": { "author": { "$": "me.did" } }, "limit": 1 } } } }
+{ "$query": { "entity": "Post", "include": { "$myLike": { "from": "likes", "where": { "author": { "$": "identity.ownDids" } }, "limit": 1 } } } }
 With limit: 1 the field unwraps to T | null instead of an array.
 
 include works with an UNTYPED relation too — one whose target model class is not declared, like a

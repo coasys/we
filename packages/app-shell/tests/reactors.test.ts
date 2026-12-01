@@ -32,19 +32,32 @@ describe('the roster behind a reaction', () => {
   });
 
   it("counts a reaction from any of the reader's devices as theirs", () => {
-    // `me.dids` is every device key that writes as this person; a reaction from the other computer
-    // leads too, and is the one they can act on.
+    // `identity.ownDids` is every DID that is this person; a reaction from the other computer leads
+    // too, and is the one they can act on.
     const fromOtherComputer = [{ author: 'did:me-laptop', value: 1 }, ...signals.filter((s) => s.author !== 'did:me')];
     const { people } = reactors({ signals: fromOtherComputer, profiles, me: ['did:me', 'did:me-laptop'] });
     expect(people[0]).toMatchObject({ did: 'did:me-laptop', mine: true });
     expect(people.filter((p) => p.mine)).toHaveLength(1);
   });
 
-  it("finds a reactor's face through their person entry when the signal names a device", () => {
-    // `profileStore.profiles` holds one entry per person; the signal names the computer that signed.
-    const persons = [{ did: 'did:scid:anna', name: 'Anna', avatar: 'anna.png', devices: ['did:anna-phone'] }];
+  it("finds a reactor's face when the signal names a device", () => {
+    // `identity.profiles` answers a device's DID with its person's profile.
+    const persons = [{ did: 'did:anna-phone', name: 'Anna', avatar: 'anna.png' }];
     const { people } = reactors({ signals: [{ author: 'did:anna-phone', value: 5 }], profiles: persons, me: 'did:me' });
     expect(people[0]).toMatchObject({ did: 'did:anna-phone', name: 'Anna', avatar: 'anna.png' });
+  });
+
+  it('lists somebody who reacted from two devices once, as their newest', () => {
+    const host = { personOf: (did: string) => (did.startsWith('did:anna') ? 'did:scid:anna' : did) };
+    const twice = [
+      { id: 's1', author: 'did:anna-phone', value: 2, createdAt: '2026-11-01T10:00:00.000Z' },
+      { id: 's2', author: 'did:anna-laptop', value: 5, createdAt: '2026-11-01T11:00:00.000Z' },
+    ];
+    const { people, total } = reactors({ signals: twice, profiles, me: 'did:me' }, host);
+    expect(total).toBe(1);
+    expect(people[0]).toMatchObject({ did: 'did:anna-laptop', value: 5 });
+    // Without a host that knows them, they are two.
+    expect(reactors({ signals: twice, profiles, me: 'did:me' }).total).toBe(2);
   });
 
   it('keeps somebody whose profile has not arrived, with their DID to draw a face from', () => {

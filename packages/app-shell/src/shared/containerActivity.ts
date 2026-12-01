@@ -96,7 +96,7 @@ export interface MentionRow {
 }
 
 /**
- * Nodes naming `did` — or any of `did`, given a list (`me.dids`: this device, the person's other
+ * Nodes naming `did` — or any of `did`, given a list (every DID that is the person: this device, the person's other
  * devices and the person) — newest first, each once.
  *
  * Filtered here rather than pushed down: matching on the contents of a to-many relation is a

@@ -14,7 +14,9 @@ const like = { icon: 'heart', mode: 'toggle', rangeMin: 0, rangeMax: 1 } as cons
 const vote = { icon: 'arrow-fat-up', mode: 'vote', rangeMin: -1, rangeMax: 1 } as const;
 const stars = { icon: 'star', mode: 'rating', rangeMin: 0, rangeMax: 5 } as const;
 
-const of = (...values: number[]) => values.map((value, i) => ({ signalTypeId: 't', value, author: `did:${i}` }));
+/** Each value given by somebody else: one person counts once, so the fixtures never repeat an author. */
+let people = 0;
+const of = (...values: number[]) => values.map((value) => ({ signalTypeId: 't', value, author: `did:${++people}` }));
 
 describe('signalTally', () => {
   it('counts a toggle, and a withdrawal is not a reaction', () => {
@@ -54,5 +56,25 @@ describe('signalTally', () => {
     expect(signalTally({ signals: 'nonsense' })).toBe(0);
     expect(signalTally(undefined)).toBe(0);
     expect(signalTally({ signals: [], type: like })).toBe(0);
+  });
+});
+
+describe('one reaction per person', () => {
+  const host = { personOf: (did: string) => (did.startsWith('did:robin') ? 'did:scid:robin' : did) };
+  const twice = [
+    { id: 's1', signalTypeId: 't', author: 'did:robin-phone', value: 1, createdAt: '2026-11-01T10:00:00.000Z' },
+    { id: 's2', signalTypeId: 't', author: 'did:robin-laptop', value: 5, createdAt: '2026-11-01T11:00:00.000Z' },
+    { id: 's3', signalTypeId: 't', author: 'did:ana', value: 3, createdAt: '2026-11-01T09:00:00.000Z' },
+  ];
+
+  it('counts somebody who reacted from two devices once, as their newest', () => {
+    // Robin's newest is 5, Ana gave 3: the average is 4, not (1 + 5 + 3) / 3.
+    expect(signalTally({ signals: twice, type: stars }, host)).toBe(4);
+    expect(signalTally({ signals: twice, type: like }, host)).toBe(2);
+    expect(signalTally({ signals: twice }, host)).toBe(2);
+  });
+
+  it('counts each DID as its own person without a host that knows them', () => {
+    expect(signalTally({ signals: twice, type: like })).toBe(3);
   });
 });

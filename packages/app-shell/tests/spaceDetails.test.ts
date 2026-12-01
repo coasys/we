@@ -30,7 +30,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     openFirstScreen: () => void;
   }
 
-  async function build(): Promise<Built> {
+  async function build(personOf: (did: string) => string = (did) => did): Promise<Built> {
     const h = await spaceHarness(makePort(), [{ id: 'ds-a', name: 'Allotment' }]);
     await Space.create((await h.datasets.get('ds-a')).handle, { uuid: 'ds-a', name: 'The Allotment' });
     const { reactivity } = h;
@@ -65,6 +65,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           profileStore: {
             profileFor: (did: string) => profiles().find((p) => p.did === did),
             fetchProfile: () => Promise.resolve(undefined),
+            personOf,
           } as never,
           spaces,
           onScreen: { currentSpace: onScreen },
@@ -86,6 +87,17 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(details.members.memberDids()[0]).toBe(ME);
     expect(details.members.members().map((m) => m.did)).toEqual([ME]);
+  });
+
+  it('lists one DID per person, however many of their devices joined', async () => {
+    const PERSON = 'did:example:robin';
+    const PHONE = 'did:example:robin-phone';
+    const LAPTOP = 'did:example:robin-laptop';
+    const { h, details, openFirstScreen } = await build((did) => (did === PHONE || did === LAPTOP ? PERSON : did));
+    h.ports.lifecycle.members = () => Promise.resolve([PHONE, LAPTOP]);
+    openFirstScreen();
+    await flush();
+    expect(details.members.memberDids()).toEqual([ME, PERSON]);
   });
 
   it('reads the space on screen’s defaults off its record', async () => {

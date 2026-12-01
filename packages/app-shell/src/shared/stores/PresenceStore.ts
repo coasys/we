@@ -101,17 +101,7 @@ export interface PresenceStoreDeps {
  * `did` mirrors `agentId`, and `tone` is flattened onto the peer so a template can reach it with a
  * plain `$item.tone` in a `$map` — no nested path resolution needed.
  */
-export type PresentAgent = Peer &
-  Partial<AgentProfileSummary> & {
-    did: string;
-    /**
-     * The person this peer's device speaks for — `did` itself when it speaks for nobody else. Presence
-     * is per device (each computer beats on its own), so one person on two computers is two peers with
-     * one `person`; "is this me" is `p.did in me.dids`, which also leaves out my own other computer.
-     */
-    person: string;
-    tone: PresenceTone;
-  };
+export type PresentAgent = Peer & Partial<AgentProfileSummary> & { did: string; tone: PresenceTone };
 
 export interface PresenceStore {
   /** Every peer we know of in the current space, liveness-derived, offline included. */

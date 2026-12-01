@@ -1,4 +1,4 @@
-import type { ModuleFunction } from '@we/module-shared';
+import { type FunctionHost, type ModuleFunction, NO_FUNCTION_HOST } from '@we/module-shared';
 import { newestPerPerson } from '@we/optimism';
 
 /** One row of a tally: a choice, how many took it, and what share of the votes that is. */
@@ -33,10 +33,9 @@ export function pollOptions(options: unknown): string[] {
  * One person votes from several device keys, and where two of theirs stand — two devices that each
  * voted, or a change on one that left the other's in place — only that person's newest counts
  * (`newestPerPerson`). That holds for every voter, not only the reader, so everyone reading the poll
- * counts the same total. `profiles` (one entry per person with the device keys they write from) is
- * how a voter's keys are joined; a key no profile lists yet counts as its own person until one does.
- * `me` is every id that is the reader, known before any profile arrives: the reader's newest is the
- * row marked `mine`.
+ * counts the same total. Who each voter's DID speaks for is the host's to say (`host.personOf`); a DID
+ * it knows no person for counts as its own. `me` is every DID that is the reader
+ * (`identity.ownDids`): the reader's newest is the row marked `mine`.
  *
  * A vote just pressed is among the votes already: the host draws a declared operation's writes in
  * every read from the press (`polls.vote` is one), so the card's own query carries it.
@@ -44,7 +43,10 @@ export function pollOptions(options: unknown): string[] {
  * Pure and total, as every expression function must be: anything that is not a list of votes with an
  * `option` counts as no votes.
  */
-export function tally(args: { votes?: unknown; options?: unknown; me?: unknown; profiles?: unknown }): TallyRow[] {
+export function tally(
+  args: { votes?: unknown; options?: unknown; me?: unknown },
+  host: FunctionHost = NO_FUNCTION_HOST,
+): TallyRow[] {
   const votes = Array.isArray(args?.votes) ? args.votes : [];
   const me: unknown[] = Array.isArray(args?.me)
     ? (args.me as unknown[])
@@ -52,8 +54,7 @@ export function tally(args: { votes?: unknown; options?: unknown; me?: unknown; 
       ? [args.me]
       : [];
   const selves = new Set<unknown>(me);
-  const persons = personIndex(args?.profiles);
-  const personOf = (author: string) => (selves.has(author) ? SELF : (persons.get(author) ?? author));
+  const personOf = (author: string) => (selves.has(author) ? SELF : host.personOf(author) || author);
   const declared = pollOptions(args?.options);
   const counts = new Map<string, number>(declared.map((option) => [option, 0]));
   const add = (option: string) => counts.set(option, (counts.get(option) ?? 0) + 1);
@@ -84,25 +85,11 @@ export function tally(args: { votes?: unknown; options?: unknown; me?: unknown; 
 /** The reader's own group in a tally: none of a voter's ids can collide with it. */
 const SELF = '\u0000me';
 
-/** Each person a profile lists, by every id that names them: the person's own and each device's. */
-function personIndex(profiles: unknown): Map<string, string> {
-  const index = new Map<string, string>();
-  for (const entry of Array.isArray(profiles) ? profiles : []) {
-    const { did, devices } = (entry ?? {}) as { did?: unknown; devices?: unknown };
-    if (typeof did !== 'string' || !did) continue;
-    index.set(did, did);
-    for (const device of Array.isArray(devices) ? devices : []) {
-      if (typeof device === 'string' && device && !index.has(device)) index.set(device, did);
-    }
-  }
-  return index;
-}
-
 /** The function as the module lends it to expressions — catalogued beside the host's own. */
 export const tallyFunction: ModuleFunction = {
   name: 'tally',
   params: ['options'],
-  doc: 'Votes counted per choice — { option, count, share, leading, mine }[] — one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Options: votes (a Vote query), options (the poll’s comma-separated choices), me (every DID that is the reader — their votes from any of their devices count once, as the newest, and that choice is the row marked mine), profiles (identity.profiles — every voter’s votes from their several devices count once, as their newest, so every reader sees the same totals).',
-  example: 'tally({ votes: local.votes, options: block.options, me: me.dids, profiles: identity.profiles })',
+  doc: 'Votes counted per choice — { option, count, share, leading, mine }[] — one row per choice the poll offers, in its order, plus a row for any choice a vote names that the poll no longer does. Options: votes (a Vote query), options (the poll’s comma-separated choices), me (identity.ownDids — the reader’s votes from any of their devices count once, as the newest, and that choice is the row marked mine). Every voter’s votes from their several devices count once, as their newest, so every reader sees the same totals.',
+  example: 'tally({ votes: local.votes, options: block.options, me: identity.ownDids })',
   fn: tally,
 };

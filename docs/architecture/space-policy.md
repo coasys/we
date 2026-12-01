@@ -169,4 +169,4 @@ closed names its actions.
   `PersonPort`, which the AD4M adapter answers from the key log (`identity.resolve`), so a write from
   a person's other computer is judged as theirs. `can()` compares a record's author with the viewer
   directly, which is exact wherever a person is one key; a template's own "is this mine" reads
-  `author in me.dids` (see `packages/entities/CONVENTIONS.md`, "`author` is a device").
+  `author in identity.ownDids` (see `packages/entities/CONVENTIONS.md`, "`author` is a device").

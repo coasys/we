@@ -43,7 +43,7 @@ export interface PeopleAtPathOptions {
  * it is the same fact twice, and it makes an empty page look occupied.
  */
 export function peopleAtPath(opts: PeopleAtPathOptions): SchemaNode {
-  const here = expr`presence.online.filter(p, p.did != me.did && startsWith(p.focus.path, ${opts.path}))`;
+  const here = expr`presence.online.filter(p, !(p.did in identity.ownDids) && startsWith(p.focus.path, ${opts.path}))`;
 
   const faces: SchemaNode = peopleTooltip({
     items: here,

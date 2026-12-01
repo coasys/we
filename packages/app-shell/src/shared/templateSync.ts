@@ -103,7 +103,7 @@ export type RemoteUpdate = 'apply' | 'apply-editing' | 'offer';
 export function remoteUpdateFor(change: {
   /** Who saved the version that arrived, as the saved template records it. */
   author: string | undefined;
-  /** Every DID that is me (`me.dids`), or this device's alone: a save from my laptop is mine too. */
+  /** Every DID that is me (`identity.ownDids`), or this device's alone: a save from my laptop is mine too. */
   me: string | readonly string[] | undefined;
   /** An editing session is open on this template here. */
   editing: boolean;

@@ -25,9 +25,11 @@ describe('voices', () => {
     ]);
   });
 
-  it("names a voice through its person entry, and counts my other computer's voice as mine", () => {
+  it("names a voice by the profile its DID is answered with, and counts my other computer's voice as mine", () => {
+    // `identity.profiles` answers each of a person's DIDs with the person's profile.
     const persons = [
-      { did: 'did:scid:ana', name: 'Ana', avatar: 'ana.png', devices: ['did:key:ana', 'did:key:ana-laptop'] },
+      { did: 'did:key:ana', name: 'Ana', avatar: 'ana.png' },
+      { did: 'did:key:ana-laptop', name: 'Ana', avatar: 'ana.png' },
     ];
     const rows = voices({ summary, profiles: persons, me: ['did:key:ana-laptop', 'did:key:ana', 'did:scid:ana'] });
     expect(rows[0]).toMatchObject({ name: 'Ana', mine: true });

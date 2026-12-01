@@ -38,10 +38,9 @@ export interface AgentProfileSummary {
    */
   device?: string;
   /**
-   * Every device key seen for this person, on a list that holds one entry per person
-   * (`profileStore.profiles`, `spaceStore.members`). A record names a device as its author, so a
-   * template finding that author's entry matches `p.did == author || author in p.devices`. Absent
-   * when the entry is its own person and nothing else.
+   * Every device key seen for this person, on a host's own list that holds one entry per person
+   * (WE's `spaceStore.members`). Never on a profile a template reads: `identity.profiles` answers each
+   * device's DID with the person's profile instead. Absent when the entry is its own person.
    */
   devices?: string[];
   avatar?: string; // resolved data URI

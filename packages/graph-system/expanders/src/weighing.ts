@@ -40,13 +40,13 @@ export function effectiveAggregate(aggregate?: string, mode?: string): Aggregate
   return aggregate === 'sum' || aggregate === 'mean' || aggregate === 'median' ? aggregate : 'count';
 }
 
-/** The reader's DIDs — `me.dids`, this device first and their person last — or one DID, as a list. */
+/** The reader's DIDs — `identity.ownDids`, this device first and their person last — or one DID, as a list. */
 function selvesOf(me: string | readonly string[] | undefined): readonly string[] {
   return typeof me === 'string' ? (me ? [me] : []) : (me ?? []).filter((did) => typeof did === 'string' && did);
 }
 
 /**
- * The key the reader's own voice is kept under: their person, the last of `me.dids` — the one entry
+ * The key the reader's own voice is kept under: their person, the last of `identity.ownDids` — the one entry
  * that does not depend on which of their computers is reading. Weights and mutes for it are written
  * under it too (`voicesParam`), so what is stored means the same on every device. Undefined for nobody.
  */
@@ -148,7 +148,7 @@ export interface WeighSettings {
   mode?: string;
   /** DIDs whose reactions are ignored — a reader's muted list. */
   excludeAuthors?: string[];
-  /** Whose answer is the reader's own — what `weightMine` reports. One DID, or all of theirs (`me.dids`). */
+  /** Whose answer is the reader's own — what `weightMine` reports. One DID, or all of theirs (`identity.ownDids`). */
   me?: string | readonly string[];
   /** How much each person's voice counts — see {@link parseWeights}. */
   weights?: unknown;
