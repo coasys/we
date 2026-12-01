@@ -18,6 +18,7 @@
  * installable it becomes a declaration on the module contract, catalogued the same way.
  */
 import { generatedRun } from '@we/entities';
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 
 import { arrangedBoard } from './arrangedBoard';
 import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
@@ -41,7 +42,7 @@ export interface HostSource {
   doc: string;
   /** A call as an expression would write it. */
   example: string;
-  fn: (options: never) => unknown;
+  fn: (options: never, host: FunctionHost) => unknown;
 }
 
 /**
@@ -94,7 +95,7 @@ export const hostSources: readonly HostSource[] = [
   {
     name: 'arrangedBoard',
     params: ['options'],
-    doc: 'A board worked out from its three subscriptions — { ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }. columns are the caller’s own column records in the board’s order; contents[columnId] is { label, icon, color, lane, arranged, unarranged, count, shown, matched, order }; unplaced is work no column here shows. Options: board (the record with children hydrated), columns (its kind: "column" children), records (everything in scope), states (spaceStore.taskStates). To read it by who is on the work, also pass involvements (an Involvement query), kinds (spaceStore.involvementTypes), people (the chosen DIDs), me (me.did — involved is everyone on a card here, the viewer first) and show: "dim" lists the others in dimmed and moves nothing; "hide" drops them from arranged, unarranged and unplaced while count stays true and shown says how many are drawn; "rows" adds a row per person plus "nobody" — rows are keys, cells[row][columnId] is { arranged, unarranged, count }. A drag in a column showing only part of itself passes contents[columnId].order to arrangeColumn, so the hidden cards keep their places. Where the space\u2019s states ask for agreement (spaceStore.taskWorkflowEnabled) a card is drawn where its run is, and three more fields answer: workflow[cardId] is { to, approvers, counted, needs, mine, canApprove, approverKind } for a card waiting on a move — counted is how many of approvers count toward needs; awaiting is the cards whose waiting move the viewer\u2019s approval would help; pass awaitingMe: true to draw only those (awaitingOnly says it is on).',
+    doc: 'A board worked out from its three subscriptions — { ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }. columns are the caller’s own column records in the board’s order; contents[columnId] is { label, icon, color, lane, arranged, unarranged, count, shown, matched, order }; unplaced is work no column here shows. Options: board (the record with children hydrated), columns (its kind: "column" children), records (everything in scope), states (spaceStore.taskStates). To read it by who is on the work, also pass involvements (an Involvement query), kinds (spaceStore.involvementTypes), people (the chosen DIDs), me (identity.ownDids — involved is everyone on a card here, the viewer first; people, rows and involved are persons, so somebody on two devices is one face) and show: "dim" lists the others in dimmed and moves nothing; "hide" drops them from arranged, unarranged and unplaced while count stays true and shown says how many are drawn; "rows" adds a row per person plus "nobody" — rows are keys, cells[row][columnId] is { arranged, unarranged, count }. A drag in a column showing only part of itself passes contents[columnId].order to arrangeColumn, so the hidden cards keep their places. Where the space\u2019s states ask for agreement (spaceStore.taskWorkflowEnabled) a card is drawn where its run is, and three more fields answer: workflow[cardId] is { to, approvers, counted, needs, mine, canApprove, approverKind } for a card waiting on a move — counted is how many of approvers count toward needs; awaiting is the cards whose waiting move the viewer\u2019s approval would help; pass awaitingMe: true to draw only those (awaitingOnly says it is on).',
     example:
       'arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: spaceStore.taskStates }).columns',
     fn: arrangedBoard,
@@ -102,32 +103,32 @@ export const hostSources: readonly HostSource[] = [
   {
     name: 'involvement',
     params: ['options'],
-    doc: 'Who is on each record, from the Involvement rows — { byNode, answers, dids }. byNode[recordId] is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, kind, name, semantic, reflexive, icon, color, tone }, assignees first then reviewers and so on, and tone is the avatar ring the part wears ("warning" for reviewing, empty otherwise) — pass it as an AvatarStack avatar\u2019s tone; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; dids is everyone not declined; pairs is every "did|kind" present, for a menu tick with `in`. answers[recordId] is the viewer\u2019s own reflexive answer (going, maybe, …). Options: rows (an Involvement query), types (spaceStore.involvementTypes), me (me.did, who then leads the top-level dids), nodes (record ids the top-level dids is limited to).',
+    doc: 'Who is on each record, from the Involvement rows — { byNode, answers, dids }. byNode[recordId] is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, person, kind, name, semantic, reflexive, icon, color, tone } (did is the key the involvement was written under, person who that key speaks for — look a face up by person), assignees first then reviewers and so on, and tone is the avatar ring the part wears ("warning" for reviewing, empty otherwise) — pass it as an AvatarStack avatar\u2019s tone; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; dids is everyone not declined, as persons when profiles is given; pairs is every "did|kind" present, for a menu tick with `in`. answers[recordId] is the viewer\u2019s own reflexive answer (going, maybe, …). Options: rows (an Involvement query), types (spaceStore.involvementTypes), me (identity.ownDids — an answer from any of the viewer’s devices is theirs, and they lead the top-level dids), nodes (record ids the top-level dids is limited to).',
     example:
-      'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[card.id].responsible',
+      'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[card.id].responsible',
     fn: involvement,
   },
   {
     name: 'involvementMenu',
     params: ['options'],
-    doc: 'The entries of a "who is on this" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; "Assign to me" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: setInvolvement(record, arg.id, arg.kind, !arg.checked). Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (identity.memberDids), profiles (identity.profiles — each member is drawn from it), me (me.did), said (a name somebody said — TaskBlock.assignee).',
+    doc: 'The entries of a "who is on this" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; "Assign to me" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: setInvolvement(record, arg.id, arg.kind, !arg.checked). Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (identity.memberDids), profiles (identity.profiles — each member is drawn from it), me (identity.ownDids — a member on two devices is one row, ticked whichever device took the part), said (a name somebody said — TaskBlock.assignee).',
     example:
-      "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: me.did })",
+      "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })",
     fn: involvementMenu,
   },
   {
     name: 'signalTally',
     params: ['options'],
-    doc: "What a record's reactions say, as one number. With `type`, the number THAT type is read as — a toggle counts, a vote nets out, a rating averages, and a community's own `aggregate` wins unless the mode cannot express it. Without a type, how many people reacted at all: records, never values, since a total summing likes and stars and downvotes is not a number. Retired types still count — somebody reacted, and a total that fell when a vocabulary was tidied would be reporting the tidying. Options: signals (the record's `signals`, hydrated), type (a SignalType row).",
+    doc: "What a record's reactions say, as one number. With `type`, the number THAT type is read as — a toggle counts, a vote nets out, a rating averages, and a community's own `aggregate` wins unless the mode cannot express it. Without a type, how many people reacted at all: records, never values, since a total summing likes and stars and downvotes is not a number. Retired types still count — somebody reacted, and a total that fell when a vocabulary was tidied would be reporting the tidying. Somebody who reacted from two devices counts once, as their newest. Options: signals (the record's `signals`, hydrated), type (a SignalType row).",
     example: 'signalTally({ signals: row.signals, type: sig })',
     fn: signalTally,
   },
   {
     name: 'reactors',
     params: ['options'],
-    doc: 'Who reacted with one type and what each gave — { people, total, unresolved }. `people` are { did, name, avatar, value, mine }, the reader first and then by name; `total` counts everybody before any search, which is what "12 people" says. The record already carries this — `include: { signals: true }` hydrates each Signal\'s author and value — so nothing is fetched; what a schema cannot do is join a DID to a face and a name. `search` narrows by name, and `unresolved` says how many could not be judged because their profile has not arrived. Options: signals (one type\'s signals, hydrated), profiles (identity.profiles), me (me.did), search.',
+    doc: 'Who reacted with one type and what each gave — { people, total, unresolved }. `people` are { did, name, avatar, value, mine }, the reader first and then by name; `total` counts everybody before any search, which is what "12 people" says. The record already carries this — `include: { signals: true }` hydrates each Signal\'s author and value — so nothing is fetched; what a schema cannot do is join a DID to a face and a name. `search` narrows by name, and `unresolved` says how many could not be judged because their profile has not arrived. Options: signals (one type\'s signals, hydrated), profiles (identity.profiles), me (identity.ownDids — a reaction given on the reader’s other device is still `mine`), search. Somebody who reacted from two devices is one row, their newest.',
     example:
-      'reactors({ signals: filter(row.signals, { signalTypeId: sig.id }), profiles: identity.profiles, me: me.did })',
+      'reactors({ signals: filter(row.signals, { signalTypeId: sig.id }), profiles: identity.profiles, me: identity.ownDids })',
     fn: reactors,
   },
   {
@@ -141,15 +142,16 @@ export const hostSources: readonly HostSource[] = [
   {
     name: 'voices',
     params: ['options'],
-    doc: "Whose reactions a weighted score was made from, as a list a reader turns voices up and down in — { did, name, avatar, cards, mean, weight, share, mine, pretend }, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody's say. Options: summary (what a GraphView's onSeedSummary reported — the canvas seed's `{ type, voices }`), param (the weights as the address holds them, `did=50,did=0`), profiles (identity.profiles), me (me.did).",
-    example: 'voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })',
+    doc: "Whose reactions a weighted score was made from, as a list a reader turns voices up and down in — { did, name, avatar, cards, mean, weight, share, mine, pretend }, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody's say. Options: summary (what a GraphView's onSeedSummary reported — the canvas seed's `{ type, voices }`), param (the weights as the address holds them, `did=50,did=0`), profiles (identity.profiles), me (identity.ownDids — a voice from any of the viewer’s devices is theirs).",
+    example:
+      'voices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: identity.ownDids })',
     fn: voices,
   },
   {
     name: 'voicesParam',
     params: ['options'],
-    doc: 'The weights address form with one voice changed — options param, did and weight (0–100) — or, with only (a DID) and voices (the listed rows), every voice at nothing but that one. A voice back at full is left out, so putting everything back leaves a clean address.',
-    example: 'voicesParam({ param: local.voices, did: voice.did, weight: event.detail })',
+    doc: 'The weights address form with one voice changed — options param, did and weight (0–100) — or, with only (a DID) and voices (the listed rows), every voice at nothing but that one. A voice back at full is left out, so putting everything back leaves a clean address. Pass me (identity.ownDids) so the viewer’s own voice is written under the one key every computer of theirs reads, and what another of their computers left is cleared.',
+    example: 'voicesParam({ param: local.voices, did: voice.did, weight: event.detail, me: identity.ownDids })',
     fn: voicesParam,
   },
   {
@@ -183,7 +185,16 @@ export const hostSources: readonly HostSource[] = [
   },
 ];
 
-/** The registry as the renderer's `$sources` bag expects it: name to function. */
-export function hostSourceBag(): Record<string, (options: unknown) => unknown> {
-  return Object.fromEntries(hostSources.map((source) => [source.name, source.fn as (options: unknown) => unknown]));
+/**
+ * The registry as the renderer's `$sources` bag expects it: name to function, each called with the
+ * options a template wrote and `host` — who each DID speaks for, which no option can carry. Without
+ * a host every DID is its own person.
+ */
+export function hostSourceBag(host: FunctionHost = NO_FUNCTION_HOST): Record<string, (options: unknown) => unknown> {
+  return Object.fromEntries(
+    hostSources.map((source) => {
+      const fn = source.fn as (options: unknown, host: FunctionHost) => unknown;
+      return [source.name, (options: unknown) => fn(options, host)];
+    }),
+  );
 }

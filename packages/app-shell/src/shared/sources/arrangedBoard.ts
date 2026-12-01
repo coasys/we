@@ -82,6 +82,7 @@
  * Row keys are strings — a DID, or `nobody` — rather than objects, for the identity reason above: a
  * fresh object per row per push would remount every row and the sortables inside it.
  */
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 import { fillForSemantic, iconForSemantic } from '@we/template-kit';
 
 import {
@@ -119,8 +120,8 @@ export interface ArrangedBoardOptions {
   only?: string[] | null;
   /** How the cards outside `only` are drawn — `dim` or `hide`. Anything else narrows nothing. */
   onlyShow?: string | null;
-  /** The viewer's DID, so `involved` can lead with them. */
-  me?: string | null;
+  /** The viewer — `identity.ownDids` (this device first) or one DID — so `involved` can lead with them. */
+  me?: string | readonly string[] | null;
   /**
    * The space's task workflow, where its states ask for agreement — supplied by the host.
    *
@@ -260,7 +261,10 @@ const LANE_COLOR = 'text-muted';
 
 const asRows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
-export function arrangedBoard(options: ArrangedBoardOptions | null | undefined): ArrangedBoard {
+export function arrangedBoard(
+  options: ArrangedBoardOptions | null | undefined,
+  host: FunctionHost = NO_FUNCTION_HOST,
+): ArrangedBoard {
   const board = options?.board ?? null;
   const columnRows = asRows<ColumnRow>(options?.columns).filter((c) => c && typeof c.id === 'string');
   const records = asRows<CardRow>(options?.records).filter((r) => r && typeof r.id === 'string');
@@ -312,14 +316,22 @@ export function arrangedBoard(options: ArrangedBoardOptions | null | undefined):
     runs exactly the code it ran before this existed.
   */
   const show: ArrangedBoard['show'] = options?.show === 'hide' || options?.show === 'rows' ? options.show : 'dim';
-  const people = [...new Set(asRows<string>(options?.people).filter((did) => typeof did === 'string' && did))];
+  // The people filter, the rows and `involved` speak in persons: somebody on two devices is one
+  // face, and choosing them finds the cards either device took. A chosen device's DID is its person.
+  const asPerson = (did: string) => host.personOf(did) || did;
+  const people = [
+    ...new Set(
+      asRows<string>(options?.people)
+        .filter((did) => typeof did === 'string' && did)
+        .map(asPerson),
+    ),
+  ];
   const filtering = people.length > 0;
   const chosen = new Set(people);
-  const everyoneOn = involvement({
-    rows: options?.involvements ?? null,
-    types: options?.kinds ?? null,
-    me: options?.me ?? null,
-  });
+  const everyoneOn = involvement(
+    { rows: options?.involvements ?? null, types: options?.kinds ?? null, me: options?.me ?? null },
+    host,
+  );
   const on = everyoneOn.byNode;
   const peopleOn = (record: CardRow) => on[record.id]?.dids ?? [];
   const byPeople = (record: CardRow) => !filtering || peopleOn(record).some((did) => chosen.has(did));

@@ -26,6 +26,7 @@ import type { SpaceStarter } from '@we/schema-shared';
 import { datasetOfHandle } from '../../datasetIdentity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
+import { selfDids } from '../../personProfile';
 import {
   createPolicyCheck,
   type GovernedSpace,
@@ -175,7 +176,8 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     if (uuid === datasetStore.currentDataset()?.id && rolesLoaded()) {
       return administers(roleViews(), mePerson() ?? me ?? null, authorPerson() ?? space.author ?? null);
     }
-    return Boolean(me && space.author === me);
+    // Made from any of my devices.
+    return Boolean(space.author && selfDids(session.me()?.dids ?? me).has(space.author));
   }
 
   /**

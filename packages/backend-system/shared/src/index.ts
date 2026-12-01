@@ -167,12 +167,14 @@ export { ANONYMOUS_AGENT_NAME, displayName, isProfileEmpty } from './profileType
 export type { AgentProfileSummary, PublishProfileFields } from './profileTypes';
 export { ModuleSchemasRefused } from './backendPorts';
 export type {
+  AuthorVerdict,
   BackendPorts,
   BackendPortsContext,
   DataBindingDeps,
   EntityHintState,
   ProfileDirectoryPort,
   ReferencePort,
+  Referrer,
   SchemaPort,
   UploadFile,
 } from './backendPorts';
@@ -209,6 +211,7 @@ export type {
   ExecutorConfig,
   ExecutorConfigEntry,
   ExecutorConfigWrite,
+  ExecutorRestartRefused,
   InstalledLanguage,
   PeerRecords,
   RuntimeAdminPort,
@@ -289,7 +292,7 @@ export type {
   Proposal,
 } from './workflows';
 export type { CallPort, CallSessionOptions } from './call';
-export { NO_IDENTITY_CAPABILITIES, UnlinkUncertainError } from './identity';
+export { NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
 export { BOT_ACTIONS, BotGrantConflict, isBotGrantConflict } from './bots';
 export type {
   BotAction,
@@ -349,6 +352,10 @@ export type {
   KeyLogHead,
   KeyLogStoreBehind,
   KeyLogView,
+  AddServerOutcome,
+  ServingDeviceView,
+  ServingSessionEnded,
+  ServingView,
 } from './identity';
 export type { TranscriptionRecord, TranscriptionPort, TranscriptionSetup, TranscriptionStream } from './transcription';
 export type {
