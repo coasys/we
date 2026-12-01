@@ -259,9 +259,9 @@ describe('zodSchemas', () => {
     expect(() => zSchemaProp.parse({ $resetLocal: '$scope' })).not.toThrow();
   });
 
-  it('rejects $resetLocal naming anything but the scope', () => {
-    const result = zSchemaProp.safeParse({ $resetLocal: 'email' });
-    expect(result.success).toBe(false);
+  it('accepts $resetLocal naming one field', () => {
+    expect(zSchemaProp.safeParse({ $resetLocal: 'email' }).success).toBe(true);
+    expect(zSchemaProp.safeParse({ $resetLocal: '' }).success).toBe(false);
   });
 
   it('rejects $resetLocal with extra keys', () => {

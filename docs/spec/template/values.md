@@ -117,15 +117,26 @@ pattern without both bounds.
 ([Handlers](handlers.md#touch)) and cleared by `$resetLocal` and by a reactive initial re-seeding the
 field. The readers are functions in the template's library:
 
-| Function         | Answers                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `error(field)`   | The first failing rule's message once the field is touched, else `''`.                 |
-| `valid(field)`   | Whether every rule passes, touched or not. `true` for a field with no rules.           |
-| `touched(field)` | The touched flag.                                                                      |
-| `formValid()`    | Whether every field of the nearest enclosing `$localState` scope passes all its rules. |
+| Function                     | Answers                                                                                |
+| ---------------------------- | -------------------------------------------------------------------------------------- |
+| `error(field, key?, rules?)` | The first failing rule's message once the field is touched, else `''`.                 |
+| `valid(field, key?, rules?)` | Whether every rule passes, touched or not. `true` for a field with no rules.           |
+| `touched(field)`             | The touched flag.                                                                      |
+| `formValid()`                | Whether every field of the nearest enclosing `$localState` scope passes all its rules. |
 
 `field` is a field name as text, and a validator holds it to the fields in scope, as it does
 `local.<name>`.
+
+**One key of an object field.** With `key` (text or a number), `error` and `valid` judge
+`local[field][key]` rather than the field, against `rules`, a list of rules in the vocabulary above;
+no rules, or anything that is not a list, is valid. A field holding anything but an object reads each
+key as no value. A `match` rule compares with another key of the same object. `error` still waits for
+the field's own touched flag, so `{ "$touch": "values" }` on a save shows every key's message, and
+`{ "$resetLocal": "values" }` clears them. A `key` that is not text or a number is read as no key.
+
+> **Why the rules are passed.** A form whose fields come from data, such as a record's declaration,
+> holds its values in one object field: its keys are not known when the template is written, so they
+> cannot each carry `validate`. The rules travel with the row that draws the control.
 
 ---
 
@@ -134,5 +145,5 @@ Implemented by: [`validation.ts`](../../../packages/schema-system/shared/src/val
 [`local.ts`](../../../packages/schema-system/shared/src/propResolvers/local.ts) (`$touch`,
 `$resetLocal`).
 Pinned by: [`validation.test.ts`](../../../packages/schema-system/shared/tests/validation.test.ts);
-render vector `render.local.validation`; function vectors for `error`, `valid`, `touched`,
-`formValid` in `functions.json`.
+render vectors `render.local.validation`, `render.local.validation-keyed`; function vectors for
+`error`, `valid` (with and without a key), `touched`, `formValid` in `functions.json`.

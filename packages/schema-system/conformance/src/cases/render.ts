@@ -951,6 +951,45 @@ export const RENDER_CASES: RenderCase[] = [
     { params: { view: 'list' }, storage: { 'we-local:cards.view': '"table"' } },
   ),
   C(
+    'render.local.validation-keyed',
+    'error() and valid() with a key judge one key of an object local by the rules passed, once the field is touched',
+    {
+      type: 'Column',
+      $localState: { values: { type: 'object', initial: { name: '', count: 1 } } },
+      children: [
+        {
+          type: 'input',
+          props: {
+            'data-case': 'name',
+            onInput: { $setLocal: 'values', value: { $: "put(local.values, 'name', event.target.value)" } },
+          },
+        },
+        button('save', [
+          { $touch: 'values' },
+          {
+            $if: {
+              condition: {
+                $: "valid('values', 'name', [{ rule: 'required', message: 'Name is required.' }]) && valid('values', 'count', [{ rule: 'min', value: 0 }])",
+              },
+              then: { $invoke: 'act.save', args: [{ $: 'local.values' }] },
+            },
+          },
+        ]),
+        text({
+          $: "'error:' + error('values', 'name', [{ rule: 'required', message: 'Name is required.' }]) + ' count:' + error('values', 'count', [{ rule: 'min', value: 0 }])",
+        }),
+      ],
+    },
+    {
+      actions: { 'act.save': { returns: null } },
+      steps: [
+        { op: 'click', target: 'save' },
+        { op: 'input', target: 'name', value: 'Ann' },
+        { op: 'click', target: 'save' },
+      ],
+    },
+  ),
+  C(
     'render.local.validation',
     'error() shows a rule’s message once the field is touched; formValid() is every rule passing',
     {
@@ -1248,8 +1287,8 @@ export const RENDER_CASES: RenderCase[] = [
     { data: { app: { rows: [{ id: 'a', name: 'Ann' }] } } },
   ),
   C(
-    'render.handler.reset-local-not-scope',
-    '$resetLocal naming anything but $scope resets nothing (and a validator refuses it)',
+    'render.handler.reset-local-field',
+    '$resetLocal naming a field puts that field back to its initial and leaves the others',
     {
       type: 'Column',
       $localState: { a: { type: 'string', initial: 'a0' }, b: { type: 'number', initial: 0 } },
@@ -1265,6 +1304,43 @@ export const RENDER_CASES: RenderCase[] = [
     {
       steps: [
         { op: 'click', target: 'change' },
+        { op: 'click', target: 'reset' },
+      ],
+    },
+  ),
+  C(
+    'render.handler.reset-local-field-touched',
+    '$resetLocal naming a field reaches it in an enclosing scope, clears its touched flag and drops its URL parameter',
+    {
+      type: 'Column',
+      $localState: {
+        name: {
+          type: 'string',
+          initial: '',
+          syncParam: 'name',
+          validate: [{ rule: 'minLength', value: 3, message: 'Too short' }],
+        },
+        other: { type: 'string', initial: 'kept', syncParam: 'other' },
+      },
+      children: [
+        {
+          type: 'Column',
+          $localState: { inner: { type: 'number', initial: 0 } },
+          children: [
+            button('fill', [
+              { $setLocal: 'name', value: 'Ab' },
+              { $setLocal: 'other', value: 'changed' },
+              { $touch: 'name' },
+            ]),
+            button('reset', { $resetLocal: 'name' }),
+            text({ $: "'[' + error('name') + '] ' + touched('name') + ' ' + local.other" }),
+          ],
+        },
+      ],
+    },
+    {
+      steps: [
+        { op: 'click', target: 'fill' },
         { op: 'click', target: 'reset' },
       ],
     },

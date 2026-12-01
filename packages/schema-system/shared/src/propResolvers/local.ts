@@ -242,15 +242,23 @@ export function resolveTouchProp(value: { $touch: string }, context: Props): () 
 }
 
 /**
- * Resolves $resetLocal tokens: { $resetLocal: "$scope" } → handler that resets all scoped fields.
- * Any other value is refused and does nothing, rather than resetting the scope whatever it named.
+ * Resolves $resetLocal tokens → a handler that puts fields back to their declared initial.
+ *
+ * `{ $resetLocal: "$scope" }` resets every field of the nearest enclosing scope; any other value names
+ * one field, reached in the nearest scope declaring it, as `local.<name>` reads are. One field is what a
+ * view root holding several jobs needs: resetting its whole scope to close a form would also clear its
+ * other locals, and the URL parameters they mirror.
  */
 export function resolveResetLocalProp(value: { $resetLocal: string }, context: Props): () => void {
-  if (value.$resetLocal !== '$scope') {
-    warn(`Schema $resetLocal: "${value.$resetLocal}" is not a scope; the only value is "$scope"`);
-    return () => {};
-  }
   const metaMap = getMeta(context);
+  if (value.$resetLocal !== '$scope') {
+    const meta = metaMap?.[value.$resetLocal];
+    if (!meta) {
+      warn(`Schema $resetLocal: field "${value.$resetLocal}" not declared in $localState`);
+      return () => {};
+    }
+    return () => meta.reset();
+  }
   const scopeFields = getScopeFields(context);
   if (!metaMap || !scopeFields) {
     warn('Schema $resetLocal: no $localMeta or $localScopeFields in scope');

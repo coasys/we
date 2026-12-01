@@ -21,16 +21,16 @@ Whether a handler may run at all depends on who caused the event ([Gestures](saf
 
 ## The handler tokens
 
-| Token                              | Does                                                            |
-| ---------------------------------- | --------------------------------------------------------------- |
-| [`$invoke`](#invoke)               | Calls an action in the bag, with lifecycle callbacks.           |
-| [`$setLocal`](#setlocal)           | Sets a local field to a value, or merges into an object field.  |
-| [`$toggleLocal`](#togglelocal)     | Flips a boolean field.                                          |
-| [`$toggleLocalIn`](#togglelocalin) | Adds a value to a list field, or removes it.                    |
-| [`$callLocal`](#calllocal)         | Calls the function a `function` field holds.                    |
-| [`$touch`](#touch)                 | Marks a field, or every field of the scope, as touched.         |
-| [`$resetLocal`](#resetlocal)       | Puts every field of the scope back to its initial value.        |
-| [`$if`](#handler-if)               | Runs one handler or another, by a condition read when it fires. |
+| Token                              | Does                                                              |
+| ---------------------------------- | ----------------------------------------------------------------- |
+| [`$invoke`](#invoke)               | Calls an action in the bag, with lifecycle callbacks.             |
+| [`$setLocal`](#setlocal)           | Sets a local field to a value, or merges into an object field.    |
+| [`$toggleLocal`](#togglelocal)     | Flips a boolean field.                                            |
+| [`$toggleLocalIn`](#togglelocalin) | Adds a value to a list field, or removes it.                      |
+| [`$callLocal`](#calllocal)         | Calls the function a `function` field holds.                      |
+| [`$touch`](#touch)                 | Marks a field, or every field of the scope, as touched.           |
+| [`$resetLocal`](#resetlocal)       | Puts one field, or every field of the scope, back to its initial. |
+| [`$if`](#handler-if)               | Runs one handler or another, by a condition read when it fires.   |
 
 Each token is closed: it carries the keys given for it and no others. A handler that names a local
 field the scope does not declare does nothing, and a validator reports it.
@@ -175,12 +175,20 @@ Pinned by: render vector `render.handler.call-local`.
 
 `{ "$resetLocal": "$scope" }` puts every field of the nearest enclosing `$localState` scope back to
 its declared initial (an expression initial re-evaluated now), clears its touched flag, removes its
-stored copy and its URL parameter ([Persistence](#persistence-syncparam-and-persist)). `"$scope"` is
-the only value defined in this version: a validator refuses any other, and a renderer that meets
-one does nothing.
+stored copy and its URL parameter ([Persistence](#persistence-syncparam-and-persist)).
 
-Pinned by: render vectors `render.handler.reset-local`, `render.handler.reset-local-not-scope`,
-`render.local.persist`; [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts).
+`{ "$resetLocal": "<field>" }` does the same to the one field named, reached in the nearest enclosing
+scope that declares it, as a `local.<name>` read is. The scope's other fields, and the URL parameters
+they mirror, are left as they are. A validator refuses a name no enclosing scope declares, as it does
+for `$touch`, and a renderer that meets one does nothing.
+
+> **Why one field.** A view root often holds several jobs at once: the address a list syncs, a form
+> it opens. Closing the form by resetting the whole scope would also clear the list's filters and
+> their URL parameters.
+
+Pinned by: render vectors `render.handler.reset-local`, `render.handler.reset-local-field`,
+`render.handler.reset-local-field-touched`, `render.local.persist`; validate vector
+`validate.reset-local.undeclared`.
 
 ## Handler `$if`
 

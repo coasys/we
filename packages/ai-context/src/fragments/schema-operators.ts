@@ -772,11 +772,17 @@ Read functions (in an expression):
 { "$": "valid('fieldName')" } — true if all rules pass (regardless of touched state).
 { "$": "touched('fieldName')" } — true after the field has been blurred/touched.
 { "$": "formValid()" } — true if ALL validated fields in the current $localState scope pass.
+{ "$": "error('values', row.name, row.rules)" } / { "$": "valid('values', row.name, row.rules)" } — with a
+  key, judge ONE KEY of an object field by the rules passed (none: valid). For a form whose fields come
+  from data and live in one object local, where the keys cannot each declare "validate". error() still
+  waits for the field's own touch, so { "$touch": "values" } on save shows every key's message.
 
 Action tokens:
 { "$touch": "fieldName" } — marks a single field as touched (in onBlur; opt-in, see below).
 { "$touch": "$all" } — marks all fields in scope as touched (use before submit guard).
 { "$resetLocal": "$scope" } — resets all fields to initial values and clears touched state.
+{ "$resetLocal": "fieldName" } — resets that one field (its touched flag, stored copy and URL parameter too) and
+  leaves the scope's other fields alone: the way to close a form held on a view root that also syncs filters.
 
 Handler arrays (compose multiple actions on one event):
 { "onClick": [{ "$touch": "$all" }, { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "store.submit", "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] } } }] }

@@ -285,10 +285,10 @@ registers (listed last). Wrong-typed input answers with the empty value of its k
     put(object, key, value) — A new object: `object` with `key` set to `value` — null included, which is how a field set says "clear this field" — or with `key` removed when `value` is missing (an unset param, a read that found nothing). The object given is untouched. Anything that is not an object is read as {}; a key that is not text or a number leaves the object as it was.  e.g. put(space.moduleSettings, moduleId, settings)
     values(object) — The values of an object's keys, in the order `keys` lists them, null included; missing values are left out. Anything that is not an object gives [].  e.g. values(space.moduleSettings).filter(s, s.open)
   Form state:
-    error(field) — A field's first validation message, once it has been touched; empty otherwise. The field is named as a string.  e.g. error('email')
+    error(field, key?, rules?) — A field's first validation message, once it has been touched; empty otherwise. The field is named as a string. With `key`, one key of an object field is judged by the `rules` given (none: no message), still once the field is touched — for a form whose fields come from data and live in one object local.  e.g. error('recordValues', row.name, row.rules)
     formValid() — Whether every validated field in the enclosing $localState scope passes.  e.g. formValid()
     touched(field) — Whether the field has been blurred or marked with $touch.  e.g. touched('email')
-    valid(field) — Whether every validation rule on the field passes, touched or not. True for a field with no rules.  e.g. valid('email')
+    valid(field, key?, rules?) — Whether every validation rule on the field passes, touched or not. True for a field with no rules. With `key`, whether that key of an object field passes the `rules` given (none: true).  e.g. valid('recordValues', row.name, row.rules)
   Display:
     formatJson(options) — A JSON string indented for reading, or the text unchanged when it will not parse, which is the case worth showing rather than swallowing. Options: text. For displaying a stored blob (an extraction pass’s prompt and response); a template has no JSON.stringify of its own.  e.g. formatJson({ text: pass.prompt })
   Host functions, in catalogs. A catalog id appears only in meta.requires.functions and is never
@@ -790,11 +790,17 @@ Read functions (in an expression):
 { "$": "valid('fieldName')" } — true if all rules pass (regardless of touched state).
 { "$": "touched('fieldName')" } — true after the field has been blurred/touched.
 { "$": "formValid()" } — true if ALL validated fields in the current $localState scope pass.
+{ "$": "error('values', row.name, row.rules)" } / { "$": "valid('values', row.name, row.rules)" } — with a
+  key, judge ONE KEY of an object field by the rules passed (none: valid). For a form whose fields come
+  from data and live in one object local, where the keys cannot each declare "validate". error() still
+  waits for the field's own touch, so { "$touch": "values" } on save shows every key's message.
 
 Action tokens:
 { "$touch": "fieldName" } — marks a single field as touched (in onBlur; opt-in, see below).
 { "$touch": "$all" } — marks all fields in scope as touched (use before submit guard).
 { "$resetLocal": "$scope" } — resets all fields to initial values and clears touched state.
+{ "$resetLocal": "fieldName" } — resets that one field (its touched flag, stored copy and URL parameter too) and
+  leaves the scope's other fields alone: the way to close a form held on a view root that also syncs filters.
 
 Handler arrays (compose multiple actions on one event):
 { "onClick": [{ "$touch": "$all" }, { "$if": { "condition": { "$": "formValid()" }, "then": { "$invoke": "store.submit", "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] } } }] }
