@@ -20,6 +20,15 @@ describe('zodSchemas', () => {
     expect(() => zSchemaNode.parse(node)).not.toThrow();
   });
 
+  it('takes a leaveGuard of `when` and `message`, and nothing else', () => {
+    const guarded = (leaveGuard: unknown) => zSchemaNode.safeParse({ type: 'Column', leaveGuard }).success;
+    expect(guarded({ when: { $: "local.draft != ''" } })).toBe(true);
+    expect(guarded({ when: { $: "local.draft != ''" }, message: 'Your note is not saved.' })).toBe(true);
+    expect(guarded({ message: 'Your note is not saved.' })).toBe(false);
+    expect(guarded({ when: true, message: 3 })).toBe(false);
+    expect(guarded({ when: true, onLeave: { $invoke: 'x.y' } })).toBe(false);
+  });
+
   it('parses a schema node with no type (fragment)', () => {
     const node = { children: [{ type: 'div' }] };
     expect(() => zSchemaNode.parse(node)).not.toThrow();

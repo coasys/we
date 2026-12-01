@@ -2399,6 +2399,21 @@
     "shellStore.requestDestructive": {
       "wiring": true
     },
+    "shellStore.pendingLeave": {
+      "group": "host-layout",
+      "kind": "state"
+    },
+    "shellStore.confirmLeave": {
+      "group": "host-layout",
+      "kind": "action"
+    },
+    "shellStore.cancelLeave": {
+      "group": "host-layout",
+      "kind": "action"
+    },
+    "shellStore.requestLeave": {
+      "wiring": true
+    },
     "shellStore.spaceSettingsOpen": {
       "group": "navigation",
       "kind": "state"

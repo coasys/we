@@ -10,6 +10,7 @@
  */
 import type { FileTable } from '../fileTable';
 import type { Operations } from '../invokeOperation';
+import type { LeaveGuards } from '../leaveGuards';
 import type { AccountStore } from './AccountStore';
 import type { AppStore } from './AppStore';
 import type { BundleStore } from './BundleStore';
@@ -59,6 +60,13 @@ export interface StoreRegistry {
   files: FileTable;
   identityStore: IdentityStore;
   interpretationStore: InterpretationStore;
+  /**
+   * Not a store: the leave guards this composition's templates hold (`leaveGuards.ts`) — what the
+   * main router asks before it navigates, and what the window asks before it closes. Lent to the
+   * renderer as `$leaveGuards`, which can only hold a guard; no template bag is built from this
+   * registry.
+   */
+  leaveGuards: LeaveGuards;
   /**
    * Not a store: how this composition runs declared operations, with its own queues and its own
    * predictions (`invokeOperation.ts`). Composed with the stores and reached the same way, by the

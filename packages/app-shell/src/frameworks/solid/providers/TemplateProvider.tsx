@@ -96,6 +96,8 @@ export default function TemplateProvider() {
   /** What the editor edits — the app is an edit surface only while it is the target. */
   const editTarget = useStore('editTarget');
   const routeStore = useStore('routeStore');
+  // The leave guards the templates hold, which the main router asks before it moves.
+  const leaveGuards = useStore('leaveGuards');
   const platform = usePlatform();
   const shellStore = useStore('shellStore');
   const chatStore = useStore('chatStore');
@@ -523,6 +525,9 @@ export default function TemplateProvider() {
         return { path, root: templateRootDepth(path) };
       },
     },
+    // The renderer's binding behind a node's `leaveGuard`: it holds a guard while the node is
+    // mounted, and nothing more — whether to ask is `TemplateLayout`'s, through the whole registry.
+    $leaveGuards: { hold: leaveGuards.hold },
     // Template-facing vocabulary (templates read `$me.did`), as opposed to the renderer-facing
     // bindings below: the renderer never reads `$me` itself, it resolves like any `$store` path.
     $me: templateMe,

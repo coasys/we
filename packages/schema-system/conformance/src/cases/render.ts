@@ -16,6 +16,8 @@
  * - `params` — the URL query parameters at mount, for `syncParam`.
  * - `storage` — device storage at mount, for `persist`.
  * - `identities` — the profiles the host can answer for `$agent`, by DID.
+ * - A template with a `leaveGuard` anywhere in it records, in each expect entry, the messages of the
+ *   guards that are active (`null` for one with none), in the order their nodes mounted (`leaving`).
  * - `spaceGate` — what the host knows of the space at `start` (whether its held datasets are known,
  *   whether one answers to the space's id, and the dataset on screen) and the node it draws as its
  *   gate. The host decides by `spaceGateFor`: the gate in place of the template, nothing, or the
@@ -1533,5 +1535,38 @@ export const RENDER_CASES: RenderCase[] = [
     'a WE space on screen draws the template, its queries asked — the counter the gate holds at nothing',
     SPACE_TEMPLATE,
     { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: true, onScreen: { weSpace: true }, node: GATE } },
+  ),
+  C(
+    'render.routes.leave-guard',
+    "a mounted node's leaveGuard is held while it is mounted and active while `when` is truthy, read in its own scope; leaving its route lets it go",
+    {
+      type: 'Column',
+      leaveGuard: { when: { $: 'app.uploading' } },
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/',
+          type: 'Column',
+          $localState: { draft: { type: 'string', initial: '' } },
+          leaveGuard: { when: { $: "local.draft != ''" }, message: 'Your note is not saved.' },
+          children: [
+            {
+              type: 'input',
+              props: { 'data-case': 'draft', onInput: { $setLocal: 'draft', value: { $: 'event.target.value' } } },
+            },
+          ],
+        },
+        { path: '/elsewhere', type: 'Column', children: [text('elsewhere')] },
+      ],
+    },
+    {
+      data: { app: { uploading: false } },
+      steps: [
+        { op: 'input', target: 'draft', value: 'half a thought' },
+        { op: 'data', store: 'app', member: 'uploading', value: true },
+        { op: 'navigate', to: '/elsewhere' },
+        { op: 'data', store: 'app', member: 'uploading', value: false },
+      ],
+    },
   ),
 ];

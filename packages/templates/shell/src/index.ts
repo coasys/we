@@ -11,6 +11,7 @@ export { bootScreen, signInAccounts, signInForm } from './BootScreen.schema';
 export { consentPrompt, consentSecret } from './ConsentPrompt.schema';
 export { destructivePrompt } from './DestructivePrompt.schema';
 export { joinPrompt } from './JoinPrompt.schema';
+export { leavePrompt } from './LeavePrompt.schema';
 export { bundlePrompt } from './BundlePrompt.schema';
 export { installPrompt } from './InstallPrompt.schema';
 export { namePrompt } from './NamePrompt.schema';

@@ -57,4 +57,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     prompts.cancelDestructive();
     await expect(second).resolves.toBe(false);
   });
+
+  it("asks before leaving, with the guard's words, and answers with the person's", async () => {
+    const prompts = build();
+    const leave = prompts.requestLeave('Your note is not saved.');
+    expect(prompts.pendingLeave()).toEqual({ message: 'Your note is not saved.' });
+    prompts.confirmLeave();
+    await expect(leave).resolves.toBe(true);
+    expect(prompts.pendingLeave()).toBe(null);
+
+    const stay = prompts.requestLeave('');
+    prompts.cancelLeave();
+    await expect(stay).resolves.toBe(false);
+    expect(prompts.pendingLeave()).toBe(null);
+  });
+
+  it('answers no to a leave still open when a second navigation asks', async () => {
+    const prompts = build();
+    const first = prompts.requestLeave('');
+    const second = prompts.requestLeave('');
+    await expect(first).resolves.toBe(false);
+    prompts.confirmLeave();
+    await expect(second).resolves.toBe(true);
+  });
 });

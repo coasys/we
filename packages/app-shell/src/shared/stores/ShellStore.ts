@@ -87,6 +87,14 @@ export interface PendingJoin {
 
 /** A destructive action a template asked for, as the host's own dialog puts it. */
 
+/**
+ * A navigation held while a template's leave guard says there is work to lose, as the host's own
+ * prompt puts it: what the guard says is at stake, or `''` for the prompt's own words.
+ */
+export interface PendingLeave {
+  message: string;
+}
+
 export interface PendingDestructive {
   /** The store path — `record.delete`, `ops.core.deleteRecords`. Shown as the small print, so it is always true. */
   path: string;
@@ -207,6 +215,23 @@ export interface ShellStore {
    * `onDestructive`, and nothing else should call it.
    */
   requestDestructive: (path: string, args: unknown[]) => Promise<boolean>;
+  /**
+   * The navigation a template's leave guard is holding, waiting on a person's answer — or null.
+   *
+   * The host's own question, for the destructive prompt's reason: a guard exists so that somebody's
+   * half-typed work does not vanish on a route change, and a template that could draw, word or
+   * answer the question could also make it disappear. See `docs/spec/template/routing.md`.
+   */
+  pendingLeave: Accessor<PendingLeave | null>;
+  /** Leave: the held navigation goes ahead, and the work is lost. */
+  confirmLeave: () => void;
+  /** Stay: the navigation is dropped, and the page and its work are left as they were. */
+  cancelLeave: () => void;
+  /**
+   * Ask, and resolve with the answer. Wiring — the routers call it when a leave guard holds
+   * (`TemplateLayout`, `ShellRouterRoot`), and nothing else should.
+   */
+  requestLeave: (message: string) => Promise<boolean>;
   /**
    * Whether the space-settings panel is open.
    *

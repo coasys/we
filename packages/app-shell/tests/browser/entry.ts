@@ -18,6 +18,7 @@ import '@we/primitives';
 import '@we/block-solid/styles';
 
 import { edgeOfSnap } from '@shared/kernels/dockLayout';
+import { createLeaveGuards } from '@shared/leaveGuards';
 import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
 import { provideChromeBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
@@ -29,9 +30,12 @@ import { PanelHost } from '@solid/components/PanelHost';
 import PanelLane from '@solid/components/PanelLane';
 import { MissingMarker, PresentPart } from '@solid/components/PartFrame';
 import { injectDSInteropStyles } from '@solid/dsInterop';
+import { askBeforeLeaving } from '@solid/layouts/askBeforeLeaving';
 import { chromeComponentRegistry, componentRegistry } from '@solid/registries/componentRegistry';
 import { shellHost } from '@solid/stores/hostState';
 import { StoreRegistryContext } from '@solid/stores/useStore';
+import { buildRoutes } from '@solid/utils/buildRoutes';
+import { Router, useNavigate } from '@solidjs/router';
 import { createInMemoryBackend } from '@we/backend-inmemory';
 import { BlockHostProvider } from '@we/block-solid';
 import type { ToastLook } from '@we/components/solid';
@@ -64,6 +68,7 @@ import {
 import { applyThemeVars, clearThemeVars, setDisplayPreferences, setThemeLive } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
+import { leavePrompt } from '@we/template-shell';
 import { THEME_PRESETS } from '@we/themes/presets';
 import { createComponent, createEffect, createSignal, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
@@ -1590,7 +1595,98 @@ function toastProbe(message: string, actionLabel = '', look?: ToastLook): string
   return id;
 }
 
+/** Where the leave-guard probe's router navigates, once it has mounted. */
+let leaveGuardGo: ((to: string) => void) | undefined;
+
+/**
+ * A template routed by a real browser router, with a half-fillable form guarded by `leaveGuard`, as
+ * `TemplateLayout` mounts one: the renderer holding guards in a real leave-guard registry, the
+ * router asking through the same `askBeforeLeaving` the layout calls, and the host's real
+ * `core:leavePrompt` drawn against the chrome bag over a real shell store. What it leaves out is the
+ * rest of the layout — the chrome, the docks and the route store — which the question does not pass
+ * through.
+ */
+function leaveGuardProbe(): void {
+  window.history.replaceState({}, '', '/leave/start');
+  const host = document.getElementById('mount') as HTMLElement;
+  host.innerHTML = '';
+  const shellStore = createShellStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    host: shellHost,
+    prompts: createHostPrompts(solidReactivity),
+  });
+  const leaveGuards = createLeaveGuards();
+  const stores = { ...defaultStores(), $leaveGuards: { hold: leaveGuards.hold } } as never;
+  const routes = [
+    { path: '/leave/start', type: 'Column', children: [{ type: 'we-text', children: ['Start page'] }] },
+    {
+      path: '/leave/form',
+      type: 'Column',
+      $localState: { draft: { type: 'string', initial: '' } },
+      leaveGuard: { when: { $: "local.draft != ''" }, message: 'Your note is not saved.' },
+      children: [
+        {
+          type: 'input',
+          props: { 'data-leave': 'draft', onInput: { $setLocal: 'draft', value: { $: 'event.target.value' } } },
+        },
+      ],
+    },
+    { path: '/leave/elsewhere', type: 'Column', children: [{ type: 'we-text', children: ['Elsewhere page'] }] },
+  ];
+  const Root = (props: { children?: JSX.Element }) => {
+    const navigate = useNavigate();
+    leaveGuardGo = (to) => navigate(to);
+    askBeforeLeaving(leaveGuards, (message) => shellStore.requestLeave(message));
+    return RenderSchema({
+      node: { type: 'Column', children: [{ type: '$routes' }] },
+      stores,
+      registry: componentRegistry,
+      get children() {
+        return props.children;
+      },
+    });
+  };
+  const prompt = buildTemplateBag({ shellStore } as never, { grants: CHROME_TIER });
+  const dispose = render(
+    () => [
+      createComponent(Router, {
+        root: Root,
+        get children() {
+          return buildRoutes(stores, routes as never, '', [], componentRegistry);
+        },
+      }),
+      RenderSchema({ node: leavePrompt, stores: prompt as never, registry: chromeComponentRegistry }),
+    ],
+    host,
+  );
+  probeDisposers.unshift(() => {
+    leaveGuardGo = undefined;
+    window.history.replaceState({}, '', '/');
+  });
+  probeDisposers.unshift(dispose);
+}
+
+/** Navigate the leave-guard probe's router, as a link or a store's `navigate` does. */
+function leaveGuardNavigate(to: string): void {
+  leaveGuardGo?.(to);
+}
+
+/** Back, as the browser's button does: the router hears it as a `popstate`. */
+function leaveGuardBack(): void {
+  window.history.back();
+}
+
+/** Where the window is, for a case asking whether a navigation went ahead. */
+function leaveGuardPath(): string {
+  return window.location.pathname;
+}
+
 (window as unknown as Record<string, unknown>).__harness = {
+  leaveGuardProbe,
+  leaveGuardNavigate,
+  leaveGuardBack,
+  leaveGuardPath,
   toastProbe,
   // Declared operations invoked as the host invokes them, with the real run held — see `operationsProbe`.
   operationsProbe,

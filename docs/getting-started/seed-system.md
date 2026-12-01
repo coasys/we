@@ -278,7 +278,7 @@ template can hand a password to, so a field of the screen's own drawing signs
 nobody in.
 
 The safety prompts (`consentPrompt`, `consentSecret`, `installPrompt`,
-`destructivePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
+`destructivePrompt`, `leavePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
 are the host asking somebody a question, and a question drawn by anything else
 is worth nothing. See `PROTECTED_SLOTS` in the slot registry.
 

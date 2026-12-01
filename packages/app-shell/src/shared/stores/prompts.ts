@@ -2,7 +2,7 @@
  * The one owner of every safety prompt's state: what each of the host's own questions is waiting on,
  * by the id of the slot that draws it.
  *
- * The prompts themselves are raised by different stores — a delete by the shell, an app's consent
+ * The prompts themselves are raised by different stores — a delete or a leave by the shell, an app's consent
  * request by the runtime store, an install by the template and bundle stores, an account's removal
  * by the account store — and each keeps its members (`runtimeStore.pendingConsent`,
  * `templateStore.pendingInstall`, …). What they show is held here, once, so the question of what the
@@ -19,7 +19,7 @@ import { distinctSignal } from '../distinctSignal';
 import type { ScreenSource } from '../platform/types';
 import type { HeldBundleInstall } from './BundleStore';
 import type { HeldInstall } from './libraryFlow';
-import type { PendingDestructive, PendingJoin } from './ShellStore';
+import type { PendingDestructive, PendingJoin, PendingLeave } from './ShellStore';
 import type { PendingInstall } from './TemplateStore';
 
 /** What each safety prompt is drawn from, by its slot's id. Empty, null or `[]` when it is not up. */
@@ -40,6 +40,8 @@ export interface HostPromptStates {
   'core:destructivePrompt': PendingDestructive | null;
   /** The question in front of a space a template asked to join. */
   'core:joinPrompt': PendingJoin | null;
+  /** The question in front of a navigation away from work a template's guard says would be lost. */
+  'core:leavePrompt': PendingLeave | null;
 }
 
 export type HostPromptId = keyof HostPromptStates;
@@ -54,6 +56,7 @@ const NOTHING_ASKED: { [K in HostPromptId]: HostPromptStates[K] } = {
   'core:bundlePrompt': null,
   'core:destructivePrompt': null,
   'core:joinPrompt': null,
+  'core:leavePrompt': null,
 };
 
 /** The ids of the prompts this owner holds, in the order above. */

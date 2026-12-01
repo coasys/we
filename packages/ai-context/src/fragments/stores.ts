@@ -1854,6 +1854,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ space, link } | null — the space a template asked to join, waiting on the person's answer: its id as the link resolves it, and the link as given. Host chrome draws the prompt; nothing a template draws may read or answer it, since joining shares who the person is with that space",
       pendingDestructive:
         "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
+      pendingLeave:
+        "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
       layoutPinned:
         'Record<string, boolean> keyed by panel id — whether that panel has been dragged away from where meta.panels declared it. False for a panel no layout mentions, since there is nothing to go back to. Gate a "reset to layout" affordance on it rather than on a placement merely existing',
       createSpaceOpen:
@@ -1959,6 +1961,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       cancelDestructive: '(): refuses it. The waiting action resolves as though it had been blocked',
       confirmJoin: '(): agrees to the join a template asked for, which then goes ahead. Host chrome only',
       cancelJoin: '(): refuses it. The template’s call answers as a blocked one and nothing changes',
+      confirmLeave:
+        '(): leaves: the navigation the leave prompt held goes ahead, and the guarded work is lost. Host chrome only',
+      cancelLeave:
+        '(): stays: the held navigation is dropped, and the page and what was typed in it are left as they were',
       openView:
         '(id: string, path?: string): opens a view above everything by id, optionally at a route inside it — the overlay keeps its own memory router, so this never touches the browser URL. An id that is neither the host\u2019s view nor one of the app\u2019s pages opens nothing. A template calls it as shell.openView, with the id alone',
       setCreateSpaceOpen:

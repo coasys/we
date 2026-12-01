@@ -138,6 +138,44 @@ Pinned by: render vectors `render.space-gate.unjoined`, `render.space-gate.not-w
 `render.space-gate.unknown-draws-nothing`, `render.space-gate.no-space-template-mounts`,
 `render.space-gate.we-space-draws-template`.
 
+## Leaving with unsaved work
+
+A node MAY carry `leaveGuard`, an object with two keys:
+
+| Key       | Value                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `when`    | REQUIRED. An expression in the node's scope, its own `$localState` included. Truthy: the node holds work a leave would lose. |
+| `message` | Text: what is at stake, in the template's words. Absent, the host words the question itself.                                 |
+
+While a node with a truthy `when` is mounted, a host MUST ask the person before an in-app navigation
+or Back leaves the address, and navigate only if they agree; declining leaves the address, the page
+and what was typed in it as they were. The rule is the simple one: a guard asks whatever the
+navigation, including one that would leave its node mounted (a change of a layout's child route).
+The question is the host's own, drawn and answered by the host: a template cannot restyle it, read
+whether it is up, or answer it. A host SHOULD ask too when the window is closed or reloaded, where
+the platform lets it. `when` is read at the moment somebody navigates, so it holds whatever the work
+is by then. Writing view state into the address's query (`syncParam`) is not a navigation, and is
+not asked about.
+
+> **Why.** Local state is created when its node mounts and destroyed when it unmounts
+> ([Local state](handlers.md#local-state)), so a form's draft goes with its route, silently, the
+> moment somebody follows a link. Only the template knows when there is work to lose; only the host
+> sees every navigation, and only a question the host asks cannot be made to disappear by the page it
+> is about.
+
+---
+
+Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts) (`LeaveGuard`,
+`LeaveGuardsBinding`), [`SchemaRenderer.tsx`](../../../packages/schema-system/frameworks/solid/src/SchemaRenderer.tsx),
+[`leaveGuards.ts`](../../../packages/app-shell/src/shared/leaveGuards.ts),
+[`askBeforeLeaving.ts`](../../../packages/app-shell/src/frameworks/solid/layouts/askBeforeLeaving.ts),
+[`LeavePrompt.schema.ts`](../../../packages/templates/shell/src/LeavePrompt.schema.ts).
+Pinned by: render vector `render.routes.leave-guard`; browser case
+[`leaveGuard.mjs`](../../../packages/app-shell/tests/browser/cases/leaveGuard.mjs);
+[`leaveGuards.test.ts`](../../../packages/app-shell/tests/leaveGuards.test.ts),
+[`zodSchemas.test.ts`](../../../packages/schema-system/shared/tests/zodSchemas.test.ts),
+[`semanticValidation.test.ts`](../../../packages/schema-system/shared/src/semanticValidation.test.ts).
+
 ## Relative paths
 
 One rule decides where every path a template writes leads, for a navigation and a link's `href`

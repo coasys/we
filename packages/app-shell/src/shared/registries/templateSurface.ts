@@ -1297,6 +1297,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     cancelDestructive: action('host-layout'),
     requestDestructive: WIRING,
     /*
+      The host's question before leaving work a template's guard holds, `host-layout` for the
+      destructive prompt's reason: chrome draws it (`LeavePrompt.schema.ts`), and a template that
+      could read or answer it could make its own guard's question disappear.
+    */
+    pendingLeave: state('host-layout'),
+    confirmLeave: action('host-layout'),
+    cancelLeave: action('host-layout'),
+    requestLeave: WIRING,
+    /*
       The space-settings panel — which host surface is open, and asking for it.
 
       `navigation`, on exactly the reasoning above and the reasoning behind `activeView`: these
@@ -1943,6 +1952,11 @@ const ALWAYS_PRESENT = new Set<string>([
   'consoleStore',
   '$onError',
   '$routeParams',
+  /*
+    The leave-guard binding, the renderer's like `$routeParams` beside it: it can only hold a guard a
+    node declared, and a template reads nothing through it. Whether to ask is the host's.
+  */
+  '$leaveGuards',
   '$me',
   '$currentDataset',
   '$getEntity',

@@ -696,6 +696,17 @@ meta.panels sees the root's. A field written in a route or a panel is the same f
 Nothing declared between a node and its { "type": "$routes" } outlet reaches the routes.
 Local values can be used in $invoke args: { "$invoke": "store.method", "args": [{ "$": "local.name" }] }
 
+Keeping a half-typed form across a route change (leaveGuard):
+Because local state dies with its node, following a link away from a route drops a draft held there,
+silently. Put "leaveGuard" on the node that holds the draft, beside its $localState:
+  "leaveGuard": { "when": { "$": "local.draft != ''" }, "message": "Your note is not saved." }
+While any mounted node's "when" is truthy, the host asks before a navigation or Back leaves the page,
+with its own prompt (Stay / Leave) that the template cannot draw, restyle or answer. "when" is read in
+the node's scope, so it may read the node's own locals; "message" is optional text. Make "when" true
+only while there is work to lose, as a modal's discard guard (discardWhen) is: a question asked about
+an empty form teaches people to click through it. A guard asks about every navigation while it is
+true, even one that keeps its node mounted.
+
 Object-typed local state (consolidating related scalar fields):
 When several related fields share a common condition on their initial values (e.g. all null/empty when a store value is absent), prefer a single "object" field seeded from the store, then read sub-fields with dot-notation and write with merge.
 Example — location object (replaces 5 separate scalar fields with conditional initials):

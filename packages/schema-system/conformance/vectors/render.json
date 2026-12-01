@@ -8654,6 +8654,201 @@
           "queries": 2
         }
       ]
+    },
+    {
+      "id": "render.routes.leave-guard",
+      "note": "a mounted node's leaveGuard is held while it is mounted and active while `when` is truthy, read in its own scope; leaving its route lets it go",
+      "template": {
+        "type": "Column",
+        "leaveGuard": {
+          "when": {
+            "$": "app.uploading"
+          }
+        },
+        "children": [
+          {
+            "type": "$routes"
+          }
+        ],
+        "routes": [
+          {
+            "path": "/",
+            "type": "Column",
+            "$localState": {
+              "draft": {
+                "type": "string",
+                "initial": ""
+              }
+            },
+            "leaveGuard": {
+              "when": {
+                "$": "local.draft != ''"
+              },
+              "message": "Your note is not saved."
+            },
+            "children": [
+              {
+                "type": "input",
+                "props": {
+                  "data-case": "draft",
+                  "onInput": {
+                    "$setLocal": "draft",
+                    "value": {
+                      "$": "event.target.value"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "path": "/elsewhere",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["elsewhere"]
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "app": {
+          "uploading": false
+        }
+      },
+      "steps": [
+        {
+          "op": "input",
+          "target": "draft",
+          "value": "half a thought"
+        },
+        {
+          "op": "data",
+          "store": "app",
+          "member": "uploading",
+          "value": true
+        },
+        {
+          "op": "navigate",
+          "to": "/elsewhere"
+        },
+        {
+          "op": "data",
+          "store": "app",
+          "member": "uploading",
+          "value": false
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "input",
+                      "props": {
+                        "data-case": "draft"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "input",
+                      "props": {
+                        "data-case": "draft"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": ["Your note is not saved."]
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "input",
+                      "props": {
+                        "data-case": "draft"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": [null, "Your note is not saved."]
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["elsewhere"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": [null]
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["elsewhere"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": []
+        }
+      ]
     }
   ]
 }

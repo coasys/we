@@ -8197,6 +8197,9 @@
         "pendingDestructive": {
           "type": "object"
         },
+        "pendingLeave": {
+          "type": "object"
+        },
         "spaceSettingsTab": {
           "type": "string"
         },
@@ -8266,6 +8269,8 @@
         "cancelJoin",
         "confirmDestructive",
         "cancelDestructive",
+        "confirmLeave",
+        "cancelLeave",
         "beginDockResize",
         "resizeDock",
         "endDockResize",
@@ -8301,10 +8306,12 @@
         "beginTabDrag": "host-layout",
         "cancelDestructive": "host-layout",
         "cancelJoin": "host-layout",
+        "cancelLeave": "host-layout",
         "chooseScreenSource": "host-layout",
         "closeModulePanel": "host-layout",
         "confirmDestructive": "host-layout",
         "confirmJoin": "host-layout",
+        "confirmLeave": "host-layout",
         "createSpaceOpen": "space-admin",
         "customisingLayout": "host-layout",
         "deleteLayout": "host-layout",
@@ -8331,6 +8338,7 @@
         "panelsHidden": "host-layout",
         "pendingDestructive": "host-layout",
         "pendingJoin": "host-layout",
+        "pendingLeave": "host-layout",
         "pendingScreenSources": "host-layout",
         "raiseDock": "host-layout",
         "resetDockToLayout": "host-layout",

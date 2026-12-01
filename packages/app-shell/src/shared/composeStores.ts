@@ -32,6 +32,7 @@ import { createFileTable } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
 import { createOperations } from './invokeOperation';
+import { createLeaveGuards } from './leaveGuards';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
@@ -121,6 +122,24 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     store that raises one.
   */
   const prompts = createHostPrompts(reactivity);
+  /*
+    Depends on nothing: the leave guards the templates hold, asked by the router before it moves
+    (`TemplateLayout`) and here before the window closes.
+
+    Window close is the platform's to ask about, and only a browser asks: a cancelled unload there
+    raises its own "leave site?" question. A desktop window has no such question to raise — a
+    cancelled unload simply refuses to close, with nothing said — so there it is not cancelled at all.
+  */
+  const leaveGuards = createLeaveGuards();
+  if (!platform.isDesktop)
+    reactivity.onCleanup(
+      platform.listen('beforeunload', (event) => {
+        if (!leaveGuards.blocking()) return;
+        event.preventDefault();
+        // The older half of the same request, which some browsers still read instead.
+        event.returnValue = true;
+      }),
+    );
   const shellStore = createShellStore({ reactivity, platform, host: deps.shellHost, prompts });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
   const chatStore = createChatStore({ reactivity, platform, shellStore });
@@ -363,6 +382,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     files,
     identityStore,
     interpretationStore,
+    leaveGuards,
     operations,
     presenceStore,
     profileStore,
