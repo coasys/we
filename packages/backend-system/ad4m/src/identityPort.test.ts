@@ -134,6 +134,8 @@ describe('the AD4M identity port', () => {
       ['d1', true, null, null],
       ['d2', false, 2, 3],
     ]);
+    // Each device carries the DID its links are authored under, so the shell never builds one.
+    expect(devices.map((d) => d.author)).toEqual(['did:key:z6MkOne', 'did:key:z6MkTwo']);
   });
 
   it('turns the key log and devices on against an executor that answers', async () => {

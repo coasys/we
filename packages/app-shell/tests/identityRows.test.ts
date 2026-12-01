@@ -45,16 +45,32 @@ describe('keyLogRows', () => {
 describe('deviceRows', () => {
   it('does not offer to unlink this computer once its key is unlinked or revoked', () => {
     const rows = deviceRows([
-      { keyId: 'd1', sign: 'z', thisDevice: true, addedSeq: 0, unlinkedSeq: 3, revokedSeq: null },
+      { keyId: 'd1', sign: 'z', author: 'did:key:z', thisDevice: true, addedSeq: 0, unlinkedSeq: 3, revokedSeq: null },
     ]);
     expect(rows.map((r) => [r.status, r.canUnlink, r.canRevoke])).toEqual([['Unlinked', false, false]]);
   });
 
   it('puts valid keys first and this computer on top, and offers revoke for the others only, unlink for any active key', () => {
     const rows = deviceRows([
-      { keyId: 'd3', sign: 'z', thisDevice: false, addedSeq: 3, unlinkedSeq: null, revokedSeq: null },
-      { keyId: 'd2', sign: 'z', thisDevice: false, addedSeq: 1, unlinkedSeq: null, revokedSeq: 2 },
-      { keyId: 'd1', sign: 'z', thisDevice: true, addedSeq: 0, unlinkedSeq: null, revokedSeq: null },
+      {
+        keyId: 'd3',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: false,
+        addedSeq: 3,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+      { keyId: 'd2', sign: 'z', author: 'did:key:z', thisDevice: false, addedSeq: 1, unlinkedSeq: null, revokedSeq: 2 },
+      {
+        keyId: 'd1',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: true,
+        addedSeq: 0,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
     ]);
     expect(rows.map((r) => [r.keyId, r.label, r.status, r.canUnlink, r.canRevoke])).toEqual([
       ['d1', 'This computer', 'Active', true, false],
@@ -67,10 +83,26 @@ describe('deviceRows', () => {
 
   it('reads a device Active, Unlinked or Revoked, and lets an unlinked one be revoked but not unlinked again', () => {
     const rows = deviceRows([
-      { keyId: 'd1', sign: 'z', thisDevice: true, addedSeq: 0, unlinkedSeq: null, revokedSeq: null },
-      { keyId: 'd2', sign: 'z', thisDevice: false, addedSeq: 1, unlinkedSeq: 3, revokedSeq: null },
-      { keyId: 'd3', sign: 'z', thisDevice: false, addedSeq: 2, unlinkedSeq: 4, revokedSeq: 5 },
-      { keyId: 'd4', sign: 'z', thisDevice: false, addedSeq: 6, unlinkedSeq: null, revokedSeq: null },
+      {
+        keyId: 'd1',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: true,
+        addedSeq: 0,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+      { keyId: 'd2', sign: 'z', author: 'did:key:z', thisDevice: false, addedSeq: 1, unlinkedSeq: 3, revokedSeq: null },
+      { keyId: 'd3', sign: 'z', author: 'did:key:z', thisDevice: false, addedSeq: 2, unlinkedSeq: 4, revokedSeq: 5 },
+      {
+        keyId: 'd4',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: false,
+        addedSeq: 6,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
     ]);
     expect(rows.map((r) => [r.keyId, r.status, r.unlinked, r.revoked, r.canUnlink, r.canRevoke])).toEqual([
       ['d1', 'Active', false, false, true, false],
@@ -83,10 +115,42 @@ describe('deviceRows', () => {
   it('names each device as the private record does, and says which keep the master key', () => {
     const rows = deviceRows(
       [
-        { keyId: 'd1', sign: 'z', thisDevice: true, addedSeq: 0, unlinkedSeq: null, revokedSeq: null },
-        { keyId: 'd2', sign: 'z', thisDevice: false, addedSeq: 1, unlinkedSeq: null, revokedSeq: null },
-        { keyId: 'd3', sign: 'z', thisDevice: false, addedSeq: 2, unlinkedSeq: null, revokedSeq: null },
-        { keyId: 'd4', sign: 'z', thisDevice: false, addedSeq: 3, unlinkedSeq: null, revokedSeq: 4 },
+        {
+          keyId: 'd1',
+          sign: 'z',
+          author: 'did:key:z',
+          thisDevice: true,
+          addedSeq: 0,
+          unlinkedSeq: null,
+          revokedSeq: null,
+        },
+        {
+          keyId: 'd2',
+          sign: 'z',
+          author: 'did:key:z',
+          thisDevice: false,
+          addedSeq: 1,
+          unlinkedSeq: null,
+          revokedSeq: null,
+        },
+        {
+          keyId: 'd3',
+          sign: 'z',
+          author: 'did:key:z',
+          thisDevice: false,
+          addedSeq: 2,
+          unlinkedSeq: null,
+          revokedSeq: null,
+        },
+        {
+          keyId: 'd4',
+          sign: 'z',
+          author: 'did:key:z',
+          thisDevice: false,
+          addedSeq: 3,
+          unlinkedSeq: null,
+          revokedSeq: 4,
+        },
       ],
       [
         { keyId: 'd1', name: 'Desktop', kind: 'desktop-app', holdsMaster: 'yes' },
@@ -109,8 +173,24 @@ describe('deviceRows', () => {
 
   it('keeps warning of a device revoked after it was handed the master key', () => {
     const keys = [
-      { keyId: 'd1', sign: 'z', thisDevice: true, addedSeq: 0, unlinkedSeq: null, revokedSeq: null },
-      { keyId: 'd2', sign: 'z', thisDevice: false, addedSeq: 1, unlinkedSeq: null, revokedSeq: null },
+      {
+        keyId: 'd1',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: true,
+        addedSeq: 0,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+      {
+        keyId: 'd2',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: false,
+        addedSeq: 1,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
     ];
     const handedOver = deviceRows(keys, [
       { keyId: 'd1', name: 'Desktop', kind: 'desktop-app', holdsMaster: 'yes' },
@@ -153,8 +233,16 @@ describe('deviceRows', () => {
 
   it('stops warning once the master key was replaced at or after the revoke', () => {
     const keys = [
-      { keyId: 'd1', sign: 'z', thisDevice: true, addedSeq: 0, unlinkedSeq: null, revokedSeq: null },
-      { keyId: 'd2', sign: 'z', thisDevice: false, addedSeq: 1, unlinkedSeq: null, revokedSeq: 2 },
+      {
+        keyId: 'd1',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: true,
+        addedSeq: 0,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+      { keyId: 'd2', sign: 'z', author: 'did:key:z', thisDevice: false, addedSeq: 1, unlinkedSeq: null, revokedSeq: 2 },
     ];
     const stillListed = [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' as const }];
     // A rotation before the revoke left d2 a copy of the new key: the warning stands.
@@ -185,8 +273,16 @@ describe('deviceRows', () => {
     // "Revoke and replace master key": rotate at seq 3 unlinking d2, revoke at seq 4. d2 was never
     // sent the new master key, so the revoke one later does not bring the warning back.
     const keys = [
-      { keyId: 'd1', sign: 'z', thisDevice: true, addedSeq: 0, unlinkedSeq: null, revokedSeq: null },
-      { keyId: 'd2', sign: 'z', thisDevice: false, addedSeq: 1, unlinkedSeq: 3, revokedSeq: 4 },
+      {
+        keyId: 'd1',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: true,
+        addedSeq: 0,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+      { keyId: 'd2', sign: 'z', author: 'did:key:z', thisDevice: false, addedSeq: 1, unlinkedSeq: 3, revokedSeq: 4 },
     ];
     const stillListed = [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' as const }];
     expect(deviceRows(keys, stillListed, ['d2'], 3)[1]).toMatchObject({ master: '', replaceMaster: false });

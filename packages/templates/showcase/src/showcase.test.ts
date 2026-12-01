@@ -1900,7 +1900,7 @@ describe('the workshop inspector’s people', () => {
     expect(inspector).toContain('"$invoke":"spaceStore.setInvolvement"');
     // Your own answer is withdrawn, never somebody else's.
     expect(inspector).toContain('"$invoke":"ops.core.respond","args":[{"node":{"$":"row.id"}}]');
-    expect(inspector).toContain('!holder.reflexive || holder.did == me.did');
+    expect(inspector).toContain('!holder.reflexive || holder.did in identity.ownDids');
   });
 
   it('says where the record came from, which a card’s face no longer does', () => {
@@ -2228,7 +2228,7 @@ describe('the workshop’s tree', () => {
     expect(canvas).toContain(`aggregate: find(local.treeSignalTypes, { id: (${inForce}) }).aggregate`);
     // And the mode, which is what a stored aggregate that cannot express it is read through.
     expect(canvas).toContain(`mode: find(local.treeSignalTypes, { id: (${inForce}) }).mode`);
-    expect(canvas).toContain('me: me.did');
+    expect(canvas).toContain('me: identity.ownDids');
     // Muted authors left out, as they are on every other reaction surface here.
     expect(canvas).toContain('excludeAuthors: identity.mutedDids');
   });

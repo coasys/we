@@ -135,8 +135,8 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
                     type: '$if',
                     props: {
                       condition: opts.sectionWhen
-                        ? expr`spaceSettings.currentSpace.author == me.did && ${opts.key} != ${{ $: `spaceSettings.currentSpace.${opts.defaultField}` }} && !(${{ $: opts.sectionWhen }})`
-                        : expr`spaceSettings.currentSpace.author == me.did && ${opts.key} != ${{ $: `spaceSettings.currentSpace.${opts.defaultField}` }}`,
+                        ? expr`spaceSettings.currentSpace.author in identity.ownDids && ${opts.key} != ${{ $: `spaceSettings.currentSpace.${opts.defaultField}` }} && !(${{ $: opts.sectionWhen }})`
+                        : expr`spaceSettings.currentSpace.author in identity.ownDids && ${opts.key} != ${{ $: `spaceSettings.currentSpace.${opts.defaultField}` }}`,
                       then: {
                         type: 'we-button',
                         props: {
@@ -187,7 +187,7 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
                     type: '$if',
                     props: {
                       condition: {
-                        $: `${opts.as}.author == me.did || spaceSettings.canAdministerCurrentSpace`,
+                        $: `${opts.as}.author in identity.ownDids || spaceSettings.canAdministerCurrentSpace`,
                       },
                       then: {
                         type: 'we-button',
