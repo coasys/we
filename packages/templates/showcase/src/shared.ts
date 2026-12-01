@@ -210,7 +210,7 @@ export function signalRow(nodeRef: string): SchemaNode {
                     props: {
                       signalType: { $: 'sig' },
                       signals: { $: `filter(${nodeRef}.signals, { signalTypeId: sig.id })` },
-                      myDid: { $: 'me.did' },
+                      myDids: { $: 'identity.ownDids' },
                       onSignal: giveSignal(`${nodeRef}.id`, 'sig.id'),
                     },
                   },

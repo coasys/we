@@ -81,6 +81,7 @@ export {
   openKeySession,
   tryKeyLogin,
 } from './keySession';
+export { createAd4mPersonPort } from './personPort';
 export { connectToLocalExecutor, createLocalAd4mConnector, type LocalExecutorConnection } from './localExecutor';
 export { createAd4mTranscriptionPort } from './transcriptionAdapter';
 export {

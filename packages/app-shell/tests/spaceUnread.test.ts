@@ -21,14 +21,17 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
-  async function build(): Promise<{ h: SpaceHarness; unread: SpaceUnread }> {
+  async function build(persons?: {
+    personOf: (did: string) => string;
+    didsOf: (person: string) => string[];
+  }): Promise<{ h: SpaceHarness; unread: SpaceUnread }> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-root', name: 'we-root' },
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-b', name: 'Bakery' },
     ]);
     let unread!: SpaceUnread;
-    disposers.push(h.reactivity.root(() => (unread = createSpaceUnread(h.ctx))));
+    disposers.push(h.reactivity.root(() => (unread = createSpaceUnread({ ...h.ctx, persons }))));
     h.datasets.setRoot('ds-root');
     await flush();
     return { h, unread };
@@ -81,6 +84,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(unread.members.mutedDids()).toEqual([]);
     expect(await MutedAgent.findAll(root)).toEqual([]);
     expect(h.toasts.said).toEqual([]);
+  });
+
+  it('lists a muted person under every DID the host knows them by', async () => {
+    const PERSON = 'did:example:person';
+    const PHONE = 'did:example:phone';
+    const persons = {
+      personOf: (did: string) => (did === SOMEBODY || did === PHONE ? PERSON : did),
+      didsOf: (person: string) => (person === PERSON ? [PERSON, SOMEBODY, PHONE] : [person]),
+    };
+    const { unread } = await build(persons);
+    await unread.members.setAgentMuted(SOMEBODY, true);
+    expect([...unread.members.mutedDids()].sort()).toEqual([PERSON, PHONE, SOMEBODY].sort());
+    await unread.members.setAgentMuted(SOMEBODY, false);
+    expect(unread.members.mutedDids()).toEqual([]);
   });
 
   it('reads the markers and mutes this agent already has when the root dataset arrives', async () => {

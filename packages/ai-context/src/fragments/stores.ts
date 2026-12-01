@@ -21,6 +21,7 @@ export const storeEntries: StoreEntry[] = [
       loginLoading: { type: 'boolean' },
       createAgentError: { type: 'string' },
       createAgentLoading: { type: 'boolean' },
+      ownDids: { type: 'array' },
       host: {
         type: 'object',
         properties: ['id', 'name', 'description', 'imageUrl', 'location', 'url', 'computeSpecs', 'aiModels', 'rates'],
@@ -511,7 +512,7 @@ export const storeEntries: StoreEntry[] = [
       rolesLoaded: { type: 'boolean' },
       policy: { type: 'object', properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences'] },
       unreadNodeIds: { type: 'array' },
-      myMentions: { type: 'array', properties: ['id', 'author', 'createdAt'] },
+      myMentions: { type: 'array', properties: ['id', 'author', 'createdAt', 'verdict'] },
     },
     actions: [
       'createSpace',
@@ -819,7 +820,18 @@ export const storeEntries: StoreEntry[] = [
     state: {
       devices: {
         type: 'array',
-        properties: ['keyId', 'label', 'subtitle', 'icon', 'thisDevice', 'revoked', 'status', 'canRevoke'],
+        properties: [
+          'keyId',
+          'label',
+          'subtitle',
+          'icon',
+          'thisDevice',
+          'unlinked',
+          'revoked',
+          'status',
+          'canUnlink',
+          'canRevoke',
+        ],
       },
       devicesLoaded: { type: 'boolean' },
       validCount: { type: 'number' },
@@ -837,6 +849,7 @@ export const storeEntries: StoreEntry[] = [
     actions: [
       'refresh',
       'addDevice',
+      'unlink',
       'revoke',
       'setServerAddress',
       'refreshServers',
@@ -961,11 +974,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       ownProfileLoaded:
         'boolean — the own-profile fetch has answered. An empty profile is otherwise indistinguishable from an unfetched one, so anything asking "has this person set a name?" reads every boot frame as "no". Same reason as datasetStore.datasetsLoaded',
       profiles:
-        'AgentProfileSummary[] — cache of all fetched profiles (did, firstName, lastName, handle, bio, avatar, coverImage, location)',
+        "AgentProfileSummary[] — cache of all fetched profiles (did, firstName, lastName, handle, bio, avatar, coverImage, location). A DID one of a person's devices writes under is answered with that person's profile, so find(identity.profiles, { did: post.author }) is the person whichever device wrote the post",
       memberDids:
-        'string[] — DIDs of all members in the current space (includes own DID). Their profiles are identity.profiles: the people of the space, drawn, are identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m) — bind it once where a list needs it, and look one person up by DID with find(identity.profiles, { did })',
+        'string[] — DIDs of all members in the current space (includes own DID), one per person however many of their devices joined. Their profiles are identity.profiles: the people of the space, drawn, are identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m) — bind it once where a list needs it, and look one person up by DID with find(identity.profiles, { did })',
+      ownDids:
+        "string[] — every DID that is the person signed in: whichever of their devices wrote a record, and the DID they are listed under among members and profiles. 'Is this me' is { $: 'post.author in identity.ownDids' } — never a comparison with me.did, which is this device alone",
       mutedDids:
-        "string[] — DIDs this agent has muted, everywhere. Private, held in the root dataset. A feed filters on it before rendering: { $: '!(post.author in identity.mutedDids)' }. Hides on this screen only — a neighbourhood is writable by every member, so nothing here removes anything for anyone else",
+        "string[] — DIDs this agent has muted, everywhere, a muted person under every DID the host knows them by. Private, held in the root dataset. A feed filters on it before rendering: { $: '!(post.author in identity.mutedDids)' }. Hides on this screen only — a neighbourhood is writable by every member, so nothing here removes anything for anyone else",
       readMarkers:
         '{ nodeId, lastReadAt }[] — when this agent last read each node. No row means never read, so everything is unread. Read with find(identity.readMarkers, { nodeId: item.id }); a keyed map would not be indexable by a row',
     },
@@ -1561,7 +1576,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       unreadNodeIds:
         "string[] — ids of the containers in this space holding something newer than this agent's marker for them, or never read. What an unread dot reads: { $: 'channel.id in spaceStore.unreadNodeIds' }. Ids rather than counts, since a count needs every child's timestamp",
       myMentions:
-        '{ id, author, createdAt }[] — messages in this space that mention this agent — posts and transcript or Feed lines alike — newest first, the fifty most recent. createdAt is the backend’s comparable timestamp. Asked from the agent’s end through the backend’s references, one lookup per space',
+        "{ id, author, createdAt, verdict? }[] — messages in this space that mention this agent — posts and transcript or Feed lines alike — newest first, the fifty most recent. createdAt is the backend’s comparable timestamp. verdict is present only where the backend could not confirm the signing device spoke for its person: 'cantCheck' or 'flagged', drawn as a quiet mark beside the byline. Asked from the agent’s end through the backend’s references, one lookup per space",
       root: "string — the id of this space's collection: the one CollectionBlock (kind 'space') everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceStore.root }. Empty outside a space, and in a space made before spaces had one",
       rootLoaded:
         "boolean — root has answered for the space on screen. Until then an empty root is not yet an answer, so gate anything that compares an address with root on it — { $: 'spaceStore.rootLoaded' } around an $if on `channel == spaceStore.root` — or the wrong branch mounts, reads, and is torn down when root arrives",
@@ -1727,7 +1742,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       unreadNodeIds:
         'string[] — ids of containers in this space holding something newer than your read marker. The read side of `ReadMarker`: use it for unread dots with `{ "$": "channel.id in spaceStore.unreadNodeIds" }` rather than recomputing a `$latestChild` projection and a comparison per row',
       myMentions:
-        '{ id, author, createdAt }[] — nodes in this space that name you, newest first. The read side of `WeNode.mentions`, which the composer writes from the @mentions in a post',
+        "{ id, author, createdAt, verdict? }[] — nodes in this space that name you, newest first. verdict ('cantCheck' | 'flagged') appears only where the author's signature could not be confirmed. The read side of `WeNode.mentions`, which the composer writes from the @mentions in a post",
       uploadFile:
         '(file: File, name?: string): stores a file and returns the URL to reference it by, or null. Images are compressed on the way through. For a template doing its own media UI — without it, only the block composer could accept an upload',
       updateSpaceMeta:
@@ -2229,7 +2244,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       refresh: '(): reads the status, the key log and the custody state again',
-      open: "(change: { kind: 'create' } | { kind: 'add-device' } | { kind: 'revoke', keyId }): runs a change and resolves with its outcome once it ends; the backend asks the person itself, wherever it keeps the master key, and everything is read again then. Words, passphrases and keys never reach the app",
+      open: "(change: { kind: 'create' } | { kind: 'add-device' } | { kind: 'unlink', keyId } | { kind: 'revoke', keyId }): runs a change and resolves with its outcome once it ends; the backend asks the person itself, wherever it keeps the master key, and everything is read again then. Words, passphrases and keys never reach the app",
       makeIdentity: '(): "Make my identity here" — runs `create`',
       startWithoutIdentity:
         '(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops',
@@ -2238,10 +2253,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   deviceStore: {
     state: {
       devices:
-        "{ keyId, addedSeq, revokedSeq, label, subtitle, icon, thisDevice, revoked, status, canRevoke }[] — the device keys of the person's key log, valid first and this computer on top. `label` is 'This computer' or 'Device d2' (devices have no names yet); `status` 'Active' or 'Removed at #2'; `canRevoke` is a valid key that is not this computer's",
+        "{ keyId, addedSeq, unlinkedSeq, revokedSeq, label, subtitle, icon, thisDevice, unlinked, revoked, status, canUnlink, canRevoke }[] — the device keys of the person's key log, active first and this computer on top. `label` is 'This computer' or 'Device d2' (devices have no names yet); `status` 'Active', 'Unlinked' or 'Revoked'; `canUnlink` is an active key that is not this computer's; `canRevoke` is a key not yet revoked (an unlinked one included) that is not this computer's",
       devicesLoaded: 'boolean — the list has been read once',
-      validCount: 'number — how many keys are valid',
-      canManage: 'boolean — Link a device or Remove can be offered: this computer keeps the master key of the identity',
+      validCount: 'number — how many keys are active: neither unlinked nor revoked',
+      canManage:
+        'boolean — Link a device, Unlink device or Lost or stolen can be offered: this computer keeps the master key of the identity',
       error: 'string — why the last read failed, or empty',
       canSwitch:
         "boolean — a server can be added and chosen to serve this session: the backend logs in to one with this computer's device key",
@@ -2268,8 +2284,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeServer: '(id: string): forgets that server. Not the one serving now',
       addDevice:
         '(): adds a device — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again',
+      unlink:
+        '(keyId: string): unlinks that device key — a device the person replaced or retired. It signs nothing new, and what it signed before stays valid. Confirmed where the master key is kept. Resolves with the outcome',
       revoke:
-        '(keyId: string): revokes that device key, once the person confirms it where the master key is kept. Resolves with the outcome',
+        '(keyId: string): revokes that device key as lost or stolen, once the person confirms it where the master key is kept; there they also say since when it was missing (default now). Resolves with the outcome',
     },
   },
   workflowStore: {

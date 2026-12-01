@@ -33,7 +33,7 @@ export const personRoute: RouteSchema = {
             {
               type: '$if',
               props: {
-                condition: { $: 'person.did == me.did' },
+                condition: { $: 'person.did in identity.ownDids' },
                 then: {
                   type: 'we-button',
                   props: {
