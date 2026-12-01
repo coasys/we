@@ -30,7 +30,7 @@ const ref = (id: string, name = id, sharedUri?: string): DatasetRef => ({
 /** A backend's dataset lifecycle and schema ports over a list the test holds. */
 function backend(list: DatasetRef[]) {
   const state = { list, failGet: false, gates: new Map<string, Promise<void>>() };
-  let handlers: DatasetChangeHandlers | null = null;
+  const subscribers = new Set<DatasetChangeHandlers>();
   const lifecycle = {
     // This backend's own spelling of a shared dataset's address.
     sharedIdOf: (uri: string) => uri.replace('test://', ''),
@@ -51,8 +51,8 @@ function backend(list: DatasetRef[]) {
       state.list = state.list.filter((d) => d.id !== id);
     },
     subscribe(h: DatasetChangeHandlers) {
-      handlers = h;
-      return () => {};
+      subscribers.add(h);
+      return () => void subscribers.delete(h);
     },
   };
   const schemas = {
@@ -63,7 +63,13 @@ function backend(list: DatasetRef[]) {
     refreshSpace: async () => [] as string[],
     foreignSchemas: async () => [{ name: 'Message', properties: [] }],
   };
-  return { lifecycle, schemas, state, emit: () => handlers! };
+  /** Says a change to everybody listening. */
+  const emit = (): Required<DatasetChangeHandlers> => ({
+    onAdded: (added) => subscribers.forEach((h) => h.onAdded?.(added)),
+    onUpdated: (updated) => subscribers.forEach((h) => h.onUpdated?.(updated)),
+    onRemoved: (id) => subscribers.forEach((h) => h.onRemoved?.(id)),
+  });
+  return { lifecycle, schemas, state, subscribers, emit };
 }
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -206,6 +212,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     b.emit().onRemoved!('c');
     expect(store.datasets().map((d) => d.id)).toEqual(['a']);
     expect(removed).toEqual(['c']);
+  });
+
+  it('listens once however often it subscribes, and not at all once torn down', async () => {
+    const b = backend([ref('a')]);
+    const store = mount(b);
+    // Once per unlock.
+    store.subscribeToChanges();
+    store.subscribeToChanges();
+    await store.loadDatasets([ref('a')] as never);
+    const removed: string[] = [];
+    store.onDatasetRemoved((id) => removed.push(id));
+    b.emit().onRemoved('a');
+    expect(removed).toEqual(['a']);
+    for (const dispose of disposers.splice(0)) dispose();
+    expect(b.subscribers.size).toBe(0);
   });
 
   it('applies what it heard before a list was published on top of that list, at every load', async () => {

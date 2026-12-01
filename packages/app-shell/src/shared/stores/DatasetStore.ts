@@ -169,8 +169,8 @@ export interface DatasetStore {
    */
   loadDatasets: (known?: AppDataset[] | null) => Promise<void>;
   /**
-   * Follow the backend's changes. Call it before reading the list: what is heard is held until the
-   * next `loadDatasets`, and applied on top of the list that publishes.
+   * Follow the backend's changes, in place of any earlier call. Call it before reading the list: what
+   * is heard is held until the next `loadDatasets`, and applied on top of the list that publishes.
    */
   subscribeToChanges: () => void;
   getDatasetOrder: () => string[];
@@ -431,23 +431,28 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
       else apply(change);
     };
 
+  /** Ends the subscription in use. */
+  let unsubscribe: (() => void) | undefined;
+  onCleanup(() => unsubscribe?.());
+
   function subscribeToChanges(): void {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return;
     held = [];
-    lifecycle.subscribe({
+    // Every unlock subscribes: the one before it must stop hearing.
+    unsubscribe?.();
+    unsubscribe = lifecycle.subscribe({
       onAdded: holdable((ref) => {
+        // Already listed: `trackDataset` or a loaded snapshot got there first.
         if (datasets().some((d) => d.id === ref.id)) return;
-        // Backend bookkeeping datasets never arrive here — the adapter filters its own. What this store still filters is the HOST's convention:
-        // the system datasets, excluded from the sidebar by `orderedDatasets`.
-        // Re-check after the async gap: createSpace's eager update may have run while
-        // the adapter resolved the handle, which would add a duplicate.
-        if (datasets().some((d) => d.id === ref.id)) return;
+        // Backend bookkeeping datasets never arrive here — the adapter filters its own. What this store
+        // still filters is the HOST's convention: the system datasets, excluded from the sidebar by
+        // `orderedDatasets`.
         setDatasets((prev) => [...prev, toApp(ref)]);
         reorderDatasets([...getDatasetOrder(), ref.id]).catch(console.error);
       }),
 
-      // Update events fire on renames and share-state transitions — not on link changes.
+      // Updates are renames and publishes — not link changes.
       // Space model data lives in links, so there's nothing to refresh here beyond the handle.
       onUpdated: holdable((ref) => {
         setDatasets((prev) => prev.map((d) => (d.id === ref.id ? toApp(ref) : d)));

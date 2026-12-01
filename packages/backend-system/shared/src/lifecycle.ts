@@ -34,7 +34,7 @@ export interface DatasetRef {
 export interface DatasetChangeHandlers {
   /** A dataset appeared (created locally or synced in from another client/peer). */
   onAdded?: (ref: DatasetRef) => void;
-  /** A dataset's metadata changed (rename, share-state transition). */
+  /** What a ref says of a dataset changed (a rename, or becoming shared). */
   onUpdated?: (ref: DatasetRef) => void;
   /** A dataset was removed, by any client. */
   onRemoved?: (id: string) => void;
@@ -123,7 +123,11 @@ export interface DatasetLifecyclePort {
    * given none. An option needing settings this deployment has not supplied is left out.
    */
   sharingOptions?(): Promise<SharingOption[]>;
-  /** Subscribe to change events. Returns an unsubscribe function. */
+  /**
+   * Announce changes to the datasets `list` answers with, those made while the backend's connection
+   * was down included. Called before a `list`, no change falls between the two. Returns an
+   * unsubscribe function.
+   */
   subscribe(handlers: DatasetChangeHandlers): () => void;
 }
 

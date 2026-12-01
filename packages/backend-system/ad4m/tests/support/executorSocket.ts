@@ -62,7 +62,13 @@ export function connectToFakeExecutor(initial: WirePerspective[] = [], answers: 
       calls.push(type);
       const answer = handlers[type];
       if (!answer) throw new Error(`The fake executor has no answer for ${type}`);
-      const reply = JSON.stringify({ id, result: answer(params) });
+      let reply: string;
+      try {
+        reply = JSON.stringify({ id, result: answer(params) });
+      } catch (error) {
+        // An answer that throws is the executor refusing the call.
+        reply = JSON.stringify({ id, error: { code: 500, message: String(error) } });
+      }
       setTimeout(() => this.onmessage?.({ data: reply }));
     }
 

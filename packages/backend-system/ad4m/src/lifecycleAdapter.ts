@@ -104,6 +104,10 @@ export function createAd4mDatasetLifecycle(
   const isBackendBookkeeping = (p: PerspectiveProxy): boolean =>
     !!p.name?.toLowerCase().startsWith('agent perspective');
 
+  /** The user datasets among the SDK's perspectives, as refs in an array of the caller's own. */
+  const toRefs = (perspectives: PerspectiveProxy[]): DatasetRef[] =>
+    perspectives.filter((p) => !isBackendBookkeeping(p)).map(toRef);
+
   /** The servers a server template is offered with, default first and each once. */
   const linkServers = [...new Set([options.linkServerUrl, ...AD4M_LINK_SERVERS].filter((url) => !!url))] as string[];
 
@@ -234,8 +238,7 @@ export function createAd4mDatasetLifecycle(
   return {
     sharedIdOf: (uri) => uri.replace(SCHEME, ''),
     async list() {
-      // `filter` copies: the SDK's array is shared with every other reader.
-      return (await client.perspective.all()).filter((p) => !isBackendBookkeeping(p)).map(toRef);
+      return toRefs(await client.perspective.all());
     },
 
     async get(id) {
@@ -322,24 +325,50 @@ export function createAd4mDatasetLifecycle(
       return client.neighbourhood.otherAgents(id);
     },
 
+    /**
+     * Announces how each value of the SDK's perspective list differs from the one before. The SDK
+     * keeps that list current from the executor's events and reads it again after a reconnect, so what
+     * changed while the socket was down is announced too. A rename into or out of the executor's own
+     * bookkeeping is a removal or an addition, as `list` sees it.
+     */
     subscribe(handlers: DatasetChangeHandlers) {
-      let subscribed = true;
+      const live = client.perspective.all();
+      /** The datasets of the last value, as refs: they keep what was shown, while the SDK changes its proxies in place. */
+      let previous: Map<string, DatasetRef> | undefined;
+      let release: (() => void) | undefined;
+      let released = false;
 
-      async function announce(uuid: string, change: 'onAdded' | 'onUpdated'): Promise<void> {
-        // `await` asks the SDK a microtask later, so its list has heard this event too, whichever of
-        // the two listeners was registered first.
-        const p = await listed(uuid);
-        if (subscribed && p && !isBackendBookkeeping(p)) handlers[change]?.(toRef(p));
+      function compare(perspectives: PerspectiveProxy[] | undefined): void {
+        if (!perspectives) return;
+        const before = previous;
+        const now = new Map(toRefs(perspectives).map((ref) => [ref.id, ref]));
+        previous = now;
+        if (!before) return;
+        for (const id of before.keys()) if (!now.has(id)) handlers.onRemoved?.(id);
+        for (const [id, ref] of now) {
+          const was = before.get(id);
+          if (!was) handlers.onAdded?.(ref);
+          else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri) handlers.onUpdated?.(ref);
+        }
       }
 
-      const releases = [
-        client.on('perspective-added', ({ perspectiveUuid }) => void announce(perspectiveUuid, 'onAdded')),
-        client.on('perspective-updated', ({ perspectiveUuid }) => void announce(perspectiveUuid, 'onUpdated')),
-        client.on('perspective-removed', ({ perspectiveUuid }) => handlers.onRemoved?.(perspectiveUuid)),
-      ];
+      function follow(baseline?: PerspectiveProxy[]): void {
+        if (released) return;
+        compare(baseline);
+        release = live.subscribe(({ value }) => compare(value));
+      }
+
+      const held = live.getSnapshot().value;
+      // With no list held, the baseline is the answer to the read in flight, which a `list` made now
+      // gets too. An event during that read makes the SDK read again, and only the later answer shows
+      // the change: taken as the baseline, it would hide the change from a caller holding the first.
+      if (held) follow(held);
+      // A failed read is the caller's to report, from its own `list`: the next value is the baseline.
+      else void live.then(follow, () => follow());
+
       return () => {
-        subscribed = false;
-        for (const release of releases) release();
+        released = true;
+        release?.();
       };
     },
   };

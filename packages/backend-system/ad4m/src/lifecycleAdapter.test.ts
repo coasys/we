@@ -358,6 +358,8 @@ describe('datasets over the SDK’s perspective list', () => {
   const open: Ad4mClient[] = [];
   afterEach(() => open.splice(0).forEach((client) => client.close()));
 
+  type Executor = ReturnType<typeof connectToFakeExecutor>;
+
   function connect(answers: Answers = {}) {
     const executor = connectToFakeExecutor(
       [wirePerspective('a', 'Alpha'), wirePerspective('b', 'Beta'), wirePerspective('peer', 'Agent perspective of x')],
@@ -369,12 +371,14 @@ describe('datasets over the SDK’s perspective list', () => {
 
   /** Changes the adapter announced, in the order it announced them. */
   function recorder() {
-    const heard: [string, string, string?][] = [];
+    const heard: string[][] = [];
+    const say = (change: string) => (ref: DatasetRef) =>
+      heard.push([change, ref.id, ref.name, ...(ref.sharedUri ? [ref.sharedUri] : [])]);
     return {
       heard,
       handlers: {
-        onAdded: (ref: DatasetRef) => heard.push(['added', ref.id, ref.sharedUri]),
-        onUpdated: (ref: DatasetRef) => heard.push(['updated', ref.id, ref.sharedUri]),
+        onAdded: say('added'),
+        onUpdated: say('updated'),
         onRemoved: (id: string) => heard.push(['removed', id]),
       },
     };
@@ -398,40 +402,144 @@ describe('datasets over the SDK’s perspective list', () => {
     expect(executor.count('perspective.get')).toBe(0);
   });
 
-  it('announces each change with the list already showing it, without reading again', async () => {
+  it('announces what is added, changed and removed, with the list showing it and nothing read again', async () => {
     const { executor, lifecycle } = connect();
     const { heard, handlers } = recorder();
-    // Subscribed before the first read, so this listener hears each event ahead of the SDK's list.
     lifecycle.subscribe(handlers);
     const [alpha] = await lifecycle.list();
 
     executor.announce('perspective-added', wirePerspective('c', 'Gamma'));
-    await settle();
-    executor.announce('perspective-updated', wirePerspective('a', 'Alpha, shared', 'neighbourhood://Qm-a'));
-    await settle();
-    executor.announce('perspective-added', wirePerspective('peer-2', 'Agent perspective of y'));
-    await settle();
+    executor.announce('perspective-updated', wirePerspective('a', 'Alpha, renamed'));
+    executor.announce('perspective-updated', wirePerspective('a', 'Alpha, renamed', 'neighbourhood://Qm-a'));
     executor.announceRemoval('b');
     await settle();
 
     expect(heard).toEqual([
-      ['added', 'c', undefined],
-      ['updated', 'a', 'neighbourhood://Qm-a'],
+      ['added', 'c', 'Gamma'],
+      ['updated', 'a', 'Alpha, renamed'],
+      ['updated', 'a', 'Alpha, renamed', 'neighbourhood://Qm-a'],
       ['removed', 'b'],
     ]);
-    expect((alpha.handle as { name: string }).name).toBe('Alpha, shared');
+    expect((alpha.handle as { name: string }).name).toBe('Alpha, renamed');
     expect((await lifecycle.list()).map((d) => d.id)).toEqual(['a', 'c']);
     expect(executor.count('perspective.all')).toBe(1);
   });
 
-  it('announces nothing once unsubscribed, not even a change it was already handling', async () => {
+  it('announces nothing for an event that changes nothing a dataset shows', async () => {
+    const { executor, lifecycle } = connect();
+    await lifecycle.list();
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+
+    executor.announce('perspective-updated', wirePerspective('a', 'Alpha'));
+    executor.announce('perspective-updated', { ...wirePerspective('b', 'Beta'), state: 'SYNCED' });
+    // The executor's own perspectives are no datasets, whatever happens to them.
+    executor.announce('perspective-added', wirePerspective('peer-2', 'Agent perspective of y'));
+    executor.announce('perspective-updated', wirePerspective('peer-2', 'Agent perspective of z'));
+    executor.announceRemoval('peer');
+    await settle();
+
+    expect(heard).toEqual([]);
+  });
+
+  it('announces a rename into or out of the executor’s own as a removal or an addition', async () => {
+    const { executor, lifecycle } = connect();
+    await lifecycle.list();
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+
+    executor.announce('perspective-updated', wirePerspective('a', 'Agent perspective of a'));
+    executor.announce('perspective-updated', wirePerspective('peer', 'Garden'));
+    await settle();
+
+    expect(heard).toEqual([
+      ['removed', 'a'],
+      ['added', 'peer', 'Garden'],
+    ]);
+  });
+
+  it('announces what changed while the connection was down, once it is back', async () => {
     const { executor, lifecycle } = connect();
     const { heard, handlers } = recorder();
-    const unsubscribe = lifecycle.subscribe(handlers);
+    lifecycle.subscribe(handlers);
     await lifecycle.list();
 
+    executor.dropConnection();
+    // No events: there is no socket to send them on.
+    executor.perspectives.set('a', wirePerspective('a', 'Alpha, renamed'));
+    executor.perspectives.delete('b');
+    executor.perspectives.set('c', wirePerspective('c', 'Gamma'));
+
+    await vi.waitFor(
+      () =>
+        expect(heard).toEqual([
+          ['removed', 'b'],
+          ['updated', 'a', 'Alpha, renamed'],
+          ['added', 'c', 'Gamma'],
+        ]),
+      { timeout: 3000 },
+    );
+    expect(executor.count('perspective.all')).toBe(2);
+  });
+
+  // The answer to the first read is sent before the event, so it is what `list` gets and lacks the change.
+  it.each([
+    {
+      change: 'a removal',
+      happen: (executor: Executor) => executor.announceRemoval('b'),
+      announced: ['removed', 'b'],
+    },
+    {
+      change: 'an addition',
+      happen: (executor: Executor) => executor.announce('perspective-added', wirePerspective('c', 'Gamma')),
+      announced: ['added', 'c', 'Gamma'],
+    },
+  ])('announces $change that lands while the first list is being read', async ({ happen, announced }) => {
+    let first = true;
+    const { executor, lifecycle } = connect({
+      'perspective.all': () => {
+        const answer = [...executor.perspectives.values()];
+        if (first) queueMicrotask(() => happen(executor));
+        first = false;
+        return answer;
+      },
+    });
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['a', 'b']);
+    await settle();
+
+    expect(heard).toEqual([announced]);
+  });
+
+  it('goes on following the list when its first read fails', async () => {
+    let refusals = 1;
+    const { executor, lifecycle } = connect({
+      'perspective.all': () => {
+        if (refusals-- > 0) throw new Error('busy');
+        return [...executor.perspectives.values()];
+      },
+    });
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    await settle();
+
+    executor.announceRemoval('b');
+    await settle();
+
+    expect(heard).toEqual([['removed', 'b']]);
+  });
+
+  it.each(['before', 'after'])('announces nothing once released, %s the first list is read', async (when) => {
+    const { executor, lifecycle } = connect();
+    const { heard, handlers } = recorder();
+    const release = lifecycle.subscribe(handlers);
+    if (when === 'after') await lifecycle.list();
+
+    release();
+    await lifecycle.list();
     executor.announce('perspective-added', wirePerspective('c'));
-    unsubscribe();
     executor.announceRemoval('b');
     await settle();
 
