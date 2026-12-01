@@ -14,11 +14,11 @@
  * somebody else's is offered rather than imposed — unless this agent follows others' changes.
  */
 import { Template } from '@we/entities';
-import type { TemplateSchema } from '@we/schema-shared';
+import { sameTemplateContent, type TemplateSchema } from '@we/schema-shared';
 
 import { followLive } from '../../followLive';
 import { selfDids } from '../../personProfile';
-import { remoteUpdateFor, sameTemplateContent, TEMPLATE_WATCH_FIELDS, templateChanges } from '../../templateSync';
+import { remoteUpdateFor, TEMPLATE_WATCH_FIELDS, templateChanges } from '../../templateSync';
 import type { TemplateStore } from '../TemplateStore';
 import type { TemplateContext } from './context';
 import type { TemplateLibrary } from './library';

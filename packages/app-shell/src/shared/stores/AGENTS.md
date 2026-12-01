@@ -282,14 +282,14 @@ editorStore (WE-host-only):
   - pickerDefaultIcon: string — what its icon field starts with
   - pickerShowDestination: boolean — the picker offers a personal-or-space destination, which it can only do while a space is open to save into
 - Actions:
+  - editApp(id?: string): opens an editing session on the app — the chrome around every space — made the agent's app first when an id is given. Starts in preview, as a template's session does. Asked of a built-in app (WE's own), it opens the fork picker instead, and the copy is what gets edited
+  - forkApp(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited
+  - enterTemplateEditing(action?: 'edit' | 'fork' | 'fresh'): opens a template editing session on the template on screen. Omit action to edit in place; asked of a built-in template, it opens the fork picker instead, since a built-in is forked rather than edited
+  - enterThemeEditing(themeId?: string): opens the theme panel on a theme being edited: on that theme, started afresh, when one is named; otherwise on the one already being edited, else on the theme on screen
   - startFork(): opens the picker to copy the current template into one you own
   - startFresh(): opens the picker to start an empty template
   - confirmPicker(name: string, icon: string, destination: 'personal' | 'space'): creates the fork or fresh template and enters editing on it
   - cancelPicker(): closes the picker without creating anything
-  - enterTemplateEditing(action?: 'edit' | 'fork' | 'fresh'): opens a template editing session on the template on screen. Omit action to edit in place; asked of a built-in template, it opens the fork picker instead, since a built-in is forked rather than edited
-  - editApp(id?: string): opens an editing session on the app — the chrome around every space — made the agent's app first when an id is given. Starts in preview, as a template's session does. Asked of a built-in app (WE's own), it opens the fork picker instead, and the copy is what gets edited
-  - forkApp(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited
-  - enterThemeEditing(): opens a theme editing session on the current theme, and the theme panel with it
 
 identityStore (WE-host-only):
 - State:
@@ -703,8 +703,7 @@ themeStore (WE-host-only):
   - setThemeInstalled(themeId: string, visible: boolean): shows or hides a custom theme in the pickers; does not delete it. Takes the value rather than toggling, so a `we-switch` can pass `event.detail` straight through
   - setThemeScopeGlobal(global: boolean): persists whether a space's theme covers the whole window (true) or only the space's own content (false, the default). Takes a boolean because a switch emits one; an expression over event in the args is evaluated when the switch fires, so pass `event.detail` bare
   - setUseTemplateTheme(enabled: boolean): persists whether templates may bring their own theme. Boolean, so a switch can pass `event.detail` bare
-  - startEditing(themeId?: string): opens a theme editing session on that theme, or on the current one. Prefer editorStore.enterThemeEditing, which also opens the panel
-  - createAndStartEditing(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): creates a new theme — copied from sourceId when given — and opens an editing session on it. Resolves true on success
+  - createTheme(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): makes a new theme — copied from sourceId when given — and puts it on screen. Resolves to its id, or empty when it could not be made; pass the id to editorStore.enterThemeEditing to edit it
   - startThemeFork(sourceId?: string): opens the host's dialog for naming a fork of that theme, or a new theme without one. Writes nothing — the theme is made by a press in that dialog — so any list of themes may offer it
   - cancelThemeFork(): closes that dialog without making anything
   - deleteTheme(themeId: string): permanently deletes a custom theme

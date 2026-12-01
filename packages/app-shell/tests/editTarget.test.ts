@@ -7,12 +7,13 @@
  *
  * A plain store test, run once under each reactivity port.
  */
+import type { EditTargetPort } from '@we/editor/session';
 import type { ReactivityPort } from '@we/reactivity';
 import { solidReactivity } from '@we/reactivity-solid';
 import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createEditTarget, type EditTargetPort } from '../src/shared/stores/editTarget';
+import { createEditTarget } from '../src/shared/stores/editTarget';
 import { reactivityPorts } from './support/engines';
 
 let port: ReactivityPort = solidReactivity;

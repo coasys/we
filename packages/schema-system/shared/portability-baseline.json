@@ -63,7 +63,6 @@
       "spaceStore.activeModules": 1,
       "spaceStore.firstScreenOpen": 2,
       "themeStore.setCurrentTheme": 1,
-      "themeStore.startEditing": 1,
       "themeStore.startThemeFork": 2,
       "workflowStore.active": 4,
       "workflowStore.definitions": 1,

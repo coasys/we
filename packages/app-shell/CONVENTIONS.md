@@ -59,8 +59,8 @@ record:kernels`; prettier the JSON after, except `dockLayout.json`). See
   upward hand-overs (`provideSpaceAppearance`, `provideInstalledModules`,
   `provideTemplateSaver`, `provideDatasetOnScreen` / `provideModuleGate`,
   `provideAgentDid`, `provideVocabularies` / `provideContentHomes`,
-  `provideInterpretationEnroller`, and, still made inside the editor
-  store's builder, `registerHistoryCallbacks` and `provideEditingProbe`) are
+  `provideInterpretationEnroller`, and `provideEditingProbe`, which the
+  editing session reaches through its host's `onReplacedUnderSession`) are
   tolerated debt, not a pattern to extend. Two stores that read each other
   are split at the parts instead: the theme store's library and choice of
   theme are built before the template store, the `appearance` part both

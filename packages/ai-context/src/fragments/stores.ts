@@ -1341,10 +1341,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       themeScopeGlobal: 'boolean — the preference as a boolean, for a switch to bind to',
       themeScopePreviewing:
         'boolean — a theme being edited is previewing a different scope, so the preference is temporarily masked. Worth saying so beside the setting',
-      editingTheme:
-        'EditingTheme | null — the theme being edited (id, name, icon, overrides, css, basePreset) or null when no theme editing session is open. Its non-nullness is what mounts the theme editor',
-      focusedRole:
-        "string — the kebab-case role the theme editor should scroll to ('surface-sunken'), or empty. Set by whatever sent somebody to the panel — the inspector's role readout — and re-announced on every set, so pressing the same chip twice scrolls twice",
       systemThemes:
         "{ light, dark, resolved } — which two themes 'Follow system' chooses between. light/dark are the ids as chosen, empty for a side left at the built-in; resolved is 'light' | 'dark', whichever the OS is asking for now",
       systemThemeOptions:
@@ -1364,8 +1360,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       setCurrentTheme: '(themeId: string): sets and persists the active theme',
-      focusRole:
-        '(role: string): asks the theme editor to reveal a role, kebab-case as a schema spells it. Pair with editorStore.openThemePanel so there is a panel to scroll',
       setSystemTheme:
         "(polarity: 'light' | 'dark', themeId: string): sets one side of the Follow-system pair. An empty id returns that side to the built-in",
       setDisplayPreference:
@@ -1374,25 +1368,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(mode: 'light' | 'dark' | 'system'): chooses which side of a two-sided theme to wear, for this agent everywhere. A we-select or a segmented control can pass its value bare",
       setUseTemplateTheme:
         '(enabled: boolean): persists whether templates may bring their own theme. Boolean, so a switch can pass `event.detail` bare',
-      startEditing:
-        '(themeId?: string): opens a theme editing session on that theme, or on the current one. Prefer editorStore.enterThemeEditing, which also opens the panel',
-      changeBasePreset:
-        "(preset: string | undefined): while editing, swaps the base preset the theme builds on — takes its polarity and lightness range and repopulates the controls from the preset's computed CSS",
-      updateEditingOverrides:
-        '(overrides: Partial<ThemeOverrides>): while editing, merges parameter changes (hues, saturation, lightness range, role pins) into the draft. Applied live',
-      updateEditingCss: '(css: string): while editing, replaces the draft’s raw CSS layer. Applied live',
-      updateEditingMeta: '(fields: { name?, icon? }): while editing, renames or re-icons the draft',
-      cancelEditing:
-        '(): ends the editing session and discards the draft, restoring what was applied before. Note the theme *panel* autosaves on unmount, so closing the panel keeps the draft — this is the explicit throw-away, and the only path that does',
-      createAndStartEditing:
-        "(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): creates a new theme — copied from sourceId when given — and opens an editing session on it. Resolves true on success",
+      createTheme:
+        "(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): makes a new theme — copied from sourceId when given — and puts it on screen. Resolves to its id, or empty when it could not be made; pass the id to editorStore.enterThemeEditing to edit it",
       startThemeFork:
         "(sourceId?: string): opens the host's dialog for naming a fork of that theme, or a new theme without one. Writes nothing — the theme is made by a press in that dialog — so any list of themes may offer it",
       cancelThemeFork: '(): closes that dialog without making anything',
-      saveEditingTheme:
-        '(): writes the draft over the theme being edited and keeps editing. Resolves to the saved theme, or null when nothing was being edited',
-      saveEditingThemeAs:
-        '(name: string, icon: string): writes the draft as a new theme under that name, leaving the original untouched',
       deleteMarketplaceTheme:
         '(themeId: string): removes a theme this agent published from the marketplace. Only its author may',
       publishToMarketplace:
@@ -1724,14 +1704,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pickerDefaultIcon: 'string — what its icon field starts with',
       pickerShowDestination:
         'boolean — the picker offers a personal-or-space destination, which it can only do while a space is open to save into',
-      contentMode:
-        "'preview' | 'visual' — whether the editor shows the rendered template or the visual editing surface",
-      isEditingTemplate: 'boolean — a template editing session is open',
-      editAction: "'edit' | 'fork' | 'fresh' | null — how the current template session began, null outside one",
-      codePanelOpen: 'boolean — the code panel is open',
-      themePanelOpen: 'boolean — the theme panel is open',
-      visualPanelOpen: 'boolean — the visual properties panel is open',
-      isEditingTheme: 'boolean — a theme editing session is open, independently of template editing',
       aiDockEdge:
         "DockEdge — where the AI panel opens ('left' | 'right' | 'top' | 'bottom'), or null while it is closed. An opening bid: the shell remembers wherever the user drags it",
       codeDockEdge: 'DockEdge — the same, for the code panel',
@@ -1741,9 +1713,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       editorDockFloat: 'boolean — editor panels open floating over the content rather than pushing it aside',
     },
     actions: {
-      open: '(): opens the AI chat panel',
-      setContentMode:
-        "(mode: 'preview' | 'visual'): switches the editor between the rendered preview and the visual editing surface",
       startFork: '(): opens the picker to copy the current template into one you own',
       startFresh: '(): opens the picker to start an empty template',
       confirmPicker:
@@ -1755,18 +1724,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(id?: string): opens an editing session on the app — the chrome around every space — made the agent's app first when an id is given. Starts in preview, as a template's session does. Asked of a built-in app (WE's own), it opens the fork picker instead, and the copy is what gets edited",
       forkApp:
         "(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited",
-      exitTemplateEditing: '(): ends the template session',
-      toggleCodePanel: '(): opens or closes the code panel',
-      openCodePanel: '(): opens the code panel',
-      closeCodePanel: '(): closes it',
-      toggleThemePanel: '(): opens or closes the theme panel',
-      openThemePanel: '(): opens the theme panel. Pair with themeStore.focusRole to land on a role',
-      closeThemePanel: '(): closes it',
+      closeCodePanel: '(): closes the code panel — its dock’s close button',
+      closeThemePanel: '(): closes the theme panel — its dock’s close button',
       toggleVisualPanel: '(): opens or closes the visual properties panel',
-      enterThemeEditing: '(): opens a theme editing session on the current theme, and the theme panel with it',
-      exitThemeEditing: '(): ends the theme session, discarding an unsaved draft',
-      toggleThemeEditing: '(): enters or exits theme editing — what a single button in chrome should call',
-      clearHistory: "(): deletes the active session's messages",
+      enterThemeEditing:
+        '(themeId?: string): opens the theme panel on a theme being edited: on that theme, started afresh, when one is named; otherwise on the one already being edited, else on the theme on screen',
     },
   },
   shellStore: {

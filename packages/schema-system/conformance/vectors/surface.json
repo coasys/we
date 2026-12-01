@@ -1690,7 +1690,7 @@
       "group": "library",
       "kind": "state"
     },
-    "themeStore.editingTheme": {
+    "themeStore.previewTheme": {
       "wiring": true
     },
     "themeStore.operationLoading": {
@@ -1799,10 +1799,6 @@
     "themeStore.clearSpaceTheme": {
       "wiring": true
     },
-    "themeStore.startEditing": {
-      "group": "appearance",
-      "kind": "action"
-    },
     "themeStore.themeFork": {
       "group": "appearance",
       "kind": "state"
@@ -1817,36 +1813,9 @@
       "kind": "action",
       "ambient": true
     },
-    "themeStore.focusedRole": {
-      "wiring": true
-    },
-    "themeStore.focusRole": {
-      "wiring": true
-    },
-    "themeStore.changeBasePreset": {
-      "wiring": true
-    },
-    "themeStore.updateEditingOverrides": {
-      "wiring": true
-    },
-    "themeStore.updateEditingCss": {
-      "wiring": true
-    },
-    "themeStore.updateEditingMeta": {
-      "wiring": true
-    },
-    "themeStore.cancelEditing": {
-      "wiring": true
-    },
-    "themeStore.createAndStartEditing": {
+    "themeStore.createTheme": {
       "group": "editor",
       "kind": "action"
-    },
-    "themeStore.saveEditingTheme": {
-      "wiring": true
-    },
-    "themeStore.saveEditingThemeAs": {
-      "wiring": true
     },
     "themeStore.deleteTheme": {
       "group": "library",
@@ -1876,12 +1845,6 @@
       "wiring": true
     },
     "themeStore.replaceTheme": {
-      "wiring": true
-    },
-    "themeStore.registerHistoryCallbacks": {
-      "wiring": true
-    },
-    "themeStore.applySnapshot": {
       "wiring": true
     },
     "themeStore.requestNamedThemes": {
@@ -2965,33 +2928,6 @@
     "appStore.provideInstalledModules": {
       "wiring": true
     },
-    "editorStore.messages": {
-      "wiring": true
-    },
-    "editorStore.isOpen": {
-      "wiring": true
-    },
-    "editorStore.isStreaming": {
-      "wiring": true
-    },
-    "editorStore.streamingContent": {
-      "wiring": true
-    },
-    "editorStore.assistantAvailable": {
-      "wiring": true
-    },
-    "editorStore.assistantStatus": {
-      "wiring": true
-    },
-    "editorStore.refreshAssistant": {
-      "wiring": true
-    },
-    "editorStore.templateName": {
-      "wiring": true
-    },
-    "editorStore.templateIcon": {
-      "wiring": true
-    },
     "editorStore.isReadOnly": {
       "group": "editor",
       "kind": "state"
@@ -3016,78 +2952,6 @@
       "group": "editor",
       "kind": "state"
     },
-    "editorStore.sessions": {
-      "wiring": true
-    },
-    "editorStore.activeSessionId": {
-      "wiring": true
-    },
-    "editorStore.contentMode": {
-      "wiring": true
-    },
-    "editorStore.schemaJson": {
-      "wiring": true
-    },
-    "editorStore.canUndo": {
-      "wiring": true
-    },
-    "editorStore.canRedo": {
-      "wiring": true
-    },
-    "editorStore.isEditingTemplate": {
-      "wiring": true
-    },
-    "editorStore.editAction": {
-      "wiring": true
-    },
-    "editorStore.isEditingTheme": {
-      "wiring": true
-    },
-    "editorStore.codePanelOpen": {
-      "wiring": true
-    },
-    "editorStore.themePanelOpen": {
-      "wiring": true
-    },
-    "editorStore.visualPanelOpen": {
-      "wiring": true
-    },
-    "editorStore.aiDockEdge": {
-      "wiring": true
-    },
-    "editorStore.codeDockEdge": {
-      "wiring": true
-    },
-    "editorStore.themeDockEdge": {
-      "wiring": true
-    },
-    "editorStore.visualDockEdge": {
-      "wiring": true
-    },
-    "editorStore.editorDockSize": {
-      "wiring": true
-    },
-    "editorStore.editorDockFloat": {
-      "wiring": true
-    },
-    "editorStore.newChat": {
-      "wiring": true
-    },
-    "editorStore.switchSession": {
-      "wiring": true
-    },
-    "editorStore.deleteSession": {
-      "wiring": true
-    },
-    "editorStore.setContentMode": {
-      "wiring": true
-    },
-    "editorStore.undo": {
-      "wiring": true
-    },
-    "editorStore.redo": {
-      "wiring": true
-    },
     "editorStore.startFork": {
       "group": "appearance",
       "kind": "action",
@@ -3111,6 +2975,10 @@
       "group": "appearance",
       "kind": "action"
     },
+    "editorStore.enterThemeEditing": {
+      "group": "appearance",
+      "kind": "action"
+    },
     "editorStore.editApp": {
       "group": "editor",
       "kind": "action"
@@ -3119,62 +2987,34 @@
       "group": "editor",
       "kind": "action"
     },
-    "editorStore.exitTemplateEditing": {
+    "editorStore.aiDockEdge": {
       "wiring": true
     },
-    "editorStore.toggle": {
+    "editorStore.codeDockEdge": {
       "wiring": true
     },
-    "editorStore.open": {
+    "editorStore.themeDockEdge": {
+      "wiring": true
+    },
+    "editorStore.visualDockEdge": {
+      "wiring": true
+    },
+    "editorStore.editorDockSize": {
+      "wiring": true
+    },
+    "editorStore.editorDockFloat": {
       "wiring": true
     },
     "editorStore.close": {
       "wiring": true
     },
-    "editorStore.toggleCodePanel": {
-      "wiring": true
-    },
-    "editorStore.openCodePanel": {
-      "wiring": true
-    },
     "editorStore.closeCodePanel": {
-      "wiring": true
-    },
-    "editorStore.toggleThemePanel": {
-      "wiring": true
-    },
-    "editorStore.openThemePanel": {
       "wiring": true
     },
     "editorStore.closeThemePanel": {
       "wiring": true
     },
     "editorStore.toggleVisualPanel": {
-      "wiring": true
-    },
-    "editorStore.enterThemeEditing": {
-      "group": "appearance",
-      "kind": "action"
-    },
-    "editorStore.exitThemeEditing": {
-      "wiring": true
-    },
-    "editorStore.toggleThemeEditing": {
-      "wiring": true
-    },
-    "editorStore.sendMessage": {
-      "wiring": true
-    },
-    "editorStore.clearHistory": {
-      "wiring": true
-    },
-    "editorStore.onSchemaEdit": {
-      "wiring": true
-    },
-    "editorStore.pushSnapshot": {
-      "wiring": true
-    },
-    "editorStore.commitEdit": {
       "wiring": true
     },
     "chatStore.sheet": {

@@ -86,6 +86,8 @@ export default function TemplateProvider() {
   const datasetStore = useStore('datasetStore');
   const profileStore = useStore('profileStore');
   const editorStore = useStore('editorStore');
+  /** The editing session behind that stub — whether visual editing is on. */
+  const editorSession = useStore('editorSession');
   const appStore = useStore('appStore');
   const spaceStore = useStore('spaceStore');
   const shapeStore = useStore('shapeStore');
@@ -1483,7 +1485,7 @@ export default function TemplateProvider() {
   const [selectedNodeId, setSelectedNodeId] = createSignal<string | null>(null);
   const [selectedOwner, setSelectedOwner] = createSignal<OwnerRef | null>(null);
   const nodeRegistry = new Map<string, HTMLElement>();
-  const isVisualMode = () => editorStore.contentMode() === 'visual' && editorStore.isEditingTemplate();
+  const isVisualMode = () => editorSession.contentMode() === 'visual' && editorSession.isEditingTemplate();
 
   createEffect(() => {
     if (!isVisualMode()) {

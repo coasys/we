@@ -7104,14 +7104,14 @@
         }
       },
       "actions": [
+        "editApp",
+        "forkApp",
+        "enterTemplateEditing",
+        "enterThemeEditing",
         "startFork",
         "startFresh",
         "confirmPicker",
-        "cancelPicker",
-        "enterTemplateEditing",
-        "editApp",
-        "forkApp",
-        "enterThemeEditing"
+        "cancelPicker"
       ],
       "groups": {
         "cancelPicker": "editor",
@@ -8660,8 +8660,7 @@
         "setThemeInstalled",
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
-        "startEditing",
-        "createAndStartEditing",
+        "createTheme",
         "startThemeFork",
         "cancelThemeFork",
         "deleteTheme",
@@ -8672,7 +8671,7 @@
       "groups": {
         "automaticThemes": "appearance",
         "cancelThemeFork": "appearance",
-        "createAndStartEditing": "editor",
+        "createTheme": "editor",
         "currentTheme": "view-state",
         "currentThemeSides": "appearance",
         "deleteMarketplaceTheme": "library",
@@ -8689,7 +8688,6 @@
         "setThemeScopeGlobal": "agent",
         "setUseTemplateTheme": "agent",
         "spaceThemeHiddenBy": "space-settings",
-        "startEditing": "appearance",
         "startThemeFork": "appearance",
         "systemThemeOptions": "agent",
         "systemThemes": "agent",
@@ -8709,7 +8707,7 @@
         "setThemeInstalled",
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
-        "createAndStartEditing",
+        "createTheme",
         "deleteTheme",
         "installFromMarketplace",
         "installToSpace",

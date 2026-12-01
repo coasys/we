@@ -144,8 +144,7 @@ export function themeChoice(after: SchemaProp[] = []): Choice {
         when: { $: "theme.origin != 'built-in'" },
         onClick: [
           { $invoke: 'themeStore.setCurrentTheme', args: [{ $: 'theme.id' }] },
-          { $invoke: 'themeStore.startEditing', args: [{ $: 'theme.id' }] },
-          { $invoke: 'editorStore.enterThemeEditing' },
+          { $invoke: 'editorStore.enterThemeEditing', args: [{ $: 'theme.id' }] },
           ...after,
         ],
       },

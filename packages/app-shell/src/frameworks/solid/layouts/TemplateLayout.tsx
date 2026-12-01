@@ -396,7 +396,7 @@ export function TemplateLayout(
     way of keeping the editor out of the way of the page on top, and each part now keeps out of the
     way by itself: the editing bar and every panel hide while a shell view is up, the selection ring
     draws only where its node can be seen, and the editor answers presses only inside the template.
-    Switching template still ends the session — EditorStore does that whenever the template changes.
+    Switching template still ends the session — the editing session does that whenever the template changes.
   */
 
   // Scoped space theme — applied to the template content area only.
