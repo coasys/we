@@ -15,6 +15,7 @@ import type {
   ProfileDirectoryPort,
   SchemaPort,
 } from '@we/backend-shared';
+import { createLivePool } from '@we/backend-shared';
 import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import {
   type EntityClass,
@@ -259,7 +260,28 @@ export function createAd4mBackendPorts(
 
   const ephemeral = createAd4mEphemeralPort(ctx.selfId);
 
+  const livePool = createLivePool({
+    // Since the executor fix WE pins, disposing one holder no longer ends a shared subscription. Two
+    // things remain. A second client asking a question identical to one already open is answered
+    // from the same subscription, and its first read replaces the holder's last result; and a
+    // dispose and a subscribe for the same id can race. Within one WE client the pool means neither
+    // happens: a question is asked once, and kept this long after its last reader lets go, so a
+    // reader asking again a moment later finds it still open. Across clients on one executor (two
+    // tabs, desktop and web) nothing in-process can prevent the first; it is tracked as ad4m#1207.
+    releaseGraceMs: 1500,
+    // A perspective by its uuid: the client may hand out a new proxy for the same perspective.
+    datasetKey: (handle) => {
+      const uuid = (handle as { uuid?: unknown } | null | undefined)?.uuid;
+      return typeof uuid === 'string' ? uuid : (handle as object);
+    },
+    timers: ctx.timers ?? {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id as never),
+    },
+  });
+
   return {
+    livePool,
     agentSession: createAd4mAgentSession(backendClient, {
       unlockedAtConnect: options.unlockedAtConnect,
       afterFirstScreen: ctx.afterFirstScreen,

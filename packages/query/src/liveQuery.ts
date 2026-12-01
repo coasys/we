@@ -16,7 +16,11 @@ export interface Page<T> {
 
 /** What a live query holds at one moment. */
 export interface Snapshot<T> {
-  /** `loading` until the first result, `ready` after it, `error` when the first open failed. */
+  /**
+   * `loading` until the first result, `ready` after it, `error` when the first open failed. An error
+   * is final for a handle a backend opened itself; a view a backend's pool hands out may go from
+   * `error` to `ready`, when the question it shares is opened again and answers.
+   */
   status: 'loading' | 'ready' | 'error';
   /** The latest result; set while `status` is `ready`. */
   data?: T;
@@ -30,7 +34,10 @@ export interface Snapshot<T> {
  * One live question. The snapshot object changes only when the result or the status changes. Call `dispose()` when done.
  */
 export interface LiveQuery<T> {
-  /** The first result. Rejects when opening fails, or when the handle is disposed first. */
+  /**
+   * The first result. Rejects when opening fails, or when the handle is disposed first. Settled once:
+   * a pooled view that recovers from an error reports the recovery through `subscribe`, not here.
+   */
   readonly first: Promise<T>;
   /** The current snapshot: the same object until something in it changes. */
   readonly getSnapshot: () => Snapshot<T>;
@@ -108,7 +115,7 @@ function sameObjects(a: object, b: object, seen: Set<object>): boolean {
 const asError = (reason: unknown): Error => (reason instanceof Error ? reason : new Error(String(reason)));
 
 /** The state machine both builders share: a snapshot, its listeners, and the first result. */
-function createStore<T>(onDispose: () => void) {
+function createStore<T>(onDispose: () => void, failureIsFinal = true) {
   let snapshot: Snapshot<T> = { status: 'loading', initial: false };
   let disposed = false;
   const listeners = new Set<(snapshot: Snapshot<T>) => void>();
@@ -174,12 +181,32 @@ function createStore<T>(onDispose: () => void) {
       const error = asError(reason);
       rejectFirst(error);
       publish({ status: 'error', error, initial: false });
-      live.dispose();
+      if (failureIsFinal) live.dispose();
     },
     get disposed() {
       return disposed;
     },
   };
+}
+
+/**
+ * A live query its holder feeds, for a handle that is one reader's view of something shared: what a
+ * backend's pool of live reads hands each reader of one subscription.
+ *
+ * It behaves as a handle does, with one difference: a failure is not final. `fail` before any result
+ * rejects `first` and moves the snapshot to `error`, as a failed open does, but the view stays open,
+ * and a result offered later moves it to `ready` (with `initial: false`, since it did not open on
+ * that value). `first` stays rejected. `dispose` calls `onDispose`, which is how the reader lets go.
+ */
+export function createLiveView<T>(onDispose: () => void): {
+  live: LiveQuery<T>;
+  /** Offer a result; one equal to the last makes no new snapshot, as in a handle. */
+  offer: (data: T) => void;
+  /** The shared question could not be opened, and this view has had no result yet. */
+  fail: (reason: unknown) => void;
+} {
+  const store = createStore<T>(onDispose, false);
+  return { live: store.live, offer: (data) => store.offer(data), fail: (reason) => store.fail(reason) };
 }
 
 /**

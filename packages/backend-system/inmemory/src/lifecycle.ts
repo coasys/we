@@ -25,7 +25,7 @@ import type {
   RendererDataBindings,
   SchemaPort,
 } from '@we/backend-shared';
-import { createInMemoryEphemeralPort, InMemoryBus, manifestEntries } from '@we/backend-shared';
+import { createInMemoryEphemeralPort, createLivePool, InMemoryBus, manifestEntries } from '@we/backend-shared';
 import {
   createJsonShapeStore,
   getEntity,
@@ -553,6 +553,16 @@ export function createInMemoryBackendPorts(
   };
 
   return {
+    // Nothing here races a dispose against a subscribe, so a question nobody holds is let go at once.
+    livePool: createLivePool({
+      releaseGraceMs: 0,
+      // A dataset's handle is its table store, one object for as long as the dataset exists.
+      datasetKey: (handle) => (handle !== null && typeof handle === 'object' ? handle : String(handle)),
+      timers: ctx.timers ?? {
+        setTimeout: (fn, ms) => setTimeout(fn, ms),
+        clearTimeout: (id) => clearTimeout(id as never),
+      },
+    }),
     agentSession: createInMemoryAgentSession(opts.agent),
     lifecycle,
     schemas,

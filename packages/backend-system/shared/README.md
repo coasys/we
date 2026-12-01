@@ -24,6 +24,34 @@ are in the directory README.
 - `IdentityPort` — what a backend can do with a person's identity beyond the session (keys, devices,
   bots, plan); optional, and capabilities only until a backend answers the calls behind them
 
+## The pool of live reads
+
+`livePool.ts` holds a backend's live reads: one subscription per distinct question, however many
+readers ask it. Every backend builds one in its port factory and hands it out as
+`BackendPorts.livePool`; how long a question nobody holds is kept (`releaseGraceMs`) is the backend's
+to choose, since only it knows whether a dispose and a subscribe can race at its end.
+
+- **It sits under every reader's adaptation.** The pool is handed a class's raw `query`
+  (`pool.query(raw, entities, dataset, options)`, or `pooledReads(pool, cls, entities)` for a class
+  whose `query` goes through it). A reader wraps the view it gets back in whatever it adds — naming,
+  predictions, a filter — so two readers of one question share the subscription and each still sees
+  the rows its own way. The rows are shared, so a reader copies before it changes one.
+- **A question is known by what is asked**: the entity names sorted, the dataset as `datasetKey`
+  names it, and the options as `canonicalJson`. Options that cannot be written as JSON get a
+  subscription of their own.
+- **A view behaves as a `LiveQuery`, with one difference**: when the question cannot be opened, a
+  view with no result yet moves to `error`, and moves to `ready` when the pool opens the question
+  again (on the backoff schedule, while anyone holds it) and it answers. A failed question nobody
+  holds is dropped at once.
+- **Its time is the host's.** Its timers come in through `BackendPortsContext.timers` (the platform
+  port's), and it holds nothing at module level, so two backends in one process share nothing.
+
+The rules are specified as data in `vectors/livePool.json`: scripted steps (readers opening and
+letting go, the backend answering and failing, time passing) and what each produced — how many
+handles the backend opened and disposed after every step, and what every view delivered.
+`tests/livePool.test.ts` replays them; `pnpm --filter @we/backend-shared record:live-pool` records
+them again from the cases in that file.
+
 ## What doesn't
 
 **Anything that knows what a `SchemaNode` is.** This package imports nothing from the schema side and

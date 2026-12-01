@@ -7,6 +7,7 @@
     "build:steps": "tsup",
     "build": "we-build",
     "test": "vitest run",
+    "record:live-pool": "WE_RECORD_VECTORS=1 vitest run tests/livePool.test.ts",
     "typecheck": "tsc --noEmit",
     "coverage": "vitest run --coverage"
   },

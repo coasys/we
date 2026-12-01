@@ -6,7 +6,7 @@
  * Plain store tests, run once under each engine (Solid, the test port, Vue).
  */
 import type { AgentCredentials, AgentSessionPort, AgentSessionStatus } from '@we/backend-shared';
-import { NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
+import { createLivePool, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -59,17 +59,23 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   ) {
     let store!: SessionStore;
     const firstScreen = createFirstScreen({ signal: reactivity.signal });
+    const platform = { ...createTestPlatform(), isDesktop: false, isDevelopment: true };
     const ports = {
       agentSession: session,
       lifecycle: {},
       identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }), ...options.identity },
       ephemeral: () => null,
+      livePool: createLivePool({
+        releaseGraceMs: 0,
+        datasetKey: (handle) => handle as object,
+        timers: platform.timers,
+      }),
     };
     disposers.push(
       reactivity.root(() => {
         store = createSessionStore({
           reactivity,
-          platform: { ...createTestPlatform(), isDesktop: false, isDevelopment: true } as never,
+          platform: platform as never,
           backend: { initialize: () => Promise.resolve({ client: {}, ports }) } as never,
           credential,
           firstScreen,

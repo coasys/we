@@ -417,7 +417,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         host: hostInfo,
         account,
         guest,
-      } = await backend.initialize({ selfId: () => me()?.did, afterFirstScreen: () => firstScreen.whenOpen() });
+      } = await backend.initialize({
+        selfId: () => me()?.did,
+        afterFirstScreen: () => firstScreen.whenOpen(),
+        timers: platform.timers,
+      });
       disconnectBackend = disconnect ?? null;
       setHost(hostInfo);
       setHostAccount(account);
