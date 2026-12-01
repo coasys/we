@@ -108,11 +108,10 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
         },
         shapeStore: {
           addRecordTypes: () => Promise.resolve([]),
-          interpretationCandidates: () => [],
-          interpretationCandidatesLoaded: () => true,
           interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
           spaceShapes: () => [],
         } as never,
+        recordStore: { interpretable: () => [], entitiesLoaded: () => true },
         shellStore: {
           activeShellView: () => null,
           closeShellView: () => {},
@@ -155,7 +154,7 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
 
 /** The installed workflow, watched: the board can draw it, and a move can be asked for. */
 const installed = async (built: Built) => {
-  await vi.waitFor(() => expect(built.store.taskWorkflowEnabled()).toBe(true));
+  await vi.waitFor(() => expect(built.store.taskFlow()).toBe('TaskStates'));
   await vi.waitFor(async () => expect((await built.h.ports.workflows!.list(built.handle)).length).toBe(1));
   await flush();
 };
@@ -228,7 +227,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           });
         },
       });
-      expect(built.store.taskStatesLoaded()).toBe(false);
+      expect(built.store.vocabularyLoaded()).toBe(false);
       await expect(writeStatus(built, 'doing')).rejects.toThrow(UNREADABLE);
       // A write leaving the state alone is not held up.
       await testOperations.invoke(

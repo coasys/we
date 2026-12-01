@@ -1539,7 +1539,7 @@ export default function TemplateProvider() {
         invoker: () => sessionStore.me()?.did,
         policy: () => spaceStore.policy(),
         taskStates: () => spaceStore.taskStates(),
-        taskWorkflowEnabled: () => spaceStore.taskWorkflowEnabled(),
+        taskFlow: () => spaceStore.taskFlow(),
         moveRecord: (workflow, record, move) => workflowStore.moveRecord(workflow, record, move),
         toasts: toastService,
       })}

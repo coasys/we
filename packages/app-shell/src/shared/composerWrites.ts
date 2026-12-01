@@ -22,9 +22,12 @@ export interface ComposerWritesDeps {
   invoker: () => string | undefined;
   /** The policy of the space on screen. */
   policy: () => SpacePolicyView | undefined;
-  /** The space's task states, and whether they run as a workflow — what decides a state that asks for agreement. */
+  /**
+   * The space's task states, and the workflow they run as where they ask for agreement — what decides
+   * a state that asks for agreement.
+   */
   taskStates: () => unknown;
-  taskWorkflowEnabled: () => boolean;
+  taskFlow: () => string | undefined;
   /** The one ask for a task's state (`workflowStore.moveRecord`). */
   moveRecord: (workflow: string, record: string, move: RecordMove) => Promise<unknown>;
   toasts: Pick<Toasts, 'warning' | 'error'>;
@@ -50,7 +53,7 @@ export function createComposerWrites(deps: ComposerWritesDeps): ComposerWrites {
       const policy = deps.policy();
       return !policy?.loaded || canFrom(policy, `${block.entity}.edit`, block);
     },
-    stateEntry: (state) => entryFor({ to: state, states: deps.taskStates(), enabled: deps.taskWorkflowEnabled() }),
+    stateEntry: (state) => entryFor({ to: state, states: deps.taskStates(), enabled: Boolean(deps.taskFlow()) }),
     moveState: (record, to) => deps.moveRecord(TASK_STATES, record, { to }),
     say: (message, tone) => (tone === 'warning' ? deps.toasts.warning(message, 8000) : deps.toasts.error(message)),
   };

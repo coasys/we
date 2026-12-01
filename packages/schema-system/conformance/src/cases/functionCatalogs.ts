@@ -365,6 +365,9 @@ const CASES: FunctionCatalogCase[] = [
   H('requirementLabel', { entity: 'comment', via: 'responses', min: 1 }),
   H('requirementLabel', { entity: 'file', min: 3 }),
   H('requirementLabel', { entity: 'Sighting', via: '' }),
+  // A saved requirement, as a task state lists it: the entity it names and the conditions on it.
+  H('requirementLabel', { entity: 'CollectionBlock', where: { kind: 'reply' }, via: 'responses', min: 2 }),
+  H('requirementLabel', { entity: 'CollectionBlock', where: { kind: 'call' }, via: '', min: 1 }),
   H('requirementLabel', { entity: 42 }),
   H('requirementLabel', U),
 ];

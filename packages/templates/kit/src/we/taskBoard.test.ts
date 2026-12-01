@@ -22,7 +22,7 @@ describe('the task board', () => {
     expect(queries.boardOnlySource.when).toEqual({ $: 'false' });
     // Declared so every list can name it. On a board that does not read people it is asked only where
     // the space's states ask for agreement, since whose approval counts can be read off it.
-    expect(queries.involvements.when).toEqual({ $: 'spaceStore.taskWorkflowEnabled' });
+    expect(queries.involvements.when).toEqual({ $: 'vocabulary.taskFlow' });
     expect(queries.board.include).toEqual({ children: true });
     expect(queries.pool.entity).toBe('TaskBlock');
     // A limit here was the one place the design broke its own rule: the card past it did not land
@@ -254,7 +254,7 @@ describe('selecting a card, and adding a column', () => {
     };
     walk(board);
     const named = (name: string) => calls.filter((call) => call.$invoke === `ops.core.${name}`);
-    const states = { $: 'spaceStore.offeredTaskStates.map(s, { slug: s.slug, name: s.name })' };
+    const states = { $: 'vocabulary.offeredTaskStates.map(s, { slug: s.slug, name: s.name })' };
 
     // From Unplaced, a column bound to the state whose work turned up there; from the form, a lane
     // unless a state was picked — an empty pick is sent as no slug, not stored as an empty one.
@@ -304,6 +304,6 @@ describe('a task board in a space that asks for agreement', () => {
 
   it('can draw only the cards waiting on the viewer, and offers that only in a space with a workflow', () => {
     expect(json).toContain('awaitingMe: local.boardAwaiting');
-    expect(json).toContain('spaceStore.taskWorkflowEnabled && (count(');
+    expect(json).toContain('vocabulary.taskFlow && (count(');
   });
 });

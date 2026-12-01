@@ -157,15 +157,17 @@ async function mountBoard() {
     $sources: sources,
     spaceStore: {
       currentSpace: { id: 'space' },
+      members: [{ did: ME, name: 'Me' }],
+    },
+    vocabulary: {
       taskStates: state,
       offeredTaskStates: state,
-      involvementTypes: types,
-      offeredInvolvementTypes: types,
-      members: [{ did: ME, name: 'Me' }],
+      involvementKinds: types,
+      offeredInvolvementKinds: types,
     },
     profileStore: { profiles: [{ did: ME, name: 'Me' }] },
     routeStore: { params: {} },
-    recordStore: { displays: {} },
+    entities: { displays: {} },
   };
 
   const node = taskBoard({ boardId: { $: "'b1'" }, empty: { type: 'we-text', children: ['Empty'] }, people: true });

@@ -197,7 +197,7 @@ const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
  * must not take what that call already found off them, and neither should a kind only one call
  * ever looked for.
  */
-const INTERPRETABLE = { $: 'shapeStore.interpretationCandidates' };
+const INTERPRETABLE = { $: 'entities.interpretable' };
 
 /**
  * The scope lens: the space's views picking out what one conversation produced.
@@ -1983,7 +1983,7 @@ const canvas: SchemaNode = {
       same benefits, that a reload comes back to the same card and the link can be sent.
 
       Two parameters rather than one, because a schema cannot ask what type an id is: `$query` needs
-      an entity, and so does `recordStore.displays`. The graph carries both on the payload, which is
+      an entity, and so does `entities.displays`. The graph carries both on the payload, which is
       the reason `recordType` is on a single click at all.
     */
     /*
@@ -2489,7 +2489,7 @@ const kanbanRoute: RouteSchema = {
  * Who is on each event — the same host function the board's cards read, over the calendar's own
  * involvement query.
  */
-const ON_EVENTS = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids })';
+const ON_EVENTS = 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids })';
 
 /** Whether anybody chosen in the people filter is going to, or might go to, the event named. */
 const MATCHES = (as: string) => `${ON_EVENTS}.byNode[${as}.id].dids.exists(d, d in local.calendarPeople)`;
@@ -2527,7 +2527,7 @@ const DIMMED = (as: string) =>
  * The answers somebody can give to an event — going, maybe, not going, and whatever this community
  * has added — as the space names them.
  */
-const ANSWERS = `spaceStore.offeredInvolvementTypes.filter(k, k.reflexive && ('EventBlock' in k.appliesTo || !count(k.appliesTo)))`;
+const ANSWERS = `vocabulary.offeredInvolvementKinds.filter(k, k.reflexive && ('EventBlock' in k.appliesTo || !count(k.appliesTo)))`;
 
 /**
  * Answering an invitation, and who else has.
@@ -3257,7 +3257,7 @@ const calendarRoute: RouteSchema = {
                       show: 'calendarShow',
                       // Whoever has answered an event this call produced, the viewer first.
                       faces: {
-                        $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids, nodes: local.events.map(e, e.id) }).dids',
+                        $: 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids, nodes: local.events.map(e, e.id) }).dids',
                       },
                       matched: { $: `count(local.events.filter(e, ${MATCHES('e')}))` },
                       total: { $: 'count(local.events)' },

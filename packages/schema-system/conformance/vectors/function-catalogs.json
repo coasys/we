@@ -3530,12 +3530,42 @@
       "catalog": "requirements",
       "fn": "requirementLabel",
       "options": {
+        "entity": "CollectionBlock",
+        "where": {
+          "kind": "reply"
+        },
+        "via": "responses",
+        "min": 2
+      },
+      "result": "at least 2 comments in response to it"
+    },
+    {
+      "id": "requirements.requirementLabel.5",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
+        "entity": "CollectionBlock",
+        "where": {
+          "kind": "call"
+        },
+        "via": "",
+        "min": 1
+      },
+      "result": "at least 1 call"
+    },
+    {
+      "id": "requirements.requirementLabel.6",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
         "entity": 42
       },
       "result": ""
     },
     {
-      "id": "requirements.requirementLabel.5",
+      "id": "requirements.requirementLabel.7",
       "note": "requirementLabel, from the requirements catalog",
       "catalog": "requirements",
       "fn": "requirementLabel",

@@ -163,8 +163,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       ['Lost', ['definition document missing or unreadable']],
     ]);
     expect(installed).toEqual(['Sighting']);
-    expect(store.interpretationCandidates()).toContain('Sighting');
-    expect(store.interpretationCandidatesLoaded()).toBe(true);
     expect(store.relationshipTargets().find((t) => t.value === 'Sighting')?.icon).toBe('bird');
     expect(store.hintEntities().filter((e) => e.source === 'shape')).toEqual([{ entity: 'Sighting', source: 'shape' }]);
   });

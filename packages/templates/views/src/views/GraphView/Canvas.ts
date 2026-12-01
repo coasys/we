@@ -500,7 +500,7 @@ export const canvasBar: SchemaNode = {
               type: '$if',
               props: {
                 // Form-made content only: this opens the record form. Notes have their own button.
-                condition: { $: "count(recordStore.creatableEntities.filter(k, k.via == 'form'))" },
+                condition: { $: "count(entities.creatable.filter(k, k.via == 'form'))" },
                 then: {
                   type: 'we-button',
                   props: {

@@ -17,14 +17,16 @@
             }
           ],
           "policy": "member",
-          "root": "space://root",
+          "root": "space://root"
+        },
+        "vocabulary": {
           "taskStates": [
             {
               "id": "st:1",
               "name": "Open"
             }
           ],
-          "offeredInvolvementTypes": [
+          "offeredInvolvementKinds": [
             {
               "id": "it:1",
               "semantic": "assignee"
@@ -40,8 +42,8 @@
             "name": "Coasys"
           }
         },
-        "recordStore": {
-          "creatableEntities": [
+        "entities": {
+          "creatable": [
             {
               "value": "NoteBlock",
               "label": "Note",
@@ -3047,47 +3049,47 @@
     {
       "id": "bundle.000",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))",
+      "source": "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))",
       "env": "stock",
       "core": false,
       "result": 0,
-      "print": "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))"
+      "print": "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))"
     },
     {
       "id": "bundle.001",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "first(distinct(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))).value",
+      "source": "first(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).value",
       "env": "stock",
       "core": false,
       "result": "NoteBlock",
-      "print": "first(distinct(recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))).value"
+      "print": "first(distinct(entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).value"
     },
     {
       "id": "bundle.002",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "first(distinct(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))).via == 'composer'",
+      "source": "first(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).via == 'composer'",
       "env": "stock",
       "core": false,
       "result": true,
-      "print": "first(distinct(recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n })))).via == 'composer'"
+      "print": "first(distinct(entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).via == 'composer'"
     },
     {
       "id": "bundle.003",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "arg.detail.key == 'Enter' && count(distinct(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n }))))",
+      "source": "arg.detail.key == 'Enter' && count(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))))",
       "env": "stock",
       "core": false,
       "result": true,
-      "print": "arg.detail.key == 'Enter' && count(distinct(recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n }))))"
+      "print": "arg.detail.key == 'Enter' && count(distinct(entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))))"
     },
     {
       "id": "bundle.004",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n }))",
+      "source": "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordStore.creatableEntities, { value: n }))"
+      "print": "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))"
     },
     {
       "id": "bundle.005",
@@ -3155,16 +3157,16 @@
     {
       "id": "bundle.012",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "((navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(recordStore.creatableEntities.map(k, { id: k.value, name: k.label, icon: k.icon, description: k.description })) > 0) || split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0] == 'model'",
+      "source": "((navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(entities.creatable.map(k, { id: k.value, name: k.label, icon: k.icon, description: k.description })) > 0) || split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0] == 'model'",
       "env": "stock",
       "core": false,
       "result": true,
-      "print": "(navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(recordStore.creatableEntities.map(k, { id: k.value, name: k.label, icon: k.icon, description: k.description })) > 0 || split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0] == 'model'"
+      "print": "(navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(entities.creatable.map(k, { id: k.value, name: k.label, icon: k.icon, description: k.description })) > 0 || split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0] == 'model'"
     },
     {
       "id": "bundle.013",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: (e.stored ? e.stored : e.end.__subjectClass) }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: (!e.end ? 'Removed' : e.end[recordStore.displays[e.type].title] ? e.end[recordStore.displays[e.type].title] : e.end.textContent ? e.end.textContent : (e.type == 'CollectionBlock' ? 'Note' : recordStore.displays[e.type].label ? recordStore.displays[e.type].label : e.type)), icon: (e.type == 'CollectionBlock' ? 'note' : recordStore.displays[e.type].icon) }) : []",
+      "source": "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: (e.stored ? e.stored : e.end.__subjectClass) }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: (!e.end ? 'Removed' : e.end[entities.displays[e.type].title] ? e.end[entities.displays[e.type].title] : e.end.textContent ? e.end.textContent : (e.type == 'CollectionBlock' ? 'Note' : entities.displays[e.type].label ? entities.displays[e.type].label : e.type)), icon: (e.type == 'CollectionBlock' ? 'note' : entities.displays[e.type].icon) }) : []",
       "env": "stock",
       "core": false,
       "result": [
@@ -3185,7 +3187,7 @@
           }
         }
       ],
-      "print": "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: e.stored ? e.stored : e.end.__subjectClass }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: !e.end ? 'Removed' : e.end[recordStore.displays[e.type].title] ? e.end[recordStore.displays[e.type].title] : e.end.textContent ? e.end.textContent : e.type == 'CollectionBlock' ? 'Note' : recordStore.displays[e.type].label ? recordStore.displays[e.type].label : e.type, icon: e.type == 'CollectionBlock' ? 'note' : recordStore.displays[e.type].icon }) : []"
+      "print": "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: e.stored ? e.stored : e.end.__subjectClass }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: !e.end ? 'Removed' : e.end[entities.displays[e.type].title] ? e.end[entities.displays[e.type].title] : e.end.textContent ? e.end.textContent : e.type == 'CollectionBlock' ? 'Note' : entities.displays[e.type].label ? entities.displays[e.type].label : e.type, icon: e.type == 'CollectionBlock' ? 'note' : entities.displays[e.type].icon }) : []"
     },
     {
       "id": "bundle.014",
@@ -3222,38 +3224,38 @@
     {
       "id": "bundle.017",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "count(local.card) && (count(recordStore.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)",
+      "source": "count(local.card) && (count(entities.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)",
       "env": "stock",
       "core": false,
       "result": false,
-      "print": "count(local.card) && (count(recordStore.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)"
+      "print": "count(local.card) && (count(entities.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)"
     },
     {
       "id": "bundle.018",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "local.display.fields.filter(f, f.role == 'detail' && f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
+      "source": "local.display.fields.filter(f, f.role == 'detail' && f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "local.display.fields.filter(f, f.role == 'detail' && f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))"
+      "print": "local.display.fields.filter(f, f.role == 'detail' && f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))"
     },
     {
       "id": "bundle.019",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
+      "source": "local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))"
+      "print": "local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))"
     },
     {
       "id": "bundle.020",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "count(local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo))))))",
+      "source": "count(local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo))))))",
       "env": "stock",
       "core": false,
       "result": 0,
-      "print": "count(local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo))))))"
+      "print": "count(local.display.fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']) && !row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo))))))"
     },
     {
       "id": "bundle.021",
@@ -3312,11 +3314,11 @@
     {
       "id": "bundle.027",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "(split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[1] : { signal: local.signalTypes, connection: local.relationshipTypes, state: spaceStore.taskStates, involvement: spaceStore.involvementTypes, topic: local.topics, model: recordStore.creatableEntities.map(k, { id: k.value, name: k.label, icon: k.icon, description: k.description }), policy: [] }[split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0]].find(d, d.id == (split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[1])).name) ?? 'Definition'",
+      "source": "(split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[1] : { signal: local.signalTypes, connection: local.relationshipTypes, state: vocabulary.taskStates, involvement: vocabulary.involvementKinds, topic: local.topics, model: entities.creatable.map(k, { id: k.value, name: k.label, icon: k.icon, description: k.description }), policy: [] }[split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0]].find(d, d.id == (split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[1])).name) ?? 'Definition'",
       "env": "stock",
       "core": false,
       "result": "Definition",
-      "print": "(split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0] == 'policy' ? split(navigation.params.dna ? navigation.params.dna : 'all', '|')[1] : { signal: local.signalTypes, connection: local.relationshipTypes, state: spaceStore.taskStates, involvement: spaceStore.involvementTypes, topic: local.topics, model: recordStore.creatableEntities.map(k, { id: k.value, name: k.label, icon: k.icon, description: k.description }), policy: [] }[split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0]].find(d, d.id == split(navigation.params.dna ? navigation.params.dna : 'all', '|')[1]).name) ?? 'Definition'"
+      "print": "(split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0] == 'policy' ? split(navigation.params.dna ? navigation.params.dna : 'all', '|')[1] : { signal: local.signalTypes, connection: local.relationshipTypes, state: vocabulary.taskStates, involvement: vocabulary.involvementKinds, topic: local.topics, model: entities.creatable.map(k, { id: k.value, name: k.label, icon: k.icon, description: k.description }), policy: [] }[split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0]].find(d, d.id == split(navigation.params.dna ? navigation.params.dna : 'all', '|')[1]).name) ?? 'Definition'"
     },
     {
       "id": "bundle.028",
@@ -3330,7 +3332,7 @@
     {
       "id": "bundle.029",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: recordStore.creatableEntities.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: recordStore.creatableEntities.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value))).map(e, { name: e.name }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflowStore.workflows.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
+      "source": "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: datasetStore.currentDatasetEntities.filter(e, !(e.name in entities.creatable.map(k, k.value))).map(e, { name: e.name }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflowStore.workflows.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
       "env": "stock",
       "core": false,
       "result": [
@@ -3424,7 +3426,7 @@
           "items": []
         }
       ],
-      "print": "[{ key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: recordStore.creatableEntities.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } }, { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } }, { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } }, { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } }, { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } }, { key: 'models', label: 'Models', models: recordStore.creatableEntities.map(k, { name: k.value, label: k.label }) }, { key: 'other', label: 'From other apps', models: datasetStore.currentDatasetEntities.filter(e, !(e.name in recordStore.creatableEntities.map(k, k.value))).map(e, { name: e.name }) }, { key: 'workflows', label: 'Workflows', workflows: workflowStore.workflows.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) }, { key: 'policy', label: 'Policy', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }].filter(b, b.key != 'other' || count(b.models))"
+      "print": "[{ key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } }, { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } }, { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } }, { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } }, { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } }, { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) }, { key: 'other', label: 'From other apps', models: datasetStore.currentDatasetEntities.filter(e, !(e.name in entities.creatable.map(k, k.value))).map(e, { name: e.name }) }, { key: 'workflows', label: 'Workflows', workflows: workflowStore.workflows.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) }, { key: 'policy', label: 'Policy', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }].filter(b, b.key != 'other' || count(b.models))"
     },
     {
       "id": "bundle.030",
@@ -3447,11 +3449,11 @@
     {
       "id": "bundle.032",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "((navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(spaceStore.taskStates) > 0) || split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0] == 'state'",
+      "source": "((navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(vocabulary.taskStates) > 0) || split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0] == 'state'",
       "env": "stock",
       "core": false,
       "result": true,
-      "print": "(navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(spaceStore.taskStates) > 0 || split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0] == 'state'"
+      "print": "(navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(vocabulary.taskStates) > 0 || split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0] == 'state'"
     },
     {
       "id": "bundle.033",
@@ -3474,20 +3476,20 @@
     {
       "id": "bundle.035",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "((navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(spaceStore.involvementTypes) > 0) || split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0] == 'involvement'",
+      "source": "((navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(vocabulary.involvementKinds) > 0) || split((navigation.params.dna ? navigation.params.dna : 'all'), '|')[0] == 'involvement'",
       "env": "stock",
       "core": false,
       "result": false,
-      "print": "(navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(spaceStore.involvementTypes) > 0 || split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0] == 'involvement'"
+      "print": "(navigation.params.dna ? navigation.params.dna : 'all') == 'all' && count(vocabulary.involvementKinds) > 0 || split(navigation.params.dna ? navigation.params.dna : 'all', '|')[0] == 'involvement'"
     },
     {
       "id": "bundle.036",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "local.display.fields.filter(f, f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
+      "source": "local.display.fields.filter(f, f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "local.display.fields.filter(f, f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))"
+      "print": "local.display.fields.filter(f, f.kind != 'relation' && row[f.name] && (f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)))))"
     },
     {
       "id": "bundle.037",
@@ -3501,11 +3503,11 @@
     {
       "id": "bundle.038",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "count(recordStore.creatableEntities.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))",
+      "source": "count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))",
       "env": "stock",
       "core": false,
       "result": 1,
-      "print": "count(recordStore.creatableEntities.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))"
+      "print": "count(entities.creatable.filter(k, contains(k.via == 'composer' ? 'Note' : k.label, local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))"
     },
     {
       "id": "bundle.039",
@@ -3528,11 +3530,11 @@
     {
       "id": "bundle.041",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[row.id].people.filter(p, p.kind == k.slug)))",
+      "source": "vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, count(involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: me.did }).byNode[row.id].people.filter(p, p.kind == k.slug)))",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "spaceStore.offeredInvolvementTypes.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, count(involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[row.id].people.filter(p, p.kind == k.slug)))"
+      "print": "vocabulary.offeredInvolvementKinds.filter(k, navigation.params.cardType in k.appliesTo || !count(k.appliesTo)).filter(k, count(involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: me.did }).byNode[row.id].people.filter(p, p.kind == k.slug)))"
     },
     {
       "id": "bundle.042",
@@ -3622,11 +3624,11 @@
     {
       "id": "bundle.051",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: spaceStore.members, profiles: identity.profiles, me: me.did, said: row.assignee })",
+      "source": "involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: spaceStore.members, profiles: identity.profiles, me: me.did, said: row.assignee })",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: spaceStore.members, profiles: identity.profiles, me: me.did, said: row.assignee })"
+      "print": "involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: spaceStore.members, profiles: identity.profiles, me: me.did, said: row.assignee })"
     },
     {
       "id": "bundle.052",

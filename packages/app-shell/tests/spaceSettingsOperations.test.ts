@@ -83,10 +83,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           shapeStore: {
             addRecordTypes: () => Promise.resolve([]),
-            interpretationCandidates: () => [],
-            interpretationCandidatesLoaded: () => true,
             interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
           } as never,
+          recordStore: { interpretable: () => [], entitiesLoaded: () => true },
           shellStore: {
             activeShellView: () => null,
             closeShellView: () => {},
@@ -260,13 +259,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, store, op } = await build();
     await enter(h, 'ds-a');
     await op('createInvolvementType', { name: 'Shepherd', appliesTo: ['TaskBlock', 'EventBlock'] });
-    expect(store.involvementTypes().map((kind) => [kind.slug, kind.appliesTo])).toEqual([
+    expect(store.involvementKinds().map((kind) => [kind.slug, kind.appliesTo])).toEqual([
       ['shepherd', ['TaskBlock', 'EventBlock']],
     ]);
     const handle = (await h.datasets.get('ds-a')).handle;
     expect((await InvolvementType.findAll(handle))[0].appliesTo).toEqual(['TaskBlock', 'EventBlock']);
     await op('setInvolvementTypeRetired', { slug: 'shepherd', retired: true });
-    expect(store.offeredInvolvementTypes()).toEqual([]);
+    expect(store.offeredInvolvementKinds()).toEqual([]);
   });
 
   it('turns on a section of a space named by its dataset, for host code, through the operation', async () => {

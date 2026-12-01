@@ -66,9 +66,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             currentDataset: () => (onScreen() ? { id: 'ds', handle, name: 'Space' } : null),
             currentDatasetEntities: entities,
+            currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
-          shapeStore: { spaceShapes: shapes },
+          shapeStore: { spaceShapes: shapes, shapesLoaded: () => true },
           operations: testOperations,
           runOp: operationRunner(sessionStore, testOperations),
         });
@@ -98,9 +99,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('offers the space’s own models first, and follows them as they are defined', () => {
     const kinds = build();
-    expect(kinds.creatableEntities()[0].group).toBe('Built in');
+    expect(kinds.creatable()[0].group).toBe('Built in');
     setShapes([shape('Sighting')]);
-    expect(kinds.creatableEntities()[0]).toMatchObject({ value: 'Sighting', group: 'This space' });
+    expect(kinds.creatable()[0]).toMatchObject({ value: 'Sighting', group: 'This space' });
     expect(kinds.displays().Sighting).toMatchObject({ entity: 'Sighting', icon: 'binoculars' });
     expect(kinds.schemaFor('Sighting')?.authorable).toBe(true);
   });
@@ -113,7 +114,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ] as never);
     expect(kinds.displays().Channel.fields.map((field) => field.name)).toEqual(['name']);
     expect(kinds.kinds().some((kind) => kind.value === 'Channel')).toBe(false);
-    expect(kinds.plumbingClasses()).toContain('Placement');
+    expect(kinds.declared().find((row) => row.name === 'Placement')).toMatchObject({ source: 'core', plumbing: true });
+    expect(kinds.declared().find((row) => row.name === 'Channel')).toMatchObject({
+      source: 'foreign',
+      plumbing: false,
+    });
   });
 
   it('lays a type out as the space says, and puts it back when the space lets go', async () => {

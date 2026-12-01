@@ -11,7 +11,7 @@ import type { WeSeedFile } from '../src/types/seed';
 
 const records = defaultSpaceStarter((weSeed as unknown as WeSeedFile).spaceStarters)?.records ?? [];
 
-/** The involvement kinds a new space is seeded with, resolved as `spaceStore.involvementTypes` would. */
+/** The involvement kinds a new space is seeded with, resolved as `vocabulary.involvementKinds` reads them. */
 export const SEEDED_INVOLVEMENT_TYPES: InvolvementTypeView[] = orderInvolvementKinds({
   kinds: records
     .filter((record) => record.entity === 'InvolvementType')

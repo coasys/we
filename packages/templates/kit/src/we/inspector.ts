@@ -35,11 +35,11 @@ import { workflowsSection } from './workflows.ts';
  * it is the model's own name, for a kind nothing has a display for at all.
  */
 export function kindLabel(kind: string): string {
-  return `(${kind} == 'CollectionBlock' ? 'Note' : recordStore.displays[${kind}].label ? recordStore.displays[${kind}].label : ${kind})`;
+  return `(${kind} == 'CollectionBlock' ? 'Note' : entities.displays[${kind}].label ? entities.displays[${kind}].label : ${kind})`;
 }
 
 export function kindIcon(kind: string): string {
-  return `(${kind} == 'CollectionBlock' ? 'note' : recordStore.displays[${kind}].icon)`;
+  return `(${kind} == 'CollectionBlock' ? 'note' : entities.displays[${kind}].icon)`;
 }
 
 /**
@@ -235,7 +235,7 @@ const CARD_TYPE = 'navigation.params.cardType';
  * The kinds of part the selected record's entity is offered — a task's Assigned and Reviewing, an
  * event's answers. Declared here, ahead of the field lists that read it.
  */
-const PEOPLE_KINDS = `spaceStore.offeredInvolvementTypes.filter(k, ${CARD_TYPE} in k.appliesTo || !count(k.appliesTo))`;
+const PEOPLE_KINDS = `vocabulary.offeredInvolvementKinds.filter(k, ${CARD_TYPE} in k.appliesTo || !count(k.appliesTo))`;
 
 /**
  * Whether a field is one the People section already answers. `assignee` is the name an extraction
@@ -278,7 +278,7 @@ const EMPTY_COUNT = `count(${EMPTY_FIELDS})`;
  * `CollectionBlock`'s manifest entry), so unlocking editing on a note produced a mode with nothing
  * in it: the same empty panel this whole piece of work started from, one press further in.
  */
-const HAS_EDITABLE_FIELDS = `count(recordStore.displays[${CARD_TYPE}].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json'])))`;
+const HAS_EDITABLE_FIELDS = `count(entities.displays[${CARD_TYPE}].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json'])))`;
 
 /**
  * Whether the selected RECORD is a composed document — the header's reading of {@link COMPOSED}.
@@ -467,7 +467,7 @@ const COMPOSED = 'row.editorState';
 /**
  * A note's actual content, drawn the way the cards route draws a post.
  *
- * The panel is derived from `recordStore.displays`, which is a list of *properties* — and a
+ * The panel is derived from `entities.displays`, which is a list of *properties* — and a
  * composed document has none worth reading: its title is usually empty and its text lives in
  * `editorState`, a blob no field row can render. So the panel that had just learned to say
  * "Note" went on to say "Untitled" over nothing at all, about a sticky note with three paragraphs
@@ -574,7 +574,7 @@ const CARD_ID = 'navigation.params.card';
  * connections to "Note" would say nothing), then the kind's own name as the floor.
  */
 function endName(end: string, type: string): string {
-  const title = `${end}[recordStore.displays[${type}].title]`;
+  const title = `${end}[entities.displays[${type}].title]`;
   return `(!${end} ? 'Removed' : ${title} ? ${title} : ${end}.textContent ? ${end}.textContent : ${kindLabel(type)})`;
 }
 
@@ -868,7 +868,7 @@ const linkEnds: SchemaNode = {
 
 /** Who is on the record in the inspector — the `involvement` host function over the panel's own query. */
 const ON_ROW =
-  'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id]';
+  'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[row.id]';
 
 /** The kinds of part this record's entity is offered — a task's Assigned and Reviewing, an event's answers. */
 const ROW_KINDS = PEOPLE_KINDS;
@@ -929,7 +929,7 @@ const peopleSection: SchemaNode = {
                   searchable: true,
                   searchPlaceholder: 'Find a member',
                   items: {
-                    $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })`,
+                    $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })`,
                   },
                   onSelect: involvementToggle('row.id', 'arg.id', 'arg.kind', '!arg.checked'),
                 },
@@ -1290,7 +1290,7 @@ const discussion: SchemaNode = {
  * ## Nothing here names a property of anything
  *
  * Which is the point, and the case that prompted it: a community defines a model, extraction writes
- * one, and it appears on the canvas as a card nobody can look inside. `recordStore.displays` is
+ * one, and it appears on the canvas as a card nobody can look inside. `entities.displays` is
  * derived from the model's own declaration, so the fields, their labels and their kinds all arrive
  * from the same place the create form gets them. A model adopted this morning renders here with
  * nothing written for it.
@@ -1669,12 +1669,12 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                     /*
                     The model's own declaration, held for the subtree rather than read at each use.
 
-                    An object local rather than five reads of `recordStore.displays[…]`: the fields
+                    An object local rather than five reads of `entities.displays[…]`: the fields
                     below index into it repeatedly, and one name is easier to follow than the same
                     expression written out six times.
                   */
                     $localState: {
-                      display: { type: 'object', initial: { $: `recordStore.displays[${CARD_TYPE}]` } },
+                      display: { type: 'object', initial: { $: `entities.displays[${CARD_TYPE}]` } },
                       /*
                       Whether the empty fields are showing. Per record, because it is declared inside
                       the `$each` — selecting another card closes it again, which is right: it was

@@ -82,10 +82,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         },
         shapeStore: {
           addRecordTypes: () => Promise.resolve([]),
-          interpretationCandidates: () => [],
-          interpretationCandidatesLoaded: () => true,
           interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
         } as never,
+        recordStore: { interpretable: () => [], entitiesLoaded: () => true },
         shellStore: {
           activeShellView: () => null,
           closeShellView: () => {},
@@ -121,7 +120,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'autoInterpret',
       'roles',
       'taskStates',
-      'involvementTypes',
+      'involvementKinds',
       'unreadNodeIds',
       'members',
       'spaceList',
@@ -179,8 +178,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(store.currentSpace()?.uuid).toBe('ds-a');
     expect(store.rolesLoaded()).toBe(true);
-    expect(store.taskStatesLoaded()).toBe(true);
-    expect(store.involvementTypesLoaded()).toBe(true);
+    expect(store.vocabularyLoaded()).toBe(true);
     expect(store.policy().loaded).toBe(true);
   });
 });

@@ -1050,7 +1050,7 @@
                                                               "type": "we-icon",
                                                               "props": {
                                                                 "name": {
-                                                                  "$": "recordStore.displays[entry.entity].icon ?? 'cube'"
+                                                                  "$": "entities.displays[entry.entity].icon ?? 'cube'"
                                                                 },
                                                                 "size": "xs",
                                                                 "color": "text-muted"
@@ -1125,7 +1125,7 @@
                                                                   "$": "`Choose ${lower(field.targetLabel)}…`"
                                                                 },
                                                                 "options": {
-                                                                  "$": "local.candidates.map(row, { label: row[recordStore.displays[field.target].title] ?? row.id, value: row.id })"
+                                                                  "$": "local.candidates.map(row, { label: row[entities.displays[field.target].title] ?? row.id, value: row.id })"
                                                                 },
                                                                 "value": "",
                                                                 "onChange": {

@@ -91,7 +91,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: h.ctx.datasetStore,
           spaceStore: {
             taskStates: states.taskStates,
-            involvementTypes: () => [],
+            involvementKinds: () => [],
             canAdministerCurrentSpace: () => admin.yes,
           },
           shapeStore: { spaceShapes: () => [] } as never,
@@ -123,7 +123,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await enter(built, 'ds-a');
     built.admin.yes = false;
     await expect(built.workflow.members.setWorkflowArchived('review', true)).rejects.toThrow(/administers/);
-    expect(built.workflow.members.taskWorkflowEnabled()).toBe(false);
+    expect(built.workflow.members.taskFlow()).toBeUndefined();
   });
 
   it('lets whoever administers the space put a workflow away, and bring it back', async () => {
@@ -142,7 +142,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const built = await build();
     await withAgreement(built);
     await enter(built, 'ds-a');
-    expect(built.workflow.members.taskWorkflowEnabled()).toBe(true);
+    expect(built.workflow.members.taskFlow()).toBe('TaskStates');
     expect(built.workflow.members.taskRuns()).toEqual([]);
   });
 

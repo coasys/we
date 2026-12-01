@@ -16,7 +16,10 @@ import type { DatasetStore } from '../DatasetStore';
 import type { SessionStore } from '../SessionStore';
 
 /** What the record store reads of the datasets: the one on screen, the ones held, and the classes it already has. */
-export type RecordDatasets = Pick<DatasetStore, 'currentDataset' | 'currentDatasetEntities' | 'datasets'>;
+export type RecordDatasets = Pick<
+  DatasetStore,
+  'currentDataset' | 'currentDatasetEntities' | 'currentDatasetEntitiesLoaded' | 'datasets'
+>;
 
 export interface RecordContext {
   reactivity: ReactivityPort;

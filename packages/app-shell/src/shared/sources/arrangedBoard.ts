@@ -108,7 +108,7 @@ export interface ArrangedBoardOptions {
   states?: StateRow[] | null;
   /** The `Involvement` rows — who is on what. Omit for a board that does not filter by people. */
   involvements?: InvolvementRowInput[] | null;
-  /** `spaceStore.involvementTypes`, so a declined answer is known as one whatever it is called. */
+  /** `vocabulary.involvementKinds`, so a declined answer is known as one whatever it is called. */
   kinds?: InvolvementKindInput[] | null;
   /** The DIDs of the people chosen. Empty means nobody is chosen, and nothing is filtered. */
   people?: string[] | null;

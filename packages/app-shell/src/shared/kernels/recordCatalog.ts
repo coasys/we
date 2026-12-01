@@ -25,7 +25,9 @@
  * **What is WE's rule and lives elsewhere.** A model's label (`modelLabel`), its hue (`kindHue`), how a
  * schema becomes a display (`displayFor`), how a block is made (`creationPath`) and how the space's layer
  * applies (`withPresentation`) are the helpers in the modules named, which the vectors pin through this.
- * The creatable lists are sorted by label in the host's collation (`localeCompare`).
+ * The creatable lists are sorted by label, comparing code points rather than in any reader's
+ * collation, so every host lists them in the same order: 'Banana' before 'apple', and 'Zebra' before
+ * 'Éclair'.
  */
 import {
   type EntityManifest,
@@ -182,6 +184,9 @@ export const DISPLAY_ONLY = [
   'Topic',
 ] as const;
 
+/** Two strings in code-point order — the same on every host, whatever its language. */
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 const coreIcon = (core: CatalogCore, name: string) => core.icons[name] ?? 'cube';
 
 /**
@@ -210,7 +215,7 @@ export function coreCreatables(core: CatalogCore): CreatableEntity[] {
         },
       ];
     })
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => byCodePoint(a.label, b.label));
 }
 
 /** Models this community defined. Healthy ones only — a shape that failed adoption is not queryable. */
@@ -226,7 +231,7 @@ export function shapeCreatables(shapes: readonly CatalogShape[]): CreatableEntit
       description: shape.description ?? '',
       via: 'form' as const,
     }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => byCodePoint(a.label, b.label));
 }
 
 /**
@@ -429,8 +434,6 @@ export function vocabulariesNamed(core: CatalogCore, shapes: readonly CatalogSha
   }
   return [...names].sort();
 }
-
-const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function declaredClass(name: string, source: DeclaredClass['source'], schema: EntitySchema): DeclaredClass {
   const nameProperty = namePropertyOf(schema);

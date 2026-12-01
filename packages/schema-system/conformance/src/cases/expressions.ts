@@ -41,13 +41,15 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
         ],
         policy: 'member',
         root: 'space://root',
+      },
+      vocabulary: {
         taskStates: [{ id: 'st:1', name: 'Open' }],
-        offeredInvolvementTypes: [{ id: 'it:1', semantic: 'assignee' }],
+        offeredInvolvementKinds: [{ id: 'it:1', semantic: 'assignee' }],
       },
       identity: { mutedDids: [] },
       spaceSettings: { currentSpace: { id: 'sp:1', name: 'Coasys' } },
-      recordStore: {
-        creatableEntities: [
+      entities: {
+        creatable: [
           {
             value: 'NoteBlock',
             label: 'Note',

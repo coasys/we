@@ -1919,5 +1919,494 @@
       ],
       "interpretable": ["Relationship", "TaskBlock"]
     }
+  },
+  {
+    "name": "labels in code-point order, not a language’s",
+    "input": {
+      "core": {
+        "entities": {
+          "TaskBlock": {
+            "blockable": true,
+            "extractable": true,
+            "interpretationHint": "A piece of work somebody said will be done.",
+            "description": "Something to do",
+            "authoring": {
+              "fields": ["title", "status"]
+            },
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "vocabulary": "taskState"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              }
+            },
+            "relations": {}
+          },
+          "TextBlock": {
+            "blockable": true,
+            "composed": true,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "DividerBlock": {
+            "blockable": true,
+            "properties": {},
+            "relations": {}
+          },
+          "Relationship": {
+            "extractable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string",
+                "identity": true
+              }
+            },
+            "relations": {}
+          },
+          "Space": {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        },
+        "icons": {
+          "TaskBlock": "check-square",
+          "TextBlock": "text-t"
+        }
+      },
+      "shapes": [
+        {
+          "name": "apple",
+          "icon": "",
+          "problems": [],
+          "manifest": {
+            "version": "1",
+            "entities": {
+              "apple": {
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "relations": {}
+              }
+            }
+          }
+        },
+        {
+          "name": "Zebra",
+          "icon": "",
+          "problems": [],
+          "manifest": {
+            "version": "1",
+            "entities": {
+              "Zebra": {
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "relations": {}
+              }
+            }
+          }
+        },
+        {
+          "name": "Éclair",
+          "icon": "",
+          "problems": [],
+          "manifest": {
+            "version": "1",
+            "entities": {
+              "Éclair": {
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "relations": {}
+              }
+            }
+          }
+        },
+        {
+          "name": "Banana",
+          "icon": "",
+          "problems": [],
+          "manifest": {
+            "version": "1",
+            "entities": {
+              "Banana": {
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "relations": {}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "output": {
+      "displays": {
+        "Banana": {
+          "entity": "Banana",
+          "label": "Banana",
+          "icon": "cube",
+          "title": "title",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "Zebra": {
+          "entity": "Zebra",
+          "label": "Zebra",
+          "icon": "cube",
+          "title": "title",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "apple": {
+          "entity": "apple",
+          "label": "apple",
+          "icon": "cube",
+          "title": "title",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "Éclair": {
+          "entity": "Éclair",
+          "label": "Éclair",
+          "icon": "cube",
+          "title": "title",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TaskBlock": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "title": "title",
+          "summary": "status",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "status",
+              "label": "Status",
+              "kind": "text",
+              "role": "summary",
+              "options": ["todo", "doing", "done"],
+              "vocabulary": "taskState",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TextBlock": {
+          "entity": "TextBlock",
+          "label": "Text",
+          "icon": "text-t",
+          "title": "text",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Relationship": {
+          "entity": "Relationship",
+          "label": "Relationship",
+          "icon": "cube",
+          "title": "label",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "DividerBlock": {
+          "entity": "DividerBlock",
+          "label": "Divider",
+          "icon": "cube",
+          "title": "",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        }
+      },
+      "kinds": [
+        {
+          "label": "Banana",
+          "value": "Banana",
+          "icon": "cube",
+          "hue": "blue",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "Zebra",
+          "value": "Zebra",
+          "icon": "cube",
+          "hue": "red",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "apple",
+          "value": "apple",
+          "icon": "cube",
+          "hue": "red",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "Éclair",
+          "value": "Éclair",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        },
+        {
+          "label": "Relationship",
+          "value": "Relationship",
+          "icon": "cube",
+          "hue": "yellow",
+          "group": "Built in"
+        },
+        {
+          "label": "Divider",
+          "value": "DividerBlock",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "Built in"
+        }
+      ],
+      "creatable": [
+        {
+          "label": "Banana",
+          "value": "Banana",
+          "icon": "cube",
+          "hue": "blue",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "Zebra",
+          "value": "Zebra",
+          "icon": "cube",
+          "hue": "red",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "apple",
+          "value": "apple",
+          "icon": "cube",
+          "hue": "red",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "Éclair",
+          "value": "Éclair",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        }
+      ],
+      "declared": [
+        {
+          "name": "Banana",
+          "source": "space",
+          "plumbing": false,
+          "properties": ["title"],
+          "nameProperty": "title"
+        },
+        {
+          "name": "Zebra",
+          "source": "space",
+          "plumbing": false,
+          "properties": ["title"],
+          "nameProperty": "title"
+        },
+        {
+          "name": "apple",
+          "source": "space",
+          "plumbing": false,
+          "properties": ["title"],
+          "nameProperty": "title"
+        },
+        {
+          "name": "Éclair",
+          "source": "space",
+          "plumbing": false,
+          "properties": ["title"],
+          "nameProperty": "title"
+        },
+        {
+          "name": "DividerBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": []
+        },
+        {
+          "name": "Relationship",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["label", "key"],
+          "nameProperty": "label"
+        },
+        {
+          "name": "Space",
+          "source": "core",
+          "plumbing": true,
+          "properties": ["name"],
+          "nameProperty": "name"
+        },
+        {
+          "name": "TaskBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["title", "status", "notes"],
+          "nameProperty": "title",
+          "interpretationHint": "A piece of work somebody said will be done."
+        },
+        {
+          "name": "TextBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["text"],
+          "nameProperty": "text"
+        }
+      ],
+      "interpretable": ["Relationship", "TaskBlock"]
+    }
   }
 ]

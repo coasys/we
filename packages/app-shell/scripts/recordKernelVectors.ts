@@ -462,6 +462,20 @@ const catalogCases: { name: string; input: RecordCatalogInput }[] = [
     name: "TaskBlock.status with the community's own states",
     input: { core: catalogCore, vocabularies: { taskState: ['backlog', 'doing', 'blocked', 'shipped'] } },
   },
+  {
+    // A reader's alphabet would put 'apple' first and 'Éclair' beside 'Eel'; code points put capitals
+    // first and an accented letter after every unaccented one, the same on every host.
+    name: 'labels in code-point order, not a language’s',
+    input: {
+      core: catalogCore,
+      shapes: ['apple', 'Zebra', 'Éclair', 'Banana'].map((name) => ({
+        name,
+        icon: '',
+        problems: [],
+        manifest: { version: '1', entities: { [name]: { properties: { title: { type: 'string' } }, relations: {} } } },
+      })) as RecordCatalogInput['shapes'],
+    },
+  },
 ];
 
 writeFileSync(

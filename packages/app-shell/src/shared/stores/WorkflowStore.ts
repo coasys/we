@@ -290,7 +290,7 @@ export interface WorkflowSpace {
   /** The space's task states, whose names the task-state workflow's steps read as. */
   taskStates: Accessor<{ slug: string; name: string }[]>;
   /** The space's involvement kinds, whose names an approval rule's kind reads as. */
-  involvementTypes: Accessor<{ slug: string; name: string }[]>;
+  involvementKinds: Accessor<{ slug: string; name: string }[]>;
 }
 
 /**
@@ -340,7 +340,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
    * the community named them; any other workflow's read from their names.
    */
   const taskStateNames = memo(() => new Map(spaceStore.taskStates().map((s) => [s.slug, s.name])));
-  const kindNames = memo(() => new Map(spaceStore.involvementTypes().map((k) => [k.slug, k.name])));
+  const kindNames = memo(() => new Map(spaceStore.involvementKinds().map((k) => [k.slug, k.name])));
   const labelsFor = (workflow: string): WorkflowLabels => ({
     state: (name) => (workflow === TASK_WORKFLOW ? taskStateNames().get(name) : undefined) ?? stateLabelOf(name),
     kind: (slug) => kindNames().get(slug) ?? stateLabelOf(slug),

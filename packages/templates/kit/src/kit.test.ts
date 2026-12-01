@@ -1491,28 +1491,25 @@ describe('the vocabulary map’s uses, by class', () => {
 
 /*
   Another app's classes are one expression, read by the vocabulary map's "From other apps" bucket and by
-  the tree alike — so a plumbing class WE's own older version wrote is on neither.
+  the tree alike — so a class something here declares is on neither.
 */
 describe('the vocabulary map’s classes from other apps', () => {
+  // `entities.declared` as the record catalog answers it: each class once, from where its name resolves.
   const roots = {
-    datasetStore: {
-      currentDatasetEntities: [
-        { name: 'Question', targetClass: 'conv://Question' },
-        { name: 'Space', targetClass: 'old://Space' },
-        { name: 'Sighting', targetClass: 'birds://Sighting' },
-        { name: 'Topic', targetClass: 'old://Topic' },
-        { name: 'Question', targetClass: 'conv://Question' },
+    entities: {
+      creatable: [{ value: 'Sighting', label: 'Sighting' }],
+      declared: [
+        { name: 'Sighting', source: 'space', plumbing: false, properties: [] },
+        { name: 'Space', source: 'core', plumbing: true, properties: [] },
+        { name: 'Topic', source: 'core', plumbing: false, properties: [] },
+        { name: 'Question', source: 'foreign', plumbing: false, properties: [] },
       ],
-    },
-    recordStore: {
-      creatableEntities: [{ value: 'Sighting', label: 'Sighting' }],
-      plumbingClasses: ['Space'],
     },
     workflowStore: { workflows: [] },
     spaceStore: { policy: { sentences: [] } },
   };
 
-  it('leaves plumbing, the space’s models and WE’s vocabulary out, and lists a name once', () => {
+  it('lists only the classes nothing here declares', () => {
     const buckets = evaluate(VOCABULARY_BUCKETS, roots) as { key: string; models?: { name: string }[] }[];
     expect(buckets.find((b) => b.key === 'other')!.models).toEqual([{ name: 'Question' }]);
     expect(evaluate(OTHER_APP_CLASS_NAMES, roots)).toEqual(['Question']);

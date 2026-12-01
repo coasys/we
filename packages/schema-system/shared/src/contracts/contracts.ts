@@ -1,5 +1,13 @@
 import type { HostContract } from './types';
 
+/** A space's task states, as `vocabulary` lists them. */
+const TASK_STATE_ROWS =
+  "{ id: string, slug: string, name: string, semantic: 'open' | 'active' | 'blocked' | 'done' | 'cancelled', icon: string, color: string, retired: boolean, approvals: number, approverKind: string, evidence: { entity: string, where?: Record<string, string | number | boolean>, via: string, min: number }[] }[]";
+
+/** A space's kinds of involvement, as `vocabulary` lists them. */
+const INVOLVEMENT_KIND_ROWS =
+  "{ id: string, slug: string, name: string, semantic: 'responsible' | 'reviewing' | 'committed' | 'interested' | 'declined', reflexive: boolean, appliesTo: string[], icon: string, color: string, retired: boolean }[]";
+
 /**
  * The host contracts: the host state and actions a template may rely on beyond records,
  * `$query` and declared operations, as named, versioned member lists.
@@ -10,9 +18,12 @@ import type { HostContract } from './types';
  * address, what is on screen, who is around, who people are, and the settings of the space a
  * template is drawn in. Three kinds of member are left out on purpose:
  *
- * - **Data reads and writes with a neutral equivalent.** A space's task states are its `TaskState`
- *   records, so a `$query` reads them; a post is written by `ops.core.createPost`. A contract that
- *   carried them would make every host restate the data layer. See `HOST_ONLY_EQUIVALENTS`.
+ * - **Data reads and writes with a neutral equivalent.** A post is written by `ops.core.createPost`,
+ *   and a space's records are read by `$query`. A contract that carried them would make every host
+ *   restate the data layer. See `HOST_ONLY_EQUIVALENTS`. A read over records is added only where the
+ *   host adds meaning every reader would otherwise repeat: the space's task states in the community's
+ *   order, normalised, with the ones still offered (`vocabulary`), and the kinds of record a space has
+ *   with how each is drawn and made (`entities`).
  * - **View models that are template work.** A sidebar's ordered rows or a picker's option list are
  *   arrangement, which a template expresses over the contract's plain state.
  * - **WE's own chrome.** Accounts, the runtime, the library, the editor, the shell's own overlays:
@@ -902,6 +913,180 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         name: 'theme',
         changes: ['appearance.currentThemeId', 'appearance.spaceThemePinned'],
         description: 'A different theme is on screen, or this person’s choice for the space on screen changed.',
+      },
+    ],
+  },
+  {
+    id: 'vocabulary',
+    namespace: 'vocabulary',
+    version: '0.1.0',
+    title: 'Vocabulary',
+    description:
+      'The words the space on screen has for its work: the states a task moves through and the kinds of part people have in a record, each in the community’s order and read the same way on every host, with the ones still offered. The `TaskState` and `InvolvementType` records stay the truth: they are changed through operations (`ops.core.*`), and a template may still `$query` them. A host providing this contract MUST order and normalise the rows by the rules its vectors record (`vectors/vocabularyOrder.json` in the reference host): task states by the community’s order (`Space.taskStates`), then by what each counts as (open, active, blocked, done, cancelled), then by slug, then by id; kinds by what each means (responsible, reviewing, committed, interested, declined), then by slug, then by id, leaving out a kind with no slug — slugs and ids compared by code point.',
+    members: [
+      {
+        path: 'vocabulary.taskStates',
+        kind: 'state',
+        group: 'content',
+        shape: TASK_STATE_ROWS,
+        description:
+          'Every state the space’s tasks can be in, withdrawn ones included, in the order above; empty until `vocabularyLoaded`. `slug` is what `TaskBlock.status` holds, and a rename keeps it. A field a record does not hold reads as its default: a name as the slug, an unknown semantic as `open`, approvals as 1, an approver kind as anybody’s (empty). `evidence` is what must be there before a task enters the state, each requirement as stored: an entity, conditions on it, the relation the task holds it through (empty for anywhere) and how many; `requirementLabel` words one.',
+        events: ['taskStates'],
+        freshness: { own: 'held', peers: 'live' },
+      },
+      {
+        path: 'vocabulary.offeredTaskStates',
+        kind: 'state',
+        group: 'content',
+        shape: TASK_STATE_ROWS,
+        description:
+          'The states a person should be offered: `taskStates` without the withdrawn ones. Work already in a withdrawn state keeps it.',
+        events: ['taskStates'],
+        freshness: { own: 'held', peers: 'live' },
+      },
+      {
+        path: 'vocabulary.involvementKinds',
+        kind: 'state',
+        group: 'content',
+        shape: INVOLVEMENT_KIND_ROWS,
+        description:
+          'Every kind of part a person can have in a record here — assigned, reviewing, going — withdrawn ones included, in the order above; empty until `vocabularyLoaded`. `slug` is what `Involvement.kind` holds. A `reflexive` kind is one a person takes for themselves (an answer, such as going), rather than one somebody gives them. `appliesTo` lists the kinds of record it is offered on, empty for every kind; an unknown semantic reads as `responsible`.',
+        events: ['involvementKinds'],
+        freshness: { own: 'held', peers: 'live' },
+      },
+      {
+        path: 'vocabulary.offeredInvolvementKinds',
+        kind: 'state',
+        group: 'content',
+        shape: INVOLVEMENT_KIND_ROWS,
+        description: 'The kinds a person should be offered: `involvementKinds` without the withdrawn ones.',
+        events: ['involvementKinds'],
+        freshness: { own: 'held', peers: 'live' },
+      },
+      {
+        path: 'vocabulary.taskFlow',
+        kind: 'state',
+        group: 'content',
+        shape: 'string | undefined',
+        description:
+          'The name of the workflow the host keeps from the space’s task states, where any of them asks for agreement before a task enters it (more than one approval, an approver kind, or something that must be there first); no value where none does, or where the host has no workflows. Moving a task into a state that asks is a move through this workflow, and its runs say which tasks are waiting.',
+        events: ['taskStates'],
+        freshness: { own: 'landed', peers: 'live' },
+      },
+      {
+        path: 'vocabulary.vocabularyLoaded',
+        kind: 'state',
+        group: 'content',
+        shape: 'boolean',
+        description:
+          'The space’s task states, its kinds and its order of states have all answered, so an empty list is empty rather than not yet arrived; true outside a space. Gate a board on it, and it never draws its columns in one order and then moves them.',
+        events: ['taskStates', 'involvementKinds'],
+      },
+    ],
+    events: [
+      {
+        name: 'taskStates',
+        changes: [
+          'vocabulary.taskStates',
+          'vocabulary.offeredTaskStates',
+          'vocabulary.taskFlow',
+          'vocabulary.vocabularyLoaded',
+        ],
+        description:
+          'A task state was made, changed, withdrawn or brought back, or the community reordered them; or a different space is on screen.',
+      },
+      {
+        name: 'involvementKinds',
+        changes: ['vocabulary.involvementKinds', 'vocabulary.offeredInvolvementKinds', 'vocabulary.vocabularyLoaded'],
+        description:
+          'A kind of involvement was made, changed, withdrawn or brought back; or a different space is on screen.',
+      },
+    ],
+  },
+  {
+    id: 'entities',
+    namespace: 'entities',
+    version: '0.1.0',
+    title: 'Entities',
+    description:
+      'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
+    members: [
+      {
+        path: 'entities.displays',
+        kind: 'state',
+        group: 'content',
+        shape:
+          "Record<string, { entity: string, label: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' | 'summary' | 'media' | 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>",
+        description:
+          'How a record of each kind is drawn, by entity name: the property naming it (`title`), the one beneath (`summary`), its picture (`media`, or `mediaRelation` for an image it links to), and every field worth showing, in order. A field whose values are a community vocabulary names it (`vocabulary`, such as `taskState`), and its `options` are the community’s own — a task’s `status` offers the space’s state slugs, not the three a model declares. Index it by a row’s type: `entities.displays[row.__subjectClass]`.',
+        events: ['entities'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+      },
+      {
+        path: 'entities.kinds',
+        kind: 'state',
+        group: 'content',
+        shape: '{ label: string, value: string, icon: string, hue: string, group: string }[]',
+        description:
+          'Every kind that can be shown, each with its name, glyph and the palette hue it is drawn in where the community chose no colour: what can be made, then what can only be shown (a drawn connection, the space’s vocabulary, every built-in block).',
+        events: ['entities'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+      },
+      {
+        path: 'entities.creatable',
+        kind: 'state',
+        group: 'content',
+        shape:
+          "{ label: string, value: string, icon: string, hue: string, group: string, description: string, via: 'form' | 'composer' }[]",
+        description:
+          'What a person can make here, the community’s own models first, then the built-ins, each group by label. `via` says how one is made: a surface that can only host a form lists the `form` ones.',
+        events: ['entities'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+      },
+      {
+        path: 'entities.declared',
+        kind: 'state',
+        group: 'content',
+        shape:
+          "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string }[]",
+        description:
+          'Every class the space knows of, each once, from where its name resolves: the community’s models, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance.',
+        events: ['entities'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+      },
+      {
+        path: 'entities.interpretable',
+        kind: 'state',
+        group: 'content',
+        shape: 'string[]',
+        description:
+          'The kinds a pass reading a conversation may write here: the built-ins that say they can be, the community’s models that say so, then the classes the space already held, those saying how to be read first. A held class named like one of the others is left out, since the name means the other.',
+        events: ['entities'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+      },
+      {
+        path: 'entities.entitiesLoaded',
+        kind: 'state',
+        group: 'content',
+        shape: 'boolean',
+        description:
+          'The space’s own models and the classes it holds have answered, so a kind missing from these lists is missing rather than not yet arrived.',
+        events: ['entities'],
+      },
+    ],
+    events: [
+      {
+        name: 'entities',
+        changes: [
+          'entities.displays',
+          'entities.kinds',
+          'entities.creatable',
+          'entities.declared',
+          'entities.interpretable',
+          'entities.entitiesLoaded',
+        ],
+        description:
+          'A model was defined, changed or removed, the space’s key changed how a kind is drawn, or the space’s vocabulary changed (a field drawing from it offers its words); or a different space is on screen.',
       },
     ],
   },

@@ -79,6 +79,19 @@ export interface WorldSpace {
   members?: string[];
   /** The records it holds. Its Space record is the one describing the space itself. */
   records?: WorldRecord[];
+  /**
+   * The kinds of record the community defined for itself, each with its declaration as an entity
+   * manifest. Held however the host keeps a space's own models; a vector names only the declaration.
+   */
+  models?: WorldModel[];
+}
+
+/** A kind of record a community defined: its name, how it is shown in a list, and its declaration. */
+export interface WorldModel {
+  name: string;
+  icon?: string;
+  description?: string;
+  manifest: { version: string; entities: Record<string, unknown> };
 }
 
 /** Somebody else present in a space, as their own presence says. */
@@ -259,6 +272,9 @@ const HOST = { $host: true };
  */
 let worldMade = new Set<string>();
 
+/** The kinds of record the case's world defined, whose displays a case reads beside a task's. */
+let worldModels = new Set<string>();
+
 function madeBy(world: ContractWorld): Set<string> {
   const made = new Set<string>();
   for (const record of [...(world.own ?? []), ...(world.spaces ?? []).flatMap((s) => s.records ?? [])]) {
@@ -285,6 +301,12 @@ const named = (id: unknown) => (typeof id === 'string' && worldMade.has(id) ? id
  * Every run stamps its own, so the file says only that there is one.
  */
 const STAMP = { $stamp: true };
+
+/**
+ * A workflow the host keeps under a name of its own choosing. Which name is the host's; that there is
+ * one, and that a template passes it back, is the contract.
+ */
+const WORKFLOW = { $workflow: true };
 const stamped = (at: unknown) => (typeof at === 'string' && !worldMade.has(at) ? STAMP : at);
 
 const pick = (value: unknown, keys: readonly string[]): Record<string, unknown> => {
@@ -403,6 +425,33 @@ function projected(path: string, value: unknown): unknown {
       return (value as Record<string, unknown>[])
         .filter((theme) => named(theme.id) !== HOST)
         .map((theme) => pick(theme, ['id', 'name']));
+    case 'vocabulary.taskFlow':
+      return typeof value === 'string' && value ? WORKFLOW : null;
+    case 'entities.displays':
+      /*
+        How the built-in kinds are drawn is the record catalog's to pin, in its own vectors. A case
+        reads the kinds its world defined, and a task's, whose status draws from the community's
+        states: which properties play which part, and what each field offers.
+      */
+      return Object.fromEntries(
+        Object.entries(value as Record<string, Record<string, unknown>>)
+          .filter(([name]) => name === 'TaskBlock' || worldModels.has(name))
+          .map(([name, display]) => [
+            name,
+            {
+              ...pick(display, ['entity', 'title', 'summary', 'media']),
+              fields: (display.fields as Record<string, unknown>[]).map((field) =>
+                pick(field, ['name', 'role', 'options', 'vocabulary']),
+              ),
+            },
+          ]),
+      );
+    case 'entities.kinds':
+      return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group']));
+    case 'entities.creatable':
+      return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group', 'via']));
+    case 'entities.declared':
+      return (value as Record<string, unknown>[]).map((row) => pick(row, ['name', 'source', 'plumbing']));
     case 'viewState.panelInstances':
       // An instance's id is the host's to mint; a case that needs one reads it (see `decodeArg`).
       return (value as Record<string, unknown>[]).map((instance) => pick(instance, ['panel', 'inputs', 'title']));
@@ -628,6 +677,22 @@ export async function backendFor(world: ContractWorld) {
         ),
     } as never;
   }
+  // A space's own models, kept the way this backend keeps them.
+  for (const space of spaces) {
+    if (!space.models?.length) continue;
+    const handle = (await ports.lifecycle.get(space.id))!.handle;
+    for (const model of space.models) {
+      await ports.schemas.shapes!.save(handle, {
+        name: model.name,
+        description: model.description ?? '',
+        icon: model.icon ?? '',
+        shapeId: '',
+        version: 1,
+        forkedFrom: '',
+        manifest: model.manifest as never,
+      });
+    }
+  }
   return ports;
 }
 
@@ -746,6 +811,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
     if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any contract`);
   }
   worldMade = madeBy(input.world);
+  worldModels = new Set((input.world.spaces ?? []).flatMap((space) => (space.models ?? []).map((m) => m.name)));
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed((input.world.followSpaceTemplates ? { ...SEED, host: { ui: { app: DEFAULT_APP_ID } } } : SEED) as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');

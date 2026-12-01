@@ -6566,6 +6566,96 @@
       "needsArgs": ["switchTemplate", "setSpaceTemplateOverride", "applyTheme", "setSpaceThemeOverride"]
     },
     {
+      "name": "vocabulary",
+      "state": {
+        "taskStates": {
+          "type": "array",
+          "properties": [
+            "id",
+            "name",
+            "slug",
+            "semantic",
+            "icon",
+            "color",
+            "retired",
+            "approvals",
+            "approverKind",
+            "evidence"
+          ]
+        },
+        "offeredTaskStates": {
+          "type": "array",
+          "properties": [
+            "id",
+            "name",
+            "slug",
+            "semantic",
+            "icon",
+            "color",
+            "retired",
+            "approvals",
+            "approverKind",
+            "evidence"
+          ]
+        },
+        "involvementKinds": {
+          "type": "array",
+          "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
+        },
+        "offeredInvolvementKinds": {
+          "type": "array",
+          "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
+        },
+        "taskFlow": {
+          "type": "string"
+        },
+        "vocabularyLoaded": {
+          "type": "boolean"
+        }
+      },
+      "actions": [],
+      "homes": {
+        "taskStates": "spaceStore",
+        "offeredTaskStates": "spaceStore",
+        "involvementKinds": "spaceStore",
+        "offeredInvolvementKinds": "spaceStore",
+        "taskFlow": "spaceStore",
+        "vocabularyLoaded": "spaceStore"
+      }
+    },
+    {
+      "name": "entities",
+      "state": {
+        "displays": {
+          "type": "object"
+        },
+        "kinds": {
+          "type": "array"
+        },
+        "creatable": {
+          "type": "array"
+        },
+        "declared": {
+          "type": "array"
+        },
+        "interpretable": {
+          "type": "array"
+        },
+        "entitiesLoaded": {
+          "type": "boolean"
+        }
+      },
+      "actions": [],
+      "homes": {
+        "displays": "recordStore",
+        "kinds": "recordStore",
+        "creatable": "recordStore",
+        "declared": "recordStore",
+        "interpretable": "recordStore",
+        "entitiesLoaded": "recordStore"
+      }
+    },
+    {
       "name": "accountStore",
       "state": {
         "canManageAccounts": {
@@ -7012,23 +7102,11 @@
     {
       "name": "recordStore",
       "state": {
-        "creatableEntities": {
-          "type": "array"
-        },
         "recordDraft": {
           "type": "object"
         },
         "recordDraftDirty": {
           "type": "boolean"
-        },
-        "displays": {
-          "type": "object"
-        },
-        "plumbingClasses": {
-          "type": "array"
-        },
-        "kinds": {
-          "type": "array"
         },
         "recordErrors": {
           "type": "array"
@@ -7106,21 +7184,17 @@
         "canvasHistory": "content",
         "connectNodes": "content",
         "connectNodesNow": "content",
-        "creatableEntities": "content",
         "createCardOnCanvas": "content",
         "createOnCanvas": "content",
         "deleteRecords": "content",
-        "displays": "content",
         "dragOnCanvas": "content",
         "dropOnCanvas": "content",
-        "kinds": "content",
         "lastCreatedId": "content",
         "openRecordForm": "content",
         "openRelationForm": "content",
         "pendingLink": "content",
         "pickRelation": "content",
         "placeOnCanvas": "content",
-        "plumbingClasses": "content",
         "previewCardStyle": "content",
         "recordDraft": "content",
         "recordDraftDirty": "content",
@@ -7854,12 +7928,6 @@
           "type": "array",
           "properties": ["entity", "source"]
         },
-        "interpretationCandidates": {
-          "type": "array"
-        },
-        "interpretationCandidatesLoaded": {
-          "type": "boolean"
-        },
         "relationshipTargets": {
           "type": "array",
           "properties": ["label", "value"]
@@ -7956,8 +8024,6 @@
         "hintEditorDirty": "space-settings",
         "hintEntities": "space-settings",
         "identityOptions": "space-settings",
-        "interpretationCandidates": "content",
-        "interpretationCandidatesLoaded": "content",
         "interpretationNeedsIdentity": "space-settings",
         "memberOptions": "space-settings",
         "nameOptions": "space-settings",
@@ -8291,44 +8357,6 @@
           "type": "object",
           "properties": ["name", "description", "avatar"]
         },
-        "taskStates": {
-          "type": "array",
-          "properties": [
-            "id",
-            "name",
-            "slug",
-            "semantic",
-            "icon",
-            "color",
-            "retired",
-            "approvals",
-            "approverKind",
-            "evidence"
-          ]
-        },
-        "offeredTaskStates": {
-          "type": "array",
-          "properties": [
-            "id",
-            "name",
-            "slug",
-            "semantic",
-            "icon",
-            "color",
-            "retired",
-            "approvals",
-            "approverKind",
-            "evidence"
-          ]
-        },
-        "involvementTypes": {
-          "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
-        },
-        "offeredInvolvementTypes": {
-          "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "reflexive", "appliesTo", "icon", "color", "retired"]
-        },
         "missingModules": {
           "type": "array"
         },
@@ -8370,9 +8398,6 @@
         },
         "interpretationTargets": {
           "type": "array"
-        },
-        "taskWorkflowEnabled": {
-          "type": "boolean"
         },
         "taskRuns": {
           "type": "array",
@@ -8420,7 +8445,6 @@
         "grantRole": "space-settings",
         "initializeAsWeSpace": "space-settings",
         "interpretationTargets": "space-settings",
-        "involvementTypes": "content",
         "joinError": "navigation",
         "joinSlow": "navigation",
         "joinSpace": "navigation",
@@ -8431,8 +8455,6 @@
         "moduleInstallSettings": "space-admin",
         "moduleLaunchers": "navigation",
         "myMentions": "content",
-        "offeredInvolvementTypes": "content",
-        "offeredTaskStates": "content",
         "orderedSidebarItems": "navigation",
         "policy": "content",
         "removeSpace": "space-admin",
@@ -8449,8 +8471,6 @@
         "spaceModuleSettings": "space-settings",
         "starterChoices": "space-admin",
         "taskRuns": "content",
-        "taskStates": "content",
-        "taskWorkflowEnabled": "content",
         "unreadNodeIds": "content",
         "uploadFile": "content"
       },

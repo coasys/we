@@ -263,7 +263,7 @@
           ],
           "answers": "{ byNode, answers, dids }",
           "doc": "Who is on each record. `byNode[recordId]` is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, person, kind, name, semantic, reflexive, icon, color, tone } (`did` is the key the involvement was written under, `person` who that key speaks for: look a face up by `person`), assignees first then reviewers and so on, and `tone` is the avatar ring the part wears; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; `pairs` is every \"did|kind\" present, for a menu tick with `in`. `answers[recordId]` is the viewer’s own reflexive answer (going, maybe, …); `dids` is everyone not declined.",
-          "example": "involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[card.id].responsible"
+          "example": "involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[card.id].responsible"
         },
         {
           "name": "involvementMenu",
@@ -313,7 +313,7 @@
           ],
           "answers": "DropdownMenu entries",
           "doc": "The entries of a \"who is on this\" menu for one record: the member a conversation named, \"Assign to me\" while the viewer is not on it, then a group per kind the entity is offered (the first open, the rest closed unless somebody holds them), each listing members with their faces, current holders ticked and first. Every entry carries `kind` and a toggle `checked`, so one handler serves them all.",
-          "example": "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })"
+          "example": "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })"
         }
       ]
     },
@@ -403,7 +403,7 @@
           ],
           "answers": "{ ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }",
           "doc": "A board worked out from its three subscriptions. `columns` are the caller’s own column records in the board’s order; `contents[columnId]` is { label, icon, color, lane, arranged, unarranged, count, shown, matched, order }; `unplaced` is work no column here shows. With rows, `cells[row][columnId]` is { arranged, unarranged, count }. A drag in a column showing only part of itself passes `contents[columnId].order` on, so the hidden cards keep their places. Given `runs`, `workflow[cardId]` is { to, approvers, counted, needs, mine, canApprove, approverKind } for a card waiting on a move, with the rules read from the states’ approvals and approver kinds, and `awaiting` is the cards whose waiting move the viewer’s approval would help.",
-          "example": "arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: spaceStore.taskStates }).columns"
+          "example": "arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: vocabulary.taskStates }).columns"
         },
         {
           "name": "entryFor",
@@ -426,7 +426,7 @@
           ],
           "answers": "{ asks, state }",
           "doc": "Where a task made straight into a state starts. A state that asks for agreement cannot be the one a task is born in, so `asks` is true and `state` is the first that asks for nothing: make the task there, then ask for the state. Otherwise `asks` is false and `state` is the one given.",
-          "example": "entryFor({ to: col.slug, states: spaceStore.taskStates, enabled: spaceStore.taskWorkflowEnabled }).state"
+          "example": "entryFor({ to: col.slug, states: vocabulary.taskStates, enabled: !!vocabulary.taskFlow }).state"
         }
       ]
     },
@@ -445,6 +445,12 @@
               "doc": "What is asked for: comment, call, task, file, link, image, or an entity name."
             },
             {
+              "name": "where",
+              "type": "Record<string, string | number | boolean>",
+              "optional": true,
+              "doc": "Conditions on the entity, as a saved requirement holds them: `entity` is then read as the entity name it is, never as one of the words above."
+            },
+            {
               "name": "via",
               "type": "string",
               "optional": true,
@@ -458,7 +464,7 @@
             }
           ],
           "answers": "string",
-          "doc": "What a step or a task state asks to be there first, in the words the app uses for it (\"at least 1 comment in response to it\"), for a form holding requirements it has not saved yet.",
+          "doc": "What a step or a task state asks to be there first, in the words the app uses for it (\"at least 1 comment in response to it\"): a requirement a form holds and has not saved yet, or a saved one as `vocabulary.taskStates` lists it, which can be passed whole.",
           "example": "requirementLabel({ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin })"
         }
       ]

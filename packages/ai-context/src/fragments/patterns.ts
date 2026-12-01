@@ -378,7 +378,7 @@ somebody renames the thing, which is identity art contradicting the identity.
 
 A community can define a model this morning and record one this afternoon; the feed that lists it
 was written before either. So a card cannot name the fields. It reads how the model asks to be
-shown — \`recordStore.displays\`, derived from the same declaration the form comes from — and draws
+shown — \`entities.displays\`, derived from the same declaration the form comes from — and draws
 whatever is there:
 
 \`\`\`json
@@ -388,7 +388,7 @@ whatever is there:
   "children": [
     {
       "type": "Card",
-      "$localState": { "display": { "type": "object", "initial": { "$": "recordStore.displays['Sighting']" } } },
+      "$localState": { "display": { "type": "object", "initial": { "$": "entities.displays['Sighting']" } } },
       "children": [
         {
           "type": "$if",
@@ -436,11 +436,11 @@ whatever is there:
 Nothing here names a property of \`Sighting\`. \`row[local.display.title]\` reads whichever property the
 declaration (or the derivation) says is the title; the detail rows switch on \`field.kind\`, which is
 resolved once in the store so a template switches on one word. Add branches for \`image\`, \`url\`,
-\`color\` and \`longText\` as a layout needs them — the kinds are listed under \`recordStore.displays\`.
+\`color\` and \`longText\` as a layout needs them — the kinds are listed under \`entities.displays\`.
 
-The \`$localState\` holding the display is a convenience: \`recordStore.displays['Sighting']\` could be
+The \`$localState\` holding the display is a convenience: \`entities.displays['Sighting']\` could be
 read in place each time. For a feed of *mixed* types, index by the row instead —
-\`recordStore.displays[row.type]\` — and the same card draws every kind of record the space holds.
+\`entities.displays[row.type]\` — and the same card draws every kind of record the space holds.
 
 **A picture held by relation.** A community model carries its photo as a relation to an
 \`ImageBlock\` rather than as a string, so \`display.media\` is empty and \`display.mediaRelation\`

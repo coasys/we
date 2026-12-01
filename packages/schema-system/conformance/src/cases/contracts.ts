@@ -17,7 +17,16 @@ export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
   /** The world the case's host starts with, by its name in {@link CONTRACT_WORLDS}. */
   world: string;
   /** The contract the case is about. Its events are recorded for every contract. */
-  contract: 'navigation' | 'view-state' | 'layout' | 'presence' | 'identity' | 'space-settings' | 'appearance';
+  contract:
+    | 'navigation'
+    | 'view-state'
+    | 'layout'
+    | 'presence'
+    | 'identity'
+    | 'space-settings'
+    | 'appearance'
+    | 'vocabulary'
+    | 'entities';
   /** What the case shows, in a sentence. */
   note: string;
 }
@@ -154,6 +163,85 @@ const COMMUNITY: ContractWorld = {
   ],
 };
 
+const GARDEN = 'urn:example:space-garden';
+
+const taskState = (slug: string, fields: Record<string, unknown>): WorldRecord => ({
+  entity: 'TaskState',
+  id: `urn:example:state-${slug}`,
+  fields: { slug, ...fields },
+});
+const involvementKind = (slug: string, fields: Record<string, unknown>): WorldRecord => ({
+  entity: 'InvolvementType',
+  id: `urn:example:kind-${slug}`,
+  fields: { slug, ...fields },
+});
+
+/**
+ * The garden's words for its work: states arranged in part — done, then to do — and the rest by what
+ * each counts as; one withdrawn; kinds of part, some offered on a list of kinds of record, one
+ * withdrawn. (A kind stored as one comma-separated string, as an older writer left it, is read as a
+ * list too; a world cannot write one, so the ordering kernel's own vectors hold that case.)
+ */
+const VOCABULARY_RECORDS: WorldRecord[] = [
+  taskState('todo', { name: 'To do', semantic: 'open' }),
+  taskState('doing', { name: 'Doing', semantic: 'active' }),
+  taskState('done', { name: 'Done', semantic: 'done' }),
+  taskState('parked', { name: 'Parked', semantic: 'open', retired: true }),
+  taskState('waiting', { name: 'Waiting', semantic: 'blocked' }),
+  taskState('stuck', { name: 'Stuck', semantic: 'blocked' }),
+  involvementKind('assignee', { name: 'Assigned', semantic: 'responsible', appliesTo: ['TaskBlock'] }),
+  involvementKind('going', {
+    name: 'Going',
+    semantic: 'committed',
+    reflexive: true,
+    appliesTo: ['EventBlock', 'CallBlock'],
+  }),
+  involvementKind('reviewer', { name: 'Reviewing', semantic: 'reviewing' }),
+  involvementKind('watcher', { name: 'Watching', semantic: 'interested', retired: true }),
+];
+
+/** The community world with the garden holding its vocabulary, and its own order of states or none. */
+const withVocabulary = (order: string[] | null, records: WorldRecord[] = VOCABULARY_RECORDS): ContractWorld => ({
+  ...COMMUNITY,
+  spaces: COMMUNITY.spaces!.map((s) =>
+    s.id === 'garden'
+      ? {
+          ...s,
+          records: [
+            ...records,
+            ...s.records!.map((r) =>
+              r.entity === 'Space' && order
+                ? { ...r, relations: { taskStates: order.map((slug) => `urn:example:state-${slug}`) } }
+                : r,
+            ),
+          ],
+        }
+      : s,
+  ),
+});
+
+/** A kind of record the garden defined for itself: a sighting, which a pass reading a call may write. */
+const SIGHTING = {
+  name: 'Sighting',
+  icon: 'binoculars',
+  description: 'Something seen in the garden',
+  manifest: {
+    version: '1',
+    entities: {
+      Sighting: {
+        extends: 'WeNode',
+        properties: {
+          place: { type: 'string', predicate: 'we://shape/sighting/place', required: true },
+          seenAt: { type: 'string', predicate: 'we://shape/sighting/seen_at' },
+        },
+        relations: {},
+        flag: { predicate: 'we://flag', value: 'we://shape/sighting' },
+        extractable: true,
+      },
+    },
+  },
+};
+
 const ADDRESS = ['navigation.currentPath', 'navigation.segments', 'navigation.templateSegments', 'navigation.params'];
 const SPACE = ['navigation.spacePath', 'navigation.viewNav'];
 const PANELS = ['viewState.panelInstances'];
@@ -176,6 +264,16 @@ const THEMES = [
   'appearance.spaceThemePinned',
 ];
 const RANGE = { action: 'viewState.configure', args: ['main', { from: 0, to: 60000 }] };
+const STATES = ['vocabulary.taskStates', 'vocabulary.offeredTaskStates'];
+const KINDS = ['vocabulary.involvementKinds', 'vocabulary.offeredInvolvementKinds'];
+const ENTITIES = [
+  'entities.displays',
+  'entities.kinds',
+  'entities.creatable',
+  'entities.declared',
+  'entities.interpretable',
+  'entities.entitiesLoaded',
+];
 
 /** The worlds the cases start from, by name. */
 export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
@@ -210,6 +308,21 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
           }
         : s,
     ),
+  },
+  // The garden with its states arranged in part.
+  vocabulary: withVocabulary(['done', 'todo']),
+  // The same states, never arranged.
+  unarranged: withVocabulary(null),
+  // A state that asks two people to agree before a task enters it.
+  agreement: withVocabulary(null, [
+    ...VOCABULARY_RECORDS.filter((r) => r.entity !== 'TaskState'),
+    taskState('todo', { name: 'To do', semantic: 'open' }),
+    taskState('done', { name: 'Done', semantic: 'done', approvals: 2 }),
+  ]),
+  // The garden with a kind of record of its own.
+  modelled: {
+    ...COMMUNITY,
+    spaces: COMMUNITY.spaces!.map((s) => (s.id === 'garden' ? { ...s, models: [SIGHTING] } : s)),
   },
 };
 
@@ -1049,6 +1162,115 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['appearance.currentThemeId', 'appearance.spaceThemePinned'],
     action: 'appearance.setSpaceThemeOverride',
     args: [{ $read: ['appearance.themeOverrideOptions', 1, 'value'] }],
+  }),
+
+  // ── vocabulary ────────────────────────────────────────────────────────────
+  c({
+    id: 'vocabulary.as-ordered',
+    contract: 'vocabulary',
+    note: 'The states the community arranged come first, in its order; the rest follow by what each counts as, a withdrawn one listed but not offered.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: [...STATES, 'vocabulary.vocabularyLoaded'],
+  }),
+  c({
+    id: 'vocabulary.ties-by-slug',
+    contract: 'vocabulary',
+    note: 'Never arranged, the states go by what each counts as; two that count as the same go by slug, whichever was made first.',
+    world: 'unarranged',
+    address: '/space/garden',
+    observe: ['vocabulary.taskStates'],
+  }),
+  c({
+    id: 'vocabulary.retired-not-offered',
+    contract: 'vocabulary',
+    note: 'Withdrawing a state keeps it listed, for the work still in it, and stops offering it.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: STATES,
+    action: 'ops.core.setTaskStateRetired',
+    args: [{ slug: 'doing', retired: true }],
+  }),
+  c({
+    id: 'vocabulary.kinds-as-ordered',
+    contract: 'vocabulary',
+    note: 'The kinds by what each means, each with the kinds of record it is offered on; a withdrawn one listed but not offered.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: KINDS,
+  }),
+  c({
+    id: 'vocabulary.applies-to-list',
+    contract: 'vocabulary',
+    note: 'A kind made for some kinds of record lists them; one made for every kind lists none.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: ['vocabulary.involvementKinds'],
+    action: 'ops.core.createInvolvementType',
+    args: [{ name: 'Shepherd', semantic: 'responsible', appliesTo: ['TaskBlock', 'EventBlock'] }],
+  }),
+  c({
+    id: 'vocabulary.reorder-own',
+    contract: 'vocabulary',
+    note: 'This person arranging the states reads in the new order before the backend has answered.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: STATES,
+    backend: 'held',
+    action: 'ops.core.reorderTaskStates',
+    args: [{ space: GARDEN, slugs: ['doing', 'todo', 'done'] }],
+  }),
+  c({
+    id: 'vocabulary.peer-rename',
+    contract: 'vocabulary',
+    note: 'Somebody else renaming a state reaches the space on screen with nobody here doing anything; its slug stays.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    peer: { as: ADA, space: 'garden', action: 'ops.core.updateTaskState', args: [{ slug: 'todo', name: 'Backlog' }] },
+    observe: STATES,
+  }),
+  c({
+    id: 'vocabulary.task-flow',
+    contract: 'vocabulary',
+    note: 'A state asking two people to agree: the host keeps a workflow of the states, under a name of its own.',
+    world: 'agreement',
+    address: '/space/garden',
+    observe: ['vocabulary.taskFlow'],
+  }),
+  c({
+    id: 'vocabulary.no-task-flow',
+    contract: 'vocabulary',
+    note: 'No state asks for agreement: there is no workflow, and no value.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: ['vocabulary.taskFlow'],
+  }),
+
+  // ── entities ──────────────────────────────────────────────────────────────
+  c({
+    id: 'entities.as-declared',
+    contract: 'entities',
+    note: 'A space that defined nothing: the built-in kinds, every class from where it is declared, and what a pass may write.',
+    address: '/space/garden',
+    observe: ENTITIES,
+  }),
+  c({
+    id: 'entities.model-defined',
+    contract: 'entities',
+    note: 'A kind the community defined is made first, drawn from its own declaration, and offered to a pass reading a conversation.',
+    world: 'modelled',
+    address: '/space/garden',
+    observe: ENTITIES,
+  }),
+  c({
+    id: 'entities.vocabulary-change-redraws-status',
+    contract: 'entities',
+    note: 'A state the community names is one a task’s status offers at once.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: ['entities.displays'],
+    action: 'ops.core.createTaskState',
+    args: [{ space: GARDEN, name: 'Shipped', semantic: 'done' }],
   }),
 ];
 

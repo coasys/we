@@ -418,7 +418,7 @@ export const graphView: TemplateSchema = {
                   props: {
                     // Form-made content only: this opens the record form, which cannot host a composer.
                     condition: {
-                      $: "local.mode != 'canvas' && count(recordStore.creatableEntities.filter(k, k.via == 'form'))",
+                      $: "local.mode != 'canvas' && count(entities.creatable.filter(k, k.via == 'form'))",
                     },
                     then: {
                       type: 'we-button',

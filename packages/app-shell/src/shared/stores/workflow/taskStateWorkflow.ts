@@ -6,14 +6,14 @@
  *
  * **Built inside the space store.** It compiles the space's task states (the space store's
  * `stores/space/vocabulary.ts`), the board drawing the space's work moves through it, and the
- * `spaceStore` members that front it (`taskWorkflowEnabled`, `archivedWorkflows` …) are where
- * templates read them — the rule moves follow is `core.setTaskWorkflowRule`, which only whoever
- * administers the space may change; a template asks for a task's move, or takes its vote back, through
- * `workflowStore.moveRecord` and `withdrawRecord`. So the space store builds it after its vocabulary and before its
- * content, and returns it; the composition hands it to the workflow store, built after, whose
- * `moveRecord` and `withdrawRecord` for the task workflow are this part's. Its runs are watched through
- * the composition's one watch registry (`./watches.ts`), so the workflow store's watch of the same
- * workflow is the same watch.
+ * `spaceStore` members that front it (`taskFlow`, which templates read as `vocabulary.taskFlow`,
+ * `archivedWorkflows` …) are where templates read them — the rule moves follow is
+ * `core.setTaskWorkflowRule`, which only whoever administers the space may change; a template asks for
+ * a task's move, or takes its vote back, through `workflowStore.moveRecord` and `withdrawRecord`. So the
+ * space store builds it after its vocabulary and before its content, and returns it; the composition
+ * hands it to the workflow store, built after, whose `moveRecord` and `withdrawRecord` for the task
+ * workflow are this part's. Its runs are watched through the composition's one watch registry
+ * (`./watches.ts`), so the workflow store's watch of the same workflow is the same watch.
  *
  * ## Agreement in the write check
  *
@@ -164,6 +164,8 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   };
   const taskWorkflowEnabled = (): boolean =>
     Boolean(taskWorkflowDefinition() && session.backendPorts()?.workflows && datasetStore.isWeSpace());
+  /** The workflow's name where the space's states ask for agreement, and nothing where they do not. */
+  const taskFlow = memo<string | undefined>(() => (taskWorkflowEnabled() ? TASK_WORKFLOW : undefined));
 
   const taskWorkflow = createTaskWorkflowActions({
     dataset: () => datasetStore.currentDataset()?.handle,
@@ -667,8 +669,8 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     }
   }
 
-  const members: Pick<SpaceStore, 'taskWorkflowEnabled' | 'taskRuns' | 'archivedWorkflows' | 'setWorkflowArchived'> = {
-    taskWorkflowEnabled,
+  const members: Pick<SpaceStore, 'taskFlow' | 'taskRuns' | 'archivedWorkflows' | 'setWorkflowArchived'> = {
+    taskFlow,
     taskRuns,
     archivedWorkflows,
     setWorkflowArchived,

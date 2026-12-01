@@ -421,7 +421,7 @@ describe('the Coasys cartridge', () => {
     const props = graph.props as Record<string, unknown>;
     const options = (props.seeds as { options: Record<string, unknown> }).options;
     expect(JSON.stringify(options.canvas)).toContain("{ name: 'canvas' }).node");
-    expect(options.contains).toEqual({ $: 'shapeStore.interpretationCandidates' });
+    expect(options.contains).toEqual({ $: 'entities.interpretable' });
     expect(options.connections).toBe('Relationship');
     expect(options.pending).toBeTruthy();
     expect((props.nodeActions as { id: string }[]).map((a) => a.id)).toEqual(
@@ -690,7 +690,7 @@ describe('the Coasys cartridge', () => {
         'like',
       ]);
       // A class of the space's own or of another app is a model on the map: centred, and opened into its records.
-      const models = { recordStore: { creatableEntities: [{ value: 'Sighting', group: 'This space' }] } };
+      const models = { entities: { creatable: [{ value: 'Sighting', group: 'This space' }] } };
       expect(at([], { view: 'canvas', dna: 'model|Sighting' }, models)(focus)).toBe('Sighting');
       expect(at([], { view: 'canvas', dna: 'model|Sighting' }, models)(props.open)).toEqual([
         'we-graph://cluster/vocabulary/models',
@@ -800,12 +800,12 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          recordStore: {
-            creatableEntities: [
+          entities: {
+            creatable: [
               { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
             ],
-            plumbingClasses: [],
+            declared: [{ name: 'Question', source: 'foreign', plumbing: false }],
             displays: {},
           },
           datasetStore: { currentDatasetEntities: [{ name: 'Question', targetClass: 'conv://Question' }] },
@@ -965,7 +965,7 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          recordStore: { creatableEntities: [], plumbingClasses: [], displays: {} },
+          entities: { creatable: [], declared: [], displays: {} },
           datasetStore: { currentDatasetEntities: [] },
         },
       );
@@ -983,12 +983,12 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          recordStore: {
-            creatableEntities: [
+          entities: {
+            creatable: [
               { value: 'Topic', label: 'Topic', icon: 'hash', group: 'Built in' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
             ],
-            plumbingClasses: [],
+            declared: [],
             displays: {},
           },
           datasetStore: { currentDatasetEntities: [] },
@@ -1072,8 +1072,8 @@ describe('the Coasys cartridge', () => {
       // order, one a slug — and queries the class otherwise.
       const query = (page.$queries as Record<string, { when: unknown }>).classRows;
       const data = {
-        spaceStore: {
-          spacePath: '/space/s1',
+        spaceStore: { spacePath: '/space/s1' },
+        vocabulary: {
           taskStates: [
             { id: 'b', name: 'Doing' },
             { id: 'a', name: 'Done' },
@@ -1081,7 +1081,7 @@ describe('the Coasys cartridge', () => {
         },
         local: { classRows: [{ id: 'q1', body: 'Why?' }] },
       };
-      expect(at(['dna'], { dna: 'model|TaskState' }, data)({ $: CLASS_ROWS })).toEqual(data.spaceStore.taskStates);
+      expect(at(['dna'], { dna: 'model|TaskState' }, data)({ $: CLASS_ROWS })).toEqual(data.vocabulary.taskStates);
       expect(at(['dna'], { dna: 'model|TaskState' }, data)(query.when)).toBe(false);
       expect(at(['dna'], { dna: 'model|Question' }, data)({ $: CLASS_ROWS })).toEqual(data.local.classRows);
       expect(at(['dna'], { dna: 'model|Question' }, data)(query.when)).toBe(true);
@@ -1428,12 +1428,20 @@ describe("Social DNA's classes from other apps", () => {
           { name: 'Topic', targetClass: 'old://Topic' },
         ],
       },
-      recordStore: {
-        creatableEntities: [
+      // As the record catalog answers it: each class once, from where its name resolves.
+      entities: {
+        creatable: [
           { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
           { value: 'TaskBlock', label: 'Task', icon: 'check-square', group: 'Built in' },
         ],
-        plumbingClasses: ['Space', 'SignalType'],
+        declared: [
+          { name: 'Sighting', source: 'space', plumbing: false },
+          { name: 'Space', source: 'core', plumbing: true },
+          { name: 'Topic', source: 'core', plumbing: false },
+          { name: 'Channel', source: 'foreign', plumbing: false },
+          { name: 'Nest', source: 'foreign', plumbing: false },
+          { name: 'Question', source: 'foreign', plumbing: false },
+        ],
         displays: { Channel: { label: 'Channel' }, Question: { label: 'Question' } },
       },
     };

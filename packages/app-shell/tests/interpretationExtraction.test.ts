@@ -65,11 +65,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         extraction = createSpaceExtraction({
           ...h.ctx,
           shapeStore: {
-            interpretationCandidates: () => ['TaskBlock', 'EventBlock', 'NoteBlock'],
-            interpretationCandidatesLoaded: () => true,
             interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
             provideInterpretationEnroller: () => () => {},
           } as never,
+          recordStore: { interpretable: () => ['TaskBlock', 'EventBlock', 'NoteBlock'], entitiesLoaded: () => true },
           navigation: { root, members: { currentSpace: onScreen } },
           spaces,
           canAdministerCurrentSpace: () => admin.yes,

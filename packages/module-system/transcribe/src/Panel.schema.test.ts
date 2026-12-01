@@ -1018,7 +1018,7 @@ describe('the interpretation panel', () => {
       by a guard about the wrong record even though the action behind it takes an id.
 
       Keyed rather than three accessors, because an expression cannot pass an argument to a store
-      member. Same shape as `recordStore.displays[row.type]`.
+      member. Same shape as `entities.displays[row.type]`.
     */
     for (const field of ['targets', 'canInterpret']) {
       expect(json).toContain(`modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].${field}`);
@@ -1111,7 +1111,7 @@ describe('the interpretation panel', () => {
     // It ended at "N records written. Open the graph to see them." — a count and an errand, while
     // the records were a query away from the surface already being looked at.
     expect(json).toContain('"anchorId":{"$":"' + INTERPRETATION_SUBJECT_EXPR + '"}');
-    expect(json).toContain('recordStore.displays[item.__subjectClass].title');
+    expect(json).toContain('entities.displays[item.__subjectClass].title');
   });
 
   it('asks about a new record and a change to an agreed one as two different questions', () => {
@@ -1151,8 +1151,8 @@ describe('the interpretation panel', () => {
     );
     // Keyed on the class each row turned out to be. Not `item.type`, which is a real property on a
     // CollectionBlock and so means something else on some of the rows a call can hold.
-    expect(json).toContain('recordStore.displays[item.__subjectClass]');
-    expect(json).not.toContain('recordStore.displays[target]');
+    expect(json).toContain('entities.displays[item.__subjectClass]');
+    expect(json).not.toContain('entities.displays[target]');
   });
 
   it('explains itself behind the glyph, not in the body', () => {

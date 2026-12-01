@@ -2,7 +2,7 @@
  * A row's `__subjectClass`, named as WE names the class.
  *
  * The contract's `RECORD_TYPE_KEY` is an entity name: a template draws a row with
- * `recordStore.displays[row.__subjectClass]` and compares it with `'TaskBlock'`. The executor
+ * `entities.displays[row.__subjectClass]` and compares it with `'TaskBlock'`. The executor
  * addresses a class by its target class IRI, because two apps can each have a class of one name
  * (`we://Topic` and `flux://Topic`). So a union read answers `__subjectClass: 'we://TaskBlock'`, and
  * a polymorphic member will too. This turns each IRI back into the name the class is registered

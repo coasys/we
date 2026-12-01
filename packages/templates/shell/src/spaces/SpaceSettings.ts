@@ -827,7 +827,7 @@ const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: 
  * Nothing here names a setting. The rows come from `spaceStore.spaceModuleSettings`, which is built
  * from every installed module's `settings` declaration, so a module that adds one gets a control
  * with nothing to register anywhere — the step whose omission is otherwise silent, and the same
- * trick `recordStore.displays` plays for a record's own form.
+ * trick `entities.displays` plays for a record's own form.
  *
  * Two answers per row where both apply, under `For me` and `For everyone`, exactly as the module
  * list above does — the labels are what make a pair of switches legible as a pair rather than as two
@@ -1189,20 +1189,20 @@ const interpretationTargetsSection: SchemaNode = {
 
       A list of what is enabled cannot be turned into a list of what could be, so a settings page
       that showed only the current targets would give a community no way to add one. The rows come
-      from `shapeStore.interpretationCandidates`, which is core vocabulary marked interpretable plus this
+      from `entities.interpretable`, which is core vocabulary marked interpretable plus this
       space's own adopted models.
     */
     {
       type: '$if',
       props: {
-        condition: { $: 'count(shapeStore.interpretationCandidates)' },
+        condition: { $: 'count(entities.interpretable)' },
         then: {
           type: 'Column',
           props: { gap: '100' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'shapeStore.interpretationCandidates' }, as: 'candidate' },
+              props: { items: { $: 'entities.interpretable' }, as: 'candidate' },
               children: [
                 {
                   type: 'Row',

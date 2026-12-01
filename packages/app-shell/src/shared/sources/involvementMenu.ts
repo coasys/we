@@ -63,7 +63,7 @@ export interface InvolvementMenuOptions {
   entity?: string | null;
   /** The Involvement rows, as for `involvement`. */
   rows?: InvolvementRowInput[] | null;
-  /** `spaceStore.offeredInvolvementTypes`. */
+  /** `vocabulary.offeredInvolvementKinds`. */
   types?: Kind[] | null;
   /** Who is in the space, by DID — `identity.memberDids`. */
   members?: string[] | null;

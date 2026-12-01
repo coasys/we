@@ -118,7 +118,7 @@ const findingsQuery = {
 /**
  * What interpretation wrote onto this call, one group per model this space can extract into.
  *
- * The list of models comes from `shapeStore.interpretationCandidates` — everything that *could* be
+ * The list of models comes from `entities.interpretable` — everything that *could* be
  * extracted here, rather than what this call is currently looking for. Deliberately the widest of
  * the three layers: a record found an hour ago is still on this call after its target is switched
  * off, and a card that hid it would be reporting the setting rather than the conversation.
@@ -127,7 +127,7 @@ const findingsQuery = {
  * extracted from looks exactly as it did before, and a space with no extractable models grows
  * nothing at all.
  *
- * How a record is drawn comes from its own declaration (`recordStore.displays`), with the entity
+ * How a record is drawn comes from its own declaration (`entities.displays`), with the entity
  * name and a neutral icon where a model has no display — an extraction target need not be one of
  * the models a person can create by hand. `title` is all this shows: the point is "this came out of
  * this conversation", not a task manager, and anything richer belongs in the card for that type.
@@ -140,7 +140,7 @@ const findingsQuery = {
  */
 const findings: SchemaNode = {
   type: '$each',
-  props: { items: { $: 'shapeStore.interpretationCandidates' }, as: 'target' },
+  props: { items: { $: 'entities.interpretable' }, as: 'target' },
   children: [
     {
       type: 'Column',
@@ -161,12 +161,12 @@ const findings: SchemaNode = {
                   children: [
                     {
                       type: 'we-icon',
-                      props: { name: { $: "recordStore.displays[target].icon ?? 'cube'" }, color: 'accent-text' },
+                      props: { name: { $: "entities.displays[target].icon ?? 'cube'" }, color: 'accent-text' },
                     },
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted', uppercase: true },
-                      children: [{ $: 'recordStore.displays[target].label ?? target' }],
+                      children: [{ $: 'entities.displays[target].label ?? target' }],
                     },
                   ],
                 },
@@ -181,7 +181,7 @@ const findings: SchemaNode = {
                         // Indexed by whichever property the model calls its title, falling back to
                         // the name core blocks use — a record with neither shows an empty row rather
                         // than the word "undefined".
-                        { type: 'we-text', children: [{ $: "found[recordStore.displays[target].title ?? 'title']" }] },
+                        { type: 'we-text', children: [{ $: "found[entities.displays[target].title ?? 'title']" }] },
                       ],
                     },
                   ],

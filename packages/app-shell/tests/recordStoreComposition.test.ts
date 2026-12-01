@@ -57,9 +57,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             currentDataset: () => ({ id: 'ds-records', handle, name: 'Records' }),
             currentDatasetEntities: () => [],
+            currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
-          shapeStore: { spaceShapes: () => [] },
+          shapeStore: { spaceShapes: () => [], shapesLoaded: () => true },
           files: createFileTable(createTestPlatform()),
         });
       }),
@@ -82,7 +83,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('builds whole, with every part’s members on the one store', () => {
     const store = build();
     for (const member of [
-      'creatableEntities', // kinds
+      'creatable', // the catalog
       'rekeyConnection', // connections
       'placeOnCanvas', // the canvas
       'arrangeOnTree', // the tree

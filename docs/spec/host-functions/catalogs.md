@@ -121,7 +121,7 @@ Answers `SignalType[]`. For example, `signalTypesByUse({ types: local.signalType
 
 Who is on each record. `byNode[recordId]` is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, person, kind, name, semantic, reflexive, icon, color, tone } (`did` is the key the involvement was written under, `person` who that key speaks for: look a face up by `person`), assignees first then reviewers and so on, and `tone` is the avatar ring the part wears; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; `pairs` is every "did\|kind" present, for a menu tick with `in`. `answers[recordId]` is the viewer’s own reflexive answer (going, maybe, …); `dids` is everyone not declined.
 
-Answers `{ byNode, answers, dids }`. For example, `involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[card.id].responsible`.
+Answers `{ byNode, answers, dids }`. For example, `involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids }).byNode[card.id].responsible`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
@@ -134,7 +134,7 @@ Answers `{ byNode, answers, dids }`. For example, `involvement({ rows: local.inv
 
 The entries of a "who is on this" menu for one record: the member a conversation named, "Assign to me" while the viewer is not on it, then a group per kind the entity is offered (the first open, the rest closed unless somebody holds them), each listing members with their faces, current holders ticked and first. Every entry carries `kind` and a toggle `checked`, so one handler serves them all.
 
-Answers `DropdownMenu entries`. For example, `involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })`.
+Answers `DropdownMenu entries`. For example, `involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ Answers `DropdownMenu entries`. For example, `involvementMenu({ node: card.id, e
 
 A board worked out from its three subscriptions. `columns` are the caller’s own column records in the board’s order; `contents[columnId]` is { label, icon, color, lane, arranged, unarranged, count, shown, matched, order }; `unplaced` is work no column here shows. With rows, `cells[row][columnId]` is { arranged, unarranged, count }. A drag in a column showing only part of itself passes `contents[columnId].order` on, so the hidden cards keep their places. Given `runs`, `workflow[cardId]` is { to, approvers, counted, needs, mine, canApprove, approverKind } for a card waiting on a move, with the rules read from the states’ approvals and approver kinds, and `awaiting` is the cards whose waiting move the viewer’s approval would help.
 
-Answers `{ ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }`. For example, `arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: spaceStore.taskStates }).columns`.
+Answers `{ ready, gathers, columns, contents, unplaced, unplacedStates, available, total, involved, filtering, show, dimmed, cardCount, matchedCount, unplacedTotal, rows, cells, rowCounts, workflow, awaiting, awaitingOnly }`. For example, `arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: vocabulary.taskStates }).columns`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
@@ -177,7 +177,7 @@ Answers `{ ready, gathers, columns, contents, unplaced, unplacedStates, availabl
 
 Where a task made straight into a state starts. A state that asks for agreement cannot be the one a task is born in, so `asks` is true and `state` is the first that asks for nothing: make the task there, then ask for the state. Otherwise `asks` is false and `state` is the one given.
 
-Answers `{ asks, state }`. For example, `entryFor({ to: col.slug, states: spaceStore.taskStates, enabled: spaceStore.taskWorkflowEnabled }).state`.
+Answers `{ asks, state }`. For example, `entryFor({ to: col.slug, states: vocabulary.taskStates, enabled: !!vocabulary.taskFlow }).state`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
@@ -191,13 +191,14 @@ Answers `{ asks, state }`. For example, `entryFor({ to: col.slug, states: spaceS
 
 ### requirementLabel
 
-What a step or a task state asks to be there first, in the words the app uses for it ("at least 1 comment in response to it"), for a form holding requirements it has not saved yet.
+What a step or a task state asks to be there first, in the words the app uses for it ("at least 1 comment in response to it"): a requirement a form holds and has not saved yet, or a saved one as `vocabulary.taskStates` lists it, which can be passed whole.
 
 Answers `string`. For example, `requirementLabel({ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin })`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
 | `entity` | `string` | no | What is asked for: comment, call, task, file, link, image, or an entity name. |
+| `where` | `Record<string, string \| number \| boolean>` | yes | Conditions on the entity, as a saved requirement holds them: `entity` is then read as the entity name it is, never as one of the words above. |
 | `via` | `string` | yes | "responses" for something in response to the record, or empty for anywhere in the space. |
 | `min` | `number` | yes | How many. Defaults to 1. |
 

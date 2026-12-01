@@ -2599,7 +2599,7 @@ const coasysTreeDna = (): Scenario => {
             retired: false,
           },
         ],
-        involvementTypes: [
+        involvementKinds: [
           {
             id: 'inv-doing',
             name: 'Doing it',
@@ -2616,7 +2616,7 @@ const coasysTreeDna = (): Scenario => {
         },
       },
       shapeStore: { spaceShapes: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
-      // Another app's class, and WE's plumbing an older version wrote under another IRI, which is left out.
+      // Another app's class, and WE's plumbing an older version wrote under another IRI.
       datasetStore: {
         currentDatasetEntities: [
           { name: 'Placement', targetClass: 'old://Placement', properties: [] },
@@ -2625,7 +2625,7 @@ const coasysTreeDna = (): Scenario => {
       },
       recordStore: {
         // The space's own model and one of WE's blocks: the This space group, and the built-in group's vocabulary and Blocks.
-        creatableEntities: [
+        creatable: [
           {
             value: 'Hive',
             label: 'Hive',
@@ -2637,7 +2637,13 @@ const coasysTreeDna = (): Scenario => {
           },
           { value: 'TaskBlock', label: 'Task', icon: 'check-square', hue: 'green', group: 'Built in', via: 'form' },
         ],
-        plumbingClasses: ['Placement', 'Space', 'SignalType', 'TaskState'],
+        // As the record catalog answers it: the plumbing is WE's, so only the other app's class is foreign.
+        declared: [
+          { name: 'Hive', source: 'space', plumbing: false, properties: ['name', 'frames'] },
+          { name: 'Placement', source: 'core', plumbing: true, properties: [] },
+          { name: 'TaskBlock', source: 'core', plumbing: false, properties: [] },
+          { name: 'Question', source: 'foreign', plumbing: false, properties: [] },
+        ],
         displays: {
           Question: { label: 'Question', icon: 'cube', fields: [] },
           Hive: {

@@ -242,12 +242,13 @@ describe('drawn before any read answers', () => {
       datasetStore: {
         currentDataset: () => ({ id: 'ds-drawn', handle, name: 'Drawn' }),
         currentDatasetEntities: () => [],
+        currentDatasetEntitiesLoaded: () => true,
         datasets: () => [],
       } as never,
       operations: testOperations,
       runOp: operationRunner(sessionStore, testOperations),
     };
-    const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [] } });
+    const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [], shapesLoaded: () => true } });
     const connections = createRecordConnections({ ...context, kinds });
     const canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });
     await canvas.placeOnCanvas(CANVAS, one.id, 'TaskBlock', 10, 10);

@@ -39,7 +39,6 @@ import {
 } from '../../kernels/vocabularyOrder';
 import { spaceRowQuery } from '../../spaceSync';
 import { stableList } from '../../stableList';
-import { evidenceLabel } from '../../workflowViews';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 import type { TaskStateView } from './types';
@@ -75,23 +74,6 @@ const sameKind = (a: InvolvementKindRow, b: InvolvementKindRow) =>
   a.color === b.color &&
   a.retired === b.retired &&
   a.appliesTo.join('\u0000') === b.appliesTo.join('\u0000');
-
-/** A state as screens read it: the kernel's row, each requirement with a sentence saying it. */
-function labelled(state: TaskStateRow): TaskStateView {
-  return {
-    ...state,
-    evidence: state.evidence.map((requirement) => ({
-      ...requirement,
-      label: evidenceLabel({
-        kind: 'evidence',
-        entity: requirement.entity,
-        ...(requirement.where ? { where: requirement.where } : {}),
-        ...(requirement.via ? { via: { relation: requirement.via } } : {}),
-        min: requirement.min,
-      }),
-    })),
-  };
-}
 
 export function createSpaceVocabulary(deps: SpaceContext) {
   const { reactivity, sessionStore: session, datasetStore } = deps;
@@ -209,7 +191,7 @@ export function createSpaceVocabulary(deps: SpaceContext) {
    */
   const taskStates = stableList<TaskStateView>(
     reactivity,
-    () => (vocabularyLoaded() ? orderTaskStates({ states: storedStates(), order: order() }).states.map(labelled) : []),
+    () => (vocabularyLoaded() ? orderTaskStates({ states: storedStates(), order: order() }).states : []),
     (state) => state.slug,
     sameState,
   );
@@ -218,7 +200,7 @@ export function createSpaceVocabulary(deps: SpaceContext) {
   const offeredTaskStates = memo<TaskStateView[]>(() => taskStates().filter((state) => !state.retired));
 
   /** The kinds of part this space names, ordered by what each means, then by slug and id. */
-  const involvementTypes = stableList<InvolvementTypeView>(
+  const involvementKinds = stableList<InvolvementTypeView>(
     reactivity,
     () => (vocabularyLoaded() ? orderInvolvementKinds({ kinds: storedKinds() }).kinds : []),
     (kind) => kind.slug,
@@ -226,7 +208,7 @@ export function createSpaceVocabulary(deps: SpaceContext) {
   );
 
   /** The kinds a person should be offered — the same list, without the withdrawn ones. */
-  const offeredInvolvementTypes = memo<InvolvementTypeView[]>(() => involvementTypes().filter((kind) => !kind.retired));
+  const offeredInvolvementKinds = memo<InvolvementTypeView[]>(() => involvementKinds().filter((kind) => !kind.retired));
 
   /** Whether the space on screen's states were read — see `statesRead` above. */
   const taskStatesRead = memo(() => vocabularyLoaded() && statesRead());
@@ -252,26 +234,20 @@ export function createSpaceVocabulary(deps: SpaceContext) {
 
   const members: Pick<
     SpaceStore,
-    | 'taskStates'
-    | 'offeredTaskStates'
-    | 'taskStatesLoaded'
-    | 'involvementTypes'
-    | 'offeredInvolvementTypes'
-    | 'involvementTypesLoaded'
+    'taskStates' | 'offeredTaskStates' | 'involvementKinds' | 'offeredInvolvementKinds' | 'vocabularyLoaded'
   > = {
     taskStates,
     offeredTaskStates,
-    taskStatesLoaded: vocabularyLoaded,
-    involvementTypes,
-    offeredInvolvementTypes,
-    involvementTypesLoaded: vocabularyLoaded,
+    involvementKinds,
+    offeredInvolvementKinds,
+    vocabularyLoaded,
   };
 
   return {
     members,
     taskStates,
     offeredTaskStates,
-    involvementTypes,
+    involvementKinds,
     taskStatesRead,
     vocabularyLoaded,
     vocabularies,

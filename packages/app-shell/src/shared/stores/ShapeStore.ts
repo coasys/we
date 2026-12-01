@@ -107,23 +107,8 @@ export interface ShapeStore {
   /** Entities offering hint tuning here: core interpretable vocabulary plus this space's shapes. */
   hintEntities: Accessor<HintEntityView[]>;
   /**
-   * Entity names an interpretation pass *could* write here — core vocabulary that declares itself
-   * extractable, plus every adopted shape that does.
-   *
-   * Candidacy, not a decision. Which of these a call actually looks for is two layers down: the
-   * space names its defaults (`spaceStore.interpretationTargets`) and a call may add or remove for
-   * itself. Read this to offer a choice, and to *display* findings — a card should show a record
-   * somebody interpreted an hour ago even if the target has since been switched off.
-   */
-  interpretationCandidates: Accessor<string[]>;
-  /**
-   * `interpretationCandidates` is the whole list. Core vocabulary is in it at once; this space's models
-   * and the classes it already had arrive a few round trips later, so until this is true the list
-   * may be missing members that are coming.
-   */
-  interpretationCandidatesLoaded: Accessor<boolean>;
-  /**
-   * The same candidacy, answered for a dataset that may not be the one on screen: its shapes and
+   * What an interpretation pass could write in a dataset that may not be the one on screen — the
+   * candidacy `recordStore.interpretable` lists for the space on screen: its shapes and
    * its foreign classes read through the handle, so a call asking about its own space while
    * another is up narrows by the rule the live list does. Async — both are a read.
    *
@@ -407,26 +392,6 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   const hintEntities = memo<HintEntityView[]>(() => hintEntitiesOf(spaceShapes()));
 
-  // What could be interpreted in this space — see `interpretationCandidatesOf`.
-  const candidatesRead = memo(() =>
-    interpretationCandidatesOf(
-      CORE_CATALOG,
-      spaceShapes(),
-      datasetStore.currentDatasetEntities(),
-      getRegisteredEntityNames(),
-    ),
-  );
-  effect(() => {
-    const { shadowed } = candidatesRead();
-    if (shadowed.length)
-      console.warn(
-        `extraction: not offering ${shadowed.map((n) => `"${n}"`).join(', ')} from this space's own classes — ` +
-          `WE has a class of the same name, which the name would extract into instead`,
-      );
-  });
-
-  const interpretationCandidates = memo<string[]>(() => candidatesRead().candidates);
-
   /*
     The same rule read through a handle rather than the signals a switch fills — SpaceStore's
     off-screen collection reads ask about the collection's own dataset, which may not be the one
@@ -461,14 +426,6 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       installed: allForeign.map((m) => m.name),
     };
   }
-
-  /*
-    Whether the candidates are whole. A picker shows the core classes at once; a standing watch
-    waits for the rest, because a watch registered from part of the list is removed and registered
-    again when the rest arrives — writes to the shared graph from every member, ending where they
-    started.
-  */
-  const interpretationCandidatesLoaded = memo(() => shapesLoaded() && datasetStore.currentDatasetEntitiesLoaded());
 
   const relationshipTargets = memo<RelationshipTargetOption[]>(() =>
     relationshipTargetOptions(spaceShapes(), datasetStore.currentDatasetEntities()),
@@ -1178,8 +1135,6 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     aiAvailable,
     generating,
     hintEntities,
-    interpretationCandidates,
-    interpretationCandidatesLoaded,
     interpretationCandidatesFor,
     provideInterpretationEnroller: interpretationEnroller.provide,
     relationshipTargets,

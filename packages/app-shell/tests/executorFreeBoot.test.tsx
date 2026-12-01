@@ -451,6 +451,7 @@ function mountShell(): Stores {
       sessionStore,
       datasetStore,
       shapeStore,
+      recordStore,
       profileStore,
       routeStore,
       templateStore,
@@ -3055,7 +3056,7 @@ describe('blocks on a canvas', () => {
     const stores = mountShell();
     await ready(stores);
 
-    const creatable = stores.records.creatableEntities();
+    const creatable = stores.records.creatable();
     const find = (value: string) => creatable.find((entity) => entity.value === value);
     expect(find('ImageBlock')).toMatchObject({ label: 'Image', icon: 'image', via: 'form' });
     expect(find('TextBlock')).toMatchObject({ label: 'Text', icon: 'text-t', via: 'form' });
@@ -3120,7 +3121,7 @@ describe('following a space from the rows its live queries push', () => {
     await stores.datasets.switchDataset(ref.id);
     await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe(name));
     await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
-    await vi.waitFor(() => expect(stores.spaces.taskStatesLoaded()).toBe(true));
+    await vi.waitFor(() => expect(stores.spaces.vocabularyLoaded()).toBe(true));
     await vi.waitFor(() => expect(stores.spaces.policy().loaded).toBe(true));
     return { stores, handle: ref.handle as never, spaceId: stores.spaces.currentSpace()!.id };
   }
@@ -3404,7 +3405,7 @@ describe('following a space from the rows its live queries push', () => {
     await getEntity('TaskState').create(handle, { name: 'Blocked', slug: 'blocked', semantic: 'blocked' } as never);
     await vi.waitFor(() => expect(stores.spaces.taskStates().map((s) => s.slug)).toContain('blocked'));
     const failing = await reenterWithFailingWatch(stores, 'TaskState');
-    await vi.waitFor(() => expect(stores.spaces.taskStatesLoaded()).toBe(true));
+    await vi.waitFor(() => expect(stores.spaces.vocabularyLoaded()).toBe(true));
     expect(failing).toHaveBeenCalled();
     expect(stores.spaces.taskStates().map((s) => s.slug)).toContain('blocked');
     failing.mockRestore();
@@ -3430,7 +3431,7 @@ describe('following a space from the rows its live queries push', () => {
     await stores.datasets.switchDataset(next.id);
     await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe('Task States Unreadable'));
     await vi.waitFor(() => expect(failingWatch).toHaveBeenCalled());
-    await vi.waitFor(() => expect(stores.spaces.taskStatesLoaded()).toBe(true));
+    await vi.waitFor(() => expect(stores.spaces.vocabularyLoaded()).toBe(true));
     expect(stores.spaces.taskStates().map((s) => s.slug)).not.toContain('parked');
     failingWatch.mockRestore();
     failingRead.mockRestore();
@@ -4088,13 +4089,13 @@ describe('what a collection interprets', () => {
     expect(stores.spaces.autoInterpretFor(root)).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mine()).toEqual([]);
-    expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
+    expect(stores.records.entitiesLoaded()).toBe(false);
 
     release!();
     await vi.waitFor(() => expect(mine()).toHaveLength(1));
     // The list as decided once everything was read — the space's class is now a candidate, and this
     // collection's own list (copied from the defaults when it was made) chooses from that.
-    expect(stores.shapes.interpretationCandidates()).toContain('Sighting');
+    expect(stores.records.interpretable()).toContain('Sighting');
     const decided = kernel()
       .targets(root)
       .filter((t) => t.selected)
@@ -4165,7 +4166,11 @@ describe('what a collection interprets', () => {
     await vi.waitFor(() => expect(stores.datasets.currentDatasetEntitiesLoaded()).toBe(true));
 
     expect(stores.datasets.currentDatasetEntities().map((e) => e.name)).toEqual(['Channel', 'Question', 'Space']);
-    expect(stores.records.plumbingClasses()).toEqual(expect.arrayContaining(['Space', 'SignalType', 'Placement']));
+    const plumbing = stores.records
+      .declared()
+      .filter((row) => row.plumbing)
+      .map((row) => row.name);
+    expect(plumbing).toEqual(expect.arrayContaining(['Space', 'SignalType', 'Placement']));
     expect(stores.records.displays().Question).toMatchObject({ label: 'Question', icon: 'cube' });
     expect(stores.records.displays().Space).toBeUndefined();
   }, 15000);
@@ -4199,14 +4204,14 @@ describe('what a collection interprets', () => {
     const root = rootOnScreen(stores);
     await vi.waitFor(() => expect(release).toBeDefined());
     expect(stores.spaces.autoInterpretFor(root)).toBe(true);
-    expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
+    expect(stores.records.entitiesLoaded()).toBe(false);
 
     await stores.spaces.setAutoInterpretFor(root, false);
     await vi.waitFor(() => expect(removed).toContain(watchId(root)));
 
     // And the list arriving afterwards registers nothing: it is off.
     release!();
-    await vi.waitFor(() => expect(stores.shapes.interpretationCandidatesLoaded()).toBe(true));
+    await vi.waitFor(() => expect(stores.records.entitiesLoaded()).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(registered).not.toContain(watchId(root));
   }, 15000);
@@ -4303,7 +4308,7 @@ describe('what a collection interprets', () => {
     pending[0]();
     await first;
     expect(stores.shapes.shapesLoaded()).toBe(false);
-    expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
+    expect(stores.records.entitiesLoaded()).toBe(false);
 
     pending[1]();
     await second;
@@ -5130,7 +5135,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.interpretationCandidates()).toContain('Sighting'));
+    await vi.waitFor(() => expect(stores.records.interpretable()).toContain('Sighting'));
     const call = await CollectionBlock.create(handleA, {
       kind: 'call',
       mode: 'feed',
@@ -5138,7 +5143,7 @@ describe('what a collection interprets', () => {
       extractionTargets: ['Sighting'],
     } as never);
     await enterSpace(stores, 'Elsewhere');
-    expect(stores.shapes.interpretationCandidates()).not.toContain('Sighting');
+    expect(stores.records.interpretable()).not.toContain('Sighting');
     provideModuleHostServices({
       datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
     });
@@ -5160,7 +5165,7 @@ describe('what a collection interprets', () => {
       await stores.spaces.navigateToSpace(a);
       await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
       await vi.waitFor(() => expect(holdNext).toBe(false));
-      expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
+      expect(stores.records.entitiesLoaded()).toBe(false);
 
       await kernel().watchCollection(call.id, { dataset: a });
       expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Sighting']);
@@ -5289,7 +5294,7 @@ describe('what a collection interprets', () => {
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Ledger', manifest }])).toEqual([]);
     await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Ledger'));
     // Not a candidate on screen either — the call's stored list is the thing out of step.
-    expect(stores.shapes.interpretationCandidates()).not.toContain('Ledger');
+    expect(stores.records.interpretable()).not.toContain('Ledger');
     const call = await CollectionBlock.create(handleA, {
       kind: 'call',
       mode: 'feed',
@@ -5436,7 +5441,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.interpretationCandidates()).toContain('Sighting'));
+    await vi.waitFor(() => expect(stores.records.interpretable()).toContain('Sighting'));
     const call = await CollectionBlock.create(handleA, {
       kind: 'call',
       mode: 'feed',
@@ -5482,7 +5487,7 @@ describe('what a collection interprets', () => {
     });
     try {
       await stores.datasets.switchDataset(a);
-      await vi.waitFor(() => expect(stores.shapes.interpretationCandidatesLoaded()).toBe(true));
+      await vi.waitFor(() => expect(stores.records.entitiesLoaded()).toBe(true));
       expect(stores.spaces.currentSpace()).toBeNull();
       provideModuleHostServices({
         datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
@@ -5498,8 +5503,8 @@ describe('what a collection interprets', () => {
         .datasets()
         .find((d) => d.id !== a && !stores.datasets.systemDatasetUuids().includes(d.id))!;
       await stores.datasets.switchDataset(from.id);
-      await vi.waitFor(() => expect(stores.shapes.interpretationCandidatesLoaded()).toBe(true));
-      expect(stores.shapes.interpretationCandidates()).not.toContain('Sighting');
+      await vi.waitFor(() => expect(stores.records.entitiesLoaded()).toBe(true));
+      expect(stores.records.interpretable()).not.toContain('Sighting');
 
       releaseSpace();
       await starting;

@@ -72,10 +72,10 @@ function bag(orders: Record<string, string[]> = {}) {
   const stores = {
     workflowStore: { moveRecord, withdrawRecord },
     ops: { core },
-    spaceStore: {
+    vocabulary: {
       taskStates: STATES,
       offeredTaskStates: STATES,
-      taskWorkflowEnabled: true,
+      taskFlow: 'TaskStates',
     },
     $me: () => ({ did: 'did:test:me' }),
     $sources: {

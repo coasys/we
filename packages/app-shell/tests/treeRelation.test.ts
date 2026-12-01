@@ -305,9 +305,10 @@ const datasetStub = {
   datasets: () => [],
   personalDataset: () => null,
   currentDatasetEntities: () => ENTRIES,
+  currentDatasetEntitiesLoaded: () => true,
 };
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
-const shapeStub = { spaceShapes: () => [], interpretationCandidates: () => [] };
+const shapeStub = { spaceShapes: () => [], shapesLoaded: () => true };
 
 import { createFileTable } from '../src/shared/fileTable';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';

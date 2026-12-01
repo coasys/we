@@ -110,7 +110,8 @@ export interface SpaceStore {
    * The states this community's work moves through: its `TaskState` records, which a new space's
    * starter writes. Ordered by the community's own order, else by what each counts as, then by slug and
    * id. Includes withdrawn states, so a task sitting in one still resolves; use `offeredTaskStates` for
-   * anything a person picks from. Empty until the vocabulary has loaded (`taskStatesLoaded`).
+   * anything a person picks from. Empty until the vocabulary has loaded (`vocabularyLoaded`).
+   * Templates read it as `vocabulary.taskStates`.
    */
   taskStates: Accessor<TaskStateView[]>;
   /** The same list without the withdrawn ones — what a picker or a new column should offer. */
@@ -119,18 +120,16 @@ export interface SpaceStore {
    * The space's states, its kinds of involvement and its own record — the order — have all answered.
    * An empty list is otherwise "not answered yet".
    */
-  taskStatesLoaded: Accessor<boolean>;
+  vocabularyLoaded: Accessor<boolean>;
   /**
    * The kinds of part a person can have in a record — assigned, reviewing, going, maybe: the space's
    * `InvolvementType` records, which a new space's starter writes. Includes withdrawn kinds, so an
-   * involvement somebody still holds resolves; offer `offeredInvolvementTypes` instead. Ordered by
+   * involvement somebody still holds resolves; offer `offeredInvolvementKinds` instead. Ordered by
    * what each means, then by slug and id.
    */
-  involvementTypes: Accessor<InvolvementTypeView[]>;
+  involvementKinds: Accessor<InvolvementTypeView[]>;
   /** The same list without the withdrawn ones — what an assign menu or an RSVP control offers. */
-  offeredInvolvementTypes: Accessor<InvolvementTypeView[]>;
-  /** The same flag as `taskStatesLoaded`: the vocabulary is read as one. */
-  involvementTypesLoaded: Accessor<boolean>;
+  offeredInvolvementKinds: Accessor<InvolvementTypeView[]>;
   /**
    * The standings people hold across the space — admin, moderator, whatever this community names —
    * each with the people holding it: `{ id, slug, name, description, holders }`. Admin first.
@@ -390,7 +389,7 @@ export interface SpaceStore {
    * Which models a new collection here starts out extracting.
    *
    * The middle of three layers: the codebase says what is a *candidate*
-   * (`shapeStore.interpretationCandidates`), this says which of them a new conversation begins with, and
+   * (`recordStore.interpretable`), this says which of them a new conversation begins with, and
    * each collection then holds its own list, which its participants change. Always intersected with
    * the candidates, so a model since deleted cannot reach a pass and fail it.
    *
@@ -414,11 +413,12 @@ export interface SpaceStore {
   setViewVisible: (viewId: string, visible: boolean, spaceUuid?: string) => Promise<void>;
   launchModule: (moduleId: string) => void;
   /**
-   * Whether this space's task states ask for agreement — some state needs more than one approval, or
-   * names whose approval counts. Where they do, a card dragged into such a state waits rather than
-   * moving, and the board shows what it is waiting on.
+   * The name of the workflow kept from this space's task states, where they ask for agreement — some
+   * state needs more than one approval, names whose approval counts, or asks for something to be there
+   * first — and the host has workflows; nothing otherwise. Where there is one, a card dragged into such
+   * a state waits rather than moving, and the board shows what it is waiting on.
    */
-  taskWorkflowEnabled: Accessor<boolean>;
+  taskFlow: Accessor<string | undefined>;
   /**
    * The runs of this space's task workflow, where its states ask for agreement: which state each task
    * is in by the workflow's reckoning, and the moves waiting on approval. What a board passes to
@@ -514,6 +514,8 @@ export interface SpaceStoreDeps {
   shapeStore: SpaceListDeps['shapeStore'] &
     SpaceExtractionDeps['shapeStore'] &
     Partial<Pick<ShapeStore, 'spaceShapes'>>;
+  /** The kinds an interpretation pass may write here, which extraction offers. */
+  recordStore: SpaceExtractionDeps['recordStore'];
   shellStore: SpaceNavigationDeps['shellStore'] & SpaceModulesDeps['shellStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
@@ -656,6 +658,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const extraction = createSpaceExtraction({
     ...ctx,
     shapeStore,
+    recordStore: deps.recordStore,
     navigation,
     spaces,
     canAdministerCurrentSpace,

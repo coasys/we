@@ -88,7 +88,7 @@ const createModal: SchemaNode = formModal({
     args: [
       {
         title: { $: 'local.boardTitle' },
-        states: { $: 'spaceStore.offeredTaskStates.map(s, s.slug)' },
+        states: { $: 'vocabulary.offeredTaskStates.map(s, s.slug)' },
         parent: ANCHOR_ID,
       },
     ],

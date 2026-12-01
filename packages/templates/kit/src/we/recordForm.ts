@@ -277,7 +277,7 @@ const genericRelationEditor: SchemaNode = {
                     {
                       type: 'we-icon',
                       props: {
-                        name: { $: "recordStore.displays[entry.entity].icon ?? 'cube'" },
+                        name: { $: "entities.displays[entry.entity].icon ?? 'cube'" },
                         size: 'xs',
                         color: 'text-muted',
                       },
@@ -334,7 +334,7 @@ const genericRelationEditor: SchemaNode = {
                         searchable: true,
                         placeholder: { $: '`Choose ${lower(field.targetLabel)}…`' },
                         options: {
-                          $: 'local.candidates.map(row, { label: row[recordStore.displays[field.target].title] ?? row.id, value: row.id })',
+                          $: 'local.candidates.map(row, { label: row[entities.displays[field.target].title] ?? row.id, value: row.id })',
                         },
                         value: '',
                         onChange: {
@@ -754,7 +754,7 @@ export function recordFormModal(opts: RecordFormModalOptions = {}): SchemaNode {
                   props: {
                     // The form-made ones: a note or a post is written in the composer, not picked here.
                     condition: {
-                      $: "!recordStore.pendingLink && count(recordStore.creatableEntities.filter(k, k.via == 'form')) > 1",
+                      $: "!recordStore.pendingLink && count(entities.creatable.filter(k, k.via == 'form')) > 1",
                     },
                     then: {
                       type: 'we-form-field',
@@ -764,7 +764,7 @@ export function recordFormModal(opts: RecordFormModalOptions = {}): SchemaNode {
                           type: 'we-select',
                           props: {
                             width: '100%',
-                            options: { $: "recordStore.creatableEntities.filter(k, k.via == 'form')" },
+                            options: { $: "entities.creatable.filter(k, k.via == 'form')" },
                             value: { $: 'recordStore.recordDraft.entity' },
                             onChange: { $invoke: 'recordStore.setRecordEntity', args: [{ $: 'event.detail' }] },
                           },

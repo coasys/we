@@ -36,6 +36,7 @@ const datasetStub = {
   datasets: () => [],
   personalDataset: () => null,
   currentDatasetEntities: () => [],
+  currentDatasetEntitiesLoaded: () => true,
 };
 
 /*
@@ -50,8 +51,7 @@ vi.mock('../src/shared/bringIn', () => ({
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
 const shapeStub = {
   spaceShapes: () => [],
-  interpretationCandidates: () => [],
-  interpretationCandidatesLoaded: () => true,
+  shapesLoaded: () => true,
 };
 
 import { createFileTable } from '../src/shared/fileTable';

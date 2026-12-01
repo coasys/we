@@ -90,7 +90,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   }
   const spaceStub = {
     taskStates: () => [],
-    involvementTypes: () => [],
+    involvementKinds: () => [],
     canAdministerCurrentSpace: () => true,
   };
 

@@ -606,24 +606,24 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     unreadNodeIds: state('content'),
     myMentions: state('content'),
     uploadFile: action('content'),
+    // The space's vocabulary, which templates read as the `vocabulary` contract.
     taskStates: state('content'),
+    offeredTaskStates: state('content'),
+    taskFlow: state('content'),
+    vocabularyLoaded: state('content'),
     firstScreenOpen: state('content'),
     // The host's own read. A template asks for the space's `SpaceLandmark` records with a query.
     landmarks: WIRING,
     landmarksLoaded: WIRING,
-    taskWorkflowEnabled: state('content'),
     taskRuns: state('content'),
-    offeredTaskStates: state('content'),
-    taskStatesLoaded: WIRING,
     /*
       Who is on what. Reading the kinds is `content` for the reason reading states is. The writes are
       operations: your own part `ops.core.setOwnInvolvement` (or `ops.core.respond` for an answer),
       somebody else's `ops.core.setInvolvement`, which the host confirms since it can take away a part
       another member gave. The operations refuse one member answering for another themselves.
     */
-    involvementTypes: state('content'),
-    offeredInvolvementTypes: state('content'),
-    involvementTypesLoaded: WIRING,
+    involvementKinds: state('content'),
+    offeredInvolvementKinds: state('content'),
     // Who holds which standing in the space — read by any template that shows a member's badge, so
     // `content` for the reason the space's vocabulary is.
     // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
@@ -795,16 +795,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     aiAvailable: state('space-settings'),
     generating: state('space-settings'),
     hintEntities: state('space-settings'),
-    /*
-      'content' rather than 'space-settings', unlike everything else on this store.
-
-      Capability groups name what a template is being trusted with, and this is read to *render*: a
-      feed showing what an interpretation pass found on a call needs the list of models it could have
-      found, the same way it needs `recordStore.displays` to draw one. Grouping it with the model
-      wizard would make an ordinary card list ask for the capability that edits a space's vocabulary.
-    */
-    interpretationCandidates: state('content'),
-    interpretationCandidatesLoaded: state('content'),
     // Answers for a dataset that is not on screen — host plumbing, not a template's to aim.
     interpretationCandidatesFor: WIRING,
     provideInterpretationEnroller: WIRING,
@@ -858,10 +848,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // The neighbouring store defines what a "Sighting" *is*, which is the community shaping its own
     // container. Creating one is writing a record, which is the same act as posting — so it belongs
     // in the tier every template can reach, beside `ops.core.createPost`.
-    creatableEntities: state('content'),
+    // The space's kinds of record, which templates read as the `entities` contract.
+    creatable: state('content'),
     kinds: state('content'),
-    plumbingClasses: state('content'),
     displays: state('content'),
+    declared: state('content'),
+    interpretable: state('content'),
+    entitiesLoaded: state('content'),
     // SpaceStore fills this on the way past, with the lists a community owns — see `vocabulary` on
     // a property declaration. Wiring between two stores, never something a template names.
     provideVocabularies: WIRING,
@@ -1787,6 +1780,19 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'clearSpaceThemePin',
       'setSpaceThemeOverride',
     ],
+  },
+  vocabulary: {
+    spaceStore: [
+      'taskStates',
+      'offeredTaskStates',
+      'involvementKinds',
+      'offeredInvolvementKinds',
+      'taskFlow',
+      'vocabularyLoaded',
+    ],
+  },
+  entities: {
+    recordStore: ['displays', 'kinds', 'creatable', 'declared', 'interpretable', 'entitiesLoaded'],
   },
 };
 

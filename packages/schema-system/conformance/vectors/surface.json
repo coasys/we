@@ -998,6 +998,18 @@
       "group": "content",
       "kind": "state"
     },
+    "spaceStore.offeredTaskStates": {
+      "group": "content",
+      "kind": "state"
+    },
+    "spaceStore.taskFlow": {
+      "group": "content",
+      "kind": "state"
+    },
+    "spaceStore.vocabularyLoaded": {
+      "group": "content",
+      "kind": "state"
+    },
     "spaceStore.firstScreenOpen": {
       "group": "content",
       "kind": "state"
@@ -1008,31 +1020,17 @@
     "spaceStore.landmarksLoaded": {
       "wiring": true
     },
-    "spaceStore.taskWorkflowEnabled": {
-      "group": "content",
-      "kind": "state"
-    },
     "spaceStore.taskRuns": {
       "group": "content",
       "kind": "state"
     },
-    "spaceStore.offeredTaskStates": {
+    "spaceStore.involvementKinds": {
       "group": "content",
       "kind": "state"
     },
-    "spaceStore.taskStatesLoaded": {
-      "wiring": true
-    },
-    "spaceStore.involvementTypes": {
+    "spaceStore.offeredInvolvementKinds": {
       "group": "content",
       "kind": "state"
-    },
-    "spaceStore.offeredInvolvementTypes": {
-      "group": "content",
-      "kind": "state"
-    },
-    "spaceStore.involvementTypesLoaded": {
-      "wiring": true
     },
     "spaceStore.roles": {
       "wiring": true
@@ -1347,14 +1345,6 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.interpretationCandidates": {
-      "group": "content",
-      "kind": "state"
-    },
-    "shapeStore.interpretationCandidatesLoaded": {
-      "group": "content",
-      "kind": "state"
-    },
     "shapeStore.interpretationCandidatesFor": {
       "wiring": true
     },
@@ -1542,7 +1532,7 @@
       "group": "space-settings",
       "kind": "action"
     },
-    "recordStore.creatableEntities": {
+    "recordStore.creatable": {
       "group": "content",
       "kind": "state"
     },
@@ -1550,11 +1540,19 @@
       "group": "content",
       "kind": "state"
     },
-    "recordStore.plumbingClasses": {
+    "recordStore.displays": {
       "group": "content",
       "kind": "state"
     },
-    "recordStore.displays": {
+    "recordStore.declared": {
+      "group": "content",
+      "kind": "state"
+    },
+    "recordStore.interpretable": {
+      "group": "content",
+      "kind": "state"
+    },
+    "recordStore.entitiesLoaded": {
       "group": "content",
       "kind": "state"
     },
@@ -3479,6 +3477,19 @@
         "clearSpaceThemePin",
         "setSpaceThemeOverride"
       ]
+    },
+    "vocabulary": {
+      "spaceStore": [
+        "taskStates",
+        "offeredTaskStates",
+        "involvementKinds",
+        "offeredInvolvementKinds",
+        "taskFlow",
+        "vocabularyLoaded"
+      ]
+    },
+    "entities": {
+      "recordStore": ["displays", "kinds", "creatable", "declared", "interpretable", "entitiesLoaded"]
     }
   },
   "operations": {

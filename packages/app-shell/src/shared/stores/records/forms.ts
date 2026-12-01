@@ -43,7 +43,7 @@ import { type RecordContext, RELATIONSHIP } from './context';
 import type { RecordKinds } from './kinds';
 
 export interface RecordFormsDeps extends RecordContext {
-  kinds: Pick<RecordKinds, 'creatableEntities' | 'schemaFor' | 'entityClass' | 'relationTarget'>;
+  kinds: Pick<RecordKinds, 'creatable' | 'schemaFor' | 'entityClass' | 'relationTarget'>;
   connections: Pick<RecordConnections, 'connect' | 'keyFor'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
@@ -93,7 +93,7 @@ function isPickedFile(value: unknown): value is PickedFile {
 
 export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   const { reactivity, toasts, datasetStore, sessionStore: session, kinds, connections, contentHome, files } = deps;
-  const { creatableEntities, schemaFor, entityClass, relationTarget } = kinds;
+  const { creatable, schemaFor, entityClass, relationTarget } = kinds;
 
   const [recordDraft, setRecordDraft] = distinctSignal<RecordDraft | null>(reactivity, null);
   const [recordErrors, setRecordErrors] = reactivity.signal<string[]>([]);
@@ -151,7 +151,7 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
     // Opening on the first model with a form rather than on an empty picker: in a space with one
     // vocabulary that is the only answer, and in a space with several it is still a better start
     // than a form with nothing in it. A composed one has no form to open on.
-    const target = named || creatableEntities().find((entity) => entity.via === 'form')?.value;
+    const target = named || creatable().find((entity) => entity.via === 'form')?.value;
     if (target) setRecordEntity(target);
   }
 
