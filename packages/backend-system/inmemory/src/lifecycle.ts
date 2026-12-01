@@ -508,13 +508,33 @@ function release(beats: Map<string, PresenceBeat>, key: string): void {
  * row-backed entities and the shared query engine, and `ephemeral` is the shared in-process bus.
  * That is what makes this bundle a conformance surface rather than a boot-only stub — a suite
  * running against these ports can exercise queries and mutations, not just lifecycle.
+ *
+ * Beside the ports, `holdReads()` is for tests alone: from the call, no read of records answers
+ * until the function it returns is called. Writes still land, and the reads waiting then answer
+ * with what the writes left.
  */
 export function createInMemoryBackendPorts(
   ctx: BackendPortsContext,
   opts: InMemoryBackendPortsOptions = {},
-): BackendPorts & { lifecycle: InMemoryLifecycle } {
+): BackendPorts & { lifecycle: InMemoryLifecycle; holdReads: () => () => void } {
   const lifecycle = createInMemoryLifecycle(opts.datasets);
-  const runtime: EntityRuntime = { selfId: () => ctx.selfId() };
+  /*
+    The reads a test is holding back, while it holds them: every read of records waits on this until
+    the test lets go. For a test that asks what the host shows before the backend has answered
+    anything — an operation drawn from what is already on screen, a space drawn from the row its list
+    holds. Nothing outside a test holds reads.
+  */
+  let held: Promise<void> | undefined;
+  const holdReads = (): (() => void) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    held = gate;
+    return () => {
+      if (held === gate) held = undefined;
+      release();
+    };
+  };
+  const runtime: EntityRuntime = { selfId: () => ctx.selfId(), readGate: () => held };
   const schemas = createInMemorySchemaPort(runtime);
 
   const manifest = opts.entities === undefined ? CORE_MANIFEST : opts.entities;
@@ -594,6 +614,7 @@ export function createInMemoryBackendPorts(
 
   return {
     livePool,
+    holdReads,
     agentSession: createInMemoryAgentSession(opts.agent),
     lifecycle,
     schemas,

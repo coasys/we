@@ -1,12 +1,12 @@
 {
   "version": 1,
   "contracts": {
-    "navigation": "0.1.0",
+    "navigation": "0.2.0",
     "view-state": "0.1.0",
     "layout": "0.1.0",
     "presence": "0.1.0",
     "identity": "0.2.0",
-    "space-settings": "0.1.0",
+    "space-settings": "0.2.0",
     "appearance": "0.1.0"
   },
   "worlds": {
@@ -1366,6 +1366,158 @@
         "identity": ["members"],
         "space-settings": ["space", "settings"],
         "appearance": ["templates", "themes"]
+      }
+    },
+    {
+      "id": "navigation.spaces-after-visit",
+      "contract": "navigation",
+      "note": "Somebody renames a space not on screen; going to it brings the new name to the list of spaces.",
+      "world": "community",
+      "address": "/space/garden",
+      "peer": {
+        "as": "did:example:ada",
+        "space": "orchard",
+        "action": "ops.core.updateSpaceMeta",
+        "args": [
+          {
+            "space": "urn:example:space-orchard",
+            "name": "Orchard Hill"
+          }
+        ]
+      },
+      "observe": ["navigation.mySpaces"],
+      "action": "navigation.navigateToSpace",
+      "args": ["orchard"],
+      "before": {},
+      "after": {
+        "navigation.mySpaces": [
+          {
+            "id": "urn:example:space-garden",
+            "name": "Garden"
+          },
+          {
+            "id": "urn:example:space-notebook",
+            "name": "Notebook"
+          },
+          {
+            "id": "urn:example:space-orchard",
+            "name": "Orchard Hill"
+          }
+        ]
+      },
+      "events": {
+        "navigation": ["address", "space"],
+        "presence": ["roster"],
+        "identity": ["members"],
+        "space-settings": ["space", "settings"],
+        "appearance": ["templates", "themes"]
+      }
+    },
+    {
+      "id": "navigation.spaces-own-write",
+      "contract": "navigation",
+      "note": "This person renaming the space on screen reads in the list of spaces before the backend has answered.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["navigation.mySpaces", "spaceSettings.currentSpace"],
+      "backend": "held",
+      "action": "ops.core.updateSpaceMeta",
+      "args": [
+        {
+          "space": "urn:example:space-garden",
+          "name": "Garden Plots"
+        }
+      ],
+      "before": {
+        "navigation.mySpaces": [
+          {
+            "id": "urn:example:space-garden",
+            "name": "Garden"
+          },
+          {
+            "id": "urn:example:space-notebook",
+            "name": "Notebook"
+          },
+          {
+            "id": "urn:example:space-orchard",
+            "name": "Orchard"
+          }
+        ],
+        "spaceSettings.currentSpace": {
+          "defaultTemplateId": "",
+          "defaultThemeId": "urn:example:theme-moss",
+          "description": "Plots and seeds",
+          "enabledViews": ["about", "cards", "boards"],
+          "id": "urn:example:space-garden",
+          "moduleSettings": {
+            "reader": {
+              "density": "roomy"
+            }
+          },
+          "name": "Garden"
+        }
+      },
+      "during": {
+        "navigation.mySpaces": [
+          {
+            "id": "urn:example:space-garden",
+            "name": "Garden Plots"
+          },
+          {
+            "id": "urn:example:space-notebook",
+            "name": "Notebook"
+          },
+          {
+            "id": "urn:example:space-orchard",
+            "name": "Orchard"
+          }
+        ],
+        "spaceSettings.currentSpace": {
+          "defaultTemplateId": "",
+          "defaultThemeId": "urn:example:theme-moss",
+          "description": "Plots and seeds",
+          "enabledViews": ["about", "cards", "boards"],
+          "id": "urn:example:space-garden",
+          "moduleSettings": {
+            "reader": {
+              "density": "roomy"
+            }
+          },
+          "name": "Garden Plots"
+        }
+      },
+      "after": {
+        "navigation.mySpaces": [
+          {
+            "id": "urn:example:space-garden",
+            "name": "Garden Plots"
+          },
+          {
+            "id": "urn:example:space-notebook",
+            "name": "Notebook"
+          },
+          {
+            "id": "urn:example:space-orchard",
+            "name": "Orchard"
+          }
+        ],
+        "spaceSettings.currentSpace": {
+          "defaultTemplateId": "",
+          "defaultThemeId": "urn:example:theme-moss",
+          "description": "Plots and seeds",
+          "enabledViews": ["about", "cards", "boards"],
+          "id": "urn:example:space-garden",
+          "moduleSettings": {
+            "reader": {
+              "density": "roomy"
+            }
+          },
+          "name": "Garden Plots"
+        }
+      },
+      "events": {
+        "navigation": ["spaces"],
+        "space-settings": ["space"]
       }
     },
     {

@@ -1,34 +1,36 @@
 # Host contracts: members
 
 Every member of every contract, with its shape, its arguments, its capability group and the change
-events it is part of. The normative rules for reading this listing are in [the README](README.md);
-the same data, for tooling, is [`contracts.json`](contracts.json).
+events it is part of, and for state how fresh it is: `Own` for the person’s own change and `Peers`
+for somebody else’s ([Freshness](README.md#freshness)), `—` where the contract promises no timing.
+The normative rules for reading this listing are in [the README](README.md); the same data, for
+tooling, is [`contracts.json`](contracts.json).
 
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
-| [Navigation](#navigation) | `navigation` | 0.1.0 | 12 |
+| [Navigation](#navigation) | `navigation` | 0.2.0 | 12 |
 | [View state](#view-state) | `viewState` | 0.1.0 | 15 |
 | [Layout](#layout) | `layout` | 0.1.0 | 5 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
 | [Identity](#identity) | `identity` | 0.2.0 | 7 |
-| [Space settings](#space-settings) | `spaceSettings` | 0.1.0 | 9 |
+| [Space settings](#space-settings) | `spaceSettings` | 0.2.0 | 9 |
 | [Appearance](#appearance) | `appearance` | 0.1.0 | 14 |
 
 ## navigation
 
-**Navigation, version 0.1.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.
+**Navigation, version 0.2.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.
 
 ### State
 
-| Member | Shape | Group | Events | Holds |
-| --- | --- | --- | --- | --- |
-| `navigation.currentPath` | `string` | `view-state` | `address` | The path on screen, without its query. |
-| `navigation.segments` | `string[]` | `view-state` | `address` | The path split at each "/", empty segments left out. |
-| `navigation.templateSegments` | `string[]` | `view-state` | `address` | The segments below the prefix the host mounts the template under: the template’s own coordinate space, the same wherever the host puts it. |
-| `navigation.params` | `Record<string, string>` | `view-state` | `address` | The address’s query parameters, by name, as text. A record’s id is one of these, never a segment. |
-| `navigation.mySpaces` | `Space[]` | `navigation` | `spaces` | Every space the person holds, as Space records. Ordering and grouping them for a list is the template’s. |
-| `navigation.spacePath` | `string` | `navigation` | `space` | The path the space on screen’s own pages hang off, empty outside a space. For a link that must reach the space from a surface whose "~/" is its own root. |
-| `navigation.viewNav` | `{ id: string, segment: string, label: string, icon: string, path: string }[]` | `navigation` | `space` | The sections of the space on screen, as a navigation strip reads them: those the community enabled, less those this person hid, in order. The same list the host builds the section routes from. |
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `navigation.currentPath` | `string` | `view-state` | `address` | — | — | The path on screen, without its query. |
+| `navigation.segments` | `string[]` | `view-state` | `address` | — | — | The path split at each "/", empty segments left out. |
+| `navigation.templateSegments` | `string[]` | `view-state` | `address` | — | — | The segments below the prefix the host mounts the template under: the template’s own coordinate space, the same wherever the host puts it. |
+| `navigation.params` | `Record<string, string>` | `view-state` | `address` | — | — | The address’s query parameters, by name, as text. A record’s id is one of these, never a segment. |
+| `navigation.mySpaces` | `Space[]` | `navigation` | `spaces` | `held` | `on-visit` | Every space the person holds, as Space records. Ordering and grouping them for a list is the template’s. |
+| `navigation.spacePath` | `string` | `navigation` | `space` | — | — | The path the space on screen’s own pages hang off, empty outside a space. For a link that must reach the space from a surface whose "~/" is its own root. |
+| `navigation.viewNav` | `{ id: string, segment: string, label: string, icon: string, path: string }[]` | `navigation` | `space` | — | — | The sections of the space on screen, as a navigation strip reads them: those the community enabled, less those this person hid, in order. The same list the host builds the section routes from. |
 
 ### Actions
 
@@ -46,7 +48,7 @@ the same data, for tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- |
 | `address` | `navigation.currentPath`, `navigation.segments`, `navigation.templateSegments`, `navigation.params` | The address changed: a navigation, a query parameter written, or a step through history. |
 | `space` | `navigation.spacePath`, `navigation.viewNav` | A different space is on screen, or the sections of this one changed. |
-| `spaces` | `navigation.mySpaces` | The person joined, left or made a space, or one they hold changed. |
+| `spaces` | `navigation.mySpaces` | The person joined, left or made a space, or changed one; or a space came on screen and was read again. A change somebody else makes to a space not on screen reaches this list at the latest when that space is next on screen. |
 
 ## view-state
 
@@ -54,10 +56,10 @@ the same data, for tooling, is [`contracts.json`](contracts.json).
 
 ### State
 
-| Member | Shape | Group | Events | Holds |
-| --- | --- | --- | --- | --- |
-| `viewState.panelInstances` | `{ id: string, panel: string, inputs: object, title?: string }[]` | `view-state` | `panels` | The panel instances open on screen: which declared panel each is of, and what it was opened with. |
-| `viewState.clocks` | `Record<string, { at: number \| null, atIso: string, atLabel: string, from: number \| null, to: number \| null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean }>` | `view-state` | `clock` | Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything". |
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `viewState.panelInstances` | `{ id: string, panel: string, inputs: object, title?: string }[]` | `view-state` | `panels` | — | — | The panel instances open on screen: which declared panel each is of, and what it was opened with. |
+| `viewState.clocks` | `Record<string, { at: number \| null, atIso: string, atLabel: string, from: number \| null, to: number \| null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean }>` | `view-state` | `clock` | — | — | Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything". |
 
 ### Actions
 
@@ -90,10 +92,10 @@ the same data, for tooling, is [`contracts.json`](contracts.json).
 
 ### State
 
-| Member | Shape | Group | Events | Holds |
-| --- | --- | --- | --- | --- |
-| `layout.layoutDirty` | `boolean` | `view-state` | `layout` | One of the template’s declared panels has been moved, resized or closed, or a lane folded — what a "reset layout" control is gated on. False for a template declaring no panels. |
-| `layout.collapsedLanes` | `string[]` | `view-state` | `layout` | The lanes of the template on screen the person has folded away, by name. |
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `layout.layoutDirty` | `boolean` | `view-state` | `layout` | — | — | One of the template’s declared panels has been moved, resized or closed, or a lane folded — what a "reset layout" control is gated on. False for a template declaring no panels. |
+| `layout.collapsedLanes` | `string[]` | `view-state` | `layout` | — | — | The lanes of the template on screen the person has folded away, by name. |
 
 ### Actions
 
@@ -115,12 +117,12 @@ the same data, for tooling, is [`contracts.json`](contracts.json).
 
 ### State
 
-| Member | Shape | Group | Events | Holds |
-| --- | --- | --- | --- | --- |
-| `presence.available` | `boolean` | `presence` | `roster` | There is anybody to be present to here. False in a personal space; gate presence on it rather than drawing an empty roster. |
-| `presence.peers` | `PresentAgent[]` | `presence` | `roster` | Every peer known in the space on screen, offline included, most recently seen first. A PresentAgent is { did, name, avatar, tone, focus, activities, availability }. |
-| `presence.online` | `PresentAgent[]` | `presence` | `roster` | The peers who are not offline: who is here. |
-| `presence.onlineHere` | `PresentAgent[]` | `presence` | `roster` | The peers on the same page as this person, for a presence strip on a page. It changes when they move and when this person does. |
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `presence.available` | `boolean` | `presence` | `roster` | — | — | There is anybody to be present to here. False in a personal space; gate presence on it rather than drawing an empty roster. |
+| `presence.peers` | `PresentAgent[]` | `presence` | `roster` | — | — | Every peer known in the space on screen, offline included, most recently seen first. A PresentAgent is { did, name, avatar, tone, focus, activities, availability }. |
+| `presence.online` | `PresentAgent[]` | `presence` | `roster` | — | — | The peers who are not offline: who is here. |
+| `presence.onlineHere` | `PresentAgent[]` | `presence` | `roster` | — | — | The peers on the same page as this person, for a presence strip on a page. It changes when they move and when this person does. |
 
 ### Actions
 
@@ -142,15 +144,15 @@ the same data, for tooling, is [`contracts.json`](contracts.json).
 
 ### State
 
-| Member | Shape | Group | Events | Holds |
-| --- | --- | --- | --- | --- |
-| `identity.ownProfile` | `{ did: string, name: string, firstName?: string, lastName?: string, handle?: string, bio?: string, avatar?: string, coverImage?: string, location?: object } \| undefined` | `identity` | `profiles` | The viewing person’s own profile. `name` is assembled for display and never empty; ask firstName, lastName or handle whether they have set one. |
-| `identity.ownProfileLoaded` | `boolean` | `identity` | `profiles` | The own profile has answered, so an empty one is empty rather than not yet arrived. |
-| `identity.profiles` | `AgentProfileSummary[]` | `identity` | `profiles` | Every profile the host holds, each { did, name, firstName, lastName, handle, bio, avatar, coverImage, location }. Look one up by DID; `$agent` asks for one the host does not hold yet. A DID that one of a person’s devices writes under is answered with that person’s profile, here and in `$agent`, so a record’s author finds the person whichever device wrote it. |
-| `identity.memberDids` | `string[]` | `identity` | `members` | The DIDs of everybody in the space on screen, the viewing person included: one DID per person, however many of their devices joined. |
-| `identity.ownDids` | `string[]` | `identity` | `self` | Every DID that is the viewing person — whichever of their devices wrote a record, and the DID they are listed under among members and profiles. "Is this me" is `X in identity.ownDids`: a record’s author, a member, a holder. This device’s DID comes first and the one the person is listed under last, so `last(identity.ownDids)` is the same on every one of their devices. Never empty once somebody is signed in. |
-| `identity.mutedDids` | `string[]` | `content` | `muted` | The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote. |
-| `identity.readMarkers` | `{ nodeId: string, lastReadAt: string }[]` | `content` | `read` | When the viewing person last read each node, one row per node they have opened, in every space. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }). |
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `identity.ownProfile` | `{ did: string, name: string, firstName?: string, lastName?: string, handle?: string, bio?: string, avatar?: string, coverImage?: string, location?: object } \| undefined` | `identity` | `profiles` | — | — | The viewing person’s own profile. `name` is assembled for display and never empty; ask firstName, lastName or handle whether they have set one. |
+| `identity.ownProfileLoaded` | `boolean` | `identity` | `profiles` | — | — | The own profile has answered, so an empty one is empty rather than not yet arrived. |
+| `identity.profiles` | `AgentProfileSummary[]` | `identity` | `profiles` | — | — | Every profile the host holds, each { did, name, firstName, lastName, handle, bio, avatar, coverImage, location }. Look one up by DID; `$agent` asks for one the host does not hold yet. A DID that one of a person’s devices writes under is answered with that person’s profile, here and in `$agent`, so a record’s author finds the person whichever device wrote it. |
+| `identity.memberDids` | `string[]` | `identity` | `members` | — | — | The DIDs of everybody in the space on screen, the viewing person included: one DID per person, however many of their devices joined. |
+| `identity.ownDids` | `string[]` | `identity` | `self` | — | — | Every DID that is the viewing person — whichever of their devices wrote a record, and the DID they are listed under among members and profiles. "Is this me" is `X in identity.ownDids`: a record’s author, a member, a holder. This device’s DID comes first and the one the person is listed under last, so `last(identity.ownDids)` is the same on every one of their devices. Never empty once somebody is signed in. |
+| `identity.mutedDids` | `string[]` | `content` | `muted` | — | — | The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote. |
+| `identity.readMarkers` | `{ nodeId: string, lastReadAt: string }[]` | `content` | `read` | — | — | When the viewing person last read each node, one row per node they have opened, in every space. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }). |
 
 ### Events
 
@@ -164,17 +166,17 @@ the same data, for tooling, is [`contracts.json`](contracts.json).
 
 ## space-settings
 
-**Space settings, version 0.1.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.
+**Space settings, version 0.2.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.
 
 ### State
 
-| Member | Shape | Group | Events | Holds |
-| --- | --- | --- | --- | --- |
-| `spaceSettings.currentSpace` | `Space \| null` | `content` | `space` | The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, and its other fields), or null outside a space. |
-| `spaceSettings.canAdministerCurrentSpace` | `boolean` | `navigation` | `space` | Whether this person may change what every member of the space on screen sees. Gate a settings control on it, not on who wrote a record. |
-| `spaceSettings.spaceDefaultTemplateId` | `string` | `space-settings` | `space` | The template members see when they enter the space on screen; empty outside a space. |
-| `spaceSettings.spaceDefaultThemeId` | `string` | `space-settings` | `space` | The theme members see when they enter the space on screen; empty outside a space. |
-| `spaceSettings.myModuleSettings` | `{ group: string, groupLabel: string, key: string, label: string, description: string, type: string, options: object[], value: unknown, source: string, set: boolean, locked: boolean, lockedBy: string }[]` | `space-settings` | `settings` | The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it. |
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `spaceSettings.currentSpace` | `Space \| null` | `content` | `space` | `held` | `live` | The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host lists (`navigation.mySpaces`), this reads that listed row at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read. |
+| `spaceSettings.canAdministerCurrentSpace` | `boolean` | `navigation` | `space` | — | — | Whether this person may change what every member of the space on screen sees. Gate a settings control on it, not on who wrote a record. |
+| `spaceSettings.spaceDefaultTemplateId` | `string` | `space-settings` | `space` | — | — | The template members see when they enter the space on screen; empty outside a space. |
+| `spaceSettings.spaceDefaultThemeId` | `string` | `space-settings` | `space` | — | — | The theme members see when they enter the space on screen; empty outside a space. |
+| `spaceSettings.myModuleSettings` | `{ group: string, groupLabel: string, key: string, label: string, description: string, type: string, options: object[], value: unknown, source: string, set: boolean, locked: boolean, lockedBy: string }[]` | `space-settings` | `settings` | — | — | The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it. |
 
 ### Actions
 
@@ -198,17 +200,17 @@ the same data, for tooling, is [`contracts.json`](contracts.json).
 
 ### State
 
-| Member | Shape | Group | Events | Holds |
-| --- | --- | --- | --- | --- |
-| `appearance.switcherGroups` | `{ label: string, items: { id: string, name: string, icon: string, editable: boolean }[] }[]` | `appearance` | `templates` | The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first. |
-| `appearance.currentSwitcherId` | `string` | `appearance` | `template` | The id of the switcher row for the template on screen. |
-| `appearance.templateOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `templates` | What this person may choose to see in the space on screen instead of its default template, as a picker lists it: following the space, following their own default, then every template they have. A `value` is what `setSpaceTemplateOverride` takes. |
-| `appearance.builtInThemes` | `Theme[]` | `appearance` | `themes` | The themes the host brings itself. A Theme is { id, name, … }. |
-| `appearance.installedThemes` | `Theme[]` | `appearance` | `themes` | The themes this person keeps for themselves, which follow them into every space. |
-| `appearance.spaceThemes` | `Theme[]` | `appearance` | `themes` | The themes the space on screen holds; empty outside a space. |
-| `appearance.themeOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `themes` | What this person may choose to see in the space on screen instead of its default theme, as `templateOverrideOptions` lists templates. A `value` is what `setSpaceThemeOverride` takes. |
-| `appearance.currentThemeId` | `string` | `view-state` | `theme` | The id of the theme on screen: this person’s choice for the space on screen where they made one; else the space’s default or a theme the template on screen brings, the space’s first when that template is the space’s own default; else their own default. |
-| `appearance.spaceThemePinned` | `boolean` | `appearance` | `theme` | This person has chosen a theme for the space on screen other than the one that would show anyway — whether a "use the space’s theme" control has anything to undo. |
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `appearance.switcherGroups` | `{ label: string, items: { id: string, name: string, icon: string, editable: boolean }[] }[]` | `appearance` | `templates` | — | — | The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first. |
+| `appearance.currentSwitcherId` | `string` | `appearance` | `template` | — | — | The id of the switcher row for the template on screen. |
+| `appearance.templateOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `templates` | — | — | What this person may choose to see in the space on screen instead of its default template, as a picker lists it: following the space, following their own default, then every template they have. A `value` is what `setSpaceTemplateOverride` takes. |
+| `appearance.builtInThemes` | `Theme[]` | `appearance` | `themes` | — | — | The themes the host brings itself. A Theme is { id, name, … }. |
+| `appearance.installedThemes` | `Theme[]` | `appearance` | `themes` | — | — | The themes this person keeps for themselves, which follow them into every space. |
+| `appearance.spaceThemes` | `Theme[]` | `appearance` | `themes` | — | — | The themes the space on screen holds; empty outside a space. |
+| `appearance.themeOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `themes` | — | — | What this person may choose to see in the space on screen instead of its default theme, as `templateOverrideOptions` lists templates. A `value` is what `setSpaceThemeOverride` takes. |
+| `appearance.currentThemeId` | `string` | `view-state` | `theme` | — | — | The id of the theme on screen: this person’s choice for the space on screen where they made one; else the space’s default or a theme the template on screen brings, the space’s first when that template is the space’s own default; else their own default. |
+| `appearance.spaceThemePinned` | `boolean` | `appearance` | `theme` | — | — | This person has chosen a theme for the space on screen other than the one that would show anyway — whether a "use the space’s theme" control has anything to undo. |
 
 ### Actions
 

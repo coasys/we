@@ -1,6 +1,6 @@
 # Host contracts
 
-**Spec version 1.0.** Each contract carries its own semantic version, and every contract is still a
+**Spec version 1.1.** Each contract carries its own semantic version, and every contract is still a
 draft at `0.x` ([Versioning](#versioning)).
 
 A template reads and changes records through neutral surfaces every host provides: `$query`,
@@ -84,6 +84,22 @@ cause (for an action).
   the sections `navigation` lists).
 - How a host delivers an event (a notification, a re-read, a frame) is its own; only what reads
   return before and after is specified.
+
+## Freshness
+
+A state member MAY say how soon a change reaches it, as two minimums (`freshness`, the `Own` and
+`Peers` columns of [Members](members.md)). A member that says nothing promises no timing.
+
+- **`own`: this person's own change.** `held`: the member reads the change in the same update as the
+  call that made it, from what the host already holds — before the backend has answered anything.
+  `landed`: it reads the change once the write has landed.
+- **`peers`: somebody else's change.** `live`: the change arrives with nobody here doing anything,
+  as soon as the backend tells the host. `on-visit`: it arrives at the latest when its subject next
+  comes on screen — for a list of spaces, when that space does.
+
+Both are floors. A host MAY be fresher than either, and neither is ever a promise that a value
+stays old: a host whose backend answers every space's changes live provides an `on-visit` member
+by being live. A vector therefore never asserts that a value is still old ([Conformance](#conformance)).
 
 ## Grants
 
@@ -175,6 +191,10 @@ From `1.0.0` on, a host providing a contract at `1.2` provides everything `1.0` 
 template written against `1.0` runs on any `1.x` host. No such promise holds between two `0.x`
 versions.
 
+This spec's own version is the format of the listing and the vectors. **1.1** added a state
+member's [freshness](#freshness), and to a vector a held backend (`backend`, `during`), somebody
+else's write (`peer`) and a declared operation as a case's action.
+
 ## Conformance
 
 The contracts' suite is a set of **vectors**: language-neutral JSON cases, each a world a host starts
@@ -224,10 +244,13 @@ Each case:
 | `address`         | The address the host is at when the case begins.                                                                                                                                        |
 | `history`         | Optional. Addresses visited before it, oldest first, so going back has somewhere to go.                                                                                                 |
 | `setup`           | Optional. Actions taken before anything is read, each `{ "action", "args" }`, to reach the state the case starts from.                                                                  |
+| `peer`            | Optional. Somebody else acting after the setup: `{ "as", "space", "action", "args" }`, a declared operation run as the person `as` names in the space `space` names.                    |
 | `observe`         | The state members the case reads.                                                                                                                                                       |
-| `action`, `args`  | Optional. The action called, by its member name, and its arguments in order.                                                                                                            |
+| `backend`         | Optional. `"held"`: from the action on, the backend answers no read of records until the host has done what it can without it.                                                          |
+| `action`, `args`  | Optional. The action called, by its member name or as a declared operation (`ops.<namespace>.<name>`), and its arguments in order.                                                      |
 | `state`           | For a case with no action: what each member in `observe` reads.                                                                                                                         |
 | `before`, `after` | For a case with an action: what each member in `observe` reads before the call, and once the host has finished answering it.                                                            |
+| `during`          | For a case whose `backend` is `"held"`: what each member in `observe` whose `own` freshness is `held` reads while the backend is held.                                                  |
 | `events`          | For a case with an action: per contract, the events the call caused, in the order the contract lists them. A contract with none is left out, so `{}` is an action that changed nothing. |
 
 Two kinds of argument are not plain JSON. `{ "$file": { "name", "type", "base64" } }` is a file the
@@ -246,18 +269,32 @@ For each case, on a host that starts with nothing but the case's world:
 2. **Open.** Visit each address in `history`, then `address`. Wait until the host has finished
    answering: the peers the world puts in the space on screen are present, and nothing any contract
    reads is changing.
-3. **Set up.** Call each action in `setup`, in order, waiting after each as in step 2.
+3. **Set up.** Call each action in `setup`, in order, waiting after each as in step 2. Then, with a
+   `peer`, run its operation as that person in that space, straight against the backend rather than
+   through this host, and wait as in step 2: this host hears of it only as it hears of anybody else's
+   write.
 4. **Read.** Read each member in `observe`. With no `action`, this is `state`, and the case is done.
-   Otherwise it is `before`.
+   Otherwise it is `before`. After a `peer`, `before` holds only the members whose `peers` freshness
+   is `live`: any other may read the peer's change already or not yet.
 5. **Act.** Call `action` with `args`, and wait until the host has finished answering it. While it
-   does, note each state member of every contract whose value a reader sees change.
+   does, note each state member of every contract whose value a reader sees change. With a `"held"`
+   backend, hold every read of records first; wait until nothing any contract reads is changing; read
+   each member in `observe` whose `own` freshness is `held`, as `during`; then let the reads go and
+   wait as before.
 6. **Read again**, as `after`. The case's `events` are, for each contract, every event naming a member
    noted in step 5. One change can be two events: a member named by two events of a contract puts both
-   in the list.
+   in the list. After a `peer`, an event every member of which has a `peers` freshness other than
+   `live` is left out: it may have come with the peer's write, before the action.
 7. **Compare** `state`, or `before`, `after` and `events`, with the case, as JSON values: equal keys,
    equal values, lists in the same order — `events` for the contracts this host provides. A case
    records what its action did to every contract WE provides, so a host without `layout` leaves
-   `layout`'s entry out of the comparison, and one without `navigation` leaves that out.
+   `layout`'s entry out of the comparison, and one without `navigation` leaves that out. `during`
+   is compared as `after` is.
+
+A declared operation in `action` or `setup` is called as the host's own surfaces call it, as the
+person signed in and in the space on screen: what the case shows is what the operation does, and
+whether a template may call it is the operation's own grant ([Operations](../operations/README.md)).
+A case's operation never names another space.
 
 **Time does not pass in a case.** A clock that starts playing is read before it has moved, so a
 case's clock reads are exact.
@@ -271,7 +308,8 @@ more:
   `name`, `avatar`, `tone`, `activities`, `availability` and `focus.path`; a clock by everything its
   shape names but `atLabel`; a `viewNav` row by `id`, `segment` and `path`; `currentSpace` by `id`,
   `name`, `description`, `avatar`, `coverImage`, `defaultTemplateId`, `defaultThemeId`,
-  `enabledModules`, `enabledViews` and `moduleSettings`; a `myModuleSettings` row by `group`, `key`,
+  `enabledModules`, `enabledViews`, `moduleSettings` and `root` (the collection's id, whether the
+  read included the record or not); a `myModuleSettings` row by `group`, `key`,
   `type`, `value`, `source`, `set`, `locked` and `lockedBy`; a panel instance by `panel`, `inputs`
   and `title`; a profile by the fields `ownProfile`'s shape names.
 - `mySpaces` compares as a list of `{ id, name }` sorted by `id`, and `profiles` sorted by `did`, each
@@ -293,15 +331,15 @@ for them, and are not compared.
 
 ### The cases
 
-| Contract         | What its cases show                                                                                                                                                                                                                                                                                                                                         |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `navigation`     | The address read apart, inside a space and out; each form of path `navigate` resolves (`~/`, `?`, `..`, absolute, a query of record ids); `setParam` writing, removing, pushing and writing what is there; Back; going to another space with and without the section on screen, or to one named; following a reference to a record, a space and a person.   |
-| `view-state`     | Declared panels closed and put back, opened again with inputs, brought forward and closed by instance; a scroll that is no state; a clock configured, played with and without a range, paused, toggled, sought by milliseconds, by date, to everything and by fraction, and its speed and loop set.                                                         |
-| `layout`         | The arrangement as declared; a declared panel closed and put back; lanes toggled, folded, unfolded and folded again; a reset, and a reset of nothing.                                                                                                                                                                                                       |
-| `presence`       | The roster of a shared space and of a personal one; availability, and invisible; activities said, replaced and withdrawn by id and by type; moving page.                                                                                                                                                                                                    |
-| `identity`       | Profiles, members, mutes and read markers as the world gives them; an unnamed person's assembled name; members following the space on screen while the person's own lists stay.                                                                                                                                                                             |
-| `space-settings` | The space on screen and outside one, with its defaults; a picture made ready for the record, which changes nothing; a section hidden and shown again; a module hidden; this person's own setting set and cleared.                                                                                                                                           |
-| `appearance`     | What is on offer in a space and outside one, and the theme on screen in each; a space's own template on screen on arrival, where the host follows the space; switching to the space's template; choosing it over the default; a theme chosen for the space, the one that shows anyway, withdrawn, chosen by option, and following the person's own default. |
+| Contract         | What its cases show                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `navigation`     | The address read apart, inside a space and out; each form of path `navigate` resolves (`~/`, `?`, `..`, absolute, a query of record ids); `setParam` writing, removing, pushing and writing what is there; Back; going to another space with and without the section on screen, or to one named; following a reference to a record, a space and a person; a space somebody else renamed reaching the list once it is visited; this person's own rename read in the list before the backend answers. |
+| `view-state`     | Declared panels closed and put back, opened again with inputs, brought forward and closed by instance; a scroll that is no state; a clock configured, played with and without a range, paused, toggled, sought by milliseconds, by date, to everything and by fraction, and its speed and loop set.                                                                                                                                                                                                 |
+| `layout`         | The arrangement as declared; a declared panel closed and put back; lanes toggled, folded, unfolded and folded again; a reset, and a reset of nothing.                                                                                                                                                                                                                                                                                                                                               |
+| `presence`       | The roster of a shared space and of a personal one; availability, and invisible; activities said, replaced and withdrawn by id and by type; moving page.                                                                                                                                                                                                                                                                                                                                            |
+| `identity`       | Profiles, members, mutes and read markers as the world gives them; an unnamed person's assembled name; members following the space on screen while the person's own lists stay.                                                                                                                                                                                                                                                                                                                     |
+| `space-settings` | The space on screen and outside one, with its defaults; a picture made ready for the record, which changes nothing; a section hidden and shown again; a module hidden; this person's own setting set and cleared.                                                                                                                                                                                                                                                                                   |
+| `appearance`     | What is on offer in a space and outside one, and the theme on screen in each; a space's own template on screen on arrival, where the host follows the space; switching to the space's template; choosing it over the default; a theme chosen for the space, the one that shows anyway, withdrawn, chosen by option, and following the person's own default.                                                                                                                                         |
 
 Every action of every contract is called by at least one case, and every state member is read by at
 least one.

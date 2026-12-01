@@ -73,7 +73,15 @@ export {
   contractMemberNamed,
   contractOf,
 } from './contracts';
-export type { HostContract, HostOnlyUse, NamedCatalogs, ContractArg, ContractEvent, ContractMember } from './contracts';
+export type {
+  HostContract,
+  HostOnlyUse,
+  NamedCatalogs,
+  ContractArg,
+  ContractEvent,
+  ContractFreshness,
+  ContractMember,
+} from './contracts';
 
 export {
   asHostChrome,

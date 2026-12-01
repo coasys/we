@@ -22,7 +22,7 @@
  * what the app's router does with both.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import { getEntity } from '@we/entities';
+import { getEntity, runOperation } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
@@ -40,7 +40,12 @@ import { createLaneFrames } from '../../src/shared/registries/homeLanes';
 import { moduleRegistry } from '../../src/shared/registries/moduleRegistry';
 import { createPanelInstances } from '../../src/shared/registries/panelInstances';
 import { setTemplatePanels } from '../../src/shared/registries/templatePanels';
-import { buildTemplateBag, SPACE_TIER } from '../../src/shared/registries/templateSurface';
+import {
+  buildTemplateBag,
+  CHROME_TIER,
+  type OperationHost,
+  SPACE_TIER,
+} from '../../src/shared/registries/templateSurface';
 import { provideSeed } from '../../src/shared/seedRegistry';
 import { createSignalOrder } from '../../src/shared/signalOrder';
 import { createTaskWorkflowLive } from '../../src/shared/taskWorkflowLive';
@@ -118,10 +123,23 @@ export interface ContractWorld {
   persons?: Record<string, string>;
 }
 
-/** A call of a contract action: the member and its arguments, as JSON. */
+/**
+ * A call of a contract action, or of a declared operation (`ops.<namespace>.<name>`) as a template
+ * invokes one: the member and its arguments, as JSON.
+ */
 export interface ContractCall {
   action: string;
   args: unknown[];
+}
+
+/**
+ * Somebody else acting, after the setup: a declared operation run as `as`, in the space `space` names,
+ * straight against the backend — nothing of it passes through the host, which hears of it only as
+ * it hears of anybody else's write.
+ */
+export interface ContractPeerCall extends ContractCall {
+  as: string;
+  space: string;
 }
 
 /**
@@ -139,6 +157,16 @@ export interface ContractCaseInput extends Partial<ContractCall> {
   setup?: ContractCall[];
   /** The members whose values the case records, before and after. */
   observe: string[];
+  /**
+   * `held`: from the action on, the backend answers no read of records until the host has settled,
+   * and the case records what the members whose own changes are `held` read meanwhile (`during`).
+   */
+  backend?: 'held';
+  /**
+   * Somebody else's write, after the setup. Only members whose peers' changes are `live` are read
+   * before the action; the action is the visit that brings the rest up to date.
+   */
+  peer?: ContractPeerCall;
 }
 
 /** What a host produced for a case: what it read, or what an action changed. */
@@ -146,6 +174,8 @@ export type ContractOutcome =
   | { state: Record<string, unknown> }
   | {
       before: Record<string, unknown>;
+      /** With a held backend: what the members the person's own change reaches at once read meanwhile. */
+      during?: Record<string, unknown>;
       after: Record<string, unknown>;
       /** Per contract, the events the action caused, in the order the contract lists them. */
       events: Record<string, string[]>;
@@ -179,6 +209,16 @@ const STATE_MEMBERS = HOST_CONTRACTS.flatMap((contract) =>
   contract.members.filter((member) => member.kind === 'state').map((member) => member.path),
 );
 const STATE_SET = new Set(STATE_MEMBERS);
+/** How fresh each state member says it is, where it says. */
+const FRESHNESS = new Map(
+  HOST_CONTRACTS.flatMap((contract) =>
+    contract.members.flatMap((member) => (member.freshness ? [[member.path, member.freshness] as const] : [])),
+  ),
+);
+/** A member that is told of somebody else's change with nobody here doing anything. */
+const peersLive = (path: string) => FRESHNESS.get(path)?.peers === 'live';
+/** A member that reads this person's own change before the backend has answered anything. */
+const ownHeld = (path: string) => FRESHNESS.get(path)?.own === 'held';
 const ACTION_SET = new Set(
   HOST_CONTRACTS.flatMap((p) => p.members.filter((m) => m.kind === 'action').map((m) => m.path)),
 );
@@ -263,6 +303,7 @@ const SPACE_KEYS = [
   'enabledModules',
   'enabledViews',
   'moduleSettings',
+  'root',
 ] as const;
 const PROFILE_KEYS = [
   'did',
@@ -303,6 +344,10 @@ function projected(path: string, value: unknown): unknown {
       const space = pick(value, SPACE_KEYS);
       // What the host stored for an image is its own encoding of it; that one is set is the fact.
       for (const field of ['avatar', 'coverImage']) if (space[field]) space[field] = IMAGE;
+      // The space's collection, by id, whether the read included it or not; none is left out.
+      const root = typeof space.root === 'string' ? space.root : (space.root as { id?: string } | undefined)?.id;
+      if (root) space.root = root;
+      else delete space.root;
       return space;
     }
     case 'navigation.mySpaces':
@@ -386,6 +431,13 @@ type Stores = Record<string, Record<string, unknown>>;
 export interface Host {
   stores: Stores;
   bag: Stores;
+  /**
+   * The bag the host's own chrome renders against, which a case's declared operations are called
+   * through: what a case shows is what the operation does, and who may call it is the operation's
+   * own grant, not a contract's. A space's settings page renames the space, and a space template
+   * cannot.
+   */
+  chromeBag: Stores;
   untrack: ReactivityPort['untrack'];
 }
 
@@ -478,11 +530,17 @@ export const neutralContractHost: ContractHostKit = {
   },
 };
 
+/**
+ * Who the backend says is writing: the viewing person, except while a case's peer acts. The
+ * in-memory backend stamps each write's author from it.
+ */
+let actingAs: string | undefined;
+
 /** Write the world into a fresh in-memory backend. */
 export async function backendFor(world: ContractWorld) {
   const spaces = world.spaces ?? [];
   const ports = createInMemoryBackendPorts(
-    { selfId: () => world.me },
+    { selfId: () => actingAs ?? world.me },
     {
       agent: { id: world.me, unlocked: true },
       datasets: [
@@ -568,6 +626,7 @@ export function compose(
   const { reactivity, platform } = env;
   let stores!: Stores;
   let bag!: Stores;
+  let chromeBag!: Stores;
   let stopListening = () => {};
   const disposeRoot = reactivity.root(() => {
     const backend = { initialize: () => Promise.resolve({ client: {}, ports }) } as never;
@@ -584,11 +643,26 @@ export function compose(
     stopListening = platform.listen('popstate', report);
     report();
     stores = registry as unknown as Stores;
+    /*
+      Declared operations, run as the app's template host runs them (`TemplateProvider`'s operation
+      host): as the person signed in, in the space on screen, through the composition's one runner,
+      so they are drawn before they land as every caller's are.
+    */
+    const ops: OperationHost = {
+      run: (name, params) => {
+        const invoker = registry.sessionStore.me()?.did;
+        const dataset = registry.datasetStore.currentDataset()?.handle;
+        if (!invoker || !dataset) throw new Error(`${name} has nobody signed in, or no space to run in`);
+        return registry.operations.invoke(name, params, { dataset, invoker });
+      },
+    };
+    const withOps = { ...registry, ops } as unknown as Stores;
     // No gesture gate: a case's action stands for the press that would have called it.
-    bag = buildTemplateBag(registry as unknown as Stores, { grants: SPACE_TIER }) as Stores;
+    bag = buildTemplateBag(withOps, { grants: SPACE_TIER }) as Stores;
+    chromeBag = buildTemplateBag(withOps, { grants: CHROME_TIER }) as Stores;
   });
   return {
-    host: { stores, bag, untrack: reactivity.untrack },
+    host: { stores, bag, chromeBag, untrack: reactivity.untrack },
     dispose: () => {
       stopListening();
       disposeRoot();
@@ -596,12 +670,36 @@ export function compose(
   };
 }
 
+/** A declared operation, named as a template invokes it. */
+const isOperation = (action: string) => /^ops\.[^.]+\.[^.]+$/.test(action);
+
 async function call(host: Host, { action, args }: ContractCall): Promise<void> {
-  if (!ACTION_SET.has(action)) throw new Error(`${action} is not an action of any contract`);
-  const [namespace, member] = action.split('.');
-  const fn = host.bag[namespace]?.[member];
+  if (!ACTION_SET.has(action) && !isOperation(action))
+    throw new Error(`${action} is neither an action of any contract nor a declared operation`);
+  const fn = action
+    .split('.')
+    .reduce<unknown>(
+      (at, key) => (at as Record<string, unknown> | undefined)?.[key],
+      isOperation(action) ? host.chromeBag : host.bag,
+    );
   if (typeof fn !== 'function') throw new Error(`${action} is not an action this host provides`);
   await (fn as (...a: unknown[]) => unknown)(...args.map((arg) => decodeArg(host, arg)));
+}
+
+/** Somebody else's write: the operation run as them, in their space's dataset, past the host. */
+async function peerActs(ports: Awaited<ReturnType<typeof backendFor>>, peer: ContractPeerCall): Promise<void> {
+  if (!isOperation(peer.action)) throw new Error(`A peer acts by a declared operation, not ${peer.action}`);
+  const dataset = (await ports.lifecycle.get(peer.space))?.handle;
+  if (!dataset) throw new Error(`A peer acts in "${peer.space}", which the world does not hold`);
+  actingAs = peer.as;
+  try {
+    await runOperation(peer.action.slice('ops.'.length), (peer.args[0] ?? {}) as Record<string, unknown>, {
+      dataset,
+      invoker: peer.as,
+    });
+  } finally {
+    actingAs = undefined;
+  }
 }
 
 /**
@@ -643,6 +741,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
 
   const env = kit.open([...(input.history ?? []), input.address]);
   const ports = await backendFor(input.world);
+  let release: (() => void) | undefined;
   const { host, dispose } = compose(env, ports);
   try {
     const session = host.stores.sessionStore as { bootState: () => string };
@@ -660,10 +759,15 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
       await call(host, step);
       await settle(host);
     }
+    if (input.peer) {
+      await peerActs(ports, input.peer);
+      await settle(host);
+    }
 
-    const observed = () =>
-      Object.fromEntries(input.observe.map((path) => [path, JSON.parse(snapshot(host, path)) as unknown]));
-    const before = observed();
+    const observed = (keep: (path: string) => boolean = () => true) =>
+      Object.fromEntries(input.observe.filter(keep).map((path) => [path, JSON.parse(snapshot(host, path)) as unknown]));
+    // After somebody else's write, a member that is not told of it may read it already or not yet.
+    const before = observed(input.peer ? peersLive : undefined);
     if (!input.action) return { state: before };
 
     /*
@@ -682,8 +786,25 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
         });
       }
     });
+    let during: Record<string, unknown> | undefined;
     try {
-      await call(host, { action: input.action, args: input.args ?? [] });
+      const action = { action: input.action, args: input.args ?? [] };
+      if (input.backend === 'held') {
+        /*
+          Nothing the backend holds is read from here until the host has done what it can without
+          it: what the members read then is what the host drew from what it already held.
+        */
+        release = ports.holdReads();
+        const acting = call(host, action);
+        acting.catch(() => undefined);
+        await settle(host);
+        during = observed(ownHeld);
+        release();
+        release = undefined;
+        await acting;
+      } else {
+        await call(host, action);
+      }
       await settle(host);
     } finally {
       stopWatching();
@@ -692,11 +813,17 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
 
     const events: Record<string, string[]> = {};
     for (const contract of HOST_CONTRACTS) {
-      const fired = contract.events.filter((event) => event.changes.some((path) => changed.has(path)));
+      const fired = contract.events.filter(
+        (event) =>
+          event.changes.some((path) => changed.has(path)) &&
+          // After somebody else's write, an event only members not told of it make may come or not.
+          (!input.peer || event.changes.some((path) => peersLive(path) || !FRESHNESS.has(path))),
+      );
       if (fired.length) events[contract.id] = fired.map((event) => event.name);
     }
-    return { before, after, events };
+    return { before, ...(during ? { during } : {}), after, events };
   } finally {
+    release?.();
     dispose();
     for (const id of registered) moduleRegistry.unregister(id);
     setTemplatePanels(undefined);

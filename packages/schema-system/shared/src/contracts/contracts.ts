@@ -41,7 +41,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'navigation',
     namespace: 'navigation',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Navigation',
     description:
       'The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.',
@@ -124,6 +124,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         description:
           'Every space the person holds, as Space records. Ordering and grouping them for a list is the template’s.',
         events: ['spaces'],
+        freshness: { own: 'held', peers: 'on-visit' },
       },
       {
         path: 'navigation.spacePath',
@@ -181,7 +182,8 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       {
         name: 'spaces',
         changes: ['navigation.mySpaces'],
-        description: 'The person joined, left or made a space, or one they hold changed.',
+        description:
+          'The person joined, left or made a space, or changed one; or a space came on screen and was read again. A change somebody else makes to a space not on screen reaches this list at the latest when that space is next on screen.',
       },
     ],
   },
@@ -620,7 +622,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'space-settings',
     namespace: 'spaceSettings',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Space settings',
     description:
       'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.',
@@ -631,8 +633,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'content',
         shape: 'Space | null',
         description:
-          'The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, and its other fields), or null outside a space.',
+          'The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host lists (`navigation.mySpaces`), this reads that listed row at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read.',
         events: ['space'],
+        freshness: { own: 'held', peers: 'live' },
       },
       {
         path: 'spaceSettings.canAdministerCurrentSpace',

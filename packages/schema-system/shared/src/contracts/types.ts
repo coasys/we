@@ -40,6 +40,28 @@ export interface ContractMember {
   ambient?: boolean;
   /** The change events that announce this state changing, or that this action may cause. */
   events: string[];
+  /**
+   * State: how soon a change reaches it, as two minimums. A host MAY be fresher than either; neither
+   * is ever a promise that a value stays old. Absent, the contract promises no timing for it, and
+   * actions have none. See `docs/spec/host-contracts/README.md`, "Freshness".
+   */
+  freshness?: ContractFreshness;
+}
+
+/** How soon a change reaches a state member: the person's own change, and somebody else's. */
+export interface ContractFreshness {
+  /**
+   * This person's own change. `held`: readable in the same update as the call that made it, from
+   * what the host already holds, before the backend has answered anything. `landed`: readable once
+   * the write has landed.
+   */
+  own: 'held' | 'landed';
+  /**
+   * Somebody else's change. `live`: it arrives with nobody here doing anything, as soon as the
+   * backend tells the host. `on-visit`: it arrives at the latest when its subject next comes on
+   * screen.
+   */
+  peers: 'live' | 'on-visit';
 }
 
 /** A change a template can observe: the state members that move together when it happens. */
