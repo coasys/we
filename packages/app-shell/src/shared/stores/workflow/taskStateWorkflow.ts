@@ -5,11 +5,11 @@
  * workflows are put away. Part of `WorkflowStore` — see `../WorkflowStore.ts`.
  *
  * **Built inside the space store.** It compiles the space's task states (the space store's
- * `stores/space/taskStates.ts`), the board drawing the space's work moves through it, and the
+ * `stores/space/vocabulary.ts`), the board drawing the space's work moves through it, and the
  * `spaceStore` members that front it (`taskWorkflowEnabled`, `archivedWorkflows` …) are where
  * templates read them — the rule moves follow is `core.setTaskWorkflowRule`, which only whoever
  * administers the space may change; a template asks for a task's move, or takes its vote back, through
- * `workflowStore.moveRecord` and `withdrawRecord`. So the space store builds it after its task states and before its
+ * `workflowStore.moveRecord` and `withdrawRecord`. So the space store builds it after its vocabulary and before its
  * content, and returns it; the composition hands it to the workflow store, built after, whose
  * `moveRecord` and `withdrawRecord` for the task workflow are this part's. Its runs are watched through
  * the composition's one watch registry (`./watches.ts`), so the workflow store's watch of the same

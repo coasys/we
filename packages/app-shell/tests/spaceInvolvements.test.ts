@@ -1,7 +1,7 @@
 /**
- * The space store's involvements part: the kinds of involvement a space names, read per space and
- * read again once an operation names, changes or retires one (the part's host work around them);
- * joining a record's roster; and what is drawn ahead of the data forgotten with the space.
+ * The space store's involvements part: joining a record's roster, and what is drawn ahead of the data
+ * forgotten with the space. The kinds of involvement a space names are the vocabulary part's
+ * (`spaceVocabulary.test.ts`).
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
@@ -42,31 +42,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
       }),
     );
-    // As `wireHost` registers them.
-    for (const [name, steps] of Object.entries(involvements.hostSteps))
-      disposers.push(h.ctx.operations.hostSteps(name, steps));
     return { h, involvements, orderResets };
   }
 
-  it('reads the kinds per space, offers the ones in use, and names a new one', async () => {
-    const { h, involvements } = await build();
-    expect(involvements.members.involvementTypesLoaded()).toBe(true);
-    expect(involvements.members.involvementTypes()).toEqual([]);
-    h.datasets.show('ds-a');
-    await flush();
-    expect(involvements.members.involvementTypesLoaded()).toBe(true);
-    await h.ctx.runCore('createInvolvementType', { name: 'Shepherd', semantic: 'responsible' });
-    await h.ctx.runCore('createInvolvementType', { name: 'Reviewer', semantic: 'reviewing' });
-    expect(involvements.members.involvementTypes().map((kind) => kind.slug)).toEqual(['shepherd', 'reviewer']);
-    await h.ctx.runCore('setInvolvementTypeRetired', { slug: 'reviewer', retired: true });
-    expect(involvements.members.offeredInvolvementTypes().map((kind) => kind.slug)).toEqual(['shepherd']);
-    h.datasets.show('ds-b');
-    await flush();
-    expect(involvements.members.involvementTypes()).toEqual([]);
-  });
-
   it('forgets every prediction and settled order when the space changes', async () => {
-    const { h, involvements, orderResets } = await build();
+    const { h, orderResets } = await build();
     h.datasets.show('ds-a');
     await flush();
     const resetsInA = orderResets.count;
@@ -76,7 +56,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(testPredictions.for(handle)).toEqual([]);
     expect(orderResets.count).toBeGreaterThan(resetsInA);
-    expect(involvements.members.involvementTypesLoaded()).toBe(true);
   });
 
   it('puts this agent alone on a record’s roster, and takes it off', async () => {
@@ -108,26 +87,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await set(false);
     expect(await rows()).toEqual([]);
     expect(h.toasts.said).toEqual([]);
-  });
-
-  it('changes a kind it has and keeps its slug, and refuses a second of one name', async () => {
-    const { h, involvements } = await build();
-    h.datasets.show('ds-a');
-    await flush();
-    await h.ctx.runCore('createInvolvementType', { name: 'Shepherd', semantic: 'responsible' });
-    await h.ctx.runCore('updateInvolvementType', {
-      slug: 'shepherd',
-      name: 'Steward',
-      semantic: 'reviewing',
-      appliesTo: ['TaskBlock', 'EventBlock'],
-    });
-    expect(involvements.members.involvementTypes()).toMatchObject([
-      { slug: 'shepherd', name: 'Steward', semantic: 'reviewing', appliesTo: ['TaskBlock', 'EventBlock'] },
-    ]);
-    await expect(h.ctx.runCore('createInvolvementType', { name: 'Shepherd' })).rejects.toMatchObject({
-      code: 'slugTaken',
-    });
-    expect(involvements.members.involvementTypes()).toHaveLength(1);
   });
 
   it('retires a reaction type by its slug and brings it back, leaving it readable throughout', async () => {

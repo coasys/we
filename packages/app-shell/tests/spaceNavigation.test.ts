@@ -109,12 +109,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   }
 
   it('follows the record of the space on screen, and the list follows the same read', async () => {
-    const { h, spaces, navigation, onScreen } = await build();
+    const { h, spaces, navigation } = await build();
     h.datasets.show('ds-a');
     await flush();
     const ds = await h.datasets.get('ds-a');
     expect(navigation.members.currentSpace()?.name).toBe('Space ds-a');
-    expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(true);
 
     const [record] = await Space.findAll(ds.handle, {});
     await Space.update(ds.handle, record.id, { name: 'Renamed by a peer' });
@@ -128,7 +127,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('draws a write to the space’s record from the moment it is pressed, through the live read', async () => {
-    const { h, navigation, onScreen } = await build();
+    const { h, navigation } = await build();
     h.datasets.show('ds-a');
     await flush();
     const ds = await h.datasets.get('ds-a');
@@ -139,13 +138,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       { dataset: ds.handle, invoker: ME, before: () => new Promise<void>((resolve) => (land = resolve)) },
     );
     await vi.waitFor(() => expect(navigation.members.currentSpace()?.threadMode).toBe('flat'));
-    expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(true);
     land();
     await landing;
   });
 
   it('shows the list’s row for a space the moment it comes on screen, its collection with it', async () => {
-    const { h, spaces, navigation, onScreen } = await build();
+    const { h, spaces, navigation } = await build();
     const ds = await h.datasets.get('ds-b');
     const [record] = await Space.findAll(ds.handle, {});
     await Space.update(ds.handle, record.id, { root: 'collection-b' });
@@ -158,12 +156,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(navigation.root()).toBe('collection-b');
     // What the Feed's first page is read from, lent to it as a module's `spaceRoot`.
     expect(createModuleStoreDeps(h.reactivity).spaceRoot?.()).toBe('collection-b');
-    // The row, not the space's own read: the task states do not take their order from it.
-    expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(false);
 
     release();
     await flush();
-    expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(true);
     expect(navigation.root()).toBe('collection-b');
   });
 

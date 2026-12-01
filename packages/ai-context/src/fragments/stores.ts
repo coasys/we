@@ -444,11 +444,33 @@ export const storeEntries: StoreEntry[] = [
       },
       taskStates: {
         type: 'array',
-        properties: ['id', 'name', 'slug', 'semantic', 'color', 'retired', 'approvals', 'approverKind', 'guards'],
+        properties: [
+          'id',
+          'name',
+          'slug',
+          'semantic',
+          'icon',
+          'color',
+          'retired',
+          'approvals',
+          'approverKind',
+          'evidence',
+        ],
       },
       offeredTaskStates: {
         type: 'array',
-        properties: ['id', 'name', 'slug', 'semantic', 'color', 'retired', 'approvals', 'approverKind', 'guards'],
+        properties: [
+          'id',
+          'name',
+          'slug',
+          'semantic',
+          'icon',
+          'color',
+          'retired',
+          'approvals',
+          'approverKind',
+          'evidence',
+        ],
       },
       firstScreenOpen: { type: 'boolean' },
       starterChoices: { type: 'array' },
@@ -1421,13 +1443,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       foreignSpacePrefill:
         '{ name, description, avatar } | null — detected from a foreign app\'s own model (e.g. Flux\'s Community) for prefilling the "Initialize as WE space" gate; null once the dataset is a WE space or no recognized foreign model is found',
       taskStates:
-        '{ id, name, slug, semantic, color, retired, approvals, approverKind }[] — the states this community\u2019s work moves through: its TaskState records, which a new space\u2019s starter writes. A space with none has none. Ordered by the community’s own arrangement where it has one, otherwise by what each state counts as — what is coming, what is happening, what is stuck, what is finished, what was dropped. `slug` is what TaskBlock.status holds; `semantic` is the closed fact underneath a community\u2019s own word, so "is this outstanding?" stays answerable after a rename. Includes withdrawn states, because a task sitting in one still has to resolve — offer offeredTaskStates instead. `approvals` is how many distinct people must agree before a task enters the state (1 is a plain drop) and `approverKind` the involvement kind whose holders\u2019 agreement counts (empty: anybody\u2019s) — see taskWorkflowEnabled. `evidence` ({ entity, via, min, label }[]) is what must be there first — `label` says it in words',
+        '{ id, name, slug, semantic, icon, color, retired, approvals, approverKind, evidence }[] — the states this community\u2019s work moves through: its TaskState records, which a new space\u2019s starter writes. A space with none has none. Ordered by the community’s own arrangement where it has one, otherwise by what each state counts as — what is coming, what is happening, what is stuck, what is finished, what was dropped — and states that tie by slug. Empty until the space’s states, its kinds of involvement and its own record have all answered, so a board never draws its columns in one order and then moves them. `slug` is what TaskBlock.status holds; `semantic` is the closed fact underneath a community\u2019s own word, so "is this outstanding?" stays answerable after a rename. Includes withdrawn states, because a task sitting in one still has to resolve — offer offeredTaskStates instead. `approvals` is how many distinct people must agree before a task enters the state (1 is a plain drop) and `approverKind` the involvement kind whose holders\u2019 agreement counts (empty: anybody\u2019s) — see taskWorkflowEnabled. `evidence` ({ entity, via, min, label }[]) is what must be there first — `label` says it in words',
       offeredTaskStates:
-        '{ id, name, slug, semantic, color, retired, approvals, approverKind }[] — the same list without the withdrawn ones. What a state picker or a new board column should offer',
+        '{ id, name, slug, semantic, icon, color, retired, approvals, approverKind, evidence }[] — the same list without the withdrawn ones. What a state picker or a new board column should offer',
       taskWorkflowEnabled:
         'boolean — this space\u2019s task states ask for agreement: some state needs more than one approval, or names whose approval counts. Where true, a card dragged into such a state waits instead of moving, and arrangedBoard(…).workflow[card.id] describes what it is waiting on. Gate an explanation of the waiting on it; the board needs nothing else',
       involvementTypes:
-        '{ id, name, slug, semantic, reflexive, appliesTo, icon, color, retired }[] — the kinds of part a person can have in a record: "Assigned" and "Reviewing" on a task, "Going", "Maybe" and "Not going" on an event, plus whatever this community has named: its InvolvementType records, which a new space\u2019s starter writes. `slug` is what Involvement.kind holds. `semantic` is the closed meaning underneath the name — responsible, reviewing, committed, interested, declined — so a board still finds the assignee after "Assigned" is renamed. `reflexive` kinds are an agent\u2019s own answer, which nobody else may give, and an agent holds one per record. `appliesTo` is the entity names the kind is offered on, empty for all — filter with `\'TaskBlock\' in kind.appliesTo || !count(kind.appliesTo)`. Includes withdrawn kinds; offer offeredInvolvementTypes. Read who holds them through the `involvement` host function',
+        '{ id, name, slug, semantic, reflexive, appliesTo, icon, color, retired }[] — the kinds of part a person can have in a record: "Assigned" and "Reviewing" on a task, "Going", "Maybe" and "Not going" on an event, plus whatever this community has named: its InvolvementType records, which a new space\u2019s starter writes. `slug` is what Involvement.kind holds. `semantic` is the closed meaning underneath the name — responsible, reviewing, committed, interested, declined — so a board still finds the assignee after "Assigned" is renamed. `reflexive` kinds are an agent\u2019s own answer, which nobody else may give, and an agent holds one per record. `appliesTo` is the entity names the kind is offered on, empty for all — filter with `\'TaskBlock\' in kind.appliesTo || !count(kind.appliesTo)`. Ordered by what each means, then by slug. Includes withdrawn kinds; offer offeredInvolvementTypes. Read who holds them through the `involvement` host function',
       offeredInvolvementTypes:
         '{ id, name, slug, semantic, reflexive, appliesTo, icon, color, retired }[] — the same list without the withdrawn ones. What an assign menu or an RSVP control should offer',
       policy:

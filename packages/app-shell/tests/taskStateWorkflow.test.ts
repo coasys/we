@@ -9,7 +9,7 @@ import { Space, TaskState } from '@we/entities';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
-import { createSpaceTaskStates } from '../src/shared/stores/space/taskStates';
+import { createSpaceVocabulary } from '../src/shared/stores/space/vocabulary';
 import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { createTaskStateWorkflow, type TaskStateWorkflow } from '../src/shared/stores/workflow/taskStateWorkflow';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
@@ -70,10 +70,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
         const writes = createSpaceWrites(h.ctx);
-        const states = createSpaceTaskStates({
-          ...h.ctx,
-          onScreen: { currentSpace: onScreen, pushedOnScreen: () => false },
-        });
+        const states = createSpaceVocabulary(h.ctx);
         // Built as the composition builds them: the watches first, then this part, then the store.
         const watches = createWorkflowWatches({
           reactivity,

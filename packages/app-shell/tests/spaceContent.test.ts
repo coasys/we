@@ -48,7 +48,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         content = createSpaceContent({
           ...h.ctx,
           navigation: { root, members: { landmarks: () => ({ canvas: 'canvas-of-the-space' }) as never } },
-          taskStates: { offeredTaskStates: offered },
+          vocabulary: { offeredTaskStates: offered },
         });
       }),
     );

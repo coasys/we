@@ -40,7 +40,7 @@ export interface SpaceNavigationDeps extends SpaceContext {
     members: Pick<SpaceList['members'], 'orderedSidebarItems'>;
   };
   /** The space on screen, which this part fills: from the list's row, then from the live read. */
-  onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showPushed' | 'showSeeded'>;
+  onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showRead' | 'showSeeded'>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
   modules: Pick<SpaceModules, 'usesSectionsFor' | 'installedModules'> & {
     members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews'>;
@@ -51,7 +51,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
   const { reactivity, platform, datasetStore, routeStore, templateStore, shellStore, spaces, onScreen, modules } = deps;
   const { memo, effect, untrack, batch } = reactivity;
 
-  const { currentSpace, showPushed, showSeeded } = onScreen;
+  const { currentSpace, showRead, showSeeded } = onScreen;
   const sections = {
     routableViews: modules.members.routableViews,
     spaceViews: modules.members.spaceViews,
@@ -69,7 +69,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
   effect(() => {
     const ds = datasetStore.currentDataset();
     if (!ds || !datasetStore.isWeSpace()) {
-      showPushed(null);
+      showRead(null);
       return;
     }
     untrack(() => showSeeded(spaces.listedRow(ds) ?? null));
@@ -77,7 +77,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     followLive(reactivity, Space.query(ds.handle, spaceRowQuery(ds)), {
       store: 'SpaceStore',
       what: 'the space on screen',
-      apply: (results: Space[]) => showPushed(results[0] ?? null),
+      apply: (results: Space[]) => showRead(results[0] ?? null),
       /*
         A read that could not open is answered from the stored record, read once. The list's row is
         not enough: its part for the space on screen asks this same question, so when this cannot

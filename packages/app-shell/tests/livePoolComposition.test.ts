@@ -1,8 +1,8 @@
 /**
  * Every live read in a composition goes through the backend's one pool: the stores' reads through
  * the entity stand-ins, a template's `$query` through the renderer's bindings, the navigation read
- * of the space on screen and the spaces list's part for it — one question, `spaceRowQuery`, so one
- * subscription. Composed as the app composes them, on the in-memory backend, with the
+ * of the space on screen, the spaces list's part for it and the vocabulary's read of its order — one
+ * question, `spaceRowQuery`, so one subscription. Composed as the app composes them, on the in-memory backend, with the
  * backend's own subscriptions counted where it opens them: the class's `query`, which only the pool
  * calls.
  */
@@ -74,7 +74,7 @@ function templateQuery(ports: Ports, handle: unknown, query: Record<string, unkn
 }
 
 describe("a composition's live reads", () => {
-  it('ask one question once: the navigation read, the spaces list, a store read and a template $query of it', async () => {
+  it('ask one question once: the navigation read, the spaces list, the vocabulary’s order, a store read and a template $query of it', async () => {
     const ports = await backendFor(WORLD);
     const opens = vi.spyOn(getEntity('Space') as unknown as { query: (...a: unknown[]) => unknown }, 'query');
     const { host } = await boot(ports);
@@ -85,6 +85,9 @@ describe("a composition's live reads", () => {
         'Garden',
       ]),
     );
+    // The vocabulary part reads the space's order from the same question, so the same subscription.
+    const spaceStore = host.stores.spaceStore as unknown as { taskStatesLoaded: () => boolean };
+    await vi.waitFor(() => expect(host.untrack(() => spaceStore.taskStatesLoaded())).toBe(true));
     const handle = (await ports.lifecycle.get('garden'))!.handle;
     expect(gardenOpens(opens)).toHaveLength(1);
 

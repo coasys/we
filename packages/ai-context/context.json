@@ -8293,11 +8293,33 @@
         },
         "taskStates": {
           "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "color", "retired", "approvals", "approverKind", "guards"]
+          "properties": [
+            "id",
+            "name",
+            "slug",
+            "semantic",
+            "icon",
+            "color",
+            "retired",
+            "approvals",
+            "approverKind",
+            "evidence"
+          ]
         },
         "offeredTaskStates": {
           "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "color", "retired", "approvals", "approverKind", "guards"]
+          "properties": [
+            "id",
+            "name",
+            "slug",
+            "semantic",
+            "icon",
+            "color",
+            "retired",
+            "approvals",
+            "approverKind",
+            "evidence"
+          ]
         },
         "involvementTypes": {
           "type": "array",

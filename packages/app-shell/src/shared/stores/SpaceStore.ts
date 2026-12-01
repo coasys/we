@@ -49,6 +49,7 @@ import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
 import type { LauncherRow, SpaceListEntry, StarterOption, TaskStateView } from './space/types';
 import { createSpaceUnread } from './space/unread';
+import { createSpaceVocabulary } from './space/vocabulary';
 import { createSpaceWrites } from './space/writes';
 import { createTaskStateWorkflow, type TaskStateWorkflow } from './workflow/taskStateWorkflow';
 import type { WorkflowWatches } from './workflow/watches';
@@ -108,23 +109,28 @@ export interface SpaceStore {
   enabledModules: Accessor<string[]>;
   /**
    * The states this community's work moves through: its `TaskState` records, which a new space's
-   * starter writes. Ordered by the community's own order, else open, then active, then done. Includes withdrawn states, so a task sitting in
-   * one still resolves; use `offeredTaskStates` for anything a person picks from.
+   * starter writes. Ordered by the community's own order, else by what each counts as, then by slug and
+   * id. Includes withdrawn states, so a task sitting in one still resolves; use `offeredTaskStates` for
+   * anything a person picks from. Empty until the vocabulary has loaded (`taskStatesLoaded`).
    */
   taskStates: Accessor<TaskStateView[]>;
   /** The same list without the withdrawn ones — what a picker or a new column should offer. */
   offeredTaskStates: Accessor<TaskStateView[]>;
-  /** The space has been asked for its states. An empty list is otherwise "not fetched yet". */
+  /**
+   * The space's states, its kinds of involvement and its own record — the order — have all answered.
+   * An empty list is otherwise "not answered yet".
+   */
   taskStatesLoaded: Accessor<boolean>;
   /**
    * The kinds of part a person can have in a record — assigned, reviewing, going, maybe: the space's
    * `InvolvementType` records, which a new space's starter writes. Includes withdrawn kinds, so an
-   * involvement somebody still holds resolves; offer `offeredInvolvementTypes` instead.
+   * involvement somebody still holds resolves; offer `offeredInvolvementTypes` instead. Ordered by
+   * what each means, then by slug and id.
    */
   involvementTypes: Accessor<InvolvementTypeView[]>;
   /** The same list without the withdrawn ones — what an assign menu or an RSVP control offers. */
   offeredInvolvementTypes: Accessor<InvolvementTypeView[]>;
-  /** The space has been asked for its kinds. */
+  /** The same flag as `taskStatesLoaded`: the vocabulary is read as one. */
   involvementTypesLoaded: Accessor<boolean>;
   /**
    * The standings people hold across the space — admin, moderator, whatever this community names —
@@ -649,8 +655,11 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     canAdministerCurrentSpace,
   });
 
-  // The states the space's work moves through.
-  const taskStates = createSpaceTaskStates({ ...ctx, onScreen });
+  // The words the space has for its work — its task states and kinds of involvement — read live and ordered.
+  const vocabulary = createSpaceVocabulary(ctx);
+
+  // The host's work around the task states: what extraction is told, and what their operations are handed.
+  const taskStates = createSpaceTaskStates({ ...ctx, vocabulary });
 
   /*
     The workflow that counts agreement between them — the workflow store's part, built here because it
@@ -660,8 +669,8 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const taskWorkflow = createTaskStateWorkflow({
     ...ctx,
     currentSpace: onScreen.currentSpace,
-    taskStates: taskStates.taskStates,
-    taskStatesRead: taskStates.taskStatesRead,
+    taskStates: vocabulary.taskStates,
+    taskStatesRead: vocabulary.taskStatesRead,
     shapes: shapeStore.spaceShapes,
     writes,
     canAdministerCurrentSpace,
@@ -682,7 +691,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const content = createSpaceContent({
     ...ctx,
     navigation,
-    taskStates: { offeredTaskStates: taskStates.offeredTaskStates },
+    vocabulary,
   });
 
   // Each space's own record — its picture, name and place, defaults, thread mode — and its members.
@@ -741,7 +750,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...modules.members,
     ...extraction.members,
     ...roles.members,
-    ...taskStates.members,
+    ...vocabulary.members,
     ...taskWorkflow.members,
     ...involvements.members,
     ...unread.members,
@@ -759,7 +768,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       installedModules: modules.installedModules,
       spaceGate: navigation.spaceGate,
       moduleGate: modules.moduleGate,
-      vocabularies: taskStates.vocabularies,
+      vocabularies: vocabulary.vocabularies,
       contentHomes: content.contentHomes,
       moduleSettings: modules.moduleSettings,
       moduleHostServices: {
@@ -774,7 +783,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ...modules.hostSteps,
         ...extraction.hostSteps,
         ...taskStates.hostSteps,
-        ...involvements.hostSteps,
         ...content.hostSteps,
         ...details.hostSteps,
       },
