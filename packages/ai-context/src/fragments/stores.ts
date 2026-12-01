@@ -21,6 +21,7 @@ export const storeEntries: StoreEntry[] = [
       loginLoading: { type: 'boolean' },
       createAgentError: { type: 'string' },
       createAgentLoading: { type: 'boolean' },
+      ownDids: { type: 'array' },
       host: {
         type: 'object',
         properties: ['id', 'name', 'description', 'imageUrl', 'location', 'url', 'computeSpecs', 'aiModels', 'rates'],
@@ -954,11 +955,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       ownProfileLoaded:
         'boolean — the own-profile fetch has answered. An empty profile is otherwise indistinguishable from an unfetched one, so anything asking "has this person set a name?" reads every boot frame as "no". Same reason as datasetStore.datasetsLoaded',
       profiles:
-        'AgentProfileSummary[] — cache of all fetched profiles (did, firstName, lastName, handle, bio, avatar, coverImage, location)',
+        "AgentProfileSummary[] — cache of all fetched profiles (did, firstName, lastName, handle, bio, avatar, coverImage, location). A DID one of a person's devices writes under is answered with that person's profile, so find(identity.profiles, { did: post.author }) is the person whichever device wrote the post",
       memberDids:
-        'string[] — DIDs of all members in the current space (includes own DID). Their profiles are identity.profiles: the people of the space, drawn, are identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m) — bind it once where a list needs it, and look one person up by DID with find(identity.profiles, { did })',
+        'string[] — DIDs of all members in the current space (includes own DID), one per person however many of their devices joined. Their profiles are identity.profiles: the people of the space, drawn, are identity.memberDids.map(d, find(identity.profiles, { did: d })).filter(m, m) — bind it once where a list needs it, and look one person up by DID with find(identity.profiles, { did })',
+      ownDids:
+        "string[] — every DID that is the person signed in: whichever of their devices wrote a record, and the DID they are listed under among members and profiles. 'Is this me' is { $: 'post.author in identity.ownDids' } — never a comparison with me.did, which is this device alone",
       mutedDids:
-        "string[] — DIDs this agent has muted, everywhere. Private, held in the root dataset. A feed filters on it before rendering: { $: '!(post.author in identity.mutedDids)' }. Hides on this screen only — a neighbourhood is writable by every member, so nothing here removes anything for anyone else",
+        "string[] — DIDs this agent has muted, everywhere, a muted person under every DID the host knows them by. Private, held in the root dataset. A feed filters on it before rendering: { $: '!(post.author in identity.mutedDids)' }. Hides on this screen only — a neighbourhood is writable by every member, so nothing here removes anything for anyone else",
       readMarkers:
         '{ nodeId, lastReadAt }[] — when this agent last read each node. No row means never read, so everything is unread. Read with find(identity.readMarkers, { nodeId: item.id }); a keyed map would not be indexable by a row',
     },

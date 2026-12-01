@@ -5,7 +5,7 @@
     "view-state": "0.1.0",
     "layout": "0.1.0",
     "presence": "0.1.0",
-    "identity": "0.1.0",
+    "identity": "0.2.0",
     "space-settings": "0.1.0",
     "appearance": "0.1.0"
   },
@@ -4113,6 +4113,7 @@
         "identity.ownProfileLoaded",
         "identity.profiles",
         "identity.memberDids",
+        "identity.ownDids",
         "identity.mutedDids",
         "identity.readMarkers"
       ],
@@ -4153,6 +4154,7 @@
           }
         ],
         "identity.memberDids": ["did:example:me", "did:example:ada", "did:example:bo"],
+        "identity.ownDids": ["did:example:me"],
         "identity.mutedDids": ["did:example:bo"],
         "identity.readMarkers": [
           {

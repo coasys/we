@@ -95,6 +95,12 @@ export interface SessionStore {
   /** The full port bundle the connector supplied. Null until connected. */
   backendPorts: Accessor<BackendPorts | null>;
   me: Accessor<SessionIdentity | undefined>;
+  /**
+   * Every DID that is the person signed in: this device's key first, their other devices' keys, then
+   * the person's own DID. `[me.did]` without a key log, and empty with nobody signed in. Templates
+   * read it as `identity.ownDids`, the one answer to "is this me".
+   */
+  ownDids: Accessor<string[]>;
   port: Accessor<number | undefined>;
   token: Accessor<string | undefined>;
   serverUrl: Accessor<string | undefined>;
@@ -287,6 +293,16 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const [agentSession, setAgentSession] = flag<AgentSessionPort | null>(null);
   const [lifecycle, setLifecycle] = flag<DatasetLifecyclePort | null>(null);
   const [me, setMe] = flag<SessionIdentity | undefined>(undefined);
+  // Held as one string, so a `me` replaced with the same DIDs hands back the same list.
+  const ownDidsKey = memo(() => {
+    const self = me();
+    const did = self?.did ?? self?.id;
+    return (self?.dids?.length ? self.dids : did ? [did] : []).join('\n');
+  });
+  const ownDids = memo(() => {
+    const key = ownDidsKey();
+    return key ? key.split('\n') : [];
+  });
   const [port, setPort] = flag<number | undefined>(undefined);
   const [token, setToken] = flag<string | undefined>(undefined);
   const [serverUrl, setServerUrl] = flag<string | undefined>(undefined);
@@ -652,6 +668,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     lifecycle,
     backendPorts,
     me,
+    ownDids,
     port,
     token,
     serverUrl,

@@ -724,6 +724,7 @@ export const PROFILE_CASES: ProfileCase[] = [
       'identity.ownProfileLoaded',
       'identity.profiles',
       'identity.memberDids',
+      'identity.ownDids',
       'identity.mutedDids',
       'identity.readMarkers',
     ],

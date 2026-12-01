@@ -253,6 +253,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     createAgentLoading: state('session'),
     // The person signed in. Templates read the neutral host value `me`, which every host provides.
     me: WIRING,
+    ownDids: state('identity'),
     host: state('session'),
     hostAccount: state('session'),
     isGuest: state('session'),
@@ -1769,6 +1770,7 @@ export const PROFILE_HOMES: Readonly<Record<string, Readonly<Record<string, read
   },
   identity: {
     profileStore: ['ownProfile', 'ownProfileLoaded', 'profiles'],
+    sessionStore: ['ownDids'],
     spaceStore: ['memberDids', 'mutedDids', 'readMarkers'],
   },
   spaceSettings: {

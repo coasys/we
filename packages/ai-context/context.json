@@ -6406,6 +6406,9 @@
         "memberDids": {
           "type": "array"
         },
+        "ownDids": {
+          "type": "array"
+        },
         "mutedDids": {
           "type": "array"
         },
@@ -6419,6 +6422,7 @@
         "ownProfileLoaded": "profileStore",
         "profiles": "profileStore",
         "memberDids": "spaceStore",
+        "ownDids": "sessionStore",
         "mutedDids": "spaceStore",
         "readMarkers": "spaceStore"
       }
