@@ -44,7 +44,7 @@ export interface SpaceExtractionDeps extends SpaceContext {
     ShapeStore,
     'interpretationCandidates' | 'interpretationCandidatesLoaded' | 'interpretationCandidatesFor'
   >;
-  navigation: { members: Pick<SpaceNavigation['members'], 'currentSpace' | 'root'> };
+  navigation: Pick<SpaceNavigation, 'root'> & { members: Pick<SpaceNavigation['members'], 'currentSpace'> };
   /** Where a pass in any space the agent holds files what it finds: that space's collection. */
   spaces: Pick<SpaceList, 'rootOf'>;
   /**
@@ -67,7 +67,8 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     canAdministerCurrentSpace,
   } = deps;
   const { memo, effect, untrack, batch } = reactivity;
-  const { currentSpace, root: spaceRoot } = navigation.members;
+  const { root: spaceRoot } = navigation;
+  const { currentSpace } = navigation.members;
 
   /*
     What a new collection here starts with — whether it is interpreted as it grows.

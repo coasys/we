@@ -998,14 +998,6 @@
       "group": "content",
       "kind": "state"
     },
-    "spaceStore.root": {
-      "group": "content",
-      "kind": "state"
-    },
-    "spaceStore.rootLoaded": {
-      "group": "content",
-      "kind": "state"
-    },
     "spaceStore.firstScreenOpen": {
       "group": "content",
       "kind": "state"

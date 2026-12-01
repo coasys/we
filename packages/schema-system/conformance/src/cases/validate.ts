@@ -319,7 +319,7 @@ export const VALIDATE_CASES: ValidateCase[] = [
   C(
     'validate.requires.host-only-warned',
     'a template that writes contracts declares itself portable, so a member only its first host has is warned about',
-    requiring({ contracts: [] }, [text({ $: 'spaceStore.root.name' })]),
+    requiring({ contracts: [] }, [text({ $: 'spaceStore.myMentions.length' })]),
     { warnings: true },
   ),
   C(

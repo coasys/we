@@ -70,7 +70,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
             provideInterpretationEnroller: () => () => {},
           } as never,
-          navigation: { members: { currentSpace: onScreen, root } },
+          navigation: { root, members: { currentSpace: onScreen } },
           spaces,
           canAdministerCurrentSpace: () => admin.yes,
         });

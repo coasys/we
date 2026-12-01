@@ -8343,12 +8343,6 @@
         "agentModuleSettings": {
           "type": "array"
         },
-        "root": {
-          "type": "string"
-        },
-        "rootLoaded": {
-          "type": "boolean"
-        },
         "firstScreenOpen": {
           "type": "boolean"
         },
@@ -8417,8 +8411,6 @@
         "policy": "content",
         "removeSpace": "space-admin",
         "revokeRole": "space-settings",
-        "root": "content",
-        "rootLoaded": "content",
         "routeSpaceUnjoined": "navigation",
         "setAgentModuleSetting": "space-settings",
         "setAttending": "content",

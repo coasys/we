@@ -232,7 +232,7 @@ describe('the Coasys cartridge', () => {
       });
     const roots = (waiting: number, running = false) => ({
       navigation: { params: { call: 'call-1' } },
-      spaceStore: { root: 'space-root' },
+      spaceSettings: { currentSpace: { root: 'space-root' } },
       modules: {
         transcribe: {
           callId: '',
@@ -248,7 +248,7 @@ describe('the Coasys cartridge', () => {
     ) as Node;
     const subject =
       'navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
-      'spaceStore.root)';
+      'spaceSettings.currentSpace.root)';
     expect(JSON.stringify(button)).toContain(`modules.transcribe.proposalsFor[${subject}]`);
 
     const badgeGate = findNode(button, (n) => n.type === '$if' && JSON.stringify(n).includes('we-badge')) as Node;
@@ -537,10 +537,10 @@ describe('the Coasys cartridge', () => {
         )
         .map((card) => card.id);
     const SPACE = {
-      root: 'space-root',
       landmarks: { canvas: 'c1' },
       policy: { sentences: [] },
     };
+    const SETTINGS = { currentSpace: { root: 'space-root' } };
     const fromCall = { id: 'from-call', data: { origin: 'call-1' } };
     const fromFeed = { id: 'from-feed', data: { origin: 'space-root' } };
     const byHand = { id: 'by-hand', data: {} };
@@ -580,12 +580,16 @@ describe('the Coasys cartridge', () => {
       produced now, over a card from a call, one found in the Feed, and one made by hand.
     */
     it('dims what came from no call when Calls is chosen', () => {
-      const rules = dims(at(['calls'], { view: 'canvas' }, { spaceStore: SPACE }));
+      const rules = dims(at(['calls'], { view: 'canvas' }, { spaceStore: SPACE, spaceSettings: SETTINGS }));
       expect(dimmedOf(rules, [fromCall, fromFeed, byHand])).toEqual(['from-feed', 'by-hand']);
     });
 
     it('hides what it would dim, and leaves everything alone when the reader asks to see it all', () => {
-      const hiding = at(['calls'], { view: 'canvas' }, { spaceStore: SPACE, local: { others: 'hide' } });
+      const hiding = at(
+        ['calls'],
+        { view: 'canvas' },
+        { spaceStore: SPACE, spaceSettings: SETTINGS, local: { others: 'hide' } },
+      );
       expect(hiding(hideWhere)).toEqual([{ 'data.origin': { exists: false } }, { 'data.origin': 'space-root' }]);
       // Still faded while the canvas reads again without them.
       expect(dimmedOf(dims(hiding), [fromCall, fromFeed, byHand])).toEqual(['from-feed', 'by-hand']);
@@ -593,11 +597,15 @@ describe('the Coasys cartridge', () => {
         at(['record'], { kind: 'call', id: 'call-1', view: 'canvas' }, { local: { others: 'hide' } })(hideWhere),
       ).toEqual([{ 'data.origin': { not: 'call-1' } }]);
 
-      const showing = at(['calls'], { view: 'canvas' }, { spaceStore: SPACE, local: { others: 'show' } });
+      const showing = at(
+        ['calls'],
+        { view: 'canvas' },
+        { spaceStore: SPACE, spaceSettings: SETTINGS, local: { others: 'show' } },
+      );
       expect(dims(showing)).toEqual([]);
       expect(showing(hideWhere)).toBeNull();
       // Dimming hides nothing, and nothing chosen hides nothing.
-      expect(at(['calls'], { view: 'canvas' }, { spaceStore: SPACE })(hideWhere)).toBeNull();
+      expect(at(['calls'], { view: 'canvas' }, { spaceStore: SPACE, spaceSettings: SETTINGS })(hideWhere)).toBeNull();
       expect(at([], { view: 'canvas' }, { local: { others: 'hide' } })(hideWhere)).toBeNull();
     });
 
@@ -609,7 +617,7 @@ describe('the Coasys cartridge', () => {
           JSON.stringify((n.props as { then?: unknown } | undefined)?.then ?? '').includes('Everything else'),
       )!;
       const condition = (shown.props as { condition: unknown }).condition;
-      expect(at(['calls'], { view: 'canvas' }, { spaceStore: SPACE })(condition)).toBe(true);
+      expect(at(['calls'], { view: 'canvas' }, { spaceStore: SPACE, spaceSettings: SETTINGS })(condition)).toBe(true);
       expect(at(['person'], { did: 'did:ada', view: 'canvas' })(condition)).toBe(true);
       expect(at([], { view: 'canvas' })(condition)).toBe(false);
       expect(at(['record'], { kind: 'task', id: 't1', view: 'canvas' })(condition)).toBe(false);
@@ -865,7 +873,7 @@ describe('the Coasys cartridge', () => {
       const tree = findNode(treeSection, (n) => n.type === 'we-tree') as Node;
       const top = tree.children as Node[];
       expect(top.map((row) => row.props?.value)).toEqual([
-        { $: "'channel|' + spaceStore.root" },
+        { $: "'channel|' + spaceSettings.currentSpace.root" },
         'group|calls',
         'group|workflows',
         'group|people',
@@ -1510,7 +1518,7 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
   /*
     A recorded cold open, at General's own address (`?channel=<root>`), sent the sub-channel chat's
     reads — the channel record and the transcript's lines — then cancelled them 135 ms later and sent
-    the Feed's. `root` is '' until the space's collection has been read, so for that moment General's
+    the Feed's. The root is empty until the space's record is on screen, so for that moment General's
     address compared unequal to it and the view drew General as a sub-channel. The renderer is walked
     here as it walks the route: an `$if` mounts the branch its condition picks, a query runs when its
     `when` holds.
@@ -1518,13 +1526,14 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
   const FEED = 'ad4m://obj/feed';
   const chatRoute = spaceRoutes.find((route) => route.path === '/')!;
 
-  const evaluate = (source: string, spaceStore: Record<string, unknown>) =>
+  type CurrentSpace = { root: string } | null;
+  const evaluate = (source: string, currentSpace: CurrentSpace) =>
     evaluateExpression(parseExpression(source), {
       root: (name) => ({
         bound: true,
         value: {
           navigation: { params: { channel: FEED }, templateSegments: [] },
-          spaceStore,
+          spaceSettings: { currentSpace },
           local: {},
           modules: { transcribe: {}, call: {} },
         }[name],
@@ -1535,8 +1544,8 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
           ?.impl(args, { context: {}, stores: {} }),
     });
 
-  /** The host parts the route mounts, and the queries it runs, for one state of the space store. */
-  function mounted(spaceStore: Record<string, unknown>) {
+  /** The host parts the route mounts, and the queries it runs, for one state of the space on screen. */
+  function mounted(currentSpace: CurrentSpace) {
     const parts: string[] = [];
     const icons: unknown[] = [];
     const texts: string[] = [];
@@ -1547,11 +1556,11 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
       const n = node as { type?: string; props?: Record<string, unknown>; children?: unknown };
       if (n.type === 'we-icon') {
         const name = n.props?.name as string | { $: string } | undefined;
-        icons.push(typeof name === 'object' && name ? evaluate(name.$, spaceStore) : name);
+        icons.push(typeof name === 'object' && name ? evaluate(name.$, currentSpace) : name);
       }
       if (n.type === '$if') {
         const props = n.props as { condition: { $: string }; then?: unknown; else?: unknown };
-        return walk(evaluate(props.condition.$, spaceStore) ? props.then : props.else);
+        return walk(evaluate(props.condition.$, currentSpace) ? props.then : props.else);
       }
       if (n.type === '$part') parts.push((n.props as { id: string }).id);
       walk(n.children);
@@ -1560,18 +1569,18 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
     const queries = Object.entries(chatRoute.$queries ?? {})
       .filter(([, q]) => {
         const when = (q as { when?: { $: string } }).when;
-        return !when || Boolean(evaluate(when.$, spaceStore));
+        return !when || Boolean(evaluate(when.$, currentSpace));
       })
       .map(([name]) => name);
     return { parts, queries, icons, texts };
   }
 
   it('mounts nothing for the channel until the root is known, then the Feed alone', () => {
-    const before = mounted({ root: '', rootLoaded: false });
+    const before = mounted(null);
     expect(before.parts).toEqual([]);
     expect(before.queries).not.toContain('channelRecord');
 
-    const after = mounted({ root: FEED, rootLoaded: true });
+    const after = mounted({ root: FEED });
     expect(after.parts).toEqual(['feed.feedView']);
     expect(after.queries).not.toContain('channelRecord');
   });
@@ -1581,22 +1590,22 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
       The same moment as above, in the bar: General's address compared unequal to an unread root, so
       the bar drew a channel's `hash` and a "Channels" crumb, then swapped both for the Feed's own.
     */
-    const before = mounted({ root: '', rootLoaded: false });
+    const before = mounted(null);
     expect(before.icons).not.toContain('hash');
     expect(before.icons).not.toContain('chats-circle');
     expect(before.texts).not.toContain('Channels');
 
-    const general = mounted({ root: FEED, rootLoaded: true });
+    const general = mounted({ root: FEED });
     expect(general.icons).toContain('chats-circle');
     expect(general.texts).not.toContain('Channels');
 
-    const sub = mounted({ root: 'ad4m://obj/other-root', rootLoaded: true });
+    const sub = mounted({ root: 'ad4m://obj/other-root' });
     expect(sub.icons).toContain('hash');
     expect(sub.texts).toContain('Channels');
   });
 
   it('still opens a real sub-channel as chat once the root is known', () => {
-    const sub = mounted({ root: 'ad4m://obj/other-root', rootLoaded: true });
+    const sub = mounted({ root: 'ad4m://obj/other-root' });
     expect(sub.parts).toEqual(['transcribe.transcriptFeed']);
     expect(sub.queries).toContain('channelRecord');
   });

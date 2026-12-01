@@ -113,14 +113,14 @@ describe('host contracts', () => {
 });
 
 describe('measuring WE-host-only uses', () => {
-  const members = new Map([['spaceStore', new Set(['root', 'policy'])]]);
-  const section = { type: 'we-text', children: [{ $: 'spaceStore.root.name' }] };
+  const members = new Map([['spaceStore', new Set(['taskStates', 'policy'])]]);
+  const section = { type: 'we-text', children: [{ $: 'spaceStore.taskStates.length' }] };
   const page = { type: 'Column', children: [section, { type: 'we-text', children: [{ $: 'spaceStore.policy' }] }] };
 
   it('counts every use in one schema', () => {
     expect(hostOnlyUses(page, members)).toEqual([
       { member: 'spaceStore.policy', count: 1 },
-      { member: 'spaceStore.root', count: 1 },
+      { member: 'spaceStore.taskStates', count: 1 },
     ]);
   });
 
@@ -128,7 +128,7 @@ describe('measuring WE-host-only uses', () => {
     const seen = new WeakSet<object>();
     expect(hostOnlyUses(page, members, { seen }).map((use) => use.member)).toEqual([
       'spaceStore.policy',
-      'spaceStore.root',
+      'spaceStore.taskStates',
     ]);
     // The section on its own, after the page that embeds it: nothing new.
     expect(hostOnlyUses(section, members, { seen })).toEqual([]);

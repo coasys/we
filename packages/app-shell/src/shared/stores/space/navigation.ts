@@ -20,7 +20,7 @@ import { resolveRecordRef } from '../../recordNavigation';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { moduleRegistry } from '../../registries/moduleRegistry';
 import { landmarksByName, readSpaceLandmarks } from '../../spaceLandmarks';
-import { isSpaceSelf, relationId, spaceRowQuery } from '../../spaceSync';
+import { relationId, spaceRowQuery } from '../../spaceSync';
 import { canonicalSpaceId } from '../DatasetStore';
 import type { RouteStore } from '../RouteStore';
 import type { ShellStore } from '../ShellStore';
@@ -58,12 +58,6 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     usesSectionsFor: modules.usesSectionsFor,
   };
 
-  /**
-   * The dataset whose own read of its record has answered — with the record or without one, or by
-   * failing to open. `rootLoaded` reads it for a space the list holds no row for.
-   */
-  const [answeredFor, setAnsweredFor] = distinctSignal(reactivity, '');
-
   /*
     The space on screen's record, whenever the dataset changes: the row the spaces list holds for it
     at once, then the space's own live read — the same question as the list's part for it
@@ -83,12 +77,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     followLive(reactivity, Space.query(ds.handle, spaceRowQuery(ds)), {
       store: 'SpaceStore',
       what: 'the space on screen',
-      apply: (results: Space[]) => {
-        batch(() => {
-          showPushed(results[0] ?? null);
-          setAnsweredFor(ds.id);
-        });
-      },
+      apply: (results: Space[]) => showPushed(results[0] ?? null),
       /*
         A read that could not open is answered from the stored record, read once. The list's row is
         not enough: its part for the space on screen asks this same question, so when this cannot
@@ -96,7 +85,6 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
         on. The read goes on being followed, and its page replaces this when it answers.
       */
       stored: { read: () => Space.findAll(ds.handle, spaceRowQuery(ds)) },
-      settled: () => setAnsweredFor(ds.id),
     });
   });
 
@@ -111,17 +99,12 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     whose record has since been deleted still reads here; a template reading it finds nothing at that
     id and treats it as absent, which is what it must do for a missing landmark anyway.
   */
-  const spaceRoot = memo(() => relationId(currentSpace()?.root));
   /**
-   * The space on screen's record has answered, so `root` is an answer — the collection's id, or ''
-   * for a space with none. True outside a WE space, where there is nothing to wait for.
+   * The id of the space on screen's collection — the one everything top-level hangs off — off its
+   * record, so the list's row from the first frame. '' outside a space, and until its record is there.
+   * The host's own: a template reads it off the record, `spaceSettings.currentSpace.root`.
    */
-  const rootLoaded = memo(() => {
-    const ds = datasetStore.currentDataset();
-    if (!ds || !datasetStore.isWeSpace()) return true;
-    const space = currentSpace();
-    return Boolean(space && isSpaceSelf(space, ds)) || answeredFor() === ds.id;
-  });
+  const spaceRoot = memo(() => relationId(currentSpace()?.root));
   const [spaceLandmarks, setSpaceLandmarks] = reactivity.signal<Record<string, string>>({});
   /**
    * The landmarks have answered for the space on screen. Its own flag, set with them, so a template
@@ -585,10 +568,8 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     | 'spacePath'
     | 'routeSpaceUnjoined'
     | 'foreignSpacePrefill'
-    | 'root'
     | 'landmarks'
     | 'landmarksLoaded'
-    | 'rootLoaded'
     | 'navigateToSpace'
     | 'openRecordRef'
   > = {
@@ -596,15 +577,13 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     spacePath,
     routeSpaceUnjoined,
     foreignSpacePrefill,
-    root: spaceRoot,
     landmarks: spaceLandmarks,
     landmarksLoaded,
-    rootLoaded,
     navigateToSpace,
     openRecordRef,
   };
 
-  return { members, moduleHostServices, spaceGate };
+  return { members, root: spaceRoot, moduleHostServices, spaceGate };
 }
 
 export type SpaceNavigation = ReturnType<typeof createSpaceNavigation>;

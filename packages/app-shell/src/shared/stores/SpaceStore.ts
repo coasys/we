@@ -353,11 +353,6 @@ export interface SpaceStore {
    */
   autoInterpret: Accessor<boolean>;
   /**
-   * The id of this space's collection — the one everything top-level hangs off (`Space.root`), read
-   * off `currentSpace`. Empty outside a space, and in a space made before spaces had one.
-   */
-  root: Accessor<string>;
-  /**
    * The records this space names by landmark, as name → id: `landmarks.canvas` is the space's canvas. A landmark
    * the space never named is simply absent.
    *
@@ -367,14 +362,6 @@ export interface SpaceStore {
   landmarks: Accessor<Record<string, string>>;
   /** The landmarks have answered for the space on screen: an absent one means "none" rather than "not yet". */
   landmarksLoaded: Accessor<boolean>;
-  /**
-   * `root` has answered for the space on screen — the collection's id, or '' for a space with none:
-   * the space on screen's record is there, from the spaces list's row or its own read, or that read
-   * has answered without one. Until then an empty `root` means "not known yet". Gate anything that
-   * compares an address with `root` on this: deciding before it is known chose the wrong branch,
-   * mounted it, sent its reads, then tore it down and mounted the right one.
-   */
-  rootLoaded: Accessor<boolean>;
   /**
    * The first screen after boot is up — the Feed's first page drawn, or the screen drawn with no Feed
    * on it; see `shared/firstScreen.ts`. True from then on, and true from the start when nothing held

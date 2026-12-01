@@ -1313,7 +1313,7 @@ export const seedBundles: Bundle[] = [
                         props: {
                           label: 'This space',
                           selected: {
-                            $: "((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna ? ((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? 'group|dna' : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'policy|') ? 'dnaprop|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') ? 'dna|model|' + split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : 'dnakind|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all')) : navigation.params.card && navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'] ? 'dna|model|' + navigation.params.cardType : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' ? 'call|' + navigation.params.id : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? 'person|' + navigation.params.did : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' ? (workflowStore.open ? (navigation.params.card ? 'run|' + workflowStore.open.name + '|' + navigation.params.card : 'workflow|' + workflowStore.open.name) : 'group|workflows') : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') in ['channels', 'calls', 'people'] ? 'group|' + (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') : 'channel|' + (navigation.params.channel ? navigation.params.channel : spaceStore.root)",
+                            $: "((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna ? ((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? 'group|dna' : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'policy|') ? 'dnaprop|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') ? 'dna|model|' + split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : 'dnakind|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all')) : navigation.params.card && navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'] ? 'dna|model|' + navigation.params.cardType : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' ? 'call|' + navigation.params.id : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? 'person|' + navigation.params.did : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' ? (workflowStore.open ? (navigation.params.card ? 'run|' + workflowStore.open.name + '|' + navigation.params.card : 'workflow|' + workflowStore.open.name) : 'group|workflows') : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') in ['channels', 'calls', 'people'] ? 'group|' + (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') : 'channel|' + (navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root)",
                           },
                           onSelect: [
                             {
@@ -1622,7 +1622,7 @@ export const seedBundles: Bundle[] = [
                         children: [
                           {
                             type: 'we-tree-item',
-                            props: { value: { $: "'channel|' + spaceStore.root" } },
+                            props: { value: { $: "'channel|' + spaceSettings.currentSpace.root" } },
                             children: [
                               {
                                 type: 'Row',
@@ -21581,10 +21581,10 @@ export const seedBundles: Bundle[] = [
                                 variant: 'ghost',
                                 size: 'md',
                                 square: {
-                                  $: '!count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)])',
+                                  $: '!count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])',
                                 },
                                 label: {
-                                  $: "count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)]) ? `Interpretation, ${count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)])} ${plural(count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)]), 'suggestion', 'suggestions')} to review` : 'Interpretation'",
+                                  $: "count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)]) ? `Interpretation, ${count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])} ${plural(count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)]), 'suggestion', 'suggestions')} to review` : 'Interpretation'",
                                 },
                                 expanded: { $: 'modules.transcribe.interpretationOpen' },
                                 onClick: { $invoke: 'spaceStore.launchModule', args: ['transcribe:interpretation'] },
@@ -21602,14 +21602,14 @@ export const seedBundles: Bundle[] = [
                                   type: '$if',
                                   props: {
                                     condition: {
-                                      $: 'count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)])',
+                                      $: 'count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])',
                                     },
                                     then: {
                                       type: 'we-badge',
                                       props: { size: 'xs', variant: 'solid', tone: 'accent' },
                                       children: [
                                         {
-                                          $: 'count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceStore.root)])',
+                                          $: 'count(modules.transcribe.proposalsFor[navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : spaceSettings.currentSpace.root)])',
                                         },
                                       ],
                                     },
@@ -22328,7 +22328,7 @@ export const seedBundles: Bundle[] = [
                                   canvas: {
                                     $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                   },
-                                  members: { id: { $: 'spaceStore.root' }, via: 'children' },
+                                  members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
                                   contains: { $: 'shapeStore.interpretationCandidates' },
                                   origin: 'extractedFrom',
                                   madeBy: 'generatedBy',
@@ -22346,7 +22346,7 @@ export const seedBundles: Bundle[] = [
                                     $: 'local.treeMode && treeSpine({ value: local.spine }).relations ? { children: true } : false',
                                   },
                                   hideWhere: {
-                                    $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceStore.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open) ? [{ 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }] : null) : null",
+                                    $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open) ? [{ 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }] : null) : null",
                                   },
                                 },
                               },
@@ -22414,7 +22414,7 @@ export const seedBundles: Bundle[] = [
                                   $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': { exists: false } }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': spaceStore.root }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.origin': spaceSettings.currentSpace.root }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
                                   $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }, style: { opacity: 0.1 } }] : []",
@@ -25494,10 +25494,12 @@ export const seedBundles: Bundle[] = [
             $queries: {
               channelRecord: {
                 entity: 'CollectionBlock',
-                where: { id: { $: 'navigation.params.channel ? navigation.params.channel : spaceStore.root' } },
+                where: {
+                  id: { $: 'navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root' },
+                },
                 limit: 1,
                 when: {
-                  $: 'spaceStore.rootLoaded && !((navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root)',
+                  $: 'spaceSettings.currentSpace.root && !((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root)',
                 },
               },
               anyCall: {
@@ -25553,7 +25555,7 @@ export const seedBundles: Bundle[] = [
                     type: 'we-icon',
                     props: {
                       name: {
-                        $: "!(spaceStore.rootLoaded) ? '' : ((navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root) ? 'chats-circle' : 'hash'",
+                        $: "!(spaceSettings.currentSpace.root) ? '' : ((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) ? 'chats-circle' : 'hash'",
                       },
                       color: 'text-muted',
                     },
@@ -25566,7 +25568,7 @@ export const seedBundles: Bundle[] = [
                         type: '$if',
                         props: {
                           condition: {
-                            $: '(spaceStore.rootLoaded) && !((navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root)',
+                            $: '(spaceSettings.currentSpace.root) && !((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root)',
                           },
                           then: {
                             type: 'Row',
@@ -25609,7 +25611,7 @@ export const seedBundles: Bundle[] = [
                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                         children: [
                           {
-                            $: "(navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel')",
+                            $: "(navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel')",
                           },
                         ],
                       },
@@ -25658,12 +25660,12 @@ export const seedBundles: Bundle[] = [
               {
                 type: '$if',
                 props: {
-                  condition: { $: 'spaceStore.rootLoaded' },
+                  condition: { $: 'spaceSettings.currentSpace.root' },
                   then: {
                     type: '$if',
                     props: {
                       condition: {
-                        $: '(navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root',
+                        $: '(navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root',
                       },
                       then: {
                         type: 'Column',
@@ -25673,7 +25675,7 @@ export const seedBundles: Bundle[] = [
                             type: '$if',
                             props: {
                               condition: {
-                                $: '((navigation.params.channel ? navigation.params.channel : spaceStore.root) == spaceStore.root) && local.anyCallLoaded && !count(local.anyCall)',
+                                $: '((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) && local.anyCallLoaded && !count(local.anyCall)',
                               },
                               then: {
                                 type: 'Column',
@@ -25797,7 +25799,7 @@ export const seedBundles: Bundle[] = [
                                 props: {
                                   id: 'transcribe.transcriptFeed',
                                   subject: {
-                                    $: 'navigation.params.channel ? navigation.params.channel : spaceStore.root',
+                                    $: 'navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root',
                                   },
                                 },
                               },
@@ -25882,7 +25884,7 @@ export const seedBundles: Bundle[] = [
                                                       $invoke: 'modules.transcribe.addMessage',
                                                       args: [
                                                         {
-                                                          $: 'navigation.params.channel ? navigation.params.channel : spaceStore.root',
+                                                          $: 'navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root',
                                                         },
                                                         { $: 'event.text' },
                                                         { $: 'event.marks' },
@@ -28784,10 +28786,14 @@ export const seedBundles: Bundle[] = [
               subChannels: {
                 entity: 'CollectionBlock',
                 where: { kind: 'channel' },
-                scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceStore.root' } },
+                scope: {
+                  anchor: 'CollectionBlock',
+                  via: 'children',
+                  anchorId: { $: 'spaceSettings.currentSpace.root' },
+                },
                 order: { createdAt: 'asc' },
                 limit: 100,
-                when: { $: 'spaceStore.root' },
+                when: { $: 'spaceSettings.currentSpace.root' },
               },
             },
             children: [
@@ -28895,7 +28901,7 @@ export const seedBundles: Bundle[] = [
                             $invoke: 'navigation.navigate',
                             args: [
                               {
-                                $: "(navigation.spacePath + '?channel=' + (spaceStore.root)) + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '?channel=' + (spaceStore.root), '?') ? '&' : '?') + 'view=canvas' : '')",
+                                $: "(navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)) + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root), '?') ? '&' : '?') + 'view=canvas' : '')",
                               },
                             ],
                           },

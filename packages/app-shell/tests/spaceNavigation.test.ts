@@ -155,8 +155,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const release = h.ports.holdReads();
     h.datasets.show('ds-b');
     expect(navigation.members.currentSpace()).toMatchObject({ name: 'Space ds-b' });
-    expect(navigation.members.root()).toBe('collection-b');
-    expect(navigation.members.rootLoaded()).toBe(true);
+    expect(navigation.root()).toBe('collection-b');
     // What the Feed's first page is read from, lent to it as a module's `spaceRoot`.
     expect(createModuleStoreDeps(h.reactivity).spaceRoot?.()).toBe('collection-b');
     // The row, not the space's own read: the task states do not take their order from it.
@@ -165,7 +164,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     release();
     await flush();
     expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(true);
-    expect(navigation.members.root()).toBe('collection-b');
+    expect(navigation.root()).toBe('collection-b');
   });
 
   it('shows nothing for a space the list has not read, until the space’s own read answers', async () => {
@@ -176,11 +175,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     h.datasets.show('ds-b');
     // Never the space being left, under the new one's address.
     expect(navigation.members.currentSpace()).toBeNull();
-    expect(navigation.members.rootLoaded()).toBe(false);
+    expect(navigation.root()).toBe('');
     release();
     await flush();
     expect(navigation.members.currentSpace()).toMatchObject({ name: 'Space ds-b' });
-    expect(navigation.members.rootLoaded()).toBe(true);
   });
 
   it('reads the space’s landmarks on entering it, and says when they are in', async () => {
@@ -193,7 +191,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(navigation.members.landmarks()).toEqual({ board: 'board-1' });
     expect(navigation.members.landmarksLoaded()).toBe(true);
-    expect(navigation.members.rootLoaded()).toBe(true);
   });
 
   it('names a space’s path, and says when the address names one the agent has not joined', async () => {

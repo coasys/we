@@ -520,6 +520,9 @@ const core = async (stores: Stores, name: string, args: Record<string, unknown>,
 };
 /** The space record of a dataset this agent holds, as a row of the spaces list names it. */
 const recordOf = (stores: Stores, uuid: string) => stores.spaces.mySpaces().find((s) => s.uuid === uuid)!.id;
+/** The space on screen's collection, as a template reads it: `spaceSettings.currentSpace.root`. */
+const rootOnScreen = (stores: Stores): string =>
+  ((stores.spaces.currentSpace() as { root?: string } | null)?.root as string | undefined) ?? '';
 
 /** A post written as this agent, through `core.createPost`, as the composer writes one. */
 const composed = async (handle: unknown, blocks: ContentInput, kind: string) => ({
@@ -914,7 +917,7 @@ describe('boot', () => {
 
         expect(stores.spaces.mySpaces().map((s) => s.name)).toEqual(['Garden']);
         // What the Feed reads first: the space's collection.
-        await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+        await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
         await vi.waitFor(() => expect(reads.asked).toEqual(expect.arrayContaining(others)));
         const row = (name: string) => stores.spaces.spaceList().find((r) => r.name === name);
         expect(row('Kitchen')).toMatchObject({ loading: true });
@@ -951,7 +954,7 @@ describe('boot', () => {
       try {
         const stores = mountShell();
         await ready(stores);
-        await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+        await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
 
         expect(reads.asked).not.toContain(ids.Kitchen);
         expect(stores.datasets.personalDataset()).toBeNull();
@@ -2630,7 +2633,7 @@ describe('what the stores actually wrote', () => {
     await stores.spaces.createSpace('Late Landmarks', 'x', 'personal', 'hidden');
     const ref = (await lifecycle.list()).find((d) => d.name === 'Late Landmarks')!;
     await stores.datasets.switchDataset(ref.id);
-    await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+    await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     expect(stores.spaces.landmarks().board).toBeUndefined();
 
     const [space] = await Space.findAll(ref.handle as never);
@@ -3115,7 +3118,7 @@ describe('following a space from the rows its live queries push', () => {
     const ref = (await lifecycle.list()).find((d) => d.name === name)!;
     await stores.datasets.switchDataset(ref.id);
     await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe(name));
-    await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+    await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     await vi.waitFor(() => expect(stores.spaces.taskStatesLoaded()).toBe(true));
     await vi.waitFor(() => expect(stores.spaces.policy().loaded).toBe(true));
     return { stores, handle: ref.handle as never, spaceId: stores.spaces.currentSpace()!.id };
@@ -3449,12 +3452,12 @@ describe('following a space from the rows its live queries push', () => {
 
   it('reads what a collection extracts once when the settings watch fails to open', async () => {
     const { stores, handle } = await openSpace('Settings Watch Fails');
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
     // The space's default is on; this collection is stored off.
     await CollectionBlock.update(handle, root, { autoExtract: false } as never);
     const isSettings = (query: unknown) => Array.isArray((query as { where?: { id?: unknown } })?.where?.id);
     const failing = await reenterWithFailingWatch(stores, 'CollectionBlock', isSettings);
-    await vi.waitFor(() => expect(stores.spaces.root()).toBe(root));
+    await vi.waitFor(() => expect(rootOnScreen(stores)).toBe(root));
     await vi.waitFor(() => expect(failing.mock.calls.some((call) => isSettings(call[1]))).toBe(true));
     expect(stores.spaces.autoInterpret()).toBe(true);
     // Answered from the stored setting, never from the default standing in for it.
@@ -3473,7 +3476,7 @@ describe('following a space from the rows its live queries push', () => {
       asked = vi.spyOn(getEntity('CollectionBlock') as unknown as { query: (...a: unknown[]) => unknown }, 'query');
       reads = spyFindAll('CollectionBlock');
     });
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
     // Ask, and wait for the first answer and the watch behind it.
     stores.spaces.autoInterpretFor(root);
     await vi.waitFor(() => expect(asked.mock.calls.some(isSettingsRead)).toBe(true));
@@ -3579,8 +3582,7 @@ describe('entering a space: its collection and its landmarks', () => {
     const spaceFollow = hold('Space', 'query');
     try {
       await stores.datasets.switchDataset(ref.id);
-      expect(stores.spaces.root()).toBe(row.root);
-      expect(stores.spaces.rootLoaded()).toBe(true);
+      expect(rootOnScreen(stores)).toBe(row.root);
     } finally {
       spaceFollow.release();
       spaceFollow.spy.mockRestore();
@@ -3597,7 +3599,7 @@ describe('entering a space: its collection and its landmarks', () => {
     await stores.datasets.switchDataset(ref.id);
     await vi.waitFor(() => expect(landmarks.spy).toHaveBeenCalled());
     // The landmarks are still out, and the collection is known regardless.
-    await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+    await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     expect(stores.spaces.landmarksLoaded()).toBe(false);
 
     landmarks.release();
@@ -3622,19 +3624,16 @@ describe('entering a space: its collection and its landmarks', () => {
     return { stores, ref, spaceFollow };
   }
 
-  it('says the collection is not known yet until it has answered, so a template does not guess', async () => {
-    // A template compares the address with `root`; an empty `root` it cannot tell from "not read yet".
+  it('shows no record, and so no collection, until an unlisted space’s own read answers, so a template does not guess', async () => {
+    // A template compares the address with the record's root, and waits for it to be there.
     const { stores, ref, spaceFollow } = await unlistedSpace('Root Gate');
     try {
       await stores.datasets.switchDataset(ref.id);
       await vi.waitFor(() => expect(spaceFollow.spy).toHaveBeenCalled());
       expect(stores.spaces.currentSpace()).toBeNull();
-      expect(stores.spaces.root()).toBe('');
-      expect(stores.spaces.rootLoaded()).toBe(false);
 
       spaceFollow.release();
-      await vi.waitFor(() => expect(stores.spaces.rootLoaded()).toBe(true));
-      expect(stores.spaces.root()).toBe('Root Gate-root');
+      await vi.waitFor(() => expect(rootOnScreen(stores)).toBe('Root Gate-root'));
     } finally {
       spaceFollow.release();
       spaceFollow.spy.mockRestore();
@@ -3652,7 +3651,7 @@ describe('entering a space: its collection and its landmarks', () => {
 
       spaceFollow.release();
       landmarks.release();
-      await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+      await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
       await vi.waitFor(() => expect(stores.spaces.landmarksLoaded()).toBe(true));
     } finally {
       spaceFollow.release();
@@ -4009,7 +4008,7 @@ describe('what a collection interprets', () => {
     const space = (await lifecycle.list()).find((d) => d.name === name)!;
     await stores.spaces.navigateToSpace(space.id);
     await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(space.id));
-    await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+    await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     return space.handle as never;
   }
 
@@ -4025,7 +4024,7 @@ describe('what a collection interprets', () => {
     const stores = mountShell();
     await ready(stores);
     const handle = await enterSpace(stores, 'Outside');
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
 
     // Made with the space's default — on — and watched for it.
     expect((await stored(handle, root)).autoExtract).toBe(true);
@@ -4080,7 +4079,7 @@ describe('what a collection interprets', () => {
     await ready(stores);
     hold = true;
     await enterSpace(stores, 'Late');
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
     const mine = () => registrations.filter((r) => r.watchId === watchId(root));
 
     // Wanted, and not registered: what the space can extract is still being read.
@@ -4129,7 +4128,7 @@ describe('what a collection interprets', () => {
     await ready(stores);
     hold = true;
     await enterSpace(stores, 'Partial');
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
     const interpretation = kernel();
     await vi.waitFor(() => expect(release).toBeDefined());
 
@@ -4196,7 +4195,7 @@ describe('what a collection interprets', () => {
     await ready(stores);
     hold = true;
     await enterSpace(stores, 'Earlier');
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
     await vi.waitFor(() => expect(release).toBeDefined());
     expect(stores.spaces.autoInterpretFor(root)).toBe(true);
     expect(stores.shapes.interpretationCandidatesLoaded()).toBe(false);
@@ -4314,7 +4313,7 @@ describe('what a collection interprets', () => {
     const stores = mountShell();
     await ready(stores);
     const handle = await enterSpace(stores, 'Theirs', 'shared');
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
     const call = await CollectionBlock.create(handle, { kind: 'call', mode: 'feed', autoExtract: true } as never);
 
     // A space somebody else administers: they hold its admin role, and this agent no longer does.
@@ -5531,7 +5530,7 @@ function writeAs(
   return writePost(handle, document, {
     invoker: stores.session.me()!.did!,
     kind: where.kind ?? 'post',
-    ...(where.respondsTo ? { respondsTo: where.respondsTo } : { container: where.container ?? stores.spaces.root() }),
+    ...(where.respondsTo ? { respondsTo: where.respondsTo } : { container: where.container ?? rootOnScreen(stores) }),
   });
 }
 
@@ -5543,9 +5542,9 @@ describe('a post and what was said under it', () => {
     await stores.spaces.createSpace('Threads', 'x', 'personal', 'hidden');
     const ref = (await lifecycle.list()).find((d) => d.name === 'Threads')!;
     await stores.spaces.navigateToSpace(ref.id);
-    await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+    await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     const handle = ref.handle as never;
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
 
     // A post, a reply, a reply to the reply — written the way the discussion writes them.
     const post = await writeAs(stores, handle, 'the post');
@@ -5607,7 +5606,7 @@ describe('where a response was said', () => {
     await stores.spaces.createSpace(name, 'x', 'personal', 'hidden');
     const ref = (await lifecycle.list()).find((d) => d.name === name)!;
     await stores.spaces.navigateToSpace(ref.id);
-    await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+    await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     return ref;
   }
 
@@ -5618,14 +5617,14 @@ describe('where a response was said', () => {
     const ref = await enter(stores, 'Forum');
     const other = await enter(stores, 'Elsewhere');
     await stores.spaces.navigateToSpace(ref.id);
-    await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
+    await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     const handle = ref.handle as never;
 
     // A channel in the space, and a post in the channel — written the way the app writes them.
     const channel = await CollectionBlock.create(
       handle,
       { kind: 'channel', mode: 'feed' } as never,
-      { parent: { id: stores.spaces.root(), relation: 'children', entity: 'CollectionBlock' } } as never,
+      { parent: { id: rootOnScreen(stores), relation: 'children', entity: 'CollectionBlock' } } as never,
     );
     const post = await writeAs(stores, handle, 'the post', { container: channel.id });
 
@@ -5651,7 +5650,7 @@ describe('where a response was said', () => {
     await ready(stores);
     const ref = await enter(stores, 'Calls');
     const handle = ref.handle as never;
-    const root = stores.spaces.root();
+    const root = rootOnScreen(stores);
 
     // A call started from the rail is a child of the space collection.
     const standup = await CollectionBlock.create(

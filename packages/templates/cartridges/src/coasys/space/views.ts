@@ -309,7 +309,7 @@ const CALL_ID = 'navigation.params.id';
  */
 const INTERPRETATION_SUBJECT =
   'navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
-  'spaceStore.root)';
+  'spaceSettings.currentSpace.root)';
 
 /**
  * Whether the space has transcription on. The panel the button opens belongs to the transcribe

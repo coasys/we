@@ -20,14 +20,15 @@ import type { SpaceNavigation } from './navigation';
 import type { SpaceTaskStates } from './taskStates';
 
 export interface SpaceContentDeps extends SpaceContext {
-  navigation: { members: Pick<SpaceNavigation['members'], 'root' | 'landmarks'> };
+  navigation: Pick<SpaceNavigation, 'root'> & { members: Pick<SpaceNavigation['members'], 'landmarks'> };
   /** The states a person is offered — what a board the host makes is seeded from. */
   taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'>;
 }
 
 export function createSpaceContent(deps: SpaceContentDeps) {
   const { toasts, sessionStore: session, datasetStore, navigation, taskStates } = deps;
-  const { root: spaceRoot, landmarks: spaceLandmarks } = navigation.members;
+  const { root: spaceRoot } = navigation;
+  const { landmarks: spaceLandmarks } = navigation.members;
 
   /**
    * The dataset a board write means: the one named, or the space on screen.
