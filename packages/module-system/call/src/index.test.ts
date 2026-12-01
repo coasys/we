@@ -400,6 +400,8 @@ describe('the gear below the narrow breakpoint', () => {
     expect(lineage(trigger, gear)?.some((node) => node.type === '$if')).toBe(true);
     // Its press is the popover's: a store toggle as well would flip the flag twice.
     expect(props(gear).onClick).toBeUndefined();
+    // A screen reader hears the state on the button it focuses, not on the popover's wrapper.
+    expect(props(gear).expanded).toEqual({ $: 'modules.call.settingsOpen' });
 
     // The menu line's write lands on the flag the popover's `open` reads.
     const line = walk(chrome()).find(

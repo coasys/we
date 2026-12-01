@@ -1322,7 +1322,14 @@ const callSettingsPopover: SchemaNode = {
               children: [
                 {
                   type: 'we-button',
-                  props: { square: true, variant: 'ghost', label: 'Call settings' },
+                  // `expanded` here, on the button a screen reader focuses: the popover marks only
+                  // its own shadow wrapper.
+                  props: {
+                    square: true,
+                    variant: 'ghost',
+                    label: 'Call settings',
+                    expanded: { $: 'modules.call.settingsOpen' },
+                  },
                   children: [{ type: 'we-icon', props: { name: 'gear' } }],
                 },
               ],
