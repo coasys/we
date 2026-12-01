@@ -52,11 +52,11 @@ export interface InterpretationStoreDeps {
   /** The host's first-screen gate: the probe and the watches wait for the first screen. */
   firstScreen: Pick<FirstScreen, 'open'>;
   sessionStore: {
-    me: Accessor<{ did?: string } | undefined>;
+    me: Accessor<{ did?: string; dids?: string[] } | undefined>;
     backendPorts: Accessor<Pick<BackendPorts, 'interpretation' | 'ephemeral'> | null>;
   };
   datasetStore: { currentDataset: Accessor<{ handle: DatasetProxy } | null> };
-  profileStore: Pick<ProfileStore, 'profiles' | 'fetchProfile'>;
+  profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
   spaceStore: { autoInterpret: Accessor<boolean>; autoInterpretFor: (collectionId: string) => boolean };
 }
 
@@ -415,7 +415,9 @@ export function createInterpretationStore({
   const startedAt = new Map<string, number>();
 
   const activity = memo<InterpretationActivityView[]>(() => {
-    const me = session.me()?.did;
+    // Every DID that is this agent: a pass started on my other computer is mine too.
+    const me = session.me();
+    const myDids = me?.dids ?? (me?.did ? [me.did] : []);
     const at = now();
     const hidden = new Set(dismissed());
 
@@ -424,8 +426,8 @@ export function createInterpretationStore({
       .map((row) => {
         if (!startedAt.has(row.passId)) startedAt.set(row.passId, row.at);
         const running = !isSettled(row.phase);
-        const mine = row.mine || (!!me && row.runner === me);
-        const profile = row.runner ? profileStore.profiles().find((p) => p.did === row.runner) : undefined;
+        const mine = row.mine || (!!row.runner && myDids.includes(row.runner));
+        const profile = row.runner ? profileStore.profileFor(row.runner) : undefined;
         // `displayName` rather than the concatenation this used to inline — the same rule as every
         // byline, so one person is not "Anonymous" on their post and something else in this bar.
         // 'Someone' survives as the fallback for a *missing* profile, which is a different fact

@@ -14,7 +14,9 @@
  *   answer, and only that agent may give it. Refused here rather than trusted to a template, because
  *   a space template arrives from a stranger and "mark everyone as going" is one expression away.
  * - **One answer.** An agent gives one reflexive answer to a record: going, maybe or not going, never
- *   two. Changing it is one transaction, so no reader sees somebody both going and not.
+ *   two. Changing what this device said is one transaction, so no reader sees somebody both going
+ *   and not; an answer another of their computers gave is removed after it, and a reader that still
+ *   finds one counts only the newest (see `respond`).
  * - **Non-reflexive kinds stack.** A task can have an assignee and a reviewer, and they can be the
  *   same person. Each is its own record and its own toggle.
  *

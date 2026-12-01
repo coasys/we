@@ -13,6 +13,7 @@ import { accountSettings } from './AccountSettings.schema.ts';
 import { hostCredits, hostSection } from './HostSettings.schema.ts';
 import {
   addDeviceButton,
+  addServerForm,
   deviceList,
   deviceListFootnote,
   encMismatchWarning,
@@ -21,6 +22,10 @@ import {
   makeIdentityCard,
   masterKeyCards,
   requestList,
+  servingFootnote,
+  servingList,
+  servingProblem,
+  sessionEndedNotice,
   unlinkThisComputerConfirm,
 } from './IdentitySettingsPages.ts';
 import { profileEditor } from './Profile.schema.ts';
@@ -330,6 +335,7 @@ export const devicesPage: SchemaNode = {
     heading('Devices', 'This computer and the devices you link to it.'),
     identityProblem,
     encMismatchWarning,
+    sessionEndedNotice,
     thisDeviceRow,
     requestList,
     ...masterKeyCards,
@@ -353,11 +359,13 @@ export const devicesPage: SchemaNode = {
       children: [{ type: 'Row', children: [addDeviceButton] }],
     }),
     comingSoon({
-      available: can('switchDevice'),
+      // The backend's `switchDevice` and a host that keeps the account's servers.
+      available: { $: 'deviceStore.canSwitch' },
       icon: 'arrows-left-right',
-      title: 'Where to keep your spaces',
+      title: 'Which device serves you',
       description: 'Open your spaces from this computer or from a host you run.',
       preview: [actions('Switch device')],
+      children: [servingProblem, servingList, addServerForm, servingFootnote],
     }),
   ],
 };

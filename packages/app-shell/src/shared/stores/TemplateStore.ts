@@ -55,6 +55,7 @@ import { ensureNodeIds, hasViewsMarker, TEMPLATE_SCHEMA_VERSION, templateThemeId
 import { distinctSignal } from '../distinctSignal';
 import { followLive } from '../followLive';
 import type { LiveTemplates } from '../liveTemplate';
+import { selfDids } from '../personProfile';
 import type { PlatformPort } from '../platform/port';
 import { CHROME_TIER, SPACE_TIER } from '../registries/templateSurface';
 import { beginRender, leaveSafeMode, safeMode, type SafeModeState } from '../safeMode';
@@ -1854,7 +1855,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
 
     const decision = remoteUpdateFor({
       author: (fresh as { author?: string }).author,
-      me: session.me()?.did,
+      me: session.me()?.dids ?? session.me()?.did,
       editing: editing.isEditing(current),
       followOthers: followTemplateUpdates(),
     });
@@ -1876,7 +1877,9 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     updateTemplate(fresh);
     if (decision === 'apply-editing') {
       editing.replaced(fresh);
-      const mine = (fresh as { author?: string }).author === session.me()?.did;
+      // Saved by any of my devices: mine, from another one.
+      const author = (fresh as { author?: string }).author;
+      const mine = !!author && selfDids(session.me()?.dids ?? session.me()?.did).has(author);
       toasts.info(
         mine
           ? 'You changed this template on another device, and that change is now here too. Undo starts again from this point.'
@@ -2006,7 +2009,7 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     marketplace: () => datasetStore.marketplaceDataset()?.handle,
     space: () => datasetStore.currentDataset()?.handle,
     datasetOf: (id) => datasetStore.datasets().find((d) => d.id === id)?.handle,
-    me: () => session.me()?.did,
+    me: () => session.me()?.dids ?? session.me()?.did,
     judge: judgeListing,
     asks: true,
     confirmNote: (request) =>

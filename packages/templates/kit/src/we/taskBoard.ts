@@ -75,7 +75,7 @@ const BOARD = 'first(local.board)';
   before the board is worked out rather than after, so every count, the Unplaced column and the people
   filter agree about what is on the board.
 */
-const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns, records: ${withoutHiddenSuggestions('local.pool')}, states: spaceStore.taskStates, involvements: local.involvements, kinds: spaceStore.involvementTypes, people: local.boardPeople, show: local.boardGrouped ? 'rows' : (local.boardShow == 'hide' ? 'hide' : 'dim'), awaitingMe: local.boardAwaiting, me: me.did, only: local.boardOnlySource ? first(local.boardOnlySource).extracted : null, onlyShow: local.boardOnlyShow })`;
+const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns, records: ${withoutHiddenSuggestions('local.pool')}, states: spaceStore.taskStates, involvements: local.involvements, kinds: spaceStore.involvementTypes, people: local.boardPeople, show: local.boardGrouped ? 'rows' : (local.boardShow == 'hide' ? 'hide' : 'dim'), awaitingMe: local.boardAwaiting, me: identity.ownDids, only: local.boardOnlySource ? first(local.boardOnlySource).extracted : null, onlyShow: local.boardOnlyShow })`;
 
 /**
  * The states a column's heading is read against, as the column operations take them: a bound column
@@ -89,7 +89,7 @@ const COLUMN_STATES = 'spaceStore.offeredTaskStates.map(s, { slug: s.slug, name:
  * Read by the card for its faces and its assign menu. The board's filtering reads the same rows
  * through `arrangedBoard`, so a card is never dimmed for somebody its faces say is on it.
  */
-const PEOPLE = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did })';
+const PEOPLE = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids })';
 
 /** What the card in scope carries of it: `{ people, responsible, reviewing, pairs, … }`, or nothing. */
 const ON = (as: string) => `${PEOPLE}.byNode[${as}.id]`;
@@ -560,7 +560,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
                     type: 'we-text',
                     props: {
                       fontSize: '200',
-                      text: { $: `holder.did == me.did ? 'You' : ${face('holder.did')}.name` },
+                      text: { $: `holder.did in identity.ownDids ? 'You' : ${face('holder.did')}.name` },
                     },
                   },
                 ],
@@ -598,7 +598,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
       searchable: true,
       searchPlaceholder: 'Find a member',
       items: {
-        $: `involvementMenu({ node: ${as}.id, entity: '${entity}', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: me.did, said: ${as}.assignee })`,
+        $: `involvementMenu({ node: ${as}.id, entity: '${entity}', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: ${as}.assignee })`,
       },
       // A toggle reports the state it had before the press; "Assign to me" carries none, which reads as on.
       onSelect: {
@@ -1531,7 +1531,7 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
                           fontWeight: 'semibold',
                           truncate: true,
                           text: {
-                            $: `person == ${NOBODY} ? 'Nobody yet' : person == me.did ? ${name} + ' (you)' : ${name}`,
+                            $: `person == ${NOBODY} ? 'Nobody yet' : person in identity.ownDids ? ${name} + ' (you)' : ${name}`,
                           },
                         },
                       },

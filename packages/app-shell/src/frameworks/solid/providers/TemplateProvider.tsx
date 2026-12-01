@@ -432,6 +432,17 @@ export default function TemplateProvider() {
     }),
   );
 
+  /*
+    The `me` a template reads: who is signed in, as this device. The person and their other devices
+    are the host's; a template asks "is this me" through `identity.ownDids`.
+  */
+  const templateMe = createMemo(() => {
+    const me = sessionStore.me();
+    if (!me || (me.person === undefined && me.dids === undefined)) return me;
+    const { person: _person, dids: _dids, ...device } = me;
+    return device;
+  });
+
   const stores: Stores = {
     sessionStore,
     accountStore,
@@ -503,7 +514,7 @@ export default function TemplateProvider() {
     },
     // Template-facing vocabulary (templates read `$me.did`), as opposed to the renderer-facing
     // bindings below: the renderer never reads `$me` itself, it resolves like any `$store` path.
-    $me: sessionStore.me,
+    $me: templateMe,
     // Everything the *renderer* needs to read data comes from the connector-supplied backend —
     // model resolution, the dataset handle, the identity directory, and the query adapter. The
     // bindings can only be built once the connector's ports exist (post-connect), while this bag
@@ -555,8 +566,14 @@ export default function TemplateProvider() {
         currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
         currentDatasetEntities: modelsForBindings,
         profiles: profileStore.profiles,
-        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
-        profileFor: profileStore.profileFor,
+        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
+        // device's DID is answered with its person's profile; which device signed stays the host's.
+        profileFor: (did: string) => {
+          const profile = profileStore.profileFor(did);
+          if (!profile?.device && !profile?.devices) return profile;
+          const { device: _signer, devices: _keys, ...person } = profile;
+          return person;
+        },
         fetchProfile: profileStore.fetchProfile,
         ephemeral: sessionStore.ephemeralPort,
       }),
@@ -576,14 +593,17 @@ export default function TemplateProvider() {
     against, and a module redefining `calendarMonth` would change every calendar at once. Reported,
     since a silently ignored contribution is the failure this codebase most often meets.
   */
-  const hostSources = hostSourceBag();
+  // Who each DID speaks for, which every function is lent: a template has no value that says it.
+  const functionHost = { personOf: profileStore.personOf };
+  const hostSources = hostSourceBag(functionHost);
   const moduleSources: Record<string, (options: unknown) => unknown> = {};
   for (const fn of moduleRegistry.functions()) {
     if (fn.name in hostSources) {
       console.warn(`module "${fn.moduleId}" function "${fn.name}" would shadow a host function and was not registered`);
       continue;
     }
-    moduleSources[fn.name] = fn.fn as (options: unknown) => unknown;
+    const call = fn.fn as (options: unknown, host: typeof functionHost) => unknown;
+    moduleSources[fn.name] = (options: unknown) => call(options, functionHost);
   }
   const sources = { ...hostSources, ...moduleSources };
   const arrangedBoardSource = sources.arrangedBoard;
@@ -792,7 +812,7 @@ export default function TemplateProvider() {
         stores: chromeBag,
         registry: chromeComponentRegistry,
         agent: (did) => {
-          const profile = profileStore.profiles().find((p) => p.did === did);
+          const profile = profileStore.profileFor(did);
           return profile ? { name: profile.name ?? '', avatar: profile.avatar ?? '' } : undefined;
         },
         // The same handle `BlockHostProvider` hands the composer — a ghost renders outside it.
@@ -1522,13 +1542,13 @@ export default function TemplateProvider() {
       // A quote names whose words it holds. A person not yet cached is fetched, and the name arrives
       // through the same reactive cache a byline reads.
       personName={(did) => {
-        const profile = profileStore.profiles().find((entry) => entry.did === did);
+        const profile = profileStore.profileFor(did);
         if (!profile) void profileStore.fetchProfile(did);
         return profile?.name || undefined;
       }}
       // Who a mention names, for its hover card: the face beside the name, by the same cache.
       person={(did) => {
-        const profile = profileStore.profiles().find((entry) => entry.did === did);
+        const profile = profileStore.profileFor(did);
         if (!profile) void profileStore.fetchProfile(did);
         return profile ? { name: profile.name || undefined, avatar: profile.avatar || undefined } : undefined;
       }}
