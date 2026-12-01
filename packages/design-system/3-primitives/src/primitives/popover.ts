@@ -18,7 +18,10 @@ const CSS_STYLES = css`
     history records for "a row of avatars", fixed there by removing the box rather than tuning it.
     It also took the flex item and the grid track its trigger should have had.
   */
+  /* The variable, not only the fallback: the design-system sheet is adopted after this one and its
+     host rule reads the same variable with a fallback of flex, so without it the host is a box. */
   :host {
+    --we-popover-host-display: contents;
     display: var(--we-popover-host-display, contents);
   }
 
@@ -43,6 +46,14 @@ const CSS_STYLES = css`
 /**
  * Low-level floating panel anchored to a trigger element.
  * Use DropdownMenu component for dropdown menus.
+ *
+ * It opens and closes itself — its trigger, a click outside, Escape, a dismiss from its content — and
+ * says so each time with `openchange` (`{ open }`, bound as `onOpenChange`). Setting `open` opens or
+ * closes it from outside and raises nothing. Together they let `open` live in a store: bind it, and
+ * write the store back from `openchange`, so an opener that is not the trigger still works and the
+ * store never says open over a panel that has closed.
+ *
+ * @fires openchange - It opened or closed itself. `detail: { open }`.
  */
 @customElement('we-popover')
 export default class Popover extends LayoutElement {
@@ -68,7 +79,7 @@ export default class Popover extends LayoutElement {
   }
 
   firstUpdated() {
-    if (this.triggerElement) this.triggerElement.addEventListener('click', () => (this.open = !this.open));
+    if (this.triggerElement) this.triggerElement.addEventListener('click', () => this.setOpen(!this.open));
     this.addEventListener('keydown', this._onKeyDown);
     this.addEventListener(POPOVER_DISMISS, this._onDismiss);
     warnAboutBoxlessLayoutProps(this, 'we-popover');
@@ -91,7 +102,7 @@ export default class Popover extends LayoutElement {
    */
   private _onToggle = (e: Event) => {
     if (e.target !== this.popoverElement) return;
-    this.open = (e as ToggleEvent).newState === 'open';
+    this.setOpen((e as ToggleEvent).newState === 'open');
   };
 
   /**
@@ -109,14 +120,23 @@ export default class Popover extends LayoutElement {
   private _onDismiss = (e: Event) => {
     if (!this.open) return;
     e.stopPropagation();
-    this.open = false;
+    this.setOpen(false);
   };
 
   private _onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && this.open) {
-      this.open = false;
-    }
+    if (e.key === 'Escape' && this.open) this.setOpen(false);
   };
+
+  /**
+   * Open or close it from inside, and say so. A change that is no change says nothing: the browser's
+   * own `toggle` follows every `open` set from outside, and echoing that back would report a choice
+   * nobody made.
+   */
+  private setOpen(open: boolean) {
+    if (open === this.open) return;
+    this.open = open;
+    this.dispatchEvent(new CustomEvent('openchange', { detail: { open }, bubbles: false }));
+  }
 
   /*
     The positioning this component pioneered now lives in `openFloatingPanel`, because three other

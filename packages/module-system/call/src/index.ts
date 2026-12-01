@@ -1280,218 +1280,221 @@ const topologySwitch: SchemaNode = {
  * one ({@link topologySwitch}), and offers a proper three-option quality selector (replacing the
  * cycling button with a deliberate choice).  Participants and connection summary fill the rest.
  *
- * Uses `$localState` for open/close rather than `we-popover`, which `moreMenu` shows the alternative
- * to: this one hosts a whole settings form with its own dismissals, not a list of one-press lines.
- * The popover anchors to its trigger button, so it floats above the call bar without taking layout
- * space.
+ * A `we-popover`, as `moreMenu` is, so the panel is drawn in the top layer: the stage clips what
+ * overflows it, and a small call card is too short to hold the panel. The popover places it above
+ * its opener, centred, and flips or shifts it to stay inside the window.
+ *
+ * Whether it is open is the store's `settingsOpen`, bound to the popover's `open`, because it has two
+ * openers: the gear, its trigger while the row has room, and below `base` the More menu's "Call
+ * settings…" line, which cannot reach a popover's own state. The popover writes the flag back
+ * through `openchange` whenever it opens or closes itself — the gear, a click outside, Escape — so
+ * the two never disagree. Below `base` the trigger is an empty row beside the More button, as tall as
+ * the bar, so the panel opens above the bar from there.
+ *
+ * Only `confirmSwitch` is local; the panel's × closes it through the store.
  */
 const callSettingsPopover: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'modules.call.active' },
     then: {
-      type: 'Column',
-      /*
-        Only `confirmSwitch` is local: `open` moved to the store as `settingsOpen`, because the
-        gear is not the popover's only opener any more — below `base` the More menu's "Call
-        settings…" is, and a menu line cannot write a `$localState` declared here.
-      */
+      type: 'we-popover',
       $localState: { confirmSwitch: { type: 'boolean', initial: false } },
+      props: {
+        placement: 'top',
+        open: { $: 'modules.call.settingsOpen' },
+        onOpenChange: { $invoke: 'modules.call.setCallSettingsOpen', args: [{ $: 'event.detail.open' }] },
+      },
       children: [
-        // Trigger button — gear icon, while the row has room for it. Below `base` it folds into
-        // the More menu, which is where its seat went: at 390px a square that is not mute, camera
-        // or Leave is a square too many.
-        whenRoomy({
-          type: 'we-tooltip',
-          props: { content: 'Call settings', placement: 'bottom' },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                square: true,
-                variant: 'ghost',
-                onClick: { $invoke: 'modules.call.toggleCallSettings' },
-              },
-              children: [{ type: 'we-icon', props: { name: 'gear' } }],
-            },
-          ],
-        }),
-        // Popover body
         {
-          type: '$if',
-          props: {
-            condition: { $: 'modules.call.settingsOpen' },
-            then: {
-              type: 'Column',
-              props: {
-                position: 'absolute',
-                bottom: '60px',
-                right: '0',
-                width: '280px',
-                p: '400',
-                gap: '300',
-                bg: 'surface-raised',
-                r: '300',
-                border: '1px solid border',
-                shadow: 'lg',
-                zIndex: '100',
-              },
+          type: 'Row',
+          slot: 'trigger',
+          // The bar's height, so an empty trigger below `base` still puts the panel above the bar
+          // rather than over the middle of it.
+          props: { alignSelf: 'stretch', ay: 'center' },
+          children: [
+            // The gear, while the row has room for it. Below `base` it folds into the More menu,
+            // which is where its seat went: at 390px a square that is not mute, camera or Leave is
+            // a square too many.
+            whenRoomy({
+              type: 'we-tooltip',
+              props: { content: 'Call settings', placement: 'bottom' },
               children: [
-                // ── Header ──
+                {
+                  type: 'we-button',
+                  props: { square: true, variant: 'ghost', label: 'Call settings' },
+                  children: [{ type: 'we-icon', props: { name: 'gear' } }],
+                },
+              ],
+            }),
+          ],
+        },
+        {
+          type: 'Column',
+          slot: 'content',
+          props: {
+            width: '280px',
+            p: '400',
+            gap: '300',
+            bg: 'surface-raised',
+            r: '300',
+            border: '1px solid border',
+            shadow: 'lg',
+          },
+          children: [
+            // ── Header ──
+            {
+              type: 'Row',
+              props: { width: '100%', ax: 'between', ay: 'center' },
+              children: [
+                { type: 'we-text', props: { variant: 'label' }, children: ['Call settings'] },
+                {
+                  type: 'we-button',
+                  props: {
+                    square: true,
+                    size: 'xs',
+                    variant: 'ghost',
+                    onClick: { $invoke: 'modules.call.closeCallSettings' },
+                  },
+                  children: [{ type: 'we-icon', props: { name: 'x' } }],
+                },
+              ],
+            },
+
+            // ── Topology info ──
+            {
+              type: 'Column',
+              props: { gap: '100' },
+              children: [
+                { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['Topology'] },
                 {
                   type: 'Row',
-                  props: { width: '100%', ax: 'between', ay: 'center' },
+                  props: { gap: '200', ay: 'center' },
                   children: [
-                    { type: 'we-text', props: { variant: 'label' }, children: ['Call settings'] },
-                    {
-                      type: 'we-button',
-                      props: {
-                        square: true,
-                        size: 'xs',
-                        variant: 'ghost',
-                        onClick: { $invoke: 'modules.call.closeCallSettings' },
-                      },
-                      children: [{ type: 'we-icon', props: { name: 'x' } }],
-                    },
-                  ],
-                },
-
-                // ── Topology info ──
-                {
-                  type: 'Column',
-                  props: { gap: '100' },
-                  children: [
-                    { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['Topology'] },
-                    {
-                      type: 'Row',
-                      props: { gap: '200', ay: 'center' },
-                      children: [
-                        {
-                          type: '$if',
-                          props: {
-                            condition: { $: "modules.call.topology == 'sfu'" },
-                            then: {
-                              type: 'we-icon',
-                              props: { name: 'broadcast', size: 'sm', color: 'text-muted' },
-                            },
-                            else: {
-                              type: 'we-icon',
-                              props: { name: 'graph', size: 'sm', color: 'text-muted' },
-                            },
-                          },
-                        },
-                        {
-                          type: 'we-text',
-                          props: { variant: 'body' },
-                          children: [
-                            {
-                              $: "modules.call.switchingTopology ? 'Reconnecting everyone…' : modules.call.topology == 'sfu' ? 'SFU relay' : 'Peer-to-peer mesh'",
-                            },
-                          ],
-                        },
-                      ],
-                    },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'modules.call.topologySwitchedBy && !modules.call.switchingTopology' },
+                        condition: { $: "modules.call.topology == 'sfu'" },
                         then: {
-                          type: 'we-text',
-                          props: { variant: 'footnote', color: 'text-faint' },
-                          children: ["Switched for this call only. The space's setting is unchanged."],
+                          type: 'we-icon',
+                          props: { name: 'broadcast', size: 'sm', color: 'text-muted' },
+                        },
+                        else: {
+                          type: 'we-icon',
+                          props: { name: 'graph', size: 'sm', color: 'text-muted' },
                         },
                       },
-                    },
-                    topologySwitch,
-                  ],
-                },
-
-                { type: 'we-divider' },
-
-                // ── Quality preference ──
-                {
-                  type: 'Column',
-                  props: { gap: '200' },
-                  children: [
-                    {
-                      type: 'we-text',
-                      props: { variant: 'footnote', color: 'text-faint' },
-                      children: ['Quality preference'],
-                    },
-                    {
-                      type: 'Row',
-                      props: { gap: '200', width: '100%' },
-                      children: [
-                        {
-                          type: 'we-button',
-                          props: {
-                            size: 'sm',
-                            flex: '1',
-                            variant: expr`${{ $: 'modules.call.qualityPreference' }} == "high" ? "solid" : "ghost"`,
-                            onClick: { $invoke: 'modules.call.setQualityPreference', args: ['high'] },
-                          },
-                          children: ['High'],
-                        },
-                        {
-                          type: 'we-button',
-                          props: {
-                            size: 'sm',
-                            flex: '1',
-                            variant: expr`${{ $: 'modules.call.qualityPreference' }} == "medium" ? "solid" : "ghost"`,
-                            onClick: { $invoke: 'modules.call.setQualityPreference', args: ['medium'] },
-                          },
-                          children: ['Medium'],
-                        },
-                        {
-                          type: 'we-button',
-                          props: {
-                            size: 'sm',
-                            flex: '1',
-                            variant: expr`${{ $: 'modules.call.qualityPreference' }} == "low" ? "solid" : "ghost"`,
-                            onClick: { $invoke: 'modules.call.setQualityPreference', args: ['low'] },
-                          },
-                          children: ['Low'],
-                        },
-                      ],
-                    },
-                  ],
-                },
-
-                { type: 'we-divider' },
-
-                // ── Connection summary ──
-                {
-                  type: 'Column',
-                  props: { gap: '100' },
-                  children: [
-                    {
-                      type: 'we-text',
-                      props: { variant: 'footnote', color: 'text-faint' },
-                      children: ['Connection'],
                     },
                     {
                       type: 'we-text',
                       props: { variant: 'body' },
                       children: [
-                        expr`${{ $: 'modules.call.tiles.length' }} + " participant" + (${{ $: 'modules.call.tiles.length' }} == 1 ? "" : "s")`,
+                        {
+                          $: "modules.call.switchingTopology ? 'Reconnecting everyone…' : modules.call.topology == 'sfu' ? 'SFU relay' : 'Peer-to-peer mesh'",
+                        },
                       ],
                     },
+                  ],
+                },
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'modules.call.topologySwitchedBy && !modules.call.switchingTopology' },
+                    then: {
+                      type: 'we-text',
+                      props: { variant: 'footnote', color: 'text-faint' },
+                      children: ["Switched for this call only. The space's setting is unchanged."],
+                    },
+                  },
+                },
+                topologySwitch,
+              ],
+            },
+
+            { type: 'we-divider' },
+
+            // ── Quality preference ──
+            {
+              type: 'Column',
+              props: { gap: '200' },
+              children: [
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', color: 'text-faint' },
+                  children: ['Quality preference'],
+                },
+                {
+                  type: 'Row',
+                  props: { gap: '200', width: '100%' },
+                  children: [
                     {
-                      type: '$if',
+                      type: 'we-button',
                       props: {
-                        condition: { $: 'modules.call.connectionInfo.meshLimitReached' },
-                        then: {
-                          type: 'we-text',
-                          props: { variant: 'footnote', color: 'warning' },
-                          children: ['Mesh participant limit reached — call quality may degrade.'],
-                        },
+                        size: 'sm',
+                        flex: '1',
+                        variant: expr`${{ $: 'modules.call.qualityPreference' }} == "high" ? "solid" : "ghost"`,
+                        onClick: { $invoke: 'modules.call.setQualityPreference', args: ['high'] },
                       },
+                      children: ['High'],
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        size: 'sm',
+                        flex: '1',
+                        variant: expr`${{ $: 'modules.call.qualityPreference' }} == "medium" ? "solid" : "ghost"`,
+                        onClick: { $invoke: 'modules.call.setQualityPreference', args: ['medium'] },
+                      },
+                      children: ['Medium'],
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        size: 'sm',
+                        flex: '1',
+                        variant: expr`${{ $: 'modules.call.qualityPreference' }} == "low" ? "solid" : "ghost"`,
+                        onClick: { $invoke: 'modules.call.setQualityPreference', args: ['low'] },
+                      },
+                      children: ['Low'],
                     },
                   ],
                 },
               ],
             },
-          },
+
+            { type: 'we-divider' },
+
+            // ── Connection summary ──
+            {
+              type: 'Column',
+              props: { gap: '100' },
+              children: [
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', color: 'text-faint' },
+                  children: ['Connection'],
+                },
+                {
+                  type: 'we-text',
+                  props: { variant: 'body' },
+                  children: [
+                    expr`${{ $: 'modules.call.tiles.length' }} + " participant" + (${{ $: 'modules.call.tiles.length' }} == 1 ? "" : "s")`,
+                  ],
+                },
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'modules.call.connectionInfo.meshLimitReached' },
+                    then: {
+                      type: 'we-text',
+                      props: { variant: 'footnote', color: 'warning' },
+                      children: ['Mesh participant limit reached — call quality may degrade.'],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
         },
       ],
     },

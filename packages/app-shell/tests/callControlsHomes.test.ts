@@ -92,9 +92,17 @@ describe('sharing your pointer and taking the wheel', () => {
 describe('the route a call takes and its quality', () => {
   const ROUTE_OR_QUALITY =
     /modules\.call\.(topology|qualityPreference|setQualityPreference|cycleQuality|switchTopology)/;
-  /** Call settings is the popover the store's `settingsOpen` mounts. */
+  /** Call settings is the popover the store's `settingsOpen` opens. */
   const outsideSettings = (tree: unknown): string =>
-    JSON.stringify(without(tree, (record) => conditionIs(record, 'modules.call.settingsOpen')));
+    JSON.stringify(
+      without(
+        tree,
+        (record) =>
+          record.type === 'we-popover' &&
+          JSON.stringify((record.props as Record<string, unknown> | undefined)?.open) ===
+            JSON.stringify({ $: 'modules.call.settingsOpen' }),
+      ),
+    );
 
   it('is read or changed nowhere in a module’s chrome but Call settings', () => {
     for (const module of modules) {

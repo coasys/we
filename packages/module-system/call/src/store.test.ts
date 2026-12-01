@@ -178,6 +178,16 @@ describe('what the call still decides about its own video', () => {
     expect(store.settingsOpen()).toBe(false);
   });
 
+  it('follows what the popover did on its own', () => {
+    // A click outside or Escape closes the panel without the store's say; the popover reports it,
+    // and the flag has to follow or the × and the menu line next act on a panel that is gone.
+    const store = makeStore();
+    store.setCallSettingsOpen(true);
+    expect(store.settingsOpen()).toBe(true);
+    store.setCallSettingsOpen(false);
+    expect(store.settingsOpen()).toBe(false);
+  });
+
   it('re-asks the host for the stage on every way back to it, even while already open', () => {
     /*
       `stageReveal` is the panel declaration's `reveal` key: a counter the host watches, because
@@ -307,6 +317,7 @@ describe('what a template may reach', () => {
       'settingsOpen',
       'toggleCallSettings',
       'closeCallSettings',
+      'setCallSettingsOpen',
     ]) {
       expect(surface[name], name).toBeUndefined();
     }
