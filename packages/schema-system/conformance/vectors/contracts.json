@@ -79,12 +79,20 @@
           "members": ["did:example:ada"],
           "records": [
             {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
               "entity": "Space",
               "id": "urn:example:space-orchard",
               "fields": {
                 "name": "Orchard",
                 "description": "Trees",
-                "enabledViews": ["about", "cards"]
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
               }
             }
           ]
@@ -381,12 +389,20 @@
           "members": ["did:example:ada"],
           "records": [
             {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
               "entity": "Space",
               "id": "urn:example:space-orchard",
               "fields": {
                 "name": "Orchard",
                 "description": "Trees",
-                "enabledViews": ["about", "cards"]
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
               }
             }
           ]
@@ -513,6 +529,56 @@
     }
   },
   "entities": {
+    "CollectionBlock": {
+      "properties": {
+        "autoExtract": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "editorState": {
+          "type": "string",
+          "default": null
+        },
+        "extractionTargets": {
+          "type": "json"
+        },
+        "kind": {
+          "type": "string",
+          "default": ""
+        },
+        "mode": {
+          "type": "string",
+          "default": ""
+        },
+        "slug": {
+          "type": "string",
+          "default": ""
+        },
+        "sourceName": {
+          "type": "string",
+          "default": ""
+        },
+        "sourceRef": {
+          "type": "string",
+          "default": ""
+        },
+        "textContent": {
+          "type": "string",
+          "default": ""
+        },
+        "title": {
+          "type": "string",
+          "default": ""
+        },
+        "version": {
+          "type": "number",
+          "default": 0
+        }
+      }
+    },
     "MutedAgent": {
       "properties": {
         "description": {
@@ -4564,6 +4630,71 @@
             "value": "roomy"
           }
         ]
+      }
+    },
+    {
+      "id": "space-settings.current-space-at-arrival",
+      "contract": "space-settings",
+      "note": "Arriving in a space the host lists, the space reads its listed row, collection included, before the backend answers anything.",
+      "world": "community",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "navigation.navigateToSpace",
+          "args": ["orchard"]
+        },
+        {
+          "action": "navigation.navigateToSpace",
+          "args": ["garden"]
+        }
+      ],
+      "observe": ["spaceSettings.currentSpace"],
+      "backend": "held",
+      "action": "navigation.navigateToSpace",
+      "args": ["orchard"],
+      "before": {
+        "spaceSettings.currentSpace": {
+          "defaultTemplateId": "",
+          "defaultThemeId": "urn:example:theme-moss",
+          "description": "Plots and seeds",
+          "enabledViews": ["about", "cards", "boards"],
+          "id": "urn:example:space-garden",
+          "moduleSettings": {
+            "reader": {
+              "density": "roomy"
+            }
+          },
+          "name": "Garden"
+        }
+      },
+      "during": {
+        "spaceSettings.currentSpace": {
+          "defaultTemplateId": "",
+          "defaultThemeId": "",
+          "description": "Trees",
+          "enabledViews": ["about", "cards"],
+          "id": "urn:example:space-orchard",
+          "name": "Orchard",
+          "root": "urn:example:orchard-collection"
+        }
+      },
+      "after": {
+        "spaceSettings.currentSpace": {
+          "defaultTemplateId": "",
+          "defaultThemeId": "",
+          "description": "Trees",
+          "enabledViews": ["about", "cards"],
+          "id": "urn:example:space-orchard",
+          "name": "Orchard",
+          "root": "urn:example:orchard-collection"
+        }
+      },
+      "events": {
+        "navigation": ["address", "space"],
+        "presence": ["roster"],
+        "identity": ["members"],
+        "space-settings": ["space", "settings"],
+        "appearance": ["templates", "themes"]
       }
     },
     {

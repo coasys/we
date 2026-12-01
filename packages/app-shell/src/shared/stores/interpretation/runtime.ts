@@ -14,7 +14,6 @@ import type { ReactivityPort } from '@we/reactivity';
 import { gatherTranscriptTurns, type TurnRecord } from '../../interpretation/transcriptTurns';
 import { oneAtATime } from '../../oneAtATime';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
-import { readSpaceRoot } from '../../spaceLandmarks';
 
 /*
   Where a pass files what it read, by the relations of `CollectionBlock` that hold each — named, not
@@ -121,13 +120,17 @@ async function openPass(handle: DatasetProxy, collectionId: string, targets: str
   space-wide view would have had to gather from every call; filed here, deleting a call leaves
   what it found in place.
 
-  A dataset with no space collection files under the conversation itself. Read once per dataset and
-  kept, by `readSpaceRoot`: the collection is written at creation and never changes.
+  A dataset with no space collection files under the conversation itself. The collection is the
+  space's record's (`spaceRootOf`), which the spaces list holds for every space.
 */
-async function filedUnder(handle: unknown, conversation: string): Promise<ParentRef> {
+async function filedUnder(
+  spaceRootOf: (handle: unknown) => Promise<string>,
+  handle: unknown,
+  conversation: string,
+): Promise<ParentRef> {
   let root = '';
   try {
-    root = (await readSpaceRoot(handle))?.root ?? '';
+    root = await spaceRootOf(handle);
   } catch {
     // Filed under the conversation, and asked again next pass.
   }
@@ -187,6 +190,8 @@ export interface InterpretationRuntimeDeps {
    * own dataset — where its answer, and the space default it defers to, actually live.
    */
   collectionAnswers: (handle: DatasetHandle, collectionId: string) => Promise<{ auto: boolean; classes: string[] }>;
+  /** The collection of the space a dataset is (`Space.root`), or '' for none — where a pass files what it finds. */
+  spaceRootOf: (handle: unknown) => Promise<string>;
 }
 
 export interface InterpretationRuntime {
@@ -252,7 +257,7 @@ export function createInterpretationRuntime(deps: InterpretationRuntimeDeps): In
       await watch(handle, {
         watchId: watchIdFor(collectionId),
         classes,
-        parent: await filedUnder(handle, collectionId),
+        parent: await filedUnder(deps.spaceRootOf, handle, collectionId),
         provenance: extractedFrom(collectionId),
         recognised: recognisedBy(collectionId),
       });
@@ -341,7 +346,7 @@ export function createInterpretationRuntime(deps: InterpretationRuntimeDeps): In
       try {
         const result = await port.interpret(handle, turns, {
           classes,
-          parent: await filedUnder(handle, collectionId),
+          parent: await filedUnder(deps.spaceRootOf, handle, collectionId),
           provenance: extractedFrom(collectionId),
           recognised: recognisedBy(collectionId),
           ...(run ? { run } : {}),
@@ -406,7 +411,7 @@ export function createInterpretationRuntime(deps: InterpretationRuntimeDeps): In
       const port = deps.port();
       if (!port) return [];
       return port.proposals(dataset, {
-        parent: await filedUnder(dataset, collectionId),
+        parent: await filedUnder(deps.spaceRootOf, dataset, collectionId),
         // The conversation, which is what narrows once every call files into one collection.
         provenance: extractedFrom(collectionId),
       });

@@ -6,7 +6,6 @@
  * Run once under each reactivity port, against the in-memory backend.
  */
 import { Space, TaskState } from '@we/entities';
-import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
@@ -35,7 +34,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     workflow: TaskStateWorkflow;
     workflowStore: WorkflowStore;
     live: TaskWorkflowLive;
-    setOnScreen: Setter<Space | null>;
     admin: { yes: boolean };
     /** Every watch the backend was asked to begin, by workflow name. */
     watched: string[];
@@ -58,30 +56,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let spaces!: SpaceList;
     let workflow!: TaskStateWorkflow;
     let workflowStore!: WorkflowStore;
-    let setOnScreen!: Setter<Space | null>;
     disposers.push(
       reactivity.root(() => {
-        const [onScreen, writeOnScreen] = reactivity.signal<Space | null>(null);
-        setOnScreen = writeOnScreen;
+        // The space on screen, as the spaces list follows it: the same live read the navigation part's is.
+        const onScreen = () => {
+          const ds = h.ctx.datasetStore.currentDataset();
+          return ds ? (spaces.heldSpace(ds) ?? null) : null;
+        };
         spaces = createSpaceList({
           ...h.ctx,
           routeStore: { segments: () => [], navigate: () => {} },
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites({
-          ...h.ctx,
-          spaces,
-          onScreen: {
-            currentSpace: onScreen,
-            // What a write shows lands on the record on screen, as the navigation part's would.
-            showOnScreen: (_ds, fields) => {
-              const shown = reactivity.untrack(onScreen);
-              if (shown)
-                writeOnScreen(Object.assign(Object.create(Object.getPrototypeOf(shown) as object), shown, fields));
-            },
-          },
-        });
+        const writes = createSpaceWrites(h.ctx);
         const states = createSpaceTaskStates({
           ...h.ctx,
           onScreen: { currentSpace: onScreen, pushedOnScreen: () => false },
@@ -119,12 +107,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       }),
     );
     await spaces.members.loadSpaces();
-    return { h, spaces, workflow, workflowStore, live, setOnScreen, admin, watched };
+    return { h, spaces, workflow, workflowStore, live, admin, watched };
   }
 
   async function enter(built: Built, id: string) {
     built.h.datasets.show(id);
-    built.setOnScreen(built.spaces.heldSpace(await built.h.datasets.get(id))!);
     await flush();
   }
 

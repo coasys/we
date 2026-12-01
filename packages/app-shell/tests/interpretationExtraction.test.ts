@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSpaceExtraction, type SpaceExtraction } from '../src/shared/stores/interpretation/extraction';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
-import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { reactivityPorts } from './support/engines';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
@@ -63,11 +62,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites({
-          ...h.ctx,
-          spaces,
-          onScreen: { currentSpace: onScreen, showOnScreen: () => {} },
-        });
         extraction = createSpaceExtraction({
           ...h.ctx,
           shapeStore: {
@@ -77,7 +71,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             provideInterpretationEnroller: () => () => {},
           } as never,
           navigation: { members: { currentSpace: onScreen, root } },
-          writes,
+          spaces,
           canAdministerCurrentSpace: () => admin.yes,
         });
       }),
@@ -164,13 +158,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(spaces.heldSpace(ds)?.extractionTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
   });
 
-  it('keeps an earlier switch when a live row from before it lands after the save, we#608', async () => {
+  it('keeps an earlier switch, working each one out from the record rather than the listed row, we#608', async () => {
     const { spaces, h } = await build({ extractionTargets: ['TaskBlock'] as never });
     const ds = await h.datasets.get('ds-a');
     const space = spaces.heldSpace(ds)!.id;
     await h.ctx.runCore('setSpaceInterpretation', { space, entity: 'EventBlock', on: true });
-    // The live read of the record, started before that write, answers now with the list from before it.
-    spaces.members.updateSpaceInCache(ds, { extractionTargets: ['TaskBlock'] } as never);
+    // Nothing the list holds feeds the next write: the operation reads the record when it runs.
     await h.ctx.runCore('setSpaceInterpretation', { space, entity: 'NoteBlock', on: true });
     const [stored] = await Space.findAll(ds.handle, {});
     expect(stored.extractionTargets).toEqual(['TaskBlock', 'EventBlock', 'NoteBlock']);

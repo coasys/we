@@ -1309,9 +1309,6 @@
       "kind": "action",
       "arity": 2
     },
-    "spaceStore.updateSpaceInCache": {
-      "wiring": true
-    },
     "spaceStore.loadSpaces": {
       "wiring": true
     },

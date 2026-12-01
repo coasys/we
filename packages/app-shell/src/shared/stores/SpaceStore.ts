@@ -353,8 +353,8 @@ export interface SpaceStore {
    */
   autoInterpret: Accessor<boolean>;
   /**
-   * The id of this space's collection — the one everything top-level hangs off (`Space.root`). Empty
-   * outside a space, and in a space made before spaces had one.
+   * The id of this space's collection — the one everything top-level hangs off (`Space.root`), read
+   * off `currentSpace`. Empty outside a space, and in a space made before spaces had one.
    */
   root: Accessor<string>;
   /**
@@ -368,10 +368,11 @@ export interface SpaceStore {
   /** The landmarks have answered for the space on screen: an absent one means "none" rather than "not yet". */
   landmarksLoaded: Accessor<boolean>;
   /**
-   * `root` has answered for the space on screen — the collection's id, or '' for a space with none.
-   * Until then an empty `root` means "not known yet". Gate anything that compares an address with
-   * `root` on this: deciding before it is known chose the wrong branch, mounted it, sent its reads,
-   * then tore it down and mounted the right one.
+   * `root` has answered for the space on screen — the collection's id, or '' for a space with none:
+   * the space on screen's record is there, from the spaces list's row or its own read, or that read
+   * has answered without one. Until then an empty `root` means "not known yet". Gate anything that
+   * compares an address with `root` on this: deciding before it is known chose the wrong branch,
+   * mounted it, sent its reads, then tore it down and mounted the right one.
    */
   rootLoaded: Accessor<boolean>;
   /**
@@ -474,18 +475,16 @@ export interface SpaceStore {
    * Made to be handed to a person or a model investigating why a call extracted what it did.
    */
   exportInterpretationLog: (callId: string) => Promise<void>;
-  updateSpaceInCache: (dataset: AppDataset, updates: Partial<Space>) => void;
-
   // Boot wiring (used by the boot controller, not by schemas)
   /**
    * Read the Space record of every space the agent holds, for the sidebar and the spaces list, from
-   * the published dataset list as it is when called. A space already held is not read again.
+   * now on as the dataset list changes. Resolves once each has answered.
    */
   loadSpaces: () => Promise<void>;
   /**
-   * Start what opening the space at this address needs — its templates and its schema reads — for a
-   * boot that is about to open it, and read its Space record. Resolves when that record is held, at
-   * once for an address that is not a space among these datasets.
+   * Start what opening the space at this address needs — its templates, and its Space record ahead
+   * of the other spaces' — for a boot that is about to open it. Resolves when that record has
+   * answered, at once for an address that is not a space among these datasets.
    */
   prepareSpaceAt: (path: string, datasets: readonly AppDataset[]) => Promise<void>;
 
@@ -629,7 +628,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const onScreen = createSpaceOnScreen(reactivity);
 
   // How a setting on a space record is written and shown, over the live read while it is saving.
-  const writes = createSpaceWrites({ ...ctx, spaces, onScreen });
+  const writes = createSpaceWrites(ctx);
 
   // What each space runs and shows, and this agent's own choices about each.
   const modules = createSpaceModules({ ...ctx, templateStore, shellStore, spaces, onScreen, writes });
@@ -659,7 +658,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...ctx,
     shapeStore,
     navigation,
-    writes,
+    spaces,
     canAdministerCurrentSpace,
   });
 
@@ -700,7 +699,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   });
 
   // Each space's own record — its picture, name and place, defaults, thread mode — and its members.
-  const details = createSpaceDetails({ ...ctx, profileStore, spaces, onScreen });
+  const details = createSpaceDetails({ ...ctx, profileStore, onScreen });
 
   /*
     The spaces list: one row per joined dataset the agent can act on, its columns answered by each

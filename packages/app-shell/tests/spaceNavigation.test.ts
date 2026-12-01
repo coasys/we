@@ -1,7 +1,7 @@
 /**
- * The space store's navigation part: the space on screen followed live and held in the list, what a
- * setting still being saved shows, its collection and landmarks, the address a space is reached at,
- * and going to one and back.
+ * The space store's navigation part: the space on screen — the list's row at once, then followed
+ * live — what a setting still being saved shows, its collection and landmarks, the address a space is
+ * reached at, and going to one and back.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
@@ -108,7 +108,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     return { h, spaces, navigation, onScreen, go, navigated };
   }
 
-  it('follows the record of the space on screen, and holds it in the list', async () => {
+  it('follows the record of the space on screen, and the list follows the same read', async () => {
     const { h, spaces, navigation, onScreen } = await build();
     h.datasets.show('ds-a');
     await flush();
@@ -120,7 +120,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await Space.update(ds.handle, record.id, { name: 'Renamed by a peer' });
     await flush();
     expect(navigation.members.currentSpace()?.name).toBe('Renamed by a peer');
-    expect(spaces.heldSpace(ds)).toBe(navigation.members.currentSpace());
+    expect(spaces.heldSpace(ds)?.name).toBe('Renamed by a peer');
 
     h.datasets.show(null);
     await flush();
@@ -142,6 +142,45 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(true);
     land();
     await landing;
+  });
+
+  it('shows the list’s row for a space the moment it comes on screen, its collection with it', async () => {
+    const { h, spaces, navigation, onScreen } = await build();
+    const ds = await h.datasets.get('ds-b');
+    const [record] = await Space.findAll(ds.handle, {});
+    await Space.update(ds.handle, record.id, { root: 'collection-b' });
+    await spaces.members.loadSpaces();
+
+    // Nothing the backend holds answers from here: what shows is what the list already held.
+    const release = h.ports.holdReads();
+    h.datasets.show('ds-b');
+    expect(navigation.members.currentSpace()).toMatchObject({ name: 'Space ds-b' });
+    expect(navigation.members.root()).toBe('collection-b');
+    expect(navigation.members.rootLoaded()).toBe(true);
+    // What the Feed's first page is read from, lent to it as a module's `spaceRoot`.
+    expect(createModuleStoreDeps(h.reactivity).spaceRoot?.()).toBe('collection-b');
+    // The row, not the space's own read: the task states do not take their order from it.
+    expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(false);
+
+    release();
+    await flush();
+    expect(onScreen.pushedOnScreen(navigation.members.currentSpace()!)).toBe(true);
+    expect(navigation.members.root()).toBe('collection-b');
+  });
+
+  it('shows nothing for a space the list has not read, until the space’s own read answers', async () => {
+    const { h, navigation } = await build();
+    h.datasets.show('ds-a');
+    await flush();
+    const release = h.ports.holdReads();
+    h.datasets.show('ds-b');
+    // Never the space being left, under the new one's address.
+    expect(navigation.members.currentSpace()).toBeNull();
+    expect(navigation.members.rootLoaded()).toBe(false);
+    release();
+    await flush();
+    expect(navigation.members.currentSpace()).toMatchObject({ name: 'Space ds-b' });
+    expect(navigation.members.rootLoaded()).toBe(true);
   });
 
   it('reads the space’s landmarks on entering it, and says when they are in', async () => {

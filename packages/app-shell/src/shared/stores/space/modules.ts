@@ -58,7 +58,7 @@ export interface SpaceModulesDeps extends SpaceContext {
   shellStore: Pick<ShellStore, 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
   spaces: Pick<SpaceList, 'heldSpace' | 'spaceForUuid'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
-  writes: Pick<SpaceWrites, 'publishSpaceFields' | 'reportSpaceSave'>;
+  writes: Pick<SpaceWrites, 'reportSpaceSave'>;
 }
 
 export function createSpaceModules(deps: SpaceModulesDeps) {
@@ -78,7 +78,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   const { memo, effect } = reactivity;
   const { heldSpace, spaceForUuid } = spaces;
   const { currentSpace } = onScreen;
-  const { publishSpaceFields, reportSpaceSave } = writes;
+  const { reportSpaceSave } = writes;
 
   /**
    * The middle layer: which modules this agent wants available to them at all, anywhere.
@@ -793,29 +793,20 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     (`preserveUnknownViews`): `we-sortable` hands back only what it drew, and one member on an older
     build reordering must not remove, for the whole community, every section their build lacks.
 
-    **After:** the list written, shown on the spaces list's row — the only place a space not on screen
-    is drawn from, and Settings configures spaces from the list — and on the space on screen.
+    What the operation writes is drawn on the space's record wherever it is read — the space on
+    screen, and the spaces list's row Settings configures spaces from — from the moment it is invoked.
   */
   const heldSpaceIn = (dataset: unknown) => {
     const ds = heldDataset(dataset);
     return ds ? heldSpace(ds) : undefined;
   };
-  const shown =
-    (field: 'enabledModules' | 'enabledViews' | 'moduleSettings'): NonNullable<HostSteps['landed']> =>
-    (_args, written, { dataset }) => {
-      const ds = heldDataset(dataset);
-      if (ds) publishSpaceFields(ds, { [field]: written });
-    };
   const withFallback =
     (fallback: () => string[]): NonNullable<HostSteps['prepare']> =>
     (args) =>
       args && args.fallback === undefined ? { ...args, fallback: fallback() } : args;
   const hostSteps: Record<string, HostSteps> = {
-    'core.setModuleEnabled': {
-      prepare: withFallback(() => resolveEnabledModules(undefined)),
-      landed: shown('enabledModules'),
-    },
-    'core.setViewEnabled': { prepare: withFallback(defaultViews), landed: shown('enabledViews') },
+    'core.setModuleEnabled': { prepare: withFallback(() => resolveEnabledModules(undefined)) },
+    'core.setViewEnabled': { prepare: withFallback(defaultViews) },
     'core.reorderViews': {
       prepare: (args, { dataset }) => {
         if (!args || !Array.isArray(args.order)) return args;
@@ -827,9 +818,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
           ...(args.fallback === undefined ? { fallback: defaultViews() } : {}),
         };
       },
-      landed: shown('enabledViews'),
     },
-    'core.setSpaceModuleSetting': { landed: shown('moduleSettings') },
   };
 
   /**

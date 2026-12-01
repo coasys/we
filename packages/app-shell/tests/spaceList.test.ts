@@ -1,7 +1,8 @@
 /**
- * The space store's spaces part: the records of the spaces the agent holds, read once the app is up
- * and merged with what is held, kept through a removal and a lock, and the share and join actions
- * that change them.
+ * The space store's spaces part: the records of the spaces the agent holds, read across their
+ * datasets once the app is up — the space on screen followed, every other read once and again when
+ * this agent's own write to it lands — kept through a removal and a lock, and the share and join
+ * actions that change them.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
@@ -75,18 +76,58 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ).toEqual(['ds-a', 'ds-b']);
   });
 
-  it('keeps a space it already holds over the one a later list read finds', async () => {
+  it('follows the space on screen, and brings a change to another space when it comes on screen', async () => {
     const h = await seeded();
     const spaces = build(h);
-    const ds = await h.datasets.get('ds-a');
-    const [onScreen] = await Space.findAll(ds.handle, {});
-    const newer = Object.assign(Object.create(Object.getPrototypeOf(onScreen) as object), onScreen, {
-      name: 'Renamed on screen',
-    }) as Space;
-    spaces.holdSpace(newer, ds);
+    h.datasets.show('ds-a');
     await spaces.members.loadSpaces();
-    expect(spaces.heldSpace(ds)?.name).toBe('Renamed on screen');
-    expect(spaces.members.mySpaces().filter((space) => space.uuid === 'ds-a')).toHaveLength(1);
+    const a = await h.datasets.get('ds-a');
+    const b = await h.datasets.get('ds-b');
+    const rename = async (ds: typeof a, name: string) => {
+      const [space] = await Space.findAll(ds.handle, {});
+      await h.as('did:key:somebody-else', () => Space.update(ds.handle, space.id, { name }));
+      await flush();
+    };
+
+    // On screen, a change somebody else makes arrives by itself.
+    await rename(a, 'The Allotment Gardens');
+    expect(spaces.heldSpace(a)?.name).toBe('The Allotment Gardens');
+    // Not on screen, it is read once: the change arrives when the space comes on screen.
+    await rename(b, 'The Bakehouse');
+    h.datasets.show('ds-b');
+    await flush();
+    expect(spaces.heldSpace(b)?.name).toBe('The Bakehouse');
+    expect(
+      spaces.members
+        .mySpaces()
+        .map((space) => space.name)
+        .sort(),
+    ).toEqual(['The Allotment Gardens', 'The Bakehouse']);
+  });
+
+  it('draws this agent’s write to a space not on screen at once, and reads the space again once it lands', async () => {
+    const h = await seeded();
+    const spaces = build(h);
+    h.datasets.show('ds-a');
+    await spaces.members.loadSpaces();
+    const b = await h.datasets.get('ds-b');
+    const [bakery] = await Space.findAll(b.handle, {});
+    const reads = vi.spyOn(getEntity('Space') as unknown as { findAll: (...a: unknown[]) => unknown }, 'findAll');
+
+    // Drawn from what the list holds, before the backend has answered anything.
+    const release = h.ports.holdReads();
+    const written = h.ctx.runCore('updateSpaceMeta', { space: bakery.id, name: 'The Bakehouse' }, b.handle);
+    await flush();
+    expect(spaces.heldSpace(b)?.name).toBe('The Bakehouse');
+    reads.mockClear();
+    release();
+    await written;
+    await flush();
+    expect(spaces.heldSpace(b)?.name).toBe('The Bakehouse');
+    // The read after it landed is the part's own, of that dataset alone.
+    expect(reads.mock.calls.filter(([handle]) => handle === b.handle).length).toBeGreaterThan(0);
+    expect(reads.mock.calls.filter(([handle]) => handle !== b.handle)).toEqual([]);
+    reads.mockRestore();
   });
 
   it('lets go of a removed space before telling whoever asked to hear of it', async () => {
@@ -140,14 +181,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const spaces = build(h);
 
     await spaces.members.loadSpaces();
-    // Held as the shared space it is, and its record now says where it lives.
-    expect(spaces.members.mySpaces().map((space) => [space.uuid, space.url])).toEqual([['ds-s', 'orchard']]);
     await flush();
+    // Its record now says where it lives, and the list reads it again: held as the shared space it is.
     expect((await Space.findAll(handle, { where: { url: 'orchard' } })).map((space) => space.uuid)).toEqual(['ds-s']);
+    expect(spaces.members.mySpaces().map((space) => [space.uuid, space.url])).toEqual([['ds-s', 'orchard']]);
 
     // Once: a later read finds it by its address and writes nothing.
     const update = vi.spyOn(getEntity('Space') as unknown as { update: (...a: unknown[]) => unknown }, 'update');
     await build(h).members.loadSpaces();
+    await flush();
     expect(update).not.toHaveBeenCalled();
     update.mockRestore();
   });
@@ -171,7 +213,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('makes a space with its collection and its creator as its first admin', async () => {
     const h = await seeded();
     const spaces = build(h);
+    await spaces.members.loadSpaces();
     const id = await spaces.members.createSpace('Garden', 'Beds and paths', 'personal', 'hidden');
+    await flush();
     expect(id).toBeTruthy();
     const handle = (await h.datasets.get(id!)).handle;
     expect(((await Role.findAll(handle, {})) as Role[]).map((role) => role.slug)).toEqual([ADMIN_ROLE]);

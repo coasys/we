@@ -87,7 +87,16 @@ const COMMUNITY: ContractWorld = {
       name: 'Orchard',
       shared: true,
       members: [ADA],
-      records: [space('orchard', { name: 'Orchard', description: 'Trees', enabledViews: ['about', 'cards'] })],
+      records: [
+        // The collection everything top-level in the orchard hangs off.
+        { entity: 'CollectionBlock', id: 'urn:example:orchard-collection', fields: { kind: 'space' } },
+        space('orchard', {
+          name: 'Orchard',
+          description: 'Trees',
+          enabledViews: ['about', 'cards'],
+          root: 'urn:example:orchard-collection',
+        }),
+      ],
     },
     {
       id: 'notebook',
@@ -810,6 +819,21 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The space on screen, whether this person may change it, its defaults and this person’s settings.',
     address: '/space/garden',
     observe: [...SETTINGS, 'spaceSettings.myModuleSettings'],
+  }),
+  c({
+    id: 'space-settings.current-space-at-arrival',
+    contract: 'space-settings',
+    note: 'Arriving in a space the host lists, the space reads its listed row, collection included, before the backend answers anything.',
+    address: '/space/garden',
+    // Visited before, so nothing about the space but its record is still to be read on arrival.
+    setup: [
+      { action: 'navigation.navigateToSpace', args: ['orchard'] },
+      { action: 'navigation.navigateToSpace', args: ['garden'] },
+    ],
+    observe: ['spaceSettings.currentSpace'],
+    backend: 'held',
+    action: 'navigation.navigateToSpace',
+    args: ['orchard'],
   }),
   c({
     id: 'space-settings.read-outside-a-space',

@@ -781,7 +781,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     /** Hiding a section for yourself. Private, and never removes it for anybody else. */
     setViewVisible: hereOnly('space-settings', 2),
 
-    updateSpaceInCache: WIRING,
     loadSpaces: WIRING,
     prepareSpaceAt: WIRING,
   },

@@ -62,7 +62,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             fetchProfile: () => Promise.resolve(undefined),
             personOf,
           } as never,
-          spaces,
           onScreen: { currentSpace: onScreen },
         });
       }),

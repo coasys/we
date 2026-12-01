@@ -82,11 +82,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites({
-          ...h.ctx,
-          spaces,
-          onScreen: { currentSpace: onScreen, showOnScreen: () => {} },
-        });
+        const writes = createSpaceWrites(h.ctx);
         modules = createSpaceModules({
           ...h.ctx,
           templateStore: {
@@ -117,10 +113,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   }
 
   /** What the space on screen's record now says, as the live read would bring it. */
-  async function reread({ h, spaces, setOnScreen }: Built) {
+  async function reread({ h, setOnScreen }: Built) {
     const ds = await h.datasets.get('ds-a');
     const [stored] = await Space.findAll(ds.handle, {});
-    spaces.holdSpace(stored, ds);
     setOnScreen(stored);
   }
 

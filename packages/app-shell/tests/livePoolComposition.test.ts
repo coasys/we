@@ -1,7 +1,8 @@
 /**
  * Every live read in a composition goes through the backend's one pool: the stores' reads through
- * the entity stand-ins, a template's `$query` through the renderer's bindings, and the navigation read
- * of the space on screen. Composed as the app composes them, on the in-memory backend, with the
+ * the entity stand-ins, a template's `$query` through the renderer's bindings, the navigation read
+ * of the space on screen and the spaces list's part for it — one question, `spaceRowQuery`, so one
+ * subscription. Composed as the app composes them, on the in-memory backend, with the
  * backend's own subscriptions counted where it opens them: the class's `query`, which only the pool
  * calls.
  */
@@ -12,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { followLive } from '../src/shared/followLive';
 import { withPredictedReads } from '../src/shared/predictedBindings';
-import { spaceSelfWhere } from '../src/shared/spaceSync';
+import { spaceRowQuery } from '../src/shared/spaceSync';
 import { backendFor, compose, type ContractWorld, type Host, neutralContractHost } from './support/contractHost';
 
 const WORLD: ContractWorld = {
@@ -22,8 +23,8 @@ const WORLD: ContractWorld = {
   ],
 };
 
-/** What the navigation read of the space on screen asks — and what a template asking it writes. */
-const SPACE_ROW = { where: { uuid: 'garden' }, include: { location: true, taskStates: true } };
+/** What the navigation read and the spaces list ask of the space on screen. */
+const SPACE_ROW = spaceRowQuery({ id: 'garden' });
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -73,17 +74,23 @@ function templateQuery(ports: Ports, handle: unknown, query: Record<string, unkn
 }
 
 describe("a composition's live reads", () => {
-  it('ask one question once: the navigation read, a store read and a template $query of it', async () => {
+  it('ask one question once: the navigation read, the spaces list, a store read and a template $query of it', async () => {
     const ports = await backendFor(WORLD);
     const opens = vi.spyOn(getEntity('Space') as unknown as { query: (...a: unknown[]) => unknown }, 'query');
     const { host } = await boot(ports);
     await vi.waitFor(() => expect(currentSpace(host)?.name).toBe('Garden'));
+    // The spaces list follows the space on screen live, through the same subscription.
+    await vi.waitFor(() =>
+      expect((host.bag.navigation.mySpaces as () => { name?: string }[])().map((space) => space.name)).toEqual([
+        'Garden',
+      ]),
+    );
     const handle = (await ports.lifecycle.get('garden'))!.handle;
     expect(gardenOpens(opens)).toHaveLength(1);
 
     // A store asking the same question, through the entity stand-in. The rows are every reader's,
     // so a store is handed them frozen, in a development build.
-    const store = Space.query(handle, { where: spaceSelfWhere({ id: 'garden' }), include: SPACE_ROW.include });
+    const store = Space.query(handle, SPACE_ROW);
     const storePage = await store.first;
     expect(storePage.results.map((row) => row.name)).toEqual(['Garden']);
     expect(Object.isFrozen(storePage.results[0])).toBe(true);
@@ -139,9 +146,11 @@ describe("a composition's live reads", () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { host, env } = await boot(ports);
 
-    // The navigation read could not open: nothing is on screen yet.
+    // The navigation read could not open, and nor could the list's part for the space, which asks
+    // the same question: the space shows its stored record, read once.
     await vi.waitFor(() => expect(refused).toBe(1));
-    expect(currentSpace(host)).toBeNull();
+    await vi.waitFor(() => expect(currentSpace(host)?.name).toBe('Garden'), { timeout: 400 });
+    expect(refused).toBe(1);
 
     // A store following the same question meanwhile, with what it is told.
     const handle = (await ports.lifecycle.get('garden'))!.handle;
@@ -158,8 +167,8 @@ describe("a composition's live reads", () => {
     open.push({ dispose: stop });
 
     // The pool opens the question again on its backoff, and both readers get its page.
-    await vi.waitFor(() => expect(currentSpace(host)?.name).toBe('Garden'), { timeout: 4000 });
-    await vi.waitFor(() => expect(applied).toEqual([['Garden']]));
+    await vi.waitFor(() => expect(applied).toEqual([['Garden']]), { timeout: 4000 });
+    expect(currentSpace(host)?.name).toBe('Garden');
     expect(settled).toEqual([false, true]);
     expect(refused).toBe(2);
     expect(warn.mock.calls.flat().join(' ')).toMatch(/could not watch the space on screen/);

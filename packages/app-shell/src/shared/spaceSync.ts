@@ -151,6 +151,45 @@ export function spaceSelfWhere(ds: { id: string; sharedId?: string }): { url: st
   return ds.sharedId ? { url: ds.sharedId } : { uuid: ds.id };
 }
 
+/**
+ * How a dataset's own Space record is read, wherever it is read: the record, with its place and the
+ * order of its task states.
+ *
+ * One question, so the spaces list's part for the space on screen, the navigation read of it and a
+ * template's `$query` asking the same are one subscription at the backend — live reads are pooled
+ * by their question, and a second spelling of it would be a second subscription.
+ */
+export function spaceRowQuery(ds: { id: string; sharedId?: string }): {
+  where: { url: string } | { uuid: string };
+  include: { location: true; taskStates: true };
+} {
+  return { where: spaceSelfWhere(ds), include: { location: true, taskStates: true } };
+}
+
+/** A to-one relation's id: the id itself, or the record when the read included it. '' for none. */
+export function relationId(value: unknown): string {
+  if (typeof value === 'string') return value;
+  const id = (value as { id?: unknown } | null | undefined)?.id;
+  return typeof id === 'string' ? id : '';
+}
+
+/**
+ * The collection of the space a dataset is (`Space.root`): off the row `spaces` holds for it — the
+ * spaces list holds one for every space it has read — or read once where it holds none. '' for a
+ * dataset that is no space, or a space without one.
+ */
+export async function spaceRootIn(
+  handle: unknown,
+  datasets: readonly { id: string; sharedId?: string; handle: unknown }[],
+  spaces: readonly Space[],
+): Promise<string> {
+  const ds = datasets.find((d) => d.handle === handle);
+  const listed = ds ? spaces.find((space) => isSpaceSelf(space, ds)) : undefined;
+  if (listed) return relationId(listed.root);
+  const space = await Space.findOne(handle, ds ? { where: spaceSelfWhere(ds) } : {}).catch(() => null);
+  return relationId(space?.root);
+}
+
 /** Companion predicate for matching an already-fetched Space against a dataset — see spaceSelfWhere. */
 export function isSpaceSelf(space: Pick<Space, 'uuid' | 'url'>, ds: { id: string; sharedId?: string }): boolean {
   return ds.sharedId ? space.url === ds.sharedId : space.uuid === ds.id;
@@ -176,15 +215,28 @@ const addressed = new WeakSet<object>();
  */
 export function withSpaceAddress(ds: { id: string; sharedId?: string; handle: DatasetProxy }, self: Space): Space {
   if (!ds.sharedId || self.url || self.uuid !== ds.id) return self;
-  const key = ds.handle as object;
-  if (!addressed.has(key)) {
-    addressed.add(key);
-    void Space.update(ds.handle, self.id, { url: ds.sharedId }).catch((error: unknown) => {
-      addressed.delete(key);
-      console.warn('SpaceStore: could not write a shared space’s address onto its record', error);
-    });
-  }
+  void giveSpaceAddress(ds, self);
   return withFields(self, { url: ds.sharedId });
+}
+
+/**
+ * Write a shared space's address onto the creator's own record that lacks it — see
+ * `withSpaceAddress` — once per dataset while it is being written. Resolves when the write has
+ * landed, or failed and been reported, so a caller not reading through the space's policy can read
+ * the record again after it.
+ */
+export async function giveSpaceAddress(
+  ds: { id: string; sharedId?: string; handle: DatasetProxy },
+  self: Space,
+): Promise<void> {
+  if (!ds.sharedId || self.url || self.uuid !== ds.id) return;
+  const key = ds.handle as object;
+  if (addressed.has(key)) return;
+  addressed.add(key);
+  await Space.update(ds.handle, self.id, { url: ds.sharedId }).catch((error: unknown) => {
+    addressed.delete(key);
+    console.warn('SpaceStore: could not write a shared space’s address onto its record', error);
+  });
 }
 
 /** `space` with `fields` written over it, as a new object of the same class — so a signal holding it notifies. */

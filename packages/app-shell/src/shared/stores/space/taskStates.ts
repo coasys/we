@@ -159,15 +159,14 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   /*
     The community's chosen order — a separate fact from which states exist, see `Space.taskStates`.
 
-    Read through an `include` on a fresh fetch rather than off a copy of the space record. A copy is
-    whatever the last push carried, and reading one made by an optimistic write handed back the order
-    from *before* the write — the list snapped to the old arrangement, then never caught up. A
-    hydrated include goes through the backend's ordered read, so what comes back is the arrangement
-    as every peer would read it.
+    Taken from a record the space's own live read pushed: the read includes `taskStates`, and a push
+    is the backend's hydrated, ordered read made after the change it reports — how a peer's reorder
+    reaches this screen, and this agent's own: `core.reorderTaskStates` sets the relation, and its
+    write is drawn by the live read from the moment it is invoked, and withdrawn if it fails.
 
-    Re-run whenever the space record changes, which is how a peer's reorder reaches this screen, and
-    how this agent's own: `core.reorderTaskStates` sets the relation, and its write is drawn by the
-    live read of the record from the moment it is invoked, and withdrawn if it fails.
+    Never from the row the spaces list held when the space came on screen, which is what the space
+    on screen shows until that push: the list's row may predate a reorder. Until the push the order
+    is left as it was, and nothing is read for it.
   */
 
   /** The state order a pushed record carries, or null for a record that is not a push or carries none. */
@@ -176,33 +175,14 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     return taskStateIds(space.taskStates);
   }
 
-  async function loadTaskStateOrder(spaceId: string): Promise<void> {
-    const dataset = datasetStore.currentDataset()?.handle;
-    if (!dataset) return;
-    try {
-      const record = await Space.findOne(dataset, { where: { id: spaceId }, include: { taskStates: true } });
-      if (currentSpace()?.id !== spaceId) return; // moved on while loading
-      setTaskStateOrder(taskStateIds(record?.taskStates));
-    } catch (error) {
-      console.warn('SpaceStore: could not read the task state order', error);
-    }
-  }
-
   effect(() => {
     const space = currentSpace();
     if (!space?.id) {
       setTaskStateOrder([]);
       return;
     }
-    /*
-      A record the live read pushed carries the order already: the read includes `taskStates`, and a
-      push is the backend's hydrated, ordered read made after the change it reports — the same answer
-      the fresh read below gets. A copy this store made for an optimistic write is not a push, and its
-      `taskStates` may predate a reorder, so that one is read fresh.
-    */
     const pushed = pushedTaskStateOrder(space);
     if (pushed) setTaskStateOrder(pushed);
-    else untrack(() => void loadTaskStateOrder(space.id));
   });
 
   /**

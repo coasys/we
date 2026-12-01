@@ -102,7 +102,7 @@ export interface TaskStateWorkflowDeps extends Pick<
   taskStatesRead: Accessor<boolean>;
   /** The models the space on screen adopted, whose declarations say which field holds a record's state. */
   shapes?: Accessor<SpaceShapeView[]>;
-  writes: Pick<SpaceWrites, 'publishSpaceFields' | 'reportSpaceSave'>;
+  writes: Pick<SpaceWrites, 'reportSpaceSave'>;
   /** Whether this agent administers the space on screen — the roles' answer. */
   canAdministerCurrentSpace: () => boolean;
   /** The space's task workflow as the board draws it — the app's one, published here. */
@@ -128,7 +128,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     watches,
   } = deps;
   const { memo, effect, untrack, onCleanup } = reactivity;
-  const { publishSpaceFields, reportSpaceSave } = writes;
+  const { reportSpaceSave } = writes;
 
   /*
     The space's task states as a workflow — see `shared/taskWorkflow.ts` for when a space has one and
@@ -646,8 +646,8 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   );
 
   /**
-   * Put a workflow away or bring it back — `core.setWorkflowArchived`, cached and republished the
-   * way every setting on the space is.
+   * Put a workflow away or bring it back — `core.setWorkflowArchived`, drawn on the space's record
+   * from the moment it is invoked, as every setting on the space is.
    */
   async function setWorkflowArchived(name: string, archived: boolean): Promise<void> {
     const ds = datasetStore.currentDataset();
@@ -655,18 +655,12 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     if (!ds || !space) return;
     if (!canAdministerCurrentSpace()) throw new Error('Only whoever administers this space can archive its workflows');
     if (!name || idListOf(space.archivedWorkflows).includes(name) === archived) return;
-    let written: string[];
     try {
-      written = await deps.runCore<string[]>(
-        'setWorkflowArchived',
-        { space: space.id, workflow: name, archived },
-        ds.handle,
-      );
+      await deps.runCore<string[]>('setWorkflowArchived', { space: space.id, workflow: name, archived }, ds.handle);
     } catch (error) {
       reportSpaceSave('archivedWorkflows', error);
       throw error;
     }
-    publishSpaceFields(ds, { archivedWorkflows: written });
   }
 
   const members: Pick<SpaceStore, 'taskWorkflowEnabled' | 'archivedWorkflows' | 'setWorkflowArchived'> = {

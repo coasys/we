@@ -58,7 +58,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
         states = createSpaceTaskStates({
           ...h.ctx,
-          onScreen: { currentSpace: onScreen, pushedOnScreen: () => false },
+          // Every record shown here stands for one the space's own live read delivered.
+          onScreen: { currentSpace: onScreen, pushedOnScreen: () => true },
         });
       }),
     );
@@ -138,7 +139,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const space = built.spaces.heldSpace(ds)!;
     await built.op('reorderTaskStates', { space: space.id, slugs: ['done', 'to-do'] });
     // As the live read of the record brings it — drawn from the press on, in the composed store.
-    built.setOnScreen((await Space.findAll(ds.handle, { where: { uuid: 'ds-a' } }))[0]);
+    built.setOnScreen((await Space.findAll(ds.handle, { where: { uuid: 'ds-a' }, include: { taskStates: true } }))[0]);
     await flush();
     expect(built.states.members.taskStates().map((s) => s.slug)).toEqual(['done', 'to-do']);
   });
