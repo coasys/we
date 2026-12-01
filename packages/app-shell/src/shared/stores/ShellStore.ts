@@ -221,7 +221,7 @@ export interface ShellStore {
   provideAgentDid: (did: () => string | undefined) => void;
   toggleSpaceSettings: () => void;
   /**
-   * Open the panel, optionally on a named tab — `'about'`, `'features'`, `'vocabulary'`.
+   * Open the panel, optionally on a named tab — `'about'`, `'features'`, `'vocabulary'`, `'workflows'`.
    *
    * The tab argument is what lets a control elsewhere point at the setting it is about instead of
    * naming it in prose and leaving the reader to find it. See `spaceSettingsTab`.

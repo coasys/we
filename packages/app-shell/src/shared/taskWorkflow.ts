@@ -275,21 +275,15 @@ export type MoveOutcome =
   'moved' | 'already-there' | 'waiting' | 'already-approved' | 'not-allowed' | 'unmet' | 'stalled' | 'slow';
 
 /**
- * A move asked for: where to, and — for a record of the task workflow — what to arrange alongside it.
+ * A move asked for: where to, and where the record stands.
  *
  * - `from`: where the record stands, for a workflow that has not seen it yet. Absent: where the
  *   workflow has it, else what the record's state field holds.
- * - `column`, `leave`, `ids`: the board the move was made on — the column it joins, the column it
- *   leaves and the joined column's order with the record where it was dropped. Given, the record's
- *   state and its place on the board are written together, as one move (`core.moveCard`).
  * - `note`: a word with the ask, where the backend keeps one.
  */
 export interface RecordMove {
   to: string;
   from?: string;
-  ids?: string[];
-  column?: string;
-  leave?: string;
   note?: string;
 }
 

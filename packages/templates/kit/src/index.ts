@@ -75,7 +75,15 @@ export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
 export { profileEditor, profilePage } from './we/profile.ts';
-export { FLOWS_LOCALS, workflowsPage, workflowsSection } from './we/workflows.ts';
+export {
+  ADDRESS_FLOW,
+  type FlowChoice,
+  FLOWS_LOCALS,
+  LOCAL_FLOW,
+  workflowsPage,
+  workflowsSection,
+} from './we/workflows.ts';
+export { WORKFLOW, WORKFLOW_HISTORY } from './we/workflowView.ts';
 export {
   canvasEditing,
   CANVAS_CARDS_PER_KIND,

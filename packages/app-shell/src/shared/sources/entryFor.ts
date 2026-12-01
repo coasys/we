@@ -4,7 +4,7 @@
  *
  * A state that asks for agreement cannot be the state a task is born in: that would be a way round
  * the question, and the write check refuses it. So the task starts in the first state that asks for
- * nothing, and the template asks for the column's state once it exists (`workflowStore.moveRecord`).
+ * nothing, and the template asks for the column's state once it exists (`workflows.move`).
  * The same answer the task workflow gives a move that has no state to start from
  * (`entryStateFor` in `taskWorkflow.ts`).
  */

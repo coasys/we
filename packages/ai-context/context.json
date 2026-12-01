@@ -6656,6 +6656,53 @@
       }
     },
     {
+      "name": "workflows",
+      "state": {
+        "workflowsAvailable": {
+          "type": "boolean"
+        },
+        "capabilities": {
+          "type": "object"
+        },
+        "list": {
+          "type": "array",
+          "properties": ["name", "label", "editable", "records", "running", "archived", "entities", "steps", "moves"]
+        },
+        "listLoaded": {
+          "type": "boolean"
+        },
+        "runs": {
+          "type": "object"
+        },
+        "byRecord": {
+          "type": "object"
+        },
+        "details": {
+          "type": "object"
+        },
+        "history": {
+          "type": "object"
+        }
+      },
+      "actions": ["start", "move", "withdraw", "loadHistory"],
+      "homes": {
+        "workflowsAvailable": "workflowStore",
+        "capabilities": "workflowStore",
+        "list": "workflowStore",
+        "listLoaded": "workflowStore",
+        "runs": "workflowStore",
+        "byRecord": "workflowStore",
+        "details": "workflowStore",
+        "history": "workflowStore",
+        "start": "workflowStore",
+        "move": "workflowStore",
+        "withdraw": "workflowStore",
+        "loadHistory": "workflowStore"
+      },
+      "ambient": ["loadHistory"],
+      "needsArgs": ["start", "move", "withdraw", "loadHistory"]
+    },
+    {
       "name": "accountStore",
       "state": {
         "canManageAccounts": {
@@ -8399,10 +8446,6 @@
         "interpretationTargets": {
           "type": "array"
         },
-        "taskRuns": {
-          "type": "array",
-          "properties": ["record", "state", "since", "waiting", "stalled"]
-        },
         "policy": {
           "type": "object",
           "properties": ["loaded", "preset", "permissions", "frozen", "me", "roles", "sentences"]
@@ -8420,7 +8463,6 @@
         "setAgentModuleSetting",
         "setModuleInstalled",
         "launchModule",
-        "setWorkflowArchived",
         "createRole",
         "grantRole",
         "revokeRole",
@@ -8464,13 +8506,11 @@
         "setAttending": "content",
         "setModuleInstalled": "agent",
         "setPolicyPreset": "space-settings",
-        "setWorkflowArchived": "space-settings",
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
         "spaceList": "navigation",
         "spaceModuleSettings": "space-settings",
         "starterChoices": "space-admin",
-        "taskRuns": "content",
         "unreadNodeIds": "content",
         "uploadFile": "content"
       },
@@ -8487,7 +8527,6 @@
         "setAgentModuleSetting",
         "setModuleInstalled",
         "launchModule",
-        "setWorkflowArchived",
         "createRole",
         "grantRole",
         "revokeRole",
@@ -8727,33 +8766,7 @@
     {
       "name": "workflowStore",
       "state": {
-        "available": {
-          "type": "boolean"
-        },
-        "capabilities": {
-          "type": "object"
-        },
-        "canEdit": {
-          "type": "boolean"
-        },
-        "workflows": {
-          "type": "array",
-          "properties": ["name", "label", "editable", "records", "running", "managedBy", "archived", "steps", "moves"]
-        },
-        "workflowsLoaded": {
-          "type": "boolean"
-        },
-        "startable": {
-          "type": "array",
-          "properties": ["name", "label", "entities"]
-        },
-        "open": {
-          "type": "object"
-        },
         "draft": {
-          "type": "object"
-        },
-        "recordWorkflows": {
           "type": "object"
         },
         "active": {
@@ -8774,12 +8787,6 @@
         }
       },
       "actions": [
-        "openWorkflow",
-        "closeWorkflow",
-        "loadHistory",
-        "startWorkflow",
-        "moveRecord",
-        "withdrawRecord",
         "newWorkflow",
         "editWorkflow",
         "cancelDraft",
@@ -8806,21 +8813,12 @@
         "addEvidence": "view-state",
         "addException": "view-state",
         "addStep": "view-state",
-        "available": "content",
-        "canEdit": "content",
         "cancelDraft": "view-state",
-        "capabilities": "content",
-        "closeWorkflow": "view-state",
         "deleteWorkflow": "space-settings",
         "draft": "view-state",
         "editWorkflow": "view-state",
-        "loadHistory": "content",
-        "moveRecord": "content",
         "moveStep": "view-state",
         "newWorkflow": "view-state",
-        "open": "content",
-        "openWorkflow": "view-state",
-        "recordWorkflows": "content",
         "removeEvidence": "view-state",
         "removeException": "view-state",
         "removeStep": "view-state",
@@ -8830,17 +8828,9 @@
         "setDraftHint": "view-state",
         "setDraftLabel": "view-state",
         "setRule": "view-state",
-        "startWorkflow": "content",
-        "startable": "content",
-        "updateStep": "view-state",
-        "withdrawRecord": "content",
-        "workflows": "content",
-        "workflowsLoaded": "content"
+        "updateStep": "view-state"
       },
       "ambient": [
-        "openWorkflow",
-        "closeWorkflow",
-        "loadHistory",
         "newWorkflow",
         "editWorkflow",
         "cancelDraft",
@@ -8861,12 +8851,8 @@
       ],
       "destructive": ["deleteWorkflow"],
       "needsArgs": [
-        "openWorkflow",
-        "loadHistory",
-        "startWorkflow",
-        "moveRecord",
-        "withdrawRecord",
         "newWorkflow",
+        "editWorkflow",
         "deleteWorkflow",
         "setDraftLabel",
         "setDraftHint",

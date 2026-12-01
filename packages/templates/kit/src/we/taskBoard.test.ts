@@ -295,9 +295,26 @@ describe('a task board in a space that asks for agreement', () => {
     expect(json).toContain('.workflow[card.id]].filter(w, w)');
     // Agreeing is asking for the same move; withdrawing takes this agent's vote back.
     expect(json).toContain(
-      '"$invoke":"workflowStore.moveRecord","args":["TaskStates",{"$":"card.id"},{"$":"{ to: wait.to }"}]',
+      '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"card.id"},{"$":"wait.to"}]',
     );
-    expect(json).toContain('"$invoke":"workflowStore.withdrawRecord","args":["TaskStates",{"$":"card.id"}]');
+    expect(json).toContain('"$invoke":"workflows.withdraw","args":[{"$":"vocabulary.taskFlow"},{"$":"card.id"}]');
+    // The runs the board reads its waiting moves from are the task workflow's, through the contract.
+    expect(json).toContain('runs: workflows.runs[vocabulary.taskFlow]');
+    expect(json).not.toContain('spaceStore.taskRuns');
+  });
+
+  it('asks for a drop into a bound column, and places the card only once the move has happened', () => {
+    // Where the space's states ask for agreement: the task workflow is asked, and the card placed on `moved`.
+    expect(json).toContain(
+      '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"arg.detail.id"},{"$":"find(local.columns, { id: arg.detail.to }).slug"}]',
+    );
+    expect(json).toContain(
+      '"onSuccess":[{"$if":{"condition":{"$":"result == \'moved\' || result == \'already-there\'"},"then":{"$invoke":"ops.core.moveCard"',
+    );
+    // Where they ask for none, and into a lane, the drop is the card's move alone.
+    expect(json).toContain(
+      '"condition":{"$":"find(local.columns, { id: arg.detail.to }).slug && vocabulary.taskFlow"}',
+    );
     expect(json).toContain('"condition":{"$":"wait.canApprove"}');
     expect(json).toContain('"condition":{"$":"wait.mine"}');
   });

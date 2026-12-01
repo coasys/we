@@ -11,7 +11,7 @@
  * reads the parts here and this surface fronts it, so it is built here and returned in `parts` for the
  * composition to hand on.
  */
-import type { AgentProfileSummary, WorkflowItem } from '@we/backend-shared';
+import type { AgentProfileSummary } from '@we/backend-shared';
 import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView } from '@we/schema-shared';
@@ -420,19 +420,10 @@ export interface SpaceStore {
    */
   taskFlow: Accessor<string | undefined>;
   /**
-   * The runs of this space's task workflow, where its states ask for agreement: which state each task
-   * is in by the workflow's reckoning, and the moves waiting on approval. What a board passes to
-   * `arrangedBoard` as `runs`. Nothing where the states ask for no agreement, or before the workflow
-   * has been read.
-   */
-  taskRuns: Accessor<WorkflowItem[] | undefined>;
-  /**
    * The workflows this space has put away, by name (`Space.archivedWorkflows`). An archived workflow keeps its
    * records, which still show and can still finish, but is not offered for starting on anything new.
    */
   archivedWorkflows: Accessor<string[]>;
-  /** Put a workflow away, or bring it back. Only whoever administers the space; rejects otherwise. */
-  setWorkflowArchived: (name: string, archived: boolean) => Promise<void>;
   navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
   openRecordRef: (ref: string) => Promise<void>;
   /** Whether this agent may change what every member of that space sees. */
@@ -681,7 +672,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     taskStates: vocabulary.taskStates,
     taskStatesRead: vocabulary.taskStatesRead,
     shapes: shapeStore.spaceShapes,
-    writes,
     canAdministerCurrentSpace,
     watches: deps.workflowWatches,
   });
@@ -792,6 +782,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ...modules.hostSteps,
         ...extraction.hostSteps,
         ...taskStates.hostSteps,
+        ...taskWorkflow.hostSteps,
         ...content.hostSteps,
         ...details.hostSteps,
       },

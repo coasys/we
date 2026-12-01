@@ -11,6 +11,7 @@ import type {
   ContractCaseInput,
   ContractWorld,
   WorldRecord,
+  WorldWorkflow,
 } from '../../../../app-shell/tests/support/contractHost.ts';
 
 export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
@@ -26,7 +27,8 @@ export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
     | 'space-settings'
     | 'appearance'
     | 'vocabulary'
-    | 'entities';
+    | 'entities'
+    | 'workflows';
   /** What the case shows, in a sentence. */
   note: string;
 }
@@ -275,6 +277,66 @@ const ENTITIES = [
   'entities.entitiesLoaded',
 ];
 
+const task = (id: string, title: string, status: string): WorldRecord => ({
+  entity: 'TaskBlock',
+  id: `urn:example:task-${id}`,
+  fields: { title, status },
+});
+const T1 = 'urn:example:task-t1';
+const T2 = 'urn:example:task-t2';
+const T3 = 'urn:example:task-t3';
+
+/** Two steps, one move: a task drafted, then published by whoever asks. */
+const REVIEW: WorldWorkflow['definition'] = {
+  name: 'review',
+  entities: ['TaskBlock'],
+  states: [{ name: 'draft' }, { name: 'published' }],
+  transitions: [{ from: 'draft', to: 'published' }],
+};
+
+/** A step two people have to agree to before a record enters it. */
+const SIGNOFF: WorldWorkflow['definition'] = {
+  name: 'signoff',
+  entities: [],
+  states: [{ name: 'proposed' }, { name: 'agreed', requires: [{ kind: 'approvals', count: 2 }] }],
+  transitions: [{ from: 'proposed', to: 'agreed' }],
+};
+
+/**
+ * The garden running its workflows: a task in review and one published, a record waiting on a second
+ * person's agreement that Ada asked for, one this person asked for themselves, and a workflow put away
+ * with a record still in it.
+ */
+const withWorkflows = (base: ContractWorld): ContractWorld => ({
+  ...base,
+  spaces: base.spaces!.map((s) =>
+    s.id === 'garden'
+      ? {
+          ...s,
+          records: [
+            ...s.records!.map((r) =>
+              r.entity === 'Space' ? { ...r, fields: { ...r.fields, archivedWorkflows: ['retired'] } } : r,
+            ),
+            task('t1', 'Edge the beds', 'todo'),
+            task('t2', 'Order seed', 'todo'),
+            task('t3', 'Mend the gate', 'todo'),
+          ],
+          workflows: [
+            { definition: REVIEW, runs: [{ record: T1 }, { record: T3, asks: [{ as: ADA, to: 'published' }] }] },
+            {
+              definition: SIGNOFF,
+              runs: [
+                { record: T2, asks: [{ as: ADA, to: 'agreed' }] },
+                { record: T1, asks: [{ as: ME, to: 'agreed' }] },
+              ],
+            },
+            { definition: { ...REVIEW, name: 'retired' }, runs: [{ record: T2 }] },
+          ],
+        }
+      : s,
+  ),
+});
+
 /** The worlds the cases start from, by name. */
 export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   community: COMMUNITY,
@@ -324,6 +386,16 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
     ...COMMUNITY,
     spaces: COMMUNITY.spaces!.map((s) => (s.id === 'garden' ? { ...s, models: [SIGHTING] } : s)),
   },
+  // The garden running workflows of its own.
+  workflows: withWorkflows(COMMUNITY),
+  // The same, with a state that asks two people to agree: the host keeps a workflow of its states too.
+  'task-flow': withWorkflows(
+    withVocabulary(null, [
+      ...VOCABULARY_RECORDS.filter((r) => r.entity !== 'TaskState'),
+      taskState('todo', { name: 'To do', semantic: 'open' }),
+      taskState('done', { name: 'Done', semantic: 'done', approvals: 2 }),
+    ]),
+  ),
 };
 
 type Shape = Omit<ContractCase, 'world'> & { world?: string };
@@ -1271,6 +1343,101 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['entities.displays'],
     action: 'ops.core.createTaskState',
     args: [{ space: GARDEN, name: 'Shipped', semantic: 'done' }],
+  }),
+
+  // ── workflows ─────────────────────────────────────────────────────────────
+  c({
+    id: 'workflows.listed',
+    contract: 'workflows',
+    note: 'Every workflow the space has, one put away included; the records going through each one not put away, where each stands, and what is waiting on it.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: [
+      'workflows.workflowsAvailable',
+      'workflows.list',
+      'workflows.listLoaded',
+      'workflows.runs',
+      'workflows.byRecord',
+      'workflows.details',
+    ],
+  }),
+  c({
+    id: 'workflows.capabilities',
+    contract: 'workflows',
+    note: 'What the backend holding the space can enforce, and how.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.capabilities'],
+  }),
+  c({
+    id: 'workflows.start',
+    contract: 'workflows',
+    note: 'Starting a record on a workflow puts it at the first step.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.start',
+    args: ['review', T2],
+  }),
+  c({
+    id: 'workflows.move-moved',
+    contract: 'workflows',
+    note: 'A move nothing has to agree to happens, and the call answers that it moved.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.move',
+    args: ['review', T1, 'published'],
+  }),
+  c({
+    id: 'workflows.move-waiting',
+    contract: 'workflows',
+    note: 'A move into a step two people have to agree to waits on the second, and the call answers that it is waiting.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.move',
+    args: ['signoff', T3, 'agreed'],
+  }),
+  c({
+    id: 'workflows.agree-is-move',
+    contract: 'workflows',
+    note: 'Agreeing with a move somebody else asked for is asking for the same move: the second ask makes it happen.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.move',
+    args: ['signoff', T2, 'agreed'],
+  }),
+  c({
+    id: 'workflows.withdraw',
+    contract: 'workflows',
+    note: 'Taking back this person’s own ask leaves nothing waiting on the record.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.withdraw',
+    args: ['signoff', T1],
+  }),
+  c({
+    id: 'workflows.history',
+    contract: 'workflows',
+    note: 'A record’s moves, read when asked for, under its workflow: from where to where, and who agreed.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.history'],
+    action: 'workflows.loadHistory',
+    args: ['review', T3],
+  }),
+  c({
+    id: 'workflows.task-flow-in-runs',
+    contract: 'workflows',
+    note: 'A task asked into a state two people have to agree to goes through the workflow the host keeps from the space’s states, which is in the runs and the record’s workflows like any other.',
+    world: 'task-flow',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.move',
+    args: [{ $read: ['vocabulary.taskFlow'] }, T1, 'done'],
   }),
 ];
 

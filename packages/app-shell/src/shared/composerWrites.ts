@@ -13,7 +13,7 @@ import type { ComposerWrites } from '@we/block-shared';
 import type { Operations } from './invokeOperation';
 import { entryFor } from './sources/entryFor';
 import { canFrom, type SpacePolicyView } from './spacePolicy';
-import type { RecordMove } from './taskWorkflow';
+import { TASK_WORKFLOW } from './taskWorkflow';
 import type { Toasts } from './toasts';
 
 export interface ComposerWritesDeps {
@@ -28,13 +28,10 @@ export interface ComposerWritesDeps {
    */
   taskStates: () => unknown;
   taskFlow: () => string | undefined;
-  /** The one ask for a task's state (`workflowStore.moveRecord`). */
-  moveRecord: (workflow: string, record: string, move: RecordMove) => Promise<unknown>;
+  /** The one ask for a task's state (`workflowStore.move`, which templates call as `workflows.move`). */
+  move: (workflow: string, record: string, to: string) => Promise<unknown>;
   toasts: Pick<Toasts, 'warning' | 'error'>;
 }
-
-/** The workflow a task's state moves through. */
-const TASK_STATES = 'TaskStates';
 
 export function createComposerWrites(deps: ComposerWritesDeps): ComposerWrites {
   return {
@@ -54,7 +51,7 @@ export function createComposerWrites(deps: ComposerWritesDeps): ComposerWrites {
       return !policy?.loaded || canFrom(policy, `${block.entity}.edit`, block);
     },
     stateEntry: (state) => entryFor({ to: state, states: deps.taskStates(), enabled: Boolean(deps.taskFlow()) }),
-    moveState: (record, to) => deps.moveRecord(TASK_STATES, record, { to }),
+    moveState: (record, to) => deps.move(TASK_WORKFLOW, record, to),
     say: (message, tone) => (tone === 'warning' ? deps.toasts.warning(message, 8000) : deps.toasts.error(message)),
   };
 }

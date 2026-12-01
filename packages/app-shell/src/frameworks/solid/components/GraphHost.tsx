@@ -41,6 +41,7 @@ import { pretendPeopleAvailable } from '../../../shared/pretendPeople';
 import { moduleRegistry } from '../../../shared/registries/moduleRegistry';
 import { chromeBag } from '../../../shared/registries/templateBag';
 import { CANVAS_RECORD_CARD, type CanvasCard, canvasCard } from '../../../shared/shapes/canvasCard';
+import { TASK_WORKFLOW } from '../../../shared/taskWorkflow';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
 import { actAs, actingAs, pretendPeople, pretendSettings, setPretendCount } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
@@ -91,7 +92,8 @@ function WorkflowBadges(props: { node: GraphNode }) {
   const workflowStore = useStore('workflowStore');
   const workflows = createMemo(() => {
     const id = parseAddress(props.node.id)?.id;
-    return (id && workflowStore.recordWorkflows()[id]) || [];
+    // The task-state workflow's place is the card's state, which the card says already.
+    return ((id && workflowStore.byRecord()[id]) || []).filter((chip) => chip.workflow !== TASK_WORKFLOW);
   });
   return (
     <Show when={workflows().length}>

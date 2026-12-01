@@ -91,7 +91,7 @@ export const CLASS_GROUPS = `[${MODELS_GROUP}, ${BUILT_IN}].filter(g, g.key == '
 /** One of those groups by its key, as a list of it or of nothing — for the places that draw them apart. */
 export const classGroup = (key: 'models' | 'we'): string => `${CLASS_GROUPS}.filter(g, g.key == '${key}')`;
 /** The flows a record can go through: written, not put away — Social DNA's Flows. */
-export const FLOW_DEFINITIONS = 'workflowStore.workflows.filter(f, !f.archived)';
+export const FLOW_DEFINITIONS = 'workflows.list.filter(f, !f.archived)';
 
 /** How many classes there are. */
 export const CLASS_COUNT = `sum(${CLASS_GROUPS}.map(g, count(g.classes)))`;

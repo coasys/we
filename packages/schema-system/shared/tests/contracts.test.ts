@@ -11,7 +11,7 @@ import {
 } from '../src/contracts';
 
 describe('host contracts', () => {
-  it('are the nine, each versioned', () => {
+  it('are the ten, each versioned', () => {
     expect(HOST_CONTRACTS.map((p) => p.id)).toEqual([
       'navigation',
       'view-state',
@@ -22,6 +22,7 @@ describe('host contracts', () => {
       'appearance',
       'vocabulary',
       'entities',
+      'workflows',
     ]);
     for (const contract of HOST_CONTRACTS) expect(contract.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
@@ -43,6 +44,7 @@ describe('host contracts', () => {
       'appearance',
       'vocabulary',
       'entities',
+      'workflows',
     ]);
     expect(CONTRACT_NAMESPACES.size).toBe(HOST_CONTRACTS.length);
     for (const contract of HOST_CONTRACTS) {

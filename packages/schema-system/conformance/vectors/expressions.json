@@ -31,7 +31,8 @@
               "id": "it:1",
               "semantic": "assignee"
             }
-          ]
+          ],
+          "taskFlow": "tasks"
         },
         "identity": {
           "mutedDids": []
@@ -79,24 +80,32 @@
           },
           "templateSegments": ["channels"]
         },
-        "workflowStore": {
-          "startable": [
+        "workflows": {
+          "list": [
             {
               "name": "review",
               "label": "Review",
-              "entities": ["TaskBlock"]
+              "entities": ["TaskBlock"],
+              "archived": false
+            },
+            {
+              "name": "tasks",
+              "label": "Task states",
+              "entities": ["TaskBlock"],
+              "archived": false
             }
           ],
-          "recordWorkflows": {
+          "byRecord": {
             "row:1": [
               {
                 "workflow": "review"
+              },
+              {
+                "workflow": "tasks"
               }
             ]
           },
-          "open": {
-            "$undefined": true
-          }
+          "details": {}
         },
         "modules": {
           "transcribe": {
@@ -3103,11 +3112,11 @@
     {
       "id": "bundle.006",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "workflowStore.startable.filter(f, (navigation.params.cardType in f.entities || !count(f.entities)) && !(workflowStore.recordWorkflows[row.id] ?? []).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })",
+      "source": "workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow).filter(f, (navigation.params.cardType in f.entities || !count(f.entities)) && !((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "workflowStore.startable.filter(f, (navigation.params.cardType in f.entities || !count(f.entities)) && !(workflowStore.recordWorkflows[row.id] ?? []).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })"
+      "print": "workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow).filter(f, (navigation.params.cardType in f.entities || !count(f.entities)) && !(workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })"
     },
     {
       "id": "bundle.007",
@@ -3521,11 +3530,11 @@
     {
       "id": "bundle.040",
       "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
-      "source": "(workflowStore.open.steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })",
+      "source": "(workflows.details[navigation.params.flow].steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })",
       "env": "stock",
       "core": false,
       "result": [],
-      "print": "(workflowStore.open.steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })"
+      "print": "(workflows.details[navigation.params.flow].steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })"
     },
     {
       "id": "bundle.041",

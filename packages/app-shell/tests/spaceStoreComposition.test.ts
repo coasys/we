@@ -157,7 +157,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(parts.extraction.moduleHostServices.interpretationTargets).toBeTypeOf('function');
     expect(parts.extraction.interpretationEnroller).toBeTypeOf('function');
     expect(store.autoInterpret).toBe(parts.extraction.members.autoInterpret);
-    expect(store.setWorkflowArchived).toBe(parts.taskWorkflow.members.setWorkflowArchived);
     expect(parts.taskWorkflow.archivedWorkflows).toBe(store.archivedWorkflows);
   });
 

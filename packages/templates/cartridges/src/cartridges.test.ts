@@ -507,7 +507,7 @@ describe('the Coasys cartridge', () => {
       const roots: Record<string, unknown> = {
         navigation: { templateSegments: path, params, spacePath: '/space/s1' },
         spaceStore: { policy: { sentences: [] } },
-        workflowStore: { open: null },
+        workflows: { details: {} },
         shapeStore: { spaceShapes: [] },
         local: { others: 'dim', spaceLandmarks: [{ id: 'l1', name: 'canvas', node: 'c1' }] },
         ...extra,
@@ -566,10 +566,10 @@ describe('the Coasys cartridge', () => {
       expect(dims(at(['person'], { did: 'did:ada', view: 'canvas' }))).toEqual([
         { when: { 'data.author': { not: 'did:ada' } }, style: { opacity: FOCUS_DIM } },
       ]);
-      const open = { name: 'review', label: 'Review', records: [{ record: 't1' }, { record: 't2' }] };
-      expect(dims(at(['workflows'], { view: 'canvas' }, { workflowStore: { open } }))).toEqual([
-        { when: { 'data.recordId': { not: ['t1', 't2'] } }, style: { opacity: FOCUS_DIM } },
-      ]);
+      const review = { name: 'review', label: 'Review', records: [{ record: 't1' }, { record: 't2' }] };
+      expect(
+        dims(at(['workflows'], { view: 'canvas', flow: 'review' }, { workflows: { details: { review } } })),
+      ).toEqual([{ when: { 'data.recordId': { not: ['t1', 't2'] } }, style: { opacity: FOCUS_DIM } }]);
       // The Feed, and a record that is not a call, dim nothing.
       expect(dims(at([], { view: 'canvas' }))).toEqual([]);
       expect(dims(at(['record'], { kind: 'task', id: 't1', view: 'canvas' }))).toEqual([]);
@@ -917,13 +917,16 @@ describe('the Coasys cartridge', () => {
       );
       expect(select).toContain("startsWith(event.detail.value, 'run|')");
       // The id rides in `query`, so one carrying encoded characters reads back as itself.
-      expect(select).toContain("{ query: { card: split(event.detail.value, '|')[2] } }");
+      expect(select).toContain(
+        "{ query: { flow: split(event.detail.value, '|')[1], card: split(event.detail.value, '|')[2] } }",
+      );
       expect(select).not.toContain("'?card='");
-      const lit = (params: Record<string, string>) =>
-        at(['workflows'], params, { workflowStore: { open: { name: 'review' } } })({ $: SELECTED_EXPR });
-      expect(lit({ card: 'r1' })).toBe('run|review|r1');
+      // The flow shown is in the address, so the page and the tree read the same one.
+      const lit = (params: Record<string, string>) => at(['workflows'], params)({ $: SELECTED_EXPR });
+      expect(lit({ flow: 'review', card: 'r1' })).toBe('run|review|r1');
       // No record chosen: the flow's own row.
-      expect(lit({})).toBe('workflow|review');
+      expect(lit({ flow: 'review' })).toBe('workflow|review');
+      expect(lit({})).toBe('group|workflows');
     });
 
     /*
@@ -932,13 +935,13 @@ describe('the Coasys cartridge', () => {
     */
     it('opens Social DNA around a flow chosen, and only around that', () => {
       const rowOf = (value: string) => findNode(treeSection, (n) => (n.props as { value?: unknown })?.value === value)!;
-      const open = (value: string, openRows: string[], path: string[] = [], extra = {}) =>
-        at(path, {}, { local: { openRows }, ...extra })((rowOf(value).props as { open: unknown }).open);
+      const open = (value: string, openRows: string[], path: string[] = [], params = {}) =>
+        at(path, params, { local: { openRows } })((rowOf(value).props as { open: unknown }).open);
       expect(open('group|dna', ['group|dna'])).toBe(true);
       expect(open('group|dna', ['group|workflows'])).toBe(false);
       expect(open('dnagroup|flows', ['group|workflows'])).toBe(false);
       // A flow chosen on the flows page lights its row, so the rows above it open.
-      const chosen = { workflowStore: { open: { name: 'review' } } };
+      const chosen = { flow: 'review' };
       expect(open('group|dna', [], ['workflows'], chosen)).toBe(true);
       expect(open('dnagroup|flows', [], ['workflows'], chosen)).toBe(true);
       // Nothing saved and nothing chosen: closed.
@@ -1191,11 +1194,10 @@ describe('the Coasys cartridge', () => {
           { label: 'People', to: '/space/s1/people' },
           { label: 'Ada' },
         ]);
-        const open = { name: 'review', label: 'Review' };
-        expect(trailAt(route('/workflows'), ['workflows'], {}, { workflowStore: { open } })).toEqual([
-          { label: 'Flows', to: '/space/s1/workflows' },
-          { label: 'Review' },
-        ]);
+        const review = { name: 'review', label: 'Review' };
+        expect(
+          trailAt(route('/workflows'), ['workflows'], { flow: 'review' }, { workflows: { details: { review } } }),
+        ).toEqual([{ label: 'Flows', to: '/space/s1/workflows' }, { label: 'Review' }]);
         expect(trailAt(route('/workflows'), ['workflows'], {})).toEqual([{ label: 'Flows' }]);
         expect(trailAt(route('/calls'), ['calls'], {})).toEqual([{ label: 'Calls' }]);
       });

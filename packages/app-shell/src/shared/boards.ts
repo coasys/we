@@ -14,8 +14,10 @@
  * **The writes are declared operations** (`core.createBoard`, `core.moveCard` … in `@we/entities`'
  * manifest), so every host, an agent and a template make the same ones, and a template invokes them
  * itself: opening the space's board, adding a column or a task, arranging and removing one. A drop
- * into a column bound to a state is a move of the task through the task workflow
- * (`workflowStore.moveRecord` with the column), which writes the state and the arrangement together.
+ * into a column bound to a state, where the space's states ask for agreement, is a move of the task
+ * through the task workflow (`workflows.move`), which writes the state once it has happened, and
+ * `core.moveCard` chained on `moved` places the card; where they ask for none it is `core.moveCard`
+ * alone, which writes the state and the arrangement together.
  *
  * What stays here is the one board write only the host makes, because nobody asks for it: a board
  * for a container once extraction leaves work in it, invoked as the host invokes every operation, so

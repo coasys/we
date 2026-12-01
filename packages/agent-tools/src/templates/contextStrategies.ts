@@ -367,8 +367,9 @@ export interface SelectedReference {
  *
  * This is what makes a small model edit well. Given the entries up front it uses them; left to ask,
  * it does not — on a 4B, 0.1 reference calls a case against Sonnet's 1.2 (`aiInfra.ts`). `budget`
- * caps the entries' characters, since on a large template "every component it uses" is most of the
- * registry; what the cap leaves out is named, so it is still one lookup away.
+ * caps the characters of the entries and of the intro to each section they come from, since on a
+ * large template "every component it uses" is most of the registry; what the cap leaves out is
+ * named, so it is still one lookup away.
  */
 export function selectReference(
   reference: string,
@@ -393,6 +394,10 @@ export function selectReference(
     No one entry may take more than a share of the budget. A store's entry can run to nearly the
     whole of it, and taken greedily it would leave out every component the template uses; named
     instead, it is still one lookup away, and the components a change most often touches still fit.
+
+    A section's intro is printed above its first entry, so it is paid for with that entry. The stores
+    intro lists every host contract's members, and grows with each contract a host adds; left out of
+    the count, it pushed the answer past its budget by however much it had grown.
   */
   const largest = budget * ENTRY_SHARE;
   const priority: [Entries, string][] = [
@@ -402,15 +407,18 @@ export function selectReference(
   ];
   const kept = new Set<string>();
   const omitted: string[] = [];
+  const opened = new Set<Entries>();
   let left = budget;
   for (const [from, name] of priority) {
     const key = `${from === stores ? 's' : 'c'}:${name}`;
     const entry = from.entries.get(name);
     if (!entry || kept.has(key) || omitted.includes(name)) continue;
-    if (entry.length > left || entry.length > largest) omitted.push(name);
+    const cost = entry.length + (opened.has(from) ? 0 : from.intro.length);
+    if (cost > left || entry.length > largest) omitted.push(name);
     else {
       kept.add(key);
-      left -= entry.length;
+      opened.add(from);
+      left -= cost;
     }
   }
   const pick = (from: Entries, names: Set<string>, prefix: string) =>

@@ -1313,7 +1313,7 @@ export const seedBundles: Bundle[] = [
                         props: {
                           label: 'This space',
                           selected: {
-                            $: "((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna ? ((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? 'group|dna' : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'policy|') ? 'dnaprop|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') ? 'dna|model|' + split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : 'dnakind|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all')) : navigation.params.card && navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'] ? 'dna|model|' + navigation.params.cardType : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' ? 'call|' + navigation.params.id : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? 'person|' + navigation.params.did : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' ? (workflowStore.open ? (navigation.params.card ? 'run|' + workflowStore.open.name + '|' + navigation.params.card : 'workflow|' + workflowStore.open.name) : 'group|workflows') : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') in ['channels', 'calls', 'people'] ? 'group|' + (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') : 'channel|' + (navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root)",
+                            $: "((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna ? ((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? 'group|dna' : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'policy|') ? 'dnaprop|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') : startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') ? 'dna|model|' + split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : 'dnakind|' + (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all')) : navigation.params.card && navigation.params.cardType in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'] ? 'dna|model|' + navigation.params.cardType : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' ? 'call|' + navigation.params.id : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? 'person|' + navigation.params.did : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'group|workflows') : (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') in ['channels', 'calls', 'people'] ? 'group|' + (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') : 'channel|' + (navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root)",
                           },
                           onSelect: [
                             {
@@ -1342,17 +1342,14 @@ export const seedBundles: Bundle[] = [
                             {
                               $if: {
                                 condition: { $: "event.detail.value == 'group|workflows'" },
-                                then: [
-                                  { $invoke: 'workflowStore.closeWorkflow' },
-                                  {
-                                    $invoke: 'navigation.navigate',
-                                    args: [
-                                      {
-                                        $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
-                                      },
-                                    ],
-                                  },
-                                ],
+                                then: {
+                                  $invoke: 'navigation.navigate',
+                                  args: [
+                                    {
+                                      $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
+                                    },
+                                  ],
+                                },
                               },
                             },
                             {
@@ -1378,9 +1375,9 @@ export const seedBundles: Bundle[] = [
                                         {
                                           $if: {
                                             condition: {
-                                              $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open",
+                                              $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow",
                                             },
-                                            then: { $invoke: 'workflowStore.closeWorkflow' },
+                                            then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
                                           },
                                         },
                                       ],
@@ -1437,40 +1434,31 @@ export const seedBundles: Bundle[] = [
                             {
                               $if: {
                                 condition: { $: "startsWith(event.detail.value, 'workflow|')" },
-                                then: [
-                                  {
-                                    $invoke: 'workflowStore.openWorkflow',
-                                    args: [{ $: "split(event.detail.value, '|')[1]" }],
-                                  },
-                                  {
-                                    $invoke: 'navigation.navigate',
-                                    args: [
-                                      {
-                                        $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
-                                      },
-                                    ],
-                                  },
-                                ],
+                                then: {
+                                  $invoke: 'navigation.navigate',
+                                  args: [
+                                    {
+                                      $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
+                                    },
+                                    { $: "{ query: { flow: split(event.detail.value, '|')[1] } }" },
+                                  ],
+                                },
                               },
                             },
                             {
                               $if: {
                                 condition: { $: "startsWith(event.detail.value, 'run|')" },
-                                then: [
-                                  {
-                                    $invoke: 'workflowStore.openWorkflow',
-                                    args: [{ $: "split(event.detail.value, '|')[1]" }],
-                                  },
-                                  {
-                                    $invoke: 'navigation.navigate',
-                                    args: [
-                                      {
-                                        $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
-                                      },
-                                      { $: "{ query: { card: split(event.detail.value, '|')[2] } }" },
-                                    ],
-                                  },
-                                ],
+                                then: {
+                                  $invoke: 'navigation.navigate',
+                                  args: [
+                                    {
+                                      $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
+                                    },
+                                    {
+                                      $: "{ query: { flow: split(event.detail.value, '|')[1], card: split(event.detail.value, '|')[2] } }",
+                                    },
+                                  ],
+                                },
                               },
                             },
                             {
@@ -1536,9 +1524,9 @@ export const seedBundles: Bundle[] = [
                                       {
                                         $if: {
                                           condition: {
-                                            $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open",
+                                            $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow",
                                           },
-                                          then: { $invoke: 'workflowStore.closeWorkflow' },
+                                          then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
                                         },
                                       },
                                     ],
@@ -1982,7 +1970,7 @@ export const seedBundles: Bundle[] = [
                             props: {
                               value: 'group|dna',
                               open: {
-                                $: "'group|dna' in local.openRows || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)",
+                                $: "'group|dna' in local.openRows || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow)",
                               },
                               onOpenChange: {
                                 $if: {
@@ -2009,9 +1997,9 @@ export const seedBundles: Bundle[] = [
                                     {
                                       $if: {
                                         condition: {
-                                          $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open",
+                                          $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow",
                                         },
-                                        then: { $invoke: 'workflowStore.closeWorkflow' },
+                                        then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
                                       },
                                     },
                                   ],
@@ -2302,7 +2290,7 @@ export const seedBundles: Bundle[] = [
                                 props: {
                                   value: 'dnagroup|flows',
                                   open: {
-                                    $: "'dnagroup|flows' in local.openRows || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)",
+                                    $: "'dnagroup|flows' in local.openRows || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow)",
                                   },
                                   onOpenChange: {
                                     $if: {
@@ -2321,15 +2309,15 @@ export const seedBundles: Bundle[] = [
                                         {
                                           $if: {
                                             condition: {
-                                              $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open",
+                                              $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && navigation.params.flow",
                                             },
-                                            then: { $invoke: 'workflowStore.closeWorkflow' },
+                                            then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
                                           },
                                         },
                                       ],
                                     },
                                   },
-                                  expandable: { $: 'count(workflowStore.workflows.filter(f, !f.archived)) > 0' },
+                                  expandable: { $: 'count(workflows.list.filter(f, !f.archived)) > 0' },
                                 },
                                 children: [
                                   {
@@ -2352,13 +2340,11 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'count(workflowStore.workflows.filter(f, !f.archived))' },
+                                              condition: { $: 'count(workflows.list.filter(f, !f.archived))' },
                                               then: {
                                                 type: 'we-badge',
                                                 props: { variant: 'soft', size: 'xs' },
-                                                children: [
-                                                  { $: 'count(workflowStore.workflows.filter(f, !f.archived))' },
-                                                ],
+                                                children: [{ $: 'count(workflows.list.filter(f, !f.archived))' }],
                                               },
                                             },
                                           },
@@ -2388,10 +2374,7 @@ export const seedBundles: Bundle[] = [
                                   },
                                   {
                                     type: '$each',
-                                    props: {
-                                      items: { $: 'workflowStore.workflows.filter(f, !f.archived)' },
-                                      as: 'workflow',
-                                    },
+                                    props: { items: { $: 'workflows.list.filter(f, !f.archived)' }, as: 'workflow' },
                                     children: [
                                       {
                                         type: 'we-tree-item',
@@ -3811,12 +3794,25 @@ export const seedBundles: Bundle[] = [
                                                                 $: "field.vocabulary == 'taskState' && (navigation.params.cardType) == 'TaskBlock'",
                                                               },
                                                               then: {
-                                                                $invoke: 'workflowStore.moveRecord',
-                                                                args: [
-                                                                  'TaskStates',
-                                                                  { $: 'navigation.params.card' },
-                                                                  { $: '{ to: event.detail }' },
-                                                                ],
+                                                                $if: {
+                                                                  condition: { $: 'vocabulary.taskFlow' },
+                                                                  then: {
+                                                                    $invoke: 'workflows.move',
+                                                                    args: [
+                                                                      { $: 'vocabulary.taskFlow' },
+                                                                      { $: 'navigation.params.card' },
+                                                                      { $: 'event.detail' },
+                                                                    ],
+                                                                  },
+                                                                  else: {
+                                                                    $invoke: 'ops.core.setTaskState',
+                                                                    args: [
+                                                                      {
+                                                                        $: '{ task: (navigation.params.card), state: event.detail }',
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
                                                               },
                                                               else: {
                                                                 $invoke: 'recordStore.updateRecordField',
@@ -4797,12 +4793,25 @@ export const seedBundles: Bundle[] = [
                                                                             $: "field.vocabulary == 'taskState' && (navigation.params.cardType) == 'TaskBlock'",
                                                                           },
                                                                           then: {
-                                                                            $invoke: 'workflowStore.moveRecord',
-                                                                            args: [
-                                                                              'TaskStates',
-                                                                              { $: 'navigation.params.card' },
-                                                                              { $: '{ to: event.detail }' },
-                                                                            ],
+                                                                            $if: {
+                                                                              condition: { $: 'vocabulary.taskFlow' },
+                                                                              then: {
+                                                                                $invoke: 'workflows.move',
+                                                                                args: [
+                                                                                  { $: 'vocabulary.taskFlow' },
+                                                                                  { $: 'navigation.params.card' },
+                                                                                  { $: 'event.detail' },
+                                                                                ],
+                                                                              },
+                                                                              else: {
+                                                                                $invoke: 'ops.core.setTaskState',
+                                                                                args: [
+                                                                                  {
+                                                                                    $: '{ task: (navigation.params.card), state: event.detail }',
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            },
                                                                           },
                                                                           else: {
                                                                             $invoke: 'recordStore.updateRecordField',
@@ -5392,7 +5401,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: 'workflowStore.available && (count(workflowStore.startable) || count(workflowStore.recordWorkflows[row.id] ?? []))',
+                                        $: 'workflows.workflowsAvailable && (count(workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)) || count((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)))',
                                       },
                                       then: {
                                         type: 'Column',
@@ -5447,10 +5456,10 @@ export const seedBundles: Bundle[] = [
                                                   itemSize: 'sm',
                                                   placement: 'bottom-end',
                                                   items: {
-                                                    $: 'workflowStore.startable.filter(f, (navigation.params.cardType in f.entities || !count(f.entities)) && !(workflowStore.recordWorkflows[row.id] ?? []).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })',
+                                                    $: 'workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow).filter(f, (navigation.params.cardType in f.entities || !count(f.entities)) && !((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })',
                                                   },
                                                   onSelect: {
-                                                    $invoke: 'workflowStore.startWorkflow',
+                                                    $invoke: 'workflows.start',
                                                     args: [{ $: 'arg.id' }, { $: 'row.id' }],
                                                   },
                                                 },
@@ -5473,7 +5482,9 @@ export const seedBundles: Bundle[] = [
                                                         type: 'we-badge',
                                                         props: { size: 'xs', variant: 'solid' },
                                                         children: [
-                                                          { $: 'count(workflowStore.recordWorkflows[row.id] ?? [])' },
+                                                          {
+                                                            $: 'count((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow))',
+                                                          },
                                                         ],
                                                       },
                                                       {
@@ -5505,7 +5516,9 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: '$each',
                                                     props: {
-                                                      items: { $: 'workflowStore.recordWorkflows[row.id] ?? []' },
+                                                      items: {
+                                                        $: '(workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)',
+                                                      },
                                                       as: 'inWorkflow',
                                                     },
                                                     children: [
@@ -5597,18 +5610,13 @@ export const seedBundles: Bundle[] = [
                                                                 props: {
                                                                   size: 'xs',
                                                                   variant: 'ghost',
-                                                                  onClick: [
-                                                                    {
-                                                                      $invoke: 'workflowStore.openWorkflow',
-                                                                      args: [{ $: 'inWorkflow.workflow' }],
-                                                                    },
-                                                                    {
-                                                                      $invoke: 'navigation.navigate',
-                                                                      args: [
-                                                                        { $: '`${navigation.spacePath}/workflows`' },
-                                                                      ],
-                                                                    },
-                                                                  ],
+                                                                  onClick: {
+                                                                    $invoke: 'navigation.navigate',
+                                                                    args: [
+                                                                      { $: '`${navigation.spacePath}/workflows`' },
+                                                                      { $: '{ query: { flow: inWorkflow.workflow } }' },
+                                                                    ],
+                                                                  },
                                                                 },
                                                                 children: [
                                                                   { type: 'we-text', props: {}, children: ['Open'] },
@@ -5650,7 +5658,7 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'xs',
                                                                               variant: 'ghost',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.withdrawRecord',
+                                                                                $invoke: 'workflows.withdraw',
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
@@ -5671,11 +5679,11 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'xs',
                                                                               variant: 'soft',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveRecord',
+                                                                                $invoke: 'workflows.move',
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
-                                                                                  { to: { $: 'ask.to' } },
+                                                                                  { $: 'ask.to' },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5722,11 +5730,11 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'xs',
                                                                               variant: 'ghost',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveRecord',
+                                                                                $invoke: 'workflows.move',
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
-                                                                                  { to: { $: 'to.name' } },
+                                                                                  { $: 'to.name' },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5754,7 +5762,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$if',
                                                     props: {
                                                       condition: {
-                                                        $: '!count(workflowStore.recordWorkflows[row.id] ?? [])',
+                                                        $: '!count((workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow))',
                                                       },
                                                       then: {
                                                         type: 'we-text',
@@ -21846,7 +21854,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!((((navigation.params.view == 'canvas') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') || (((navigation.params.view == 'canvas') && navigation.params.dna) && (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2])) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
+                                        $: "!((((navigation.params.view == 'canvas') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') || (((navigation.params.view == 'canvas') && navigation.params.dna) && (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2])) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -21920,7 +21928,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!((((navigation.params.view == 'canvas') && navigation.params.dna) && (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2])) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
+                                        $: "!((((navigation.params.view == 'canvas') && navigation.params.dna) && (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] : split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2])) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -22009,7 +22017,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!((!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
+                                        $: "!((!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) != '') || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -22069,7 +22077,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!((!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
+                                        $: "!((!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))) || (!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == ''))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -22098,14 +22106,6 @@ export const seedBundles: Bundle[] = [
                                               color: 'text-muted',
                                               hoverProps: { color: 'text' },
                                               onClick: [
-                                                {
-                                                  $if: {
-                                                    condition: {
-                                                      $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? 'calls' : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? 'people' : ({ calls: 'calls', people: 'people', channels: 'channels', workflows: 'workflows' }[navigation.templateSegments[0] ? navigation.templateSegments[0] : ''] ?? '')) == 'workflows'",
-                                                    },
-                                                    then: { $invoke: 'workflowStore.closeWorkflow' },
-                                                  },
-                                                },
                                                 {
                                                   $invoke: 'navigation.navigate',
                                                   args: [
@@ -22147,7 +22147,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open)",
+                                    $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))",
                                   },
                                   then: {
                                     type: '$if',
@@ -22160,7 +22160,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                         children: [
                                           {
-                                            $: "((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call') : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? (identity.profiles.find(p, p.did == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '')).name ?? 'A person') : workflowStore.open.label",
+                                            $: "((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call') : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? (identity.profiles.find(p, p.did == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '')).name ?? 'A person') : workflows.details[navigation.params.flow].label",
                                           },
                                         ],
                                       },
@@ -22184,7 +22184,7 @@ export const seedBundles: Bundle[] = [
                                             },
                                             children: [
                                               {
-                                                $: "((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call') : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? (identity.profiles.find(p, p.did == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '')).name ?? 'A person') : workflowStore.open.label",
+                                                $: "((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call') : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? (identity.profiles.find(p, p.did == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '')).name ?? 'A person') : workflows.details[navigation.params.flow].label",
                                               },
                                             ],
                                           },
@@ -22245,7 +22245,7 @@ export const seedBundles: Bundle[] = [
                             type: '$if',
                             props: {
                               condition: {
-                                $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open))",
+                                $: "!((navigation.params.view == 'canvas') && navigation.params.dna) && (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') || ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]))",
                               },
                               then: {
                                 type: 'DropdownMenu',
@@ -22346,7 +22346,7 @@ export const seedBundles: Bundle[] = [
                                     $: 'local.treeMode && graphTreeSpine({ value: local.spine }).relations ? { children: true } : false',
                                   },
                                   hideWhere: {
-                                    $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open) ? [{ 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }] : null) : null",
+                                    $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) ? [{ 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }] : null) : null",
                                   },
                                 },
                               },
@@ -22420,7 +22420,7 @@ export const seedBundles: Bundle[] = [
                                   $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }, style: { opacity: 0.1 } }] : []",
                                 },
                                 {
-                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open) && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }, style: { opacity: 0.1 } }] : []",
+                                  $: "(((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) && ((local.others) == 'dim' || (local.others) == 'hide')) ? [{ when: { 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }, style: { opacity: 0.1 } }] : []",
                                 },
                               ],
                               edgeStyle: [
@@ -22764,7 +22764,7 @@ export const seedBundles: Bundle[] = [
                                         source: 'vocabulary',
                                         options: {
                                           buckets: {
-                                            $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflowStore.workflows.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
+                                            $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
                                           },
                                         },
                                       },
@@ -25935,6 +25935,7 @@ export const seedBundles: Bundle[] = [
             type: 'Column',
             props: { width: '100%', height: '100%' },
             $localState: {
+              flow: { type: 'string', initial: '' },
               newWorkflowOpen: { type: 'boolean', initial: false },
               addStepLane: { type: 'number', initial: -1 },
               addStepAfter: { type: 'string', initial: '' },
@@ -25991,7 +25992,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: '!((workflowStore.open))' },
+                          condition: { $: '!((workflows.details[navigation.params.flow]))' },
                           then: {
                             type: 'we-text',
                             props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
@@ -26008,17 +26009,14 @@ export const seedBundles: Bundle[] = [
                                   minWidth: '0',
                                   color: 'text-muted',
                                   hoverProps: { color: 'text' },
-                                  onClick: [
-                                    { $invoke: 'workflowStore.closeWorkflow' },
-                                    {
-                                      $invoke: 'navigation.navigate',
-                                      args: [
-                                        {
-                                          $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
-                                        },
-                                      ],
-                                    },
-                                  ],
+                                  onClick: {
+                                    $invoke: 'navigation.navigate',
+                                    args: [
+                                      {
+                                        $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
+                                      },
+                                    ],
+                                  },
                                 },
                                 children: [
                                   {
@@ -26039,11 +26037,11 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'workflowStore.open' },
+                          condition: { $: 'workflows.details[navigation.params.flow]' },
                           then: {
                             type: 'we-text',
                             props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
-                            children: [{ $: 'workflowStore.open.label' }],
+                            children: [{ $: 'workflows.details[navigation.params.flow].label' }],
                           },
                         },
                       },
@@ -26100,7 +26098,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'workflowStore.available' },
+                          condition: { $: 'workflows.workflowsAvailable' },
                           then: {
                             type: 'Row',
                             props: {
@@ -26129,7 +26127,9 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'workflowStore.canEdit' },
+                                          condition: {
+                                            $: 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace',
+                                          },
                                           then: {
                                             type: 'we-tooltip',
                                             props: { placement: 'top', content: 'New workflow' },
@@ -26153,21 +26153,21 @@ export const seedBundles: Bundle[] = [
                                   },
                                   {
                                     type: '$each',
-                                    props: {
-                                      items: { $: 'workflowStore.workflows.filter(f, !f.archived)' },
-                                      as: 'workflow',
-                                    },
+                                    props: { items: { $: 'workflows.list.filter(f, !f.archived)' }, as: 'workflow' },
                                     children: [
                                       {
                                         type: 'we-button',
                                         props: {
                                           variant: {
-                                            $: "workflowStore.open.name == workflow.name && !workflowStore.draft ? 'soft' : 'ghost'",
+                                            $: "navigation.params.flow == workflow.name && !workflowStore.draft ? 'soft' : 'ghost'",
                                           },
                                           width: '100%',
                                           onClick: [
                                             { $invoke: 'workflowStore.cancelDraft' },
-                                            { $invoke: 'workflowStore.openWorkflow', args: [{ $: 'workflow.name' }] },
+                                            {
+                                              $invoke: 'navigation.setParam',
+                                              args: ['flow', { $: 'workflow.name' }, { push: true }],
+                                            },
                                           ],
                                         },
                                         children: [
@@ -26178,7 +26178,9 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: 'we-icon',
                                                 props: {
-                                                  name: { $: "workflow.managedBy ? 'kanban' : 'flow-arrow'" },
+                                                  name: {
+                                                    $: "workflow.name == vocabulary.taskFlow ? 'kanban' : 'flow-arrow'",
+                                                  },
                                                   size: 'sm',
                                                 },
                                               },
@@ -26201,11 +26203,11 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$if',
                                     props: {
-                                      condition: { $: 'workflowStore.workflowsLoaded' },
+                                      condition: { $: 'workflows.listLoaded' },
                                       then: {
                                         type: '$if',
                                         props: {
-                                          condition: { $: '!count(workflowStore.workflows)' },
+                                          condition: { $: '!count(workflows.list)' },
                                           then: {
                                             type: 'we-text',
                                             props: { variant: 'footnote', color: 'text-faint' },
@@ -26226,7 +26228,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$if',
                                     props: {
-                                      condition: { $: 'workflowStore.workflows.exists(f, f.archived)' },
+                                      condition: { $: 'workflows.list.exists(f, f.archived)' },
                                       then: {
                                         type: 'Column',
                                         props: { gap: '100' },
@@ -26257,7 +26259,7 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: '$each',
                                                     props: {
-                                                      items: { $: 'workflowStore.workflows.filter(f, f.archived)' },
+                                                      items: { $: 'workflows.list.filter(f, f.archived)' },
                                                       as: 'workflow',
                                                     },
                                                     children: [
@@ -26265,14 +26267,14 @@ export const seedBundles: Bundle[] = [
                                                         type: 'we-button',
                                                         props: {
                                                           variant: {
-                                                            $: "workflowStore.open.name == workflow.name && !workflowStore.draft ? 'soft' : 'ghost'",
+                                                            $: "navigation.params.flow == workflow.name && !workflowStore.draft ? 'soft' : 'ghost'",
                                                           },
                                                           width: '100%',
                                                           onClick: [
                                                             { $invoke: 'workflowStore.cancelDraft' },
                                                             {
-                                                              $invoke: 'workflowStore.openWorkflow',
-                                                              args: [{ $: 'workflow.name' }],
+                                                              $invoke: 'navigation.setParam',
+                                                              args: ['flow', { $: 'workflow.name' }, { push: true }],
                                                             },
                                                           ],
                                                         },
@@ -26285,7 +26287,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: 'we-icon',
                                                                 props: {
                                                                   name: {
-                                                                    $: "workflow.managedBy ? 'kanban' : 'flow-arrow'",
+                                                                    $: "workflow.name == vocabulary.taskFlow ? 'kanban' : 'flow-arrow'",
                                                                   },
                                                                   size: 'sm',
                                                                 },
@@ -26374,7 +26376,15 @@ export const seedBundles: Bundle[] = [
                                                       disabled: {
                                                         $: 'count(workflowStore.draft.problems) > 0 || !workflowStore.draft.dirty',
                                                       },
-                                                      onClick: { $invoke: 'workflowStore.saveDraft' },
+                                                      onClick: {
+                                                        $invoke: 'workflowStore.saveDraft',
+                                                        onSuccess: [
+                                                          {
+                                                            $invoke: 'navigation.setParam',
+                                                            args: ['flow', { $: 'result' }, { push: true }],
+                                                          },
+                                                        ],
+                                                      },
                                                     },
                                                     children: [{ type: 'we-text', props: {}, children: ['Save'] }],
                                                   },
@@ -26449,7 +26459,7 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: "workflowStore.capabilities.contention == 'stall'" },
+                                                  condition: { $: "workflows.capabilities.contention == 'stall'" },
                                                   then: {
                                                     type: 'we-text',
                                                     props: { variant: 'footnote', color: 'text-faint' },
@@ -26462,7 +26472,7 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: "workflowStore.capabilities.enforcement == 'peers'" },
+                                                  condition: { $: "workflows.capabilities.enforcement == 'peers'" },
                                                   then: {
                                                     type: 'we-text',
                                                     props: { variant: 'footnote', color: 'text-faint' },
@@ -27096,7 +27106,7 @@ export const seedBundles: Bundle[] = [
                                       else: {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'workflowStore.open' },
+                                          condition: { $: 'workflows.details[navigation.params.flow]' },
                                           then: {
                                             type: 'Column',
                                             props: { gap: '500', width: '100%' },
@@ -27112,12 +27122,16 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-text',
                                                         props: { variant: 'heading-sm' },
-                                                        children: [{ $: 'workflowStore.open.label' }],
+                                                        children: [
+                                                          { $: 'workflows.details[navigation.params.flow].label' },
+                                                        ],
                                                       },
                                                       {
                                                         type: '$if',
                                                         props: {
-                                                          condition: { $: 'workflowStore.open.archived' },
+                                                          condition: {
+                                                            $: 'workflows.details[navigation.params.flow].archived',
+                                                          },
                                                           then: {
                                                             type: 'Row',
                                                             props: {
@@ -27143,7 +27157,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: "workflowStore.open.managedBy == 'task-states'",
+                                                            $: 'navigation.params.flow == vocabulary.taskFlow',
                                                           },
                                                           then: {
                                                             type: 'we-button',
@@ -27169,7 +27183,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: 'workflowStore.canEdit && !workflowStore.open.managedBy',
+                                                            $: 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace && !(navigation.params.flow == vocabulary.taskFlow)',
                                                           },
                                                           then: {
                                                             type: 'Row',
@@ -27178,7 +27192,9 @@ export const seedBundles: Bundle[] = [
                                                               {
                                                                 type: '$if',
                                                                 props: {
-                                                                  condition: { $: 'workflowStore.open.editable' },
+                                                                  condition: {
+                                                                    $: 'workflows.details[navigation.params.flow].editable',
+                                                                  },
                                                                   then: {
                                                                     type: 'we-button',
                                                                     props: {
@@ -27186,6 +27202,7 @@ export const seedBundles: Bundle[] = [
                                                                       variant: 'soft',
                                                                       onClick: {
                                                                         $invoke: 'workflowStore.editWorkflow',
+                                                                        args: [{ $: 'navigation.params.flow' }],
                                                                       },
                                                                     },
                                                                     children: [
@@ -27204,10 +27221,11 @@ export const seedBundles: Bundle[] = [
                                                                   size: 'sm',
                                                                   variant: 'ghost',
                                                                   onClick: {
-                                                                    $invoke: 'spaceStore.setWorkflowArchived',
+                                                                    $invoke: 'ops.core.setWorkflowArchived',
                                                                     args: [
-                                                                      { $: 'workflowStore.open.name' },
-                                                                      { $: '!workflowStore.open.archived' },
+                                                                      {
+                                                                        $: '{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: !workflows.details[navigation.params.flow].archived }',
+                                                                      },
                                                                     ],
                                                                   },
                                                                 },
@@ -27217,7 +27235,7 @@ export const seedBundles: Bundle[] = [
                                                                     props: {},
                                                                     children: [
                                                                       {
-                                                                        $: "workflowStore.open.archived ? 'Bring back' : 'Archive'",
+                                                                        $: "workflows.details[navigation.params.flow].archived ? 'Bring back' : 'Archive'",
                                                                       },
                                                                     ],
                                                                   },
@@ -27227,7 +27245,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: 'workflowStore.open.recordsLoaded && !count(workflowStore.open.records)',
+                                                                    $: 'workflows.details[navigation.params.flow].recordsLoaded && !count(workflows.details[navigation.params.flow].records)',
                                                                   },
                                                                   then: {
                                                                     type: 'we-button',
@@ -27236,7 +27254,13 @@ export const seedBundles: Bundle[] = [
                                                                       variant: 'ghost',
                                                                       onClick: {
                                                                         $invoke: 'workflowStore.deleteWorkflow',
-                                                                        args: [{ $: 'workflowStore.open.name' }],
+                                                                        args: [{ $: 'navigation.params.flow' }],
+                                                                        onSuccess: [
+                                                                          {
+                                                                            $invoke: 'navigation.setParam',
+                                                                            args: ['flow', '', { push: true }],
+                                                                          },
+                                                                        ],
                                                                       },
                                                                     },
                                                                     children: [
@@ -27258,11 +27282,15 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'workflowStore.open.hint' },
+                                                      condition: {
+                                                        $: 'workflows.details[navigation.params.flow].hint',
+                                                      },
                                                       then: {
                                                         type: 'we-text',
                                                         props: { color: 'text-muted' },
-                                                        children: [{ $: 'workflowStore.open.hint' }],
+                                                        children: [
+                                                          { $: 'workflows.details[navigation.params.flow].hint' },
+                                                        ],
                                                       },
                                                     },
                                                   },
@@ -27271,14 +27299,16 @@ export const seedBundles: Bundle[] = [
                                                     props: { variant: 'footnote', color: 'text-muted' },
                                                     children: [
                                                       {
-                                                        $: "workflowStore.open.rule == 'any' ? 'Any step can move to any other.' : workflowStore.open.rule == 'next-and-back' ? 'Each step moves on to the next, or back to the one before.' : 'Each step moves on to the next.'",
+                                                        $: "workflows.details[navigation.params.flow].rule == 'any' ? 'Any step can move to any other.' : workflows.details[navigation.params.flow].rule == 'next-and-back' ? 'Each step moves on to the next, or back to the one before.' : 'Each step moves on to the next.'",
                                                       },
                                                     ],
                                                   },
                                                   {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: '!workflowStore.open.fits' },
+                                                      condition: {
+                                                        $: '!workflows.details[navigation.params.flow].fits',
+                                                      },
                                                       then: {
                                                         type: 'we-text',
                                                         props: { variant: 'footnote', color: 'text-faint' },
@@ -27334,10 +27364,10 @@ export const seedBundles: Bundle[] = [
                                                           seeds: {
                                                             literal: true,
                                                             nodes: {
-                                                              $: "(workflowStore.open.steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })",
+                                                              $: "(workflows.details[navigation.params.flow].steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })",
                                                             },
                                                             edges: {
-                                                              $: "(workflowStore.workflows.find(f, f.name == workflowStore.open.name).moves ?? []).map(m, { id: m.from + '>' + m.to, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move' })",
+                                                              $: "(workflows.list.find(w, w.name == navigation.params.flow).moves ?? []).map(m, { id: m.from + '>' + m.to, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move' })",
                                                             },
                                                           },
                                                           layout: {
@@ -27388,7 +27418,9 @@ export const seedBundles: Bundle[] = [
                                                           {
                                                             type: '$each',
                                                             props: {
-                                                              items: { $: 'workflowStore.open.lanes' },
+                                                              items: {
+                                                                $: 'workflows.details[navigation.params.flow].lanes',
+                                                              },
                                                               as: 'lane',
                                                             },
                                                             children: [
@@ -27684,14 +27716,20 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-text',
                                                         props: { variant: 'footnote', whiteSpace: 'nowrap' },
-                                                        children: [{ $: 'count(workflowStore.open.records)' }],
+                                                        children: [
+                                                          {
+                                                            $: 'count(workflows.details[navigation.params.flow].records)',
+                                                          },
+                                                        ],
                                                       },
                                                     ],
                                                   },
                                                   {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'count(workflowStore.open.records) > 1' },
+                                                      condition: {
+                                                        $: 'count(workflows.details[navigation.params.flow].records) > 1',
+                                                      },
                                                       then: {
                                                         type: 'we-text',
                                                         props: { variant: 'footnote', color: 'text-faint' },
@@ -27704,7 +27742,9 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: 'count(workflowStore.open.records)' },
+                                                  condition: {
+                                                    $: 'count(workflows.details[navigation.params.flow].records)',
+                                                  },
                                                   then: {
                                                     type: 'Column',
                                                     props: { gap: '200' },
@@ -27712,7 +27752,9 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: '$each',
                                                         props: {
-                                                          items: { $: 'workflowStore.open.records' },
+                                                          items: {
+                                                            $: 'workflows.details[navigation.params.flow].records',
+                                                          },
                                                           as: 'rec',
                                                         },
                                                         children: [
@@ -27766,7 +27808,7 @@ export const seedBundles: Bundle[] = [
                                                                             },
                                                                             children: [
                                                                               {
-                                                                                $: "(rec.kind ? rec.kind + ' in ' : 'In ') + workflowStore.open.label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')",
+                                                                                $: "(rec.kind ? rec.kind + ' in ' : 'In ') + workflows.details[navigation.params.flow].label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')",
                                                                               },
                                                                             ],
                                                                           },
@@ -27783,7 +27825,7 @@ export const seedBundles: Bundle[] = [
                                                                         props: {
                                                                           gap: '100',
                                                                           ay: 'center',
-                                                                          flexShrink: 0,
+                                                                          flexShrink: '0',
                                                                         },
                                                                         children: [
                                                                           {
@@ -27850,8 +27892,11 @@ export const seedBundles: Bundle[] = [
                                                                           label: 'What has happened to it',
                                                                           onClick: [
                                                                             {
-                                                                              $invoke: 'workflowStore.loadHistory',
-                                                                              args: [{ $: 'rec.record' }],
+                                                                              $invoke: 'workflows.loadHistory',
+                                                                              args: [
+                                                                                { $: 'navigation.params.flow' },
+                                                                                { $: 'rec.record' },
+                                                                              ],
                                                                             },
                                                                             {
                                                                               $setLocal: 'historyOf',
@@ -27958,7 +28003,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: '!workflowStore.open.managedBy',
+                                                                            $: '!(navigation.params.flow == vocabulary.taskFlow)',
                                                                           },
                                                                           then: {
                                                                             type: '$if',
@@ -27970,10 +28015,9 @@ export const seedBundles: Bundle[] = [
                                                                                   size: 'sm',
                                                                                   variant: 'ghost',
                                                                                   onClick: {
-                                                                                    $invoke:
-                                                                                      'workflowStore.withdrawRecord',
+                                                                                    $invoke: 'workflows.withdraw',
                                                                                     args: [
-                                                                                      { $: 'workflowStore.open.name' },
+                                                                                      { $: 'navigation.params.flow' },
                                                                                       { $: 'rec.record' },
                                                                                     ],
                                                                                   },
@@ -27992,11 +28036,11 @@ export const seedBundles: Bundle[] = [
                                                                                   size: 'sm',
                                                                                   variant: 'soft',
                                                                                   onClick: {
-                                                                                    $invoke: 'workflowStore.moveRecord',
+                                                                                    $invoke: 'workflows.move',
                                                                                     args: [
-                                                                                      { $: 'workflowStore.open.name' },
+                                                                                      { $: 'navigation.params.flow' },
                                                                                       { $: 'rec.record' },
-                                                                                      { to: { $: 'move.to' } },
+                                                                                      { $: 'move.to' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -28020,7 +28064,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: '!workflowStore.open.managedBy && count(rec.next)',
+                                                                    $: '!(navigation.params.flow == vocabulary.taskFlow) && count(rec.next)',
                                                                   },
                                                                   then: {
                                                                     type: 'Row',
@@ -28044,11 +28088,11 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'sm',
                                                                               variant: 'ghost',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveRecord',
+                                                                                $invoke: 'workflows.move',
                                                                                 args: [
-                                                                                  { $: 'workflowStore.open.name' },
+                                                                                  { $: 'navigation.params.flow' },
                                                                                   { $: 'rec.record' },
-                                                                                  { to: { $: 'to.name' } },
+                                                                                  { $: 'to.name' },
                                                                                 ],
                                                                               },
                                                                             },
@@ -28082,7 +28126,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$each',
                                                                         props: {
                                                                           items: {
-                                                                            $: 'workflowStore.open.history[rec.record] ?? []',
+                                                                            $: 'workflows.history[navigation.params.flow][rec.record] ?? []',
                                                                           },
                                                                           as: 'step',
                                                                         },
@@ -28168,7 +28212,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: '!count(workflowStore.open.history[rec.record] ?? [])',
+                                                                            $: '!count(workflows.history[navigation.params.flow][rec.record] ?? [])',
                                                                           },
                                                                           then: {
                                                                             type: 'we-text',
@@ -28195,7 +28239,7 @@ export const seedBundles: Bundle[] = [
                                                     props: { variant: 'footnote', color: 'text-faint' },
                                                     children: [
                                                       {
-                                                        $: "workflowStore.open.managedBy ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'",
+                                                        $: "navigation.params.flow == vocabulary.taskFlow ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'",
                                                       },
                                                     ],
                                                   },
@@ -30025,14 +30069,14 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: 'we-text',
                                     props: { color: 'text-muted' },
-                                    children: [{ $: 'count(workflowStore.workflows.filter(f, !f.archived))' }],
+                                    children: [{ $: 'count(workflows.list.filter(f, !f.archived))' }],
                                   },
                                 ],
                               },
                               {
                                 type: '$if',
                                 props: {
-                                  condition: { $: 'count(workflowStore.workflows.filter(f, !f.archived)) > 0' },
+                                  condition: { $: 'count(workflows.list.filter(f, !f.archived)) > 0' },
                                   then: {
                                     type: 'Grid',
                                     props: { minChildWidth: '240px', gap: '300' },
@@ -30040,7 +30084,7 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$each',
                                         props: {
-                                          items: { $: 'workflowStore.workflows.filter(f, !f.archived)' },
+                                          items: { $: 'workflows.list.filter(f, !f.archived)' },
                                           as: 'workflow',
                                         },
                                         children: [
@@ -30049,20 +30093,15 @@ export const seedBundles: Bundle[] = [
                                             props: {
                                               variant: 'bare',
                                               width: '100%',
-                                              onClick: [
-                                                {
-                                                  $invoke: 'workflowStore.openWorkflow',
-                                                  args: [{ $: 'workflow.name' }],
-                                                },
-                                                {
-                                                  $invoke: 'navigation.navigate',
-                                                  args: [
-                                                    {
-                                                      $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
-                                                    },
-                                                  ],
-                                                },
-                                              ],
+                                              onClick: {
+                                                $invoke: 'navigation.navigate',
+                                                args: [
+                                                  {
+                                                    $: "(navigation.spacePath + '/workflows') + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/workflows', '?') ? '&' : '?') + 'view=canvas' : '')",
+                                                  },
+                                                  { $: '{ query: { flow: workflow.name } }' },
+                                                ],
+                                              },
                                             },
                                             children: [
                                               {

@@ -1399,6 +1399,236 @@
           "description": "A model was defined, changed or removed, the space’s key changed how a kind is drawn, or the space’s vocabulary changed (a field drawing from it offers its words); or a different space is on screen."
         }
       ]
+    },
+    {
+      "id": "workflows",
+      "namespace": "workflows",
+      "version": "0.1.0",
+      "title": "Workflows",
+      "description": "The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`. Writing a workflow is not part of this contract. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval.",
+      "members": [
+        {
+          "path": "workflows.workflowsAvailable",
+          "kind": "state",
+          "group": "content",
+          "shape": "boolean",
+          "description": "The space on screen has workflows at all: its backend offers them and the space is one this host keeps its own records in. False outside a space. Gate a workflow control on it.",
+          "events": [
+            "workflows"
+          ]
+        },
+        {
+          "path": "workflows.capabilities",
+          "kind": "state",
+          "group": "content",
+          "shape": "{ requirements: ('approvals' | 'evidence')[], enforcement: 'server' | 'peers', sealedEvidence: boolean, contention: 'stall' | 'first' } | null",
+          "description": "What the backend holding the space can enforce, and how: the kinds of requirement it holds a step to, whether a rule holds against software that ignores it (`server`) or only on screens that apply it (`peers`), whether a move’s evidence is sealed, and what happens when two moves out of a step are both agreed (`stall`: neither happens until somebody withdraws; `first`: the earlier wins). Null without workflows. Fixed for the backend, so it promises no freshness.",
+          "events": [
+            "workflows"
+          ]
+        },
+        {
+          "path": "workflows.list",
+          "kind": "state",
+          "group": "content",
+          "shape": "{ name: string, label: string, editable: boolean, records: number, running: number, archived: boolean, entities: string[], steps: { name: string, label: string, final: boolean }[], moves: { from: string, to: string }[] }[]",
+          "description": "Every workflow in the space, put-away ones included (`archived`), by label. `entities` are the kinds of record one may be started on, empty for any; `records` how many are going through it, `running` how many of those are not at a final step (one nothing leaves). `steps` and `moves` are empty until its definition has been read. `editable` says the host’s own editor can write it; the task workflow never is, since the task states write it.",
+          "events": [
+            "workflows",
+            "runs"
+          ],
+          "freshness": {
+            "own": "landed",
+            "peers": "live"
+          }
+        },
+        {
+          "path": "workflows.listLoaded",
+          "kind": "state",
+          "group": "content",
+          "shape": "boolean",
+          "description": "The backend has answered with the space’s workflows, so an empty `list` is empty rather than not yet arrived. Draw the list as loading until it is.",
+          "events": [
+            "workflows"
+          ]
+        },
+        {
+          "path": "workflows.runs",
+          "kind": "state",
+          "group": "content",
+          "shape": "Record<string, { record: string, state: string | null, since?: number, lastActivity?: number, waiting: { to: string, approvers: string[], askedAt?: number, note?: string }[], stalled: boolean }[]>",
+          "description": "By workflow, every record going through each workflow not put away, as the backend reports it: where it stands (null where the backend cannot say yet), when it started and last saw activity (milliseconds since the epoch, where known), the moves asked for out of where it stands and who asked, and whether two agreed moves have left it stuck. A workflow is absent until its first answer. The task workflow’s runs are what `arrangedBoard` takes as `runs`.",
+          "events": [
+            "runs"
+          ],
+          "freshness": {
+            "own": "landed",
+            "peers": "live"
+          }
+        },
+        {
+          "path": "workflows.byRecord",
+          "kind": "state",
+          "group": "content",
+          "shape": "Record<string, { workflow: string, label: string, state: string | null, stateLabel: string, waiting: number, stalled: boolean, next: { name: string, label: string }[], asks: { to: string, toLabel: string, approvers: string[], needs: number, note: string, mine: boolean }[] }[]>",
+          "description": "By record id, every workflow not put away the record is going through — the task workflow included — and where it stands in each: the moves it may be asked to make from there (`next`, empty until the definition is read) and each move asked for, with whether this person asked (`mine`). What a card’s chips and an inspector read.",
+          "events": [
+            "runs"
+          ],
+          "freshness": {
+            "own": "landed",
+            "peers": "live"
+          }
+        },
+        {
+          "path": "workflows.details",
+          "kind": "state",
+          "group": "content",
+          "shape": "Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: '' | 'next' | 'next-and-back', fits: boolean, lanes: { index: number, main: boolean, leaves: string, leavesLabel: string, rejoins: string, rejoinsLabel: string, ends: boolean, column: number, lastColumn: number, rejoinsColumn: number, leavesLane: number, rejoinsLane: number, steps: { name: string, label: string, final: boolean, approvals: number, approverKind: string, approverLabel: string, evidence: { entity: string, via: string, min: number, max: number | null, label: string }[], requires: string[], hint: string, alsoFrom: string[] }[] }[], exceptions: { from: string, to: string, fromLabel: string, toLabel: string, name: string }[], steps: { name: string, label: string, final: boolean, approvals: number, approverKind: string, approverLabel: string, evidence: { entity: string, via: string, min: number, max: number | null, label: string }[], requires: string[], hint: string, alsoFrom: string[] }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: { to: string, toLabel: string, approvers: string[], needs: number, note: string, mine: boolean }[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsLoaded: boolean }>",
+          "description": "By name, every workflow not put away, once its definition is read: its steps drawn as lanes (a main line, and branches saying where each leaves and rejoins or ends; `fits` false for one written as no lanes, drawn as one line with every other move an exception), what entering each step takes in words, the sequence rule (`next`: only forward, one step at a time; `next-and-back`: and one back), and each record going through it, newest first, as a walk — the steps taken, the one it is at, the ones ahead — with what it is called, the moves waiting on it and where it may go next. `recordsLoaded` says the records have answered.",
+          "events": [
+            "workflows",
+            "runs"
+          ],
+          "freshness": {
+            "own": "landed",
+            "peers": "live"
+          }
+        },
+        {
+          "path": "workflows.history",
+          "kind": "state",
+          "group": "content",
+          "shape": "Record<string, Record<string, { from: string, to: string, fromLabel: string, toLabel: string, approvers: string[], at: number | null, when: string, evidence: string[], note: string }[]>>",
+          "description": "By workflow, then by record id, the moves a record has made, oldest first: from where to where, who agreed, when (`when` as an ISO date, empty where the backend cannot say), the records cited as evidence and any note. Read from the backend when `loadHistory` asks, so a record is absent until it has been asked for, and it is read again by asking again.",
+          "events": [
+            "history"
+          ],
+          "freshness": {
+            "own": "landed",
+            "peers": "on-visit"
+          }
+        },
+        {
+          "path": "workflows.start",
+          "kind": "action",
+          "group": "content",
+          "args": [
+            {
+              "name": "workflow",
+              "type": "string"
+            },
+            {
+              "name": "record",
+              "type": "string"
+            }
+          ],
+          "description": "Starts a record on a workflow, at its first step. Refused for the task workflow, which a task enters by its first move.",
+          "events": [
+            "workflows",
+            "runs"
+          ]
+        },
+        {
+          "path": "workflows.move",
+          "kind": "action",
+          "group": "content",
+          "args": [
+            {
+              "name": "workflow",
+              "type": "string"
+            },
+            {
+              "name": "record",
+              "type": "string"
+            },
+            {
+              "name": "to",
+              "type": "string"
+            },
+            {
+              "name": "note",
+              "type": "string",
+              "optional": true
+            }
+          ],
+          "description": "Asks for a record to move to a step, and answers what the ask came to: `moved`, `already-there`, `waiting` (recorded, short of agreement), `already-approved` (this person had asked already), `not-allowed` (no move from where it stands to there), `unmet` (what the step asks to be there is not), `stalled` (stuck between two agreed moves) or `slow` (not answered in time; it usually carries on). The same call whether this person is first to ask or agreeing with somebody who did. A move through the task workflow that happens writes the task's state too; a board that also places the card chains `ops.core.moveCard` on `moved`.",
+          "events": [
+            "workflows",
+            "runs"
+          ]
+        },
+        {
+          "path": "workflows.withdraw",
+          "kind": "action",
+          "group": "content",
+          "args": [
+            {
+              "name": "workflow",
+              "type": "string"
+            },
+            {
+              "name": "record",
+              "type": "string"
+            }
+          ],
+          "description": "Takes back what this person asked for on the moves a record is waiting on. Never anybody else’s ask, nor a move that has happened.",
+          "events": [
+            "workflows",
+            "runs"
+          ]
+        },
+        {
+          "path": "workflows.loadHistory",
+          "kind": "action",
+          "group": "content",
+          "ambient": true,
+          "args": [
+            {
+              "name": "workflow",
+              "type": "string"
+            },
+            {
+              "name": "record",
+              "type": "string"
+            }
+          ],
+          "description": "Reads the moves a record has made in a workflow into `history`. Reads only, so it may run with nobody asking.",
+          "events": [
+            "history"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "name": "workflows",
+          "changes": [
+            "workflows.workflowsAvailable",
+            "workflows.capabilities",
+            "workflows.list",
+            "workflows.listLoaded",
+            "workflows.details"
+          ],
+          "description": "A workflow was made, changed, put away, brought back or removed, or its definition was read; or a different space is on screen."
+        },
+        {
+          "name": "runs",
+          "changes": [
+            "workflows.list",
+            "workflows.runs",
+            "workflows.byRecord",
+            "workflows.details"
+          ],
+          "description": "A record was started on a workflow, a move was asked for, agreed, withdrawn or made, or a record was named; or a different space is on screen."
+        },
+        {
+          "name": "history",
+          "changes": [
+            "workflows.history"
+          ],
+          "description": "A record’s moves were read; or a different space is on screen."
+        }
+      ]
     }
   ]
 }

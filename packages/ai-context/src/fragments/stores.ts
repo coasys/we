@@ -476,7 +476,6 @@ export const storeEntries: StoreEntry[] = [
       starterChoices: { type: 'array' },
       taskFlow: { type: 'string' },
       vocabularyLoaded: { type: 'boolean' },
-      taskRuns: { type: 'array', properties: ['record', 'state', 'since', 'waiting', 'stalled'] },
       involvementKinds: {
         type: 'array',
         properties: ['id', 'name', 'slug', 'semantic', 'reflexive', 'appliesTo', 'icon', 'color', 'retired'],
@@ -497,7 +496,6 @@ export const storeEntries: StoreEntry[] = [
       'initializeAsWeSpace',
       'removeSpace',
       'prepareSpaceImage',
-      'setWorkflowArchived',
       'createRole',
       'grantRole',
       'revokeRole',
@@ -644,17 +642,18 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'workflowStore',
     state: {
-      available: { type: 'boolean' },
+      workflowsAvailable: { type: 'boolean' },
       capabilities: { type: 'object' },
-      canEdit: { type: 'boolean' },
-      workflows: {
+      list: {
         type: 'array',
-        properties: ['name', 'label', 'editable', 'records', 'running', 'managedBy', 'archived', 'steps', 'moves'],
+        properties: ['name', 'label', 'editable', 'records', 'running', 'archived', 'entities', 'steps', 'moves'],
       },
-      startable: { type: 'array', properties: ['name', 'label', 'entities'] },
-      open: { type: 'object' },
+      listLoaded: { type: 'boolean' },
+      runs: { type: 'object' },
+      byRecord: { type: 'object' },
+      details: { type: 'object' },
+      history: { type: 'object' },
       draft: { type: 'object' },
-      recordWorkflows: { type: 'object' },
       active: {
         type: 'array',
         properties: [
@@ -673,12 +672,10 @@ export const storeEntries: StoreEntry[] = [
       },
     },
     actions: [
-      'openWorkflow',
-      'closeWorkflow',
       'loadHistory',
-      'startWorkflow',
-      'moveRecord',
-      'withdrawRecord',
+      'start',
+      'move',
+      'withdraw',
       'newWorkflow',
       'editWorkflow',
       'cancelDraft',
@@ -960,6 +957,32 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "boolean — the space's own models and the classes it already had have both been read. Until then the lists are missing members that are coming; wait for this before treating one as decided",
     },
     actions: {},
+  },
+  workflows: {
+    state: {
+      workflowsAvailable:
+        'boolean — this space has workflows at all: its backend offers them and it is a WE space. Gate a Workflows route or a "Start workflow" control on it',
+      capabilities:
+        "{ requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence'); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins",
+      list: "{ name, label, editable, records, running, archived, entities, steps, moves }[] — every workflow in the space, archived ones included, by label. `running` is how many of its records are not at a final step, live from the watched records (0 for an archived one). `editable` is false for one written by something that uses more than this editor shows, and for the task-state workflow (vocabulary.taskFlow), which the space's task states write and is edited in the space's settings; `entities` are the entity names one may be started on, empty for any record; `records` is how many records are going through it; `steps` ({ name, label, final }[]) and `moves` ({ from, to }[]) are its definition once read — what a map of the space's workflows draws. The ones a record can be started on: `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)`",
+      listLoaded:
+        'boolean — the backend has answered with this space\'s workflows. An empty `list` before then is not yet an answer: gate a "no workflows" sentence on it and draw the list as loading until it is true',
+      runs: 'Record<workflow, { record, state, since, lastActivity, waiting, stalled }[]> — by workflow, every record going through each workflow not put away, the task-state one included: where it stands, and the moves asked for out of there ({ to, approvers, askedAt, note }). A board passes `workflows.runs[vocabulary.taskFlow]` to arrangedBoard as runs',
+      byRecord:
+        'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already',
+      details:
+        "Record<workflow, { name, label, hint, entities, rule, fits, editable, archived, lanes, exceptions, steps, records, recordsLoaded }> — by name, every workflow not put away, drawn, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `lanes` is the workflow as a main line and branches: each { index, main, leaves, leavesLabel, rejoins, rejoinsLabel, ends, steps }, every step { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint }, `requires` being each thing entering it takes as a short phrase. `rule` is 'next', 'next-and-back' or 'any'; `exceptions` the moves nothing else covers, { from, to, fromLabel, toLabel, name }. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it",
+      history:
+        "Record<workflow, Record<recordId, { from, to, fromLabel, toLabel, approvers, at, when, evidence, note }[]>> — the moves a record made in a workflow, oldest first, filled by loadHistory; `when` is `at` as an ISO date. Read as `workflows.history[name][record]` (the kit's WORKFLOW_HISTORY), undefined until asked for",
+    },
+    actions: {
+      loadHistory:
+        '(workflow: string, record: string): reads the moves a record made in a workflow into workflows.history[workflow][record] — for an expanded row',
+      start: '(workflow: string, record: string): puts a record through a workflow, at its first step. Anybody may',
+      move: "(workflow: string, record: string, to: string, note?: string): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with 'moved', 'already-there', 'waiting', 'already-approved', 'not-allowed', 'unmet', 'stalled' or 'slow', and says the unhappy ones in a toast itself. For the task-state workflow (vocabulary.taskFlow) it is how a task's state changes where a state asks for agreement: once the move has happened its status is written; a board chains ops.core.moveCard on 'moved' to place the card. A task's status written directly into a state that asks for agreement is refused",
+      withdraw:
+        "(workflow: string, record: string): takes back the viewer's own asks on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included",
+    },
   },
   chatStore: {
     state: {},
@@ -1472,8 +1495,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'array of sidebar items in user-defined order (uuid, name, avatar, spaceId) — personal + shared spaces merged',
       foreignSpacePrefill:
         '{ name, description, avatar } | null — detected from a foreign app\'s own model (e.g. Flux\'s Community) for prefilling the "Initialize as WE space" gate; null once the dataset is a WE space or no recognized foreign model is found',
-      taskRuns:
-        '{ record, state, since, waiting, stalled }[] — the runs of this space\u2019s task workflow where its states ask for agreement (see vocabulary.taskFlow): the state each task is in by the workflow\u2019s reckoning, and the moves waiting on approval. Pass it to arrangedBoard as runs. Absent where the states ask for no agreement (no vocabulary.taskFlow), or before the workflow has been read',
       policy:
         "{ loaded, preset, permissions, frozen, me, roles, sentences } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: \"can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })\" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message",
       sharingOptions:
@@ -1516,8 +1537,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(name: string, description: string, avatarValue?: File | string | null): installs WE's Space SDNA into the current, already-joined, foreign-native dataset (e.g. one synced in from Flux) and creates a Space entity in place — access is always 'shared' since the dataset is already a published neighbourhood",
       removeSpace:
         '(uuid: string): removes a space — clears its global-discovery listing (when authored by this agent) and removes the backing dataset',
-      setWorkflowArchived:
-        '(name: string, archived: boolean): puts a workflow away, or brings it back. Only whoever administers the space; rejects otherwise. Archiving never touches the records going through the workflow — offer it in place of deleting one that has any',
       createRole:
         '(config: { name, description? }): names a role this community holds — "Moderator", "Steward". Its slug is derived from the name and fixed: grants and rules hold it. A name already used is refused, in a toast. Only whoever administers the space; rejects otherwise',
       grantRole:
@@ -1787,7 +1806,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceSettingsOpen:
         'boolean — the space-settings panel is open. It configures whichever space is open, so it needs no id; bind a launcher\u2019s active state to this',
       spaceSettingsTab:
-        "string — the tab the space-settings panel opens on ('about' | 'features' | 'vocabulary'). A starting position read once as the panel mounts, not a controlled value: somebody who then walks to another tab stays there. Set it by passing a tab to openSpaceSettings",
+        "string — the tab the space-settings panel opens on ('about' | 'people' | 'appearance' | 'features' | 'vocabulary' | 'workflows'). A starting position read once as the panel mounts, not a controlled value: somebody who then walks to another tab stays there. Set it by passing a tab to openSpaceSettings",
       spaceSettingsFocus:
         "string — the record the space-settings panel was opened about, by id, or ''. A vocabulary row for it marks itself, and the panel scrolls to it — give the row's element the DOM id `vocab-<record id>`. Set by openSpaceSettings' second argument; cleared when the panel closes",
       pendingDestructive:
@@ -2000,44 +2019,20 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   workflowStore: {
     state: {
-      available:
-        'boolean — this space has workflows at all: its backend offers them and it is a WE space. Gate a Workflows route or a "Start workflow" control on it',
-      capabilities:
-        "{ requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence'); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins",
-      canEdit: 'boolean — the viewer may save, delete and archive workflows here: whoever administers the space',
-      workflows:
-        "{ name, label, editable, records, running, managedBy, archived, steps, moves }[] — every workflow in the space, archived ones included. `running` is how many of its records are not at a final step, live from the watched records (0 for an archived or the task-state workflow). `editable` is false for one written by something that uses more than this editor shows, and for the task-state workflow; `managedBy` is 'task-states' for the workflow the board's task states write, which is edited in the space's settings and moved on the board, never here; `records` is how many records are going through it; `steps` ({ name, label, final }[]) and `moves` ({ from, to }[]) are its definition once read — what a map of the space's workflows draws",
-      workflowsLoaded:
-        'boolean — the backend has answered with this space\'s workflows. An empty `workflows` before then is not yet an answer: gate a "no workflows" sentence on it and draw the list as loading until it is true',
-      startable:
-        '{ name, label, entities }[] — workflows a record can be put through: not archived, not written by something else. `entities` are the entity names a workflow is for, empty for any record — filter with `card.__subjectClass in workflow.entities || !count(workflow.entities)`',
-      open: "{ name, label, hint, entities, rule, fits, editable, managedBy, archived, lanes, exceptions, steps, records, history } | null — the workflow opened with openWorkflow. `lanes` is the workflow as a main line and branches: each { index, main, leaves, leavesLabel, rejoins, rejoinsLabel, ends, steps }, every step { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint }, `requires` being each thing entering it takes as a short phrase. `rule` is 'next', 'next-and-back' or 'any'; `exceptions` the moves nothing else covers, { from, to, fromLabel, toLabel, name }. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it. `history[record]` is filled by loadHistory: { from, to, fromLabel, toLabel, approvers, at, when, evidence, note }[], `when` being `at` as an ISO date",
       draft:
-        '{ …the shape of open’s lanes, label, isNew, dirty, problems } | null — the workflow being written, after newWorkflow or editWorkflow. `problems` are sentences saying what saving would be refused for; saveDraft refuses while there are any, so show them beside the button',
-      recordWorkflows:
-        'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every startable workflow it is going through and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for moveRecord; `asks` ({ to, toLabel, approvers, needs, note, mine }[]) the moves waiting on agreement — offer withdrawRecord where `mine`, moveRecord to the same `to` to agree. Read as `workflowStore.recordWorkflows[card.id]`, which is undefined for a record in none',
+        '{ …the shape of a detail’s lanes, label, isNew, dirty, problems } | null — the workflow being written, after newWorkflow or editWorkflow. `problems` are sentences saying what saving would be refused for; saveDraft refuses while there are any, so show them beside the button',
       active:
-        "{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a startable workflow (not at a final step), across all of them, the one with the latest activity first. A record in two workflows is two rows. `title` is what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `lastActivity` an ISO date for a we-timestamp — when it started, or a move was last asked for or made — `waiting` how many moves are asked for and not made. `count(workflowStore.active)` is how many are running; take the first few with `slice` for a short list. Live, for this member's moves and anybody else's",
+        "{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow a record can be started on (not at a final step), across all of them, the one with the latest activity first. A record in two workflows is two rows. `title` is what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `lastActivity` an ISO date for a we-timestamp — when it started, or a move was last asked for or made — `waiting` how many moves are asked for and not made. `count(workflowStore.active)` is how many are running; take the first few with `slice` for a short list. Live, for this member's moves and anybody else's",
     },
     actions: {
-      openWorkflow: '(name: string): opens a workflow — its lanes and the records going through it fill `open`',
-      closeWorkflow: '(): closes the workflow on screen',
-      loadHistory:
-        '(record: string): reads the moves a record made in the open workflow into open.history[record] — for an expanded row',
-      startWorkflow:
-        '(workflow: string, recordId: string): puts a record through a workflow, at its first step. Anybody may',
-      moveRecord:
-        "(workflow: string, recordId: string, move: { to, from?, column?, leave?, ids?, note? }): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with 'moved', 'already-there', 'waiting', 'already-approved', 'not-allowed', 'unmet', 'stalled' or 'slow', and says the unhappy ones in a toast itself. For the task-state workflow (TaskStates) it is how a task's state changes: once the move has happened its status is written, and with `column` (the board column it joins), `leave` (the one it leaves) and `ids` (the joined column's order) its place on the board with it, in one write. A task's status written directly into a state that asks for agreement is refused",
-      withdrawRecord:
-        "(workflow: string, recordId: string): takes back the viewer's own asks on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included",
       newWorkflow:
         "(preset: 'blank' | 'review' | 'proposal', label: string, entities?: string[]): starts writing a new workflow from a preset into `draft`. Nothing is written into the space until saveDraft",
-      editWorkflow: '(): starts editing the open workflow, when it is `editable`',
+      editWorkflow: '(name: string): starts editing a workflow, when it is `editable`',
       cancelDraft: '(): throws the draft away',
       saveDraft:
-        '(): writes the draft into the space and opens it. Only whoever administers the space; rejects while draft.problems has anything, and on failure, so an onSuccess after it means it saved',
+        "(): writes the draft into the space, resolving with the workflow's name — set the page's open workflow to `result` in onSuccess. Only whoever administers the space; rejects while draft.problems has anything, and on failure, so an onSuccess after it means it saved",
       deleteWorkflow:
-        '(name: string): takes a workflow out of the space. Refused while any record is going through it — offer spaceStore.setWorkflowArchived instead then',
+        '(name: string): takes a workflow out of the space. Refused while any record is going through it — offer ops.core.setWorkflowArchived instead then',
       setDraftLabel: '(label: string): names a new workflow. A saved workflow keeps its name',
       setDraftHint: '(hint: string): one sentence on what the workflow is about',
       setDraftEntities:

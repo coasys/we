@@ -52,8 +52,8 @@ export function kindIcon(kind: string): string {
  * `onInput` on the typed controls, so a keystroke is not a write.
  *
  * A closed set of values — a task's status — is a select over the options the model declares. A
- * task's state is asked for through the task workflow (`workflowStore.moveRecord`) rather than
- * written, since where it asks for agreement a raw write is refused.
+ * task's state is asked for through the task workflow (`workflows.move`, where `vocabulary.taskFlow`
+ * names one) rather than written, since where it asks for agreement a raw write is refused.
  * Media, files, JSON and relations are not editable here; a picture is uploaded, not typed.
  *
  * `fields` is the list to draw, as an expression, so the inspector can call this twice over two
@@ -81,10 +81,18 @@ export function fieldEditor(entity: SchemaProp, id: SchemaProp, fields = 'local.
   */
   const source = (entity as { $?: unknown } | null)?.$;
   const entityExpr = typeof entity === 'string' ? `'${entity}'` : typeof source === 'string' ? `(${source})` : "''";
+  const idSource = (id as { $?: unknown } | null)?.$;
+  const idExpr = typeof id === 'string' ? `'${id}'` : typeof idSource === 'string' ? `(${idSource})` : "''";
   const onSelect = {
     $if: {
       condition: { $: `field.vocabulary == 'taskState' && ${entityExpr} == 'TaskBlock'` },
-      then: { $invoke: 'workflowStore.moveRecord', args: ['TaskStates', id, { $: '{ to: event.detail }' }] },
+      then: {
+        $if: {
+          condition: { $: 'vocabulary.taskFlow' },
+          then: { $invoke: 'workflows.move', args: [{ $: 'vocabulary.taskFlow' }, id, { $: 'event.detail' }] },
+          else: { $invoke: 'ops.core.setTaskState', args: [{ $: `{ task: ${idExpr}, state: event.detail }` }] },
+        },
+      },
       else: onChange,
     },
   };

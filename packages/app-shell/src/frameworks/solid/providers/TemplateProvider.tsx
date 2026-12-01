@@ -1540,7 +1540,7 @@ export default function TemplateProvider() {
         policy: () => spaceStore.policy(),
         taskStates: () => spaceStore.taskStates(),
         taskFlow: () => spaceStore.taskFlow(),
-        moveRecord: (workflow, record, move) => workflowStore.moveRecord(workflow, record, move),
+        move: (workflow, record, to) => workflowStore.move(workflow, record, to),
         toasts: toastService,
       })}
     >

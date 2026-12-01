@@ -6,26 +6,61 @@
  * record going through it is drawn as a **walk** — the steps it has taken, the one it is at, the ones
  * ahead — because a record never branches: it takes one path, whatever the workflow allows.
  *
- * Everything shown is computed by `workflowStore` (lanes, requirements in words, the walk); this file
- * arranges it and names the actions. The editor works on a draft the store holds, so nothing reaches
- * the space until Save, and every edit that cannot be made says why in a toast rather than half
- * happening.
+ * Everything shown is computed by the host (the `workflows` contract: lanes, requirements in words,
+ * the walk); this file arranges it and names the actions. Which workflow is shown is the page's own
+ * state, `local.flow`, mirrored in the address so a link elsewhere can open one. The editor is WE's
+ * own (`workflowStore`): it works on a draft the store holds, so nothing reaches the space until Save,
+ * and every edit that cannot be made says why in a toast rather than half happening.
  *
  * ## The task-state workflow
  *
- * Listed, and shown read-only: the board's task states write it, and tasks move on the board. "Edit in
- * Task states" goes where it is edited.
+ * Listed, and shown read-only: the board's task states write it (`vocabulary.taskFlow` names it), and
+ * tasks move on the board. "Edit in Task states" goes where it is edited.
  */
 import { foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
+import { WORKFLOW, WORKFLOW_HISTORY } from './workflowView.ts';
 
-const OPEN = 'workflowStore.open';
 const DRAFT = 'workflowStore.draft';
 
-/** The locals the page declares: which modal is open, and what it is about. */
+/**
+ * Where a page keeps which workflow it shows, by name — the page's own state, never the host's: an
+ * expression reading it, and the handler that changes it to a value.
+ */
+export interface FlowChoice {
+  read: string;
+  set: (value: SchemaProp) => SchemaProp;
+}
+
+/** In the page's `local.flow` ({@link FLOWS_LOCALS}): for a page with no address of its own, such as a settings panel. */
+export const LOCAL_FLOW: FlowChoice = { read: 'local.flow', set: (value) => ({ $setLocal: 'flow', value }) };
+
+/**
+ * In the address, as `?flow=`: so a link from a card, an inspector or a tree row opens one wherever the
+ * page is drawn, and Back returns to the one before.
+ */
+export const ADDRESS_FLOW: FlowChoice = {
+  read: 'navigation.params.flow',
+  set: (value) => ({ $invoke: 'navigation.setParam', args: ['flow', value, { push: true }] }),
+};
+
+/** The workflow shown, drawn. */
+const shown = (f: FlowChoice) => WORKFLOW(f.read);
+
+/** The space's task-state workflow is the one shown: written by the task states, moved on the board. */
+const taskFlowShown = (f: FlowChoice) => `${f.read} == vocabulary.taskFlow`;
+
+/** The viewer may save, archive and delete the space's workflows: whoever administers it. */
+const CAN_EDIT = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
+
+/**
+ * The locals the page declares: which modal is open, and what it is about — and, for a page keeping
+ * the workflow it shows itself ({@link LOCAL_FLOW}), which one.
+ */
 export const FLOWS_LOCALS = {
+  flow: { type: 'string', initial: '' },
   newWorkflowOpen: { type: 'boolean', initial: false },
   addStepLane: { type: 'number', initial: -1 },
   addStepAfter: { type: 'string', initial: '' },
@@ -187,7 +222,7 @@ const link: SchemaNode = {
 };
 
 /**
- * Every lane of a workflow, as lines on a map — `source` is `workflowStore.open` or `workflowStore.draft`.
+ * Every lane of a workflow, as lines on a map — `source` is the workflow shown or `workflowStore.draft`.
  *
  * The main line across the top, and each branch under it, joined to the step it leaves by a line that
  * drops from that step's foot and turns into the branch's first. A branch that rejoins further along
@@ -505,7 +540,7 @@ const VOTER_NAMES = "join(step.approvers.map(d, find(identity.profiles, { did: d
  * The faces carry the "who" rather than a count, because "by 2 people" is the one thing a person
  * looking at a history wants named. Their names are in the tooltip, where a row has no room for them.
  */
-const historyList: SchemaNode = {
+const historyList = (f: FlowChoice): SchemaNode => ({
   type: '$if',
   props: {
     condition: { $: 'local.historyOf == rec.record' },
@@ -519,7 +554,7 @@ const historyList: SchemaNode = {
       children: [
         {
           type: '$each',
-          props: { items: { $: `${OPEN}.history[rec.record] ?? []` }, as: 'step' },
+          props: { items: { $: `${WORKFLOW_HISTORY(f.read, 'rec.record')} ?? []` }, as: 'step' },
           children: [
             {
               type: 'Row',
@@ -565,14 +600,14 @@ const historyList: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: `!count(${OPEN}.history[rec.record] ?? [])` },
+            condition: { $: `!count(${WORKFLOW_HISTORY(f.read, 'rec.record')} ?? [])` },
             then: text('Nothing has moved it yet.', { variant: 'footnote', color: 'text-faint' }),
           },
         },
       ],
     },
   },
-};
+});
 
 /** The record chosen — from this list, or from a row elsewhere that opened this workflow at it. */
 const CHOSEN = 'rec.record == navigation.params.card';
@@ -582,7 +617,7 @@ const CHOSEN = 'rec.record == navigation.params.card';
  * else: an accent edge on the accent's soft fill. Choosing another record of the same workflow
  * otherwise changed nothing on this page.
  */
-const recordRow: SchemaNode = {
+const recordRow = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: {
     gap: '200',
@@ -611,7 +646,7 @@ const recordRow: SchemaNode = {
                 text({ $: 'rec.title' }, { truncate: true, maxWidth: '360px' }),
                 text(
                   {
-                    $: `(rec.kind ? rec.kind + ' in ' : 'In ') + ${OPEN}.label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')`,
+                    $: `(rec.kind ? rec.kind + ' in ' : 'In ') + ${shown(f)}.label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')`,
                   },
                   { variant: 'footnote', color: 'text-muted', truncate: true, maxWidth: '360px' },
                 ),
@@ -625,7 +660,7 @@ const recordRow: SchemaNode = {
             condition: { $: 'rec.startedAt' },
             then: {
               type: 'Row',
-              props: { gap: '100', ay: 'center', flexShrink: 0 },
+              props: { gap: '100', ay: 'center', flexShrink: '0' },
               children: [
                 text('started', { variant: 'footnote', color: 'text-faint' }),
                 {
@@ -645,7 +680,7 @@ const recordRow: SchemaNode = {
         },
         { type: 'Row', props: { flex: '1' } },
         iconButton('clock-counter-clockwise', 'What has happened to it', [
-          { $invoke: 'workflowStore.loadHistory', args: [{ $: 'rec.record' }] },
+          { $invoke: 'workflows.loadHistory', args: [{ $: f.read }, { $: 'rec.record' }] },
           { $setLocal: 'historyOf', value: { $: "local.historyOf == rec.record ? '' : rec.record" } },
         ]),
       ],
@@ -666,7 +701,7 @@ const recordRow: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: `!${OPEN}.managedBy` },
+                condition: { $: `!(${taskFlowShown(f)})` },
                 then: {
                   type: '$if',
                   props: {
@@ -677,8 +712,8 @@ const recordRow: SchemaNode = {
                         size: 'sm',
                         variant: 'ghost',
                         onClick: {
-                          $invoke: 'workflowStore.withdrawRecord',
-                          args: [{ $: `${OPEN}.name` }, { $: 'rec.record' }],
+                          $invoke: 'workflows.withdraw',
+                          args: [{ $: f.read }, { $: 'rec.record' }],
                         },
                       },
                       children: [text('Withdraw')],
@@ -689,8 +724,8 @@ const recordRow: SchemaNode = {
                         size: 'sm',
                         variant: 'soft',
                         onClick: {
-                          $invoke: 'workflowStore.moveRecord',
-                          args: [{ $: `${OPEN}.name` }, { $: 'rec.record' }, { to: { $: 'move.to' } }],
+                          $invoke: 'workflows.move',
+                          args: [{ $: f.read }, { $: 'rec.record' }, { $: 'move.to' }],
                         },
                       },
                       children: [text('Agree')],
@@ -706,7 +741,7 @@ const recordRow: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: `!${OPEN}.managedBy && count(rec.next)` },
+        condition: { $: `!(${taskFlowShown(f)}) && count(rec.next)` },
         then: {
           type: 'Row',
           props: { gap: '200', ay: 'center', wrap: true },
@@ -722,8 +757,8 @@ const recordRow: SchemaNode = {
                     size: 'sm',
                     variant: 'ghost',
                     onClick: {
-                      $invoke: 'workflowStore.moveRecord',
-                      args: [{ $: `${OPEN}.name` }, { $: 'rec.record' }, { to: { $: 'to.name' } }],
+                      $invoke: 'workflows.move',
+                      args: [{ $: f.read }, { $: 'rec.record' }, { $: 'to.name' }],
                     },
                   },
                   children: [text({ $: 'to.label' })],
@@ -734,13 +769,13 @@ const recordRow: SchemaNode = {
         },
       },
     },
-    historyList,
+    historyList(f),
   ],
-};
+});
 
 // ─── The open workflow ─────────────────────────────────────────────────────────────
 
-const openHeader: SchemaNode = {
+const openHeader = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '200' },
   children: [
@@ -748,13 +783,13 @@ const openHeader: SchemaNode = {
       type: 'Row',
       props: { gap: '300', ay: 'center', wrap: true },
       children: [
-        text({ $: `${OPEN}.label` }, { variant: 'heading-sm' }),
-        { type: '$if', props: { condition: { $: `${OPEN}.archived` }, then: chip('Archived') } },
+        text({ $: `${shown(f)}.label` }, { variant: 'heading-sm' }),
+        { type: '$if', props: { condition: { $: `${shown(f)}.archived` }, then: chip('Archived') } },
         { type: 'Row', props: { flex: '1' } },
         {
           type: '$if',
           props: {
-            condition: { $: `${OPEN}.managedBy == 'task-states'` },
+            condition: { $: taskFlowShown(f) },
             then: {
               type: 'we-button',
               props: {
@@ -769,7 +804,7 @@ const openHeader: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: `workflowStore.canEdit && !${OPEN}.managedBy` },
+            condition: { $: `${CAN_EDIT} && !(${taskFlowShown(f)})` },
             then: {
               type: 'Row',
               props: { gap: '200' },
@@ -777,10 +812,14 @@ const openHeader: SchemaNode = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: `${OPEN}.editable` },
+                    condition: { $: `${shown(f)}.editable` },
                     then: {
                       type: 'we-button',
-                      props: { size: 'sm', variant: 'soft', onClick: { $invoke: 'workflowStore.editWorkflow' } },
+                      props: {
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'workflowStore.editWorkflow', args: [{ $: f.read }] },
+                      },
                       children: [text('Edit')],
                     },
                   },
@@ -791,24 +830,32 @@ const openHeader: SchemaNode = {
                     size: 'sm',
                     variant: 'ghost',
                     onClick: {
-                      $invoke: 'spaceStore.setWorkflowArchived',
-                      args: [{ $: `${OPEN}.name` }, { $: `!${OPEN}.archived` }],
+                      $invoke: 'ops.core.setWorkflowArchived',
+                      args: [
+                        {
+                          $: `{ space: spaceSettings.currentSpace.id, workflow: ${f.read}, archived: !${shown(f)}.archived }`,
+                        },
+                      ],
                     },
                   },
-                  children: [text({ $: `${OPEN}.archived ? 'Bring back' : 'Archive'` })],
+                  children: [text({ $: `${shown(f)}.archived ? 'Bring back' : 'Archive'` })],
                 },
                 {
                   type: '$if',
                   props: {
                     // Only once the records are read: before then the count is 0 for every workflow,
                     // and Delete showed for a moment on one that had records.
-                    condition: { $: `${OPEN}.recordsLoaded && !count(${OPEN}.records)` },
+                    condition: { $: `${shown(f)}.recordsLoaded && !count(${shown(f)}.records)` },
                     then: {
                       type: 'we-button',
                       props: {
                         size: 'sm',
                         variant: 'ghost',
-                        onClick: { $invoke: 'workflowStore.deleteWorkflow', args: [{ $: `${OPEN}.name` }] },
+                        onClick: {
+                          $invoke: 'workflowStore.deleteWorkflow',
+                          args: [{ $: f.read }],
+                          onSuccess: [f.set('')],
+                        },
                       },
                       children: [text('Delete')],
                     },
@@ -822,13 +869,13 @@ const openHeader: SchemaNode = {
     },
     {
       type: '$if',
-      props: { condition: { $: `${OPEN}.hint` }, then: text({ $: `${OPEN}.hint` }, { color: 'text-muted' }) },
+      props: { condition: { $: `${shown(f)}.hint` }, then: text({ $: `${shown(f)}.hint` }, { color: 'text-muted' }) },
     },
-    text({ $: ruleWords(OPEN) }, { variant: 'footnote', color: 'text-muted' }),
+    text({ $: ruleWords(shown(f)) }, { variant: 'footnote', color: 'text-muted' }),
     {
       type: '$if',
       props: {
-        condition: { $: `!${OPEN}.fits` },
+        condition: { $: `!${shown(f)}.fits` },
         then: text(
           'This workflow was not written as lanes, so it is shown as one line with every other move listed below it.',
           {
@@ -839,10 +886,10 @@ const openHeader: SchemaNode = {
       },
     },
   ],
-};
+});
 
-/** The open workflow's steps and moves, as `workflowStore.workflows` holds them once its definition is read. */
-const OPEN_DEFINITION = `workflowStore.workflows.find(f, f.name == ${OPEN}.name)`;
+/** The shown workflow's steps and moves, as `workflows.list` holds them once its definition is read. */
+const shownDefinition = (f: FlowChoice) => `workflows.list.find(w, w.name == ${f.read})`;
 
 /**
  * The open workflow as a graph: one node per step, a line per move, laid out as a tree from the first.
@@ -851,7 +898,7 @@ const OPEN_DEFINITION = `workflowStore.workflows.find(f, f.name == ${OPEN}.name)
  * written. What a graph shows that lanes do not is a workflow that does not fit them — one written by
  * another app, all moves and no line — and the shape of the wiring at a glance.
  */
-const workflowGraph: SchemaNode = {
+const workflowGraph = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { width: '100%', height: '480px', r: 'surface', border: '1px solid border', overflow: 'hidden' },
   children: [
@@ -865,10 +912,10 @@ const workflowGraph: SchemaNode = {
               From the open workflow's own steps, which say what entering each takes and what it means — the
               same lines a step's card carries in the lanes. The list's steps carried only their names.
             */
-            $: `(${OPEN}.steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })`,
+            $: `(${shown(f)}.steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })`,
           },
           edges: {
-            $: `(${OPEN_DEFINITION}.moves ?? []).map(m, { id: m.from + '>' + m.to, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move' })`,
+            $: `(${shownDefinition(f)}.moves ?? []).map(m, { id: m.from + '>' + m.to, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move' })`,
           },
         },
         /*
@@ -888,13 +935,13 @@ const workflowGraph: SchemaNode = {
       },
     },
   ],
-};
+});
 
-const openWorkflow: SchemaNode = {
+const openWorkflow = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '500', width: '100%' },
   children: [
-    openHeader,
+    openHeader(f),
     {
       type: 'Row',
       props: { gap: '200' },
@@ -923,12 +970,12 @@ const openWorkflow: SchemaNode = {
       type: '$if',
       props: {
         condition: { $: 'local.workflowAsGraph' },
-        then: workflowGraph,
+        then: workflowGraph(f),
         else: {
           type: 'Column',
           props: { gap: '500', width: '100%' },
           // The moves no lane covers are said on the steps they lead into; the list is the editor's.
-          children: [lanes(OPEN, false)],
+          children: [lanes(shown(f), false)],
         },
       },
     },
@@ -938,11 +985,11 @@ const openWorkflow: SchemaNode = {
       props: { gap: '200', ay: 'center', wrap: true },
       children: [
         text('Going through it', { variant: 'label' }),
-        chip({ $: `count(${OPEN}.records)` }),
+        chip({ $: `count(${shown(f)}.records)` }),
         {
           type: '$if',
           props: {
-            condition: { $: `count(${OPEN}.records) > 1` },
+            condition: { $: `count(${shown(f)}.records) > 1` },
             then: text('Newest first', { variant: 'footnote', color: 'text-faint' }),
           },
         },
@@ -951,15 +998,17 @@ const openWorkflow: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: `count(${OPEN}.records)` },
+        condition: { $: `count(${shown(f)}.records)` },
         then: {
           type: 'Column',
           props: { gap: '200' },
-          children: [{ type: '$each', props: { items: { $: `${OPEN}.records` }, as: 'rec' }, children: [recordRow] }],
+          children: [
+            { type: '$each', props: { items: { $: `${shown(f)}.records` }, as: 'rec' }, children: [recordRow(f)] },
+          ],
         },
         else: text(
           {
-            $: `${OPEN}.managedBy ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'`,
+            $: `${taskFlowShown(f)} ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'`,
           },
           {
             variant: 'footnote',
@@ -969,11 +1018,11 @@ const openWorkflow: SchemaNode = {
       },
     },
   ],
-};
+});
 
 // ─── The editor ────────────────────────────────────────────────────────────────
 
-const draftHeader: SchemaNode = {
+const draftHeader = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '300' },
   children: [
@@ -1007,7 +1056,11 @@ const draftHeader: SchemaNode = {
           props: {
             variant: 'solid',
             disabled: { $: `count(${DRAFT}.problems) > 0 || !${DRAFT}.dirty` },
-            onClick: { $invoke: 'workflowStore.saveDraft' },
+            onClick: {
+              $invoke: 'workflowStore.saveDraft',
+              // The workflow saved is the one shown: a new one's name is made from its label.
+              onSuccess: [f.set({ $: 'result' })],
+            },
           },
           children: [text('Save')],
         },
@@ -1077,7 +1130,7 @@ const draftHeader: SchemaNode = {
       // choose between them.
       type: '$if',
       props: {
-        condition: { $: "workflowStore.capabilities.contention == 'stall'" },
+        condition: { $: "workflows.capabilities.contention == 'stall'" },
         then: text(
           'If two moves out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
           { variant: 'footnote', color: 'text-faint' },
@@ -1087,7 +1140,7 @@ const draftHeader: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "workflowStore.capabilities.enforcement == 'peers'" },
+        condition: { $: "workflows.capabilities.enforcement == 'peers'" },
         then: text(
           'These rules are kept by every member’s app. Somebody running other software could write past them, and nobody else’s screen would show it.',
           { variant: 'footnote', color: 'text-faint' },
@@ -1095,13 +1148,13 @@ const draftHeader: SchemaNode = {
       },
     },
   ],
-};
+});
 
-const draftEditor: SchemaNode = {
+const draftEditor = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '500', width: '100%' },
-  children: [draftHeader, lanes(DRAFT, true), exceptions(DRAFT, true)],
-};
+  children: [draftHeader(f), lanes(DRAFT, true), exceptions(DRAFT, true)],
+});
 
 // ─── Modals ────────────────────────────────────────────────────────────────────
 
@@ -1310,30 +1363,30 @@ const evidenceStepModal: SchemaNode = evidenceModal({
 
 // ─── The list ──────────────────────────────────────────────────────────────────
 
-const workflowButton: SchemaNode = {
+const workflowButton = (f: FlowChoice): SchemaNode => ({
   type: 'we-button',
   props: {
-    variant: { $: `${OPEN}.name == workflow.name && !${DRAFT} ? 'soft' : 'ghost'` },
+    variant: { $: `${f.read} == workflow.name && !${DRAFT} ? 'soft' : 'ghost'` },
     width: '100%',
-    onClick: [
-      { $invoke: 'workflowStore.cancelDraft' },
-      { $invoke: 'workflowStore.openWorkflow', args: [{ $: 'workflow.name' }] },
-    ],
+    onClick: [{ $invoke: 'workflowStore.cancelDraft' }, f.set({ $: 'workflow.name' })],
   },
   children: [
     {
       type: 'Row',
       props: { gap: '200', ay: 'center', width: '100%' },
       children: [
-        { type: 'we-icon', props: { name: { $: "workflow.managedBy ? 'kanban' : 'flow-arrow'" }, size: 'sm' } },
+        {
+          type: 'we-icon',
+          props: { name: { $: "workflow.name == vocabulary.taskFlow ? 'kanban' : 'flow-arrow'" }, size: 'sm' },
+        },
         text({ $: 'workflow.label' }, { truncate: true, flex: '1' }),
         text({ $: 'workflow.records' }, { variant: 'footnote', color: 'text-faint' }),
       ],
     },
   ],
-};
+});
 
-const workflowList: SchemaNode = {
+const workflowList = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '200', width: '240px', maxWidth: '100%', flexShrink: '0' },
   children: [
@@ -1345,7 +1398,7 @@ const workflowList: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'workflowStore.canEdit' },
+            condition: { $: CAN_EDIT },
             then: iconButton('plus', 'New workflow', { $setLocal: 'newWorkflowOpen', value: true }),
           },
         },
@@ -1353,8 +1406,8 @@ const workflowList: SchemaNode = {
     },
     {
       type: '$each',
-      props: { items: { $: 'workflowStore.workflows.filter(f, !f.archived)' }, as: 'workflow' },
-      children: [workflowButton],
+      props: { items: { $: 'workflows.list.filter(f, !f.archived)' }, as: 'workflow' },
+      children: [workflowButton(f)],
     },
     /*
       Loading, then the list or "No workflows yet." — never "No workflows yet." while the list is still being
@@ -1364,11 +1417,11 @@ const workflowList: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'workflowStore.workflowsLoaded' },
+        condition: { $: 'workflows.listLoaded' },
         then: {
           type: '$if',
           props: {
-            condition: { $: '!count(workflowStore.workflows)' },
+            condition: { $: '!count(workflows.list)' },
             then: text('No workflows yet.', { variant: 'footnote', color: 'text-faint' }),
           },
         },
@@ -1385,7 +1438,7 @@ const workflowList: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'workflowStore.workflows.exists(f, f.archived)' },
+        condition: { $: 'workflows.list.exists(f, f.archived)' },
         then: {
           type: 'Column',
           props: { gap: '100' },
@@ -1405,8 +1458,8 @@ const workflowList: SchemaNode = {
                   children: [
                     {
                       type: '$each',
-                      props: { items: { $: 'workflowStore.workflows.filter(f, f.archived)' }, as: 'workflow' },
-                      children: [workflowButton],
+                      props: { items: { $: 'workflows.list.filter(f, f.archived)' }, as: 'workflow' },
+                      children: [workflowButton(f)],
                     },
                   ],
                 },
@@ -1417,12 +1470,14 @@ const workflowList: SchemaNode = {
       },
     },
   ],
-};
+});
 
 /**
- * The page. `band` is the route's padding below the pinned chrome, which the workshop owns.
+ * The page. `band` is the route's padding below the pinned chrome, which the workshop owns; `f` is
+ * where the page keeps which workflow it shows — its own local by default, or the address for a page
+ * that links elsewhere open at a workflow.
  */
-export function workflowsPage(band: Record<string, string>): SchemaNode {
+export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCAL_FLOW): SchemaNode {
   return {
     type: 'Column',
     props: { width: '100%', minHeight: '100%', ax: 'center', px: '400' },
@@ -1430,13 +1485,13 @@ export function workflowsPage(band: Record<string, string>): SchemaNode {
       {
         type: '$if',
         props: {
-          condition: { $: 'workflowStore.available' },
+          condition: { $: 'workflows.workflowsAvailable' },
           then: {
             type: 'Row',
             // Wraps: when the detail pane would be squeezed under its floor, the list sits above it.
             props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '600', ay: 'start', wrap: true, ...band },
             children: [
-              workflowList,
+              workflowList(f),
               {
                 type: 'Column',
                 // Never wider than the lane: a docked pane narrower than 16rem still fits.
@@ -1446,12 +1501,12 @@ export function workflowsPage(band: Record<string, string>): SchemaNode {
                     type: '$if',
                     props: {
                       condition: { $: DRAFT },
-                      then: draftEditor,
+                      then: draftEditor(f),
                       else: {
                         type: '$if',
                         props: {
-                          condition: { $: OPEN },
-                          then: openWorkflow,
+                          condition: { $: shown(f) },
+                          then: openWorkflow(f),
                           else: text('Choose a workflow to see what is going through it.', { color: 'text-faint' }),
                         },
                       },
@@ -1481,7 +1536,7 @@ export function workflowsPage(band: Record<string, string>): SchemaNode {
 
 /**
  * What can be done to a record in one workflow from its inspector: the moves waiting on agreement, with
- * Agree or Withdraw, and where it may be asked to go next. `inWorkflow` is one of its `recordWorkflows`.
+ * Agree or Withdraw, and where it may be asked to go next. `inWorkflow` is one of its `workflows.byRecord`.
  */
 const inspectorMoves: SchemaNode = {
   type: 'Column',
@@ -1509,7 +1564,7 @@ const inspectorMoves: SchemaNode = {
                     size: 'xs',
                     variant: 'ghost',
                     onClick: {
-                      $invoke: 'workflowStore.withdrawRecord',
+                      $invoke: 'workflows.withdraw',
                       args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }],
                     },
                   },
@@ -1521,8 +1576,8 @@ const inspectorMoves: SchemaNode = {
                     size: 'xs',
                     variant: 'soft',
                     onClick: {
-                      $invoke: 'workflowStore.moveRecord',
-                      args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }, { to: { $: 'ask.to' } }],
+                      $invoke: 'workflows.move',
+                      args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }, { $: 'ask.to' }],
                     },
                   },
                   children: [text('Agree')],
@@ -1552,8 +1607,8 @@ const inspectorMoves: SchemaNode = {
                     size: 'xs',
                     variant: 'ghost',
                     onClick: {
-                      $invoke: 'workflowStore.moveRecord',
-                      args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }, { to: { $: 'to.name' } }],
+                      $invoke: 'workflows.move',
+                      args: [{ $: 'inWorkflow.workflow' }, { $: 'row.id' }, { $: 'to.name' }],
                     },
                   },
                   children: [text({ $: 'to.label' })],
@@ -1571,8 +1626,9 @@ const inspectorMoves: SchemaNode = {
  * The workflows a record is going through, in its inspector, and the one control that starts another.
  *
  * Shown wherever the space has workflows. `row` is the record the inspector's loop binds, `type` the
- * expression naming its entity. Where it stands in each is read from `workflowStore.recordWorkflows`, which
- * watches every startable workflow, so a card and its inspector agree without either asking.
+ * expression naming its entity. Where it stands in each is read from `workflows.byRecord`, over every
+ * workflow the space runs, so a card and its inspector agree without either asking. The task-state
+ * workflow is left out: a task's state has its own control above.
  *
  * Each workflow offers what can be done to the record from here — move it on, agree with a move somebody
  * asked for, or take back one's own ask — so moving a record does not mean leaving it. "Open" goes to
@@ -1584,12 +1640,14 @@ export function workflowsSection(opts: {
   open: { field: string };
   workflowsPath: SchemaProp;
 }): SchemaNode {
-  const mine = 'workflowStore.recordWorkflows[row.id] ?? []';
+  const mine = '(workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)';
+  /* The workflows a record can be started on: not put away, and not the task states' own. */
+  const startable = 'workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)';
   return {
     type: '$if',
     props: {
       condition: {
-        $: 'workflowStore.available && (count(workflowStore.startable) || count(workflowStore.recordWorkflows[row.id] ?? []))',
+        $: `workflows.workflowsAvailable && (count(${startable}) || count(${mine}))`,
       },
       then: {
         type: 'Column',
@@ -1609,9 +1667,9 @@ export function workflowsSection(opts: {
                 itemSize: 'sm',
                 placement: 'bottom-end',
                 items: {
-                  $: `workflowStore.startable.filter(f, (${opts.type} in f.entities || !count(f.entities)) && !(${mine}).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })`,
+                  $: `${startable}.filter(f, (${opts.type} in f.entities || !count(f.entities)) && !(${mine}).exists(c, c.workflow == f.name)).map(f, { id: f.name, label: f.label })`,
                 },
-                onSelect: { $invoke: 'workflowStore.startWorkflow', args: [{ $: 'arg.id' }, { $: 'row.id' }] },
+                onSelect: { $invoke: 'workflows.start', args: [{ $: 'arg.id' }, { $: 'row.id' }] },
               },
             },
           }),
@@ -1657,10 +1715,10 @@ export function workflowsSection(opts: {
                                 props: {
                                   size: 'xs',
                                   variant: 'ghost',
-                                  onClick: [
-                                    { $invoke: 'workflowStore.openWorkflow', args: [{ $: 'inWorkflow.workflow' }] },
-                                    { $invoke: 'navigation.navigate', args: [opts.workflowsPath] },
-                                  ],
+                                  onClick: {
+                                    $invoke: 'navigation.navigate',
+                                    args: [opts.workflowsPath, { $: '{ query: { flow: inWorkflow.workflow } }' }],
+                                  },
                                 },
                                 children: [text('Open')],
                               },

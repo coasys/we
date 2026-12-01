@@ -85,12 +85,18 @@ that asks for agreement.
 ## The store
 
 `workflowStore` (`app-shell/src/shared/stores/WorkflowStore.ts`) is a host store, because the
-board, a record's inspector and the Workflows page all call it. It is composed over two parts in
+board, a record's inspector and the Workflows page all call it, and templates read it as the
+`workflows` host contract (`docs/spec/host-contracts/`): the list, every running workflow's runs, each
+workflow drawn (`details`), a record's place in each (`byRecord`) and its moves (`history`), with
+`start`, `move` and `withdraw`. It watches every workflow the space has not put away, so which one a
+page shows is the page's own state (`workflows.details[local.flow]`, the kit's `WORKFLOW(name)`), not
+something opened in the store. The editor (`draft` and the edits to it, `editWorkflow(name)`) is WE's
+own, on the Workflows page and in the space's settings under Workflows. It is composed over two parts in
 `stores/workflow/`: `watches.ts`, one watch per workflow however many readers follow it, and
 `taskStateWorkflow.ts`, the space's task states compiled into a workflow, installed by whoever
 administers the space, watched for the board, and moved, agreed with or withdrawn from there. The space
 store builds that one, since it compiles the space's task states and `spaceStore` fronts it
-(`taskWorkflowEnabled`, `archivedWorkflows`); the rule moves follow is written by `core.setTaskWorkflowRule`,
+(`taskFlow`, read as `vocabulary.taskFlow`, and `archivedWorkflows`); the rule moves follow is written by `core.setTaskWorkflowRule`,
 which refuses anybody who does not administer the space. Its logic is in three framework-neutral
 files beside the lanes kernel (`kernels/workflowLanes.ts`): `workflowDraft.ts` (every edit to a workflow
 being written, and the presets) and
@@ -99,11 +105,12 @@ for whoever administers the space; anybody may start a workflow on a record, ask
 their own ask. Archived workflows are listed on the space (`Space.archivedWorkflows`).
 
 The task-state workflow is listed and shown read-only: it is written from the space's task states. A
-record moves through any workflow by `moveRecord(workflow, record, { to, … })`, which answers what the ask
-came to (`moved`, `waiting`, `not-allowed` …), and `withdrawRecord` takes back the viewer's own ask. For
-the task-state workflow `moveRecord` is the one way a task's state changes: the board, Approve, an agent
-and Keep on a suggestion all call it, and once the move has happened it writes the task's `status` —
-with the board's arrangement in the same write when the move was made on a board. A write of `status`
+record moves through any workflow by `workflows.move(workflow, record, to, note?)`, which answers what
+the ask came to (`moved`, `waiting`, `not-allowed` …), and `workflows.withdraw` takes back the viewer's
+own ask. For the task-state workflow `move` is the one way a task's state changes where a state asks
+for agreement: the board, Approve, an agent and Keep on a suggestion all call it, and once the move has
+happened it writes the task's `status`; a board chains `ops.core.moveCard` on `moved` to place the card
+where it was dropped. A write of `status`
 straight into a state that asks for agreement is refused by the write check (see
 [boards.md](./boards.md), "When a state asks for agreement").
 
@@ -113,7 +120,7 @@ The same definition, as nodes and lines, in two places: the Workflows page's **G
 tree of the open workflow's steps, laid out from the first), and the workshop canvas's **Vocabulary** map,
 whose Workflows bucket opens into one node per workflow and each workflow into its steps and moves (the
 `vocabulary` seed and expander in `@we/graph-expanders`). Neither edits: lanes are where a workflow is
-written. `workflowStore.workflows` carries each workflow's `steps` and `moves` for both.
+written. `workflows.list` carries each workflow's `steps` and `moves` for both.
 
 ## Not built yet
 

@@ -9,9 +9,9 @@
  * `spaceStore` members that front it (`taskFlow`, which templates read as `vocabulary.taskFlow`,
  * `archivedWorkflows` …) are where templates read them — the rule moves follow is
  * `core.setTaskWorkflowRule`, which only whoever administers the space may change; a template asks for
- * a task's move, or takes its vote back, through `workflowStore.moveRecord` and `withdrawRecord`. So the
+ * a task's move, or takes its vote back, through `workflows.move` and `workflows.withdraw`. So the
  * space store builds it after its vocabulary and before its content, and returns it; the composition
- * hands it to the workflow store, built after, whose `moveRecord` and `withdrawRecord` for the task
+ * hands it to the workflow store, built after, whose `move` and `withdraw` for the task
  * workflow are this part's. Its runs are watched through the composition's one watch registry
  * (`./watches.ts`), so the workflow store's watch of the same workflow is the same watch.
  *
@@ -35,12 +35,13 @@
  */
 import type { DatasetHandle, InterpretationPort, WorkflowItem } from '@we/backend-shared';
 import { isPolicyRefusal, itemFor, PolicyRefusal } from '@we/backend-shared';
-import { type EntityWrite, getEntityForDataset, type Space, type TaskBlock } from '@we/entities';
+import { type CollectionBlock, type EntityWrite, getEntityForDataset, type Space, type TaskBlock } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor } from '@we/reactivity';
 
 import { datasetOfHandle } from '../../datasetIdentity';
 import { heldRecord } from '../../heldFirst';
+import type { HostSteps } from '../../invokeOperation';
 import { taskStatusRefusal, type TaskStatusWorkflow } from '../../kernels/taskStatusWrite';
 import { oneAtATime } from '../../oneAtATime';
 import type { SpaceShapeView } from '../../shapes/spaceShapes';
@@ -65,7 +66,6 @@ import { idListOf } from '../../viewResolution';
 import { refusalWords } from '../../workflowViews';
 import type { SpaceContext } from '../space/context';
 import type { TaskStateView } from '../space/types';
-import type { SpaceWrites } from '../space/writes';
 import type { SpaceStore } from '../SpaceStore';
 import type { WorkflowWatches } from './watches';
 
@@ -89,7 +89,7 @@ interface AgreedMove {
 
 export interface TaskStateWorkflowDeps extends Pick<
   SpaceContext,
-  'reactivity' | 'platform' | 'toasts' | 'sessionStore' | 'datasetStore' | 'operations' | 'runCore'
+  'reactivity' | 'platform' | 'toasts' | 'sessionStore' | 'datasetStore' | 'operations'
 > {
   /** The space on screen, whose rule for moving tasks and archive list are read off its record. */
   currentSpace: Accessor<Space | null>;
@@ -102,7 +102,6 @@ export interface TaskStateWorkflowDeps extends Pick<
   taskStatesRead: Accessor<boolean>;
   /** The models the space on screen adopted, whose declarations say which field holds a record's state. */
   shapes?: Accessor<SpaceShapeView[]>;
-  writes: Pick<SpaceWrites, 'reportSpaceSave'>;
   /** Whether this agent administers the space on screen — the roles' answer. */
   canAdministerCurrentSpace: () => boolean;
   /** The composition's one watch per workflow. */
@@ -120,12 +119,10 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     currentSpace,
     taskStates,
     taskStatesRead,
-    writes,
     canAdministerCurrentSpace,
     watches,
   } = deps;
   const { memo, effect, untrack, onCleanup } = reactivity;
-  const { reportSpaceSave } = writes;
 
   /*
     The space's task states as a workflow — see `shared/taskWorkflow.ts` for when a space has one and
@@ -293,8 +290,9 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   });
 
   /*
-    The runs the board draws from (`arrangedBoard`'s `runs`), under the same key: none where the
-    space's states ask for no agreement, or before the watch of this definition has answered. The
+    The runs a board draws from (`arrangedBoard`'s `runs`, which templates read as
+    `workflows.runs[vocabulary.taskFlow]` through the workflow store), under the same key: none where
+    the space's states ask for no agreement, or before the watch of this definition has answered. The
     rules are not here — the board reads them from the states it is given.
   */
   const taskRuns = memo<WorkflowItem[] | undefined>(() => taskWorkflowView()?.view.items);
@@ -479,21 +477,12 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   }
 
   /**
-   * Write the state a move left a task in — with its place on the board when the move was made on one,
-   * as one transaction (`core.moveCard`), so no reader catches the card in two columns or in none;
-   * otherwise the state alone (`core.setTaskState`). Invoked as the host invokes every operation, so it
-   * is drawn before it lands and queued with the card's other moves.
+   * Write the state a move left a task in (`core.setTaskState`). A board places the card itself, with
+   * `core.moveCard` chained on the move's answer. Invoked as the host invokes every operation, so it is
+   * drawn before it lands and queued with the card's other moves.
    */
   async function writeMove(task: string, move: RecordMove, dataset: DatasetHandle, invoker: string) {
-    if (move.column) {
-      await operations.invoke(
-        'core.moveCard',
-        { to: move.column, from: move.leave, card: task, ids: move.ids },
-        { dataset, invoker },
-      );
-    } else {
-      await operations.invoke('core.setTaskState', { task, state: move.to }, { dataset, invoker });
-    }
+    await operations.invoke('core.setTaskState', { task, state: move.to }, { dataset, invoker });
   }
 
   /** What a move came to, said once, in the community's words for its states. */
@@ -524,7 +513,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
    * 3. Settle a staged suggestion for the task's state, so a later Keep cannot overwrite the move.
    * 4. Ask the workflow, from where it has the task, else from the state field. A move that happened is
    *    noted, for the write check.
-   * 5. Write it: the state, and the board's arrangement with it when the move was made on a board.
+   * 5. Write the state it left the task in.
    * 6. Say what it came to, once, and answer with it.
    *
    * A move that is waiting writes nothing, so nothing is drawn ahead of it either.
@@ -546,8 +535,8 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     if (!current?.handle || !invoker) throw new Error('A task moves in the space on screen, by whoever is signed in');
     const dataset = current.handle;
     try {
+      // The write settles a staged suggestion for the state itself (see `hostSteps`).
       if (workflow.status === 'disabled') {
-        if (settle) await settleSuggestion(dataset, task);
         await writeMove(task, move, dataset, invoker);
         return 'moved';
       }
@@ -597,6 +586,44 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     return (
       workflow.status === 'enabled' && workflow.states.some((state) => state.slug === slug && state.needsAgreement)
     );
+  };
+
+  /** Whether the column a card joins is bound to a state, so the card's state changes with the move. */
+  async function boundColumn(dataset: DatasetHandle, column: string): Promise<boolean> {
+    const Column = getEntityForDataset('CollectionBlock', dataset) as typeof CollectionBlock | undefined;
+    const record = await heldRecord<CollectionBlock>(
+      operations.predictions,
+      'CollectionBlock',
+      dataset,
+      column,
+      async () => Column?.findOne(dataset, { where: { id: column } }),
+    );
+    return Boolean((record as { slug?: unknown } | null)?.slug);
+  }
+
+  /*
+    Every write of a task's state settles a staged suggestion for it first, whoever makes it — a board's
+    drop (`core.moveCard` into a bound column), a move through the workflow, an agent, an inspector:
+    a person's write is a decision about the suggestion, so a later Keep must not overwrite it. Not
+    for a preview, which writes nothing.
+  */
+  const hostSteps: Record<string, HostSteps> = {
+    'core.setTaskState': {
+      prepare: async (args, { dataset, preview }) => {
+        if (!preview && typeof args?.task === 'string') await settleSuggestion(dataset, args.task);
+        return args;
+      },
+    },
+    'core.moveCard': {
+      prepare: async (args, { dataset, preview }) => {
+        const card = args?.card;
+        const to = args?.to;
+        if (!preview && typeof card === 'string' && typeof to === 'string') {
+          if (await boundColumn(dataset, to)) await settleSuggestion(dataset, card);
+        }
+        return args;
+      },
+    },
   };
 
   // ─── Keeping a suggestion ───────────────────────────────────────────────────
@@ -651,35 +678,19 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     (name) => name,
   );
 
-  /**
-   * Put a workflow away or bring it back — `core.setWorkflowArchived`, drawn on the space's record
-   * from the moment it is invoked, as every setting on the space is.
-   */
-  async function setWorkflowArchived(name: string, archived: boolean): Promise<void> {
-    const ds = datasetStore.currentDataset();
-    const space = currentSpace();
-    if (!ds || !space) return;
-    if (!canAdministerCurrentSpace()) throw new Error('Only whoever administers this space can archive its workflows');
-    if (!name || idListOf(space.archivedWorkflows).includes(name) === archived) return;
-    try {
-      await deps.runCore<string[]>('setWorkflowArchived', { space: space.id, workflow: name, archived }, ds.handle);
-    } catch (error) {
-      reportSpaceSave('archivedWorkflows', error);
-      throw error;
-    }
-  }
-
-  const members: Pick<SpaceStore, 'taskFlow' | 'taskRuns' | 'archivedWorkflows' | 'setWorkflowArchived'> = {
+  // Putting a workflow away is `core.setWorkflowArchived`, which a template invokes itself.
+  const members: Pick<SpaceStore, 'taskFlow' | 'archivedWorkflows'> = {
     taskFlow,
-    taskRuns,
     archivedWorkflows,
-    setWorkflowArchived,
   };
 
   return {
     members,
+    taskFlow,
+    taskRuns,
     archivedWorkflows,
     agreementCheck,
+    hostSteps,
     moveTask,
     withdrawTask,
     moduleHostServices: { keepWithAgreement },

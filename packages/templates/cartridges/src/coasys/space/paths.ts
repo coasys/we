@@ -165,7 +165,7 @@ export const SELECTED_EXPR = [
     row there, so nothing is lit: asking whether it is still running would take this expression past
     the length an expression may be.
   */
-  `: (${PAGE_EXPR}) == 'workflows' ? (workflowStore.open ? (navigation.params.card ? 'run|' + workflowStore.open.name + '|' + navigation.params.card : 'workflow|' + workflowStore.open.name) : 'group|workflows')`,
+  `: (${PAGE_EXPR}) == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'group|workflows')`,
   `: (${PAGE_EXPR}) in [${GROUP_PAGES.filter((p) => p !== 'workflows')
     .map((p) => `'${p}'`)
     .join(', ')}] ? 'group|' + (${PAGE_EXPR})`,

@@ -84,6 +84,24 @@ export interface WorldSpace {
    * manifest. Held however the host keeps a space's own models; a vector names only the declaration.
    */
   models?: WorldModel[];
+  /** The workflows the space runs, each with the records going through it. */
+  workflows?: WorldWorkflow[];
+}
+
+/**
+ * A workflow a space runs: its definition — its steps, each with what entering it requires, and the
+ * moves allowed between them — and the records going through it. Each run starts at the first step,
+ * then each ask is made, in order, as the person `as` names.
+ */
+export interface WorldWorkflow {
+  definition: {
+    name: string;
+    entities: string[];
+    states: { name: string; requires?: Record<string, unknown>[]; hint?: string }[];
+    transitions: { from: string; to: string }[];
+    hint?: string;
+  };
+  runs?: { record: string; asks?: { as: string; to: string }[] }[];
 }
 
 /** A kind of record a community defined: its name, how it is shown in a list, and its declaration. */
@@ -189,6 +207,8 @@ export type ContractOutcome =
       /** With a held backend: what the members the person's own change reaches at once read meanwhile. */
       during?: Record<string, unknown>;
       after: Record<string, unknown>;
+      /** What a contract action answered, where it answered anything. */
+      answer?: unknown;
       /** Per contract, the events the action caused, in the order the contract lists them. */
       events: Record<string, string[]>;
     };
@@ -275,6 +295,9 @@ let worldMade = new Set<string>();
 /** The kinds of record the case's world defined, whose displays a case reads beside a task's. */
 let worldModels = new Set<string>();
 
+/** The workflows the case's world wrote. Any other is one the host keeps under a name of its own. */
+let worldWorkflows = new Set<string>();
+
 function madeBy(world: ContractWorld): Set<string> {
   const made = new Set<string>();
   for (const record of [...(world.own ?? []), ...(world.spaces ?? []).flatMap((s) => s.records ?? [])]) {
@@ -308,6 +331,20 @@ const STAMP = { $stamp: true };
  */
 const WORKFLOW = { $workflow: true };
 const stamped = (at: unknown) => (typeof at === 'string' && !worldMade.has(at) ? STAMP : at);
+/** A workflow's name as the file shows it: the world's as written, the host's own as {@link WORKFLOW}. */
+const flowName = (name: unknown) => (typeof name === 'string' && worldWorkflows.has(name) ? name : WORKFLOW);
+/** A workflow-keyed map with the host's own workflow under one key, as the file shows it. */
+const byFlow = (value: unknown, each: (entry: unknown) => unknown): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries((value ?? {}) as Record<string, unknown>).map(([name, entry]) => [
+      worldWorkflows.has(name) ? name : '$workflow',
+      each(entry),
+    ]),
+  );
+/** A move waiting on a record, as a run reports it: where to, and who asked. */
+const PROPOSAL_KEYS = ['to', 'approvers', 'note'] as const;
+/** A move waiting on a record, as a record's own view of it reads. */
+const ASK_KEYS = ['to', 'approvers', 'needs', 'note', 'mine'] as const;
 
 const pick = (value: unknown, keys: readonly string[]): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
@@ -427,6 +464,63 @@ function projected(path: string, value: unknown): unknown {
         .map((theme) => pick(theme, ['id', 'name']));
     case 'vocabulary.taskFlow':
       return typeof value === 'string' && value ? WORKFLOW : null;
+    /*
+      A workflow's label, and a step's, are the host's words for its name; when something happened is
+      the backend's stamp. What the contract fixes is which workflows there are, where each record
+      stands, what is waiting on it and who asked.
+    */
+    case 'workflows.list':
+      return (value as Record<string, unknown>[]).map((row) => ({
+        ...pick(row, ['editable', 'records', 'running', 'archived', 'entities', 'moves']),
+        name: flowName(row.name),
+        steps: (row.steps as Record<string, unknown>[]).map((step) => pick(step, ['name', 'final'])),
+      }));
+    case 'workflows.runs':
+      return byFlow(value, (items) =>
+        (items as Record<string, unknown>[]).map((item) => ({
+          ...pick(item, ['record', 'state', 'stalled']),
+          waiting: (item.waiting as Record<string, unknown>[]).map((ask) => pick(ask, PROPOSAL_KEYS)),
+        })),
+      );
+    case 'workflows.byRecord':
+      return Object.fromEntries(
+        Object.entries(value as Record<string, Record<string, unknown>[]>).map(([record, chips]) => [
+          record,
+          chips
+            .map((chip) => ({
+              ...pick(chip, ['state', 'waiting', 'stalled']),
+              workflow: flowName(chip.workflow),
+              next: (chip.next as Record<string, unknown>[]).map((to) => to.name),
+              asks: (chip.asks as Record<string, unknown>[]).map((ask) => pick(ask, ASK_KEYS)),
+            }))
+            .sort((a, b) => (JSON.stringify(a.workflow) < JSON.stringify(b.workflow) ? -1 : 1)),
+        ]),
+      );
+    case 'workflows.details':
+      return byFlow(value, (detail) => {
+        const d = detail as Record<string, unknown>;
+        return {
+          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'fits', 'recordsLoaded']),
+          steps: (d.steps as Record<string, unknown>[]).map((step) =>
+            pick(step, ['name', 'final', 'approvals', 'approverKind']),
+          ),
+          records: (d.records as Record<string, unknown>[]).map((row) => ({
+            ...pick(row, ['record', 'state', 'stalled']),
+            walk: (row.walk as Record<string, unknown>[]).map((step) => pick(step, ['name', 'at'])),
+            next: (row.next as Record<string, unknown>[]).map((to) => to.name),
+            waiting: (row.waiting as Record<string, unknown>[]).map((ask) => pick(ask, ASK_KEYS)),
+          })),
+        };
+      });
+    case 'workflows.history':
+      return byFlow(value, (records) =>
+        Object.fromEntries(
+          Object.entries(records as Record<string, Record<string, unknown>[]>).map(([record, moves]) => [
+            record,
+            moves.map((move) => pick(move, ['from', 'to', 'approvers', 'evidence', 'note'])),
+          ]),
+        ),
+      );
     case 'entities.displays':
       /*
         How the built-in kinds are drawn is the record catalog's to pin, in its own vectors. A case
@@ -677,6 +771,25 @@ export async function backendFor(world: ContractWorld) {
         ),
     } as never;
   }
+  // A space's workflows and the records going through them, each ask made by whoever the world says.
+  for (const space of spaces) {
+    if (!space.workflows?.length) continue;
+    const handle = (await ports.lifecycle.get(space.id))!.handle;
+    for (const { definition, runs } of space.workflows) {
+      await ports.workflows!.install(handle, definition as never);
+      for (const run of runs ?? []) {
+        await ports.workflows!.start(handle, definition.name, run.record);
+        for (const ask of run.asks ?? []) {
+          actingAs = ask.as;
+          try {
+            await ports.workflows!.move(handle, definition.name, run.record, ask.to);
+          } finally {
+            actingAs = undefined;
+          }
+        }
+      }
+    }
+  }
   // A space's own models, kept the way this backend keeps them.
   for (const space of spaces) {
     if (!space.models?.length) continue;
@@ -756,10 +869,17 @@ export function compose(
   };
 }
 
+/**
+ * The actions whose answer is part of their contract, so a case records it. Others may answer
+ * something of the host's own — an instance id it minted, a picture as it encoded it — which a
+ * template reads back through the contract's state instead.
+ */
+const ANSWERING = new Set(['workflows.move']);
+
 /** A declared operation, named as a template invokes it. */
 const isOperation = (action: string) => /^ops\.[^.]+\.[^.]+$/.test(action);
 
-async function call(host: Host, { action, args }: ContractCall): Promise<void> {
+async function call(host: Host, { action, args }: ContractCall): Promise<unknown> {
   if (!ACTION_SET.has(action) && !isOperation(action))
     throw new Error(`${action} is neither an action of any contract nor a declared operation`);
   const fn = action
@@ -769,7 +889,7 @@ async function call(host: Host, { action, args }: ContractCall): Promise<void> {
       isOperation(action) ? host.chromeBag : host.bag,
     );
   if (typeof fn !== 'function') throw new Error(`${action} is not an action this host provides`);
-  await (fn as (...a: unknown[]) => unknown)(...args.map((arg) => decodeArg(host, arg)));
+  return await (fn as (...a: unknown[]) => unknown)(...args.map((arg) => decodeArg(host, arg)));
 }
 
 /** Somebody else's write: the operation run as them, in their space's dataset, past the host. */
@@ -812,6 +932,9 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   }
   worldMade = madeBy(input.world);
   worldModels = new Set((input.world.spaces ?? []).flatMap((space) => (space.models ?? []).map((m) => m.name)));
+  worldWorkflows = new Set(
+    (input.world.spaces ?? []).flatMap((space) => (space.workflows ?? []).map((w) => w.definition.name)),
+  );
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed((input.world.followSpaceTemplates ? { ...SEED, host: { ui: { app: DEFAULT_APP_ID } } } : SEED) as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');
@@ -874,6 +997,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
       }
     });
     let during: Record<string, unknown> | undefined;
+    let answered: unknown;
     try {
       const action = { action: input.action, args: input.args ?? [] };
       if (input.backend === 'held') {
@@ -888,9 +1012,9 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
         during = observed(ownHeld);
         release();
         release = undefined;
-        await acting;
+        answered = await acting;
       } else {
-        await call(host, action);
+        answered = await call(host, action);
       }
       await settle(host);
     } finally {
@@ -908,7 +1032,9 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
       );
       if (fired.length) events[contract.id] = fired.map((event) => event.name);
     }
-    return { before, ...(during ? { during } : {}), after, events };
+    // What an action answered, where its contract says what it answers.
+    const answer = answered !== undefined && ANSWERING.has(input.action) ? plain(answered) : undefined;
+    return { before, ...(during ? { during } : {}), after, ...(answer !== undefined ? { answer } : {}), events };
   } finally {
     release?.();
     dispose();

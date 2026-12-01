@@ -1902,7 +1902,11 @@ describe('the workshop inspector’s people', () => {
     // A task's state is asked for through the task workflow, never written raw.
     expect(inspector).toContain("field.vocabulary == 'taskState'");
     expect(inspector).toContain(
-      '"$invoke":"workflowStore.moveRecord","args":["TaskStates",{"$":"navigation.params.card"},{"$":"{ to: event.detail }"}]',
+      '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"navigation.params.card"},{"$":"event.detail"}]',
+    );
+    // Where nothing asks for agreement, the move is the write.
+    expect(inspector).toContain(
+      '"$invoke":"ops.core.setTaskState","args":[{"$":"{ task: (navigation.params.card), state: event.detail }"}]',
     );
     // Your own answer is withdrawn, never somebody else's.
     expect(inspector).toContain('"$invoke":"ops.core.respond","args":[{"node":{"$":"row.id"}}]');

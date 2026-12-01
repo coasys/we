@@ -12,6 +12,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  ADDRESS_FLOW,
   adminSection,
   agentByline,
   attributeRow,
@@ -1505,7 +1506,7 @@ describe('the vocabulary map’s classes from other apps', () => {
         { name: 'Question', source: 'foreign', plumbing: false, properties: [] },
       ],
     },
-    workflowStore: { workflows: [] },
+    workflows: { list: [] },
     spaceStore: { policy: { sentences: [] } },
   };
 
@@ -1513,6 +1514,31 @@ describe('the vocabulary map’s classes from other apps', () => {
     const buckets = evaluate(VOCABULARY_BUCKETS, roots) as { key: string; models?: { name: string }[] }[];
     expect(buckets.find((b) => b.key === 'other')!.models).toEqual([{ name: 'Question' }]);
     expect(evaluate(OTHER_APP_CLASS_NAMES, roots)).toEqual(['Question']);
+  });
+});
+
+describe('the flows page', () => {
+  // Which workflow is shown is the page's own state: its local, or the address where a link opens it.
+  it('shows the workflow its own state names, read from the workflows contract', () => {
+    const local = JSON.stringify(workflowsPage({}));
+    expect(local).toContain('"condition":{"$":"workflows.details[local.flow]"}');
+    expect(local).toContain('"$setLocal":"flow","value":{"$":"workflow.name"}');
+    expect(local).not.toContain('workflowStore.open');
+    const address = JSON.stringify(workflowsPage({}, ADDRESS_FLOW));
+    expect(address).toContain('"condition":{"$":"workflows.details[navigation.params.flow]"}');
+    expect(address).toContain('"$invoke":"navigation.setParam","args":["flow",{"$":"workflow.name"},{"push":true}]');
+    // A record's moves are read into its workflow's history, and drawn from there.
+    expect(address).toContain(
+      '"$invoke":"workflows.loadHistory","args":[{"$":"navigation.params.flow"},{"$":"rec.record"}]',
+    );
+    expect(address).toContain('workflows.history[navigation.params.flow][rec.record]');
+    // Putting one away is the operation, judged by the space's policy.
+    expect(address).toContain(
+      '"$invoke":"ops.core.setWorkflowArchived","args":[{"$":"{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: !workflows.details[navigation.params.flow].archived }"}]',
+    );
+    expect(address).not.toContain('spaceStore.setWorkflowArchived');
+    // The editor is WE's own, and is handed the workflow it edits.
+    expect(address).toContain('"$invoke":"workflowStore.editWorkflow","args":[{"$":"navigation.params.flow"}]');
   });
 });
 

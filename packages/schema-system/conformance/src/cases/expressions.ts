@@ -45,6 +45,7 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
       vocabulary: {
         taskStates: [{ id: 'st:1', name: 'Open' }],
         offeredInvolvementKinds: [{ id: 'it:1', semantic: 'assignee' }],
+        taskFlow: 'tasks',
       },
       identity: { mutedDids: [] },
       spaceSettings: { currentSpace: { id: 'sp:1', name: 'Coasys' } },
@@ -66,10 +67,13 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
         params: { view: 'canvas', id: 'we://a-call', cardType: 'SignalType', card: 'sig:1', channel: 'ch:1' },
         templateSegments: ['channels'],
       },
-      workflowStore: {
-        startable: [{ name: 'review', label: 'Review', entities: ['TaskBlock'] }],
-        recordWorkflows: { 'row:1': [{ workflow: 'review' }] },
-        open: { $undefined: true },
+      workflows: {
+        list: [
+          { name: 'review', label: 'Review', entities: ['TaskBlock'], archived: false },
+          { name: 'tasks', label: 'Task states', entities: ['TaskBlock'], archived: false },
+        ],
+        byRecord: { 'row:1': [{ workflow: 'review' }, { workflow: 'tasks' }] },
+        details: {},
       },
       modules: {
         transcribe: {

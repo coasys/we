@@ -10,14 +10,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { createSpaceVocabulary } from '../src/shared/stores/space/vocabulary';
-import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { createTaskStateWorkflow, type TaskStateWorkflow } from '../src/shared/stores/workflow/taskStateWorkflow';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { createWorkflowStore, type WorkflowStore } from '../src/shared/stores/WorkflowStore';
 import { TASK_WORKFLOW } from '../src/shared/taskWorkflow';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
-import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
@@ -66,7 +65,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites(h.ctx);
         const states = createSpaceVocabulary(h.ctx);
         // Built as the composition builds them: the watches first, then this part, then the store.
         const watches = createWorkflowWatches({
@@ -79,7 +77,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           currentSpace: onScreen,
           taskStates: states.taskStates,
           taskStatesRead: states.taskStatesRead,
-          writes,
           canAdministerCurrentSpace: () => admin.yes,
           watches,
         });
@@ -118,23 +115,23 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   }
 
-  it('lets only whoever administers the space put a workflow away', async () => {
+  // Putting one away is `core.setWorkflowArchived`, which a template invokes itself.
+  it('reads which workflows the space has put away, and one brought back', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    built.admin.yes = false;
-    await expect(built.workflow.members.setWorkflowArchived('review', true)).rejects.toThrow(/administers/);
-    expect(built.workflow.members.taskFlow()).toBeUndefined();
-  });
-
-  it('lets whoever administers the space put a workflow away, and bring it back', async () => {
-    const built = await build();
-    await enter(built, 'ds-a');
-    await built.workflow.members.setWorkflowArchived('review', true);
-    expect(built.workflow.members.archivedWorkflows()).toEqual(['review']);
     const handle = (await built.h.datasets.get('ds-a')).handle;
-    const [stored] = (await Space.findAll(handle, {})) as Space[];
-    expect(stored.archivedWorkflows).toEqual(['review']);
-    await built.workflow.members.setWorkflowArchived('review', false);
+    const [space] = (await Space.findAll(handle, {})) as Space[];
+    const archive = (archived: boolean) =>
+      built.h.ctx.operations.invoke(
+        'core.setWorkflowArchived',
+        { space: space.id, workflow: 'review', archived },
+        { dataset: handle, invoker: ME },
+      );
+    await archive(true);
+    await flush();
+    expect(built.workflow.members.archivedWorkflows()).toEqual(['review']);
+    await archive(false);
+    await flush();
     expect(built.workflow.members.archivedWorkflows()).toEqual([]);
   });
 
@@ -143,21 +140,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await withAgreement(built);
     await enter(built, 'ds-a');
     expect(built.workflow.members.taskFlow()).toBe('TaskStates');
-    expect(built.workflow.members.taskRuns()).toEqual([]);
+    expect(built.workflow.taskRuns()).toEqual([]);
   });
 
-  it('watches the task workflow once, with the board and the Workflows page both following it', async () => {
+  it('watches the task workflow once, with the board and the workflow store both following it', async () => {
     const built = await build();
     await withAgreement(built);
     await enter(built, 'ds-a');
-    await built.workflowStore.openWorkflow(TASK_WORKFLOW);
+    await built.workflowStore.refreshWorkflows();
     await flush();
-    expect(built.workflowStore.open()).toMatchObject({ managedBy: 'task-states', recordsLoaded: true });
-    expect(built.watched.filter((name) => name === TASK_WORKFLOW)).toEqual([TASK_WORKFLOW]);
-    // Closed on the page, the board still has it — the same watch, not a new one.
-    built.workflowStore.closeWorkflow();
-    await flush();
-    expect(built.workflow.members.taskRuns()).toBeDefined();
+    // Every workflow the space runs, the task states' own included, in the store's runs and drawn.
+    expect(built.workflowStore.runs()[TASK_WORKFLOW]).toEqual([]);
+    expect(built.workflowStore.details()[TASK_WORKFLOW]).toMatchObject({ editable: false, recordsLoaded: true });
     expect(built.watched.filter((name) => name === TASK_WORKFLOW)).toEqual([TASK_WORKFLOW]);
   });
 });

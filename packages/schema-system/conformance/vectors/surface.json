@@ -1020,10 +1020,6 @@
     "spaceStore.landmarksLoaded": {
       "wiring": true
     },
-    "spaceStore.taskRuns": {
-      "group": "content",
-      "kind": "state"
-    },
     "spaceStore.involvementKinds": {
       "group": "content",
       "kind": "state"
@@ -1068,10 +1064,6 @@
     },
     "spaceStore.archivedWorkflows": {
       "wiring": true
-    },
-    "spaceStore.setWorkflowArchived": {
-      "group": "space-settings",
-      "kind": "action"
     },
     "spaceStore.createRole": {
       "group": "space-settings",
@@ -2967,7 +2959,7 @@
       "group": "devices",
       "kind": "action"
     },
-    "workflowStore.available": {
+    "workflowStore.workflowsAvailable": {
       "group": "content",
       "kind": "state"
     },
@@ -2975,32 +2967,32 @@
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.canEdit": {
+    "workflowStore.list": {
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.workflows": {
+    "workflowStore.listLoaded": {
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.workflowsLoaded": {
+    "workflowStore.runs": {
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.startable": {
+    "workflowStore.byRecord": {
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.open": {
+    "workflowStore.details": {
+      "group": "content",
+      "kind": "state"
+    },
+    "workflowStore.history": {
       "group": "content",
       "kind": "state"
     },
     "workflowStore.draft": {
       "group": "view-state",
-      "kind": "state"
-    },
-    "workflowStore.recordWorkflows": {
-      "group": "content",
       "kind": "state"
     },
     "workflowStore.active": {
@@ -3010,30 +3002,20 @@
     "workflowStore.refreshWorkflows": {
       "wiring": true
     },
-    "workflowStore.openWorkflow": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.closeWorkflow": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
     "workflowStore.loadHistory": {
       "group": "content",
       "kind": "action",
       "ambient": true
     },
-    "workflowStore.startWorkflow": {
+    "workflowStore.start": {
       "group": "content",
       "kind": "action"
     },
-    "workflowStore.moveRecord": {
+    "workflowStore.move": {
       "group": "content",
       "kind": "action"
     },
-    "workflowStore.withdrawRecord": {
+    "workflowStore.withdraw": {
       "group": "content",
       "kind": "action"
     },
@@ -3490,6 +3472,22 @@
     },
     "entities": {
       "recordStore": ["displays", "kinds", "creatable", "declared", "interpretable", "entitiesLoaded"]
+    },
+    "workflows": {
+      "workflowStore": [
+        "workflowsAvailable",
+        "capabilities",
+        "list",
+        "listLoaded",
+        "runs",
+        "byRecord",
+        "details",
+        "history",
+        "start",
+        "move",
+        "withdraw",
+        "loadHistory"
+      ]
     }
   },
   "operations": {

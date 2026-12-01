@@ -1,6 +1,6 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
-import { attributeRow } from '@we/template-kit';
+import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 
 import { onSpace } from './onSpace.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
@@ -1308,10 +1308,10 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
 
 /**
  * The tabs, in the order somebody works through a new space: what it is, who looks after it, how it
- * looks, what it has, what its words mean.
+ * looks, what it has, what its words mean, and the rules its work follows.
  *
- * Vocabulary is last because it is the deepest and the least often visited — and because it is
- * enormous, which is most of why these are tabs at all.
+ * Vocabulary and Workflows are last because they are the deepest and the least often visited — and
+ * because Vocabulary is enormous, which is most of why these are tabs at all.
  */
 const TABS = [
   { key: 'about', label: 'About' },
@@ -1319,7 +1319,22 @@ const TABS = [
   { key: 'appearance', label: 'Appearance' },
   { key: 'features', label: 'Features' },
   { key: 'vocabulary', label: 'Vocabulary' },
+  { key: 'workflows', label: 'Workflows' },
 ];
+
+/**
+ * The space's workflows and their editor, as the Workflows page draws them: here so a template with
+ * no page of its own for them still leaves a way to write one. The workflow shown is this tab's own
+ * state rather than the address — the panel has no address of its own, and a link to a workflow
+ * opens a template's page, not this.
+ */
+const workflowsSection: SchemaNode = {
+  type: 'Column',
+  // On a card, as every other tab's contents are: the page's sunken chips would vanish on chrome.
+  props: { width: '100%', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  $localState: { ...FLOWS_LOCALS },
+  children: [workflowsPage({})],
+};
 
 /**
  * One tab's contents, mounted only while it is the open one.
@@ -1522,6 +1537,19 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         [
                           audienceNote('Everyone in this space sees these.', { $: 'space.canAdminister' }),
                           spaceVocabularySection,
+                        ],
+                        fill,
+                      ),
+
+                      /*
+                    Workflows — the rules the space's work moves by, and who has to agree. Read from
+                    the open dataset like Vocabulary, so it answers for the space you are in.
+                  */
+                      tabPanel(
+                        'workflows',
+                        [
+                          audienceNote('Everyone in this space works by these.', { $: 'space.canAdminister' }),
+                          workflowsSection,
                         ],
                         fill,
                       ),

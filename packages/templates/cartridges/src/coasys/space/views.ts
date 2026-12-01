@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { FLOWS_LOCALS, lineComposer, workflowsPage } from '@we/template-kit';
+import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, WORKFLOW, workflowsPage } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { groupRoutes } from './groups.ts';
@@ -275,16 +275,16 @@ const workflowsRoute: RouteSchema = {
       [
         {
           label: 'Flows',
-          onClick: [{ $invoke: 'workflowStore.closeWorkflow' }, navigateTo(groupPath('workflows'))],
+          onClick: navigateTo(groupPath('workflows')),
         },
-        { label: { $: 'workflowStore.open.label' }, when: 'workflowStore.open' },
+        { label: { $: `${WORKFLOW('navigation.params.flow')}.label` }, when: WORKFLOW('navigation.params.flow') },
       ],
       'flow-arrow',
     ),
     {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto' },
-      children: [workflowsPage({ pt: '500', pb: '600' })],
+      children: [workflowsPage({ pt: '500', pb: '600' }, ADDRESS_FLOW)],
     },
   ],
 };

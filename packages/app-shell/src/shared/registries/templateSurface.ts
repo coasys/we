@@ -615,7 +615,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // The host's own read. A template asks for the space's `SpaceLandmark` records with a query.
     landmarks: WIRING,
     landmarksLoaded: WIRING,
-    taskRuns: state('content'),
     /*
       Who is on what. Reading the kinds is `content` for the reason reading states is. The writes are
       operations: your own part `ops.core.setOwnInvolvement` (or `ops.core.respond` for an answer),
@@ -646,7 +645,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     ensureBoardFor: WIRING,
     archivedWorkflows: WIRING,
-    setWorkflowArchived: action('space-settings'),
     /*
       The vocabularies a community names — its states, its kinds of involvement, its reactions — and
       the space's settings are written by their operations (`ops.core.createTaskState`,
@@ -1528,28 +1526,27 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
-    `content`. Writing a workflow — saving, deleting — changes the space's rules for everybody, so it is
-    `space-settings`, and the store refuses it from anybody who does not administer the space anyway.
-    Everything that edits the draft is ambient view-state: nothing leaves this screen until a save.
+    `content`; templates read them as the `workflows` contract. Which workflow a page shows is the
+    page's own state. Writing a workflow — saving, deleting — changes the space's rules for everybody,
+    so it is `space-settings`, and the store refuses it from anybody who does not administer the space
+    anyway. Everything that edits the draft is ambient view-state: nothing leaves this screen until a save.
   */
   workflowStore: {
-    available: state('content'),
+    workflowsAvailable: state('content'),
     capabilities: state('content'),
-    canEdit: state('content'),
-    workflows: state('content'),
-    workflowsLoaded: state('content'),
-    startable: state('content'),
-    open: state('content'),
+    list: state('content'),
+    listLoaded: state('content'),
+    runs: state('content'),
+    byRecord: state('content'),
+    details: state('content'),
+    history: state('content'),
     draft: state('view-state'),
-    recordWorkflows: state('content'),
     active: state('content'),
     refreshWorkflows: WIRING,
-    openWorkflow: ambient('view-state'),
-    closeWorkflow: ambient('view-state'),
     loadHistory: ambient('content'),
-    startWorkflow: action('content'),
-    moveRecord: action('content'),
-    withdrawRecord: action('content'),
+    start: action('content'),
+    move: action('content'),
+    withdraw: action('content'),
     newWorkflow: ambient('view-state'),
     editWorkflow: ambient('view-state'),
     cancelDraft: ambient('view-state'),
@@ -1793,6 +1790,22 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   },
   entities: {
     recordStore: ['displays', 'kinds', 'creatable', 'declared', 'interpretable', 'entitiesLoaded'],
+  },
+  workflows: {
+    workflowStore: [
+      'workflowsAvailable',
+      'capabilities',
+      'list',
+      'listLoaded',
+      'runs',
+      'byRecord',
+      'details',
+      'history',
+      'start',
+      'move',
+      'withdraw',
+      'loadHistory',
+    ],
   },
 };
 

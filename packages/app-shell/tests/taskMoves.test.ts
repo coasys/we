@@ -7,10 +7,12 @@
  *   refused, and nothing of it is drawn.
  * - While the space's states have not been read, a write changing a task's state is refused as
  *   unreadable, and a move waits for them, then asks.
- * - `moveRecord` asks, and writes only a move that happened — with the board's arrangement, as one
- *   transaction — in the order the moves were asked for.
+ * - `move` asks, and writes only a move that happened, in the order the moves were asked for; a
+ *   board's `core.moveCard` chained on it places the card and passes the check.
  * - What the check believes of an agreed move gives way to the watch once it reports on the task.
  * - Keeping a suggestion that would put a task into such a state asks for the move instead.
+ * - Every write of a task's state settles a staged suggestion for it first, whoever makes it.
+ * - A task made into a column that asks is in that column, where it was made, once agreed.
  */
 import { runInMemoryTransaction } from '@we/backend-inmemory';
 import type { InterpretationPort, InterpretationProposal } from '@we/backend-shared';
@@ -140,8 +142,11 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
         shapeStore: { spaceShapes: () => [] } as never,
         parts: { watches, taskWorkflow: built.parts.taskWorkflow },
       });
-      // Registered as the composition registers it (`wireHost`).
+      // Registered as the composition registers them (`wireHost`).
       reactivity.onCleanup(registerEntityWriteCheck(lends.writeCheck));
+      for (const [name, steps] of Object.entries(lends.hostSteps)) {
+        reactivity.onCleanup(testOperations.hostSteps(name, steps));
+      }
     }),
   );
   await store.loadSpaces();
@@ -236,7 +241,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         { dataset: built.handle, invoker: ME },
       );
       const move = vi.spyOn(built.h.ports.workflows!, 'move');
-      const asked = built.workflows.moveRecord(TASK_WORKFLOW, 't1', { to: 'review' });
+      const asked = built.workflows.move(TASK_WORKFLOW, 't1', 'review');
       await flush();
       expect(move).not.toHaveBeenCalled();
       release();
@@ -247,25 +252,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   });
 
-  describe('moveRecord, for a task', () => {
-    it('writes a move that happened on a board as one transaction: the state and the arrangement together', async () => {
+  describe('move, for a task', () => {
+    it('writes a move that happened, and a board placing the card after it passes the check', async () => {
       const built = await build();
       await installed(built);
       await peerAsks(built, 'review');
       const invoked = vi.spyOn(testOperations, 'invoke');
+      const outcome = await built.workflows.move(TASK_WORKFLOW, 't1', 'review');
+      expect(outcome).toBe('moved');
+      expect(invoked.mock.calls.map(([name]) => name)).toEqual(['core.setTaskState']);
+      expect(await statusOf(built)).toBe('review');
+      // What a board chains on `moved`: the card's place, in the state the move agreed.
       let transactions = 0;
       registerTransactionRunner((dataset, fn) => {
         transactions += 1;
         return runInMemoryTransaction(dataset, fn);
       });
-      const outcome = await built.workflows.moveRecord(TASK_WORKFLOW, 't1', {
-        to: 'review',
-        column: 'col-review',
-        leave: 'col-todo',
-        ids: ['t1'],
-      });
-      expect(outcome).toBe('moved');
-      expect(invoked.mock.calls.map(([name]) => name)).toEqual(['core.moveCard']);
+      await testOperations.invoke(
+        'core.moveCard',
+        { to: 'col-review', from: 'col-todo', card: 't1', ids: ['t1'] },
+        { dataset: built.handle, invoker: ME },
+      );
       expect(transactions).toBe(1);
       expect(await statusOf(built)).toBe('review');
       expect(await arranged(built, 'col-review')).toEqual(['t1']);
@@ -276,7 +283,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const built = await build();
       await installed(built);
       const invoked = vi.spyOn(testOperations, 'invoke');
-      const outcome = await built.workflows.moveRecord(TASK_WORKFLOW, 't1', { to: 'review', column: 'col-review' });
+      const outcome = await built.workflows.move(TASK_WORKFLOW, 't1', 'review');
       expect(outcome).toBe('waiting');
       expect(invoked).not.toHaveBeenCalled();
       expect(testPredictions.for(built.handle)).toEqual([]);
@@ -288,7 +295,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const built = await build();
       await installed(built);
       const invoked = vi.spyOn(testOperations, 'invoke');
-      expect(await built.workflows.moveRecord(TASK_WORKFLOW, 't1', { to: 'doing' })).toBe('moved');
+      expect(await built.workflows.move(TASK_WORKFLOW, 't1', 'doing')).toBe('moved');
       expect(invoked.mock.calls.map(([name]) => name)).toEqual(['core.setTaskState']);
       expect(await statusOf(built)).toBe('doing');
     });
@@ -308,8 +315,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         return move(...args);
       });
       const order: string[] = [];
-      const a = built.workflows.moveRecord(TASK_WORKFLOW, 't1', { to: 'doing' }).then(() => order.push('doing'));
-      const b = built.workflows.moveRecord(TASK_WORKFLOW, 't1', { to: 'todo' }).then(() => order.push('todo'));
+      const a = built.workflows.move(TASK_WORKFLOW, 't1', 'doing').then(() => order.push('doing'));
+      const b = built.workflows.move(TASK_WORKFLOW, 't1', 'todo').then(() => order.push('todo'));
       await Promise.all([a, b]);
       expect(order).toEqual(['doing', 'todo']);
       expect(await statusOf(built)).toBe('todo');
@@ -319,7 +326,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const built = await build();
       await installed(built);
       await peerAsks(built, 'review');
-      expect(await built.workflows.moveRecord(TASK_WORKFLOW, 't1', { to: 'review' })).toBe('moved');
+      expect(await built.workflows.move(TASK_WORKFLOW, 't1', 'review')).toBe('moved');
       expect(await statusOf(built)).toBe('review');
       // Somebody moves it on, and writes the state their move left it in.
       await built.h.as(PEER, () => built.h.ports.workflows!.move(built.handle, TASK_WORKFLOW, 't1', 'todo'));
@@ -328,6 +335,82 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // Writing it back past the workflow is refused: the agreed move is not believed any more.
       await expect(writeStatus(built, 'review')).rejects.toThrow(NEEDS_AGREEMENT);
       expect(await statusOf(built)).toBe('todo');
+    });
+  });
+
+  describe('a write of a task’s state, whoever makes it', () => {
+    /** A staged suggestion for t1's state, on an interpretation port the backend offers, and its rejects. */
+    function stagedOnPort(built: Built) {
+      const reject = vi.fn((_d: unknown, _id: string, _property?: string) => Promise.resolve(true));
+      (built.h.ports as { interpretation?: unknown }).interpretation = {
+        proposals: () =>
+          Promise.resolve([{ id: 't1', kind: 'update', entity: 'TaskBlock', values: { status: 'review' } }]),
+        reject,
+      } as unknown as InterpretationPort;
+      return reject;
+    }
+
+    // A card dragged to Doing and then kept jumped back: the older suggestion overwrote the decision.
+    it('settles a staged suggestion for the state before a board’s drop into a bound column writes it', async () => {
+      const built = await build();
+      await installed(built);
+      await CollectionBlock.create(built.handle, { kind: 'column', slug: 'doing' }, { id: 'col-doing' });
+      const reject = stagedOnPort(built);
+      await testOperations.invoke(
+        'core.moveCard',
+        { to: 'col-doing', from: 'col-todo', card: 't1' },
+        { dataset: built.handle, invoker: ME },
+      );
+      expect(reject).toHaveBeenCalledWith(built.handle, 't1', 'status');
+      expect(await statusOf(built)).toBe('doing');
+    });
+
+    it('leaves the suggestion for a drop into a lane, which says nothing about the state', async () => {
+      const built = await build();
+      await installed(built);
+      await CollectionBlock.create(built.handle, { kind: 'column', title: 'Thursday' }, { id: 'col-lane' });
+      const reject = stagedOnPort(built);
+      await testOperations.invoke(
+        'core.moveCard',
+        { to: 'col-lane', from: 'col-todo', card: 't1' },
+        { dataset: built.handle, invoker: ME },
+      );
+      expect(reject).not.toHaveBeenCalled();
+    });
+
+    it('settles it before a state written alone', async () => {
+      const built = await build();
+      await installed(built);
+      const reject = stagedOnPort(built);
+      await testOperations.invoke(
+        'core.setTaskState',
+        { task: 't1', state: 'doing' },
+        {
+          dataset: built.handle,
+          invoker: ME,
+        },
+      );
+      expect(reject).toHaveBeenCalledWith(built.handle, 't1', 'status');
+    });
+  });
+
+  describe('a task made into a column that asks for agreement', () => {
+    it('is in that column, where it was made, once the move is agreed', async () => {
+      const built = await build();
+      await installed(built);
+      // As the board makes it: in the state that asks for nothing, arranged into the column it was made in.
+      const id = (await testOperations.invoke(
+        'core.addTaskToColumn',
+        { column: 'col-review', title: 'Fix the gate', status: 'todo' },
+        { dataset: built.handle, invoker: ME },
+      )) as string;
+      expect(await arranged(built, 'col-review')).toEqual([id]);
+      await built.h.as(PEER, () =>
+        built.h.ports.workflows!.move(built.handle, TASK_WORKFLOW, id, 'review', { from: 'todo' }),
+      );
+      expect(await built.workflows.move(TASK_WORKFLOW, id, 'review')).toBe('moved');
+      expect(((await TaskBlock.findOne(built.handle, { where: { id } })) as TaskBlock).status).toBe('review');
+      expect(await arranged(built, 'col-review')).toEqual([id]);
     });
   });
 

@@ -190,7 +190,7 @@ describe('what the space tier can reach', () => {
   it('can still render and take part in a space', () => {
     for (const path of [
       'spaceSettings.currentSpace',
-      'workflowStore.moveRecord',
+      'workflows.move',
       'identity.memberDids',
       'spaceStore.unreadNodeIds',
       'spaceStore.myMentions',

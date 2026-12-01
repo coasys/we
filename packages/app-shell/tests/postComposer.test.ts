@@ -80,8 +80,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       policy: () => options.policy,
       taskStates: () => options.states ?? [],
       taskFlow: () => (options.workflow ? 'TaskStates' : undefined),
-      moveRecord: async (workflow, record, move) => {
-        moves.push({ workflow, record, to: move.to });
+      move: async (workflow, record, to) => {
+        moves.push({ workflow, record, to });
         return 'waiting';
       },
       toasts: h.ctx.toasts,

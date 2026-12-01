@@ -96,7 +96,8 @@ function makeContext(overrides?: Partial<ContextData>): ContextData {
         state: { themes: { type: 'array' }, currentTheme: { type: 'string' } },
         actions: ['setThemes', 'setCurrentTheme'],
       },
-      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: ['setWorkflowArchived'] },
+      { name: 'spaceStore', state: { taskStates: { type: 'array' } }, actions: ['copyShareLink'] },
+      { name: 'datasetStore', state: { currentDataset: { type: 'object' } }, actions: [] },
     ],
     ...overrides,
   };
@@ -1150,15 +1151,15 @@ describe('WE-host-only store members', () => {
         type: 'we-button',
         props: {
           disabled: { $: "sessionStore.bootState != 'ready'" },
-          onClick: { $invoke: 'spaceStore.setWorkflowArchived', args: ['Review', true] },
+          onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'datasetStore.currentDataset.id' }] },
         },
       },
     ]);
     const found = notes(schema);
     expect(found).toHaveLength(1);
     expect(found[0].path).toBe('');
-    expect(found[0].message).toContain('3 uses of 2 store members');
-    expect(found[0].message).toContain('spaceStore.setWorkflowArchived → ops.core.setWorkflowArchived');
+    expect(found[0].message).toContain('4 uses of 3 store members');
+    expect(found[0].message).toContain('datasetStore.currentDataset → currentDataset');
     expect(found[0].message).toContain('sessionStore.bootState ×2');
   });
 

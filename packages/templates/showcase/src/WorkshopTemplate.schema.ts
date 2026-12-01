@@ -58,6 +58,7 @@ import type { RouteSchema, SchemaNode, SchemaProp, TemplateSchema } from '@we/sc
 // `field` and `formModal` through the template kit rather than `@we/schema-kit`: this package
 // depends on the former, which re-exports them, and on the latter not at all.
 import {
+  ADDRESS_FLOW,
   anchorScope,
   answerButton,
   askWhatGoesHere,
@@ -3050,12 +3051,13 @@ const eventList: SchemaNode = {
  */
 /**
  * Every workflow in the space, the records going through each, and the editor. The page is in
- * `workflows.ts` in the template kit; this gives it the route's padding under the pinned chrome.
+ * `workflows.ts` in the template kit; this gives it the route's padding under the pinned chrome. The
+ * workflow shown is in the address, so a record's inspector opens the page at one.
  */
 const workflowsRoute: RouteSchema = {
   path: '/workflows',
   $localState: { ...FLOWS_LOCALS },
-  ...workflowsPage({ ...ROUTE_BAND }),
+  ...workflowsPage({ ...ROUTE_BAND }, ADDRESS_FLOW),
 };
 
 const calendarRoute: RouteSchema = {
