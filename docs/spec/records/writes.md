@@ -128,7 +128,7 @@ field, `field`. A problem MAY carry the facts a reader needs to say what to do: 
 the facts.
 
 A write refused by the dataset's policy answers with `refusedByPolicy` and the policy's reason
-([Policy](../README.md#the-specs)).
+([Policy: judgement](../policy/judgement.md)).
 
 ---
 
