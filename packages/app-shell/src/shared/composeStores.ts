@@ -488,7 +488,7 @@ export function startBoot({
       other space's record is for the sidebar and the spaces list — a read per space, each going to
       the same backend as the Feed's first page — so they wait for the first screen, as the sidebar's
       other reads do, and fill in when they land. Until then a row shows the dataset's name and says
-      it is loading (`SpaceListEntry.loading`). A failure is logged by `loadSpaces` and blocks nothing.
+      it is loading (`SpaceRow.loading`). A failure is logged by `loadSpaces` and blocks nothing.
 
       The list is read as it is then, not as it was above: a space can arrive in between. The open
       space is held by then, so it is not read again.

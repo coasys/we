@@ -87,6 +87,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { preloadSpaceTemplates: () => Promise.resolve(), currentTemplate: {} } as never,
           shellStore: { activeView: () => '', closeView: () => {} } as never,
           spaces,
+          spaceRows: () =>
+            spaces.spaceRows(() => ({
+              canAdminister: false,
+              modules: [],
+              views: [],
+              usesSections: true,
+              templateOverride: '',
+              themeOverride: '',
+            })),
           onScreen,
           modules: {
             usesSectionsFor: () => true,

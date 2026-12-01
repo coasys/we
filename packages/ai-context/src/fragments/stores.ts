@@ -399,29 +399,30 @@ export const storeEntries: StoreEntry[] = [
       joiningSpace: { type: 'string' },
       joinSlow: { type: 'boolean' },
       joinError: { type: 'object', properties: ['spaceId', 'message'] },
-      spaceList: {
+      spaces: {
         type: 'array',
         properties: [
           'id',
+          'spaceId',
+          'recordId',
           'name',
           'description',
           'avatar',
           'kind',
-          'isWeSpace',
           'loading',
           'canAdminister',
           'modules',
-          'shareLink',
-          'guestLink',
-          'sharing',
-          'shareError',
+          'views',
+          'usesSections',
+          'discovery',
+          'location',
           'defaultTemplateId',
           'defaultThemeId',
           'templateOverride',
           'themeOverride',
         ],
       },
-      orderedSidebarItems: { type: 'array', properties: ['uuid', 'name', 'avatar', 'spaceId'] },
+      spaceInvites: { type: 'object' },
       memberDids: { type: 'array' },
       spaceDefaultTemplateId: { type: 'string' },
       spaceDefaultThemeId: { type: 'string' },
@@ -985,6 +986,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   shell: {
     state: {
+      spaces:
+        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: \"filter(shell.spaces, { kind: ['personal', 'shared'] })\" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space",
       activeView:
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
       spaceSettingsOpen:
@@ -1480,8 +1483,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'SettingRow[] — the same rows, for what THIS AGENT has decided everywhere. Private. Render it in global settings, where the question is what you want in every space',
       interpretationTargets:
         'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: entities.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
-      spaceList:
-        "{ id, name, description, avatar, kind: 'shared' | 'personal' | 'foreign', isWeSpace, loading, canAdminister }[] — one row per joined dataset the agent can act on, ordered like the sidebar and excluding the system datasets. Includes datasets that are not WE spaces (kind 'foreign', isWeSpace false), which are waiting to be initialized. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then `isWeSpace` is false without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`",
+      spaces:
+        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId, modules, views, usesSections, templateOverride, themeOverride }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. modules, views, usesSections and the two overrides are WE's own columns, not the contract's. No row carries a link into its space: that is spaceInvites",
+      spaceInvites:
+        "Record<datasetId, { shareLink, guestLink, sharing, shareError }> — how each joined space is reached from outside, and how sharing it is going. WE's own chrome only: an installed app never sees it. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`. Read one with spaceStore.spaceInvites[space.id]",
       spaceGate:
         "'join' | 'initialize' | 'pending' | null — what stands at a space's address while the space cannot be drawn: 'join' for a space this agent has not joined, 'initialize' for a held dataset another app made that is not a WE space yet, 'pending' while neither is settled (nothing is drawn), null otherwise. The host draws its space gate in place of the space's routes for the first three, so a space template never mounts under it; an app that redraws the gate (a bundle's spaceGate) reads this to place host.spaceGate.join or host.spaceGate.initialize. WE's chrome only",
       joiningSpace:
@@ -1490,8 +1495,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — that join has been going long enough to be worth mentioning. Joining a shared space has to fetch and install it before it exists anywhere, so a first join routinely takes a minute; pair with joiningSpace to say so instead of spinning in silence',
       joinError:
         '{ spaceId, message } | null — the last join failure, ready to display. Carries the space so a gate can tell whether the failure is its own: compare joinError.spaceId against the route segment, or a bare message follows the user to the next unjoined space they open',
-      orderedSidebarItems:
-        'array of sidebar items in user-defined order (uuid, name, avatar, spaceId) — personal + shared spaces merged',
       foreignSpacePrefill:
         '{ name, description, avatar } | null — detected from a foreign app\'s own model (e.g. Flux\'s Community) for prefilling the "Initialize as WE space" gate; null once the dataset is a WE space or no recognized foreign model is found',
       policy:
@@ -1505,7 +1508,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       activeModules:
         'string[] — what actually renders here for this agent: registered \u2229 installed \u2229 enabled, less the modules muted in this space. Module chrome and the launcher rail gate on this; enabledModules alone is not sufficient',
       moduleInstallSettings:
-        "{ id, name, description, icon, installed, surface, switchable, capabilities }[] — every registered module and whether this agent wants it anywhere. `capabilities` is what a person is agreeing to — derived from the module's manifest (its permissions and the kernels it reaches) and what it contributes (a panel, storage in the space), never authored, so it cannot go stale. The global Settings → Modules list, and the only place an 'app', 'capability' or agent-scoped module is decided about: a contribution is gated at the layer where it renders, and only 'chrome' (panels, slots, rail) and 'content' (sections, blocks) render inside a space. `surface` is derived from what the module contributes. Unset, every registered module counts as installed — a seed entry's `enabled: false` is about spaces, not people. Its per-space counterpart is `modules` on each spaceList row, which carries enabled/installed/visible/active together and lists the community-decided modules only: chrome or content, and not agent-scoped. A community-decided module a space has off takes its sections and its space-level settings out of that space",
+        "{ id, name, description, icon, installed, surface, switchable, capabilities }[] — every registered module and whether this agent wants it anywhere. `capabilities` is what a person is agreeing to — derived from the module's manifest (its permissions and the kernels it reaches) and what it contributes (a panel, storage in the space), never authored, so it cannot go stale. The global Settings → Modules list, and the only place an 'app', 'capability' or agent-scoped module is decided about: a contribution is gated at the layer where it renders, and only 'chrome' (panels, slots, rail) and 'content' (sections, blocks) render inside a space. `surface` is derived from what the module contributes. Unset, every registered module counts as installed — a seed entry's `enabled: false` is about spaces, not people. Its per-space counterpart is `modules` on each row of shell.spaces, which carries enabled/installed/visible/active together and lists the community-decided modules only: chrome or content, and not agent-scoped. A community-decided module a space has off takes its sections and its space-level settings out of that space",
       moduleLaunchers:
         '{ id, icon, label, active, busy, concealed }[] — one entry per module panel that asks for a rail button, plus the launchers a module declares of its own; what the host module rail renders. `id` is a panel’s dock id (`<moduleId>:<name>`) or a launcher’s key, and is what launchModule takes. `active` is the module reporting its surface open; `concealed` says that panel is open and out of sight — a background tab of a stack, folded to its bar, or in a lane collapsed to its edge — so light the button on `mod.active && !mod.concealed`, since pressing a concealed one brings the panel forward rather than closing it. `busy` says the module is working in the background — an interpretation pass running — and is independent of `active`, so a rail can show work going on behind a closed panel. Pair with { $invoke: "shell.launchModule", args: [{ $: "mod.id" }] }',
     },
@@ -1525,9 +1528,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeSpaceFromGlobal:
         "(spaceUuid: string): withdraws a space's listing from the global discovery space, leaving the space itself alone. Only its author may; removeSpace does this for you",
       createSpace:
-        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, starter?): creates a new space with full setup. starter is an id from starterChoices; absent gives the first, and one not offered rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceList[].sharing`, and the space stays local if it fails",
+        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, starter?): creates a new space with full setup. starter is an id from starterChoices; absent gives the first, and one not offered rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails",
       shareSpace:
-        '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceList[].sharing`',
+        '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceInvites[uuid].sharing`',
       joinSpace:
         '(id: string, focus = true): joins a shared space by share link, neighbourhood URL or CID, or focuses it if already joined. Pass focus: false to join without navigating there — for a caller that needs the dataset present rather than open, which is how the marketplace reads its own dataset without moving you out of the space you are in. Rejects when the join could not be completed, so onSuccess means what it says; watch joiningSpace/joinSlow/joinError for what to show while it runs. A join whose network call times out keeps going: the backend usually finishes anyway, and this waits for that before believing the failure',
       initializeAsWeSpace:
@@ -1549,9 +1552,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       uploadFile:
         '(file: File, name?: string): stores a file and returns the URL to reference it by, or null. Images are compressed on the way through. For a template doing its own media UI — without it, only the block composer could accept an upload',
       copyShareLink:
-        "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceList[].shareLink` to decide whether to offer the control at all",
+        "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       copyGuestLink:
-        "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceList[].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
+        "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
       exportInterpretationLog:
         "(callId: string): writes everything interpretation did with the call to a Markdown file and downloads it — the settings it ran under, the transcript once, every member's passes with their prompts and responses verbatim, the records written as they are stored now, and the suggestions still awaiting a decision. For handing to a person or a model investigating the interpretation. Read-only and client-side, like the transcribe module’s exportTranscript",
       setModuleInstalled:

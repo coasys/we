@@ -30,12 +30,6 @@
       "recordStore.setTypeColor": 1,
       "recordStore.undoCanvas": 2
     },
-    "headerLayout@packages/templates/default/src/DefaultTemplate/HeaderLayout/index.schema.ts": {
-      "spaceStore.orderedSidebarItems": 2
-    },
-    "sidebarLayout@packages/templates/default/src/DefaultTemplate/SidebarLayout/index.schema.ts": {
-      "spaceStore.orderedSidebarItems": 2
-    },
     "space@bundles/coasys.bundle.json": {
       "chatStore.openChat": 1,
       "datasetStore.currentDataset": 1,

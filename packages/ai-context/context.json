@@ -6792,6 +6792,29 @@
     {
       "name": "shell",
       "state": {
+        "spaces": {
+          "type": "array",
+          "properties": [
+            "id",
+            "spaceId",
+            "recordId",
+            "name",
+            "description",
+            "avatar",
+            "kind",
+            "loading",
+            "canAdminister",
+            "modules",
+            "views",
+            "usesSections",
+            "discovery",
+            "location",
+            "defaultTemplateId",
+            "defaultThemeId",
+            "templateOverride",
+            "themeOverride"
+          ]
+        },
         "activeView": {
           "type": "string"
         },
@@ -6813,6 +6836,7 @@
         "launchModule"
       ],
       "homes": {
+        "spaces": "spaceStore",
         "activeView": "shellStore",
         "openView": "shellStore",
         "closeView": "shellStore",
@@ -8351,27 +8375,8 @@
     {
       "name": "spaceStore",
       "state": {
-        "spaceList": {
-          "type": "array",
-          "properties": [
-            "id",
-            "name",
-            "description",
-            "avatar",
-            "kind",
-            "isWeSpace",
-            "loading",
-            "canAdminister",
-            "modules",
-            "shareLink",
-            "guestLink",
-            "sharing",
-            "shareError",
-            "defaultTemplateId",
-            "defaultThemeId",
-            "templateOverride",
-            "themeOverride"
-          ]
+        "spaceInvites": {
+          "type": "object"
         },
         "spaceGate": {
           "type": "string"
@@ -8385,10 +8390,6 @@
         "joinError": {
           "type": "object",
           "properties": ["spaceId", "message"]
-        },
-        "orderedSidebarItems": {
-          "type": "array",
-          "properties": ["uuid", "name", "avatar", "spaceId"]
         },
         "foreignSpacePrefill": {
           "type": "object",
@@ -8469,7 +8470,6 @@
         "missingModules": "navigation",
         "moduleInstallSettings": "space-admin",
         "myMentions": "content",
-        "orderedSidebarItems": "navigation",
         "removeSpace": "space-admin",
         "revokeRole": "space-settings",
         "setAgentModuleSetting": "space-settings",
@@ -8478,7 +8478,7 @@
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
         "spaceGate": "space-admin",
-        "spaceList": "navigation",
+        "spaceInvites": "host-layout",
         "spaceModuleSettings": "space-settings",
         "starterChoices": "space-admin",
         "unreadNodeIds": "content",

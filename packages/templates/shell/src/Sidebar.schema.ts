@@ -236,13 +236,13 @@ const rail: SchemaNode = railShell({
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.orderedSidebarItems' }, as: 'space' },
+          props: { items: { $: 'shell.spaces' }, as: 'space' },
           children: [
             railItem({
-              id: { $: 'space.uuid' },
-              // Seeded by uuid, not name: the generated colour is this space's identity, so it
+              id: { $: 'space.id' },
+              // Seeded by id, not name: the generated colour is this space's identity, so it
               // must not change when somebody renames it.
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.uuid' } },
+              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
               label: { $: 'space.name' },
               active: { $: 'space.spaceId == navigation.segments[1]' },
               onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },

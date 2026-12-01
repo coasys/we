@@ -181,7 +181,7 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
     identity: {
       me: () => ({ did: 'did:example:local' }),
       currentDataset: () => null,
-      orderedSidebarItems: () => [],
+      spaces: () => [],
       marketplaceJoined: () => false,
       spaceDefaultTemplateId: () => '',
       spaceDefaultThemeId: () => '',

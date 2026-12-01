@@ -187,14 +187,14 @@ export interface BundleSpaceRow {
   id: string;
   name: string;
   avatar: string;
-  isWeSpace: boolean;
+  kind: string;
   canAdminister: boolean;
   views: { id: string; enabled: boolean }[];
 }
 
 /** What it reads and writes of the spaces: which this agent runs, and the modules and sections on. */
 export interface BundleSpaces {
-  spaceList: Accessor<BundleSpaceRow[]>;
+  spaces: Accessor<BundleSpaceRow[]>;
   installedModules: Accessor<string[]>;
   setModuleInstalled: (moduleId: string, installed: boolean) => Promise<void>;
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
@@ -305,7 +305,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const [pickerFor, setPickerFor] = distinctSignal<string | null>(reactivity, null);
 
   /** The spaces this agent runs — the only ones an app's record types and sections may go into. */
-  const spacesYouRun = memo(() => spaceStore.spaceList().filter((row) => row.isWeSpace && row.canAdminister));
+  const spacesYouRun = memo(() =>
+    spaceStore.spaces().filter((row) => (row.kind === 'personal' || row.kind === 'shared') && row.canAdminister),
+  );
 
   const needsSpace = (source: Pick<SetUpSource, 'recordTypes' | 'sections'> & { workflows?: unknown[] }) =>
     source.recordTypes.length > 0 || source.sections.length > 0 || (source.workflows?.length ?? 0) > 0;

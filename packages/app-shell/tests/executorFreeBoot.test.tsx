@@ -919,9 +919,9 @@ describe('boot', () => {
         // What the Feed reads first: the space's collection.
         await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
         await vi.waitFor(() => expect(reads.asked).toEqual(expect.arrayContaining(others)));
-        const row = (name: string) => stores.spaces.spaceList().find((r) => r.name === name);
+        const row = (name: string) => stores.spaces.spaces().find((r) => r.name === name);
         expect(row('Kitchen')).toMatchObject({ loading: true });
-        expect(row('Garden')).toMatchObject({ loading: false, isWeSpace: true });
+        expect(row('Garden')).toMatchObject({ loading: false, kind: 'personal' });
 
         release();
         await vi.waitFor(() =>
@@ -932,7 +932,7 @@ describe('boot', () => {
               .sort(),
           ).toEqual(['Garden', 'Kitchen', 'Library']),
         );
-        expect(row('Kitchen')).toMatchObject({ loading: false, isWeSpace: true });
+        expect(row('Kitchen')).toMatchObject({ loading: false, kind: 'personal' });
         // The open space is not read a second time.
         expect(reads.asked.filter((id) => id === ids.Garden)).toHaveLength(1);
       } finally {
@@ -990,7 +990,7 @@ describe('boot', () => {
         await ready(stores);
         await vi.waitFor(() => expect(reads.asked).toContain(ids.Kitchen));
 
-        const row = (name: string) => stores.spaces.spaceList().find((r) => r.name === name);
+        const row = (name: string) => stores.spaces.spaces().find((r) => r.name === name);
         // Not loading for ever: the read is over, and the row says what it knows.
         await vi.waitFor(() => expect(row('Kitchen')).toMatchObject({ loading: false }));
         expect(stores.spaces.mySpaces().map((s) => s.name)).toEqual(['Garden']);
@@ -1087,9 +1087,9 @@ describe('boot', () => {
         await ready(stores);
         await vi.waitFor(() => expect(reads.asked).toContain(ids.Kitchen));
 
-        const row = (name: string) => stores.spaces.spaceList().find((r) => r.name === name);
+        const row = (name: string) => stores.spaces.spaces().find((r) => r.name === name);
         await vi.waitFor(() => expect(row('Kitchen')).toMatchObject({ loading: false }));
-        expect(row('Garden')).toMatchObject({ loading: false, isWeSpace: true });
+        expect(row('Garden')).toMatchObject({ loading: false, kind: 'personal' });
       } finally {
         reads.spy?.mockRestore();
         window.history.replaceState({}, '', '/');
@@ -1232,8 +1232,8 @@ describe('boot', () => {
         await vi.waitFor(() => expect(answered).toBe(1));
         await signInAgain(stores);
         await vi.waitFor(() => expect(answered).toBe(2));
-        const row = () => stores.spaces.spaceList().find((r) => r.name === 'Kitchen');
-        await vi.waitFor(() => expect(row()).toMatchObject({ loading: false, isWeSpace: false }));
+        const row = () => stores.spaces.spaces().find((r) => r.name === 'Kitchen');
+        await vi.waitFor(() => expect(row()).toMatchObject({ loading: false, kind: 'foreign' }));
 
         release();
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1667,8 +1667,8 @@ describe('dataset lifecycle through the real stores', () => {
 
     const rowOf = async (name: string) => {
       const uuid = (await lifecycle.list()).find((d) => d.name === name)!.id;
-      await vi.waitFor(() => expect(stores.spaces.spaceList().find((r) => r.id === uuid)?.isWeSpace).toBe(true));
-      return stores.spaces.spaceList().find((r) => r.id === uuid)!;
+      await vi.waitFor(() => expect(stores.spaces.spaces().find((r) => r.id === uuid)?.kind).not.toBe('foreign'));
+      return stores.spaces.spaces().find((r) => r.id === uuid)!;
     };
     expect((await rowOf('In Coasys')).defaultThemeId).toBe('coasys--glow');
     expect((await rowOf('Bare in Coasys')).defaultThemeId).not.toBe('coasys--glow');
@@ -1728,8 +1728,8 @@ describe('dataset lifecycle through the real stores', () => {
     await ready(stores);
     await stores.spaces.createSpace('Row Space', '', 'personal', 'hidden');
     const uuid = (await lifecycle.list()).find((d) => d.name === 'Row Space')!.id;
-    const rowOf = () => stores.spaces.spaceList().find((r) => r.id === uuid);
-    await vi.waitFor(() => expect(rowOf()?.isWeSpace).toBe(true));
+    const rowOf = () => stores.spaces.spaces().find((r) => r.id === uuid);
+    await vi.waitFor(() => expect(rowOf()?.kind).toBe('personal'));
     expect(rowOf()?.recordId).toBe(stores.spaces.mySpaces().find((s) => s.uuid === uuid)?.id);
 
     await setDefault(stores, 'Theme', 'retro', uuid);
@@ -1751,7 +1751,7 @@ describe('dataset lifecycle through the real stores', () => {
     // Before the write has been stored: what is on screen, and the row a settings page reads, say so.
     await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('retro'));
     expect(stores.spaces.currentSpace()?.defaultThemeId).toBe('retro');
-    expect(stores.spaces.spaceList().find((r) => r.id === uuid)?.defaultThemeId).toBe('retro');
+    expect(stores.spaces.spaces().find((r) => r.id === uuid)?.defaultThemeId).toBe('retro');
     run.release();
     await writing;
 
@@ -1774,7 +1774,7 @@ describe('dataset lifecycle through the real stores', () => {
     const elsewhere = refs.find((d) => d.name === 'Elsewhere')!;
     await stores.datasets.switchDataset(refs.find((d) => d.name === 'Here')!.id);
     await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe('Here'));
-    const rowOf = () => stores.spaces.spaceList().find((r) => r.id === elsewhere.id);
+    const rowOf = () => stores.spaces.spaces().find((r) => r.id === elsewhere.id);
 
     const run = heldRun();
     const writing = setDefault(stores, 'Template', 'garden', elsewhere.id, run.before);
@@ -1934,7 +1934,7 @@ describe('dataset lifecycle through the real stores', () => {
       const run = heldRun();
       const saving = setDefault(stores, 'Theme', 'neon', uuid, run.before);
       await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('neon'));
-      expect(stores.spaces.spaceList().find((r) => r.id === uuid)?.defaultThemeId).toBe('neon');
+      expect(stores.spaces.spaces().find((r) => r.id === uuid)?.defaultThemeId).toBe('neon');
       run.fail();
       await expect(saving).rejects.toThrow('disk full');
       expect(refused).toHaveBeenCalledTimes(1);
@@ -1944,7 +1944,7 @@ describe('dataset lifecycle through the real stores', () => {
 
     // The stored default is what stands, on screen and in the row the picker reads.
     await vi.waitFor(() => expect(stores.spaces.spaceDefaultThemeId()).toBe('retro'));
-    expect(stores.spaces.spaceList().find((r) => r.id === uuid)?.defaultThemeId).toBe('retro');
+    expect(stores.spaces.spaces().find((r) => r.id === uuid)?.defaultThemeId).toBe('retro');
     expect((await Space.findAll(ref.handle as never))[0]?.defaultThemeId).toBe('retro');
   }, 10000);
 
@@ -2723,7 +2723,7 @@ describe('what the stores actually wrote', () => {
 
     await stores.spaces.createSpace('Handed On', 'x', 'shared', 'hidden');
     await vi.waitFor(() =>
-      expect(stores.spaces.spaceList().find((s) => s.name === 'Handed On')).toMatchObject({ kind: 'shared' }),
+      expect(stores.spaces.spaces().find((s) => s.name === 'Handed On')).toMatchObject({ kind: 'shared' }),
     );
     const ref = (await lifecycle.list()).find((d) => d.name === 'Handed On')!;
     await stores.datasets.switchDataset(ref.id);
@@ -2815,7 +2815,7 @@ describe('what the stores actually wrote', () => {
     await stores.spaces.createSpace('Public', 'x', 'shared', 'listed');
     await stores.spaces.createSpace('Private', 'x', 'personal', 'hidden');
     // Sharing follows the create; see 'creating a shared space in stages'.
-    await vi.waitFor(() => expect(stores.spaces.spaceList().find((s) => s.name === 'Public')?.kind).toBe('shared'));
+    await vi.waitFor(() => expect(stores.spaces.spaces().find((s) => s.name === 'Public')?.kind).toBe('shared'));
 
     const shared = (await lifecycle.list()).find((d) => d.name === 'Public')!;
     const personal = (await lifecycle.list()).find((d) => d.name === 'Private')!;
@@ -2848,7 +2848,11 @@ describe('creating a shared space in stages', () => {
     };
     return calls;
   }
-  const row = (stores: Stores, name: string) => stores.spaces.spaceList().find((s) => s.name === name)!;
+  // A space's row with how it is reached from outside, which the store keeps beside the rows.
+  const row = (stores: Stores, name: string) => {
+    const space = stores.spaces.spaces().find((s) => s.name === name)!;
+    return { ...space, ...stores.spaces.spaceInvites()[space.id] };
+  };
 
   it('is ready before it is shared, and shares in the background', async () => {
     const publish = holdPublish();
@@ -3617,7 +3621,7 @@ describe('entering a space: its collection and its landmarks', () => {
     await ready(stores);
     const ref = await lifecycle.create(name);
     await vi.waitFor(() =>
-      expect(stores.spaces.spaceList().find((row) => row.id === ref.id)).toMatchObject({ loading: false }),
+      expect(stores.spaces.spaces().find((row) => row.id === ref.id)).toMatchObject({ loading: false }),
     );
     await Space.create(ref.handle as never, { name, uuid: ref.id, root: `${name}-root` } as never);
     const spaceFollow = hold('Space', 'query');

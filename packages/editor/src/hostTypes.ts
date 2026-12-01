@@ -253,7 +253,11 @@ export interface EditorIdentityPort {
   /** `did` is this device's key; `dids` every DID that is me, this device first. */
   me: () => { did?: string; dids?: string[] } | undefined;
   currentDataset: () => unknown;
-  orderedSidebarItems: () => { uuid: string; name: string; avatar?: string; spaceId: string }[];
+  /**
+   * The person's spaces in their order, as the host lists them: a template or theme is published into
+   * one of the spaces they hold, so a row to join (`kind` `joinable`) is not offered.
+   */
+  spaces: () => { id: string; name: string; avatar?: string; kind: string }[];
   marketplaceJoined: () => boolean;
   spaceDefaultTemplateId: () => string;
   spaceDefaultThemeId: () => string;
