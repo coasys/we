@@ -449,7 +449,6 @@ describe('the Coasys cartridge', () => {
     );
     expect(props.onEdgeCreate).toBeTruthy();
     expect(JSON.stringify(props.onCanvasDoubleClick)).toContain('chooserOpen');
-    expect(JSON.stringify(props)).not.toContain('createOnCanvas');
     // Reviewing a suggested change opens the record in the inspector beside the canvas.
     expect(JSON.stringify(props.onNodeAction)).toContain('"cardType"');
     expect(JSON.stringify(canvasPane)).toContain('Add to the canvas');

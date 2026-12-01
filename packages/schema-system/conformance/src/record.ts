@@ -88,6 +88,7 @@ const EXPR_NOTES: [RegExp, string][] = [
   [/^op\./, 'an operator or grammar rule, pinned against a stub env'],
   [/^eval\./, 'evaluation over the named env'],
   [/^env\./, 'a buildEnvironment root rule, under a callback context'],
+  [/^bundle\.037$/, 'an expression the bundle no longer holds, kept so its id still names it, over the stock env'],
   [/^bundle\./, 'an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env'],
 ];
 const noteFor = (id: string, table: [RegExp, string][], fallback: string) =>

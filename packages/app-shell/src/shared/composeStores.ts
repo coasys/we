@@ -179,7 +179,6 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     shapeStore,
-    files,
     operations,
   });
   const { store: profileStore, lends: profileLends } = createProfileStore({

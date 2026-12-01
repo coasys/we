@@ -1595,7 +1595,7 @@ describe('the workshop’s canvas', () => {
     expect(inspector).toContain(
       '"$invoke":"recordStore.updateRecordField","args":[{"$":"navigation.params.cardType"},{"$":"navigation.params.card"},{"$":"field.name"},{"$":"event.detail"}]',
     );
-    expect(inspector).not.toContain('saveRecord');
+    expect(inspector).not.toContain('ops.core.createRecord');
     /*
       Typed controls commit on change, never on input — a keystroke is not a write to a record
       everybody else is reading.

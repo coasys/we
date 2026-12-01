@@ -43,7 +43,6 @@ const STORE_TESTS = [
   'tests/recordCanvas.test.ts',
   'tests/recordConnections.test.ts',
   'tests/recordDrops.test.ts',
-  'tests/recordForms.test.ts',
   'tests/recordKinds.test.ts',
   'tests/recordStoreComposition.test.ts',
   'tests/recordTree.test.ts',
