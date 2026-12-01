@@ -55,6 +55,36 @@ describe('createLiveQuery', () => {
     live.dispose();
   });
 
+  it('compares a result as JSON would write it, without writing it', async () => {
+    const row = { id: 'r', at: new Date(0) };
+    const src = source<unknown>({ rows: [row, row], gone: undefined, n: 1 });
+    const live = createLiveQuery(src);
+    await live.first;
+    const before = live.getSnapshot();
+    // A row shared by both answers, a row listed twice, a key holding nothing and a date written the same.
+    src.set({ n: 1, rows: [row, { id: 'r', at: new Date(0) }] });
+    await tick();
+    expect(live.getSnapshot()).toBe(before);
+    src.set({ n: 1, rows: [row, { id: 'r', at: new Date(1) }] });
+    await tick();
+    expect(live.getSnapshot()).not.toBe(before);
+    live.dispose();
+  });
+
+  it('follows a result changed in place and offered again', async () => {
+    const page = { results: [1] };
+    const src = source(page);
+    const live = createLiveQuery(src);
+    await live.first;
+    const fn = vi.fn();
+    live.subscribe(fn);
+    page.results.push(2);
+    src.set(page);
+    await tick();
+    expect(fn).toHaveBeenCalledTimes(2);
+    live.dispose();
+  });
+
   it('follows a changed Map result instead of reading it as an empty object', async () => {
     const src = source(new Map([['value', 1]]));
     const live = createLiveQuery(src);

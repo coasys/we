@@ -43,21 +43,66 @@ export interface LiveQuery<T> {
   readonly dispose: () => void;
 }
 
-/** A JSON text with the keys of every object in sorted order, so two equal results compare equal. */
-function canonical(value: unknown): string | undefined {
-  try {
-    return JSON.stringify(value, (_key, v: unknown) => {
-      // JSON.stringify would write a Map or a Set as `{}`, so two different ones would read as equal: their contents are written instead.
-      if (v instanceof Map) return ['Map', [...v.entries()]];
-      if (v instanceof Set) return ['Set', [...v.values()]];
-      if (v && typeof v === 'object' && !Array.isArray(v)) {
-        return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-      }
-      return v;
-    });
-  } catch {
-    return undefined;
+/** A value as JSON would write it: what `toJSON` answers, and nothing for what it leaves out. */
+function asWritten(value: unknown): unknown {
+  if (value && typeof value === 'object' && typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+    return (value as { toJSON: () => unknown }).toJSON();
   }
+  if (typeof value === 'number' && !Number.isFinite(value)) return null;
+  return value;
+}
+
+const omitted = (value: unknown) => value === undefined || typeof value === 'function' || typeof value === 'symbol';
+
+/**
+ * Whether two results would write the same canonical JSON, found by walking them rather than by
+ * writing either. A live query on a large canvas answers with megabytes of rows, and keeping the
+ * last answer as text held a second copy of every page for as long as the query lived; the result
+ * itself is already held, in the snapshot.
+ *
+ * A value shared by both is the same: rows a page keeps from the last one are not walked again.
+ * `within` is the objects on the way down, so a value that contains itself, which JSON could not
+ * write at all, ends the walk rather than looping.
+ */
+function sameWritten(a: unknown, b: unknown, within = new Set<object>()): boolean {
+  if (a === b) return true;
+  a = asWritten(a);
+  b = asWritten(b);
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (within.has(a)) return false;
+  within.add(a);
+  try {
+    return sameObjects(a, b, within);
+  } finally {
+    within.delete(a);
+  }
+}
+
+function sameObjects(a: object, b: object, seen: Set<object>): boolean {
+  if (a instanceof Map || b instanceof Map) {
+    return a instanceof Map && b instanceof Map && sameWritten([...a.entries()], [...b.entries()], seen);
+  }
+  if (a instanceof Set || b instanceof Set) {
+    return a instanceof Set && b instanceof Set && sameWritten([...a.values()], [...b.values()], seen);
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    // JSON writes an entry it cannot hold as null.
+    const entry = (v: unknown) => (omitted(v) ? null : v);
+    return a.every((v, i) => sameWritten(entry(v), entry((b as unknown[])[i]), seen));
+  }
+  const keysOf = (o: object) => Object.keys(o).filter((k) => !omitted((o as Record<string, unknown>)[k]));
+  const ka = keysOf(a);
+  const kb = keysOf(b);
+  if (ka.length !== kb.length) return false;
+  const rb = b as Record<string, unknown>;
+  return ka.every(
+    (k) =>
+      Object.prototype.hasOwnProperty.call(rb, k) &&
+      !omitted(rb[k]) &&
+      sameWritten((a as Record<string, unknown>)[k], rb[k], seen),
+  );
 }
 
 const asError = (reason: unknown): Error => (reason instanceof Error ? reason : new Error(String(reason)));
@@ -65,7 +110,6 @@ const asError = (reason: unknown): Error => (reason instanceof Error ? reason : 
 /** The state machine both builders share: a snapshot, its listeners, and the first result. */
 function createStore<T>(onDispose: () => void) {
   let snapshot: Snapshot<T> = { status: 'loading', initial: false };
-  let lastText: string | undefined;
   let disposed = false;
   const listeners = new Set<(snapshot: Snapshot<T>) => void>();
   let resolveFirst!: (data: T) => void;
@@ -118,10 +162,9 @@ function createStore<T>(onDispose: () => void) {
     /** Offer a result. The first one opens the handle; a later one counts only if it differs. */
     offer(data: T) {
       if (disposed) return;
-      const text = canonical(data);
-      if (snapshot.status === 'ready' && text !== undefined && text === lastText) return;
+      // The same object offered again may have been changed in place, so only a new one can be the same answer.
+      if (snapshot.status === 'ready' && snapshot.data !== data && sameWritten(snapshot.data, data)) return;
       const opening = snapshot.status === 'loading';
-      lastText = text;
       if (opening) resolveFirst(data);
       publish({ status: 'ready', data, initial: opening });
     },
