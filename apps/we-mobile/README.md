@@ -457,6 +457,9 @@ node scripts/cdp-eval.mjs "location.href"
 node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
 ```
 
+The script drives the debug build, `org.coasys.app.debug`; `--app org.coasys.app` drives a release
+build.
+
 ## The WebView floor
 
 `MIN_WEBVIEW_MAJOR` in `src/webViewFloor.ts`: **121**. Capacitor reads it as

@@ -6,34 +6,42 @@
  *
  *   node scripts/cdp-eval.mjs "location.href"
  *   node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
+ *   node scripts/cdp-eval.mjs --app org.coasys.app "location.href"
  *
  * Needs `adb` on PATH and a build synced with `WE_MOBILE_INSPECTABLE=1` (capacitor.config.ts). It
- * forwards a local port to the WebView's DevTools socket, picks the page whose URL contains
- * `--page` (default: the first), and runs the expression inside an async function.
+ * forwards a local port to the WebView's DevTools socket of the app `--app` names (default: the
+ * debug build, `org.coasys.app.debug`), picks the page whose URL contains `--page` (default: the
+ * first), and runs the expression inside an async function.
  */
 import { execFileSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
 let pageFilter = '';
-if (args[0] === '--page') {
-  pageFilter = args[1];
+let appId = 'org.coasys.app.debug';
+while (args[0] === '--page' || args[0] === '--app') {
+  if (args[0] === '--page') pageFilter = args[1];
+  else appId = args[1];
   args.splice(0, 2);
 }
 const expression = args.join(' ');
 if (!expression) {
-  console.error('usage: cdp-eval.mjs [--page <url part>] <expression>');
+  console.error('usage: cdp-eval.mjs [--app <package>] [--page <url part>] <expression>');
   process.exit(2);
 }
 
 const sockets = execFileSync('adb', ['shell', 'cat', '/proc/net/unix'], { encoding: 'utf8' }).match(
   /webview_devtools_remote_\d+/g,
 );
-const pid = execFileSync('adb', ['shell', 'pidof', 'org.coasys.app'], { encoding: 'utf8' }).trim();
+// `pidof` exits non-zero when the app isn't running; that is the error below, not a throw here.
+let pid = '';
+try {
+  pid = execFileSync('adb', ['shell', 'pidof', appId], { encoding: 'utf8' }).trim();
+} catch {}
 // Other apps' WebViews have sockets too; the app's is named by its pid.
-const socket = sockets?.find((s) => s === `webview_devtools_remote_${pid}`);
+const socket = pid && sockets?.find((s) => s === `webview_devtools_remote_${pid}`);
 if (!socket)
   throw new Error(
-    'No WebView DevTools socket for org.coasys.app: is the app running, synced with WE_MOBILE_INSPECTABLE=1?',
+    `No WebView DevTools socket for ${appId}: is the app running, synced with WE_MOBILE_INSPECTABLE=1? (--app picks another package)`,
   );
 const port = 9333;
 execFileSync('adb', ['forward', `tcp:${port}`, `localabstract:${socket}`]);
