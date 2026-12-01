@@ -85,6 +85,14 @@ describe('a prediction laid over rows', () => {
     expect(out.map((c) => c.arranges)).toEqual([[], [{ id: 't1', title: 'Task' }]]);
   });
 
+  it('keeps a set target whose record the result does not hold, as its id, in its place', () => {
+    const rows = [{ id: 's1', taskStates: [{ id: 'done' }, { id: 'todo' }] }];
+    const out = applyPredictions(rows, readShapeOf(['Space'], {}), [
+      at([{ kind: 'set', entity: 'Space', id: 's1', relation: 'taskStates', targets: ['doing', 'todo', 'done'] }]),
+    ]);
+    expect(out[0].taskStates).toEqual(['doing', { id: 'todo' }, { id: 'done' }]);
+  });
+
   it('is idempotent: a result already carrying the write is unchanged', () => {
     const rows = [{ id: 'c1', arranges: ['t2', 't1'] }];
     const prediction = at([
