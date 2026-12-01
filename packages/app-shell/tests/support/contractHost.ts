@@ -383,7 +383,7 @@ type Stores = Record<string, Record<string, unknown>>;
  * a vector pins what a template sees — a member the bag left out, or put under another name, fails
  * as surely as one that behaves wrongly.
  */
-interface Host {
+export interface Host {
   stores: Stores;
   bag: Stores;
   untrack: ReactivityPort['untrack'];
@@ -479,7 +479,7 @@ export const neutralContractHost: ContractHostKit = {
 };
 
 /** Write the world into a fresh in-memory backend. */
-async function backendFor(world: ContractWorld) {
+export async function backendFor(world: ContractWorld) {
   const spaces = world.spaces ?? [];
   const ports = createInMemoryBackendPorts(
     { selfId: () => world.me },
@@ -560,7 +560,8 @@ async function backendFor(world: ContractWorld) {
   return ports;
 }
 
-function compose(
+/** Compose every store on `ports`, as the app does, inside a root of the environment's engine. */
+export function compose(
   env: ContractHostEnvironment,
   ports: ReturnType<typeof createInMemoryBackendPorts>,
 ): { host: Host; dispose: () => void } {

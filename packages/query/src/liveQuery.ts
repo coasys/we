@@ -18,8 +18,9 @@ export interface Page<T> {
 export interface Snapshot<T> {
   /**
    * `loading` until the first result, `ready` after it, `error` when the first open failed. An error
-   * is final for a handle a backend opened itself; a view a backend's pool hands out may go from
-   * `error` to `ready`, when the question it shares is opened again and answers.
+   * is final for a handle a backend opened itself; a view a backend's pool hands out, and a handle
+   * mapped over one (`mapLiveQuery`), may go from `error` to `ready`, when the question it shares is
+   * opened again and answers.
    */
   status: 'loading' | 'ready' | 'error';
   /** The latest result; set while `status` is `ready`. */
@@ -175,13 +176,13 @@ function createStore<T>(onDispose: () => void, failureIsFinal = true) {
       if (opening) resolveFirst(data);
       publish({ status: 'ready', data, initial: opening });
     },
-    /** The first open failed. */
-    fail(reason: unknown) {
+    /** The first open failed. `final` says whether a later result can still open it. */
+    fail(reason: unknown, final = failureIsFinal) {
       if (disposed || snapshot.status !== 'loading') return;
       const error = asError(reason);
       rejectFirst(error);
       publish({ status: 'error', error, initial: false });
-      if (failureIsFinal) live.dispose();
+      if (final) live.dispose();
     },
     get disposed() {
       return disposed;
@@ -296,6 +297,10 @@ export function combineLiveQueries<S, T>(parts: readonly LiveQuery<S>[], combine
  * in the order it arrived, so a slow map of an older result can never be delivered after a newer one.
  * `map` may be async. If it throws before the first result the handle fails; later a throw skips that
  * result. Disposing the mapped handle disposes `live`.
+ *
+ * When `live` fails to open, the mapped handle errors too but stays open, following `live`: a view a
+ * backend's pool hands out recovers when its question answers later, and the mapped handle recovers
+ * with it. A handle that failed for good calls nobody again, so following it costs nothing.
  */
 export function mapLiveQuery<S, T>(live: LiveQuery<S>, map: (data: S) => T | Promise<T>): LiveQuery<T> {
   let stop: (() => void) | undefined;
@@ -317,6 +322,6 @@ export function mapLiveQuery<S, T>(live: LiveQuery<S>, map: (data: S) => T | Pro
       }
     });
   });
-  live.first.catch((error: unknown) => store.fail(error));
+  live.first.catch((error: unknown) => store.fail(error, false));
   return store.live;
 }

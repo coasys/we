@@ -6,7 +6,7 @@
  * Plain store tests, run once under each engine (Solid, the test port, Vue).
  */
 import type { AgentCredentials, AgentSessionPort, AgentSessionStatus } from '@we/backend-shared';
-import { createLivePool, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
+import { createLivePool, createLiveView, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -226,8 +226,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const session = agentSession({ hasAgent: true, unlocked: true });
     const { store } = mount(session.port);
     await flush();
+    const pool = store.backendPorts()!.livePool;
+    pool.query({ query: () => createLiveView(() => undefined).live } as never, ['Task'], {}, {});
+    expect(pool.size()).toBe(1);
     await store.logout();
     expect(session.asked).toContain('signOut');
+    // Nothing of this session's reads is left for the next sign-in to join.
+    expect(pool.size()).toBe(0);
     expect(store.bootState()).toBe('login');
     expect(store.me()).toBeUndefined();
     expect(store.identityCapabilities()).toEqual(NO_IDENTITY_CAPABILITIES);

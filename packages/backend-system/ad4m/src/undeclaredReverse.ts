@@ -33,6 +33,7 @@ import {
 import { CORE_MANIFEST, WE_NODE_RELATIONS } from '@we/entities/manifest';
 
 import { toAd4mPredicate } from './containment';
+import { copyRow } from './recordTypes';
 
 type Row = Record<string, unknown>;
 
@@ -176,7 +177,8 @@ export interface ReverseReadDeps {
 }
 
 /**
- * Fill each row's missing reverse relations, in place, and answer with the rows.
+ * Each row with its missing reverse relations filled, as a copy of its class: the rows given are
+ * shared by every reader of their question, and never changed.
  *
  * A row is filled only where the relation was asked for and is `undefined`: a class that declares it
  * has already answered, `null` included. Two reads per relation, whatever the size of the page: the
@@ -193,8 +195,11 @@ export async function fillUndeclaredReverse(
   ctl?: { signal?: AbortSignal },
 ): Promise<unknown[]> {
   const reads = deps.reads ?? READS;
+  // The rows given are never changed — one question's rows are shared by every reader of it — so the
+  // relations are filled on copies of the rows, each of its own class.
+  const out = rows.map((row) => (row && typeof row === 'object' ? copyRow(row as Row, {}) : row));
   for (const relation of wanted(opts, reads)) {
-    const missing = rows.filter(
+    const missing = out.filter(
       (row): row is Row =>
         Boolean(row) &&
         typeof row === 'object' &&
@@ -246,10 +251,19 @@ export async function fillUndeclaredReverse(
   // A level down: the records each row included, all of them in one batch per relation.
   for (const [relation, sub] of nested(opts, reads)) {
     if (!asks(sub, reads)) continue;
-    const below = rows.flatMap((row) => (row && typeof row === 'object' ? recordsIn((row as Row)[relation]) : []));
-    if (below.length) await fillUndeclaredReverse(below, sub, dataset, deps, ctl);
+    const below = out.flatMap((row) => (row && typeof row === 'object' ? recordsIn((row as Row)[relation]) : []));
+    if (!below.length) continue;
+    const filled = await fillUndeclaredReverse(below, sub, dataset, deps, ctl);
+    const answer = new Map<unknown, unknown>(below.map((record, i) => [record, filled[i]]));
+    for (const row of out) {
+      if (!row || typeof row !== 'object') continue;
+      const value = (row as Row)[relation];
+      (row as Row)[relation] = Array.isArray(value)
+        ? (value as unknown[]).map((item) => answer.get(item) ?? item)
+        : (answer.get(value) ?? value);
+    }
   }
-  return rows as unknown[];
+  return out;
 }
 
 /**

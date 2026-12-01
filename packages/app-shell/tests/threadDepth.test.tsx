@@ -12,16 +12,17 @@ import {
   type AdapterCapabilities,
   irToFlatQuery,
   planQuery,
+  pooledReads,
   type QueryAdapter,
   type QueryIR,
 } from '@we/backend-shared';
 import type { SchemaNode } from '@we/schema-shared';
-import { RenderSchema, resetSubscriptionPool, subscriptionPoolConfig } from '@we/schema-solid';
+import { RenderSchema } from '@we/schema-solid';
 import { discussionSection } from '@we/template-kit';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { liveRows } from './liveRows';
+import { liveRows, testLivePool } from './liveRows';
 
 vi.hoisted(() => {
   if (!('adoptedStyleSheets' in ShadowRoot.prototype)) {
@@ -86,9 +87,10 @@ interface Reply {
 
 let dispose: (() => void) | undefined;
 
+/** The backend's pool, as the in-memory backend builds one: a question nobody holds is let go at once. */
+let pool = testLivePool();
 beforeEach(() => {
-  subscriptionPoolConfig.releaseGraceMs = 0;
-  resetSubscriptionPool();
+  pool = testLivePool();
 });
 
 afterEach(() => {
@@ -133,7 +135,7 @@ describe('a thread in a panel', () => {
     const empty = { query: vi.fn(() => liveRows([])) };
 
     const stores = {
-      $getEntity: (name: string) => (name === 'CollectionBlock' ? collections : empty),
+      $getEntity: (name: string) => pooledReads(pool, name === 'CollectionBlock' ? collections : empty, [name]),
       $currentDataset: () => ({ uuid: 'space' }),
       $queryAdapter: passthroughAdapter,
       $me: { did: 'did:me' },
@@ -220,7 +222,7 @@ describe('a thread in a panel', () => {
     const empty = { query: vi.fn(() => liveRows([])) };
 
     const stores = {
-      $getEntity: (name: string) => (name === 'CollectionBlock' ? collections : empty),
+      $getEntity: (name: string) => pooledReads(pool, name === 'CollectionBlock' ? collections : empty, [name]),
       $currentDataset: () => ({ uuid: 'space' }),
       $queryAdapter: passthroughAdapter,
       $me: { did: 'did:me' },
@@ -271,7 +273,7 @@ describe('a thread in a panel', () => {
     };
     const empty = { query: vi.fn(() => liveRows([])) };
     const stores = {
-      $getEntity: (name: string) => (name === 'CollectionBlock' ? collections : empty),
+      $getEntity: (name: string) => pooledReads(pool, name === 'CollectionBlock' ? collections : empty, [name]),
       $currentDataset: () => ({ uuid: 'space' }),
       $queryAdapter: passthroughAdapter,
       $me: { did: 'did:me' },

@@ -35,14 +35,21 @@ to choose, since only it knows whether a dispose and a subscribe can race at its
   (`pool.query(raw, entities, dataset, options)`, or `pooledReads(pool, cls, entities)` for a class
   whose `query` goes through it). A reader wraps the view it gets back in whatever it adds — naming,
   predictions, a filter — so two readers of one question share the subscription and each still sees
-  the rows its own way. The rows are shared, so a reader copies before it changes one.
+  the rows its own way. The rows are shared, so a reader copies before it changes one, and each
+  reader's view is handed out through `frozenInDev`, which freezes its rows in a development or test
+  build (`DEVELOPMENT_BUILD`), so a reader that changes one fails where it does it.
+- **Every live read reaches it.** The renderer's model handles (`$getEntity`), which the graph
+  engine's reads go through too, pool each class's live reads below the backend's own adaptation; a
+  store's reads through the `@we/entities` stand-ins reach the pool bound to them
+  (`bindLivePool`), below this agent's predictions. So a template's `$query` and a store asking the
+  same question share one subscription.
 - **A question is known by what is asked**: the entity names sorted, the dataset as `datasetKey`
   names it, and the options as `canonicalJson`. Options that cannot be written as JSON get a
   subscription of their own.
 - **A view behaves as a `LiveQuery`, with one difference**: when the question cannot be opened, a
   view with no result yet moves to `error`, and moves to `ready` when the pool opens the question
   again (on the backoff schedule, while anyone holds it) and it answers. A failed question nobody
-  holds is dropped at once.
+  holds is dropped at once. A handle mapped over a view (`mapLiveQuery`) recovers with it.
 - **Its time is the host's.** Its timers come in through `BackendPortsContext.timers` (the platform
   port's), and it holds nothing at module level, so two backends in one process share nothing.
 

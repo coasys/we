@@ -25,7 +25,15 @@ import type {
   RendererDataBindings,
   SchemaPort,
 } from '@we/backend-shared';
-import { createInMemoryEphemeralPort, createLivePool, InMemoryBus, manifestEntries } from '@we/backend-shared';
+import {
+  createInMemoryEphemeralPort,
+  createLivePool,
+  frozenInDev,
+  InMemoryBus,
+  type LiveSource,
+  manifestEntries,
+  type QueryOptions,
+} from '@we/backend-shared';
 import {
   createJsonShapeStore,
   getEntity,
@@ -552,17 +560,40 @@ export function createInMemoryBackendPorts(
     return deps.currentDataset();
   };
 
+  // Nothing here races a dispose against a subscribe, so a question nobody holds is let go at once.
+  const livePool = createLivePool({
+    releaseGraceMs: 0,
+    // A dataset's handle is its table store, one object for as long as the dataset exists.
+    datasetKey: (handle) => (handle !== null && typeof handle === 'object' ? handle : String(handle)),
+    timers: ctx.timers ?? {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id as never),
+    },
+  });
+
+  /**
+   * A class as the renderer reads it: its live reads through the pool, so a template asking what a
+   * store asks shares the store's subscription, and its views frozen as they leave, in a development
+   * build. Everything else — `findAll`, the writes — is the class's own. One per class and name, so a
+   * lookup answers with the same object.
+   */
+  const rendererEntities = new WeakMap<object, unknown>();
+  const forRenderer = <C>(cls: C, name: string): C => {
+    if (!cls || (typeof cls !== 'object' && typeof cls !== 'function')) return cls;
+    const held = rendererEntities.get(cls);
+    if (held) return held as C;
+    const query = (dataset: unknown, options: QueryOptions) =>
+      frozenInDev(livePool.query(cls as unknown as LiveSource<unknown>, [name], dataset, options));
+    const handle = new Proxy(cls, {
+      get: (target, property, receiver) =>
+        property === 'query' ? query : (Reflect.get(target, property, receiver) as unknown),
+    });
+    rendererEntities.set(cls, handle);
+    return handle;
+  };
+
   return {
-    // Nothing here races a dispose against a subscribe, so a question nobody holds is let go at once.
-    livePool: createLivePool({
-      releaseGraceMs: 0,
-      // A dataset's handle is its table store, one object for as long as the dataset exists.
-      datasetKey: (handle) => (handle !== null && typeof handle === 'object' ? handle : String(handle)),
-      timers: ctx.timers ?? {
-        setTimeout: (fn, ms) => setTimeout(fn, ms),
-        clearTimeout: (id) => clearTimeout(id as never),
-      },
-    }),
+    livePool,
     agentSession: createInMemoryAgentSession(opts.agent),
     lifecycle,
     schemas,
@@ -574,9 +605,12 @@ export function createInMemoryBackendPorts(
       $currentDataset: deps.currentDataset,
       // @we/entities' EntityClass and the contract's EntityClass<unknown> are structurally
       // compatible but declared separately; the cast bridges the two declarations.
-      $getEntity: (name) => getEntity(name) as unknown as ReturnType<NonNullable<RendererDataBindings['$getEntity']>>,
+      $getEntity: (name) =>
+        forRenderer(getEntity(name), name) as unknown as ReturnType<NonNullable<RendererDataBindings['$getEntity']>>,
       $getEntityForDataset: (name, dataset) =>
-        getEntityForDataset(name, dataset) as ReturnType<NonNullable<RendererDataBindings['$getEntityForDataset']>>,
+        forRenderer(getEntityForDataset(name, dataset), name) as ReturnType<
+          NonNullable<RendererDataBindings['$getEntityForDataset']>
+        >,
       $queryAdapter: inMemoryQueryAdapter,
       $identities: {
         get: (id) => (deps.profileFor ? deps.profileFor(id) : deps.profiles().find((p) => p.did === id)),

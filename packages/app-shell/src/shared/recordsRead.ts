@@ -11,8 +11,14 @@
  * lookup the renderer's `$getEntityForDataset` and the record kinds' `entityClass` make — so a module's
  * read sees exactly the classes a template rendering the same space could.
  */
-import type { LivePage as Page, LiveQuery } from '@we/backend-shared';
-import { getEntity, getEntityForDataset } from '@we/entities';
+import {
+  frozenInDev,
+  type LivePage as Page,
+  type LiveQuery,
+  type LiveSource,
+  type QueryOptions,
+} from '@we/backend-shared';
+import { boundLivePool, getEntity, getEntityForDataset } from '@we/entities';
 
 /** The part of a registered entity class a records read uses — the registry answers untyped. */
 interface ReadModel {
@@ -75,7 +81,15 @@ export function subscribeEntityRows(
     );
     return () => {};
   }
-  const live = Model.query(dataset, query);
+  // Through the backend's pool, as every other live read is: a module asking what a template or a
+  // store asks shares their one subscription. Its rows are theirs too, so they are frozen as they
+  // are handed over, in a development build.
+  const pool = boundLivePool();
+  const live = frozenInDev(
+    pool
+      ? pool.query(Model as LiveSource<Record<string, unknown>>, [entity], dataset, query as QueryOptions)
+      : Model.query(dataset, query),
+  );
   // Called with the rows it opened on, then with each change.
   live.subscribe((snapshot) => {
     if (snapshot.status === 'ready' && snapshot.data) cb(snapshot.data.results);

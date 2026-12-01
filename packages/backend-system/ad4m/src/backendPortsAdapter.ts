@@ -268,6 +268,10 @@ export function createAd4mBackendPorts(
     // happens: a question is asked once, and kept this long after its last reader lets go, so a
     // reader asking again a moment later finds it still open. Across clients on one executor (two
     // tabs, desktop and web) nothing in-process can prevent the first; it is tracked as ad4m#1207.
+    //
+    // Nothing here calls `reopenAll` on a reconnect: the client's own live query opens a new
+    // subscription after one (the executor ends a socket's subscriptions when it closes) and keeps
+    // its last result meanwhile, so re-opening every question here as well would ask each twice.
     releaseGraceMs: 1500,
     // A perspective by its uuid: the client may hand out a new proxy for the same perspective.
     datasetKey: (handle) => {
@@ -308,13 +312,16 @@ export function createAd4mBackendPorts(
     call: createAd4mCallPort(),
     ephemeral,
     dataBindings: (deps: DataBindingDeps) =>
-      createAd4mDataBindings({
-        currentPerspective: () => (deps.currentDataset() as PerspectiveProxy | null) ?? null,
-        currentPerspectiveEntities: deps.currentDatasetEntities,
-        agents: deps.profiles,
-        ...(deps.profileFor ? { agentFor: deps.profileFor } : {}),
-        fetchAgent: deps.fetchProfile,
-        ephemeralPort: deps.ephemeral,
-      }),
+      createAd4mDataBindings(
+        {
+          currentPerspective: () => (deps.currentDataset() as PerspectiveProxy | null) ?? null,
+          currentPerspectiveEntities: deps.currentDatasetEntities,
+          agents: deps.profiles,
+          ...(deps.profileFor ? { agentFor: deps.profileFor } : {}),
+          fetchAgent: deps.fetchProfile,
+          ephemeralPort: deps.ephemeral,
+        },
+        livePool,
+      ),
   };
 }

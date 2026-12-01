@@ -30,41 +30,92 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function nameOne(row: Record<string, unknown>, dataset: unknown, depth: number, seen: WeakSet<object>): void {
-  if (seen.has(row)) return;
-  seen.add(row);
-  const type = row[SUBJECT_CLASS];
-  if (typeof type === 'string') row[SUBJECT_CLASS] = entityNameOfClass(type, dataset);
-  const types = row[SUBJECT_CLASSES];
-  if (Array.isArray(types)) {
-    row[SUBJECT_CLASSES] = (types as unknown[]).map((t) => (typeof t === 'string' ? entityNameOfClass(t, dataset) : t));
+/**
+ * `row` with `changes`, as a new object of its class: the row itself is shared by every reader of its
+ * question, and never changed.
+ *
+ * Copied with property definitions, never assignment: an `Ad4mModel` answers `id` from a getter with
+ * no setter, and assigning a field of that name onto an object of the class throws. The copy's fields
+ * are its own to change, whether or not the row's were frozen.
+ */
+export function copyRow<R extends object>(row: R, changes: Record<string, unknown>): R {
+  const copy = Object.create(Object.getPrototypeOf(row) as object | null) as R;
+  const own = Object.getOwnPropertyDescriptors(row);
+  for (const descriptor of Object.values(own)) {
+    descriptor.configurable = true;
+    if ('value' in descriptor) descriptor.writable = true;
   }
-  if (depth >= MAX_DEPTH) return;
-  // Into every member, whether or not this row says its own class: a plain read of a collection has
-  // no `__subjectClass` of its own, and its polymorphic `children` each do. A key starting with `_` is
-  // an instance's own state, not data (an Ad4mModel keeps its perspective under `_perspective`), so it
-  // is not walked.
-  for (const key of Object.keys(row)) {
-    if (key.startsWith('_')) continue;
-    const value = row[key];
-    if (Array.isArray(value)) {
-      for (const member of value) if (isRecord(member)) nameOne(member, dataset, depth + 1, seen);
-    } else if (isRecord(value)) {
-      nameOne(value, dataset, depth + 1, seen);
-    }
-  }
+  Object.defineProperties(copy, own);
+  for (const [key, value] of Object.entries(changes))
+    Object.defineProperty(copy, key, { value, writable: true, enumerable: true, configurable: true });
+  return copy;
 }
 
 /**
- * Name the record types of `rows` in place, and answer the rows. A row with no `__subjectClass` keeps
- * none, though its members are named; a value that is not a row passes untouched.
+ * `row` with its record types named: the row itself when nothing in it needed naming, a copy of it
+ * otherwise. `seen` holds what each row walked so far became, so a row met twice is copied once and
+ * a row that holds itself ends the walk.
+ */
+function nameOne(row: Record<string, unknown>, dataset: unknown, depth: number, seen: Map<object, object>): object {
+  const done = seen.get(row);
+  if (done) return done;
+  seen.set(row, row);
+  let changes: Record<string, unknown> | undefined;
+  const type = row[SUBJECT_CLASS];
+  if (typeof type === 'string') {
+    const named = entityNameOfClass(type, dataset);
+    if (named !== type) (changes ??= {})[SUBJECT_CLASS] = named;
+  }
+  const types = row[SUBJECT_CLASSES];
+  if (Array.isArray(types)) {
+    const named = (types as unknown[]).map((t) => (typeof t === 'string' ? entityNameOfClass(t, dataset) : t));
+    if (named.some((t, i) => t !== types[i])) (changes ??= {})[SUBJECT_CLASSES] = named;
+  }
+  if (depth < MAX_DEPTH) {
+    // Into every member, whether or not this row says its own class: a plain read of a collection has
+    // no `__subjectClass` of its own, and its polymorphic `children` each do. A key starting with `_`
+    // is an instance's own state, not data (an Ad4mModel keeps its perspective under `_perspective`),
+    // so it is not walked.
+    for (const key of Object.keys(row)) {
+      if (key.startsWith('_')) continue;
+      const value = row[key];
+      if (Array.isArray(value)) {
+        let members: unknown[] | undefined;
+        value.forEach((member: unknown, i) => {
+          if (!isRecord(member)) return;
+          const named = nameOne(member, dataset, depth + 1, seen);
+          if (named !== member) (members ??= [...(value as unknown[])])[i] = named;
+        });
+        if (members) (changes ??= {})[key] = members;
+      } else if (isRecord(value)) {
+        const named = nameOne(value, dataset, depth + 1, seen);
+        if (named !== value) (changes ??= {})[key] = named;
+      }
+    }
+  }
+  const out = changes ? copyRow(row, changes) : row;
+  seen.set(row, out);
+  return out;
+}
+
+/**
+ * `rows` with their record types named. A row with no `__subjectClass` keeps none, though its members
+ * are named; a value that is not a row passes untouched.
+ *
+ * The rows are never changed: one live question's rows are shared by every reader of it, and another
+ * reader sees them as the backend sent them. A row that needed naming is answered as a copy of its
+ * class, the rest as they are, and a list with nothing to name is the same list.
  */
 export function nameRecordTypes<T>(rows: T, dataset?: unknown): T {
-  if (Array.isArray(rows)) {
-    const seen = new WeakSet<object>();
-    for (const row of rows) if (isRecord(row)) nameOne(row, dataset, 0, seen);
-  }
-  return rows;
+  if (!Array.isArray(rows)) return rows;
+  const seen = new Map<object, object>();
+  let named: unknown[] | undefined;
+  (rows as unknown[]).forEach((row, i) => {
+    if (!isRecord(row)) return;
+    const out = nameOne(row, dataset, 0, seen);
+    if (out !== row) (named ??= [...(rows as unknown[])])[i] = out;
+  });
+  return (named ?? rows) as T;
 }
 
 /**
@@ -73,7 +124,7 @@ export function nameRecordTypes<T>(rows: T, dataset?: unknown): T {
  */
 export function namingLive<T>(live: LiveQuery<Page<T>>, dataset: unknown): LiveQuery<Page<T>> {
   return mapLiveQuery(live, (page) => {
-    nameRecordTypes(page.results, dataset);
-    return page;
+    const results = nameRecordTypes(page.results, dataset);
+    return results === page.results ? page : { ...page, results };
   });
 }

@@ -87,8 +87,10 @@ describe('a row without a reverse relation it asked to include', () => {
   it('is given the collection that links to it', async () => {
     const { deps, asked, looked } = space();
     const rows: Row[] = [{ id: 'item-1' }];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
-    expect(rows[0].extractedFrom).toEqual(CALL);
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
+    expect(filled[0].extractedFrom).toEqual(CALL);
+    // On a copy: one question's rows are every reader's, and the row given is left as it was.
+    expect(rows[0].extractedFrom).toBeUndefined();
     expect(looked).toEqual([{ predicate: 'we://extracted', ids: ['item-1'] }]);
     // The holders are read by id: the few calls the links come from, never a scan for them.
     expect(asked).toHaveLength(1);
@@ -101,25 +103,25 @@ describe('a row without a reverse relation it asked to include', () => {
     const declaredEmpty: Row = { id: 'task-2', extractedFrom: null };
     const declared: Row = { id: 'task-3', extractedFrom: { id: 'call-9' } };
     const rows: Row[] = [{ id: 'item-1' }, { id: 'task-1' }, { id: 'item-2' }, declaredEmpty, declared];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
     expect(looked).toHaveLength(1);
     expect(looked[0].ids).toEqual(['item-1', 'task-1', 'item-2']);
     // Two rows from one call: the call is read once.
     expect(asked).toHaveLength(1);
     expect(asked[0].where).toEqual({ id: ['call-1'] });
-    expect(rows[0].extractedFrom).toEqual(CALL);
-    expect(rows[1].extractedFrom).toEqual(CALL);
+    expect(filled[0].extractedFrom).toEqual(CALL);
+    expect(filled[1].extractedFrom).toEqual(CALL);
     // Nothing points at it: what the relation reads as on a record made by hand.
-    expect(rows[2].extractedFrom).toBeNull();
-    expect(declaredEmpty.extractedFrom).toBeNull();
-    expect(declared.extractedFrom).toEqual({ id: 'call-9' });
+    expect(filled[2].extractedFrom).toBeNull();
+    expect(filled[3].extractedFrom).toBeNull();
+    expect(filled[4].extractedFrom).toEqual({ id: 'call-9' });
   });
 
   it('reads nothing more when no link points at the page', async () => {
     const { deps, asked } = space([CALL], []);
     const rows: Row[] = [{ id: 'item-1' }];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
-    expect(rows[0].extractedFrom).toBeNull();
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
+    expect(filled[0].extractedFrom).toBeNull();
     expect(asked).toEqual([]);
   });
 
@@ -150,9 +152,9 @@ describe('a row without a reverse relation it asked to include', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { deps } = space(new Error('offline'));
     const rows: Row[] = [{ id: 'item-1' }];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
     // Enough for a canvas, which only asks where a card came from.
-    expect(rows[0].extractedFrom).toEqual({ id: 'call-1' });
+    expect(filled[0].extractedFrom).toEqual({ id: 'call-1' });
     warn.mockRestore();
   });
 
@@ -160,8 +162,8 @@ describe('a row without a reverse relation it asked to include', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { deps } = space([CALL], new Error('offline'));
     const rows: Row[] = [{ id: 'item-1' }];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
-    expect(rows[0].extractedFrom).toBeNull();
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
+    expect(filled[0].extractedFrom).toBeNull();
     warn.mockRestore();
   });
 
@@ -174,9 +176,15 @@ describe('a row without a reverse relation it asked to include', () => {
       { id: 'placement-2', node: own },
     ];
     const wrapped = withUndeclaredReverse({ query: vi.fn(), findAll: async () => rows }, deps);
-    await wrapped.findAll({}, { include: { node: { include: { extractedFrom: true } } } });
-    expect(placed.extractedFrom).toEqual(CALL);
-    expect(own.extractedFrom).toBeNull();
+    const [first, second] = (await wrapped.findAll(
+      {},
+      { include: { node: { include: { extractedFrom: true } } } },
+    )) as {
+      node: Row;
+    }[];
+    expect(first.node.extractedFrom).toEqual(CALL);
+    expect(second.node.extractedFrom).toBeNull();
+    expect(placed.extractedFrom).toBeUndefined();
     expect(looked).toEqual([{ predicate: 'we://extracted', ids: ['item-1'] }]);
   });
 });

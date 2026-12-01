@@ -612,6 +612,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       return;
     }
 
+    /*
+      Every live read is ended first, whoever holds one, however the session ends: nothing is left
+      subscribed on a session that is going, and nothing asked after the next sign-in in this page
+      joins one of this session's reads, or is answered with what it last said.
+    */
+    backendPorts()?.livePool.dispose();
     try {
       if (await session.signOut()) {
         // Ended by the port.

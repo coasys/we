@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { combineLiveQueries, createLiveQuery, mapLiveQuery } from './liveQuery';
+import { combineLiveQueries, createLiveQuery, createLiveView, mapLiveQuery } from './liveQuery';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -282,6 +282,22 @@ describe('mapLiveQuery', () => {
       throw new Error('no');
     });
     await expect(mapped.first).rejects.toThrow('no');
+  });
+
+  it('recovers with a view that recovers: a failed open is not final for the mapped handle', async () => {
+    const view = createLiveView<number>(() => undefined);
+    const mapped = mapLiveQuery(view.live, (n) => n * 10);
+    const seen: { status: string; data?: number; initial: boolean }[] = [];
+    mapped.subscribe((s) => seen.push({ status: s.status, data: s.data, initial: s.initial }));
+
+    view.fail(new Error('not yet'));
+    await expect(mapped.first).rejects.toThrow('not yet');
+    view.offer(2);
+    await tick();
+    expect(seen).toEqual([
+      { status: 'error', data: undefined, initial: false },
+      { status: 'ready', data: 20, initial: false },
+    ]);
   });
 
   it('does not start a queued map once the mapped handle is disposed', async () => {

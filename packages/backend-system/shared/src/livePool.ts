@@ -44,6 +44,7 @@ import type { LivePage, LiveQuery, QueryOptions } from '@we/query';
 import { canonicalJson, createLiveView } from '@we/query';
 
 import type { DatasetHandle } from './dataSource';
+import { DEVELOPMENT_BUILD } from './devBuild';
 
 /** The timers a pool waits with: the host's, as its platform port gives them. */
 export interface LivePoolTimers {
@@ -324,4 +325,41 @@ export function pooledReads<C extends object>(pool: LivePool, cls: C, entities: 
       return Reflect.get(target, property, receiver) as unknown;
     },
   });
+}
+
+function freezePage<T>(page: LivePage<T>): LivePage<T> {
+  if (!Object.isFrozen(page.results)) {
+    for (const row of page.results) if (row !== null && typeof row === 'object') Object.freeze(row);
+    Object.freeze(page.results);
+  }
+  return page;
+}
+
+/**
+ * A view as its reader hands it out: in a development or test build, every page's rows frozen, so a
+ * reader that changes a row it was given fails where it does it rather than changing the row under
+ * every other reader of the question. Rows are shared by every view of one question, so a reader
+ * that needs a row different copies it first.
+ *
+ * Applied at the edge of each reader's view, after the reader's own adaptation of the rows and never
+ * inside the pool: the rows a reader's adaptation works on are not frozen by it, and a copy it makes
+ * is frozen as it leaves. Frozen in place and passed on as the same objects, so a snapshot stays the
+ * same object between changes. Each row is frozen, not what it holds. A production build passes the
+ * view on untouched.
+ */
+export function frozenInDev<T>(live: LiveQuery<LivePage<T>>): LiveQuery<LivePage<T>> {
+  if (!DEVELOPMENT_BUILD) return live;
+  const freeze = (snapshot: ReturnType<typeof live.getSnapshot>) => {
+    if (snapshot.data) freezePage(snapshot.data);
+    return snapshot;
+  };
+  const first = live.first.then(freezePage);
+  // As the view's own: a reader that never reads `first` must not see its rejection reported.
+  first.catch(() => undefined);
+  return {
+    first,
+    getSnapshot: () => freeze(live.getSnapshot()),
+    subscribe: (fn) => live.subscribe((snapshot) => fn(freeze(snapshot))),
+    dispose: () => live.dispose(),
+  };
 }

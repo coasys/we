@@ -148,7 +148,8 @@ export { validateQueryAgainstManifest } from './queryValidation';
 export { unionByFanOut, withIncludesOf } from './queryUnion';
 export type { UnionPart } from './queryUnion';
 export { resolveRead } from './resolveRead';
-export { createLivePool, pooledReads } from './livePool';
+export { DEVELOPMENT_BUILD } from './devBuild';
+export { createLivePool, frozenInDev, pooledReads } from './livePool';
 export type { LivePool, LivePoolOptions, LivePoolTimers, LiveSource } from './livePool';
 export type { ReadSources, ResolvedRead } from './resolveRead';
 export type {

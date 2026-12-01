@@ -16,6 +16,8 @@ import { reactivityPorts } from './support/engines';
 interface Handle<T> extends LiveQuery<LivePage<T>> {
   push(rows: T[]): void;
   failOpen(error: Error): void;
+  /** The open fails and the view stays, to be answered by a later page — as a pooled view is. */
+  failFirst(error: Error): void;
   readonly disposed: boolean;
   readonly listening: number;
 }
@@ -61,6 +63,10 @@ function handle<T>(): Handle<T> {
       publish({ status: 'error', error, initial: false });
       disposed = true;
       listeners.clear();
+    },
+    failFirst(error) {
+      rejectFirst(error);
+      publish({ status: 'error', error, initial: false });
     },
     get disposed() {
       return disposed;
@@ -253,6 +259,28 @@ describe.each(reactivityPorts)('following a live query, under %s', (_name, makeP
       await settle();
       expect(apply).not.toHaveBeenCalled();
       expect(settled).toHaveBeenCalledWith(false, why);
+    });
+
+    it('keeps a page that lands while the stored read is out, whether the read fails or answers late', async () => {
+      for (const ending of ['fails', 'answers'] as const) {
+        const live = handle<string>();
+        const reading = deferred<string[]>();
+        const apply = vi.fn();
+        const settled = vi.fn();
+        own(() =>
+          followLive(port, live, { store: 'S', what: 'x', apply, stored: { read: () => reading.promise }, settled }),
+        );
+        // The open fails, and the view is tried again — as the pool does — while the stored read is out.
+        live.failFirst(new Error('no watch'));
+        await settle();
+        live.push(['live']);
+        await settle();
+        if (ending === 'fails') reading.reject(new Error('no read either'));
+        else reading.resolve(['older']);
+        await settle();
+        expect(apply.mock.calls.map(([rows]) => rows as string[])).toEqual([['live']]);
+        expect(settled.mock.calls.map(([loaded]) => loaded as boolean)).toEqual([true]);
+      }
     });
 
     it('drops a stored read that answers after the follow was superseded', async () => {

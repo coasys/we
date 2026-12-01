@@ -22,7 +22,7 @@ import { createLiveView, type LivePage, type LiveQuery, type QueryOptions } from
 import { format, resolveConfig } from 'prettier';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createLivePool, type LivePoolTimers, pooledReads } from '../src/livePool';
+import { createLivePool, frozenInDev, type LivePoolTimers, pooledReads } from '../src/livePool';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -461,5 +461,27 @@ describe('the pool', () => {
     void pooled.findAll();
     expect(Task.findAll).toHaveBeenCalledTimes(1);
     expect(pooled.className).toBe('Task');
+  });
+
+  it("freezes a view's rows as they are handed out, in place, in a development build", async () => {
+    const rows = [{ id: 'a', tags: ['x'] }];
+    const page = { results: rows };
+    const view = createLiveView<LivePage<(typeof rows)[number]>>(() => undefined);
+    const handed = frozenInDev(view.live);
+    const seen: unknown[] = [];
+    handed.subscribe((snapshot) => seen.push(snapshot.data));
+    view.offer(page);
+
+    expect(await handed.first).toBe(page);
+    expect(seen).toEqual([page]);
+    expect(Object.isFrozen(rows)).toBe(true);
+    expect(Object.isFrozen(rows[0])).toBe(true);
+    // Each row, not what it holds.
+    expect(Object.isFrozen(rows[0].tags)).toBe(false);
+    expect(() => {
+      (rows[0] as { id: string }).id = 'b';
+    }).toThrow(TypeError);
+    // The snapshot passes on as the same object, as the contract asks.
+    expect(handed.getSnapshot()).toBe(view.live.getSnapshot());
   });
 });

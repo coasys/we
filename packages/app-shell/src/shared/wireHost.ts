@@ -24,7 +24,7 @@
  * `bindPredictions` is. The hand-overs between stores are plain setters on this composition's own
  * stores, so they need none.
  */
-import { registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
+import { bindLivePool, registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { registerNamedThemes } from '@we/schema-shared';
 
@@ -76,6 +76,13 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
   const { space } = lends;
   // A registration with the process's registries, taken away with this composition and no other.
   const bound = (release: () => void) => reactivity.onCleanup(release);
+
+  /*
+    The backend's pool of live reads, for the entity stand-ins every store reads through: a store
+    asking what a template asks shares the template's subscription. Read at each read, since the
+    backend connects after the stores are composed; until it has, reads go to the classes as they are.
+  */
+  bound(bindLivePool(() => sessionStore.backendPorts()?.livePool));
 
   /*
     Whose kept panel instances the shell reads and writes, and whose chats the chat store remembers:

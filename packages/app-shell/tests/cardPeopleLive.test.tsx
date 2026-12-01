@@ -13,16 +13,17 @@ import {
   type AdapterCapabilities,
   irToFlatQuery,
   planQuery,
+  pooledReads,
   type QueryAdapter,
   type QueryIR,
 } from '@we/backend-shared';
 import { withPredictions } from '@we/entities';
-import { RenderSchema, resetSubscriptionPool, subscriptionPoolConfig } from '@we/schema-solid';
+import { RenderSchema } from '@we/schema-solid';
 import { taskBoard } from '@we/template-kit';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { liveRows } from './liveRows';
+import { liveRows, testLivePool } from './liveRows';
 import { SEEDED_INVOLVEMENT_TYPES } from './seededVocabulary';
 import { testPredictions } from './support/operations';
 
@@ -113,9 +114,10 @@ function press(kind: string, on: boolean) {
 
 let dispose: (() => void) | undefined;
 
+/** The backend's pool, as the in-memory backend builds one: a question nobody holds is let go at once. */
+let pool = testLivePool();
 beforeEach(() => {
-  subscriptionPoolConfig.releaseGraceMs = 0;
-  resetSubscriptionPool();
+  pool = testLivePool();
 });
 
 afterEach(() => {
@@ -144,7 +146,9 @@ async function mountBoard() {
     $getEntity: (name: string) =>
       withPredictions(
         testPredictions,
-        name === 'Involvement' ? involvements.model : name === 'TaskBlock' ? tasks.model : boards,
+        pooledReads(pool, name === 'Involvement' ? involvements.model : name === 'TaskBlock' ? tasks.model : boards, [
+          name,
+        ]),
         [name],
       ),
     $currentDataset: () => SPACE,
