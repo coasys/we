@@ -3545,7 +3545,7 @@
     },
     {
       "id": "bundle.037",
-      "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
+      "note": "an expression the bundle no longer holds, kept so its id still names it, over the stock env",
       "source": "recordStore.recordDraft.fields.filter(f, !(recordStore.recordDraft.fields.exists(f, f.name == 'latitude') && recordStore.recordDraft.fields.exists(f, f.name == 'longitude')) || !(f.name in ['latitude', 'longitude']))",
       "env": "stock",
       "core": false,
@@ -5151,6 +5151,17 @@
         "$undefined": true
       },
       "print": "local.editing"
+    },
+    {
+      "id": "bundle.190",
+      "note": "an expression lifted verbatim from bundles/coasys.bundle.json, over the stock env",
+      "source": "local.recordModel.place ? local.recordModel.rows.filter(r, !(r.name in ['latitude', 'longitude'])) : local.recordModel.rows",
+      "env": "stock",
+      "core": false,
+      "result": {
+        "$undefined": true
+      },
+      "print": "local.recordModel.place ? local.recordModel.rows.filter(r, !(r.name in ['latitude', 'longitude'])) : local.recordModel.rows"
     },
     {
       "id": "op.mul-undef",

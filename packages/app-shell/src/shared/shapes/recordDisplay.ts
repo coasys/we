@@ -5,7 +5,7 @@
  *
  * A content type in WE is a model and two components: one to show an instance, one to edit it. The
  * model is a declaration — a manifest, or a shape a community wrote — and can arrive from anyone.
- * The two components are Solid code, and are the only reason a content type cannot. `recordDraft`
+ * The two components are Solid code, and are the only reason a content type cannot. The record form
  * already replaced the *input* component for any declared model: a form exists for a model nobody
  * wrote a form for. This replaces the *display* one — a card exists for a model nobody wrote a card
  * for — which is what lets a content type be manifest + fragments all the way down, and cross the

@@ -275,8 +275,9 @@ export interface ShapeStore {
    * Whether the open hint editor holds unsaved edits — what a discard guard reads.
    *
    * A store rather than a `$localState` expression, because the rows come from the model's
-   * declaration: a schema has no set of local names it could test. Same reason
-   * `recordStore.recordDraftDirty` exists.
+   * declaration and the draft is held here with them: a schema has no set of local names it could
+   * test. A record form, whose values a template holds in one object local, asks the same question
+   * with `recordFormChanged` instead.
    */
   hintEditorDirty: () => boolean;
   /** key is 'class' for the class hint, or a property's name. */

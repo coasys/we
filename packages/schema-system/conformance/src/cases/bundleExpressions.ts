@@ -194,4 +194,7 @@ export const BUNDLE_EXPRESSIONS: readonly string[] = [
   'template.icon',
   'template.name',
   'local.editing',
+  // Appended rather than written over bundle.037, whose expression the bundle's record form replaced:
+  // an id keeps the case it was given.
+  "local.recordModel.place ? local.recordModel.rows.filter(r, !(r.name in ['latitude', 'longitude'])) : local.recordModel.rows",
 ];

@@ -1,11 +1,14 @@
 /**
- * The record forms held in the template, against the store's form they replace.
+ * The record forms held in the template, against what the record store's form did before them.
  *
- * Three ways of drawing a form that makes a record, each over the same kind and the same real
- * composition (see `recordFormProbe.ts`): the record store's form, which is the baseline; the kit's
- * template-held form; and a `RecordForm` node, which the host draws as the held form in a pass of its
- * own. Each is measured over the field guide's Sighting and over two made-up kinds of 20 and 60
- * fields, with the CPU slowed four times, as a slow machine would be.
+ * Two ways of drawing a form that makes a record, each over the same kind and the same real
+ * composition (see `recordFormProbe.ts`): the kit's template-held form, and a `RecordForm` node,
+ * which the host draws as the held form in a pass of its own. Each is measured over the field guide's
+ * Sighting and over two made-up kinds of 20 and 60 fields, with the CPU slowed four times, as a slow
+ * machine would be.
+ *
+ * The record store's form these replaced was measured by this case, on the same machine and the same
+ * kinds, before it was removed; `BASELINE` holds what it gave, and the bars are set against it.
  *
  * ## What is measured, and what fails
  *
@@ -25,16 +28,23 @@
  * - **Save to drawn.** Create pressed, timed to the record appearing in a live list of the kind on the
  *   same page. Fails beyond the store form's time plus 150 ms. None of these kinds has a picture of
  *   its own, so this is a save with no file in it.
- *
- * The baseline's own slips are printed but do not fail the case: what is judged is the new forms.
  */
-export const name = 'record forms against the store form';
+export const name = 'record forms against the store form they replaced';
 export const scenario = 'perf:recordForm';
 export const widths = [640];
 /** The kinds, as the probe names them. */
 export const scales = ['sighting', 'twenty', 'sixty'];
 
-const WAYS = ['store', 'held', 'component'];
+const WAYS = ['held', 'component'];
+/**
+ * What the record store's form gave on this case, per kind: keystroke p95 and save to drawn, in ms,
+ * at four times CPU throttle (measured 2026-12-01, before it was removed).
+ */
+const BASELINE = {
+  sighting: { p95: 1.2, save: 16.5 },
+  twenty: { p95: 1.1, save: 4.9 },
+  sixty: { p95: 1.2, save: 4.4 },
+};
 const THROTTLE = 4;
 const KEYSTROKES = 400;
 
@@ -215,13 +225,12 @@ export async function check(api, _width, kind) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   }
 
-  const base = results.store;
-  const fields = base.form.fields;
+  const base = BASELINE[kind];
+  const fields = results.held.form.fields;
   const floor = fields > 20 ? 8 : 4;
+  const bar = Math.max(floor, 1.25 * base.p95);
   for (const way of WAYS) {
     const r = results[way];
-    const judged = way !== 'store';
-    const bar = Math.max(floor, 1.25 * base.cost.p95);
     const loaf = r.cost.loaf ? `LoAF ${r.cost.loaf.frames} (worst ${r1(r.cost.loaf.worst)} ms)` : 'LoAF n/a';
     const rows = r.rows
       ? `row mounts while typing: other ${r.rows.other} (worst/key ${r.rows.worstOther}), edited ${r.rows.edited}, over ${r.rows.keys} keys`
@@ -229,20 +238,18 @@ export async function check(api, _width, kind) {
     api.note(
       `${kind} (${fields} fields) ${way.padEnd(9)} focus ${r.slips.length ? `${r.slips.length} slip(s)` : 'ok'}` +
         ` · ${r.pinned ?? ''} · ${rows}` +
-        ` · key p50 ${r1(r.cost.p50)} p95 ${r1(r.cost.p95)} max ${r1(r.cost.max)} ms` +
-        (judged ? ` (bar ${r1(bar)})` : '') +
-        ` · ${loaf} · save→drawn ${r1(r.save)} ms` +
-        (judged && base.save !== null ? ` (bar ${r1(base.save + 150)})` : ''),
+        ` · key p50 ${r1(r.cost.p50)} p95 ${r1(r.cost.p95)} max ${r1(r.cost.max)} ms (bar ${r1(bar)})` +
+        ` · ${loaf} · save→drawn ${r1(r.save)} ms (bar ${r1(base.save + 150)})`,
     );
-    const say = (p) => (judged ? problems.push(`${way}: ${p}`) : api.note(`  baseline slip: ${p}`));
+    const say = (p) => problems.push(`${way}: ${p}`);
     for (const s of r.slips.slice(0, 6)) say(s);
     if (r.slips.length > 6) say(`…and ${r.slips.length - 6} more slip(s)`);
     if (r.rows && r.rows.other > 0)
       say(`${r.rows.other} row mount(s) outside the edited row while typing (worst ${r.rows.worstOther} on one key)`);
     if (r.cost.detachedAt >= 0)
       say(`the name's control was redrawn by keystroke ${r.cost.detachedAt + 1}, so its cost is not measured`);
-    if (judged && r.cost.p95 > bar) say(`keystroke p95 ${r1(r.cost.p95)} ms over the bar of ${r1(bar)} ms`);
-    if (judged && base.save !== null && r.save !== null && r.save > base.save + 150)
+    if (r.cost.p95 > bar) say(`keystroke p95 ${r1(r.cost.p95)} ms over the bar of ${r1(bar)} ms`);
+    if (r.save !== null && r.save > base.save + 150)
       say(`save to drawn ${r1(r.save)} ms over the bar of ${r1(base.save + 150)} ms`);
   }
   return problems;

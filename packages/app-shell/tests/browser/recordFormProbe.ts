@@ -1,16 +1,15 @@
 /**
- * The three ways to draw a form that makes a record, mounted over the same kind, for a case that
- * measures one against another.
+ * The two ways to draw a form that makes a record, mounted over the same kind, for a case that
+ * measures them.
  *
- * - `store`: the record store's form (`recordFormModal`), its draft held by `recordStore`.
  * - `held`: the kit's template-held form (`heldRecordForm`), its draft in the template's own locals.
  * - `component`: a `RecordForm` node, drawn by the host as the held form in a pass of its own.
  *
- * All three are drawn over one real composition: the record store built over the in-memory backend
- * with the kind declared as a space's own model, so `entities.declared` is what the record catalog
- * kernel works out from that declaration, and every form draws the same rows from it. They share the
- * one bag, built at the chrome tier, since the store form is chrome and only the bag's grants decide
- * what the other two may call. Saves run for real, through the declared operation, and land at once.
+ * Both are drawn over one real composition: the record store built over the in-memory backend with
+ * the kind declared as a space's own model, so `entities.declared` is what the record catalog kernel
+ * works out from that declaration, and both forms draw the same rows from it. They share the one bag,
+ * built at the chrome tier; only the bag's grants decide what a form may call. Saves run for real,
+ * through the declared operation, and land at once.
  *
  * Nothing here reaches into the forms: a case types into them through the page, as a person would.
  */
@@ -27,7 +26,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { solidReactivity } from '@we/reactivity-solid';
 import type { SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
-import { heldRecordForm, recordFormLocals, recordFormModal } from '@we/template-kit';
+import { heldRecordForm, recordFormLocals } from '@we/template-kit';
 import { createComponent } from 'solid-js';
 import { render } from 'solid-js/web';
 
@@ -35,15 +34,13 @@ import { render } from 'solid-js/web';
 // not depend on the cartridges, and a copy here would drift from what the field guide ships.
 import { shape } from '../../../templates/cartridges/src/cartridge.ts';
 import { sightingShape, speciesShape } from '../../../templates/cartridges/src/field-guide/model.ts';
-import { createFileTable } from '../../src/shared/fileTable';
-import { createBrowserPlatform } from '../../src/shared/platform/browser';
 import { testOperations, testPredictions } from '../support/operations';
 
 const ME = 'did:me';
 const DATASET = 'ds-record-form';
 const HOME = 'record-form-home';
 
-export type FormWay = 'store' | 'held' | 'component';
+export type FormWay = 'held' | 'component';
 export type FormKind = 'sighting' | 'twenty' | 'sixty';
 
 /**
@@ -140,7 +137,6 @@ export async function recordFormProbe(way: FormWay, kind: FormKind): Promise<Mou
         datasets: () => [],
       } as never,
       shapeStore: { spaceShapes: () => views as never, shapesLoaded: () => true },
-      files: createFileTable(createBrowserPlatform()),
     });
   });
 
@@ -177,11 +173,7 @@ export async function recordFormProbe(way: FormWay, kind: FormKind): Promise<Mou
     children: [{ $: "'made ' + count(local.madeRecords)" }],
   };
   const form: SchemaNode =
-    way === 'store'
-      ? recordFormModal()
-      : way === 'held'
-        ? heldRecordForm({ entityPicker: false })
-        : { type: 'RecordForm', props: { entity, modal: true } };
+    way === 'held' ? heldRecordForm({ entityPicker: false }) : { type: 'RecordForm', props: { entity, modal: true } };
   const locals = recordFormLocals();
   locals.recordForm = { type: 'object', initial: { entity } };
   const node: SchemaNode = {
@@ -205,7 +197,6 @@ export async function recordFormProbe(way: FormWay, kind: FormKind): Promise<Mou
       }),
     host,
   );
-  if (way === 'store') store!.openRecordForm(entity);
   dispose = () => {
     unmount();
     disposeStore();

@@ -288,7 +288,6 @@ import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate'
 import { agentDataKernel } from '../src/shared/agentData';
 import { NO_STARTER } from '../src/shared/bundles/bundleStarter';
 import { startBoot } from '../src/shared/composeStores';
-import { createFileTable } from '../src/shared/fileTable';
 import { createModuleStoreDeps, provideModuleHostServices } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
 import { decideSafeMode } from '../src/shared/safeMode';
@@ -388,7 +387,6 @@ function mountShell(): Stores {
       sessionStore,
       datasetStore,
       shapeStore,
-      files: createFileTable(platform),
     });
     const { store: profileStore, lends: profileLends } = createProfileStore({
       reactivity: solidReactivity,
@@ -3686,24 +3684,6 @@ describe('entering a space: its collection and its landmarks', () => {
 
     expect(frames.some((f) => f.loaded)).toBe(true);
     expect(frames.filter((f) => f.loaded && f.board !== board.id)).toEqual([]);
-  }, 10000);
-});
-
-describe('a record form with something typed in it', () => {
-  it('knows it has changed as soon as a field is typed into, not only when the draft is replaced', async () => {
-    const stores = mountShell();
-    await ready(stores);
-
-    stores.records.openRecordForm('TaskBlock');
-    expect(stores.records.recordDraftDirty()).toBe(false);
-
-    // Written in place, so the input keeps its focus — which once left this false for good, and
-    // closing or going Back threw the typing away without asking.
-    stores.records.setRecordField('title', 'Book the room');
-    expect(stores.records.recordDraftDirty()).toBe(true);
-
-    stores.records.setRecordField('title', '');
-    expect(stores.records.recordDraftDirty()).toBe(false);
   }, 10000);
 });
 

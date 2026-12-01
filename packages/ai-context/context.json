@@ -7249,56 +7249,11 @@
     {
       "name": "recordStore",
       "state": {
-        "recordDraft": {
-          "type": "object"
-        },
-        "recordDraftDirty": {
-          "type": "boolean"
-        },
-        "recordErrors": {
-          "type": "array"
-        },
-        "savingRecord": {
-          "type": "boolean"
-        },
-        "lastCreatedId": {
-          "type": "string"
-        },
-        "pendingLink": {
-          "type": "object"
-        },
-        "relationDraft": {
-          "type": "object"
-        },
-        "relationErrors": {
-          "type": "array"
-        },
-        "relationshipKind": {
-          "type": "string"
-        },
         "canvasHistory": {
           "type": "object"
         }
       },
       "actions": [
-        "openRecordForm",
-        "connectNodes",
-        "connectNodesNow",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "saveRelationForm",
-        "cancelRelationForm",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
-        "cancelRecordForm",
-        "saveRecord",
         "placeOnCanvas",
         "dragOnCanvas",
         "dropOnCanvas",
@@ -7318,95 +7273,34 @@
         "previewCardStyle",
         "setTypeColor",
         "setSpaceTypeColor",
-        "createOnCanvas",
         "createCardOnCanvas"
       ],
       "groups": {
-        "addRelationImage": "content",
         "anchorOnCanvas": "content",
         "arrangeOnTree": "content",
         "bringIn": "content",
-        "cancelRecordForm": "content",
-        "cancelRelationForm": "content",
         "canvasHistory": "content",
-        "connectNodes": "content",
-        "connectNodesNow": "content",
         "createCardOnCanvas": "content",
-        "createOnCanvas": "content",
         "deleteRecords": "content",
         "dragOnCanvas": "content",
         "dropOnCanvas": "content",
-        "lastCreatedId": "content",
-        "openRecordForm": "content",
-        "openRelationForm": "content",
-        "pendingLink": "content",
-        "pickRelation": "content",
         "placeOnCanvas": "content",
         "previewCardStyle": "content",
-        "recordDraft": "content",
-        "recordDraftDirty": "content",
-        "recordErrors": "content",
         "redoCanvas": "content",
         "rekeyConnection": "content",
-        "relationDraft": "content",
-        "relationErrors": "content",
-        "relationshipKind": "content",
         "removeFromCanvas": "content",
-        "removeRelationEntry": "content",
         "rerouteOnCanvas": "content",
         "resizeOnCanvas": "content",
         "retargetOnCanvas": "content",
-        "saveRecord": "content",
-        "saveRelationForm": "content",
-        "savingRecord": "content",
         "setCardStyle": "content",
-        "setRecordEntity": "content",
-        "setRecordField": "content",
-        "setRecordPlace": "content",
-        "setRelationEntryField": "content",
-        "setRelationField": "content",
-        "setRelationLocation": "content",
-        "setRelationshipKind": "content",
         "setSpaceTypeColor": "content",
         "setTypeColor": "content",
         "undoCanvas": "content",
         "updateRecordField": "content"
       },
-      "ambient": [
-        "openRecordForm",
-        "connectNodes",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "saveRelationForm",
-        "cancelRelationForm",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
-        "cancelRecordForm",
-        "previewCardStyle",
-        "createOnCanvas"
-      ],
+      "ambient": ["previewCardStyle"],
       "destructive": ["deleteRecords"],
       "needsArgs": [
-        "connectNodes",
-        "connectNodesNow",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
         "placeOnCanvas",
         "dragOnCanvas",
         "dropOnCanvas",
@@ -7426,7 +7320,6 @@
         "previewCardStyle",
         "setTypeColor",
         "setSpaceTypeColor",
-        "createOnCanvas",
         "createCardOnCanvas"
       ]
     },

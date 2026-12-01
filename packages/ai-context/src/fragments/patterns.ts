@@ -238,8 +238,8 @@ when there is nothing to lose. A dialog people learn to click through is worse t
   colour — is set from the first frame, so including it makes the guard fire on an untouched form.
 - **A form seeded from a record asks whether it _changed_**, not whether it is filled in:
   \`{ "$": "local.titleDraft != call.title" }\`, not \`{ "$": "local.titleDraft" }\`.
-- **Where the fields are not known in advance, a store answers** — \`recordStore.recordDraftDirty\`,
-  \`runtimeStore.aiFormDirty\`.
+- **Where the fields are not known in advance, a function answers** — a record form's values are one
+  object local, and \`recordFormChanged(…)\` over them is the guard's \`dirty\`.
 - **Leave it off a single-field form** ("name this board"). The guard costs more attention than one
   word is worth.
 

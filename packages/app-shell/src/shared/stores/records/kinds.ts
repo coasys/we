@@ -12,10 +12,8 @@ import { getEntity, getEntityForDataset, TypeStyle } from '@we/entities';
 import { followLive } from '../../followLive';
 import { hostSlot } from '../../hostSlot';
 import { type KindSchema, kindSchemaOf } from '../../kernels/recordCatalog';
-import { inlineEditorFor, type RelationTargetAbilities } from '../../kernels/recordForm';
 import { presentationFields, presentationOf, type TypePresentation } from '../../shapes/presentation';
 import { titleFieldOf } from '../../shapes/recordDisplay';
-import { fieldsFor } from '../../shapes/recordDraft';
 import { CORE_CATALOG } from '../../shapes/spaceShapes';
 import type { RecordStore } from '../RecordStore';
 import type { ShapeStore } from '../ShapeStore';
@@ -44,14 +42,6 @@ export interface RecordKinds
    * prefers the global class and falls back to the space's own, so every caller goes through it.
    */
   entityClass: (entity: string, handle: unknown) => AnyEntity;
-  /**
-   * What a relation field pointing at `target` may do.
-   *
-   * Make one when the target has a form of its own. Pick an existing one when the target is not a
-   * block: an image in a sighting belongs to that sighting, where the species it names is a record
-   * many sightings share.
-   */
-  relationTarget: (target: string) => RelationTargetAbilities | undefined;
   /** The property an extraction prompt names a record of `entity` by, or '' for a model this space lacks. */
   titleField: (entity: string) => string;
 }
@@ -77,17 +67,6 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
   function entityClass(entity: string, handle: unknown): AnyEntity {
     // The same reading of the registry's loose entries as `entityNamed`.
     return (getEntityForDataset(entity, handle) ?? getEntity(entity)) as unknown as AnyEntity;
-  }
-
-  function relationTarget(target: string): RelationTargetAbilities | undefined {
-    const found = schemaFor(target);
-    if (!found) return undefined;
-    return {
-      canCreate: fieldsFor(found.schema, found.authorable).length > 0,
-      canPick: !found.schema.blockable,
-      label: found.label,
-      inline: inlineEditorFor(target, found.schema.properties),
-    };
   }
 
   const vocabularies = hostSlot<(vocabulary: string) => string[] | undefined>();
@@ -232,7 +211,6 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
     setSpaceTypePresentation,
     schemaFor,
     entityClass,
-    relationTarget,
     titleField,
   };
 }
