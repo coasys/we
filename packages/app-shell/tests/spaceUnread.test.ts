@@ -13,6 +13,7 @@ import { reactivityPorts } from './support/engines';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 const SOMEBODY = 'did:key:z6MkSomebodyElse';
+const STRANGER = 'did:key:z6MkStranger';
 const later = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -98,6 +99,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect([...unread.members.mutedDids()].sort()).toEqual([PERSON, PHONE, SOMEBODY].sort());
     await unread.members.setAgentMuted(SOMEBODY, false);
     expect(unread.members.mutedDids()).toEqual([]);
+  });
+
+  it('unmutes a person through any DID they are listed under', async () => {
+    const PERSON = 'did:example:person';
+    const PHONE = 'did:example:phone';
+    const persons = {
+      personOf: (did: string) => (did === SOMEBODY || did === PHONE ? PERSON : did),
+      didsOf: (person: string) => (person === PERSON ? [PERSON, SOMEBODY, PHONE] : [person]),
+    };
+    const { h, unread } = await build(persons);
+    const root = (await h.datasets.get('ds-root')).handle;
+    await unread.members.setAgentMuted(SOMEBODY, true);
+    await unread.members.setAgentMuted(STRANGER, true);
+    // Muted through one device, unmuted through the person: the stored mute goes too.
+    await unread.members.setAgentMuted(PERSON, false);
+    expect(unread.members.mutedDids()).toEqual([STRANGER]);
+    expect((await MutedAgent.findAll(root)).map((m) => m.did)).toEqual([STRANGER]);
+    await unread.members.setAgentMuted(SOMEBODY, true);
+    await unread.members.setAgentMuted(PHONE, false);
+    expect(unread.members.mutedDids()).toEqual([STRANGER]);
   });
 
   it('reads the markers and mutes this agent already has when the root dataset arrives', async () => {

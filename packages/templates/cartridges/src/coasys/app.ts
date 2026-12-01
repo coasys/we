@@ -67,7 +67,8 @@ const accountMenu: SchemaNode = {
       avatar: {
         src: { $: 'identity.ownProfile.avatar' },
         name: { $: 'identity.ownProfile.name' },
-        hash: { $: 'me.did' },
+        // The person, not this device, so every one of their devices draws them in one colour.
+        hash: { $: 'last(identity.ownDids) ?? me.did' },
       },
       label: { $: 'identity.ownProfile.name' },
       active: { $: "shellStore.activeShellView == 'profile'" },
