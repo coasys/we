@@ -121,7 +121,8 @@ A refused write answers with every problem found, not only the first, as data:
 }
 ```
 
-Each problem holds `problem`, one of the names above or `refusedByPolicy`, and, where it is about one
+Each problem holds `problem`, one of the names above, `refusedByPolicy`, or `refusedBySystem` (the
+system a [bridge](../bridges/README.md) writes to refused it, with its reason), and, where it is about one
 field, `field`. A problem MAY carry the facts a reader needs to say what to do: `expected` (the type),
 `allowed` (the options), `cardinality`. It carries no sentence: each reader writes its own words from
 the facts.
