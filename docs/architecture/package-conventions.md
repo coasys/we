@@ -343,6 +343,13 @@ timer or random id of their own:
   argument. The walk stops at the platform's browser implementations and the module host services,
   which the check names with its reasons; the rest of `shared/`, the boot code no store loads, is not
   held to it.
+- **The backend contract's runtime** (`@we/backend-shared` and `@we/query`, tests aside), which every
+  store's reads and writes pass through, reads none of the runtime's time either: the live pool's
+  timers are the composition's. And it keeps no state at module level — a top-level `let` or `var`,
+  or an empty `Map`, `Set`, `WeakMap` or `WeakSet` made there — since every composition in the
+  process would share it. A `Set` built from a fixed list is a constant. The few files that do either
+  on purpose (a fallback clock when the caller passes none, the process's one trace sink) are named
+  in the check with their reasons, and an exception a file no longer needs fails the check.
 
 **How a neutral store is written and composed.** `RouteStore` (`app-shell/src/shared/stores/`) is
 the first, and the shape the rest copy:
