@@ -6292,7 +6292,7 @@
           "type": "array"
         }
       },
-      "actions": ["navigate", "setParam", "back", "navigateToSpace", "openRecordRef"],
+      "actions": ["navigate", "setParam", "back", "navigateToSpace", "openRecordRef", "joinSpace"],
       "homes": {
         "currentPath": "routeStore",
         "segments": "routeStore",
@@ -6305,10 +6305,11 @@
         "spacePath": "spaceStore",
         "viewNav": "spaceStore",
         "navigateToSpace": "spaceStore",
-        "openRecordRef": "spaceStore"
+        "openRecordRef": "spaceStore",
+        "joinSpace": "spaceStore"
       },
       "ambient": ["navigate", "setParam", "back", "navigateToSpace", "openRecordRef"],
-      "needsArgs": ["navigate", "setParam", "navigateToSpace", "openRecordRef"]
+      "needsArgs": ["navigate", "setParam", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     {
       "name": "viewState",
@@ -6317,6 +6318,9 @@
           "type": "array"
         },
         "clocks": {
+          "type": "object"
+        },
+        "reactionOrders": {
           "type": "object"
         }
       },
@@ -6333,7 +6337,8 @@
         "seekProgress",
         "setSpeed",
         "setLoop",
-        "configure"
+        "configure",
+        "holdReactionOrder"
       ],
       "homes": {
         "panelInstances": "shellStore",
@@ -6350,7 +6355,9 @@
         "seekProgress": "clockStore",
         "setSpeed": "clockStore",
         "setLoop": "clockStore",
-        "configure": "clockStore"
+        "configure": "clockStore",
+        "reactionOrders": "spaceStore",
+        "holdReactionOrder": "spaceStore"
       },
       "ambient": [
         "openTemplatePanel",
@@ -6364,7 +6371,8 @@
         "seekProgress",
         "setSpeed",
         "setLoop",
-        "configure"
+        "configure",
+        "holdReactionOrder"
       ],
       "needsArgs": [
         "openTemplatePanel",
@@ -6379,7 +6387,8 @@
         "seekProgress",
         "setSpeed",
         "setLoop",
-        "configure"
+        "configure",
+        "holdReactionOrder"
       ]
     },
     {
@@ -6458,7 +6467,7 @@
           "type": "array"
         }
       },
-      "actions": [],
+      "actions": ["markRead", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],
       "homes": {
         "ownProfile": "profileStore",
         "ownProfileLoaded": "profileStore",
@@ -6466,8 +6475,14 @@
         "memberDids": "spaceStore",
         "ownDids": "sessionStore",
         "mutedDids": "spaceStore",
-        "readMarkers": "spaceStore"
-      }
+        "readMarkers": "spaceStore",
+        "markRead": "spaceStore",
+        "updateOwnProfile": "profileStore",
+        "setOwnProfileImage": "profileStore",
+        "updateOwnLocation": "profileStore"
+      },
+      "ambient": ["markRead"],
+      "needsArgs": ["markRead", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"]
     },
     {
       "name": "spaceSettings",
@@ -6487,6 +6502,10 @@
         },
         "myModuleSettings": {
           "type": "array"
+        },
+        "policy": {
+          "type": "object",
+          "properties": ["loaded", "preset", "permissions", "frozen", "me", "roles", "sentences"]
         }
       },
       "actions": ["prepareSpaceImage", "setViewVisible", "setModuleVisible", "setMyModuleSetting"],
@@ -6499,7 +6518,8 @@
         "prepareSpaceImage": "spaceStore",
         "setViewVisible": "spaceStore",
         "setModuleVisible": "spaceStore",
-        "setMyModuleSetting": "spaceStore"
+        "setMyModuleSetting": "spaceStore",
+        "policy": "spaceStore"
       },
       "needsArgs": ["prepareSpaceImage", "setViewVisible", "setModuleVisible", "setMyModuleSetting"]
     },
@@ -6538,6 +6558,13 @@
         },
         "spaceThemePinned": {
           "type": "boolean"
+        },
+        "brand": {
+          "type": "object",
+          "properties": ["active", "bundleId", "name", "mark", "wordmark", "about"]
+        },
+        "themeMode": {
+          "type": "string"
         }
       },
       "actions": [
@@ -6545,7 +6572,8 @@
         "setSpaceTemplateOverride",
         "applyTheme",
         "clearSpaceThemePin",
-        "setSpaceThemeOverride"
+        "setSpaceThemeOverride",
+        "setThemeMode"
       ],
       "homes": {
         "switcherGroups": "templateStore",
@@ -6561,9 +6589,12 @@
         "setSpaceTemplateOverride": "templateStore",
         "applyTheme": "themeStore",
         "clearSpaceThemePin": "themeStore",
-        "setSpaceThemeOverride": "themeStore"
+        "setSpaceThemeOverride": "themeStore",
+        "brand": "templateStore",
+        "themeMode": "themeStore",
+        "setThemeMode": "themeStore"
       },
-      "needsArgs": ["switchTemplate", "setSpaceTemplateOverride", "applyTheme", "setSpaceThemeOverride"]
+      "needsArgs": ["switchTemplate", "setSpaceTemplateOverride", "applyTheme", "setSpaceThemeOverride", "setThemeMode"]
     },
     {
       "name": "vocabulary",
@@ -7152,37 +7183,16 @@
           "type": "string"
         }
       },
-      "actions": [
-        "setPendingAvatar",
-        "saveNameFromPrompt",
-        "dismissNamePrompt",
-        "completeAccountSetup",
-        "updateOwnProfile",
-        "updateProfileImage",
-        "clearProfileImage",
-        "updateOwnLocation"
-      ],
+      "actions": ["setPendingAvatar", "saveNameFromPrompt", "dismissNamePrompt", "completeAccountSetup"],
       "groups": {
-        "clearProfileImage": "agent",
         "completeAccountSetup": "session",
         "dismissNamePrompt": "agent",
         "needsName": "agent",
         "pendingAvatar": "agent",
         "saveNameFromPrompt": "agent",
-        "setPendingAvatar": "agent",
-        "updateOwnLocation": "agent",
-        "updateOwnProfile": "agent",
-        "updateProfileImage": "agent"
+        "setPendingAvatar": "agent"
       },
-      "needsArgs": [
-        "setPendingAvatar",
-        "saveNameFromPrompt",
-        "completeAccountSetup",
-        "updateOwnProfile",
-        "updateProfileImage",
-        "clearProfileImage",
-        "updateOwnLocation"
-      ]
+      "needsArgs": ["setPendingAvatar", "saveNameFromPrompt", "completeAccountSetup"]
     },
     {
       "name": "recordStore",
@@ -8185,6 +8195,9 @@
         "pendingScreenSources": {
           "type": "array"
         },
+        "pendingJoin": {
+          "type": "object"
+        },
         "pendingDestructive": {
           "type": "object"
         },
@@ -8253,6 +8266,8 @@
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
         "chooseScreenSource",
+        "confirmJoin",
+        "cancelJoin",
         "confirmDestructive",
         "cancelDestructive",
         "beginDockResize",
@@ -8289,9 +8304,11 @@
         "beginDockResize": "host-layout",
         "beginTabDrag": "host-layout",
         "cancelDestructive": "host-layout",
+        "cancelJoin": "host-layout",
         "chooseScreenSource": "host-layout",
         "closeModulePanel": "host-layout",
         "confirmDestructive": "host-layout",
+        "confirmJoin": "host-layout",
         "createSpaceOpen": "space-admin",
         "customisingLayout": "host-layout",
         "deleteLayout": "host-layout",
@@ -8317,6 +8334,7 @@
         "panelSupplied": "host-layout",
         "panelsHidden": "host-layout",
         "pendingDestructive": "host-layout",
+        "pendingJoin": "host-layout",
         "pendingScreenSources": "host-layout",
         "raiseDock": "host-layout",
         "resetDockToLayout": "host-layout",
@@ -8339,6 +8357,7 @@
       "ambient": [
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
+        "cancelJoin",
         "resizeDock",
         "endDockResize",
         "raiseDock",
@@ -8459,20 +8478,14 @@
         },
         "interpretationTargets": {
           "type": "array"
-        },
-        "policy": {
-          "type": "object",
-          "properties": ["loaded", "preset", "permissions", "frozen", "me", "roles", "sentences"]
         }
       },
       "actions": [
         "createSpace",
         "shareSpace",
-        "joinSpace",
         "initializeAsWeSpace",
         "removeSpace",
         "setAttending",
-        "markRead",
         "uploadFile",
         "setAgentModuleSetting",
         "setModuleInstalled",
@@ -8502,14 +8515,11 @@
         "interpretationTargets": "space-settings",
         "joinError": "navigation",
         "joinSlow": "navigation",
-        "joinSpace": "navigation",
         "joiningSpace": "navigation",
-        "markRead": "content",
         "missingModules": "navigation",
         "moduleInstallSettings": "space-admin",
         "myMentions": "content",
         "orderedSidebarItems": "navigation",
-        "policy": "content",
         "removeSpace": "space-admin",
         "revokeRole": "space-settings",
         "routeSpaceUnjoined": "navigation",
@@ -8529,11 +8539,9 @@
       "needsArgs": [
         "createSpace",
         "shareSpace",
-        "joinSpace",
         "initializeAsWeSpace",
         "removeSpace",
         "setAttending",
-        "markRead",
         "uploadFile",
         "setAgentModuleSetting",
         "setModuleInstalled",
@@ -8583,10 +8591,6 @@
         "appTemplateOptions": {
           "type": "array"
         },
-        "brand": {
-          "type": "object",
-          "properties": ["active", "bundleId", "name", "mark", "wordmark", "about"]
-        },
         "followTemplateUpdates": {
           "type": "boolean"
         },
@@ -8616,7 +8620,6 @@
       "groups": {
         "appTemplateId": "library",
         "appTemplateOptions": "library",
-        "brand": "appearance",
         "builtInTemplates": "appearance",
         "cancelInstall": "library",
         "confirmInstall": "library",
@@ -8680,9 +8683,6 @@
         "systemThemes": {
           "type": "object"
         },
-        "themeMode": {
-          "type": "string"
-        },
         "currentThemeSides": {
           "type": "array"
         },
@@ -8709,7 +8709,6 @@
         "setCurrentTheme",
         "setDefaultTheme",
         "setSystemTheme",
-        "setThemeMode",
         "setDisplayPreference",
         "setThemeInstalled",
         "setThemeScopeGlobal",
@@ -8740,7 +8739,6 @@
         "setDisplayPreference": "agent",
         "setSystemTheme": "agent",
         "setThemeInstalled": "library",
-        "setThemeMode": "agent",
         "setThemeScopeGlobal": "agent",
         "setUseTemplateTheme": "agent",
         "spaceThemeHiddenBy": "space-settings",
@@ -8750,7 +8748,6 @@
         "systemThemes": "agent",
         "themeFork": "appearance",
         "themeManagementList": "library",
-        "themeMode": "appearance",
         "themeScopeGlobal": "view-state",
         "themeScopePreviewing": "editor",
         "useTemplateTheme": "view-state"
@@ -8761,7 +8758,6 @@
         "setCurrentTheme",
         "setDefaultTheme",
         "setSystemTheme",
-        "setThemeMode",
         "setDisplayPreference",
         "setThemeInstalled",
         "setThemeScopeGlobal",

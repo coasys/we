@@ -24,6 +24,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     h: SpaceHarness;
     involvements: SpaceInvolvements;
     orderResets: { count: number };
+    setPath: (path: string) => void;
   }
 
   async function build(): Promise<Built> {
@@ -33,16 +34,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ]);
     const { reactivity } = h;
     const orderResets = { count: 0 };
+    const [path, setPath] = reactivity.signal('/space/ds-a');
     let involvements!: SpaceInvolvements;
     disposers.push(
       reactivity.root(() => {
         involvements = createSpaceInvolvements({
           ...h.ctx,
-          signalOrder: { reset: () => void orderResets.count++ },
+          signalOrder: { reset: () => void orderResets.count++, orders: () => ({}), hold: () => {} },
+          routeStore: { currentPath: path, params: () => ({}) },
         });
       }),
     );
-    return { h, involvements, orderResets };
+    return { h, involvements, orderResets, setPath };
   }
 
   it('forgets every prediction and settled order when the space changes', async () => {
@@ -56,6 +59,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(testPredictions.for(handle)).toEqual([]);
     expect(orderResets.count).toBeGreaterThan(resetsInA);
+  });
+
+  it('forgets every held order when the address changes', async () => {
+    const { h, orderResets, setPath } = await build();
+    h.datasets.show('ds-a');
+    await flush();
+    const before = orderResets.count;
+    setPath('/space/ds-a/cards');
+    expect(orderResets.count).toBe(before + 1);
   });
 
   it('puts this agent alone on a record’s roster, and takes it off', async () => {

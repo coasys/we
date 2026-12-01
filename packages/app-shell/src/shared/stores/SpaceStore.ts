@@ -281,8 +281,11 @@ export interface SpaceStore {
    * Read it with `find()` on `nodeId`; a keyed map would not be indexable by a row.
    */
   readMarkers: Accessor<{ nodeId: string; lastReadAt: string }[]>;
-  /** Mark a node read as of now. Silent on failure — a lost marker is a stale dot, not an error. */
-  markRead: (nodeId: string, spaceUuid?: string) => Promise<void>;
+  /**
+   * Mark a node of the space on screen read as of now. Silent on failure — a lost marker is a stale
+   * dot, not an error.
+   */
+  markRead: (nodeId: string) => Promise<void>;
   /**
    * Which containers in this space hold something newer than this agent's marker for them.
    *
@@ -443,6 +446,10 @@ export interface SpaceStore {
    * `{ loaded, preset, permissions, frozen, me, roles, sentences }`. Pass it to `can()`.
    */
   policy: Accessor<SpacePolicyView>;
+  /** By record id, the order its reaction types were held in on a press, until the address changes. */
+  reactionOrders: Accessor<Record<string, string[]>>;
+  /** Hold the order a record's reaction types are drawn in now. See `signalOrder.ts`. */
+  holdReactionOrder: (record: string, ids: string[]) => void;
   /** Replace the space's policy with a preset: `open` or `community`. Only whoever may change the rules. */
   setPolicyPreset: (preset: PolicyPreset) => Promise<void>;
   /** Copy a space's share link to the clipboard. No-op for a space that has none. */
@@ -486,8 +493,8 @@ export interface SpaceStore {
  * app keeps a single copy of, made over the same reactivity port as the stores.
  */
 export interface SpaceHostState {
-  /** The order each record's reactions settled into, forgotten with the space. */
-  signalOrder: Pick<SignalOrder, 'reset'>;
+  /** The order each record's reactions were held in on a press, forgotten with the address. */
+  signalOrder: SignalOrder;
 }
 
 /** What the space store is built from: the port, and what it reads and lends of the stores before it. */
@@ -680,6 +687,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const involvements = createSpaceInvolvements({
     ...ctx,
     signalOrder: host.signalOrder,
+    routeStore,
   });
 
   // What is new to this agent in each space, and who it has muted.

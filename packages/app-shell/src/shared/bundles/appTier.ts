@@ -50,17 +50,23 @@ export function appGrants(
   return APP_TIER.filter((group) => agreed.has(group));
 }
 
+/** The host's own questions a stranger's work waits on: before a destructive action, and before a join. */
+export interface StrangerPrompts {
+  destructive: (path: string, args: unknown[]) => boolean | Promise<boolean>;
+  join: (link: string) => boolean | Promise<boolean>;
+}
+
 /**
  * The bag a stranger's work is drawn with — a space template, an installed app, its pages and its
- * sign-in screen — at these grants. Two things on top of the grants, which chrome does without
+ * sign-in screen — at these grants. Three things on top of the grants, which chrome does without
  * because it is written and reviewed here: an action other than an ambient one runs only while
- * somebody is doing something (`gesture: 'enforce'`), and a destructive one waits for the host's own
- * question (`confirm`), which the template cannot restyle or answer for the person.
+ * somebody is doing something (`gesture: 'enforce'`), a destructive one waits for the host's own
+ * question, and so does a join, neither of which the template can restyle or answer for the person.
  */
 export function buildStrangerBag<T extends Record<string, unknown>>(
   stores: T,
   grants: readonly CapabilityGroup[],
-  confirm: (path: string, args: unknown[]) => boolean | Promise<boolean>,
+  ask: StrangerPrompts,
 ): T & Record<string, unknown> {
-  return buildTemplateBag(stores, { grants, onDestructive: confirm, gesture: 'enforce' });
+  return buildTemplateBag(stores, { grants, onDestructive: ask.destructive, onJoin: ask.join, gesture: 'enforce' });
 }

@@ -136,7 +136,7 @@ const joinSpaceModal: SchemaNode = formModal({
     above saying why.
   */
   submit: {
-    $invoke: 'spaceStore.joinSpace',
+    $invoke: 'navigation.joinSpace',
     args: [{ $: 'local.link' }],
   },
 });

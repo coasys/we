@@ -37,7 +37,7 @@ const kindBadge: SchemaNode = {
         else: {
           type: 'we-badge',
           props: { size: 'sm', tone: 'warning' },
-          children: [{ $: '`Not a ${templateStore.brand.name} space`' }],
+          children: [{ $: '`Not a ${appearance.brand.name} space`' }],
         },
       },
     },

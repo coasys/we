@@ -8,13 +8,13 @@ tooling, is [`contracts.json`](contracts.json).
 
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
-| [Navigation](#navigation) | `navigation` | 0.2.0 | 12 |
-| [View state](#view-state) | `viewState` | 0.1.0 | 15 |
+| [Navigation](#navigation) | `navigation` | 0.3.0 | 13 |
+| [View state](#view-state) | `viewState` | 0.2.0 | 17 |
 | [Layout](#layout) | `layout` | 0.1.0 | 5 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
-| [Identity](#identity) | `identity` | 0.3.0 | 7 |
-| [Space settings](#space-settings) | `spaceSettings` | 0.2.0 | 9 |
-| [Appearance](#appearance) | `appearance` | 0.2.0 | 14 |
+| [Identity](#identity) | `identity` | 0.4.0 | 11 |
+| [Space settings](#space-settings) | `spaceSettings` | 0.3.0 | 10 |
+| [Appearance](#appearance) | `appearance` | 0.3.0 | 17 |
 | [Vocabulary](#vocabulary) | `vocabulary` | 0.1.0 | 6 |
 | [Entities](#entities) | `entities` | 0.1.0 | 6 |
 | [Workflows](#workflows) | `workflows` | 0.1.0 | 12 |
@@ -22,7 +22,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## navigation
 
-**Navigation, version 0.2.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.
+**Navigation, version 0.3.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.
 
 ### State
 
@@ -45,6 +45,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `navigation.back` | none | `navigation` | yes | `address` | Goes back one history entry. Does nothing at the start of the session’s history. |
 | `navigation.navigateToSpace` | `spaceId: string`, `view?: string` | `navigation` | yes | `address`, `space` | Goes to a space the person holds, by its dataset id or its shared id, and optionally to one of its sections. |
 | `navigation.openRecordRef` | `ref: string` | `navigation` | yes | `address`, `space` | Goes to whatever a record reference names: the space, and the record’s own page in it. A reference naming only a dataset opens the space; one naming a person does nothing. |
+| `navigation.joinSpace` | `link: string` | `navigation` | no | `space`, `spaces` | Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success. |
 
 ### Events
 
@@ -56,7 +57,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## view-state
 
-**View state, version 0.1.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
+**View state, version 0.2.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
 
 ### State
 
@@ -64,6 +65,7 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- | --- | --- | --- | --- |
 | `viewState.panelInstances` | `{ id: string, panel: string, inputs: object, title?: string }[]` | `view-state` | `panels` | — | — | The panel instances open on screen: which declared panel each is of, and what it was opened with. |
 | `viewState.clocks` | `Record<string, { at: number \| null, atIso: string, atLabel: string, from: number \| null, to: number \| null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean }>` | `view-state` | `clock` | — | — | Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything". |
+| `viewState.reactionOrders` | `Record<string, string[]>` | `view-state` | `reactionOrders` | `held` | `on-visit` | By record id, the order its reaction types were settled into on a press, as type ids: what a template passes to `signalTypesByUse` as `order`, so the row the person pressed does not move under them. Emptied whenever the address changes or another space is on screen, so a record looked at again is drawn by use. |
 
 ### Actions
 
@@ -82,6 +84,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `viewState.setSpeed` | `name: string`, `speed: number` | `view-state` | yes | `clock` | Plays faster or slower; 2 is twice as fast, and 1 the default. |
 | `viewState.setLoop` | `name: string`, `loop: boolean` | `view-state` | yes | `clock` | Starts again at the end rather than stopping. |
 | `viewState.configure` | `name: string`, `settings: { from?: number \| string, to?: number \| string, speed?: number, duration?: number \| string, rate?: number, loop?: boolean }` | `view-state` | yes | `clock` | Sets several things at once: a fixed range, how long the whole range takes to play, or a fixed pace (`rate` 1 is real time). |
+| `viewState.holdReactionOrder` | `record: string`, `ids: string[]` | `view-state` | yes | `reactionOrders` | Holds the order a record’s reaction types are drawn in now, as type ids, until the address changes. Called by a reaction’s own press, before the reaction is written. |
 
 ### Events
 
@@ -89,6 +92,7 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- |
 | `panels` | `viewState.panelInstances` | A panel instance opened or closed. |
 | `clock` | `viewState.clocks` | A clock moved, started, stopped or was reconfigured. A playing clock changes on every frame it moves. |
+| `reactionOrders` | `viewState.reactionOrders` | An order was held, or the address changed or another space came on screen and every order went. |
 
 ## layout
 
@@ -144,7 +148,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## identity
 
-**Identity, version 0.3.0, written under `identity`.** Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.
+**Identity, version 0.4.0, written under `identity`.** Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.
 
 ### State
 
@@ -158,6 +162,15 @@ tooling, is [`contracts.json`](contracts.json).
 | `identity.mutedDids` | `string[]` | `content` | `muted` | `held` | `on-visit` | The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote. |
 | `identity.readMarkers` | `{ nodeId: string, lastReadAt: string }[]` | `content` | `read` | `held` | `on-visit` | When the viewing person last read each node of the space on screen, one row per node they have opened there; no other space’s. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }). |
 
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `identity.markRead` | `nodeId: string` | `content` | yes | `read` | Notes that the viewing person has read a node of the space on screen, now. Their own and nobody else’s, so it may run with nobody asking: opening a thread is reading it. |
+| `identity.updateOwnProfile` | `fields: { firstName?: string, lastName?: string, handle?: string, bio?: string }` | `agent` | no | `profiles` | Changes what the viewing person says about themselves: the fields given, and only those. |
+| `identity.setOwnProfileImage` | `field: 'avatar' \| 'coverImage'`, `image: File \| null` | `agent` | no | `profiles` | Sets the viewing person’s picture or cover image to an image they chose, or removes it with null. The host stores the image as it stores images. |
+| `identity.updateOwnLocation` | `update: { latitude?: number, longitude?: number, city?: string, country?: string }` | `agent` | no | `profiles` | Changes where the viewing person says they are. What is not given is kept from where they said before; with no latitude and longitude given or kept, nothing changes. |
+
 ### Events
 
 | Event | Changes | When |
@@ -170,7 +183,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## space-settings
 
-**Space settings, version 0.2.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.
+**Space settings, version 0.3.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.
 
 ### State
 
@@ -181,6 +194,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `spaceSettings.spaceDefaultTemplateId` | `string` | `space-settings` | `space` | — | — | The template members see when they enter the space on screen; empty outside a space. |
 | `spaceSettings.spaceDefaultThemeId` | `string` | `space-settings` | `space` | — | — | The theme members see when they enter the space on screen; empty outside a space. |
 | `spaceSettings.myModuleSettings` | `{ group: string, groupLabel: string, key: string, label: string, description: string, type: string, options: object[], value: unknown, source: string, set: boolean, locked: boolean, lockedBy: string }[]` | `space-settings` | `settings` | `held` | `on-visit` | The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it. |
+| `spaceSettings.policy` | `{ loaded: boolean, preset: string \| null, format: number, permissions: object[], frozen: boolean, me: string \| null, roles: string[], sentences: string[] }` | `content` | `policy` | `landed` | `live` | The space on screen’s policy, as the host reads it for the viewing person: what `can({ policy, action, record })` decides from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made. |
 
 ### Actions
 
@@ -197,10 +211,11 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- |
 | `space` | `spaceSettings.currentSpace`, `spaceSettings.canAdministerCurrentSpace`, `spaceSettings.spaceDefaultTemplateId`, `spaceSettings.spaceDefaultThemeId` | The space on screen changed, or a different one is on screen. |
 | `settings` | `spaceSettings.myModuleSettings` | A setting changed at any level this person’s value resolves through. |
+| `policy` | `spaceSettings.policy` | The space’s policy changed, or a different space is on screen. |
 
 ## appearance
 
-**Appearance, version 0.2.0, written under `appearance`.** Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.
+**Appearance, version 0.3.0, written under `appearance`.** Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.
 
 ### State
 
@@ -215,6 +230,8 @@ tooling, is [`contracts.json`](contracts.json).
 | `appearance.themeOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `themes` | — | — | What this person may choose to see in the space on screen instead of its default theme, as `templateOverrideOptions` lists templates. A `value` is what `setSpaceThemeOverride` takes. |
 | `appearance.currentThemeId` | `string` | `view-state` | `theme` | — | — | The id of the theme on screen: this person’s choice for the space on screen where they made one; else the space’s default or a theme the template on screen brings, the space’s first when that template is the space’s own default; else their own default. |
 | `appearance.spaceThemePinned` | `boolean` | `appearance` | `theme` | — | — | This person has chosen a theme for the space on screen other than the one that would show anyway — whether a "use the space’s theme" control has anything to undo. |
+| `appearance.brand` | `{ active: boolean, name: string, mark: string, wordmark: string, about: string, aboutPage: string }` | `appearance` | `brand` | — | — | The app in use, as it names and draws itself: `active` while an app brings a brand of its own, its `name` (the host’s own name otherwise), its `mark` and `wordmark` as image addresses (empty for none), a sentence `about` it, and the id of its own About page (empty for none), which `shell.openView('about')` opens. |
+| `appearance.themeMode` | `'light' \| 'dark' \| 'system'` | `appearance` | `theme` | `held` | `on-visit` | Whether this person sees the light side of themes, the dark one, or whichever their system asks for. |
 
 ### Actions
 
@@ -225,6 +242,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `appearance.applyTheme` | `themeId: string` | `appearance` | no | `theme` | Shows a theme where this person is: chosen for the space on screen, or as their own default outside a space. |
 | `appearance.clearSpaceThemePin` | none | `appearance` | no | `theme` | Withdraws this person’s choice of theme for the space on screen, so its default shows again. |
 | `appearance.setSpaceThemeOverride` | `value: string` | `appearance` | no | `theme`, `themes` | Chooses what this person sees in the space on screen instead of its default theme, by a `themeOverrideOptions` value, and shows it. |
+| `appearance.setThemeMode` | `mode: 'light' \| 'dark' \| 'system'` | `agent` | no | `theme` | Chooses the light side, the dark one, or the system’s, for this person everywhere. |
 
 ### Events
 
@@ -233,7 +251,8 @@ tooling, is [`contracts.json`](contracts.json).
 | `templates` | `appearance.switcherGroups`, `appearance.templateOverrideOptions` | The templates on offer changed — a different space is on screen, or one was added or removed — or what the space and this person default to did. |
 | `template` | `appearance.currentSwitcherId` | A different template is on screen. |
 | `themes` | `appearance.builtInThemes`, `appearance.installedThemes`, `appearance.spaceThemes`, `appearance.themeOverrideOptions` | The themes on offer changed — a different space is on screen, or one was added or removed — or what the space and this person default to did. |
-| `theme` | `appearance.currentThemeId`, `appearance.spaceThemePinned` | A different theme is on screen, or this person’s choice for the space on screen changed. |
+| `theme` | `appearance.currentThemeId`, `appearance.spaceThemePinned`, `appearance.themeMode` | A different theme is on screen, or this person’s choice for the space on screen changed. |
+| `brand` | `appearance.brand` | A different app is in use, or the app in use changed how it names or draws itself. |
 
 ## vocabulary
 

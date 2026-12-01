@@ -734,13 +734,13 @@ const themeModeRow = (where: string): SchemaNode => ({
           type: 'we-select',
           props: {
             fit: true,
-            value: { $: 'themeStore.themeMode' },
+            value: { $: 'appearance.themeMode' },
             options: [
               { label: 'Follow system', value: 'system' },
               { label: 'Light', value: 'light' },
               { label: 'Dark', value: 'dark' },
             ],
-            onChange: { $invoke: 'themeStore.setThemeMode', args: [{ $: 'event.detail' }] },
+            onChange: { $invoke: 'appearance.setThemeMode', args: [{ $: 'event.detail' }] },
           },
         },
       ],

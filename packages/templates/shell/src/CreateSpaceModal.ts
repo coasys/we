@@ -616,7 +616,7 @@ export const createSpaceModal = {
                   props: { variant: 'footnote', color: 'text-faint' },
                   children: [
                     {
-                      $: "local.discovery == 'listed' ? `Appears on the ${templateStore.brand.name} discovery globe` : 'Not shown in global discovery'",
+                      $: "local.discovery == 'listed' ? `Appears on the ${appearance.brand.name} discovery globe` : 'Not shown in global discovery'",
                     },
                   ],
                 },
@@ -667,9 +667,7 @@ export const createSpaceModal = {
                 {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted' },
-                  children: [
-                    { $: '`Join the ${templateStore.brand.name} discovery space to list your space globally.`' },
-                  ],
+                  children: [{ $: '`Join the ${appearance.brand.name} discovery space to list your space globally.`' }],
                 },
               ],
             },

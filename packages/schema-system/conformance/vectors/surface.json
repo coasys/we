@@ -942,11 +942,7 @@
       "group": "agent",
       "kind": "action"
     },
-    "profileStore.updateProfileImage": {
-      "group": "agent",
-      "kind": "action"
-    },
-    "profileStore.clearProfileImage": {
+    "profileStore.setOwnProfileImage": {
       "group": "agent",
       "kind": "action"
     },
@@ -979,7 +975,8 @@
     },
     "spaceStore.markRead": {
       "group": "content",
-      "kind": "action"
+      "kind": "action",
+      "ambient": true
     },
     "spaceStore.unreadNodeIds": {
       "group": "content",
@@ -1039,6 +1036,15 @@
     "spaceStore.policy": {
       "group": "content",
       "kind": "state"
+    },
+    "spaceStore.reactionOrders": {
+      "group": "view-state",
+      "kind": "state"
+    },
+    "spaceStore.holdReactionOrder": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
     },
     "spaceStore.mutedDids": {
       "group": "content",
@@ -2365,6 +2371,22 @@
     "shellStore.provideTemplateSaver": {
       "wiring": true
     },
+    "shellStore.pendingJoin": {
+      "group": "host-layout",
+      "kind": "state"
+    },
+    "shellStore.confirmJoin": {
+      "group": "host-layout",
+      "kind": "action"
+    },
+    "shellStore.cancelJoin": {
+      "group": "host-layout",
+      "kind": "action",
+      "ambient": true
+    },
+    "shellStore.requestJoin": {
+      "wiring": true
+    },
     "shellStore.pendingDestructive": {
       "group": "host-layout",
       "kind": "state"
@@ -3410,7 +3432,7 @@
   "contracts": {
     "navigation": {
       "routeStore": ["currentPath", "segments", "templateSegments", "params", "navigate", "setParam", "back"],
-      "spaceStore": ["mySpaces", "spacePath", "viewNav", "navigateToSpace", "openRecordRef"]
+      "spaceStore": ["mySpaces", "spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
       "shellStore": [
@@ -3421,7 +3443,8 @@
         "closePanel",
         "scrollToId"
       ],
-      "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"]
+      "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
+      "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "layout": {
       "shellStore": ["layoutDirty", "collapsedLanes", "toggleLane", "setLaneCollapsed", "resetTemplateLayout"]
@@ -3430,9 +3453,16 @@
       "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]
     },
     "identity": {
-      "profileStore": ["ownProfile", "ownProfileLoaded", "profiles"],
+      "profileStore": [
+        "ownProfile",
+        "ownProfileLoaded",
+        "profiles",
+        "updateOwnProfile",
+        "setOwnProfileImage",
+        "updateOwnLocation"
+      ],
       "sessionStore": ["ownDids"],
-      "spaceStore": ["memberDids", "mutedDids", "readMarkers"]
+      "spaceStore": ["memberDids", "mutedDids", "readMarkers", "markRead"]
     },
     "spaceSettings": {
       "spaceStore": [
@@ -3444,7 +3474,8 @@
         "prepareSpaceImage",
         "setViewVisible",
         "setModuleVisible",
-        "setMyModuleSetting"
+        "setMyModuleSetting",
+        "policy"
       ]
     },
     "appearance": {
@@ -3453,7 +3484,8 @@
         "currentSwitcherId",
         "templateOverrideOptions",
         "switchTemplate",
-        "setSpaceTemplateOverride"
+        "setSpaceTemplateOverride",
+        "brand"
       ],
       "themeStore": [
         "builtInThemes",
@@ -3464,7 +3496,9 @@
         "spaceThemePinned",
         "applyTheme",
         "clearSpaceThemePin",
-        "setSpaceThemeOverride"
+        "setSpaceThemeOverride",
+        "themeMode",
+        "setThemeMode"
       ]
     },
     "vocabulary": {

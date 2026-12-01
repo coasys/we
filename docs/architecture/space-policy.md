@@ -120,8 +120,8 @@ through the record, which is an edit.) For the same reason, setting a relation's
   policy only ever allows: under `open`, where a member may edit anything, a member could otherwise
   lower a state's approvals, move their task and put them back. An edit giving those fields the values
   they hold already passes, so a rename that sends the whole state is a rename.
-- **Templates.** `spaceStore.policy` is the policy in force, with each permission as a sentence.
-  `can({ policy: spaceStore.policy, action, record })` lets a template decide what to offer. It is a
+- **Templates.** `spaceSettings.policy` is the policy in force, with each permission as a sentence.
+  `can({ policy: spaceSettings.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
 
 ## Operations and the write check

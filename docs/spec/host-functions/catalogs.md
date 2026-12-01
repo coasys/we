@@ -210,7 +210,7 @@ Answers `string`. For example, `requirementLabel({ entity: local.evidenceEntity,
 
 Whether the viewer may take an action under the space’s policy, for hiding what they may not do. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.
 
-Answers `boolean`. For example, `can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })`.
+Answers `boolean`. For example, `can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |

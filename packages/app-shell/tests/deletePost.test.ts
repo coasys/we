@@ -39,7 +39,7 @@ function bag(refusal: { code: string } | null, roles: string[] = []) {
   };
   const stores = {
     ops: { core },
-    spaceStore: { policy: policy(roles) },
+    spaceSettings: { policy: policy(roles) },
     $me: () => ({ did: 'did:test:me' }),
     $sources: { can },
   };

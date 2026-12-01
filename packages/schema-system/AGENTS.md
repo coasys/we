@@ -196,7 +196,7 @@ them in.
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
 posting. The refusal arrives at the handler's onError with the reason as result.message, and the person
 is told in a toast either way. To hide a control the viewer may not use, ask can():
-{ "$": "can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })" }
+{ "$": "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })" }
 Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
 
 Expressions:
@@ -218,7 +218,7 @@ References — what a name starts from:
 A plain string in an expression is ALWAYS a literal: 'item.name' is five words, item.name is a read.
 A plain string in a PROP or in children is text too: "$item.name" renders those ten characters. A
 reference is always written { "$": "item.name" }; the validator rejects the old string spelling.
-A store's actions are unreachable — spaceStore.markRead reads as nothing; only $invoke calls.
+An action is unreachable in an expression — identity.markRead reads as nothing; only $invoke calls.
 
 Operators, in JavaScript's spelling and precedence:
   == !=                          strict equality
@@ -310,7 +310,7 @@ registers (listed last). Wrong-typed input answers with the empty value of its k
   Catalog requirements, version 0.1.0 — What a step or a task state asks to be there first, in words.
     requirementLabel(options) — What a step or a task state asks to be there first, in the words the app uses for it ("at least 1 comment in response to it"): a requirement a form holds and has not saved yet, or a saved one as `vocabulary.taskStates` lists it, which can be passed whole. Answers string. Options: entity (string) — What is asked for: comment, call, task, file, link, image, or an entity name; where? (Record<string, string | number | boolean>) — Conditions on the entity, as a saved requirement holds them: `entity` is then read as the entity name it is, never as one of the words above; via? (string) — "responses" for something in response to the record, or empty for anywhere in the space; min? (number) — How many. Defaults to 1  e.g. requirementLabel({ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin })
   Catalog permissions, version 0.1.0 — Whether the viewer may take an action under the space’s policy.
-    can(options) — Whether the viewer may take an action under the space’s policy, for hiding what they may not do. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason. Answers boolean. Options: policy (Policy) — The space’s policy, as the host reads it for the viewer; action (string) — "Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove"; record? (Record) — The record acted on, for an edit or a delete: the answer often depends on who made it  e.g. can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })
+    can(options) — Whether the viewer may take an action under the space’s policy, for hiding what they may not do. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason. Answers boolean. Options: policy (Policy) — The space’s policy, as the host reads it for the viewer; action (string) — "Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove"; record? (Record) — The record acted on, for an edit or a delete: the answer often depends on who made it  e.g. can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })
 
 The where-object — one grammar shared by filter(), find(), and $query's where. Keys are field names;
 values may be expressions (in an expression) or tokens (in a $query):

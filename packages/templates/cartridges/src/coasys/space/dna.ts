@@ -17,7 +17,7 @@ import { VOCABULARY_NAMES, WE_VOCABULARY } from './vocabulary.ts';
 
 /** The policy, which is rules in words rather than records: one a row, by its words. */
 export const POLICY = { kind: 'policy', bucket: 'policy', label: SOCIAL_DNA_LABELS.policy, icon: 'scales' } as const;
-export const POLICY_RULES = 'spaceStore.policy.sentences';
+export const POLICY_RULES = 'spaceSettings.policy.sentences';
 
 /** The kind of focus a class is, whoever wrote it. */
 export const MODEL = 'model';

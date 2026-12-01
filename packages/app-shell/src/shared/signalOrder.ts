@@ -1,92 +1,48 @@
 /**
- * The order a record's reactions were settled into, held for as long as something is drawing them.
+ * The order a record's reactions were settled into on a press, held until the address changes —
+ * `viewState.reactionOrders` to a template, and `holdReactionOrder` to keep one.
  *
- * ## Why this is not a `$localState` snapshot
+ * ## Why the host holds it, and the template only passes it on
  *
- * It was one. A display read the order by use as its `initial`, which is evaluated at mount and
- * never again, and that looked like exactly the right semantics: settle on arrival, hold while
- * somebody reads, re-sort when the panel is reopened.
+ * `signalTypesByUse` orders a record's reaction types by how many people used each. Drawn from use
+ * alone, the row somebody just pressed moves under their cursor: withdraw a reaction and its type
+ * slides down the list before the pointer has left it. So a press first holds the order the row is
+ * drawn in, then writes the reaction, and the template passes the held order back as `order`, which
+ * the function keeps. The function stays pure — the same options give the same answer — because the
+ * memory is state a template reads, not something the function remembers.
  *
- * It did not work, and the reason is worth writing down. A reaction surface is drawn inside an
- * `$each` over a QUERY, and a subscription answers by handing the renderer a fresh array of fresh
- * objects. Solid's `<For>` keys by reference, so every one of those rows is a new row: the subtree
- * unmounts, mounts again, and takes its `initial` again. Writing a reaction re-runs the query that
- * feeds the row you wrote it on — so the snapshot was re-taken on precisely the events it existed
- * to be stable across, which is why the column still jumped, and why it jumped *late*: the jump was
- * the subscription landing, not the press.
+ * ## Why the address is its lifetime
  *
- * ## Why it is not held for the session either
+ * An order held for longer was the old bug: kept for the session, selecting another card and coming
+ * back showed the first card's order from minutes ago — a reaction since given sitting halfway down a
+ * list that claims to be sorted by use. Selecting a card changes the address, so emptying every order
+ * when the address changes, and when another space is on screen, keeps the order still exactly while
+ * somebody is pressing on one page. Before any press the order follows use, live.
  *
- * That was the next attempt, and it went too far the other way: an order settled once was kept
- * until the space changed, so selecting another card and coming back showed the first card's order
- * from minutes ago — a reaction the reader had since given sitting halfway down a list that claims
- * to be sorted by use. Stale in a way they can see is as wrong as moving under their cursor.
- *
- * So an order lives exactly as long as something is drawing it. The caller releases it when its
- * subtree goes away, and the release is **deferred by a tick**: a remount caused by a subscription
- * disposes the old row and renders the new one in the same batch, so the order is asked for again
- * before the release fires and survives. A record genuinely left behind is asked for by nobody, and
- * is forgotten.
- *
- * That the tick is injectable is not a testing convenience — it is the only way to assert the
- * difference between those two cases without a renderer.
- *
- * One per composition, made where the app makes its host state: two compositions in one process
- * draw different records and forget them on different space changes, so neither holds the other's.
+ * One per composition, made where the app makes its host state: two compositions in one process draw
+ * different records and empty them on different addresses, so neither holds the other's.
  */
+import type { ReactivityPort } from '@we/reactivity';
 
-/** The orders held, and what is asked of them. */
+/** The orders held, and how one is held and all are forgotten. */
 export type SignalOrder = ReturnType<typeof createSignalOrder>;
 
-/** Deferred releases run through `schedule`: a microtask unless a test says otherwise. */
-export function createSignalOrder(schedule: (run: () => void) => void = queueMicrotask) {
-  /** Everything settled, by record. */
-  const settled = new Map<string, string[]>();
-
-  /**
-   * How many times each record has been asked about.
-   *
-   * A release compares this against what it was when the release was requested. Unchanged means
-   * nobody wanted it in the meantime, which is what tells a record left behind from one whose row was
-   * torn down and rebuilt around it.
-   */
-  const touches = new Map<string, number>();
-
-  const touch = (record: string) => touches.set(record, (touches.get(record) ?? 0) + 1);
-
+export function createSignalOrder(reactivity: Pick<ReactivityPort, 'signal' | 'untrack'>) {
+  const [orders, setOrders] = reactivity.signal<Record<string, string[]>>({});
   return {
-    /** The order settled for this record, or undefined where none is. */
-    held: (record: string): string[] | undefined => {
-      touch(record);
-      return settled.get(record);
+    /** By record id, the order its reaction types were held in, as type ids. */
+    orders,
+
+    /** Hold the order a record's reaction types are drawn in now. Anything but ids is ignored. */
+    hold: (record: string, ids: string[]): void => {
+      if (typeof record !== 'string' || !record || !Array.isArray(ids)) return;
+      const held = ids.filter((id): id is string => typeof id === 'string');
+      setOrders({ ...reactivity.untrack(orders), [record]: held });
     },
 
-    /** Note the order this record's reactions are being drawn in. */
-    settle: (record: string, ids: string[]): void => {
-      touch(record);
-      settled.set(record, ids);
-    },
-
-    /**
-     * Nothing is drawing this record any more — forget its order, unless that turns out to be untrue
-     * by the end of the tick.
-     */
-    release: (record: string): void => {
-      const asked = touches.get(record) ?? 0;
-      schedule(() => {
-        if ((touches.get(record) ?? 0) !== asked) return;
-        settled.delete(record);
-        touches.delete(record);
-      });
-    },
-
-    /** Forget everything — the space being left. */
+    /** Forget every order: the address changed, or another space is on screen. */
     reset: (): void => {
-      settled.clear();
-      touches.clear();
+      if (Object.keys(reactivity.untrack(orders)).length) setOrders({});
     },
-
-    /** How many records are holding an order. For tests. */
-    size: (): number => settled.size,
   };
 }

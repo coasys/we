@@ -204,7 +204,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     const bag = buildStrangerBag(
       { runtimeStore: { trustAgent: () => {}, canAdminister: () => true } },
       store.appGrants()!,
-      async () => true,
+      { destructive: () => true, join: () => true },
     );
     expect((bag.runtimeStore as Record<string, unknown> | undefined)?.trustAgent).toBeUndefined();
   });

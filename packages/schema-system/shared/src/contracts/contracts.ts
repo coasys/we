@@ -59,7 +59,7 @@ const STEP =
  * A member is written under its contract's namespace — `navigation.params`, `viewState.openPanel`,
  * `spaceSettings.currentSpace` — never under the store a host keeps it in. Stores are how one host is built
  * and may be split or merged; the contract is what a template relies on. So the first segment of a name says
- * whether it travels: a contract namespace does, a store name (`spaceStore.policy`) is WE's alone.
+ * whether it travels: a contract namespace does, a store name (`spaceStore.myMentions`) is WE's alone.
  *
  * Every member here must be classified in the host's template surface with the same group, kind and
  * `ambient` — the app shell's tests hold the two together.
@@ -68,7 +68,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'navigation',
     namespace: 'navigation',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'Navigation',
     description:
       'The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.',
@@ -194,6 +194,15 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         ambient: true,
         events: ['address', 'space'],
       },
+      {
+        path: 'navigation.joinSpace',
+        kind: 'action',
+        group: 'navigation',
+        args: [{ name: 'link', type: 'string' }],
+        description:
+          'Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success.',
+        events: ['space', 'spaces'],
+      },
     ],
     events: [
       {
@@ -217,7 +226,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'view-state',
     namespace: 'viewState',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'View state',
     description:
       'What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.',
@@ -384,6 +393,29 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         ambient: true,
         events: ['clock'],
       },
+      {
+        path: 'viewState.reactionOrders',
+        kind: 'state',
+        group: 'view-state',
+        shape: 'Record<string, string[]>',
+        description:
+          'By record id, the order its reaction types were settled into on a press, as type ids: what a template passes to `signalTypesByUse` as `order`, so the row the person pressed does not move under them. Emptied whenever the address changes or another space is on screen, so a record looked at again is drawn by use.',
+        events: ['reactionOrders'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'viewState.holdReactionOrder',
+        kind: 'action',
+        group: 'view-state',
+        ambient: true,
+        args: [
+          { name: 'record', type: 'string' },
+          { name: 'ids', type: 'string[]' },
+        ],
+        description:
+          'Holds the order a record’s reaction types are drawn in now, as type ids, until the address changes. Called by a reaction’s own press, before the reaction is written.',
+        events: ['reactionOrders'],
+      },
     ],
     events: [
       {
@@ -396,6 +428,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         changes: ['viewState.clocks'],
         description:
           'A clock moved, started, stopped or was reconfigured. A playing clock changes on every frame it moves.',
+      },
+      {
+        name: 'reactionOrders',
+        changes: ['viewState.reactionOrders'],
+        description: 'An order was held, or the address changed or another space came on screen and every order went.',
       },
     ],
   },
@@ -549,7 +586,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'identity',
     namespace: 'identity',
-    version: '0.3.0',
+    version: '0.4.0',
     title: 'Identity',
     description:
       'Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.',
@@ -619,6 +656,50 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['read'],
         freshness: { own: 'held', peers: 'on-visit' },
       },
+      {
+        path: 'identity.markRead',
+        kind: 'action',
+        group: 'content',
+        ambient: true,
+        args: [{ name: 'nodeId', type: 'string' }],
+        description:
+          'Notes that the viewing person has read a node of the space on screen, now. Their own and nobody else’s, so it may run with nobody asking: opening a thread is reading it.',
+        events: ['read'],
+      },
+      {
+        path: 'identity.updateOwnProfile',
+        kind: 'action',
+        group: 'agent',
+        args: [{ name: 'fields', type: '{ firstName?: string, lastName?: string, handle?: string, bio?: string }' }],
+        description: 'Changes what the viewing person says about themselves: the fields given, and only those.',
+        events: ['profiles'],
+      },
+      {
+        path: 'identity.setOwnProfileImage',
+        kind: 'action',
+        group: 'agent',
+        args: [
+          { name: 'field', type: "'avatar' | 'coverImage'" },
+          { name: 'image', type: 'File | null' },
+        ],
+        description:
+          'Sets the viewing person’s picture or cover image to an image they chose, or removes it with null. The host stores the image as it stores images.',
+        events: ['profiles'],
+      },
+      {
+        path: 'identity.updateOwnLocation',
+        kind: 'action',
+        group: 'agent',
+        args: [
+          {
+            name: 'update',
+            type: '{ latitude?: number, longitude?: number, city?: string, country?: string }',
+          },
+        ],
+        description:
+          'Changes where the viewing person says they are. What is not given is kept from where they said before; with no latitude and longitude given or kept, nothing changes.',
+        events: ['profiles'],
+      },
     ],
     events: [
       {
@@ -652,7 +733,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'space-settings',
     namespace: 'spaceSettings',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'Space settings',
     description:
       'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.',
@@ -751,6 +832,17 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         description: 'Sets this person’s own value of one setting in the space on screen; with no value, clears it.',
         events: ['settings'],
       },
+      {
+        path: 'spaceSettings.policy',
+        kind: 'state',
+        group: 'content',
+        shape:
+          '{ loaded: boolean, preset: string | null, format: number, permissions: object[], frozen: boolean, me: string | null, roles: string[], sentences: string[] }',
+        description:
+          'The space on screen’s policy, as the host reads it for the viewing person: what `can({ policy, action, record })` decides from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made.',
+        events: ['policy'],
+        freshness: { own: 'landed', peers: 'live' },
+      },
     ],
     events: [
       {
@@ -768,12 +860,17 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         changes: ['spaceSettings.myModuleSettings'],
         description: 'A setting changed at any level this person’s value resolves through.',
       },
+      {
+        name: 'policy',
+        changes: ['spaceSettings.policy'],
+        description: 'The space’s policy changed, or a different space is on screen.',
+      },
     ],
   },
   {
     id: 'appearance',
     namespace: 'appearance',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'Appearance',
     description:
       'Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.',
@@ -901,6 +998,33 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'Chooses what this person sees in the space on screen instead of its default theme, by a `themeOverrideOptions` value, and shows it.',
         events: ['theme', 'themes'],
       },
+      {
+        path: 'appearance.brand',
+        kind: 'state',
+        group: 'appearance',
+        shape: '{ active: boolean, name: string, mark: string, wordmark: string, about: string, aboutPage: string }',
+        description:
+          "The app in use, as it names and draws itself: `active` while an app brings a brand of its own, its `name` (the host’s own name otherwise), its `mark` and `wordmark` as image addresses (empty for none), a sentence `about` it, and the id of its own About page (empty for none), which `shell.openView('about')` opens.",
+        events: ['brand'],
+      },
+      {
+        path: 'appearance.themeMode',
+        kind: 'state',
+        group: 'appearance',
+        shape: "'light' | 'dark' | 'system'",
+        description:
+          'Whether this person sees the light side of themes, the dark one, or whichever their system asks for.',
+        events: ['theme'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'appearance.setThemeMode',
+        kind: 'action',
+        group: 'agent',
+        args: [{ name: 'mode', type: "'light' | 'dark' | 'system'" }],
+        description: 'Chooses the light side, the dark one, or the system’s, for this person everywhere.',
+        events: ['theme'],
+      },
     ],
     events: [
       {
@@ -927,8 +1051,13 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         name: 'theme',
-        changes: ['appearance.currentThemeId', 'appearance.spaceThemePinned'],
+        changes: ['appearance.currentThemeId', 'appearance.spaceThemePinned', 'appearance.themeMode'],
         description: 'A different theme is on screen, or this person’s choice for the space on screen changed.',
+      },
+      {
+        name: 'brand',
+        changes: ['appearance.brand'],
+        description: 'A different app is in use, or the app in use changed how it names or draws itself.',
       },
     ],
   },

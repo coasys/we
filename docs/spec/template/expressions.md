@@ -94,7 +94,7 @@ field, which is how a component hands a template something to call later
 A store, a contract's namespace ([Host contracts](../host-contracts/README.md)) and `local` are
 namespaces: values whose members are read with `.` (or `[ ]`) and which are not values themselves. A namespace read as a whole (`spaceStore`, or `local` alone) is no value, with one exception: a contract's namespace read whole (`shell`) is `true` where the host provides that contract and no value where it does not ([Reach](#reach)). A
 store member the bag does not grant is no value ([Capability grants](safety.md#capability-grants)),
-exactly as an unknown member is. A store's actions are not readable: `spaceStore.markRead` read in
+exactly as an unknown member is. A store's or a contract's actions are not readable: `identity.markRead` read in
 an expression is no value, and only `$invoke` calls it.
 
 ### Reach

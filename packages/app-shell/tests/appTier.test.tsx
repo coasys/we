@@ -112,7 +112,13 @@ describe('an installed app’s bag', () => {
       runtimeStore: { trustAgent, canAdminister: () => true },
       accountStore: { confirmRemoval, switchAccount },
     };
-    return { bag: buildStrangerBag(stores, grants, confirm), trustAgent, confirmRemoval, switchAccount, confirm };
+    return {
+      bag: buildStrangerBag(stores, grants, { destructive: confirm, join: async () => true }),
+      trustAgent,
+      confirmRemoval,
+      switchAccount,
+      confirm,
+    };
   }
 
   it('reaches only what a module marked public, as a space template does', () => {
@@ -124,10 +130,8 @@ describe('an installed app’s bag', () => {
     const modules = {
       pocket: { open: markState(() => true, 'open'), gather: () => {}, refs: () => ['a'] },
     };
-    const app = buildStrangerBag({ modules }, APP_TIER, async () => true).modules as Record<
-      string,
-      Record<string, unknown>
-    >;
+    const app = buildStrangerBag({ modules }, APP_TIER, { destructive: async () => true, join: async () => true })
+      .modules as Record<string, Record<string, unknown>>;
     expect(Object.keys(app.pocket)).toEqual(['open']);
     const chrome = buildTemplateBag({ modules }, { grants: CHROME_TIER }).modules as Record<
       string,
@@ -138,7 +142,8 @@ describe('an installed app’s bag', () => {
 
   it('cannot read or answer the host’s own questions', () => {
     const shellStore = { pendingDestructive: () => null, confirmDestructive: () => {}, panelMaximised: () => false };
-    const app = buildStrangerBag({ shellStore }, APP_TIER, async () => true).shellStore as Record<string, unknown>;
+    const app = buildStrangerBag({ shellStore }, APP_TIER, { destructive: async () => true, join: async () => true })
+      .shellStore as Record<string, unknown>;
     expect(app.pendingDestructive).toBeUndefined();
     expect(app.confirmDestructive).toBeUndefined();
     // What it needs to hide its own rail under a maximised panel, it still has.
@@ -232,7 +237,10 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
     try {
       // The screen at the pre-sign-in tier, its frames stood down to their children: what is tested is
       // which bag each part of the tree reads, not the frame around a placed part.
-      const signIn = buildStrangerBag(stores, PRE_SIGN_IN_TIER, async () => true);
+      const signIn = buildStrangerBag(stores, PRE_SIGN_IN_TIER, {
+        destructive: async () => true,
+        join: async () => true,
+      });
       expect(signIn.runtimeStore).toEqual({});
       const registry = {
         ...chromeComponentRegistry,

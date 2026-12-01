@@ -83,6 +83,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:bundlePrompt',
       'core:installPrompt',
       'core:destructivePrompt',
+      'core:joinPrompt',
       'core:safeModeBanner',
       'core:sidebar',
       'core:templateEditor',

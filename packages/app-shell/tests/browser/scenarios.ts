@@ -2459,7 +2459,7 @@ const coasysLockup = (): Scenario => {
     !!n &&
     typeof n === 'object' &&
     (n as SchemaNode).type === 'we-image' &&
-    JSON.stringify((n as SchemaNode).props?.src) === JSON.stringify({ $: 'templateStore.brand.mark' });
+    JSON.stringify((n as SchemaNode).props?.src) === JSON.stringify({ $: 'appearance.brand.mark' });
   // The band holding the mark: the node with the mark among its own children.
   const band = (node: unknown): SchemaNode | undefined => {
     if (!node || typeof node !== 'object') return undefined;
@@ -2477,7 +2477,7 @@ const coasysLockup = (): Scenario => {
       if (!n || typeof n !== 'object') return;
       const m = n as SchemaNode;
       if (isMark(m)) m.props = { ...m.props, id: `${which}-mark` };
-      if (m.type === 'we-text' && JSON.stringify(m.children) === JSON.stringify([{ $: 'templateStore.brand.name' }]))
+      if (m.type === 'we-text' && JSON.stringify(m.children) === JSON.stringify([{ $: 'appearance.brand.name' }]))
         m.props = { ...m.props, id: `${which}-name` };
       for (const v of Object.values(m)) (Array.isArray(v) ? v : [v]).forEach(walk);
     };

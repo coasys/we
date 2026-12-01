@@ -263,7 +263,7 @@ function roleOf(schema: unknown, filePath: string, own: string | undefined): str
   return 'template fragment';
 }
 
-/** By member, the capability group the host grants it under: `spaceStore.policy` → `content`. */
+/** By member, the capability group the host grants it under: `spaceStore.myMentions` → `content`. */
 const memberGroups = new Map<string, string>();
 for (const store of contextData.storeEntries)
   for (const [member, group] of Object.entries(store.groups ?? {})) memberGroups.set(`${store.name}.${member}`, group);

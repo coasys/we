@@ -748,7 +748,10 @@ export default function TemplateProvider() {
     template, an installed app, its sign-in screen, in the host's own words.
   */
   const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
-  const strangerBag = (grants: readonly CapabilityGroup[]) => buildStrangerBag(stores, grants, confirmDestructive);
+  // And before a space a stranger's template asks to join: joining shares who the person is.
+  const confirmJoin = (link: string) => shellStore.requestJoin(link);
+  const strangerBag = (grants: readonly CapabilityGroup[]) =>
+    buildStrangerBag(stores, grants, { destructive: confirmDestructive, join: confirmJoin });
 
   const templateBag = strangerBag(SPACE_TIER);
   onCleanup(() => dropPreviews(templateBag));

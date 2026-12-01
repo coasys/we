@@ -74,6 +74,17 @@ export interface ShellStoreDeps {
   prompts: Pick<HostPrompts, 'cell'>;
 }
 
+/**
+ * A space a template asked to join, as the host's own prompt puts it: the space as the link resolves
+ * it, and the link itself as small print.
+ */
+export interface PendingJoin {
+  /** What the link names: the space's id, as every form of the link reduces to it. */
+  space: string;
+  /** The link as the template gave it. */
+  link: string;
+}
+
 /** A destructive action a template asked for, as the host's own dialog puts it. */
 
 export interface PendingDestructive {
@@ -155,6 +166,18 @@ export interface ShellStore {
   pendingScreenSources: Accessor<ScreenSource[]>;
   /** Answer it. An empty id cancels the share, which the caller reads as a cancellation. */
   chooseScreenSource: (sourceId: string) => void;
+  /**
+   * The space a template just asked to join, waiting on a person's answer — or null. The host's own
+   * prompt, like the destructive one below and for its reason: joining shares who the person is
+   * with a stranger's space, so it is theirs to agree to and never the template's.
+   */
+  pendingJoin: Accessor<PendingJoin | null>;
+  /** Agree: the join the template asked for goes ahead. */
+  confirmJoin: () => void;
+  /** Refuse: the join the template asked for answers as a refusal, and nothing changes. */
+  cancelJoin: () => void;
+  /** Ask the person about joining what `link` names. What a stranger's bag calls; host wiring. */
+  requestJoin: (link: string) => Promise<boolean>;
   /**
    * The destructive action a template just asked for, waiting on a person's answer — or null.
    *

@@ -76,7 +76,7 @@ export const VOCABULARY_BUCKETS = `[
   { key: 'models', label: '${L.models}', models: entities.creatable.map(k, { name: k.value, label: k.label }) },
   { key: 'other', label: 'From other apps', models: ${OTHER_APP_CLASS_NAMES}.map(n, { name: n }) },
   { key: 'workflows', label: '${L.workflows}', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },
-  { key: 'policy', label: '${L.policy}', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }
+  { key: 'policy', label: '${L.policy}', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }
 ].filter(b, b.key != 'other' || count(b.models))`;
 
 export interface VocabularyMapOptions {

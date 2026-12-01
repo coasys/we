@@ -32,7 +32,7 @@ function joinControls(label: string): SchemaNode[] {
         variant: 'solid',
         loading: joiningThisSpace,
         disabled: joiningThisSpace,
-        onClick: { $invoke: 'spaceStore.joinSpace', args: [{ $: 'navigation.segments[1]' }] },
+        onClick: { $invoke: 'navigation.joinSpace', args: [{ $: 'navigation.segments[1]' }] },
       },
     },
     {

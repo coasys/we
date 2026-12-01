@@ -151,6 +151,11 @@ export interface ContractWorld {
   modules?: WorldModule[];
   /** The app in use, where it brings pages of its own. */
   app?: WorldApp;
+  /**
+   * How the person answers every prompt the host puts to them before something a template asked for
+   * — joining a space. Without it no prompt is answered at all, so a case that raises one sets it.
+   */
+  prompts?: 'decline' | 'accept';
   /** The panels the template on screen declares, as its `meta.panels` does. */
   panels?: Record<string, unknown>[];
   /**
@@ -560,6 +565,20 @@ function projected(path: string, value: unknown): unknown {
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group', 'via']));
     case 'entities.declared':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['name', 'source', 'plumbing']));
+    case 'spaceSettings.policy':
+      // Each rule in the host's words is the host's; the rules themselves are the contract.
+      return pick(value, ['loaded', 'preset', 'format', 'permissions', 'frozen', 'me', 'roles']);
+    case 'appearance.brand':
+      /*
+        Which app is in use, and so what it is called and how it draws itself, is the deployment's: no
+        world names one. What the contract fixes is what a brand holds, each field and its kind.
+      */
+      return Object.fromEntries(
+        ['about', 'aboutPage', 'active', 'mark', 'name', 'wordmark'].map((key) => [
+          key,
+          typeof (value as Record<string, unknown>)[key],
+        ]),
+      );
     case 'viewState.panelInstances':
       // An instance's id is the host's to mint; a case that needs one reads it (see `decodeArg`).
       return (value as Record<string, unknown>[]).map((instance) => pick(instance, ['panel', 'inputs', 'title']));
@@ -694,7 +713,7 @@ export const neutralContractHost: ContractHostKit = {
       credential: createCredential(reactivity),
       liveTemplates: plainLiveTemplates(reactivity),
       shellHost: { appFrame, appEdgeFrames, laneFrames, publishPanelInstances },
-      spaceHost: { signalOrder: createSignalOrder() },
+      spaceHost: { signalOrder: createSignalOrder(reactivity) },
       close: () => {},
     };
   },
@@ -849,6 +868,7 @@ export async function backendFor(world: ContractWorld) {
 export function compose(
   env: ContractHostEnvironment,
   ports: ReturnType<typeof createInMemoryBackendPorts>,
+  prompts?: ContractWorld['prompts'],
 ): { host: Host; dispose: () => void } {
   const { reactivity, platform } = env;
   let stores!: Stores;
@@ -892,8 +912,16 @@ export function compose(
       },
     };
     const withOps = { ...registry, ops } as unknown as Stores;
-    // No gesture gate: a case's action stands for the press that would have called it.
-    bag = buildTemplateBag(withOps, { grants: SPACE_TIER }) as Stores;
+    /*
+      No gesture gate: a case's action stands for the press that would have called it. The host's
+      prompt before a join is answered as the world says the person answers it; a case raising one
+      without saying how fails, rather than taking an answer nobody gave.
+    */
+    const answer = (): Promise<boolean> =>
+      prompts
+        ? Promise.resolve(prompts === 'accept')
+        : Promise.reject(new Error('the host asked the person, and the world says nothing of how they answer'));
+    bag = buildTemplateBag(withOps, { grants: SPACE_TIER, onJoin: answer }) as Stores;
     chromeBag = buildTemplateBag(withOps, { grants: CHROME_TIER }) as Stores;
   });
   return {
@@ -918,12 +946,14 @@ const isOperation = (action: string) => /^ops\.[^.]+\.[^.]+$/.test(action);
 async function call(host: Host, { action, args }: ContractCall): Promise<unknown> {
   if (!ACTION_SET.has(action) && !isOperation(action))
     throw new Error(`${action} is neither an action of any contract nor a declared operation`);
-  const fn = action
-    .split('.')
-    .reduce<unknown>(
-      (at, key) => (at as Record<string, unknown> | undefined)?.[key],
-      isOperation(action) ? host.chromeBag : host.bag,
-    );
+  /*
+    A contract action a space template is not granted — this person's own profile, which only the
+    app's own chrome may change — is called as that chrome calls it. What the contract fixes is what
+    the action does; who may call it is its group's to say.
+  */
+  const at = (bag: Stores) =>
+    action.split('.').reduce<unknown>((into, key) => (into as Record<string, unknown> | undefined)?.[key], bag);
+  const fn = isOperation(action) ? at(host.chromeBag) : (at(host.bag) ?? at(host.chromeBag));
   if (typeof fn !== 'function') throw new Error(`${action} is not an action this host provides`);
   return await (fn as (...a: unknown[]) => unknown)(...args.map((arg) => decodeArg(host, arg)));
 }
@@ -996,7 +1026,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
 
   const ports = await backendFor(input.world);
   let release: (() => void) | undefined;
-  const { host, dispose } = compose(env, ports);
+  const { host, dispose } = compose(env, ports, input.world.prompts);
   try {
     const session = host.stores.sessionStore as { bootState: () => string };
     const started = Date.now();

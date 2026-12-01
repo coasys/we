@@ -19,7 +19,7 @@ import { distinctSignal } from '../distinctSignal';
 import type { ScreenSource } from '../platform/types';
 import type { HeldBundleInstall } from './BundleStore';
 import type { HeldInstall } from './libraryFlow';
-import type { PendingDestructive } from './ShellStore';
+import type { PendingDestructive, PendingJoin } from './ShellStore';
 import type { PendingInstall } from './TemplateStore';
 
 /** What each safety prompt is drawn from, by its slot's id. Empty, null or `[]` when it is not up. */
@@ -38,6 +38,8 @@ export interface HostPromptStates {
   'core:bundlePrompt': HeldBundleInstall | null;
   /** The question in front of a destructive action a template named. */
   'core:destructivePrompt': PendingDestructive | null;
+  /** The question in front of a space a template asked to join. */
+  'core:joinPrompt': PendingJoin | null;
 }
 
 export type HostPromptId = keyof HostPromptStates;
@@ -51,6 +53,7 @@ const NOTHING_ASKED: { [K in HostPromptId]: HostPromptStates[K] } = {
   'core:installPrompt': null,
   'core:bundlePrompt': null,
   'core:destructivePrompt': null,
+  'core:joinPrompt': null,
 };
 
 /** The ids of the prompts this owner holds, in the order above. */

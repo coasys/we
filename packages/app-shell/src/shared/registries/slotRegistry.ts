@@ -36,6 +36,7 @@ import {
   createSpaceModalMount,
   destructivePrompt,
   installPrompt,
+  joinPrompt,
   joinSpaceModalMount,
   namePrompt,
   removeAccountModal,
@@ -186,8 +187,8 @@ function resolveValue(value: unknown): unknown {
  * The host's safety prompts — the slots nothing may replace, remove or re-register.
  *
  * Each of these asks a person a question whose answer protects them: whether to let an app in,
- * whether to install a stranger's template, whether to delete something, which screen to share,
- * whether to remove an account. A prompt drawn by anything other than the host is worth nothing,
+ * whether to install a stranger's template, whether to delete something, whether to join a space a
+ * template asked to join, which screen to share, whether to remove an account. A prompt drawn by anything other than the host is worth nothing,
  * because the thing being asked about could word it, restyle it or leave it out. So they are fixed:
  * a seed white-labels everything else through {@link slotRegistry.replace}, and is refused these.
  *
@@ -204,6 +205,7 @@ export const PROTECTED_SLOTS: ReadonlySet<string> = new Set([
   'core:installPrompt',
   'core:bundlePrompt',
   'core:destructivePrompt',
+  'core:joinPrompt',
 ]);
 
 export const isProtectedSlot = (id: string): boolean => PROTECTED_SLOTS.has(id);
@@ -428,6 +430,11 @@ export function registerCoreSlots(): void {
     never resolves. See DestructivePrompt.schema.ts.
   */
   slotRegistry.register({ id: 'core:destructivePrompt', anchor: 'overlay', node: destructivePrompt, order: 9 });
+  /*
+    The host's own question before a space a template asked to join: a safety prompt, so protected,
+    and beside the destructive one because it too holds a template's call open until it is answered.
+  */
+  slotRegistry.register({ id: 'core:joinPrompt', anchor: 'overlay', node: joinPrompt, order: 9 });
   // What safe mode is, and the way out of it. Not a safety prompt — it asks nothing — so a seed may
   // restyle it like any other chrome. See `safeMode.ts`.
   slotRegistry.register({ id: 'core:safeModeBanner', anchor: 'overlay', node: safeModeBanner, order: 10 });

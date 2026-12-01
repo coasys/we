@@ -168,7 +168,7 @@ template — with its own router inside, so one page can hold sub-pages at paths
 ## Whitelabelling
 
 An app can stand in for WE wherever WE names itself. While the app in use came in a bundle with a
-`brand`, `templateStore.brand` is that brand: the sidebar's mark, the sign-in screen, the window's
+`brand`, `appearance.brand` is that brand: the sidebar's mark, the sign-in screen, the window's
 title and favicon, the About page, and every sentence in the shell that names the product read it.
 WE's own code is untouched — without a brand, everything says WE as before. Code that is not a
 template (a toast, the failure screen) reads `currentProductName()` from `shared/bundles/brand.ts`.

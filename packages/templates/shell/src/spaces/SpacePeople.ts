@@ -168,8 +168,8 @@ const presetOption = (preset: 'community' | 'open', name: string, description: s
     {
       type: 'we-icon',
       props: {
-        name: { $: `spaceStore.policy.preset == '${preset}' ? 'check-circle' : 'circle'` },
-        color: { $: `spaceStore.policy.preset == '${preset}' ? 'accent' : 'text-faint'` },
+        name: { $: `spaceSettings.policy.preset == '${preset}' ? 'check-circle' : 'circle'` },
+        color: { $: `spaceSettings.policy.preset == '${preset}' ? 'accent' : 'text-faint'` },
       },
     },
     {
@@ -184,7 +184,7 @@ const presetOption = (preset: 'community' | 'open', name: string, description: s
       type: '$if',
       props: {
         condition: {
-          $: `spaceStore.policy.preset != '${preset}' && can({ policy: spaceStore.policy, action: 'Policy.edit' })`,
+          $: `spaceSettings.policy.preset != '${preset}' && can({ policy: spaceSettings.policy, action: 'Policy.edit' })`,
         },
         then: {
           type: 'we-button',
@@ -218,7 +218,7 @@ const policySection: SchemaNode = sectionCard({
     {
       type: '$if',
       props: {
-        condition: { $: 'spaceStore.policy.loaded && !spaceStore.policy.preset' },
+        condition: { $: 'spaceSettings.policy.loaded && !spaceSettings.policy.preset' },
         then: {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
@@ -232,7 +232,7 @@ const policySection: SchemaNode = sectionCard({
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.policy.sentences' }, as: 'sentence' },
+          props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'sentence' },
           children: [{ type: 'we-text', props: { variant: 'footnote' }, children: [{ $: 'sentence' }] }],
         },
       ],

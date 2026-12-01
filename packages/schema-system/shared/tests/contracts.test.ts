@@ -65,7 +65,7 @@ describe('host contracts', () => {
     const names = HOST_CONTRACTS.flatMap((p) => p.members.map((m) => m.path.split('.')[1]));
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
     expect(contractMemberNamed('params')?.path).toBe('navigation.params');
-    expect(contractMemberNamed('policy')).toBeUndefined();
+    expect(contractMemberNamed('myMentions')).toBeUndefined();
   });
 
   it('are plain JSON, since another host reads them as data', () => {
@@ -125,14 +125,14 @@ describe('host contracts', () => {
 });
 
 describe('measuring WE-host-only uses', () => {
-  const members = new Map([['spaceStore', new Set(['firstScreenOpen', 'policy'])]]);
+  const members = new Map([['spaceStore', new Set(['firstScreenOpen', 'myMentions'])]]);
   const section = { type: 'we-text', children: [{ $: 'spaceStore.firstScreenOpen.length' }] };
-  const page = { type: 'Column', children: [section, { type: 'we-text', children: [{ $: 'spaceStore.policy' }] }] };
+  const page = { type: 'Column', children: [section, { type: 'we-text', children: [{ $: 'spaceStore.myMentions' }] }] };
 
   it('counts every use in one schema', () => {
     expect(hostOnlyUses(page, members)).toEqual([
       { member: 'spaceStore.firstScreenOpen', count: 1 },
-      { member: 'spaceStore.policy', count: 1 },
+      { member: 'spaceStore.myMentions', count: 1 },
     ]);
   });
 
@@ -140,7 +140,7 @@ describe('measuring WE-host-only uses', () => {
     const seen = new WeakSet<object>();
     expect(hostOnlyUses(page, members, { seen }).map((use) => use.member)).toEqual([
       'spaceStore.firstScreenOpen',
-      'spaceStore.policy',
+      'spaceStore.myMentions',
     ]);
     // The section on its own, after the page that embeds it: nothing new.
     expect(hostOnlyUses(section, members, { seen })).toEqual([]);

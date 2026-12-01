@@ -122,9 +122,8 @@ export interface ProfileStore {
   updateOwnProfile: (
     fields: Partial<Pick<AgentProfileSummary, 'firstName' | 'lastName' | 'handle' | 'bio'>>,
   ) => Promise<void>;
-  updateProfileImage: (field: 'avatar' | 'coverImage', imageFile: File) => Promise<void>;
-  /** Remove a profile image, leaving the field empty rather than replacing it. */
-  clearProfileImage: (field: 'avatar' | 'coverImage') => Promise<void>;
+  /** Set a profile image to the one chosen, or remove it with null, leaving the field empty. */
+  setOwnProfileImage: (field: 'avatar' | 'coverImage', image: File | null) => Promise<void>;
   updateOwnLocation: (update: {
     latitude?: number;
     longitude?: number;
@@ -508,10 +507,19 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
   }
 
   /**
+   * Set a profile image, or remove it with null — one action for both, as a picker emits either.
+   */
+  async function setOwnProfileImage(field: 'avatar' | 'coverImage', image: File | null): Promise<void> {
+    if (field !== 'avatar' && field !== 'coverImage') return;
+    if (image instanceof File) return setProfileImage(field, image);
+    if (image === null || image === undefined) return clearProfileImage(field);
+  }
+
+  /**
    * Upload a profile image and write its expression URL to the agent's public dataset.
    * Optimistically updates the cache with the data URI for immediate display.
    */
-  async function updateProfileImage(field: 'avatar' | 'coverImage', imageFile: File): Promise<void> {
+  async function setProfileImage(field: 'avatar' | 'coverImage', imageFile: File): Promise<void> {
     const myDid = session.me()?.did;
     const profilePort = session.backendPorts()?.profiles;
     if (!myDid || !profilePort) return;
@@ -832,8 +840,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
     completeAccountSetup,
     fetchProfile,
     updateOwnProfile,
-    updateProfileImage,
-    clearProfileImage,
+    setOwnProfileImage,
     updateOwnLocation,
   };
 

@@ -45,7 +45,7 @@ describe('the way into a space you were invited to', () => {
     // `joinSpace` takes a share URL, a `neighbourhood://` URI or the bare id out of either. Somebody
     // holding one of them should not have to work out which kind it is.
     expect(modalJson).toContain('neighbourhood://');
-    expect(modalJson).toContain('spaceStore.joinSpace');
+    expect(modalJson).toContain('navigation.joinSpace');
   });
 
   it('says a slow join is still working, and why a failed one failed', () => {

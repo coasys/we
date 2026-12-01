@@ -14,8 +14,8 @@ import { createLaneFrames } from '../../../shared/registries/homeLanes';
 import { createPanelInstances } from '../../../shared/registries/panelInstances';
 import { createSignalOrder } from '../../../shared/signalOrder';
 
-/** The order each record's reactions are drawn in, while something draws them. See `shared/signalOrder.ts`. */
-export const signalOrder = createSignalOrder();
+/** The order each record's reactions were held in on a press, until the address changes. See `shared/signalOrder.ts`. */
+export const signalOrder = createSignalOrder(solidReactivity);
 
 export const { appFrame, declareAppFrame, appEdgeFrames, declareAppEdges } = createAppFrame(solidReactivity);
 export const { declareLaneFrame, laneFrames } = createLaneFrames(solidReactivity);

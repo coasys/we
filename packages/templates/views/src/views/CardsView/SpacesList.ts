@@ -204,7 +204,7 @@ export const spacesList: SchemaNode = cardList({
                     onClick: [
                       { $setLocal: 'joining', value: true },
                       {
-                        $invoke: 'spaceStore.joinSpace',
+                        $invoke: 'navigation.joinSpace',
                         args: [{ $: 'space.url' }],
                         onSuccess: [{ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.url' }] }],
                         onError: [{ $setLocal: 'joining', value: false }],

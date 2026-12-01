@@ -270,6 +270,13 @@ interface MemberSpec {
    * last, so neither can be said from a template's side. `at` is the argument's position.
    */
   options?: { at: number; drop?: readonly string[]; set?: Record<string, unknown> };
+  /**
+   * Joins a space by the link its first argument is, which the host asks the person about first, in
+   * its own prompt (`BuildBagOptions.onJoin`), wherever a stranger's template calls it. Joining
+   * shares who the person is with the space's members, so it is theirs to agree to, never a
+   * template's: a declined join changes nothing and answers as a refusal.
+   */
+  joinPrompt?: true;
 }
 
 type Classification = MemberSpec | typeof WIRING;
@@ -595,8 +602,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     saveNameFromPrompt: action('agent'),
     dismissNamePrompt: action('agent'),
     updateOwnProfile: action('agent'),
-    updateProfileImage: action('agent'),
-    clearProfileImage: action('agent'),
+    setOwnProfileImage: action('agent'),
     updateOwnLocation: action('agent'),
     completeAccountSetup: action('session'),
   },
@@ -609,7 +615,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     members: WIRING,
     setAttending: action('content'),
     readMarkers: state('content'),
-    markRead: action('content'),
+    // This person's own note of what they read, so it may run unasked: opening a thread is reading it.
+    markRead: ambient('content'),
     unreadNodeIds: state('content'),
     myMentions: state('content'),
     uploadFile: action('content'),
@@ -638,6 +645,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     rolesLoaded: WIRING,
     // What the space's policy allows — read by any template deciding what to offer, through `can()`.
     policy: state('content'),
+    /*
+      The order a record's reactions were settled into on a press, which the space holds until the
+      address changes: what a template passes to `signalTypesByUse`. Holding one is view state.
+    */
+    reactionOrders: state('view-state'),
+    holdReactionOrder: ambient('view-state'),
     mutedDids: state('content'),
     mutedAgents: WIRING,
     setAgentMuted: WIRING,
@@ -679,7 +692,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     joiningSpace: state('navigation'),
     joinSlow: state('navigation'),
     joinError: state('navigation'),
-    joinSpace: action('navigation'),
+    /*
+      A template's ask to join, which the host puts to the person in its own prompt before anything
+      happens — the defence a template able to join on somebody's behalf needs, since joining tells a
+      stranger's space who they are. `navigation.joinSpace` to a template.
+    */
+    joinSpace: { ...action('navigation'), joinPrompt: true },
     navigateToSpace: ambient('navigation'),
     openRecordRef: ambient('navigation'),
     canAdministerSpace: WIRING,
@@ -1257,6 +1275,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     provideAgentDid: WIRING,
     provideTemplateSaver: WIRING,
+    /*
+      The host's prompt before a template's join, `host-layout` for the destructive prompt's reason:
+      chrome draws it (`JoinPrompt.schema.ts`), and nothing a stranger draws may read or answer it.
+    */
+    pendingJoin: state('host-layout'),
+    confirmJoin: action('host-layout'),
+    cancelJoin: ambient('host-layout'),
+    requestJoin: WIRING,
     pendingDestructive: state('host-layout'),
     confirmDestructive: action('host-layout'),
     cancelDestructive: action('host-layout'),
@@ -1753,11 +1779,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   navigation: {
     routeStore: ['currentPath', 'segments', 'templateSegments', 'params', 'navigate', 'setParam', 'back'],
-    spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef'],
+    spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
   },
   viewState: {
     shellStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel', 'scrollToId'],
     clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
+    spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   layout: {
     shellStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
@@ -1766,9 +1793,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
   },
   identity: {
-    profileStore: ['ownProfile', 'ownProfileLoaded', 'profiles'],
+    profileStore: [
+      'ownProfile',
+      'ownProfileLoaded',
+      'profiles',
+      'updateOwnProfile',
+      'setOwnProfileImage',
+      'updateOwnLocation',
+    ],
     sessionStore: ['ownDids'],
-    spaceStore: ['memberDids', 'mutedDids', 'readMarkers'],
+    spaceStore: ['memberDids', 'mutedDids', 'readMarkers', 'markRead'],
   },
   spaceSettings: {
     spaceStore: [
@@ -1781,6 +1815,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'setViewVisible',
       'setModuleVisible',
       'setMyModuleSetting',
+      'policy',
     ],
   },
   appearance: {
@@ -1790,6 +1825,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'templateOverrideOptions',
       'switchTemplate',
       'setSpaceTemplateOverride',
+      'brand',
     ],
     themeStore: [
       'builtInThemes',
@@ -1801,6 +1837,8 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'applyTheme',
       'clearSpaceThemePin',
       'setSpaceThemeOverride',
+      'themeMode',
+      'setThemeMode',
     ],
   },
   vocabulary: {
@@ -1956,6 +1994,12 @@ export interface BuildBagOptions {
    * blocked action answers — so `onSuccess` does not fire on a cancel.
    */
   onDestructive?: (path: string, args: unknown[]) => boolean | Promise<boolean>;
+  /**
+   * Called before a `joinPrompt` action runs, with the link it would join: the host's own prompt.
+   * Resolving false refuses it, as a declined `onDestructive` does. Given for a stranger's bag; WE's
+   * chrome joins on the press of its own button. See {@link MemberSpec.joinPrompt}.
+   */
+  onJoin?: (link: string) => boolean | Promise<boolean>;
   /**
    * Whether an action needs somebody to be doing something before it runs.
    *
@@ -2323,6 +2367,13 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
         const bound = method;
         // Declined, it answers as a refusal: `$invoke` runs no `onSuccess` for it.
         method = async (...args: unknown[]) => ((await guard(path, args)) ? bound(...args) : REFUSED);
+      }
+      if (spec.joinPrompt && options.onJoin) {
+        const ask = options.onJoin;
+        const bound = method;
+        // Only text is a link: anything else is asked about as nothing, and joins nothing.
+        method = async (...args: unknown[]) =>
+          typeof args[0] === 'string' && args[0] && (await ask(args[0])) ? bound(...args) : REFUSED;
       }
 
       // Outermost, so the question is asked of the call as it arrives — before a destructive

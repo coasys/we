@@ -266,7 +266,7 @@ describe('destructive actions', () => {
     const removed: string[] = [];
     const asked: string[] = [];
     const bag = buildTemplateBag(
-      { spaceStore: { removeSpace: (id: string) => removed.push(id), markRead: () => removed.push('read') } },
+      { spaceStore: { removeSpace: (id: string) => removed.push(id), setAttending: () => removed.push('read') } },
       {
         grants: CHROME_TIER,
         onDestructive: (path) => {
@@ -278,7 +278,7 @@ describe('destructive actions', () => {
 
     const spaceStore = bag.spaceStore as Record<string, (arg: string) => unknown>;
     spaceStore.removeSpace('space-1');
-    spaceStore.markRead('x');
+    spaceStore.setAttending('x');
 
     // The guard is consulted for the destructive one and nothing else, and refusing means the
     // method never runs — the template gets `REFUSED`, which `$invoke` treats as the nothing any
@@ -586,6 +586,7 @@ describe('contract namespaces', () => {
         },
         setViewVisible: () => calls.push('setViewVisible'),
         policy: () => 'rules',
+        myMentions: () => [],
       },
     };
     const bag = buildTemplateBag(stores, { grants: SPACE_TIER, gesture }) as unknown as Record<
@@ -598,12 +599,13 @@ describe('contract namespaces', () => {
   it('reach a contract member under its namespace and never under its store', () => {
     const { bag } = bagOver();
     expect(Object.keys(bag.navigation).sort()).toEqual(['navigate', 'params']);
-    expect(Object.keys(bag.spaceSettings).sort()).toEqual(['currentSpace', 'setViewVisible']);
+    expect(Object.keys(bag.spaceSettings).sort()).toEqual(['currentSpace', 'policy', 'setViewVisible']);
     expect('params' in bag.routeStore).toBe(false);
     expect('navigate' in bag.routeStore).toBe(false);
     expect('currentSpace' in bag.spaceStore).toBe(false);
     // What no contract holds stays under the store, so the name says it is WE's.
-    expect('policy' in bag.spaceStore).toBe(true);
+    expect('policy' in bag.spaceStore).toBe(false);
+    expect('myMentions' in bag.spaceStore).toBe(true);
   });
 
   it('hand out the store’s own accessor, tagged, so a read stays reactive', () => {
@@ -639,7 +641,7 @@ describe('contract namespaces', () => {
       children: [
         { $: 'navigation.params.id' },
         { $: 'routeStore.params.id' },
-        { $: 'spaceStore.policy' },
+        { $: 'spaceStore.myMentions' },
         { type: 'we-button', props: { onClick: { $invoke: 'viewState.openPanel', args: ['x'] } } },
         // A row bound under a namespace's name reads its own fields; that is not a grant question.
         {
@@ -653,7 +655,7 @@ describe('contract namespaces', () => {
     expect(allowed.map((r) => r.path).sort()).toEqual([
       'navigation.mySpaces',
       'navigation.params.id',
-      'spaceStore.policy',
+      'spaceStore.myMentions',
       'viewState.openPanel',
     ]);
     expect(blocked).toEqual([{ path: 'routeStore.params.id', via: 'store', group: null }]);

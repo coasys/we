@@ -19,7 +19,8 @@ export const postParts = (row: string): string =>
   `(${row}.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })`;
 
 /** Whether the viewer may delete a post somebody else wrote — a moderator, or anybody in an open space. */
-const MAY_DELETE_ANY = "can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })";
+const MAY_DELETE_ANY =
+  "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })";
 
 /**
  * The handler that takes back a post: `post` is an expression for its id, `parts` one for its blocks

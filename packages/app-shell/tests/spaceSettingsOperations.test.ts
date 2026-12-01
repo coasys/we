@@ -102,7 +102,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             defaultTemplateId: () => '',
           } as never,
           host: {
-            signalOrder: { reset: () => {} },
+            signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} },
           },
         }));
       }),

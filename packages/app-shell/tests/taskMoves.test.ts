@@ -129,7 +129,7 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
           draftOf: () => undefined,
           defaultTemplateId: () => '',
         } as never,
-        host: { signalOrder: { reset: () => {} } },
+        host: { signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} } },
       });
       ({ store, lends } = built);
       workflows = createWorkflowStore({

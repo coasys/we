@@ -173,10 +173,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(unread.members.unreadNodeIds()).toEqual([channel]);
   });
 
-  it('marks a container in a space other than the one on screen, by name', async () => {
+  it('marks a container of the space on screen, under that space', async () => {
     const { h, unread } = await build();
     const { channel } = await channelWithPost(h);
-    await unread.members.markRead(channel, 'ds-a');
+    h.datasets.show('ds-a');
+    await flush();
+    await unread.members.markRead(channel);
     const root = (await h.datasets.get('ds-root')).handle;
     expect((await ReadMarker.findAll(root)).map((m) => [m.nodeId, m.spaceUuid])).toEqual([[channel, 'ds-a']]);
   });
@@ -185,7 +187,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, unread } = await build();
     h.datasets.setRoot(null);
     await flush();
-    await unread.members.markRead('channel-1', 'ds-a');
+    await unread.members.markRead('channel-1');
     await unread.members.setAgentMuted(SOMEBODY, true);
     expect(unread.members.readMarkers()).toEqual([]);
     expect(unread.members.mutedDids()).toEqual([]);

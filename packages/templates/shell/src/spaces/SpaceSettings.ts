@@ -84,7 +84,7 @@ export const spaceIdentity: SchemaNode = {
           props: { variant: 'footnote', color: 'text-faint' },
           children: [
             {
-              $: "space.isWeSpace ? space.kind == 'shared' ? 'Shared space' : 'Personal space' : space.loading ? 'Loading…' : `Joined dataset — not yet a ${templateStore.brand.name} space`",
+              $: "space.isWeSpace ? space.kind == 'shared' ? 'Shared space' : 'Personal space' : space.loading ? 'Loading…' : `Joined dataset — not yet a ${appearance.brand.name} space`",
             },
           ],
         },
@@ -127,7 +127,7 @@ const notAWeSpaceNotice: SchemaNode = {
       props: { variant: 'footnote', color: 'text-faint' },
       children: [
         {
-          $: '`This dataset was synced in from another app and has no ${templateStore.brand.name} space in it. Open it to initialize one.`',
+          $: '`This dataset was synced in from another app and has no ${appearance.brand.name} space in it. Open it to initialize one.`',
         },
       ],
     },
@@ -175,7 +175,7 @@ const discoveryRow: SchemaNode = attributeRow({
   icon: 'globe',
   label: 'Discovery',
   value: expr`${isListed} ? 'Listed' : 'Hidden'`,
-  description: expr`${isListed} ? \`Appears on the \${templateStore.brand.name} discovery globe\` : 'Not shown in global discovery'`,
+  description: expr`${isListed} ? \`Appears on the \${appearance.brand.name} discovery globe\` : 'Not shown in global discovery'`,
   control: {
     type: 'we-switch',
     props: {

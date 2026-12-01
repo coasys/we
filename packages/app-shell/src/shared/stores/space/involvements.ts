@@ -18,8 +18,10 @@ import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 
 export interface SpaceInvolvementsDeps extends SpaceContext {
-  /** The order each record's reactions settled into — the app's one, forgotten with the space. */
-  signalOrder: Pick<SignalOrder, 'reset'>;
+  /** The order each record's reactions were held in on a press — the app's one. */
+  signalOrder: SignalOrder;
+  /** The address, whose every change empties those orders. */
+  routeStore: { currentPath: () => string; params: () => Record<string, string> };
 }
 
 export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
@@ -37,10 +39,17 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
     untrack(() => {
       // A write drawn before it landed is a promise about the screen being left.
       deps.operations.predictions.clear();
-      // The order a record's reactions settled into is a promise about the same screen. See
+      // The order a record's reactions were held in is a promise about the same screen. See
       // `signalOrder`.
       signalOrder.reset();
     });
+  });
+
+  // And per address: another card selected, another page, is a record looked at again, drawn by use.
+  effect(() => {
+    void deps.routeStore.currentPath();
+    void deps.routeStore.params();
+    untrack(() => signalOrder.reset());
   });
 
   /**
@@ -71,7 +80,11 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
     }
   }
 
-  const members: Pick<SpaceStore, 'setAttending'> = { setAttending };
+  const members: Pick<SpaceStore, 'setAttending' | 'reactionOrders' | 'holdReactionOrder'> = {
+    setAttending,
+    reactionOrders: signalOrder.orders,
+    holdReactionOrder: signalOrder.hold,
+  };
 
   return { members };
 }

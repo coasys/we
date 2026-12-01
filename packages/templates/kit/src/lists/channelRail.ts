@@ -85,7 +85,7 @@ function channelRow(opts: ChannelRailOptions, as: string): SchemaNode {
         // Opening a channel is what marks it read. Deliberately on the navigation rather than on
         // the feed's mount: a feed that marks on mount also marks on every re-render the router
         // does, and re-reading a channel you are already in would clear a dot you had not seen.
-        { $invoke: 'spaceStore.markRead', args: [{ $: `${as}.id` }] },
+        { $invoke: 'identity.markRead', args: [{ $: `${as}.id` }] },
       ],
     },
     children: [

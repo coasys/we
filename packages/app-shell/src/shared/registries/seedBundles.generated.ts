@@ -107,7 +107,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'we-image',
                                   props: {
-                                    src: { $: 'templateStore.brand.mark' },
+                                    src: { $: 'appearance.brand.mark' },
                                     alt: 'Coasys',
                                     width: '28px',
                                     height: '28px',
@@ -134,7 +134,7 @@ export const seedBundles: Bundle[] = [
                                         letterSpacing: 'tight',
                                         truncate: true,
                                       },
-                                      children: [{ $: 'templateStore.brand.name' }],
+                                      children: [{ $: 'appearance.brand.name' }],
                                     },
                                   },
                                 },
@@ -816,7 +816,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-image',
                               props: {
-                                src: { $: 'templateStore.brand.mark' },
+                                src: { $: 'appearance.brand.mark' },
                                 alt: 'Coasys',
                                 width: '28px',
                                 height: '28px',
@@ -2905,7 +2905,7 @@ export const seedBundles: Bundle[] = [
                                       else: { $toggleLocalIn: 'openRows', value: { $: "'dnakind|policy'" } },
                                     },
                                   },
-                                  expandable: { $: 'count(spaceStore.policy.sentences) > 0' },
+                                  expandable: { $: 'count(spaceSettings.policy.sentences) > 0' },
                                 },
                                 children: [
                                   {
@@ -2921,11 +2921,11 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'count(spaceStore.policy.sentences)' },
+                                          condition: { $: 'count(spaceSettings.policy.sentences)' },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
-                                            children: [{ $: 'count(spaceStore.policy.sentences)' }],
+                                            children: [{ $: 'count(spaceSettings.policy.sentences)' }],
                                           },
                                         },
                                       },
@@ -2933,7 +2933,7 @@ export const seedBundles: Bundle[] = [
                                   },
                                   {
                                     type: '$each',
-                                    props: { items: { $: 'spaceStore.policy.sentences' }, as: 'rule' },
+                                    props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'rule' },
                                     children: [
                                       {
                                         type: 'we-tree-item',
@@ -6305,7 +6305,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$each',
                                                         props: {
                                                           items: {
-                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids })',
+                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, order: viewState.reactionOrders[row.id] })',
                                                           },
                                                           as: 'sig',
                                                         },
@@ -6478,27 +6478,38 @@ export const seedBundles: Bundle[] = [
                                                                             $: 'filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } })',
                                                                           },
                                                                           myDids: { $: 'identity.ownDids' },
-                                                                          onSignal: {
-                                                                            $if: {
-                                                                              condition: { $: 'arg == null' },
-                                                                              then: {
-                                                                                $invoke: 'ops.core.withdrawSignal',
-                                                                                args: [
-                                                                                  {
-                                                                                    $: '{ node: row.id, signalType: sig.id }',
-                                                                                  },
-                                                                                ],
-                                                                              },
-                                                                              else: {
-                                                                                $invoke: 'ops.core.upsertSignal',
-                                                                                args: [
-                                                                                  {
-                                                                                    $: '{ node: row.id, signalType: sig.id, value: arg }',
-                                                                                  },
-                                                                                ],
+                                                                          onSignal: [
+                                                                            {
+                                                                              $invoke: 'viewState.holdReactionOrder',
+                                                                              args: [
+                                                                                { $: 'row.id' },
+                                                                                {
+                                                                                  $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, order: viewState.reactionOrders[row.id] }).map(t, t.id)',
+                                                                                },
+                                                                              ],
+                                                                            },
+                                                                            {
+                                                                              $if: {
+                                                                                condition: { $: 'arg == null' },
+                                                                                then: {
+                                                                                  $invoke: 'ops.core.withdrawSignal',
+                                                                                  args: [
+                                                                                    {
+                                                                                      $: '{ node: row.id, signalType: sig.id }',
+                                                                                    },
+                                                                                  ],
+                                                                                },
+                                                                                else: {
+                                                                                  $invoke: 'ops.core.upsertSignal',
+                                                                                  args: [
+                                                                                    {
+                                                                                      $: '{ node: row.id, signalType: sig.id, value: arg }',
+                                                                                    },
+                                                                                  ],
+                                                                                },
                                                                               },
                                                                             },
-                                                                          },
+                                                                          ],
                                                                         },
                                                                       },
                                                                     ],
@@ -6799,7 +6810,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$each',
                                                                 props: {
                                                                   items: {
-                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids })',
+                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, order: viewState.reactionOrders[row.id] })',
                                                                   },
                                                                   as: 'sig',
                                                                 },
@@ -6984,29 +6995,41 @@ export const seedBundles: Bundle[] = [
                                                                                     $: 'filter(row.signals, { signalTypeId: sig.id, author: { not: identity.mutedDids } })',
                                                                                   },
                                                                                   myDids: { $: 'identity.ownDids' },
-                                                                                  onSignal: {
-                                                                                    $if: {
-                                                                                      condition: { $: 'arg == null' },
-                                                                                      then: {
-                                                                                        $invoke:
-                                                                                          'ops.core.withdrawSignal',
-                                                                                        args: [
-                                                                                          {
-                                                                                            $: '{ node: row.id, signalType: sig.id }',
-                                                                                          },
-                                                                                        ],
-                                                                                      },
-                                                                                      else: {
-                                                                                        $invoke:
-                                                                                          'ops.core.upsertSignal',
-                                                                                        args: [
-                                                                                          {
-                                                                                            $: '{ node: row.id, signalType: sig.id, value: arg }',
-                                                                                          },
-                                                                                        ],
+                                                                                  onSignal: [
+                                                                                    {
+                                                                                      $invoke:
+                                                                                        'viewState.holdReactionOrder',
+                                                                                      args: [
+                                                                                        { $: 'row.id' },
+                                                                                        {
+                                                                                          $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: row.signals, muted: identity.mutedDids, order: viewState.reactionOrders[row.id] }).map(t, t.id)',
+                                                                                        },
+                                                                                      ],
+                                                                                    },
+                                                                                    {
+                                                                                      $if: {
+                                                                                        condition: { $: 'arg == null' },
+                                                                                        then: {
+                                                                                          $invoke:
+                                                                                            'ops.core.withdrawSignal',
+                                                                                          args: [
+                                                                                            {
+                                                                                              $: '{ node: row.id, signalType: sig.id }',
+                                                                                            },
+                                                                                          ],
+                                                                                        },
+                                                                                        else: {
+                                                                                          $invoke:
+                                                                                            'ops.core.upsertSignal',
+                                                                                          args: [
+                                                                                            {
+                                                                                              $: '{ node: row.id, signalType: sig.id, value: arg }',
+                                                                                            },
+                                                                                          ],
+                                                                                        },
                                                                                       },
                                                                                     },
-                                                                                  },
+                                                                                  ],
                                                                                 },
                                                                               },
                                                                             ],
@@ -8057,7 +8080,7 @@ export const seedBundles: Bundle[] = [
                                                                                             {
                                                                                               $if: {
                                                                                                 condition: {
-                                                                                                  $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                  $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                 },
                                                                                                 then: {
                                                                                                   $invoke:
@@ -8200,7 +8223,7 @@ export const seedBundles: Bundle[] = [
                                                                                                         type: '$each',
                                                                                                         props: {
                                                                                                           items: {
-                                                                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, limit: 4, order: viewState.reactionOrders[focused.id] })',
                                                                                                           },
                                                                                                           as: 'focusedSig',
                                                                                                         },
@@ -8492,32 +8515,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                               $: 'focusedSig.name',
                                                                                                                             },
                                                                                                                           onPress:
-                                                                                                                            {
-                                                                                                                              $if: {
-                                                                                                                                condition:
+                                                                                                                            [
+                                                                                                                              {
+                                                                                                                                $invoke:
+                                                                                                                                  'viewState.holdReactionOrder',
+                                                                                                                                args: [
                                                                                                                                   {
-                                                                                                                                    $: '(count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) == null',
+                                                                                                                                    $: 'focused.id',
                                                                                                                                   },
-                                                                                                                                then: {
-                                                                                                                                  $invoke:
-                                                                                                                                    'ops.core.withdrawSignal',
-                                                                                                                                  args: [
+                                                                                                                                  {
+                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, order: viewState.reactionOrders[focused.id] }).map(t, t.id)',
+                                                                                                                                  },
+                                                                                                                                ],
+                                                                                                                              },
+                                                                                                                              {
+                                                                                                                                $if: {
+                                                                                                                                  condition:
                                                                                                                                     {
-                                                                                                                                      $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                      $: '(count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) == null',
                                                                                                                                     },
-                                                                                                                                  ],
-                                                                                                                                },
-                                                                                                                                else: {
-                                                                                                                                  $invoke:
-                                                                                                                                    'ops.core.upsertSignal',
-                                                                                                                                  args: [
-                                                                                                                                    {
-                                                                                                                                      $: '{ node: focused.id, signalType: focusedSig.id, value: (count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) }',
-                                                                                                                                    },
-                                                                                                                                  ],
+                                                                                                                                  then: {
+                                                                                                                                    $invoke:
+                                                                                                                                      'ops.core.withdrawSignal',
+                                                                                                                                    args: [
+                                                                                                                                      {
+                                                                                                                                        $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                      },
+                                                                                                                                    ],
+                                                                                                                                  },
+                                                                                                                                  else: {
+                                                                                                                                    $invoke:
+                                                                                                                                      'ops.core.upsertSignal',
+                                                                                                                                    args: [
+                                                                                                                                      {
+                                                                                                                                        $: '{ node: focused.id, signalType: focusedSig.id, value: (count(filter(filter(focused.signals, { signalTypeId: focusedSig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : focusedSig.rangeMax) }',
+                                                                                                                                      },
+                                                                                                                                    ],
+                                                                                                                                  },
                                                                                                                                 },
                                                                                                                               },
-                                                                                                                            },
+                                                                                                                            ],
                                                                                                                         },
                                                                                                                     },
                                                                                                                   ],
@@ -8870,32 +8907,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           $: 'identity.ownDids',
                                                                                                                                         },
                                                                                                                                       onSignal:
-                                                                                                                                        {
-                                                                                                                                          $if: {
-                                                                                                                                            condition:
+                                                                                                                                        [
+                                                                                                                                          {
+                                                                                                                                            $invoke:
+                                                                                                                                              'viewState.holdReactionOrder',
+                                                                                                                                            args: [
                                                                                                                                               {
-                                                                                                                                                $: 'arg == null',
+                                                                                                                                                $: 'focused.id',
                                                                                                                                               },
-                                                                                                                                            then: {
-                                                                                                                                              $invoke:
-                                                                                                                                                'ops.core.withdrawSignal',
-                                                                                                                                              args: [
+                                                                                                                                              {
+                                                                                                                                                $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, order: viewState.reactionOrders[focused.id] }).map(t, t.id)',
+                                                                                                                                              },
+                                                                                                                                            ],
+                                                                                                                                          },
+                                                                                                                                          {
+                                                                                                                                            $if: {
+                                                                                                                                              condition:
                                                                                                                                                 {
-                                                                                                                                                  $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                                  $: 'arg == null',
                                                                                                                                                 },
-                                                                                                                                              ],
-                                                                                                                                            },
-                                                                                                                                            else: {
-                                                                                                                                              $invoke:
-                                                                                                                                                'ops.core.upsertSignal',
-                                                                                                                                              args: [
-                                                                                                                                                {
-                                                                                                                                                  $: '{ node: focused.id, signalType: focusedSig.id, value: arg }',
-                                                                                                                                                },
-                                                                                                                                              ],
+                                                                                                                                              then: {
+                                                                                                                                                $invoke:
+                                                                                                                                                  'ops.core.withdrawSignal',
+                                                                                                                                                args: [
+                                                                                                                                                  {
+                                                                                                                                                    $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                                  },
+                                                                                                                                                ],
+                                                                                                                                              },
+                                                                                                                                              else: {
+                                                                                                                                                $invoke:
+                                                                                                                                                  'ops.core.upsertSignal',
+                                                                                                                                                args: [
+                                                                                                                                                  {
+                                                                                                                                                    $: '{ node: focused.id, signalType: focusedSig.id, value: arg }',
+                                                                                                                                                  },
+                                                                                                                                                ],
+                                                                                                                                              },
                                                                                                                                             },
                                                                                                                                           },
-                                                                                                                                        },
+                                                                                                                                        ],
                                                                                                                                     },
                                                                                                                                 },
                                                                                                                               ],
@@ -9039,7 +9090,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                 props: {
                                                                                                                   items:
                                                                                                                     {
-                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids })',
+                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, order: viewState.reactionOrders[focused.id] })',
                                                                                                                     },
                                                                                                                   as: 'focusedSig',
                                                                                                                 },
@@ -9308,32 +9359,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                 $: 'identity.ownDids',
                                                                                                                                               },
                                                                                                                                             onSignal:
-                                                                                                                                              {
-                                                                                                                                                $if: {
-                                                                                                                                                  condition:
+                                                                                                                                              [
+                                                                                                                                                {
+                                                                                                                                                  $invoke:
+                                                                                                                                                    'viewState.holdReactionOrder',
+                                                                                                                                                  args: [
                                                                                                                                                     {
-                                                                                                                                                      $: 'arg == null',
+                                                                                                                                                      $: 'focused.id',
                                                                                                                                                     },
-                                                                                                                                                  then: {
-                                                                                                                                                    $invoke:
-                                                                                                                                                      'ops.core.withdrawSignal',
-                                                                                                                                                    args: [
+                                                                                                                                                    {
+                                                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: focused.signals, muted: identity.mutedDids, order: viewState.reactionOrders[focused.id] }).map(t, t.id)',
+                                                                                                                                                    },
+                                                                                                                                                  ],
+                                                                                                                                                },
+                                                                                                                                                {
+                                                                                                                                                  $if: {
+                                                                                                                                                    condition:
                                                                                                                                                       {
-                                                                                                                                                        $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                                        $: 'arg == null',
                                                                                                                                                       },
-                                                                                                                                                    ],
-                                                                                                                                                  },
-                                                                                                                                                  else: {
-                                                                                                                                                    $invoke:
-                                                                                                                                                      'ops.core.upsertSignal',
-                                                                                                                                                    args: [
-                                                                                                                                                      {
-                                                                                                                                                        $: '{ node: focused.id, signalType: focusedSig.id, value: arg }',
-                                                                                                                                                      },
-                                                                                                                                                    ],
+                                                                                                                                                    then: {
+                                                                                                                                                      $invoke:
+                                                                                                                                                        'ops.core.withdrawSignal',
+                                                                                                                                                      args: [
+                                                                                                                                                        {
+                                                                                                                                                          $: '{ node: focused.id, signalType: focusedSig.id }',
+                                                                                                                                                        },
+                                                                                                                                                      ],
+                                                                                                                                                    },
+                                                                                                                                                    else: {
+                                                                                                                                                      $invoke:
+                                                                                                                                                        'ops.core.upsertSignal',
+                                                                                                                                                      args: [
+                                                                                                                                                        {
+                                                                                                                                                          $: '{ node: focused.id, signalType: focusedSig.id, value: arg }',
+                                                                                                                                                        },
+                                                                                                                                                      ],
+                                                                                                                                                    },
                                                                                                                                                   },
                                                                                                                                                 },
-                                                                                                                                              },
+                                                                                                                                              ],
                                                                                                                                           },
                                                                                                                                       },
                                                                                                                                     ],
@@ -11028,7 +11093,7 @@ export const seedBundles: Bundle[] = [
                                                                                                     {
                                                                                                       $if: {
                                                                                                         condition: {
-                                                                                                          $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                          $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                         },
                                                                                                         then: {
                                                                                                           $invoke:
@@ -11255,7 +11320,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                 props: {
                                                                                                                   items:
                                                                                                                     {
-                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, limit: 4, order: viewState.reactionOrders[reply.id] })',
                                                                                                                     },
                                                                                                                   as: 'replySig',
                                                                                                                 },
@@ -11549,32 +11614,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                           $: 'replySig.name',
                                                                                                                                         },
                                                                                                                                       onPress:
-                                                                                                                                        {
-                                                                                                                                          $if: {
-                                                                                                                                            condition:
+                                                                                                                                        [
+                                                                                                                                          {
+                                                                                                                                            $invoke:
+                                                                                                                                              'viewState.holdReactionOrder',
+                                                                                                                                            args: [
                                                                                                                                               {
-                                                                                                                                                $: '(count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) == null',
+                                                                                                                                                $: 'reply.id',
                                                                                                                                               },
-                                                                                                                                            then: {
-                                                                                                                                              $invoke:
-                                                                                                                                                'ops.core.withdrawSignal',
-                                                                                                                                              args: [
+                                                                                                                                              {
+                                                                                                                                                $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply.id] }).map(t, t.id)',
+                                                                                                                                              },
+                                                                                                                                            ],
+                                                                                                                                          },
+                                                                                                                                          {
+                                                                                                                                            $if: {
+                                                                                                                                              condition:
                                                                                                                                                 {
-                                                                                                                                                  $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                  $: '(count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) == null',
                                                                                                                                                 },
-                                                                                                                                              ],
-                                                                                                                                            },
-                                                                                                                                            else: {
-                                                                                                                                              $invoke:
-                                                                                                                                                'ops.core.upsertSignal',
-                                                                                                                                              args: [
-                                                                                                                                                {
-                                                                                                                                                  $: '{ node: reply.id, signalType: replySig.id, value: (count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) }',
-                                                                                                                                                },
-                                                                                                                                              ],
+                                                                                                                                              then: {
+                                                                                                                                                $invoke:
+                                                                                                                                                  'ops.core.withdrawSignal',
+                                                                                                                                                args: [
+                                                                                                                                                  {
+                                                                                                                                                    $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                  },
+                                                                                                                                                ],
+                                                                                                                                              },
+                                                                                                                                              else: {
+                                                                                                                                                $invoke:
+                                                                                                                                                  'ops.core.upsertSignal',
+                                                                                                                                                args: [
+                                                                                                                                                  {
+                                                                                                                                                    $: '{ node: reply.id, signalType: replySig.id, value: (count(filter(filter(reply.signals, { signalTypeId: replySig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : replySig.rangeMax) }',
+                                                                                                                                                  },
+                                                                                                                                                ],
+                                                                                                                                              },
                                                                                                                                             },
                                                                                                                                           },
-                                                                                                                                        },
+                                                                                                                                        ],
                                                                                                                                     },
                                                                                                                                 },
                                                                                                                               ],
@@ -11928,32 +12007,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                       $: 'identity.ownDids',
                                                                                                                                                     },
                                                                                                                                                   onSignal:
-                                                                                                                                                    {
-                                                                                                                                                      $if: {
-                                                                                                                                                        condition:
+                                                                                                                                                    [
+                                                                                                                                                      {
+                                                                                                                                                        $invoke:
+                                                                                                                                                          'viewState.holdReactionOrder',
+                                                                                                                                                        args: [
                                                                                                                                                           {
-                                                                                                                                                            $: 'arg == null',
+                                                                                                                                                            $: 'reply.id',
                                                                                                                                                           },
-                                                                                                                                                        then: {
-                                                                                                                                                          $invoke:
-                                                                                                                                                            'ops.core.withdrawSignal',
-                                                                                                                                                          args: [
+                                                                                                                                                          {
+                                                                                                                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply.id] }).map(t, t.id)',
+                                                                                                                                                          },
+                                                                                                                                                        ],
+                                                                                                                                                      },
+                                                                                                                                                      {
+                                                                                                                                                        $if: {
+                                                                                                                                                          condition:
                                                                                                                                                             {
-                                                                                                                                                              $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                              $: 'arg == null',
                                                                                                                                                             },
-                                                                                                                                                          ],
-                                                                                                                                                        },
-                                                                                                                                                        else: {
-                                                                                                                                                          $invoke:
-                                                                                                                                                            'ops.core.upsertSignal',
-                                                                                                                                                          args: [
-                                                                                                                                                            {
-                                                                                                                                                              $: '{ node: reply.id, signalType: replySig.id, value: arg }',
-                                                                                                                                                            },
-                                                                                                                                                          ],
+                                                                                                                                                          then: {
+                                                                                                                                                            $invoke:
+                                                                                                                                                              'ops.core.withdrawSignal',
+                                                                                                                                                            args: [
+                                                                                                                                                              {
+                                                                                                                                                                $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                              },
+                                                                                                                                                            ],
+                                                                                                                                                          },
+                                                                                                                                                          else: {
+                                                                                                                                                            $invoke:
+                                                                                                                                                              'ops.core.upsertSignal',
+                                                                                                                                                            args: [
+                                                                                                                                                              {
+                                                                                                                                                                $: '{ node: reply.id, signalType: replySig.id, value: arg }',
+                                                                                                                                                              },
+                                                                                                                                                            ],
+                                                                                                                                                          },
                                                                                                                                                         },
                                                                                                                                                       },
-                                                                                                                                                    },
+                                                                                                                                                    ],
                                                                                                                                                 },
                                                                                                                                             },
                                                                                                                                           ],
@@ -12113,7 +12206,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                               {
                                                                                                                                 items:
                                                                                                                                   {
-                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids })',
+                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply.id] })',
                                                                                                                                   },
                                                                                                                                 as: 'replySig',
                                                                                                                               },
@@ -12382,32 +12475,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                             $: 'identity.ownDids',
                                                                                                                                                           },
                                                                                                                                                         onSignal:
-                                                                                                                                                          {
-                                                                                                                                                            $if: {
-                                                                                                                                                              condition:
+                                                                                                                                                          [
+                                                                                                                                                            {
+                                                                                                                                                              $invoke:
+                                                                                                                                                                'viewState.holdReactionOrder',
+                                                                                                                                                              args: [
                                                                                                                                                                 {
-                                                                                                                                                                  $: 'arg == null',
+                                                                                                                                                                  $: 'reply.id',
                                                                                                                                                                 },
-                                                                                                                                                              then: {
-                                                                                                                                                                $invoke:
-                                                                                                                                                                  'ops.core.withdrawSignal',
-                                                                                                                                                                args: [
+                                                                                                                                                                {
+                                                                                                                                                                  $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply.id] }).map(t, t.id)',
+                                                                                                                                                                },
+                                                                                                                                                              ],
+                                                                                                                                                            },
+                                                                                                                                                            {
+                                                                                                                                                              $if: {
+                                                                                                                                                                condition:
                                                                                                                                                                   {
-                                                                                                                                                                    $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                                    $: 'arg == null',
                                                                                                                                                                   },
-                                                                                                                                                                ],
-                                                                                                                                                              },
-                                                                                                                                                              else: {
-                                                                                                                                                                $invoke:
-                                                                                                                                                                  'ops.core.upsertSignal',
-                                                                                                                                                                args: [
-                                                                                                                                                                  {
-                                                                                                                                                                    $: '{ node: reply.id, signalType: replySig.id, value: arg }',
-                                                                                                                                                                  },
-                                                                                                                                                                ],
+                                                                                                                                                                then: {
+                                                                                                                                                                  $invoke:
+                                                                                                                                                                    'ops.core.withdrawSignal',
+                                                                                                                                                                  args: [
+                                                                                                                                                                    {
+                                                                                                                                                                      $: '{ node: reply.id, signalType: replySig.id }',
+                                                                                                                                                                    },
+                                                                                                                                                                  ],
+                                                                                                                                                                },
+                                                                                                                                                                else: {
+                                                                                                                                                                  $invoke:
+                                                                                                                                                                    'ops.core.upsertSignal',
+                                                                                                                                                                  args: [
+                                                                                                                                                                    {
+                                                                                                                                                                      $: '{ node: reply.id, signalType: replySig.id, value: arg }',
+                                                                                                                                                                    },
+                                                                                                                                                                  ],
+                                                                                                                                                                },
                                                                                                                                                               },
                                                                                                                                                             },
-                                                                                                                                                          },
+                                                                                                                                                          ],
                                                                                                                                                       },
                                                                                                                                                   },
                                                                                                                                                 ],
@@ -14351,7 +14458,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                               $if: {
                                                                                                                                                                 condition:
                                                                                                                                                                   {
-                                                                                                                                                                    $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                    $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                                                                                   },
                                                                                                                                                                 then: {
                                                                                                                                                                   $invoke:
@@ -14640,7 +14747,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                               {
                                                                                                                                                                                 items:
                                                                                                                                                                                   {
-                                                                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                                                                                    $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, limit: 4, order: viewState.reactionOrders[reply2.id] })',
                                                                                                                                                                                   },
                                                                                                                                                                                 as: 'reply2Sig',
                                                                                                                                                                               },
@@ -14934,32 +15041,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                       $: 'reply2Sig.name',
                                                                                                                                                                                                     },
                                                                                                                                                                                                   onPress:
-                                                                                                                                                                                                    {
-                                                                                                                                                                                                      $if: {
-                                                                                                                                                                                                        condition:
+                                                                                                                                                                                                    [
+                                                                                                                                                                                                      {
+                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                          'viewState.holdReactionOrder',
+                                                                                                                                                                                                        args: [
                                                                                                                                                                                                           {
-                                                                                                                                                                                                            $: '(count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) == null',
+                                                                                                                                                                                                            $: 'reply2.id',
                                                                                                                                                                                                           },
-                                                                                                                                                                                                        then: {
-                                                                                                                                                                                                          $invoke:
-                                                                                                                                                                                                            'ops.core.withdrawSignal',
-                                                                                                                                                                                                          args: [
+                                                                                                                                                                                                          {
+                                                                                                                                                                                                            $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply2.id] }).map(t, t.id)',
+                                                                                                                                                                                                          },
+                                                                                                                                                                                                        ],
+                                                                                                                                                                                                      },
+                                                                                                                                                                                                      {
+                                                                                                                                                                                                        $if: {
+                                                                                                                                                                                                          condition:
                                                                                                                                                                                                             {
-                                                                                                                                                                                                              $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                              $: '(count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) == null',
                                                                                                                                                                                                             },
-                                                                                                                                                                                                          ],
-                                                                                                                                                                                                        },
-                                                                                                                                                                                                        else: {
-                                                                                                                                                                                                          $invoke:
-                                                                                                                                                                                                            'ops.core.upsertSignal',
-                                                                                                                                                                                                          args: [
-                                                                                                                                                                                                            {
-                                                                                                                                                                                                              $: '{ node: reply2.id, signalType: reply2Sig.id, value: (count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) }',
-                                                                                                                                                                                                            },
-                                                                                                                                                                                                          ],
+                                                                                                                                                                                                          then: {
+                                                                                                                                                                                                            $invoke:
+                                                                                                                                                                                                              'ops.core.withdrawSignal',
+                                                                                                                                                                                                            args: [
+                                                                                                                                                                                                              {
+                                                                                                                                                                                                                $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                              },
+                                                                                                                                                                                                            ],
+                                                                                                                                                                                                          },
+                                                                                                                                                                                                          else: {
+                                                                                                                                                                                                            $invoke:
+                                                                                                                                                                                                              'ops.core.upsertSignal',
+                                                                                                                                                                                                            args: [
+                                                                                                                                                                                                              {
+                                                                                                                                                                                                                $: '{ node: reply2.id, signalType: reply2Sig.id, value: (count(filter(filter(reply2.signals, { signalTypeId: reply2Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply2Sig.rangeMax) }',
+                                                                                                                                                                                                              },
+                                                                                                                                                                                                            ],
+                                                                                                                                                                                                          },
                                                                                                                                                                                                         },
                                                                                                                                                                                                       },
-                                                                                                                                                                                                    },
+                                                                                                                                                                                                    ],
                                                                                                                                                                                                 },
                                                                                                                                                                                             },
                                                                                                                                                                                           ],
@@ -15313,32 +15434,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                   $: 'identity.ownDids',
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               onSignal:
-                                                                                                                                                                                                                {
-                                                                                                                                                                                                                  $if: {
-                                                                                                                                                                                                                    condition:
+                                                                                                                                                                                                                [
+                                                                                                                                                                                                                  {
+                                                                                                                                                                                                                    $invoke:
+                                                                                                                                                                                                                      'viewState.holdReactionOrder',
+                                                                                                                                                                                                                    args: [
                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                        $: 'arg == null',
+                                                                                                                                                                                                                        $: 'reply2.id',
                                                                                                                                                                                                                       },
-                                                                                                                                                                                                                    then: {
-                                                                                                                                                                                                                      $invoke:
-                                                                                                                                                                                                                        'ops.core.withdrawSignal',
-                                                                                                                                                                                                                      args: [
+                                                                                                                                                                                                                      {
+                                                                                                                                                                                                                        $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply2.id] }).map(t, t.id)',
+                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                    ],
+                                                                                                                                                                                                                  },
+                                                                                                                                                                                                                  {
+                                                                                                                                                                                                                    $if: {
+                                                                                                                                                                                                                      condition:
                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                          $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                                          $: 'arg == null',
                                                                                                                                                                                                                         },
-                                                                                                                                                                                                                      ],
-                                                                                                                                                                                                                    },
-                                                                                                                                                                                                                    else: {
-                                                                                                                                                                                                                      $invoke:
-                                                                                                                                                                                                                        'ops.core.upsertSignal',
-                                                                                                                                                                                                                      args: [
-                                                                                                                                                                                                                        {
-                                                                                                                                                                                                                          $: '{ node: reply2.id, signalType: reply2Sig.id, value: arg }',
-                                                                                                                                                                                                                        },
-                                                                                                                                                                                                                      ],
+                                                                                                                                                                                                                      then: {
+                                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                                          'ops.core.withdrawSignal',
+                                                                                                                                                                                                                        args: [
+                                                                                                                                                                                                                          {
+                                                                                                                                                                                                                            $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                        ],
+                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                      else: {
+                                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                                          'ops.core.upsertSignal',
+                                                                                                                                                                                                                        args: [
+                                                                                                                                                                                                                          {
+                                                                                                                                                                                                                            $: '{ node: reply2.id, signalType: reply2Sig.id, value: arg }',
+                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                        ],
+                                                                                                                                                                                                                      },
                                                                                                                                                                                                                     },
                                                                                                                                                                                                                   },
-                                                                                                                                                                                                                },
+                                                                                                                                                                                                                ],
                                                                                                                                                                                                             },
                                                                                                                                                                                                         },
                                                                                                                                                                                                       ],
@@ -15501,7 +15636,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                           {
                                                                                                                                                                                             items:
                                                                                                                                                                                               {
-                                                                                                                                                                                                $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids })',
+                                                                                                                                                                                                $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply2.id] })',
                                                                                                                                                                                               },
                                                                                                                                                                                             as: 'reply2Sig',
                                                                                                                                                                                           },
@@ -15770,32 +15905,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                         $: 'identity.ownDids',
                                                                                                                                                                                                                       },
                                                                                                                                                                                                                     onSignal:
-                                                                                                                                                                                                                      {
-                                                                                                                                                                                                                        $if: {
-                                                                                                                                                                                                                          condition:
+                                                                                                                                                                                                                      [
+                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                          $invoke:
+                                                                                                                                                                                                                            'viewState.holdReactionOrder',
+                                                                                                                                                                                                                          args: [
                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                              $: 'arg == null',
+                                                                                                                                                                                                                              $: 'reply2.id',
                                                                                                                                                                                                                             },
-                                                                                                                                                                                                                          then: {
-                                                                                                                                                                                                                            $invoke:
-                                                                                                                                                                                                                              'ops.core.withdrawSignal',
-                                                                                                                                                                                                                            args: [
+                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                              $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply2.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply2.id] }).map(t, t.id)',
+                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                          ],
+                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                          $if: {
+                                                                                                                                                                                                                            condition:
                                                                                                                                                                                                                               {
-                                                                                                                                                                                                                                $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                                                $: 'arg == null',
                                                                                                                                                                                                                               },
-                                                                                                                                                                                                                            ],
-                                                                                                                                                                                                                          },
-                                                                                                                                                                                                                          else: {
-                                                                                                                                                                                                                            $invoke:
-                                                                                                                                                                                                                              'ops.core.upsertSignal',
-                                                                                                                                                                                                                            args: [
-                                                                                                                                                                                                                              {
-                                                                                                                                                                                                                                $: '{ node: reply2.id, signalType: reply2Sig.id, value: arg }',
-                                                                                                                                                                                                                              },
-                                                                                                                                                                                                                            ],
+                                                                                                                                                                                                                            then: {
+                                                                                                                                                                                                                              $invoke:
+                                                                                                                                                                                                                                'ops.core.withdrawSignal',
+                                                                                                                                                                                                                              args: [
+                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                  $: '{ node: reply2.id, signalType: reply2Sig.id }',
+                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                              ],
+                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                            else: {
+                                                                                                                                                                                                                              $invoke:
+                                                                                                                                                                                                                                'ops.core.upsertSignal',
+                                                                                                                                                                                                                              args: [
+                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                  $: '{ node: reply2.id, signalType: reply2Sig.id, value: arg }',
+                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                              ],
+                                                                                                                                                                                                                            },
                                                                                                                                                                                                                           },
                                                                                                                                                                                                                         },
-                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                      ],
                                                                                                                                                                                                                   },
                                                                                                                                                                                                               },
                                                                                                                                                                                                             ],
@@ -17841,7 +17990,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                         $if: {
                                                                                                                                                                                                                           condition:
                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                              $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                                                                              $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           then: {
                                                                                                                                                                                                                             $invoke:
@@ -18130,7 +18279,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                         {
                                                                                                                                                                                                                                           items:
                                                                                                                                                                                                                                             {
-                                                                                                                                                                                                                                              $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, limit: 4 })',
+                                                                                                                                                                                                                                              $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, limit: 4, order: viewState.reactionOrders[reply3.id] })',
                                                                                                                                                                                                                                             },
                                                                                                                                                                                                                                           as: 'reply3Sig',
                                                                                                                                                                                                                                         },
@@ -18424,32 +18573,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                 $: 'reply3Sig.name',
                                                                                                                                                                                                                                                               },
                                                                                                                                                                                                                                                             onPress:
-                                                                                                                                                                                                                                                              {
-                                                                                                                                                                                                                                                                $if: {
-                                                                                                                                                                                                                                                                  condition:
+                                                                                                                                                                                                                                                              [
+                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                  $invoke:
+                                                                                                                                                                                                                                                                    'viewState.holdReactionOrder',
+                                                                                                                                                                                                                                                                  args: [
                                                                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                                                                      $: '(count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) == null',
+                                                                                                                                                                                                                                                                      $: 'reply3.id',
                                                                                                                                                                                                                                                                     },
-                                                                                                                                                                                                                                                                  then: {
-                                                                                                                                                                                                                                                                    $invoke:
-                                                                                                                                                                                                                                                                      'ops.core.withdrawSignal',
-                                                                                                                                                                                                                                                                    args: [
+                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                      $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply3.id] }).map(t, t.id)',
+                                                                                                                                                                                                                                                                    },
+                                                                                                                                                                                                                                                                  ],
+                                                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                  $if: {
+                                                                                                                                                                                                                                                                    condition:
                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                        $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                        $: '(count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) == null',
                                                                                                                                                                                                                                                                       },
-                                                                                                                                                                                                                                                                    ],
-                                                                                                                                                                                                                                                                  },
-                                                                                                                                                                                                                                                                  else: {
-                                                                                                                                                                                                                                                                    $invoke:
-                                                                                                                                                                                                                                                                      'ops.core.upsertSignal',
-                                                                                                                                                                                                                                                                    args: [
-                                                                                                                                                                                                                                                                      {
-                                                                                                                                                                                                                                                                        $: '{ node: reply3.id, signalType: reply3Sig.id, value: (count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) }',
-                                                                                                                                                                                                                                                                      },
-                                                                                                                                                                                                                                                                    ],
+                                                                                                                                                                                                                                                                    then: {
+                                                                                                                                                                                                                                                                      $invoke:
+                                                                                                                                                                                                                                                                        'ops.core.withdrawSignal',
+                                                                                                                                                                                                                                                                      args: [
+                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                          $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                                                                      ],
+                                                                                                                                                                                                                                                                    },
+                                                                                                                                                                                                                                                                    else: {
+                                                                                                                                                                                                                                                                      $invoke:
+                                                                                                                                                                                                                                                                        'ops.core.upsertSignal',
+                                                                                                                                                                                                                                                                      args: [
+                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                          $: '{ node: reply3.id, signalType: reply3Sig.id, value: (count(filter(filter(reply3.signals, { signalTypeId: reply3Sig.id, author: { not: identity.mutedDids } }), { author: identity.ownDids })) ? null : reply3Sig.rangeMax) }',
+                                                                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                                                                      ],
+                                                                                                                                                                                                                                                                    },
                                                                                                                                                                                                                                                                   },
                                                                                                                                                                                                                                                                 },
-                                                                                                                                                                                                                                                              },
+                                                                                                                                                                                                                                                              ],
                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                     ],
@@ -18803,32 +18966,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                             $: 'identity.ownDids',
                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                         onSignal:
-                                                                                                                                                                                                                                                                          {
-                                                                                                                                                                                                                                                                            $if: {
-                                                                                                                                                                                                                                                                              condition:
+                                                                                                                                                                                                                                                                          [
+                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                              $invoke:
+                                                                                                                                                                                                                                                                                'viewState.holdReactionOrder',
+                                                                                                                                                                                                                                                                              args: [
                                                                                                                                                                                                                                                                                 {
-                                                                                                                                                                                                                                                                                  $: 'arg == null',
+                                                                                                                                                                                                                                                                                  $: 'reply3.id',
                                                                                                                                                                                                                                                                                 },
-                                                                                                                                                                                                                                                                              then: {
-                                                                                                                                                                                                                                                                                $invoke:
-                                                                                                                                                                                                                                                                                  'ops.core.withdrawSignal',
-                                                                                                                                                                                                                                                                                args: [
+                                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                                  $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply3.id] }).map(t, t.id)',
+                                                                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                                                                              ],
+                                                                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                              $if: {
+                                                                                                                                                                                                                                                                                condition:
                                                                                                                                                                                                                                                                                   {
-                                                                                                                                                                                                                                                                                    $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                                    $: 'arg == null',
                                                                                                                                                                                                                                                                                   },
-                                                                                                                                                                                                                                                                                ],
-                                                                                                                                                                                                                                                                              },
-                                                                                                                                                                                                                                                                              else: {
-                                                                                                                                                                                                                                                                                $invoke:
-                                                                                                                                                                                                                                                                                  'ops.core.upsertSignal',
-                                                                                                                                                                                                                                                                                args: [
-                                                                                                                                                                                                                                                                                  {
-                                                                                                                                                                                                                                                                                    $: '{ node: reply3.id, signalType: reply3Sig.id, value: arg }',
-                                                                                                                                                                                                                                                                                  },
-                                                                                                                                                                                                                                                                                ],
+                                                                                                                                                                                                                                                                                then: {
+                                                                                                                                                                                                                                                                                  $invoke:
+                                                                                                                                                                                                                                                                                    'ops.core.withdrawSignal',
+                                                                                                                                                                                                                                                                                  args: [
+                                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                                      $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                                    },
+                                                                                                                                                                                                                                                                                  ],
+                                                                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                                                                                else: {
+                                                                                                                                                                                                                                                                                  $invoke:
+                                                                                                                                                                                                                                                                                    'ops.core.upsertSignal',
+                                                                                                                                                                                                                                                                                  args: [
+                                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                                      $: '{ node: reply3.id, signalType: reply3Sig.id, value: arg }',
+                                                                                                                                                                                                                                                                                    },
+                                                                                                                                                                                                                                                                                  ],
+                                                                                                                                                                                                                                                                                },
                                                                                                                                                                                                                                                                               },
                                                                                                                                                                                                                                                                             },
-                                                                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                                                                          ],
                                                                                                                                                                                                                                                                       },
                                                                                                                                                                                                                                                                   },
                                                                                                                                                                                                                                                                 ],
@@ -18991,7 +19168,7 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                     {
                                                                                                                                                                                                                                                       items:
                                                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                                                          $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids })',
+                                                                                                                                                                                                                                                          $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply3.id] })',
                                                                                                                                                                                                                                                         },
                                                                                                                                                                                                                                                       as: 'reply3Sig',
                                                                                                                                                                                                                                                     },
@@ -19260,32 +19437,46 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                                                                                   $: 'identity.ownDids',
                                                                                                                                                                                                                                                                                 },
                                                                                                                                                                                                                                                                               onSignal:
-                                                                                                                                                                                                                                                                                {
-                                                                                                                                                                                                                                                                                  $if: {
-                                                                                                                                                                                                                                                                                    condition:
+                                                                                                                                                                                                                                                                                [
+                                                                                                                                                                                                                                                                                  {
+                                                                                                                                                                                                                                                                                    $invoke:
+                                                                                                                                                                                                                                                                                      'viewState.holdReactionOrder',
+                                                                                                                                                                                                                                                                                    args: [
                                                                                                                                                                                                                                                                                       {
-                                                                                                                                                                                                                                                                                        $: 'arg == null',
+                                                                                                                                                                                                                                                                                        $: 'reply3.id',
                                                                                                                                                                                                                                                                                       },
-                                                                                                                                                                                                                                                                                    then: {
-                                                                                                                                                                                                                                                                                      $invoke:
-                                                                                                                                                                                                                                                                                        'ops.core.withdrawSignal',
-                                                                                                                                                                                                                                                                                      args: [
+                                                                                                                                                                                                                                                                                      {
+                                                                                                                                                                                                                                                                                        $: 'signalTypesByUse({ types: local.signalTypes.filter(t, !t.retired), signals: reply3.signals, muted: identity.mutedDids, order: viewState.reactionOrders[reply3.id] }).map(t, t.id)',
+                                                                                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                                                                                    ],
+                                                                                                                                                                                                                                                                                  },
+                                                                                                                                                                                                                                                                                  {
+                                                                                                                                                                                                                                                                                    $if: {
+                                                                                                                                                                                                                                                                                      condition:
                                                                                                                                                                                                                                                                                         {
-                                                                                                                                                                                                                                                                                          $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                                          $: 'arg == null',
                                                                                                                                                                                                                                                                                         },
-                                                                                                                                                                                                                                                                                      ],
-                                                                                                                                                                                                                                                                                    },
-                                                                                                                                                                                                                                                                                    else: {
-                                                                                                                                                                                                                                                                                      $invoke:
-                                                                                                                                                                                                                                                                                        'ops.core.upsertSignal',
-                                                                                                                                                                                                                                                                                      args: [
-                                                                                                                                                                                                                                                                                        {
-                                                                                                                                                                                                                                                                                          $: '{ node: reply3.id, signalType: reply3Sig.id, value: arg }',
-                                                                                                                                                                                                                                                                                        },
-                                                                                                                                                                                                                                                                                      ],
+                                                                                                                                                                                                                                                                                      then: {
+                                                                                                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                                                                                                          'ops.core.withdrawSignal',
+                                                                                                                                                                                                                                                                                        args: [
+                                                                                                                                                                                                                                                                                          {
+                                                                                                                                                                                                                                                                                            $: '{ node: reply3.id, signalType: reply3Sig.id }',
+                                                                                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                                                                                        ],
+                                                                                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                                                                                      else: {
+                                                                                                                                                                                                                                                                                        $invoke:
+                                                                                                                                                                                                                                                                                          'ops.core.upsertSignal',
+                                                                                                                                                                                                                                                                                        args: [
+                                                                                                                                                                                                                                                                                          {
+                                                                                                                                                                                                                                                                                            $: '{ node: reply3.id, signalType: reply3Sig.id, value: arg }',
+                                                                                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                                                                                        ],
+                                                                                                                                                                                                                                                                                      },
                                                                                                                                                                                                                                                                                     },
                                                                                                                                                                                                                                                                                   },
-                                                                                                                                                                                                                                                                                },
+                                                                                                                                                                                                                                                                                ],
                                                                                                                                                                                                                                                                             },
                                                                                                                                                                                                                                                                         },
                                                                                                                                                                                                                                                                       ],
@@ -22766,7 +22957,7 @@ export const seedBundles: Bundle[] = [
                                         source: 'vocabulary',
                                         options: {
                                           buckets: {
-                                            $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceStore.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
+                                            $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
                                           },
                                         },
                                       },
@@ -29787,7 +29978,7 @@ export const seedBundles: Bundle[] = [
                     type: '$if',
                     props: {
                       condition: {
-                        $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' && sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes))) == 0 && count(spaceStore.policy.sentences) == 0",
+                        $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' && sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(datasetStore.currentDatasetEntities, { name: n }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes))) == 0 && count(spaceSettings.policy.sentences) == 0",
                       },
                       then: {
                         type: 'we-text',
@@ -30718,7 +30909,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: 'we-text',
                                     props: { color: 'text-muted' },
-                                    children: [{ $: 'count(spaceStore.policy.sentences)' }],
+                                    children: [{ $: 'count(spaceSettings.policy.sentences)' }],
                                   },
                                 ],
                               },
@@ -30727,14 +30918,14 @@ export const seedBundles: Bundle[] = [
                           {
                             type: '$if',
                             props: {
-                              condition: { $: 'count(spaceStore.policy.sentences) > 0' },
+                              condition: { $: 'count(spaceSettings.policy.sentences) > 0' },
                               then: {
                                 type: 'Grid',
                                 props: { minChildWidth: '240px', gap: '300' },
                                 children: [
                                   {
                                     type: '$each',
-                                    props: { items: { $: 'spaceStore.policy.sentences' }, as: 'rule' },
+                                    props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'rule' },
                                     children: [
                                       {
                                         type: 'we-button',
@@ -33303,7 +33494,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'templateStore.brand.mark' },
+                            src: { $: 'appearance.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -33313,7 +33504,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight', truncate: true },
-                          children: [{ $: 'templateStore.brand.name' }],
+                          children: [{ $: 'appearance.brand.name' }],
                         },
                       ],
                     },

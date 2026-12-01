@@ -243,7 +243,7 @@ them in.
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
 posting. The refusal arrives at the handler's onError with the reason as result.message, and the person
 is told in a toast either way. To hide a control the viewer may not use, ask can():
-{ "$": "can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })" }
+{ "$": "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })" }
 Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
 
 Expressions:
@@ -265,7 +265,7 @@ References — what a name starts from:
 A plain string in an expression is ALWAYS a literal: 'item.name' is five words, item.name is a read.
 A plain string in a PROP or in children is text too: "$item.name" renders those ten characters. A
 reference is always written { "$": "item.name" }; the validator rejects the old string spelling.
-A store's actions are unreachable — spaceStore.markRead reads as nothing; only $invoke calls.
+An action is unreachable in an expression — identity.markRead reads as nothing; only $invoke calls.
 
 Operators, in JavaScript's spelling and precedence:
   == !=                          strict equality

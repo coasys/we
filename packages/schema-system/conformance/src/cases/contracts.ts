@@ -409,6 +409,17 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   workflows: withWorkflows(COMMUNITY),
   // The garden inside an app with pages of its own, beside a module with a panel.
   app: WITH_APP,
+  // Somebody who answers "no" to every prompt the host puts to them, and somebody who answers "yes".
+  declines: { ...COMMUNITY, prompts: 'decline' },
+  accepts: { ...COMMUNITY, prompts: 'accept' },
+  // Somebody whose own settings the host already keeps, as it does for anybody past their first run.
+  settled: {
+    ...COMMUNITY,
+    own: [
+      ...COMMUNITY.own!,
+      { entity: 'AgentSettings', id: 'urn:example:settings', fields: { currentTemplateId: 'default' } },
+    ],
+  },
   // The same, with a state that asks two people to agree: the host keeps a workflow of its states too.
   'task-flow': withWorkflows(
     withVocabulary(null, [
@@ -1571,6 +1582,140 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['shell.moduleLaunchers'],
     action: 'shell.launchModule',
     args: ['sketch:pad'],
+  }),
+  // ── additions ─────────────────────────────────────────────────────────────
+  c({
+    id: 'navigation.join-asks-first',
+    contract: 'navigation',
+    note: 'A template asking to join a space waits on the host’s prompt; refused, nothing changes and nothing happens.',
+    world: 'declines',
+    address: '/space/garden',
+    observe: [...ADDRESS, 'navigation.spacePath', 'navigation.mySpaces'],
+    action: 'navigation.joinSpace',
+    args: ['inmemory://orchard'],
+  }),
+  c({
+    id: 'navigation.join-agreed',
+    contract: 'navigation',
+    note: 'Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.',
+    world: 'accepts',
+    address: '/space/garden',
+    observe: [...ADDRESS, 'navigation.spacePath', 'navigation.mySpaces'],
+    action: 'navigation.joinSpace',
+    args: ['inmemory://orchard'],
+  }),
+  c({
+    id: 'view-state.hold-reaction-order',
+    contract: 'view-state',
+    note: 'An order held for a record’s reactions reads back as held, at once.',
+    address: '/space/garden',
+    observe: ['viewState.reactionOrders'],
+    action: 'viewState.holdReactionOrder',
+    args: ['urn:example:post', ['urn:example:vote', 'urn:example:like']],
+  }),
+  c({
+    id: 'view-state.reaction-orders-leave-with-the-address',
+    contract: 'view-state',
+    note: 'Every held order goes when the address changes: a record looked at again is drawn by use.',
+    address: '/space/garden',
+    setup: [{ action: 'viewState.holdReactionOrder', args: ['urn:example:post', ['urn:example:like']] }],
+    observe: ['viewState.reactionOrders'],
+    action: 'navigation.setParam',
+    args: ['card', 'urn:example:other'],
+  }),
+  c({
+    id: 'identity.mark-read',
+    contract: 'identity',
+    note: 'This person reading a node of the space on screen moves its marker there.',
+    address: '/space/garden',
+    observe: ['identity.readMarkers'],
+    action: 'identity.markRead',
+    args: ['urn:example:garden-plan'],
+  }),
+  c({
+    id: 'identity.update-own-profile',
+    contract: 'identity',
+    note: 'This person changing what they say about themselves changes the fields given and no others.',
+    address: '/space/garden',
+    observe: ['identity.ownProfile'],
+    action: 'identity.updateOwnProfile',
+    args: [{ handle: 'mae.r', bio: 'Keeps bees.' }],
+  }),
+  c({
+    id: 'identity.set-own-profile-image',
+    contract: 'identity',
+    note: 'This person choosing a picture of themselves sets it.',
+    address: '/space/garden',
+    observe: ['identity.ownProfile'],
+    action: 'identity.setOwnProfileImage',
+    args: [
+      'avatar',
+      {
+        $file: {
+          name: 'me.png',
+          type: 'image/png',
+          base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        },
+      },
+    ],
+  }),
+  c({
+    id: 'identity.remove-own-profile-image',
+    contract: 'identity',
+    note: 'This person taking their picture away leaves none.',
+    address: '/space/garden',
+    setup: [
+      {
+        action: 'identity.setOwnProfileImage',
+        args: [
+          'avatar',
+          {
+            $file: {
+              name: 'me.png',
+              type: 'image/png',
+              base64:
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            },
+          },
+        ],
+      },
+    ],
+    observe: ['identity.ownProfile'],
+    action: 'identity.setOwnProfileImage',
+    args: ['avatar', null],
+  }),
+  c({
+    id: 'identity.update-own-location',
+    contract: 'identity',
+    note: 'This person saying where they are.',
+    address: '/space/garden',
+    observe: ['identity.ownProfile'],
+    action: 'identity.updateOwnLocation',
+    args: [{ latitude: 51.5, longitude: -0.12, city: 'London', country: 'United Kingdom' }],
+  }),
+  c({
+    id: 'space-settings.policy',
+    contract: 'space-settings',
+    note: 'The policy of the space on screen as this person reads it: the rules, and the roles they hold.',
+    address: '/space/garden',
+    observe: ['spaceSettings.policy'],
+  }),
+  c({
+    id: 'appearance.brand',
+    contract: 'appearance',
+    note: 'The app in use, as it names and draws itself: which app that is is the host’s, so the case pins what a brand holds.',
+    address: '/space/garden',
+    observe: ['appearance.brand'],
+  }),
+  c({
+    id: 'appearance.theme-mode',
+    contract: 'appearance',
+    note: 'Choosing the dark side of themes, read at once.',
+    world: 'settled',
+    address: '/space/garden',
+    observe: ['appearance.themeMode'],
+    action: 'appearance.setThemeMode',
+    args: ['dark'],
   }),
 ];
 

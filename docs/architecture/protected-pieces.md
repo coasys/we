@@ -62,9 +62,9 @@ drawing its own sign-in screen relies on that, so `?safe` must keep working befo
 
 ## The safety prompts
 
-`core:consentPrompt`, `consentSecret`, `installPrompt`, `bundlePrompt`, `destructivePrompt`, `screenSource` and
-`removeAccount` ask a person a question whose answer protects them. Three things keep them the
-host's:
+`core:consentPrompt`, `consentSecret`, `installPrompt`, `bundlePrompt`, `destructivePrompt`, `joinPrompt`,
+`screenSource` and `removeAccount` ask a person a question whose answer protects them. Three things
+keep them the host's:
 
 1. **Nothing can replace them.** The slot registry refuses `replace`, `remove` and re-`register` for
    anything in `PROTECTED_SLOTS`. A seed white-labels the rest of the chrome; it is refused these.
@@ -99,6 +99,14 @@ question from the action and its arguments, never from the template. Taking back
 and is refused when somebody else has built on the post. Chrome is judged without
 this rule (`asHostChrome`): its bag has no host prompt in front of it, so its own dialog is the
 only question.
+
+**Joining asks too.** `navigation.joinSpace`, called by a stranger's template or app, waits on the
+host's join prompt (`core:joinPrompt`), which names the space as the link resolves it and says that
+joining shares who the person is with its members. Nothing changes until they agree, and a refusal
+answers the template as a blocked action does. It is marked on the member (`joinPrompt` in
+`templateSurface.ts`) and enforced where the bag is built, as the destructive prompt is, so no
+caller can leave it out. WE's own join dialog and the marketplace join through the chrome bag, on
+the press of WE's own button, and are not asked twice.
 
 ## The way out
 
