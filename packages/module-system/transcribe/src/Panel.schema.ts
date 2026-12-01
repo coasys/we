@@ -166,14 +166,14 @@ const TRANSCRIPT_HAS_MORE = `count(local.utterances) >= ${'modules.transcribe.tr
  */
 export const INTERPRETATION_SUBJECT_EXPR =
   'navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
-  'spaceStore.root)';
+  'spaceSettings.currentSpace.root)';
 
 /**
  * Whether the panel is showing the messages outside calls — the space's own collection — rather
  * than a call. That collection is the community's, so its switch and chips are only for somebody
  * who administers the space; a call's are for whoever is in it.
  */
-const SUBJECT_IS_SPACE = `spaceStore.root && (${INTERPRETATION_SUBJECT_EXPR}) == spaceStore.root`;
+const SUBJECT_IS_SPACE = `spaceSettings.currentSpace.root && (${INTERPRETATION_SUBJECT_EXPR}) == spaceSettings.currentSpace.root`;
 const INTERPRETATION_SUBJECT = { $: INTERPRETATION_SUBJECT_EXPR };
 
 /**
@@ -2282,7 +2282,7 @@ const recognisedCard: SchemaNode = {
       props: { variant: 'footnote', color: 'text-muted' },
       children: [
         {
-          $: `count(local.madeIn) ? (first(local.madeIn).id == spaceStore.root ? 'First found in messages outside calls' : 'First found in ' + (first(local.madeIn).title ? first(local.madeIn).title : 'another call')) : 'Already in the space'`,
+          $: `count(local.madeIn) ? (first(local.madeIn).id == spaceSettings.currentSpace.root ? 'First found in messages outside calls' : 'First found in ' + (first(local.madeIn).title ? first(local.madeIn).title : 'another call')) : 'Already in the space'`,
         },
       ],
     },

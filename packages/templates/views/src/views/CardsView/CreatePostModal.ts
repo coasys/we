@@ -10,6 +10,6 @@ import { composerModal } from '@we/template-kit';
 export const createPostModal = composerModal({
   title: 'Create Post',
   openLocal: 'createPostOpen',
-  writes: { kind: 'post', container: { $: 'spaceStore.root' } },
+  writes: { kind: 'post', container: { $: 'spaceSettings.currentSpace.root' } },
   saveLabel: 'Post',
 });

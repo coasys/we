@@ -220,7 +220,7 @@ const INTERPRETABLE = { $: 'shapeStore.interpretationCandidates' };
 const SCOPE_PARAM = 'scope';
 const SCOPE = `navigation.params.${SCOPE_PARAM}`;
 /** The record the scope names, or empty for none. */
-const SCOPE_RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceStore.root : ${SCOPE} ? ${SCOPE} : '')`;
+const SCOPE_RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceSettings.currentSpace.root : ${SCOPE} ? ${SCOPE} : '')`;
 const FROM_PARAM = 'from';
 const FROM_MODE = `navigation.params.${FROM_PARAM}`;
 const FROM_DIM = `(${SCOPE_RECORD}) && ${FROM_MODE} == 'dim'`;
@@ -1706,7 +1706,10 @@ const canvas: SchemaNode = {
           placements its own, the cards the space collection's children, suggestions marked, lines
           drawn and routed per canvas, the counts on each footer. See `canvasSeedOptions` in the kit.
         */
-        ...canvasSeedOptions({ canvas: SPACE_CANVAS, members: { id: { $: 'spaceStore.root' }, via: 'children' } }),
+        ...canvasSeedOptions({
+          canvas: SPACE_CANVAS,
+          members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
+        }),
         // The lens, hiding: only what the conversation in scope produced — the cards the dimming
         // rule below names, put away instead. See `SCOPE_PARAM`.
         hideWhere: FROM_LENS.hideWhere,
@@ -2797,7 +2800,7 @@ const eventList: SchemaNode = {
             startDate: { $: "local.day + 'T' + local.draftTime" },
             description: { $: 'local.draftDescription' },
           },
-          { parent: { id: { $: 'spaceStore.root' }, relation: 'children', entity: 'CollectionBlock' } },
+          { parent: { id: { $: 'spaceSettings.currentSpace.root' }, relation: 'children', entity: 'CollectionBlock' } },
         ],
       },
     }),
@@ -3113,7 +3116,7 @@ const calendarRoute: RouteSchema = {
               would not resolve and the read would quietly widen — see above. A space made before
               spaces had a collection is the only one without, and it has nothing filed there to show.
             */
-            condition: { $: 'spaceStore.root' },
+            condition: { $: 'spaceSettings.currentSpace.root' },
             then: {
               type: 'Column',
               props: { width: '100%', gap: '400', ...ROUTE_BAND },
@@ -3164,7 +3167,7 @@ const calendarRoute: RouteSchema = {
                 events: {
                   entity: 'EventBlock',
                   // The space's, whichever call settled on them — see the gate above.
-                  scope: anchorScope({ $: 'spaceStore.root' }),
+                  scope: anchorScope({ $: 'spaceSettings.currentSpace.root' }),
                   order: { startDate: 'asc' },
                   limit: 200,
                   // The place, and the reactions the row's counts read. `responses` needs no include —
@@ -3674,7 +3677,7 @@ export const workshopTemplate: TemplateSchema = {
           keyPanel({
             call: SPACE_CANVAS,
             callExpr: SPACE_CANVAS_EXPR,
-            members: { $: 'spaceStore.root' },
+            members: { $: 'spaceSettings.currentSpace.root' },
             interpretable: INTERPRETABLE.$,
           }),
         ),

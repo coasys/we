@@ -1049,7 +1049,7 @@ describe('the interpretation panel', () => {
     expect(INTERPRETATION_SUBJECT_EXPR).not.toContain('collectionId');
     // And outside any call, the space's own collection — the messages typed there — so the panel is
     // always about something and never asks somebody to join a call first.
-    expect(INTERPRETATION_SUBJECT_EXPR.endsWith('spaceStore.root)')).toBe(true);
+    expect(INTERPRETATION_SUBJECT_EXPR.endsWith('spaceSettings.currentSpace.root)')).toBe(true);
   });
 
   it('runs a pass over that call rather than over the one this agent is in', () => {
@@ -1689,9 +1689,12 @@ describe('the panel’s reads reach the store', () => {
           : undefined,
       ),
       navigation: namespace((member) => (member === 'params' ? markReactive(() => ({})) : undefined)),
-      spaceStore: namespace((member) => (member === 'root' ? markReactive(() => 'the-space-collection') : undefined)),
       spaceSettings: namespace((member) =>
-        member === 'canAdministerCurrentSpace' ? markReactive(() => admin) : undefined,
+        member === 'canAdministerCurrentSpace'
+          ? markReactive(() => admin)
+          : member === 'currentSpace'
+            ? markReactive(() => ({ root: 'the-space-collection' }))
+            : undefined,
       ),
     });
 
@@ -2235,7 +2238,7 @@ describe('the composer', () => {
     const condition = gate?.props.condition.$ ?? '';
     expect(condition).toContain('navigation.params.call');
     expect(condition).toContain('modules.transcribe.callId');
-    expect(condition).not.toContain('spaceStore.root');
+    expect(condition).not.toContain('spaceSettings.currentSpace.root');
     const send = (composer?.props.onSubmit as { $if: { then: Record<string, unknown>[] } }).$if.then;
     const branch = (send.find((step) => '$if' in step) as { $if: { else: { args: { $: string }[] } } }).$if;
     expect(branch.else.args[0].$).toBe(condition);

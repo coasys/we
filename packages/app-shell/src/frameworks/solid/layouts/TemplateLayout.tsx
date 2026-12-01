@@ -282,7 +282,7 @@ export function TemplateLayout(
 
   /*
     The first screen is drawn once a template is on it and the space the address names is on screen
-    with its collection known (`firstScreenDrawn`) — the moment the Feed, when it is the opening view,
+    with its record there (`firstScreenDrawn`) — the moment the Feed, when it is the opening view,
     has mounted and said it is reading. With nothing waiting, the work held since boot starts now;
     see `shared/firstScreen.ts`.
   */
@@ -290,7 +290,7 @@ export function TemplateLayout(
     const space = stores.datasetStore.currentDataset();
     const drawn = firstScreenDrawn({
       templateId: stores.templateStore.currentTemplate?.id,
-      rootLoaded: stores.spaceStore.rootLoaded(),
+      spaceShown: !stores.datasetStore.isWeSpace() || !!stores.spaceStore.currentSpace(),
       // The router's own address: `routeStore` hears it from an effect below this one, so on the first
       // run it still names no space — which read as "drawn" before any space was on screen.
       segments: location.pathname.split('/').filter(Boolean),

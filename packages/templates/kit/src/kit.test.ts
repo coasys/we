@@ -130,13 +130,13 @@ const portable: Record<string, SchemaNode> = {
   composerModal: composerModal({
     openLocal: 'composeOpen',
     title: 'New post',
-    writes: { kind: 'post', container: { $: 'spaceStore.root' } },
+    writes: { kind: 'post', container: { $: 'spaceSettings.currentSpace.root' } },
   }),
   'composerModal (unguarded)': composerModal({
     openLocal: 'composeOpen',
     title: 'New post',
     guardDraft: false,
-    writes: { kind: 'post', container: { $: 'spaceStore.root' } },
+    writes: { kind: 'post', container: { $: 'spaceSettings.currentSpace.root' } },
   }),
   'formModal (guarded)': formModal({
     open: { $: 'local.formOpen' },
