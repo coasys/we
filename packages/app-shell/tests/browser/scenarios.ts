@@ -3310,6 +3310,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'tone:held-accent': heldAccent,
   // Nothing of its own: for a case that mounts something else into the page, such as a panel.
   blank: () => ({ node: { type: 'Column' }, tables: {} }),
+  // Mounted by the case itself, through `recordFormProbe`: three forms over one real composition.
+  'perf:recordForm': () => ({ node: { type: 'Column' }, tables: {} }),
   'perf:theme-drag': themeLabPage,
   'ds:component-tier': componentTier,
   'ds:settings-reach': settingsReach,

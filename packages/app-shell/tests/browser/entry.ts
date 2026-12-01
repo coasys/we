@@ -78,6 +78,7 @@ import { createBrowserPlatform } from '../../src/shared/platform/browser';
 import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
 import { operationsHold, operationsInvoke, operationsLand, operationsProbe } from './operationsProbe';
+import * as recordForms from './recordFormProbe';
 import { type Scenario, scenarios } from './scenarios';
 
 installLayoutCounter();
@@ -1690,6 +1691,8 @@ function leaveGuardPath(): string {
   toastProbe,
   // Declared operations invoked as the host invokes them, with the real run held — see `operationsProbe`.
   operationsProbe,
+  // The three ways of drawing a record form, over one kind, and what a case reads of them.
+  ...recordForms,
   operationsInvoke,
   operationsLand,
   operationsHold,
