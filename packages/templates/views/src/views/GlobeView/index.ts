@@ -22,7 +22,11 @@ export const globeView: TemplateSchema = {
     // section costs a visible reload of the whole globe.
     keepAlive: true,
     // Its button for a new space opens the host's dialog, where the host has one.
-    requires: { optionalContracts: ['shell'], optionalModules: ['globe'] },
+    requires: {
+      contracts: ['navigation', 'view-state', 'identity'],
+      optionalContracts: ['shell'],
+      optionalModules: ['globe'],
+    },
   },
   type: 'Column',
   props: { width: '100%', height: '100%' },

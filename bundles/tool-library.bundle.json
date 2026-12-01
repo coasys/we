@@ -15,7 +15,7 @@
         "name": "Tool Library",
         "description": "A neighbourhood lending library",
         "icon": "wrench",
-        "requires": { "modules": [] },
+        "requires": { "contracts": ["navigation", "space-settings"], "modules": [] },
         "themeId": "workshop"
       },
       "type": "Column",
@@ -116,7 +116,8 @@
         "description": "Everything the library can lend",
         "icon": "squares-four",
         "role": "view",
-        "segment": "catalogue"
+        "segment": "catalogue",
+        "requires": { "contracts": ["entities"] }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -1691,7 +1692,8 @@
         "description": "Requests, loans out, and what is late",
         "icon": "clipboard-text",
         "role": "view",
-        "segment": "desk"
+        "segment": "desk",
+        "requires": { "contracts": [] }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -1868,7 +1870,8 @@
         "description": "What you have out or have asked for",
         "icon": "user",
         "role": "view",
-        "segment": "mine"
+        "segment": "mine",
+        "requires": { "contracts": ["identity"] }
       },
       "type": "Column",
       "props": { "width": "100%" },

@@ -225,6 +225,10 @@ export const graphView: TemplateSchema = {
     icon: 'graph',
     role: 'view',
     segment: 'graph',
+    requires: {
+      contracts: ['view-state', 'identity', 'space-settings', 'entities'],
+      functions: ['reactions', 'permissions'],
+    },
   },
   type: 'Column',
   props: { width: '100%', height: '100%', gap: '0' },

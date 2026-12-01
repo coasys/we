@@ -258,7 +258,11 @@ export const boardsView: TemplateSchema = {
     role: 'view',
     // The task board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so
     // a deployment without extraction sees the dependency rather than a board with dead buttons.
-    requires: { modules: ['transcribe'] },
+    requires: {
+      contracts: ['navigation', 'identity', 'space-settings', 'vocabulary', 'workflows'],
+      functions: ['boards'],
+      modules: ['transcribe'],
+    },
     segment: 'boards',
   },
   type: 'Column',

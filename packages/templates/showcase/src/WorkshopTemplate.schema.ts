@@ -3463,7 +3463,22 @@ export const workshopTemplate: TemplateSchema = {
       a deployment that omits a module sees the reason in `missingModules` rather than a canvas with
       a dead call button and two empty panels.
     */
-    requires: { modules: ['call', 'transcribe', 'graph'] },
+    requires: {
+      contracts: [
+        'navigation',
+        'view-state',
+        'presence',
+        'identity',
+        'space-settings',
+        'vocabulary',
+        'entities',
+        'workflows',
+      ],
+      // The key's button for editing the states opens the host's space settings, where it has them.
+      optionalContracts: ['shell'],
+      functions: ['calendar', 'reactions', 'involvements', 'boards', 'permissions'],
+      modules: ['call', 'transcribe', 'graph'],
+    },
     /*
       The band the two floating pills occupy, so panels clear them.
 

@@ -195,7 +195,7 @@ export const pollsView: TemplateSchema = {
     icon: 'chart-bar',
     role: 'view',
     segment: 'polls',
-    requires: { modules: ['polls'] },
+    requires: { contracts: [], modules: ['polls'] },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },

@@ -54,7 +54,13 @@ export const cardsView: TemplateSchema = {
       stays empty anywhere else, so Cards installs without either and never stops anybody turning
       them off.
     */
-    requires: { optionalContracts: ['shell'], modules: ['call'], optionalModules: ['transcribe', 'flux'] },
+    requires: {
+      contracts: ['navigation', 'view-state', 'presence', 'identity', 'space-settings', 'appearance', 'entities'],
+      optionalContracts: ['shell'],
+      functions: ['reactions', 'permissions'],
+      modules: ['call'],
+      optionalModules: ['transcribe', 'flux'],
+    },
   },
   $localState: {
     createPostOpen: { type: 'boolean', initial: false },

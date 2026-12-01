@@ -1133,7 +1133,22 @@ export const seedBundles: Bundle[] = [
           description:
             'A space as one tree and one view: its channels, calls, workflows and people beside what you chose.',
           icon: 'tree-structure',
-          requires: { modules: ['call', 'feed', 'transcribe', 'graph'] },
+          requires: {
+            contracts: [
+              'navigation',
+              'view-state',
+              'layout',
+              'identity',
+              'space-settings',
+              'appearance',
+              'vocabulary',
+              'entities',
+              'workflows',
+              'shell',
+            ],
+            functions: ['reactions', 'involvements', 'permissions'],
+            modules: ['call', 'feed', 'transcribe', 'graph'],
+          },
           panels: [
             {
               id: 'tree',

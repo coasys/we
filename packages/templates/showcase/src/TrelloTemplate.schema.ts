@@ -238,7 +238,11 @@ export const trelloTemplate: TemplateSchema = {
     icon: 'kanban',
     // The board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so a
     // deployment without extraction sees the dependency in `missingModules` rather than dead buttons.
-    requires: { modules: ['transcribe'] },
+    requires: {
+      contracts: ['navigation', 'identity', 'space-settings', 'vocabulary', 'workflows'],
+      functions: ['boards'],
+      modules: ['transcribe'],
+    },
     // Light: a board is read at a glance, and it sets coordination apart from the social three.
     themeId: 'light',
   },

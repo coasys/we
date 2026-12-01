@@ -1208,7 +1208,7 @@ export function keyPanel(opts: {
                     aside: {
                       type: '$if',
                       props: {
-                        condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
+                        condition: { $: 'spaceSettings.canAdministerCurrentSpace && shell' },
                         then: {
                           type: 'we-button',
                           props: {

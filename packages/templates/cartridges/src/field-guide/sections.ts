@@ -20,7 +20,14 @@ const filteredSpecies = "local.species.filter(s, local.group == '' || s.group ==
 export const speciesSection: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'field-guide-species',
-  meta: { name: 'Species', description: 'What the group records', icon: 'leaf', role: 'view', segment: 'species' },
+  meta: {
+    name: 'Species',
+    description: 'What the group records',
+    icon: 'leaf',
+    role: 'view',
+    segment: 'species',
+    requires: { contracts: ['entities'] },
+  },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
   $queries: {
@@ -171,6 +178,7 @@ export const sightingsSection: TemplateSchema & { id: string } = {
     icon: 'binoculars',
     role: 'view',
     segment: 'sightings',
+    requires: { contracts: ['entities'] },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
@@ -290,6 +298,7 @@ export const mapSection: TemplateSchema & { id: string } = {
     icon: 'map-trifold',
     role: 'view',
     segment: 'map',
+    requires: { contracts: ['entities'] },
     keepAlive: true,
   },
   type: 'Column',

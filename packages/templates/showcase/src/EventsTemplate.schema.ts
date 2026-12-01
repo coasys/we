@@ -119,6 +119,7 @@ export const eventsTemplate: TemplateSchema = {
     icon: 'calendar',
     // Retro's warmer primary hue suits an invitation better than the neutral default.
     themeId: 'retro',
+    requires: { contracts: ['identity', 'space-settings', 'vocabulary'], functions: ['involvements'] },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%', ax: 'center' },
