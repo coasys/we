@@ -69,7 +69,7 @@ Each case:
 | `operation`    | The bare name of the operation to run; it runs as `conformance.<operation>`.                                                                                                                                                                                                                                   |
 | `args`         | The invocation's `args`.                                                                                                                                                                                                                                                                                       |
 | `invoker`      | The invocation's `invoker`: `did:example:invoker`, or another name for a case about a record somebody else made ([below](#running-a-vector)).                                                                                                                                                                  |
-| `invokerDids`  | Optional. The invocation's `invokerDids` ([Who the invoker is](execution.md#who-the-invoker-is)), with `did:example:invoker` read as the runner's agent like any other place the file names it. Absent: none is passed, and the run binds `[invoker]`.                                                         |
+| `invokerDids`  | Optional. The invocation's `invokerDids` ([Who the invoker is](execution.md#who-the-invoker-is)), with `did:example:invoker` read as the runner's key like any other place the file names it. Absent: none is passed, and the run binds `[invoker]`.                                                           |
 | `invocationId` | The invocation's `invocationId`.                                                                                                                                                                                                                                                                               |
 | `invokedAt`    | The invocation's `invokedAt`.                                                                                                                                                                                                                                                                                  |
 | `concurrent`   | Optional. Records another writer commits while the operation runs, in the shape of `dataset`'s ([Running a vector](#running-a-vector), step 3).                                                                                                                                                                |
@@ -87,21 +87,21 @@ Each case:
 
 For each case, on a fresh, empty dataset holding the file's `entities`:
 
-**The invoker.** The runner runs each case as one agent of its own, which plays the invoker: wherever
-the file names the invoker (in `args`, `dataset` and `concurrent`), the runner puts its agent's id,
+**The invoker.** The runner runs each case as one key of its own, which plays the invoker: wherever
+the file names the invoker (in `args`, `dataset` and `concurrent`), the runner puts that key's id,
 and wherever that id comes back (in the outcome and the records observed), it reads it as the
-invoker's name. The agent writes the seed records, so they are the invoker's, and the operation is
-invoked as that agent, so what it creates is the invoker's too ([Invocation](execution.md#invocation):
-the invoker is the agent making the call).
+invoker's name. That key writes the seed records, so they are the invoker's, and the operation is
+invoked as it, so what it creates is the invoker's too ([Invocation](execution.md#invocation):
+the invoker is the key making the call).
 
 A case whose `invoker` is another name (`did:example:visitor`) is about what may be done to a record
-somebody else made: the seeds are still written by the runner's agent, as `did:example:invoker`'s,
+somebody else made: the seeds are still written by the runner's key, as `did:example:invoker`'s,
 and the operation is invoked with `invoker` set to that other name as it is written. Such a case
-fails before it writes anything, so the runner's agent remains the only writer — unless its
-`invokerDids` names `did:example:invoker`: the runner's agent is then another of the invoker's
+fails before it writes anything, so the runner's key remains the only writer — unless its
+`invokerDids` names `did:example:invoker`: the runner's key is then another of the invoker's
 keys, a device the seeds were written on, and the case may write as it.
 
-1. **Seed.** As that agent, and with no write check, create every record in `dataset`, with the `id`
+1. **Seed.** As that key, and with no write check, create every record in `dataset`, with the `id`
    given and its `fields`. Then, once all exist, set each record's `relations`: each key a to-many
    relation, its value the members' ids in order. Seeding is not part of the operation and is not
    judged by anything the case observes.
@@ -127,7 +127,7 @@ keys, a device the seeds were written on, and the case may write as it.
      sorted by code point when it does not, since a set has no order to compare (a relation with none
      is left out);
    - each to-one relation in `relations` that has a value, as the record reads it without `include`:
-     the one id ([Relation](README.md#the-data-model)), so a backend holding it any other way fails
+     the one id ([Records: fields in a write](../records/writes.md#fields-in-a-write)), so a backend holding it any other way fails
      the comparison.
 
    Under `records[entity]`, list these sorted by `id`, by code point.
