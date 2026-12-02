@@ -44,8 +44,16 @@ export {
   notLeafReason,
   sameInverseValue,
 } from './inverse';
+export { revertInverse, type RevertOptions, type RevertResult } from './revert';
 export { type OperationView, runOperation, type RunOperationOptions, type RunWithInverse, serialKey } from './run';
-export { onSpeculationMiss, type SpeculationMiss, speculateOperation, type Speculation } from './speculate';
+export {
+  onSpeculationMiss,
+  type Speculation,
+  type SpeculationMiss,
+  type SpeculationOptions,
+  speculateOperation,
+  speculateRevert,
+} from './speculate';
 export {
   callsOf,
   type OperationIssue,

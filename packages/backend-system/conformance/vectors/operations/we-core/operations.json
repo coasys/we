@@ -13191,6 +13191,96 @@
           }
         ]
       }
+    },
+    {
+      "id": "core-revert-unset-sentinel",
+      "note": "a set putting back the old stored sentinel compares and writes it raw, so the row reads as it did",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Placement",
+          "id": "urn:example:placement",
+          "fields": {
+            "x": 30,
+            "y": 20,
+            "color": "#ff0000"
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000db",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "set": {
+                  "entity": "Placement",
+                  "id": "urn:example:placement",
+                  "expect": {
+                    "color": "#ff0000",
+                    "x": 30
+                  },
+                  "fields": {
+                    "color": "we:unset",
+                    "x": 10
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Placement",
+          "fields": ["x", "y", "color"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "applied": true,
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "set": {
+                    "entity": "Placement",
+                    "id": "urn:example:placement",
+                    "expect": {
+                      "color": "we:unset",
+                      "x": 10
+                    },
+                    "fields": {
+                      "color": "#ff0000",
+                      "x": 30
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "ids": {}
+      },
+      "records": {
+        "Placement": [
+          {
+            "id": "urn:example:placement",
+            "x": 10,
+            "y": 20,
+            "color": "we:unset"
+          }
+        ]
+      }
     }
   ]
 }

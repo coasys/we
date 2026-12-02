@@ -123,6 +123,7 @@ describe('rdf.json', () => {
       ...['as', 'entity', 'oneOf', 'fields', 'parent', 'identity', 'id', 'unset', 'own', 'relation', 'target'],
       ...['strict', 'moveTo', 'targets', 'keep', 'in', 'key', 'condition', 'error', 'operation', 'args'],
       ...['where', 'order', 'limit', 'scope', 'one', 'expect', 'anchor', 'via', 'anchorId', 'levels', 'transitive'],
+      ...['inverse', 'duplicateOf', 'same', 'under', 'unanswered'],
       '$',
     ];
     expect(keys.filter((key) => !(key in context))).toEqual([]);
@@ -146,7 +147,8 @@ describe('every operation reads back as itself', () => {
   for (const suite of OPERATION_VECTOR_SUITES)
     it(`every manifest the ${suite.profile} operations vectors carry, and its calls`, async () => {
       for (const vector of readOperationVectors(suite).cases) {
-        await read(vector.manifest.operations);
+        // A replay's case runs no operation, so it carries none to read back.
+        if (Object.keys(vector.manifest.operations).length) await read(vector.manifest.operations);
         if (Object.keys(vector.calls).length) await read(vector.calls);
       }
     }, 120_000);

@@ -5865,6 +5865,824 @@
           }
         ]
       }
+    },
+    {
+      "id": "revert-update",
+      "note": "a set whose record still holds what the run wrote puts back what it held before",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "title": "second"
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d1",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "set": {
+                  "entity": "Item",
+                  "id": "urn:example:a",
+                  "expect": {
+                    "title": "second"
+                  },
+                  "fields": {
+                    "title": "start",
+                    "slug": null
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "applied": true,
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "set": {
+                    "entity": "Item",
+                    "id": "urn:example:a",
+                    "expect": {
+                      "title": "start",
+                      "slug": null
+                    },
+                    "fields": {
+                      "title": "second"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "ids": {}
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "title": "start"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revert-peer-change",
+      "note": "a set whose record a peer has changed since fails its guard, and the set beside it is not written either",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "title": "second"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {
+            "title": "peer"
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d2",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "set": {
+                  "entity": "Item",
+                  "id": "urn:example:a",
+                  "expect": {
+                    "title": "second"
+                  },
+                  "fields": {
+                    "title": "start",
+                    "slug": null
+                  }
+                }
+              },
+              {
+                "set": {
+                  "entity": "Item",
+                  "id": "urn:example:b",
+                  "expect": {
+                    "title": "moved"
+                  },
+                  "fields": {
+                    "title": "back"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "applied": false
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "title": "second"
+          },
+          {
+            "id": "urn:example:b",
+            "title": "peer"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revert-groups",
+      "note": "groups replay last first, each against what the later one left",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "title": "third"
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d3",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "set": {
+                  "entity": "Item",
+                  "id": "urn:example:a",
+                  "expect": {
+                    "title": "second"
+                  },
+                  "fields": {
+                    "title": "start",
+                    "slug": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "writes": [
+              {
+                "set": {
+                  "entity": "Item",
+                  "id": "urn:example:a",
+                  "expect": {
+                    "title": "third"
+                  },
+                  "fields": {
+                    "title": "second"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "applied": true,
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "set": {
+                    "entity": "Item",
+                    "id": "urn:example:a",
+                    "expect": {
+                      "title": "start",
+                      "slug": null
+                    },
+                    "fields": {
+                      "title": "second"
+                    }
+                  }
+                },
+                {
+                  "set": {
+                    "entity": "Item",
+                    "id": "urn:example:a",
+                    "expect": {
+                      "title": "second"
+                    },
+                    "fields": {
+                      "title": "third"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "ids": {}
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "title": "start"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revert-remove",
+      "note": "a remove of a record still as the run made it deletes it, and its redo makes it again under its parent",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Card",
+          "id": "urn:example:card",
+          "fields": {
+            "title": "Fresh"
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d4",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "remove": {
+                  "entity": "Card",
+                  "id": "urn:example:card",
+                  "expect": {
+                    "title": "Fresh"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Card",
+          "fields": ["title", "status"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "applied": true,
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "make": {
+                    "entity": "Card",
+                    "id": "urn:example:card",
+                    "fields": {
+                      "title": "Fresh"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "ids": {}
+      },
+      "records": {
+        "Card": []
+      }
+    },
+    {
+      "id": "revert-remove-holding",
+      "note": "a remove of a record that has come to hold something since is not applied",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {}
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "title": "made"
+          },
+          "relations": {
+            "contents": ["urn:example:b"]
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d5",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "remove": {
+                  "entity": "Item",
+                  "id": "urn:example:a",
+                  "expect": {
+                    "title": "made"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "applied": false
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "title": "made",
+            "contents": ["urn:example:b"]
+          },
+          {
+            "id": "urn:example:b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revert-remove-pointed-at",
+      "note": "a remove of a record something has come to point at since is not applied",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {
+            "title": "made"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:b",
+          "fields": {},
+          "relations": {
+            "cites": ["urn:example:a"]
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d6",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "remove": {
+                  "entity": "Item",
+                  "id": "urn:example:a",
+                  "expect": {
+                    "title": "made"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "applied": false
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a",
+            "title": "made"
+          },
+          {
+            "id": "urn:example:b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revert-make",
+      "note": "a make writes the record again under a new id, and answers the id it had and the one it has",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d7",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "make": {
+                  "entity": "Card",
+                  "id": "urn:example:gone",
+                  "fields": {
+                    "title": "Old",
+                    "status": "open"
+                  },
+                  "unless": {
+                    "title": "Old"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Card",
+          "fields": ["title", "status"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "applied": true,
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "remove": {
+                    "entity": "Card",
+                    "id": "urn:uuid:748cee6b-66e1-8663-8b41-01c00d6a9469",
+                    "expect": {
+                      "title": "Old",
+                      "status": "open"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "ids": {
+          "urn:example:gone": "urn:uuid:748cee6b-66e1-8663-8b41-01c00d6a9469"
+        }
+      },
+      "records": {
+        "Card": [
+          {
+            "id": "urn:uuid:748cee6b-66e1-8663-8b41-01c00d6a9469",
+            "title": "Old",
+            "status": "open"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revert-make-back",
+      "note": "a make whose unless matches a record is not applied: the record is back already",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Card",
+          "id": "urn:example:again",
+          "fields": {
+            "title": "Old"
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d8",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "make": {
+                  "entity": "Card",
+                  "id": "urn:example:gone",
+                  "fields": {
+                    "title": "Old",
+                    "status": "open"
+                  },
+                  "unless": {
+                    "title": "Old"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Card",
+          "fields": ["title", "status"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "applied": false
+      },
+      "records": {
+        "Card": [
+          {
+            "id": "urn:example:again",
+            "title": "Old"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revert-move",
+      "note": "the inverse of a move takes the target out of where it went and puts it back where it was",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:item",
+          "fields": {}
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:from",
+          "fields": {}
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:to",
+          "fields": {},
+          "relations": {
+            "contents": ["urn:example:item"]
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000d9",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "unlink": {
+                  "entity": "Item",
+                  "id": "urn:example:to",
+                  "relation": "contents",
+                  "target": "urn:example:item"
+                }
+              },
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": "urn:example:from",
+                  "relation": "contents",
+                  "target": "urn:example:item"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "applied": true,
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "unlink": {
+                    "entity": "Item",
+                    "id": "urn:example:from",
+                    "relation": "contents",
+                    "target": "urn:example:item"
+                  }
+                },
+                {
+                  "link": {
+                    "entity": "Item",
+                    "id": "urn:example:to",
+                    "relation": "contents",
+                    "target": "urn:example:item"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "ids": {}
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:from",
+            "contents": ["urn:example:item"]
+          },
+          {
+            "id": "urn:example:item"
+          },
+          {
+            "id": "urn:example:to"
+          }
+        ]
+      }
+    },
+    {
+      "id": "revert-relate-changed",
+      "note": "a relation set whose members have changed since is not applied, and the link before it is not written",
+      "manifest": {
+        "version": "1",
+        "operations": {}
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:a",
+          "fields": {}
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:c",
+          "fields": {}
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:holder",
+          "fields": {},
+          "relations": {
+            "cites": ["urn:example:c"]
+          }
+        }
+      ],
+      "operation": "revert",
+      "args": {},
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000da",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "revert": {
+        "groups": [
+          {
+            "writes": [
+              {
+                "link": {
+                  "entity": "Item",
+                  "id": "urn:example:holder",
+                  "relation": "contents",
+                  "target": "urn:example:a"
+                }
+              },
+              {
+                "relate": {
+                  "entity": "Item",
+                  "id": "urn:example:holder",
+                  "relation": "cites",
+                  "expect": ["urn:example:a"],
+                  "targets": []
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "applied": false
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:a"
+          },
+          {
+            "id": "urn:example:c"
+          },
+          {
+            "id": "urn:example:holder"
+          }
+        ]
+      }
     }
   ]
 }

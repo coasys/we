@@ -736,6 +736,41 @@ One run is one group. Its writes are the reverse of the order the run made them:
 The format's operations vectors pin it: the cases whose `inverse` is true record the run's inverse in
 their outcome ([Conformance](conformance.md)).
 
+### Replaying an inverse
+
+A host replays an inverse to undo a run, and the inverse a replay answers with to redo it. The replay
+is the host's own code, never an operation a template or a bundle can invoke or hand an inverse to:
+its deletes are judged by its guards, not confirmed. It MUST:
+
+1. Refuse the whole replay, writing nothing, when the caller pressing undo may not write an entity a
+   write names, or the entity is an access-control one.
+2. Take the groups last first, and each group's writes in order. Check every write's guard before
+   making any write, each against what is committed with the replay's earlier writes laid over it:
+   - `set`: the record exists, and every `expect` field equals the stored value (raw values; no value,
+     `''` and `null` equal; lists entry by entry).
+   - `remove`: the same, and the record holds nothing in any to-many relation, and no relation of
+     any registered entity whose `target` is the record's entity holds it: nothing has been put in it
+     or pointed at it since it was made.
+   - `make`: with `unless`, no record of the entity matching it (under `parent`, when given) exists:
+     it is back already.
+   - `link`: the target is not in the relation; `unlink`: it is. `relate`: the relation holds exactly
+     `expect`, in any order.
+3. If any guard fails, write nothing and answer **not applied**. Half an undo is worse than none.
+4. Otherwise make every write in one transaction, each through the backend's write check. A `make`
+   creates the record with an id derived from the replay's own invocation id and the write's position
+   in the replay (as a top-level step's would be, [Ids](#ids)), and the replay answers the id the
+   record had (the `make`'s `id`) beside the one it has now, so a host can rename it in older undos.
+5. Answer **applied**, with the inverse of what it wrote: a `set` with `expect` and `fields` swapped,
+   a `remove` for each `make` (the new id, `expect` the fields made, the same `parent`), a `make` for
+   each `remove` (with its `parent`), a `link` for each `unlink` and the reverse, and a `relate` with
+   `expect` and `targets` swapped, in the reverse order.
+
+A host SHOULD draw a replay before it lands as it draws an operation, from a speculative replay over
+what it holds.
+
+The format's operations vectors pin it: a case with `revert` replays that inverse and records whether
+it applied ([Conformance](conformance.md)).
+
 ### Permission and confirmation
 
 A host deriving what invoking an operation needs MUST derive it from the effect summary, never from
@@ -761,6 +796,8 @@ anything written beside the operation:
 ---
 
 Implemented by: [`run.ts`](../../../packages/entities/src/operations/run.ts) (`runOperation`),
+[`inverse.ts`](../../../packages/entities/src/operations/inverse.ts) (what a run records, the leaf rule),
+[`revert.ts`](../../../packages/entities/src/operations/revert.ts) (`revertInverse`),
 [`ids.ts`](../../../packages/entities/src/operations/ids.ts) (`deriveRecordId`),
 [`errors.ts`](../../../packages/entities/src/operations/errors.ts),
 [`effects.ts`](../../../packages/entities/src/operations/effects.ts) (`effectSummary`),
