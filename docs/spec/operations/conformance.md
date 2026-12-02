@@ -77,6 +77,7 @@ Each case:
 | `deniedChosen` | Optional. Entities the host refuses this caller when a step chooses them at call time ([Chosen entities](execution.md#chosen-entities)). Absent: every entity the `oneOf` admits is written.                                                                                                                   |
 | `inverse`      | Optional. `true`: run asking for the inverse ([Inverses](execution.md#inverses)); a successful `outcome` then also carries `inverse` (the recorded inverse, or `null`) and `destroyed`.                                                                                                                        |
 | `revert`       | Optional. An inverse to replay instead of running an operation ([Replaying an inverse](execution.md#replaying-an-inverse)), with `invocationId` as the replay's. `operation` is then `revert` and `manifest.operations` empty; `outcome` is `{ "applied": true, "inverse", "ids" }` or `{ "applied": false }`. |
+| `retired`      | Present only on a case that no longer holds, which is then `{ "id", "note", "retired" }` and nothing else: why, and the case that took its place. Its id is never reused. Run nothing for it.                                                                                                                  |
 | `observe`      | What to read back afterwards: a list of `{ "entity", "fields", "relations" }`. `fields` may name `author`.                                                                                                                                                                                                     |
 | `outcome`      | `{ "result": … }` when the operation succeeds (with `inverse` and `destroyed` for a case asking for them), or `{ "error": { "class", "code" } }` when it fails.                                                                                                                                                |
 | `records`      | What the reads in `observe` produce: an object of entity name to a list of observed records.                                                                                                                                                                                                                   |
@@ -325,6 +326,18 @@ made of:
 | `core-create-space`                                 | `createSpace`                 | The space's record, its place and its own collection (interpreted as the record says new conversations start) in one, the collection named its `root`. |
 | `core-inverse-unset-sentinel`                       | `editRecord`                  | A placement field holding the old stored sentinel is recorded raw, as itself, so its undo writes back what the row held.                               |
 | `core-revert-unset-sentinel`                        | (a replay)                    | A set putting back the old stored sentinel compares and writes it raw.                                                                                 |
+| `core-place-card-drawn`                             | `placeCard`                   | Finds the placement the canvas draws, deletes the other beside it as a checked duplicate, edits the one drawn, and records an undo of the edit alone.  |
+| `core-place-card-new`                               | `placeCard`                   | Makes a placement under the canvas for a card with none, which an undo may delete again.                                                               |
+| `core-clear-placements`                             | `clearPlacements`             | Takes a card off a canvas, keeping how it looked so an undo puts it back.                                                                              |
+| `core-connect-records-titled`                       | `connectRecords`              | Keys the connection from the titles it is given and its label.                                                                                         |
+
+`core-place-card` and `core-connect-records-inline` are retired: `placeCard` finds the drawn
+placement itself, and `connectRecords` takes the ends' titles, from WE's core manifest 4.
+
+Which placement a canvas draws is one answer for the canvas's reader and the placement operations,
+recorded in [`we-core/placement-drawn.json`](../../../packages/backend-system/conformance/vectors/operations/we-core/placement-drawn.json):
+rows by `updatedAt` as numbers, ISO text, numeric text, mixed, missing, equal and per width, and the
+row drawn. A host's reader and its run of `placeCard` both pass it.
 
 ## The core-subset expression vectors
 

@@ -165,7 +165,8 @@ the step runs fails with static `notLeaf`, before anything is written; so does a
 3. Result: no value.
 
 A record a step binds carries `updatedAt` as a number of milliseconds since the epoch: a number is
-kept, ISO text is read as the moment it names, and anything else is no value. So an expression ordering
+kept, text that is wholly a number is read as that number, ISO text as the moment it names, and
+anything else is no value. So an expression ordering
 records by when they were written orders them the same on every backend, whatever each stores.
 
 ### `link` and `unlink`

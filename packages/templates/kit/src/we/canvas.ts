@@ -202,9 +202,9 @@ export interface CanvasEditingOptions {
   afterColour?: SchemaProp[];
 }
 
-/** A connection drawn on a canvas, as `ops.core.connectRecords` takes it: its ends, and its key. */
+/** A connection drawn on a canvas, as `ops.core.connectRecords` takes it: its ends, and their titles for its key. */
 const CONNECT_NOW =
-  "{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, key: trim(event.sourceLabel ?? '') + ' → ' + trim(event.targetLabel ?? '') }";
+  '{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel }';
 
 /** The style fields a card's toolbar sets on its placement — the action's id is the field. */
 const STYLE_FIELDS = "['color', 'cardShape', 'contentScale']";

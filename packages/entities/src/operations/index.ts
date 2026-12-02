@@ -46,7 +46,14 @@ export {
   sameInverseValue,
 } from './inverse';
 export { revertInverse, type RevertOptions, type RevertResult } from './revert';
-export { type OperationView, runOperation, type RunOperationOptions, type RunWithInverse, serialKey } from './run';
+export {
+  epochMillis,
+  type OperationView,
+  runOperation,
+  type RunOperationOptions,
+  type RunWithInverse,
+  serialKey,
+} from './run';
 export {
   onSpeculationMiss,
   type Speculation,

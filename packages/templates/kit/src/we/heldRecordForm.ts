@@ -763,10 +763,7 @@ const kindPicker: SchemaNode = {
 const RECORD_ARGS = `pick(recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }), ['entity', 'fields', 'relations'])`;
 const HOME = `local.recordForm.home ?? spaceSettings.currentSpace.root`;
 const CREATE_ARGS = `merge(${RECORD_ARGS}, local.recordForm.canvas ? { canvas: local.recordForm.canvas, at: local.recordForm.at } : {}, (${HOME}) ? { home: ${HOME} } : {})`;
-/** A connection's key: its two ends' titles, and its label where one was typed. */
-const CONNECTION_KEY =
-  "trim(local.recordForm.link.sourceTitle ?? '') + ' → ' + trim(local.recordForm.link.targetTitle ?? '') + (trim(local.recordValues.label ?? '') != '' ? ': ' + trim(local.recordValues.label) : '')";
-const CONNECT_ARGS = `merge({ source: local.recordForm.link.source, sourceType: local.recordForm.link.sourceType, target: local.recordForm.link.target, targetType: local.recordForm.link.targetType, key: ${CONNECTION_KEY}, fields: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).fields }, local.recordForm.kind ? { kind: local.recordForm.kind } : {}, recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations ? { relations: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations } : {}, (${HOME}) ? { home: ${HOME} } : {})`;
+const CONNECT_ARGS = `merge({ source: local.recordForm.link.source, sourceType: local.recordForm.link.sourceType, target: local.recordForm.link.target, targetType: local.recordForm.link.targetType, sourceTitle: local.recordForm.link.sourceTitle, targetTitle: local.recordForm.link.targetTitle, fields: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).fields }, local.recordForm.kind ? { kind: local.recordForm.kind } : {}, recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations ? { relations: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations } : {}, (${HOME}) ? { home: ${HOME} } : {})`;
 
 export interface HeldRecordFormOptions {
   /** Run after the record is made, with `result` its id: a graph's revision bumped, a row selected. */

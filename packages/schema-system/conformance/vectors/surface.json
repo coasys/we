@@ -3226,8 +3226,7 @@
     },
     "core.clearPlacements": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
     },
     "core.colorCanvasType": {
       "group": "space-settings",
@@ -3323,8 +3322,11 @@
     },
     "core.placeCard": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
+    },
+    "core.placeCards": {
+      "group": "content",
+      "chosen": []
     },
     "core.rankCards": {
       "group": "content",
@@ -3470,6 +3472,10 @@
     },
     "core.setWorkflowArchived": {
       "group": "space-settings",
+      "chosen": []
+    },
+    "core.styleCards": {
+      "group": "content",
       "chosen": []
     },
     "core.thread": {

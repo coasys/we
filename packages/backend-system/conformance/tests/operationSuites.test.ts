@@ -9,7 +9,7 @@ import type { OperationDefinition } from '@we/backend-shared';
 import { CORE_MANIFEST, CORE_OPERATIONS } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
 
-import { FORMAT_ENTITIES, OPERATION_VECTOR_SUITES, readOperationVectors } from '../src/operations';
+import { FORMAT_ENTITIES, isRetired, OPERATION_VECTOR_SUITES, readOperationVectors } from '../src/operations';
 import { type EffectCase, permissionOf, recordEffects, summaryOf } from '../src/suites/effects';
 import { derivedId, type IdCase, recordIds, segmentsOf } from '../src/suites/ids';
 import { fromNQuads, OPERATIONS_CONTEXT_PATH, recordRdf, summaryNQuads, toNQuads } from '../src/suites/rdf';
@@ -147,6 +147,7 @@ describe('every operation reads back as itself', () => {
   for (const suite of OPERATION_VECTOR_SUITES)
     it(`every manifest the ${suite.profile} operations vectors carry, and its calls`, async () => {
       for (const vector of readOperationVectors(suite).cases) {
+        if (isRetired(vector)) continue;
         // A replay's case runs no operation, so it carries none to read back.
         if (Object.keys(vector.manifest.operations).length) await read(vector.manifest.operations);
         if (Object.keys(vector.calls).length) await read(vector.calls);
