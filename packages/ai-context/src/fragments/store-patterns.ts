@@ -26,17 +26,17 @@ on an optional module — it resolves to nothing where the module is not install
 Iterating over store data:
 {
   "type": "$each",
-  "props": { "items": { "$": "navigation.mySpaces" }, "as": "space" },
+  "props": { "items": { "$": "navigation.viewNav" }, "as": "section" },
   "children": [
     {
       "type": "we-button",
       "props": {
         "variant": "ghost",
-        "onClick": { "$invoke": "navigation.navigate", "args": [{ "$": "\`/space/\${space.uuid}\`" }] }
+        "onClick": { "$invoke": "navigation.navigate", "args": [{ "$": "section.path" }] }
       },
       "children": [
-        { "type": "we-avatar", "props": { "image": { "$": "space.avatar" }, "hash": { "$": "space.uuid" }, "initials": { "$": "space.name" }, "size": "sm" } },
-        { "type": "we-text", "children": [{ "$": "space.name" }] }
+        { "type": "we-icon", "props": { "name": { "$": "section.icon" } } },
+        { "type": "we-text", "children": [{ "$": "section.label" }] }
       ]
     }
   ]

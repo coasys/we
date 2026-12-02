@@ -118,7 +118,7 @@ export const spaceModal = {
                 then: {
                   type: '$if',
                   props: {
-                    condition: { $: 'space.url in datasetStore.joinedSpaceCids' },
+                    condition: { $: "space.url in shell.spaces.filter(s, s.kind != 'joinable').map(s, s.spaceId)" },
                     then: {
                       type: 'we-button',
                       props: {

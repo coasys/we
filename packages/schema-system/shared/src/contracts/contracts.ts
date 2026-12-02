@@ -68,10 +68,10 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'navigation',
     namespace: 'navigation',
-    version: '0.3.0',
+    version: '0.4.0',
     title: 'Navigation',
     description:
-      'The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.',
+      'The address, and moving around it: where the person is, the query on the page, the sections of the space on screen, and going somewhere else. Which spaces the person holds is not here: a space template sees only the space it is in, and the list is `shell.spaces`, granted apart.',
     members: [
       {
         path: 'navigation.currentPath',
@@ -144,16 +144,6 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['address'],
       },
       {
-        path: 'navigation.mySpaces',
-        kind: 'state',
-        group: 'navigation',
-        shape: 'Space[]',
-        description:
-          'Every space the person holds, as Space records. Ordering and grouping them for a list is the template’s.',
-        events: ['spaces'],
-        freshness: { own: 'held', peers: 'on-visit' },
-      },
-      {
         path: 'navigation.spacePath',
         kind: 'state',
         group: 'navigation',
@@ -201,7 +191,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         args: [{ name: 'link', type: 'string' }],
         description:
           'Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success.',
-        events: ['space', 'spaces'],
+        events: ['space'],
       },
     ],
     events: [
@@ -214,12 +204,6 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         name: 'space',
         changes: ['navigation.spacePath', 'navigation.viewNav'],
         description: 'A different space is on screen, or the sections of this one changed.',
-      },
-      {
-        name: 'spaces',
-        changes: ['navigation.mySpaces'],
-        description:
-          'The person joined, left or made a space, or changed one; or a space came on screen and was read again. A change somebody else makes to a space not on screen reaches this list at the latest when that space is next on screen.',
       },
     ],
   },
@@ -744,7 +728,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'content',
         shape: 'Space | null',
         description:
-          'The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host lists (`navigation.mySpaces`), this reads that listed row at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read.',
+          'The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host holds, this reads the record the host already has at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read.',
         events: ['space'],
         freshness: { own: 'held', peers: 'live' },
       },
@@ -1456,11 +1440,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       {
         path: 'shell.spaces',
         kind: 'state',
-        group: 'navigation',
+        group: 'spaces',
         shape:
           "{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading: boolean, canAdminister: boolean | null, discovery: 'listed' | 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } | null, defaultTemplateId: string, defaultThemeId: string }[]",
         description:
-          'The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. A host may carry more fields on a row, which are its own.',
+          'The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in. A host may carry more fields on a row, which are its own.',
         events: ['spaces'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },

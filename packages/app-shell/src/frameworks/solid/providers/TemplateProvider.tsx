@@ -5,12 +5,18 @@ import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
 import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
+import { BUILT_IN_EXTRA_GROUPS, builtInTemplateGrants, builtInViewGrants } from '@shared/registries/builtInGrants';
 import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
-import { provideChromeBag, provideSignInBag, provideTemplateBag } from '@shared/registries/templateBag';
+import {
+  provideBuiltInBag,
+  provideChromeBag,
+  provideSignInBag,
+  provideTemplateBag,
+} from '@shared/registries/templateBag';
 import {
   buildTemplateBag,
   type CapabilityGroup,
@@ -20,6 +26,7 @@ import {
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
 } from '@shared/registries/templateSurface';
+import { viewRegistry } from '@shared/registries/viewRegistry';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag } from '@shared/sources';
 import { spaceRootIn } from '@shared/spaceSync';
@@ -49,7 +56,7 @@ import type { DatasetProxy } from '@we/entities';
 import { getEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { ResolvedView, SchemaNode, TemplateSchema } from '@we/schema-shared';
 import {
   EDIT_SURFACE_ATTR,
   expandViewRoutes,
@@ -772,9 +779,17 @@ export default function TemplateProvider() {
     Whose undo stacks each bag reaches: the template on screen for a space's, the app for an app's
     and its pages'. One template's keys are never another's (`history` in `templateSurface.ts`).
   */
-  const templateBag = strangerBag(SPACE_TIER, () => `template:${templateStore.currentSwitcherId()}`);
+  const templateOwner = () => `template:${templateStore.currentSwitcherId()}`;
+  const templateBag = strangerBag(SPACE_TIER, templateOwner);
+  /*
+    WE's own built-in sections and templates that hold more than the space tier — the person's list of
+    spaces, for Cards, the Globe and the Default template's home page (`builtInGrants.ts`) — drawn as
+    the template on screen otherwise is.
+  */
+  const builtInBag = strangerBag([...SPACE_TIER, ...BUILT_IN_EXTRA_GROUPS], templateOwner);
   const appOwner = () => `app:${templateStore.appTemplateId()}`;
   onCleanup(() => dropPreviews(templateBag));
+  onCleanup(() => dropPreviews(builtInBag));
 
   /*
     The app around every space, drawn with the bag its source earns — see `bundles/appTier.ts`. WE's
@@ -799,6 +814,7 @@ export default function TemplateProvider() {
   onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
 
   onCleanup(provideTemplateBag(templateBag));
+  onCleanup(provideBuiltInBag(builtInBag));
   // And the chrome bag, for a module's declared card drawn inside a template's post. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));
 
@@ -1167,6 +1183,27 @@ export default function TemplateProvider() {
   const HOST_ROUTE_SEGMENTS = new Set([RECORD_ROUTE_PATH.split('/')[1]]);
 
   /*
+    A built-in section that holds more than the space tier stands in the route as `GrantedView`, which
+    draws the built-in itself with the built-ins' bag — and only the built-in: a section installed or
+    copied under another id is drawn as it is, with the template's. Declared before the memo below,
+    which reads it as it is created.
+  */
+  const grantedSection = (view: ResolvedView): ResolvedView =>
+    builtInViewGrants(view.id).length && view.schema === viewRegistry[view.id]
+      ? {
+          ...view,
+          // The section's meta (its segment, whether it is kept alive) and nothing of its tree.
+          schema: {
+            schemaVersion: view.schema.schemaVersion,
+            id: view.id,
+            meta: view.schema.meta,
+            type: 'GrantedView',
+            props: { view: view.id },
+          },
+        }
+      : view;
+
+  /*
     Every space template lives under `/space/:spaceId`, and the host is what puts it there.
 
     A template that marks where the space's sections go declares this prefix itself, because its
@@ -1205,7 +1242,7 @@ export default function TemplateProvider() {
     */
     if (hasViewsMarker(routes)) {
       return resolvePartsInRoutes(
-        expandViewRoutes(routes, spaceStore.routableViews(), {
+        expandViewRoutes(routes, spaceStore.routableViews().map(grantedSection), {
           activeIds: 'spaceStore.enabledViewIds',
           notInSpace: noSectionsNode,
           notHere: notHereNode,
@@ -1428,7 +1465,10 @@ export default function TemplateProvider() {
     */
     let outlet: { value: unknown } | undefined;
     return TemplateLayout({
-      stores: templateBag,
+      // The Default template's home page lists the person's spaces, as WE's own: see `builtInGrants.ts`.
+      stores: builtInTemplateGrants(untrack(() => templateStore.currentTemplate?.id) ?? '').length
+        ? builtInBag
+        : templateBag,
       chromeStores: chromeBag,
       pageTier,
       hostStores: stores,

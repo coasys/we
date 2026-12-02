@@ -155,7 +155,7 @@ function ShellOverlayInner(props: {
 
     The address is the navigation contract's, which also holds the spaces, so the namespace is built
     again over the host's stores with this router in the route store's place: the overlay's
-    `navigation.params` is its own address, and `navigation.mySpaces` the same list as anywhere.
+    `navigation.params` is its own address, and `shell.spaces` the same list as anywhere.
   */
   const navigationStores = untrack(() =>
     Object.fromEntries(Object.keys(CONTRACT_HOMES.navigation).map((store) => [store, props.stores[store]])),

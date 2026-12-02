@@ -94,6 +94,7 @@ export const CAPABILITY_GROUPS = {
   clipboard: 'Put text on your clipboard when you ask it to',
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
   devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
+  spaces: "See which spaces you're in",
 } as const;
 
 export type CapabilityGroup = keyof typeof CAPABILITY_GROUPS;
@@ -164,6 +165,15 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
   */
   'keys',
   'devices',
+  /*
+    Chrome and installed apps only, an app only where the person agreed at install — and the rule it
+    keeps is that a space template sees only the space it is in. The list of spaces a person holds is
+    a fact about them across every community: a community's template that could read it could learn
+    that a member also belongs to other, private spaces, and write that into its own records on a
+    press. WE's built-in sections that mark which listed spaces you have joined (Cards, the Globe) and
+    the Default template's home page hold it as WE's own; a copy of one does not, and asks.
+  */
+  'spaces',
 ];
 
 /**
@@ -516,7 +526,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   datasetStore: {
-    datasets: state('navigation'),
+    // Every dataset held, so every space: `spaces`, as `shell.spaces` is.
+    datasets: state('spaces'),
     orderedDatasets: WIRING,
     currentDataset: state('content'),
     currentDatasetUri: WIRING,
@@ -525,15 +536,17 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     currentDatasetEntitiesLoaded: state('content'),
     // Read by the host, to decide what stands at a space's address — see `spaceStore.spaceGate`.
     isWeSpace: WIRING,
-    joinedSpaceCids: state('navigation'),
+    joinedSpaceCids: state('spaces'),
     datasetsLoaded: WIRING,
-    systemDatasetUuids: state('navigation'),
+    // The person's own datasets among those held, worked out from the list: `spaces` as it is.
+    systemDatasetUuids: state('spaces'),
     globalSpaceConfigured: state('navigation'),
     // The global space's id, for the space gate's join part to word itself by — WE's own chrome.
     globalSpaceId: state('space-admin'),
     marketplaceConfigured: state('navigation'),
     marketplaceId: state('navigation'),
-    marketplaceJoined: state('navigation'),
+    // Whether the person holds the marketplace: a fact about what they hold.
+    marketplaceJoined: state('spaces'),
     switchDataset: WIRING,
     reorderDatasets: action('agent'),
     removeDataset: WIRING,
@@ -681,8 +694,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
 
     // ── navigation ──
-    // The person's list of spaces, in their order: `shell.spaces` to a template.
-    spaces: state('navigation'),
+    // The person's list of spaces, in their order: `shell.spaces` to a template, granted as `spaces`.
+    spaces: state('spaces'),
     /*
       How each space is reached from outside — its invite and guest links, and a share in flight. Off
       the rows of `spaces` and in no contract, and granted with `chrome-only`, the one group WE's own
@@ -691,7 +704,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       would not do it, since an app may be granted that.
     */
     spaceInvites: state('chrome-only'),
-    mySpaces: state('navigation'),
+    // Every Space record held, which the host's parts read; a template reads `shell.spaces`.
+    mySpaces: WIRING,
     personalSpaces: WIRING,
     /*
       What stands at a space's address while the space cannot be drawn, and what a join in flight has
@@ -1763,7 +1777,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   navigation: {
     routeStore: ['currentPath', 'segments', 'templateSegments', 'params', 'navigate', 'setParam', 'back'],
-    spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
+    spaceStore: ['spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
   },
   viewState: {
     layoutStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel'],

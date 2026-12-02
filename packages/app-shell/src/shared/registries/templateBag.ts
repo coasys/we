@@ -95,3 +95,23 @@ export function provideSignInBag(bag: Stores): () => void {
 export function signInBag(): Stores | null {
   return signIn;
 }
+
+/*
+  The bag WE's own built-in sections and templates are drawn with where they hold more than the space
+  tier — see `builtInGrants.ts`. The Cards and Globe sections are drawn inside a template's routes, so
+  `GrantedView` takes this one from here, the way a panel body takes the template's.
+*/
+let builtIn: Stores | null = null;
+
+/** Publish the built-ins' bag. Returns the take-back. */
+export function provideBuiltInBag(bag: Stores): () => void {
+  builtIn = bag;
+  return () => {
+    if (builtIn === bag) builtIn = null;
+  };
+}
+
+/** The built-ins' bag, or `null` before the provider has built one. */
+export function builtInBag(): Stores | null {
+  return builtIn;
+}

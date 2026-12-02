@@ -295,7 +295,10 @@ For each case, on a host that starts with nothing but the case's world:
    `peer`, run its operation as that person in that space, straight against the backend rather than
    through this host, and wait as in step 2: this host hears of it only as it hears of anybody else's
    write.
-4. **Read.** Read each member in `observe`. With no `action`, this is `state`, and the case is done.
+4. **Read.** Read each member in `observe`, as a space template reads it — or, for a member a space
+   template is not granted (`shell.spaces`, granted as `spaces`), as the host's own chrome does: the
+   case pins the value, and who may read it is its group. With no `action`, this is `state`, and the
+   case is done.
    Otherwise it is `before`. After a `peer`, `before` holds only the members whose `peers` freshness
    is `live`: any other may read the peer's change already or not yet.
 5. **Act.** Call `action` with `args`, and wait until the host has finished answering it. While it
@@ -337,8 +340,7 @@ more:
   `myModuleSettings` row by `group`, `key`,
   `type`, `value`, `source`, `set`, `locked` and `lockedBy`; a panel instance by `panel`, `inputs`
   and `title`; a profile by the fields `ownProfile`'s shape names.
-- `mySpaces` compares as a list of `{ id, name }` sorted by `id`, and `profiles` sorted by `did`, each
-  in code-point order: neither contract promises an order.
+- `profiles` compares sorted by `did`, in code-point order: the contract promises no order.
 - `entities` compares the kinds by `value` and `group`, what can be made by `value`, `group` and
   `via`, and the declared classes by `name`, `source` and `plumbing`. `displays` compares the kinds the
   world's spaces defined and `TaskBlock`, each by `entity`, `title`, `summary`, `media` and its fields'

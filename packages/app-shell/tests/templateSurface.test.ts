@@ -662,15 +662,15 @@ describe('contract namespaces', () => {
         // A row bound under a namespace's name reads its own fields; that is not a grant question.
         {
           type: '$each',
-          props: { items: { $: 'navigation.mySpaces' }, as: 'layout' },
+          props: { items: { $: 'navigation.viewNav' }, as: 'layout' },
           children: [{ $: 'layout.name' }],
         },
       ],
     };
     const { allowed, blocked } = inspectTemplateSurface(schema, SPACE_TIER);
     expect(allowed.map((r) => r.path).sort()).toEqual([
-      'navigation.mySpaces',
       'navigation.params.id',
+      'navigation.viewNav',
       'spaceStore.myMentions',
       'viewState.openPanel',
     ]);

@@ -24,6 +24,7 @@ import {
 } from '@we/template-shell';
 import { describe, expect, it } from 'vitest';
 
+import { builtInTemplateGrants, builtInViewGrants } from '../src/shared/registries/builtInGrants';
 import { bundledModules } from '../src/shared/registries/bundledModules';
 import { dockFrame } from '../src/shared/registries/dockRegistry';
 import { templateRegistry } from '../src/shared/registries/templateRegistry';
@@ -49,8 +50,9 @@ describe('the bundled templates', () => {
     expect(bundled.length).toBeGreaterThan(0);
   });
 
-  it.each(bundled.filter(([id]) => !CHROME_TEMPLATES.has(id)))('%s fits the space tier', (_id, template) => {
-    const { blocked } = inspectTemplateSurface(template, SPACE_TIER);
+  // The space tier, and what a built-in holds beyond it as WE's own (`builtInGrants.ts`).
+  it.each(bundled.filter(([id]) => !CHROME_TEMPLATES.has(id)))('%s fits the space tier', (id, template) => {
+    const { blocked } = inspectTemplateSurface(template, [...SPACE_TIER, ...builtInTemplateGrants(id)]);
     expect(blocked.map((reference) => reference.path)).toEqual([]);
   });
 
@@ -84,8 +86,17 @@ describe("a space's views", () => {
     expect(views.length).toBeGreaterThan(0);
   });
 
-  it.each(views)('%s fits the space tier', (_id, view) => {
-    expect(inspectTemplateSurface(view, SPACE_TIER).blocked.map((r) => r.path)).toEqual([]);
+  it.each(views)('%s fits the space tier', (id, view) => {
+    const grants = [...SPACE_TIER, ...builtInViewGrants(id)];
+    expect(inspectTemplateSurface(view, grants).blocked.map((r) => r.path)).toEqual([]);
+  });
+
+  it('holds the list of spaces only where a built-in marks which are joined', () => {
+    // Without what the built-ins hold, Cards and the Globe would name a member the space tier lacks.
+    const blocked = (id: string) =>
+      inspectTemplateSurface(views.find(([view]) => view === id)![1], SPACE_TIER).blocked.map((r) => r.path);
+    expect(blocked('cards')).toContain('shell.spaces');
+    expect(blocked('globe')).toContain('shell.spaces');
   });
 });
 

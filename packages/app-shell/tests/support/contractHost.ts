@@ -26,7 +26,7 @@ import { getEntity, runOperation } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
-import { HOST_CONTRACTS } from '@we/schema-shared';
+import { HOST_CONTRACTS, REACTIVE_ACCESSOR } from '@we/schema-shared';
 
 import { composeStores, type StoreCompositionDeps } from '../../src/shared/composeStores';
 import { createCredential } from '../../src/shared/credential';
@@ -481,10 +481,6 @@ function projected(path: string, value: unknown): unknown {
         if (picked.kind === 'joinable') picked.name = HOST;
         return { ...picked, ...(links.length ? { $links: links } : {}) };
       });
-    case 'navigation.mySpaces':
-      return (value as Record<string, unknown>[])
-        .map((space) => pick(space, ['id', 'name']))
-        .sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
     case 'identity.ownProfile':
       return value ? pick(value, PROFILE_KEYS) : null;
     case 'identity.mutedDids':
@@ -637,7 +633,7 @@ function decodeArg(host: Host, value: unknown): unknown {
     const [member, ...path] = (value as { $read: [string, ...(string | number)[]] }).$read;
     return path.reduce<unknown>(
       (at, key) => (at as Record<string | number, unknown> | undefined)?.[key],
-      host.untrack(() => read(host.bag, member)),
+      host.untrack(() => read(host.bag, member, host.chromeBag)),
     );
   }
   if (value && typeof value === 'object' && '$file' in value) {
@@ -670,9 +666,13 @@ export interface Host {
   untrack: ReactivityPort['untrack'];
 }
 
-function read(bag: Stores, path: string): unknown {
+function read(bag: Stores, path: string, chrome?: Stores): unknown {
   const [namespace, member] = path.split('.');
-  const value = bag[namespace]?.[member];
+  /*
+    A member a space template is not granted — the person's list of spaces, `spaces` — is read as the
+    app's own chrome reads it: what the contract fixes is the value, and who may read it is its group.
+  */
+  const value = bag[namespace]?.[member] ?? chrome?.[namespace]?.[member];
   if (value === undefined) throw new Error(`${path} is not a member this host provides`);
   return typeof value === 'function' ? (value as () => unknown)() : value;
 }
@@ -682,7 +682,7 @@ const snapshot = (host: Host, path: string): string =>
     plain(
       projected(
         path,
-        host.untrack(() => read(host.bag, path)),
+        host.untrack(() => read(host.bag, path, host.chromeBag)),
       ),
     ),
   );
@@ -1129,7 +1129,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
       for (const path of STATE_MEMBERS) {
         let last = snapshot(host, path);
         env.reactivity.effect(() => {
-          const now = JSON.stringify(plain(projected(path, read(host.bag, path))));
+          const now = JSON.stringify(plain(projected(path, read(host.bag, path, host.chromeBag))));
           if (now !== last) changed.add(path);
           last = now;
         });
@@ -1182,5 +1182,54 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
     provideSeed(SEED as never);
     env.close();
     await tick(50);
+  }
+}
+
+/**
+ * Every state member a space template can read, as it reads it, once a host over `world` has booted
+ * at `address` and settled: by the name the template writes (`navigation.viewNav`,
+ * `spaceStore.myMentions`), each as plain JSON. What a template can learn there and nothing else — for
+ * a test asking whether something outside the space on screen shows through.
+ */
+export async function spaceTierReads(world: ContractWorld, address: string): Promise<Record<string, string>> {
+  worldMade = madeBy(world);
+  provideSeed({ ...SEED } as never);
+  const env = neutralContractHost.open([address]);
+  const ports = await backendFor(world);
+  const { host, dispose } = compose(env, ports, world.prompts);
+  try {
+    const session = host.stores.sessionStore as { bootState: () => string };
+    const started = Date.now();
+    while (session.bootState() !== 'ready') {
+      if (Date.now() - started > 8000) throw new Error('the host never finished booting');
+      await tick(20);
+    }
+    env.firstScreen.answered();
+    env.firstScreen.drawn();
+    await settle(host);
+    await tick(300);
+    await settle(host);
+    const out: Record<string, string> = {};
+    host.untrack(() => {
+      for (const [namespace, members] of Object.entries(host.bag)) {
+        if (!members || typeof members !== 'object') continue;
+        for (const [member, value] of Object.entries(members)) {
+          if (typeof value !== 'function' || !(value as { [REACTIVE_ACCESSOR]?: boolean })[REACTIVE_ACCESSOR]) continue;
+          try {
+            // A record's write stamp is the backend's, and differs between any two runs.
+            out[`${namespace}.${member}`] =
+              JSON.stringify(plain((value as () => unknown)()), (key, v: unknown) =>
+                key === 'timestamp' ? undefined : v,
+              ) ?? 'undefined';
+          } catch (error) {
+            out[`${namespace}.${member}`] = `threw ${(error as Error).message}`;
+          }
+        }
+      }
+    });
+    return out;
+  } finally {
+    dispose();
+    env.close();
   }
 }

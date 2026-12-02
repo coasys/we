@@ -8,7 +8,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
-| [Navigation](#navigation) | `navigation` | 0.3.0 | 13 |
+| [Navigation](#navigation) | `navigation` | 0.4.0 | 12 |
 | [View state](#view-state) | `viewState` | 0.2.0 | 17 |
 | [Layout](#layout) | `layout` | 0.1.0 | 5 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
@@ -23,7 +23,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## navigation
 
-**Navigation, version 0.3.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.
+**Navigation, version 0.4.0, written under `navigation`.** The address, and moving around it: where the person is, the query on the page, the sections of the space on screen, and going somewhere else. Which spaces the person holds is not here: a space template sees only the space it is in, and the list is `shell.spaces`, granted apart.
 
 ### State
 
@@ -33,7 +33,6 @@ tooling, is [`contracts.json`](contracts.json).
 | `navigation.segments` | `string[]` | `view-state` | `address` | — | — | The path split at each "/", empty segments left out. |
 | `navigation.templateSegments` | `string[]` | `view-state` | `address` | — | — | The segments below the prefix the host mounts the template under: the template’s own coordinate space, the same wherever the host puts it. |
 | `navigation.params` | `Record<string, string>` | `view-state` | `address` | — | — | The address’s query parameters, by name, as text. A record’s id is one of these, never a segment. |
-| `navigation.mySpaces` | `Space[]` | `navigation` | `spaces` | `held` | `on-visit` | Every space the person holds, as Space records. Ordering and grouping them for a list is the template’s. |
 | `navigation.spacePath` | `string` | `navigation` | `space` | — | — | The path the space on screen’s own pages hang off, empty outside a space. For a link that must reach the space from a surface whose "~/" is its own root. |
 | `navigation.viewNav` | `{ id: string, segment: string, label: string, icon: string, path: string }[]` | `navigation` | `space` | — | — | The sections of the space on screen, as a navigation strip reads them: those the community enabled, less those this person hid, in order. The same list the host builds the section routes from. |
 
@@ -46,7 +45,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `navigation.back` | none | `navigation` | yes | `address` | Goes back one history entry. Does nothing at the start of the session’s history. |
 | `navigation.navigateToSpace` | `spaceId: string`, `view?: string` | `navigation` | yes | `address`, `space` | Goes to a space the person holds, by its dataset id or its shared id, and optionally to one of its sections. |
 | `navigation.openRecordRef` | `ref: string` | `navigation` | yes | `address`, `space` | Goes to whatever a record reference names: the space, and the record’s own page in it. A reference naming only a dataset opens the space; one naming a person does nothing. |
-| `navigation.joinSpace` | `link: string` | `navigation` | no | `space`, `spaces` | Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success. |
+| `navigation.joinSpace` | `link: string` | `navigation` | no | `space` | Asks to join the space a link names — a share link, the backend’s own address for it, or the id from either. The host always asks the person first, in a prompt of its own that names the space as the link resolves it and says that joining shares who they are with its members. Nothing changes until they agree; a refusal changes nothing, causes no event and answers as a refused action does. Agreed, the space is joined, or found among those held, and put on screen; going to its pages is `navigateToSpace`, which a template chains on the join’s success. |
 
 ### Events
 
@@ -54,7 +53,6 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- |
 | `address` | `navigation.currentPath`, `navigation.segments`, `navigation.templateSegments`, `navigation.params` | The address changed: a navigation, a query parameter written, or a step through history. |
 | `space` | `navigation.spacePath`, `navigation.viewNav` | A different space is on screen, or the sections of this one changed. |
-| `spaces` | `navigation.mySpaces` | The person joined, left or made a space, or changed one; or a space came on screen and was read again. A change somebody else makes to a space not on screen reaches this list at the latest when that space is next on screen. |
 
 ## view-state
 
@@ -190,7 +188,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 | Member | Shape | Group | Events | Own | Peers | Holds |
 | --- | --- | --- | --- | --- | --- | --- |
-| `spaceSettings.currentSpace` | `Space \| null` | `content` | `space` | `held` | `live` | The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host lists (`navigation.mySpaces`), this reads that listed row at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read. |
+| `spaceSettings.currentSpace` | `Space \| null` | `content` | `space` | `held` | `live` | The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host holds, this reads the record the host already has at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read. |
 | `spaceSettings.canAdministerCurrentSpace` | `boolean` | `navigation` | `space` | — | — | Whether this person administers the space on screen: they hold its `admin` role, or made it while nobody does; a personal space is its owner’s. The same answer the operations only an administrator may run check, under every set of rules — including rules nobody may change, or that give changing them to another role, since whether somebody may change the rules is a separate question (`can` with `Policy.edit`). Gate a settings control on it, not on who wrote a record. |
 | `spaceSettings.spaceDefaultTemplateId` | `string` | `space-settings` | `space` | — | — | The template members see when they enter the space on screen; empty outside a space. |
 | `spaceSettings.spaceDefaultThemeId` | `string` | `space-settings` | `space` | — | — | The theme members see when they enter the space on screen; empty outside a space. |
@@ -363,7 +361,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 | Member | Shape | Group | Events | Own | Peers | Holds |
 | --- | --- | --- | --- | --- | --- | --- |
-| `shell.spaces` | `{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' \| 'shared' \| 'foreign' \| 'joinable', loading: boolean, canAdminister: boolean \| null, discovery: 'listed' \| 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } \| null, defaultTemplateId: string, defaultThemeId: string }[]` | `navigation` | `spaces` | `landed` | `on-visit` | The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. A host may carry more fields on a row, which are its own. |
+| `shell.spaces` | `{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' \| 'shared' \| 'foreign' \| 'joinable', loading: boolean, canAdminister: boolean \| null, discovery: 'listed' \| 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } \| null, defaultTemplateId: string, defaultThemeId: string }[]` | `spaces` | `spaces` | `landed` | `on-visit` | The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in. A host may carry more fields on a row, which are its own. |
 | `shell.activeView` | `string` | `navigation` | `view` | `held` | `on-visit` | The view open above everything: `settings`, `profile`, `about`, one of the app’s own pages by its id, or another view of the host’s own. Empty while none is. |
 | `shell.spaceSettingsOpen` | `boolean` | `navigation` | `spaceSettings` | `held` | `on-visit` | The panel of the space’s settings is open. |
 | `shell.moduleLaunchers` | `{ id: string, icon: string, label: string, active: boolean, busy: boolean, concealed: boolean }[]` | `navigation` | `modules` | `held` | `on-visit` | A launcher for each panel a module available here asks a button for, then each launcher a module declares beside its panels, in the order the modules are listed. `active` says its panel is open (or the module says it is doing what the launcher starts), `busy` that the module is working in the background, `concealed` that its panel is open where nobody can see it. Ordering or grouping them further is the template’s. |

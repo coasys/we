@@ -402,7 +402,6 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'spaceStore',
     state: {
-      mySpaces: { type: 'array', model: 'Space' },
       spaceGate: { type: 'string' },
       spacePath: { type: 'string' },
       joiningSpace: { type: 'string' },
@@ -767,7 +766,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string[] — the segments BELOW the space prefix, which is a template\'s own coordinate space. A template mounted at /space/<id> reading its own screens wants this: at /space/abc/canvas/notes it is ["canvas", "notes"], whatever prefix the host mounts the template under. Not for a record\'s id, which is a query value: navigation.params.id. Reading `segments` by index pins a template to the host\'s prefix and breaks when it moves.',
       params:
         "Record<string, string> — the URL's query parameters, reactive; read one as { $: 'navigation.params.<name>' }. Prefer $localState with syncParam for fields a view owns; read params directly only for parameters something else writes",
-      mySpaces: 'array of Space objects — every space the agent holds, across all joined datasets',
       spacePath:
         "string — the path a space's own pages hang off (`/space/<segment>`), empty outside a space. For a link that has to reach the space's own pages from any surface, the shell overlay included, whose '~/' is the overlay's own root: recordLink builds on it. Within a template, write '~/' instead. The segment is the neighbourhood CID for a shared space and the dataset id for a personal one — only the URL says which",
       viewNav:

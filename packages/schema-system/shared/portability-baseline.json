@@ -2,15 +2,9 @@
   "version": 1,
   "templates": {
     "cardsView@packages/templates/views/src/Views.schema.ts": {
-      "datasetStore.currentDatasetCid": 1,
       "datasetStore.currentDatasetEntities": 5,
-      "datasetStore.joinedSpaceCids": 2,
       "recordStore.bringIn": 1,
       "templateStore.currentTemplate": 1
-    },
-    "globeView@packages/templates/views/src/Views.schema.ts": {
-      "datasetStore.currentDatasetCid": 1,
-      "datasetStore.joinedSpaceCids": 1
     },
     "graphView@packages/templates/views/src/Views.schema.ts": {
       "datasetStore.currentDataset": 4,

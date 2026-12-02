@@ -18,7 +18,8 @@
     "chrome-only": "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
     "clipboard": "Put text on your clipboard when you ask it to",
     "keys": "See your identity and its key log, and ask to make or change it — you confirm every change yourself",
-    "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself"
+    "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself",
+    "spaces": "See which spaces you're in"
   },
   "tiers": {
     "space": ["content", "navigation", "view-state", "signals", "presence", "identity", "space-settings", "appearance"],
@@ -37,7 +38,8 @@
       "session",
       "clipboard",
       "keys",
-      "devices"
+      "devices",
+      "spaces"
     ],
     "preSignIn": ["session", "appearance", "navigation"],
     "chrome": [
@@ -58,7 +60,8 @@
       "editor",
       "clipboard",
       "keys",
-      "devices"
+      "devices",
+      "spaces"
     ]
   },
   "members": {
@@ -786,7 +789,7 @@
       "kind": "state"
     },
     "datasetStore.datasets": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "datasetStore.orderedDatasets": {
@@ -815,14 +818,14 @@
       "wiring": true
     },
     "datasetStore.joinedSpaceCids": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "datasetStore.datasetsLoaded": {
       "wiring": true
     },
     "datasetStore.systemDatasetUuids": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "datasetStore.globalSpaceConfigured": {
@@ -842,7 +845,7 @@
       "kind": "state"
     },
     "datasetStore.marketplaceJoined": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "datasetStore.switchDataset": {
@@ -1062,7 +1065,7 @@
       "wiring": true
     },
     "spaceStore.spaces": {
-      "group": "navigation",
+      "group": "spaces",
       "kind": "state"
     },
     "spaceStore.spaceInvites": {
@@ -1070,8 +1073,7 @@
       "kind": "state"
     },
     "spaceStore.mySpaces": {
-      "group": "navigation",
-      "kind": "state"
+      "wiring": true
     },
     "spaceStore.personalSpaces": {
       "wiring": true
@@ -3110,7 +3112,7 @@
   "contracts": {
     "navigation": {
       "routeStore": ["currentPath", "segments", "templateSegments", "params", "navigate", "setParam", "back"],
-      "spaceStore": ["mySpaces", "spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
+      "spaceStore": ["spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
       "layoutStore": ["panelInstances", "openTemplatePanel", "closeTemplatePanel", "openPanel", "closePanel"],

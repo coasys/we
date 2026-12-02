@@ -1,7 +1,7 @@
 {
   "version": 1,
   "contracts": {
-    "navigation": "0.3.0",
+    "navigation": "0.4.0",
     "view-state": "0.2.0",
     "layout": "0.1.0",
     "presence": "0.1.0",
@@ -6512,8 +6512,7 @@
         "navigation.templateSegments",
         "navigation.params",
         "navigation.spacePath",
-        "navigation.viewNav",
-        "navigation.mySpaces"
+        "navigation.viewNav"
       ],
       "state": {
         "navigation.currentPath": "/space/garden/cards",
@@ -6539,20 +6538,6 @@
             "id": "boards",
             "path": "./boards",
             "segment": "boards"
-          }
-        ],
-        "navigation.mySpaces": [
-          {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
-          },
-          {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
-          },
-          {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
           }
         ]
       }
@@ -7214,23 +7199,56 @@
           }
         ]
       },
-      "observe": ["navigation.mySpaces"],
+      "observe": ["shell.spaces"],
       "action": "navigation.navigateToSpace",
       "args": ["orchard"],
       "before": {},
       "after": {
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard Hill",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard Hill"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },
@@ -7251,7 +7269,7 @@
       "note": "This person renaming the space on screen reads in the list of spaces before the backend has answered.",
       "world": "community",
       "address": "/space/garden",
-      "observe": ["navigation.mySpaces", "spaceSettings.currentSpace"],
+      "observe": ["shell.spaces", "spaceSettings.currentSpace"],
       "backend": "held",
       "action": "ops.core.updateSpaceMeta",
       "args": [
@@ -7261,18 +7279,51 @@
         }
       ],
       "before": {
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ],
         "spaceSettings.currentSpace": {
@@ -7290,20 +7341,6 @@
         }
       },
       "during": {
-        "navigation.mySpaces": [
-          {
-            "id": "urn:example:space-garden",
-            "name": "Garden Plots"
-          },
-          {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
-          },
-          {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
-          }
-        ],
         "spaceSettings.currentSpace": {
           "defaultTemplateId": "",
           "defaultThemeId": "urn:example:theme-moss",
@@ -7319,18 +7356,51 @@
         }
       },
       "after": {
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden Plots"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden Plots",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ],
         "spaceSettings.currentSpace": {
@@ -7348,7 +7418,6 @@
         }
       },
       "events": {
-        "navigation": ["spaces"],
         "space-settings": ["space"],
         "shell": ["spaces"]
       }
@@ -15650,40 +15719,106 @@
       "note": "Asking for the host’s dialog for a new space makes no space and changes nothing a template reads.",
       "world": "app",
       "address": "/space/garden",
-      "observe": ["shell.activeView", "navigation.mySpaces"],
+      "observe": ["shell.activeView", "shell.spaces"],
       "action": "shell.openCreateSpace",
       "args": [],
       "before": {
         "shell.activeView": "",
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },
       "after": {
         "shell.activeView": "",
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },
@@ -15695,40 +15830,106 @@
       "note": "Asking for the host’s dialog for joining a space, holding an address, joins nothing.",
       "world": "app",
       "address": "/space/garden",
-      "observe": ["shell.activeView", "navigation.mySpaces"],
+      "observe": ["shell.activeView", "shell.spaces"],
       "action": "shell.openJoinSpace",
       "args": ["neighbourhood://example-meadow"],
       "before": {
         "shell.activeView": "",
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },
       "after": {
         "shell.activeView": "",
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },
@@ -16030,7 +16231,7 @@
         "navigation.templateSegments",
         "navigation.params",
         "navigation.spacePath",
-        "navigation.mySpaces"
+        "shell.spaces"
       ],
       "action": "navigation.joinSpace",
       "args": ["inmemory://orchard"],
@@ -16040,18 +16241,51 @@
         "navigation.templateSegments": [],
         "navigation.params": {},
         "navigation.spacePath": "/space/garden",
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },
@@ -16061,18 +16295,51 @@
         "navigation.templateSegments": [],
         "navigation.params": {},
         "navigation.spacePath": "/space/garden",
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },
@@ -16090,7 +16357,7 @@
         "navigation.templateSegments",
         "navigation.params",
         "navigation.spacePath",
-        "navigation.mySpaces"
+        "shell.spaces"
       ],
       "action": "navigation.joinSpace",
       "args": ["inmemory://orchard"],
@@ -16100,18 +16367,51 @@
         "navigation.templateSegments": [],
         "navigation.params": {},
         "navigation.spacePath": "/space/garden",
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },
@@ -16121,18 +16421,51 @@
         "navigation.templateSegments": [],
         "navigation.params": {},
         "navigation.spacePath": "/space/garden",
-        "navigation.mySpaces": [
+        "shell.spaces": [
           {
-            "id": "urn:example:space-garden",
-            "name": "Garden"
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
           },
           {
-            "id": "urn:example:space-notebook",
-            "name": "Notebook"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
           },
           {
-            "id": "urn:example:space-orchard",
-            "name": "Orchard"
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
           }
         ]
       },

@@ -6337,10 +6337,6 @@
         "params": {
           "type": "object"
         },
-        "mySpaces": {
-          "type": "array",
-          "model": "Space"
-        },
         "spacePath": {
           "type": "string"
         },
@@ -6357,7 +6353,6 @@
         "navigate": "routeStore",
         "setParam": "routeStore",
         "back": "routeStore",
-        "mySpaces": "spaceStore",
         "spacePath": "spaceStore",
         "viewNav": "spaceStore",
         "navigateToSpace": "spaceStore",
@@ -7064,19 +7059,19 @@
         "currentDatasetCid": "content",
         "currentDatasetEntities": "content",
         "currentDatasetEntitiesLoaded": "content",
-        "datasets": "navigation",
+        "datasets": "spaces",
         "globalDataset": "navigation",
         "globalSpaceConfigured": "navigation",
         "globalSpaceId": "space-admin",
-        "joinedSpaceCids": "navigation",
+        "joinedSpaceCids": "spaces",
         "marketplaceConfigured": "navigation",
         "marketplaceDataset": "library",
         "marketplaceId": "navigation",
-        "marketplaceJoined": "navigation",
+        "marketplaceJoined": "spaces",
         "personalDataset": "agent",
         "reorderDatasets": "agent",
         "rootDataset": "agent",
-        "systemDatasetUuids": "navigation"
+        "systemDatasetUuids": "spaces"
       },
       "needsArgs": ["reorderDatasets"]
     },
@@ -8802,6 +8797,7 @@
     "EditorCodePanel",
     "EditorInspectorPanel",
     "EditorThemePanel",
+    "GrantedView",
     "HostPartBody",
     "PanelLane",
     "PanelSlot",
