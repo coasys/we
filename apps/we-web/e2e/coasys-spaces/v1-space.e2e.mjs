@@ -11,7 +11,7 @@ import { joinButton, openSpaceSettings, treeRow } from './steps.mjs';
 const SPACE = 'Coasys team';
 
 vertical('V1 space: create, invite, join', (v) => {
-  let alice, bob, shared, perspective;
+  let alice, bob, shared, perspective, bobPerspective;
 
   v.step('Alice creates a shared space from the starter', async () => {
     alice = await v.person('Alice');
@@ -84,7 +84,7 @@ vertical('V1 space: create, invite, join', (v) => {
     const { app } = await world();
     await bob.page.goto(`${app.url}/space/${shared.replace('neighbourhood://', '')}`);
     await joinButton(bob.page).click({ timeout: 120_000 });
-    await spacePerspective(bob.client, shared);
+    bobPerspective = await spacePerspective(bob.client, shared);
     await bob.page.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
   });
 
@@ -95,18 +95,17 @@ vertical('V1 space: create, invite, join', (v) => {
    */
   async function membershipFacts() {
     const facts = {};
-    for (const [name, who] of [
-      ['alice', alice],
-      ['bob', bob],
+    // Each executor has its own local perspective for the space, with its own UUID.
+    for (const [name, who, own] of [
+      ['alice', alice, perspective],
+      ['bob', bob, bobPerspective],
     ]) {
       facts[name] = {
         state: await who.client.perspective
-          .byUUID(perspective.uuid)
+          .byUUID(own.uuid)
           .then((p) => p?.state ?? null)
           .catch((e) => `unreadable: ${e.message}`),
-        otherAgents: await who.client.neighbourhood
-          .otherAgents(perspective.uuid)
-          .catch((e) => `unreadable: ${e.message}`),
+        otherAgents: await who.client.neighbourhood.otherAgents(own.uuid).catch((e) => `unreadable: ${e.message}`),
       };
     }
     return facts;
