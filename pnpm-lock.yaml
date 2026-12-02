@@ -1457,6 +1457,9 @@ importers:
       '@we/design-utils':
         specifier: workspace:*
         version: link:../design-system/utils
+      '@we/history':
+        specifier: workspace:*
+        version: link:../history
       '@we/reactivity':
         specifier: workspace:*
         version: link:../reactivity-system/shared
