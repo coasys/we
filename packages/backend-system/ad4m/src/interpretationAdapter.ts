@@ -40,7 +40,6 @@ import { getEntity, getEntityForDataset, getEntityTargetClass, getRegisteredEnti
 import { recordMissingMethod } from './missingMethods';
 import { readShapeProperties } from './perspectiveHelpers';
 import { parentPredicate, predicateOfRelation } from './relationPredicates';
-import { IRI_TERM } from './undeclaredReverse';
 
 const proxy = (dataset: DatasetHandle) => dataset as PerspectiveProxy;
 
@@ -157,7 +156,11 @@ function mintScopesFor(parent: Linked, provenance: Linked | undefined): Linked[]
  * a watch reports the same matched record on every pass, and this used to add the edge again each
  * time.
  *
- * One read for all of them — every link ending at one of the bases — and one batch write.
+ * One lookup per matched base, by its target, and one batch write. The lookup is the executor's own
+ * link query rather than SPARQL built here, because a link target's storage form differs from an
+ * id's: a `literal:string:` target is stored as an RDF literal, so a SPARQL IRI term for it would
+ * never match the links already there. The executor converts the wire form itself, for every
+ * literal form and for IRIs. Matched bases per event are few — records the pass recognised, not made.
  */
 async function fileMatched(perspective: PerspectiveProxy, filing: Filing, bases: readonly string[]): Promise<void> {
   const matched = [...new Set(bases)].filter((base) => !base.startsWith(filing.prefix));
@@ -171,17 +174,8 @@ async function fileMatched(perspective: PerspectiveProxy, filing: Filing, bases:
   }
 
   const held = new Set<string>();
-  const askable = matched.filter((base) => IRI_TERM.test(base));
-  if (askable.length) {
-    const rows = await perspective.querySparql<Record<string, unknown>[]>(
-      `SELECT ?from ?via ?to WHERE { VALUES ?to { ${askable.map((base) => `<${base}>`).join(' ')} } ?from ?via ?to . }`,
-    );
-    for (const row of Array.isArray(rows) ? rows : []) {
-      if (typeof row.from === 'string' && typeof row.via === 'string' && typeof row.to === 'string') {
-        held.add(JSON.stringify([row.from, row.via, row.to]));
-      }
-    }
-  }
+  const ending = await Promise.all(matched.map((base) => perspective.get(new LinkQuery({ target: base }))));
+  for (const { data } of ending.flat()) held.add(JSON.stringify([data.source, data.predicate, data.target]));
   const missing = wanted.filter(
     ({ source, predicate, target }) => !held.has(JSON.stringify([source, predicate, target])),
   );
