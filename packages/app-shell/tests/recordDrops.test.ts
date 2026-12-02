@@ -33,7 +33,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let said: string[];
 
   function build(): { drops: RecordDrops; canvas: RecordCanvas } {
-    const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }), ownDids: () => ['did:key:z6Mk'] } as never;
     runTestOperationsAs(sessionStore);
     let built!: { drops: RecordDrops; canvas: RecordCanvas };
     disposers.push(

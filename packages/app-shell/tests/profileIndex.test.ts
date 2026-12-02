@@ -27,6 +27,7 @@ const BOB = 'did:key:z6MkBob';
 
 const sessionStub = {
   me: () => ({ did: ME }),
+  ownDids: () => [ME],
   backendPorts: () => ({ profiles: profilePort }),
   bootState: () => 'ready',
 };

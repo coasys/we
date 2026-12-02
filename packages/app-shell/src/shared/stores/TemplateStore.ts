@@ -328,7 +328,7 @@ export interface TemplateStoreDeps {
    * screen is one, and so is each working copy of a section.
    */
   liveTemplates: LiveTemplates;
-  sessionStore: Pick<SessionStore, 'me' | 'devTools'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids' | 'devTools'>;
   datasetStore: TemplateDatasets;
   routeStore: Pick<RouteStore, 'navigate' | 'segments'>;
   /**

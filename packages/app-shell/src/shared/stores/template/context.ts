@@ -38,7 +38,7 @@ export interface TemplateContext {
   reactivity: ReactivityPort;
   platform: TemplatePlatform;
   toasts: Toasts;
-  sessionStore: Pick<SessionStore, 'me' | 'devTools'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids' | 'devTools'>;
   datasetStore: TemplateDatasets;
 }
 

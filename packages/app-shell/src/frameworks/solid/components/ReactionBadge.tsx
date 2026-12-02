@@ -223,7 +223,7 @@ export function ReactionBadge(props: {
                       signalType={signalType()}
                       signals={answers()}
                       // Acting as somebody, their one made-up DID; as myself, every computer I write from.
-                      myDids={pretend() ? [answeringAs()].filter((did) => did !== undefined) : sessionStore.me()?.dids}
+                      myDids={pretend() ? [answeringAs()].filter((did) => did !== undefined) : sessionStore.ownDids()}
                       onSignal={give}
                     />
                   </Column>

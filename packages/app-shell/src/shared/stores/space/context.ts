@@ -19,7 +19,10 @@ import type { AppDataset, DatasetStore } from '../DatasetStore';
 import type { SessionStore } from '../SessionStore';
 
 /** What the space store reads of the session: who is signed in, and the backend it reached. */
-export type SpaceSession = Pick<SessionStore, 'me' | 'lifecycle' | 'backendPorts' | 'bootState' | 'serverUrl'>;
+export type SpaceSession = Pick<
+  SessionStore,
+  'me' | 'ownDids' | 'lifecycle' | 'backendPorts' | 'bootState' | 'serverUrl'
+>;
 
 /** What the space store reads and asks of the datasets. */
 export type SpaceDatasets = Pick<

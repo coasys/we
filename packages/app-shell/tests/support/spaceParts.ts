@@ -149,6 +149,7 @@ export async function spaceHarness(reactivity: ReactivityPort, seeds: InMemoryDa
     firstScreen: { open: () => true, whenOpen: () => Promise.resolve() },
     sessionStore: {
       me: () => ({ did: ME }),
+      ownDids: () => [ME],
       lifecycle: () => ports.lifecycle,
       backendPorts: () => ports,
       bootState,

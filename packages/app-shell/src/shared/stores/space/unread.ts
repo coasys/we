@@ -137,15 +137,8 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
     written before they were linked, or picked from a list keyed by device), and the person. One
     lookup each, merged.
   */
-  // Held as one string, so a `me` replaced with the same DIDs does not read the mentions again.
-  const myMentionKey = memo(() => {
-    const me = session.me();
-    return (me?.dids?.length ? me.dids : me?.did ? [me.did] : []).join('\n');
-  });
-  const myMentionDids = (): string[] => {
-    const key = myMentionKey();
-    return key ? key.split('\n') : [];
-  };
+  // `ownDids` hands back the same list while the DIDs are the same, so the mentions are not read again.
+  const myMentionDids = (): string[] => session.ownDids();
   effect(() => {
     const ds = datasetStore.currentDataset();
     const dids = myMentionDids();

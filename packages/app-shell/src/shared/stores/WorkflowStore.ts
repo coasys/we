@@ -246,7 +246,7 @@ export interface WorkflowStoreDeps {
   /** The host's first-screen gate: the list is the sidebar's, and waits for it. */
   firstScreen: Pick<FirstScreen, 'open'>;
   toasts: Pick<Toasts, 'error' | 'info'>;
-  sessionStore: Pick<SessionStore, 'backendPorts' | 'me'>;
+  sessionStore: Pick<SessionStore, 'backendPorts' | 'me' | 'ownDids'>;
   datasetStore: Pick<DatasetStore, 'isWeSpace' | 'currentDataset' | 'currentDatasetEntities'>;
   spaceStore: WorkflowSpace;
   /** The models the space adopted, which name a record. */
@@ -267,7 +267,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   const handle = () => datasetStore.currentDataset()?.handle;
   const datasetId = () => datasetStore.currentDataset()?.id ?? '';
   // Every DID that is me: an ask made on my other computer is mine here too.
-  const me = () => session.me()?.dids ?? session.me()?.did;
+  const me = () => session.ownDids();
 
   const workflowsAvailable = () => Boolean(port() && handle());
   const capabilities = () => port()?.capabilities ?? null;

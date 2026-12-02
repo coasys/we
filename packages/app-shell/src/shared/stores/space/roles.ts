@@ -7,8 +7,9 @@
  * that come with it now, and a rule an admin changed holds from the next write, not the next space
  * switch. What the records mean is `shared/spaceRoles.ts` and `shared/spacePolicy.ts`.
  *
- * Everything compares persons rather than signing keys, through the backend's `PersonPort` — so a
- * role granted to somebody covers every device they speak from.
+ * Everything compares persons rather than signing keys — so a role granted to somebody covers every
+ * device they speak from. Who I am is the session's one answer (`me.person`, read with `ownDids`);
+ * anybody else's key goes through the backend's `PersonPort`.
  */
 import { isPolicyRefusal, isRecordExists, SELF_PERSONS, validatePolicy } from '@we/backend-shared';
 import {
@@ -27,7 +28,6 @@ import { datasetOfHandle } from '../../datasetIdentity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
 import { oneAtATime } from '../../oneAtATime';
-import { selfDids } from '../../personProfile';
 import { perSpace } from '../../perSpace';
 import {
   createPolicyCheck,
@@ -80,9 +80,28 @@ const grantRowsOf = (grants: RoleGrant[]): RoleGrantRow[] =>
 /** Spaces other than the one on screen are remembered this long — see `governedElsewhere`. */
 const GOVERNED_TTL_MS = 5_000;
 
-/** The person a signing key speaks for, through the backend's `PersonPort` — the key itself on a backend with none. */
-const personFor = async (session: Pick<SpaceSession, 'backendPorts'>, did: string): Promise<string> =>
-  (await (session.backendPorts()?.persons ?? SELF_PERSONS).personOf(did)) ?? did;
+/**
+ * Who the viewer is, as a person: the session's own answer (`me.person`, from the one read of who this
+ * device speaks for), this device's key until it has one, or null with nobody signed in. Never asked
+ * of `PersonPort`, which answers for other keys.
+ */
+const myPerson = (session: Pick<SpaceSession, 'me'>): string | null => {
+  const me = session.me();
+  return me?.person ?? me?.did ?? null;
+};
+
+/**
+ * The person a signing key speaks for. One of mine is answered from the session (`myPerson`), so
+ * every comparison with me uses the one read of who I am; anybody else's through the backend's
+ * `PersonPort`, the key itself on a backend with none.
+ */
+const personFor = async (
+  session: Pick<SpaceSession, 'me' | 'ownDids' | 'backendPorts'>,
+  did: string,
+): Promise<string> => {
+  if (session.ownDids().includes(did)) return myPerson(session) ?? did;
+  return (await (session.backendPorts()?.persons ?? SELF_PERSONS).personOf(did)) ?? did;
+};
 
 /*
   Roles are written here rather than by a declared operation, and that is the format's rule, not a
@@ -106,12 +125,12 @@ async function createRoleRecord(dataset: DatasetProxy, fields: { slug: string; n
  * by the space list at the create press, before anything about the space is read, so it needs only
  * who is signed in: a plain function rather than a member of the roles part.
  */
-export async function writeAdminGrant(session: Pick<SpaceSession, 'me' | 'backendPorts'>, dataset: DatasetProxy) {
-  const me = session.me()?.did;
+export async function writeAdminGrant(session: Pick<SpaceSession, 'me'>, dataset: DatasetProxy) {
+  const me = myPerson(session);
   if (!me) return;
   const existing = (await Role.findAll(dataset, { where: { slug: ADMIN_ROLE } }).catch(() => [])) as Role[];
   if (!existing.length) await createRoleRecord(dataset, { ...ADMIN_ROLE_RECORD });
-  await RoleGrant.create(dataset, { role: ADMIN_ROLE, agent: await personFor(session, me) });
+  await RoleGrant.create(dataset, { role: ADMIN_ROLE, agent: me });
 }
 
 /**
@@ -162,8 +181,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
   const [roleRows, setRoleRows] = reactivity.signal<RoleRow[]>([]);
   const [grantRows, setGrantRows] = reactivity.signal<RoleGrantRow[]>([]);
   const [rolesLoaded, setRolesLoaded] = distinctSignal(reactivity, false);
-  /** Who the viewer is as a person, and who made the space on screen — see `PersonPort`. */
-  const [mePerson, setMePerson] = distinctSignal<string | null>(reactivity, null);
+  /** Who made the space on screen, as a person — see `PersonPort`. */
   const [authorPerson, setAuthorPerson] = distinctSignal<string | null>(reactivity, null);
   // The space's policy versions, as read.
   const [policyRows, setPolicyRows] = reactivity.signal<PolicyVersion[]>([]);
@@ -193,14 +211,13 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     if (!space) return false;
     // A personal space has no one else to answer to.
     if (!space.url) return true;
-    const me = session.me()?.did;
     // The space on screen answers from its roles. Any other space, whose roles are not read until it
     // is opened, answers as it always has: by who made it.
     if (uuid === datasetStore.currentDataset()?.id && rolesLoaded()) {
-      return administers(roleViews(), mePerson() ?? me ?? null, authorPerson() ?? space.author ?? null);
+      return administers(roleViews(), myPerson(session), authorPerson() ?? space.author ?? null);
     }
     // Made from any of my devices.
-    return Boolean(space.author && selfDids(session.me()?.dids ?? me).has(space.author));
+    return Boolean(space.author && session.ownDids().includes(space.author));
   }
 
   /**
@@ -223,13 +240,6 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
 
   const personOf = (did: string) => personFor(session, did);
 
-  effect(() => {
-    const did = session.me()?.did;
-    if (!did) return setMePerson(null);
-    void personOf(did).then((person) => {
-      if (session.me()?.did === did) setMePerson(person);
-    });
-  });
   effect(() => {
     const author = currentSpace()?.author;
     if (!author) return setAuthorPerson(null);
@@ -325,7 +335,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     );
   });
 
-  const myRoles = memo<string[]>(() => rolesOf(roleViews(), mePerson() ?? session.me()?.did));
+  const myRoles = memo<string[]>(() => rolesOf(roleViews(), myPerson(session)));
 
   /** The open space's dataset, for a change only whoever administers it may make. Throws otherwise. */
   function administeredDataset(what: string): DatasetProxy {
@@ -410,12 +420,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
   });
   const currentPolicy = memo(() => policyInForce(policyRows(), currentStanding()));
   const currentPolicyView = memo<SpacePolicyView>(() =>
-    policyView(
-      currentPolicy(),
-      currentStanding(),
-      mePerson() ?? session.me()?.did ?? null,
-      policyLoaded() && rolesLoaded(),
-    ),
+    policyView(currentPolicy(), currentStanding(), myPerson(session), policyLoaded() && rolesLoaded()),
   );
 
   /** Every version, with its author as a person. Rejects when they cannot be read: no versions is the open policy. */
@@ -591,10 +596,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
   }
 
   const policyCheck = createPolicyCheck({
-    me: async () => {
-      const did = session.me()?.did;
-      return did ? (mePerson() ?? (await personOf(did))) : null;
-    },
+    me: () => Promise.resolve(myPerson(session)),
     personOf,
     space: governedSpace,
   });

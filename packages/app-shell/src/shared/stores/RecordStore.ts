@@ -321,7 +321,7 @@ export interface RecordStoreDeps {
   reactivity: ReactivityPort;
   toasts: Toasts;
   /** Who writes — every write runs as the signed-in agent. */
-  sessionStore: Pick<SessionStore, 'me'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids'>;
   datasetStore: RecordDatasets;
   /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
   shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;

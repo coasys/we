@@ -25,7 +25,7 @@ export interface RecordContext {
   reactivity: ReactivityPort;
   toasts: Toasts;
   /** Who writes — every write runs as the signed-in agent. */
-  sessionStore: Pick<SessionStore, 'me'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids'>;
   datasetStore: RecordDatasets;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: Operations;

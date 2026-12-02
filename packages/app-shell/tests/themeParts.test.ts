@@ -62,7 +62,7 @@ describe.each(reactivityPorts)('the theme store parts under %s', (_name, port) =
   }
 
   const toasts = { info: () => 0, success: () => 0, warning: () => 0, error: () => 0 };
-  const sessionStore = { me: () => ({ did: ME }) as never, devTools: () => false };
+  const sessionStore = { me: () => ({ did: ME }) as never, ownDids: () => [ME], devTools: () => false };
 
   async function built<T>(build: () => T): Promise<T> {
     let out!: T;
