@@ -9,6 +9,7 @@ import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
+import type { ModelAdminStore } from './ModelAdminStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
 import type { ProfileStore } from './ProfileStore';
@@ -61,6 +62,7 @@ export interface Stores extends RendererStores {
   sessionStore: SessionStore;
   accountStore: AccountStore;
   runtimeStore: RuntimeStore;
+  modelAdminStore: ModelAdminStore;
   datasetStore: DatasetStore;
   profileStore: ProfileStore;
   editorStore: EditorStore;

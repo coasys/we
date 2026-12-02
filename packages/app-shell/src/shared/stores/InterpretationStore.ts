@@ -20,7 +20,7 @@
  *
  * `label` and `elapsed` are strings, computed in the store. A schema has no arithmetic and no date
  * formatting, so "0:42" and "Found 3 tasks" are unreachable from a template — the same reason
- * `runtimeStore.aiModels` carries `statusText` and `themeStore` builds its own view models.
+ * `modelAdminStore.aiModels` carries `statusText` and `themeStore` builds its own view models.
  *
  * ## What the space extracts
  *

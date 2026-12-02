@@ -1,13 +1,12 @@
 /**
  * RuntimeStore — the backend process's own settings, and the consent prompts it raises.
  *
- * The store over `ModelAdminPort` and `RuntimeAdminPort`, and split along them: one part administers
- * models (`runtime/modelAdmin.ts` — the models, the servers they run on, AI on the node's own
- * machine, a first run's AI step), and the rest administer the runtime — how the backend is started
- * (`runtime/executor.ts`), who and what it lets in (`runtime/access.ts`), its peer network
- * (`runtime/network.ts`), and the consent requests it raises (`runtime/consent.ts`). One call runner
- * (`runtime/calls.ts`) serves them all, so the settings pages have one error line and each control
- * spins for its own call. This file is the interface and the composition.
+ * The store over `RuntimeAdminPort`, in parts: how the backend is started (`runtime/executor.ts`), who
+ * and what it lets in (`runtime/access.ts`), its peer network (`runtime/network.ts`), and the consent
+ * requests it raises (`runtime/consent.ts`). One call runner (`runtime/calls.ts`) serves them all, so
+ * the runtime's settings have one error line and each control spins for its own call. This file is the
+ * interface and the composition. Administering models — the other port, `ModelAdminPort` — is
+ * `ModelAdminStore`'s, with an error line of its own.
  *
  * Both jobs are things the launcher used to do on WE's behalf, and both stopped happening when the
  * desktop hosts started bundling the backend instead of shelling out to it.
@@ -25,14 +24,7 @@
  *
  * Written against the reactivity port.
  */
-import type {
-  AiServerInstallLink,
-  AiTask,
-  AuthorizedApp,
-  ConsentRequest,
-  InstalledLanguage,
-  UnsupportedCapability,
-} from '@we/backend-shared';
+import type { AuthorizedApp, ConsentRequest, InstalledLanguage, UnsupportedCapability } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../distinctSignal';
@@ -40,13 +32,9 @@ import type { PlatformAdapter } from '../platform/types';
 import type { Toasts } from '../toasts';
 import type { HostPrompts } from './prompts';
 import { createRuntimeAccess } from './runtime/access';
-import type { AiDetectedView, AiEndpointForm, AiEndpointView, AiModelForm, AiModelView } from './runtime/aiModelDraft';
-import type { AiSetupOption } from './runtime/aiSetupStep';
 import { createRuntimeCalls } from './runtime/calls';
 import { createRuntimeConsent } from './runtime/consent';
 import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
-import type { LocalAiView } from './runtime/localAiView';
-import { createModelAdmin } from './runtime/modelAdmin';
 import { createNetworkDiagnostics } from './runtime/network';
 import type { SessionStore } from './SessionStore';
 
@@ -63,9 +51,6 @@ export interface RuntimeStore {
   canRestartNetwork: Accessor<boolean>;
   canManageApps: Accessor<boolean>;
   canManageLanguages: Accessor<boolean>;
-  canManageAi: Accessor<boolean>;
-  /** The AI models can be changed, not just listed. False for a guest on somebody else's node. */
-  canConfigureAi: Accessor<boolean>;
   /**
    * This host starts the backend, so how it starts it can be changed. False on web, where the app
    * connects to an executor someone else started.
@@ -87,79 +72,6 @@ export interface RuntimeStore {
    * silence as health.
    */
   unsupportedCapabilities: Accessor<UnsupportedCapability[]>;
-  /** Installed models, each carrying the strings its row displays. Empty until loadAiModels(). */
-  aiModels: Accessor<AiModelView[]>;
-  /** Named prompts apps registered against a model. */
-  aiTasks: Accessor<AiTask[]>;
-  /** The model form, or null when it is closed. Schemas render the modal on this. */
-  aiForm: Accessor<AiModelForm | null>;
-  /** True when the open model form names an endpoint and a model on it. */
-  aiFormComplete: Accessor<boolean>;
-  /**
-   * The open model form has been edited since it opened — what a discard guard reads.
-   *
-   * Compared against a snapshot taken when the form opened, so opening a model to look at its
-   * settings and closing again asks nothing.
-   */
-  aiFormDirty: Accessor<boolean>;
-  /** The endpoints that can serve the open model form's kind, for a we-select on `aiForm.endpointId`. */
-  aiEndpointOptions: Accessor<{ label: string; value: string }[]>;
-  /** The backend can ask an endpoint which models it serves. */
-  canDiscoverAiModels: Accessor<boolean>;
-  /**
-   * The models the open form's endpoint said it serves, for its kind, for a we-select — empty until
-   * asked, and for any endpoint other than the one asked.
-   */
-  aiDiscoveredModelOptions: Accessor<{ label: string; value: string }[]>;
-  /** Why the discovered list is empty when the server answered with models of other kinds, or empty. */
-  aiDiscoveredModelHint: Accessor<string>;
-  /** The model the backend recommends for the open form's kind on its endpoint's kind, or empty. */
-  aiRecommendedModel: Accessor<string>;
-  /** The open form's model can be downloaded onto its endpoint: an Ollama that does not have it. */
-  aiCanPull: Accessor<boolean>;
-  /** A download onto a server in progress, in words — "Downloading qwen3:8b — 45%" — or empty. */
-  aiPullText: Accessor<string>;
-  /** The backend shows its model servers to this connection. */
-  canManageAiEndpoints: Accessor<boolean>;
-  /** The model servers, each carrying the strings its row displays. */
-  aiEndpoints: Accessor<AiEndpointView[]>;
-  /** Model servers running on the node's machine that are not added yet. */
-  aiDetectedEndpoints: Accessor<AiDetectedView[]>;
-  /** Where to get a model server, for when none runs on the node's machine. */
-  aiInstallLinks: Accessor<AiServerInstallLink[]>;
-  /** The endpoint form, or null when it is closed. */
-  aiEndpointForm: Accessor<AiEndpointForm | null>;
-  /** True when the open endpoint form can be saved. */
-  aiEndpointFormComplete: Accessor<boolean>;
-  /** The open endpoint form has been edited since it opened, so a pasted key is not thrown away. */
-  aiEndpointFormDirty: Accessor<boolean>;
-  /** Why the open endpoint form's context limit cannot be saved, or empty — the words for a disabled Save. */
-  aiMaxContextError: Accessor<string>;
-  /**
-   * Why the open endpoint form's key holds the save, or empty: the base URL moved away from the
-   * address the stored key was set for, and no new key was typed. The backend sends a key only there.
-   */
-  aiApiKeyError: Accessor<string>;
-  /** The kinds of server an endpoint can be, for a we-select on `aiEndpointForm.service`. */
-  aiServiceOptions: Accessor<{ label: string; value: string }[]>;
-  /**
-   * The backend can install and run models on its own machine (local AI): it shows this connection
-   * the machine and what an install would do. Gate the "This device" section on it.
-   */
-  canUseLocalAi: Accessor<boolean>;
-  /**
-   * Local AI can be installed, started, stopped and removed from here: the connection holds the
-   * node's operator credential. A grant never does, whatever its capabilities.
-   */
-  canConfigureLocalAi: Accessor<boolean>;
-  /** The "This device" section: the machine, the plan, an install's progress and the running state. */
-  localAi: Accessor<LocalAiView>;
-  /**
-   * The ways to get AI this connection can choose between, in order: 'local' (install on the node's
-   * machine), 'server' (add a model server), and always 'skip'. What the "Set up AI" choice offers,
-   * in Settings and on a first run's AI step.
-   */
-  aiSetupOptions: Accessor<AiSetupOption[]>;
   languages: Accessor<InstalledLanguage[]>;
   trustedAgents: Accessor<string[]>;
   authorizedApps: Accessor<AuthorizedApp[]>;
@@ -210,56 +122,6 @@ export interface RuntimeStore {
   consentSecret: Accessor<string>;
 
   // ── Actions ──────────────────────────────────────────────────────────────────
-  /** Fetch the models and the endpoints they run on. */
-  loadAiModels: () => Promise<void>;
-  loadAiTasks: () => Promise<void>;
-  /** Open the model form empty, for a new model. */
-  newAiModel: () => void;
-  /** Open the model form on an existing model. */
-  editAiModel: (id: string) => void;
-  /** Set one model-form field. Choosing an endpoint asks it which models it serves. */
-  setAiFormField: (field: string, value: string) => void;
-  /** Ask the open form's endpoint which models it serves. */
-  discoverAiModels: () => Promise<void>;
-  /** Download the open form's model onto its endpoint. */
-  pullAiModel: () => Promise<void>;
-  closeAiForm: () => void;
-  saveAiModel: () => Promise<void>;
-  removeAiModel: (id: string) => Promise<void>;
-  setDefaultAiModel: (id: string) => Promise<void>;
-  removeAiTask: (id: string) => Promise<void>;
-  /** Look for model servers on the node's machine. */
-  detectAiEndpoints: () => Promise<void>;
-  /** Add a server found on the node's machine, as it was found. */
-  addDetectedEndpoint: (baseUrl: string) => Promise<void>;
-  /** Open the endpoint form empty, for a new server. */
-  newAiEndpoint: () => void;
-  editAiEndpoint: (id: string) => void;
-  /** Set one endpoint-form field. */
-  setAiEndpointField: (field: string, value: string | boolean) => void;
-  /** Choose the open endpoint form's service, which sets its kind and a starting address. */
-  setAiService: (id: string) => void;
-  closeAiEndpointForm: () => void;
-  saveAiEndpoint: () => Promise<void>;
-  /** Remove an endpoint. Refused while models run on it. */
-  removeAiEndpoint: (id: string) => Promise<void>;
-  /** Read the machine, the plan and how local AI runs. Done when the settings open. */
-  loadLocalAi: () => Promise<void>;
-  /** Download, check, start and register what the plan says. Resolves when it is done; `localAi.progress` meanwhile. */
-  installLocalAi: () => Promise<void>;
-  startLocalAi: () => Promise<void>;
-  stopLocalAi: () => Promise<void>;
-  /** Unregister and stop local AI; `deleteFiles` deletes the downloaded models and programs as well. */
-  removeLocalAi: (deleteFiles: boolean) => Promise<void>;
-  /**
-   * On a first run, once the profile is published: hold the sign-in screen on the AI step when there
-   * is something to ask. Resolves true when it did; false leaves setting up to finish as before.
-   */
-  openAiStep: () => Promise<boolean>;
-  /** Leave the AI step with nothing set up, and keep that answer so it is not asked again. */
-  skipAiSetup: () => void;
-  /** Leave the AI step with what was set up on it, and keep that answer. */
-  finishAiSetup: () => void;
   loadLanguages: () => Promise<void>;
   installLanguage: (address: string) => Promise<void>;
   removeLanguage: (address: string) => Promise<void>;
@@ -300,11 +162,8 @@ export interface RuntimeStore {
   dismissConsentSecret: () => void;
 }
 
-/** What the runtime store reads of the session, and what the AI step asks of it. */
-export type RuntimeSession = Pick<
-  SessionStore,
-  'backendPorts' | 'signInStep' | 'serverUrl' | 'holdForAiSetup' | 'finishSetup'
->;
+/** What the runtime store reads of the session. */
+export type RuntimeSession = Pick<SessionStore, 'backendPorts'>;
 
 /** What it reads of the shell store: whether the settings overlay is open. */
 export interface RuntimeShell {
@@ -314,11 +173,8 @@ export interface RuntimeShell {
 export interface RuntimeStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
-  /**
-   * The host's hold on the backend it starts, where it starts one; the clipboard; and where a first
-   * run's AI answer is kept, with the timer bounding how long it is asked.
-   */
-  platform: Pick<PlatformAdapter, 'executor' | 'storage' | 'timers' | 'copyText'>;
+  /** The host's hold on the backend it starts, where it starts one, and the clipboard. */
+  platform: Pick<PlatformAdapter, 'executor' | 'copyText'>;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
   /** The host's safety prompts, where the consent dialog's state is held. */
@@ -326,9 +182,9 @@ export interface RuntimeStoreDeps {
 }
 
 /*
-  The parts, in the order they are built: the call runner every part shares; model administration;
-  then the runtime's — who and what the node lets in, how it is started, its network, and the consent
-  requests it raises, which read the app list again after an approval.
+  The parts, in the order they are built: the call runner every part shares; who and what the node
+  lets in, how it is started, its network, and the consent requests it raises, which read the app list
+  again after an approval.
 */
 export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const { reactivity, toasts, platform, prompts } = deps;
@@ -337,8 +193,6 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const shell = deps.shellStore;
   const calls = createRuntimeCalls(reactivity);
   const runtime = () => session.backendPorts()?.runtime;
-
-  const ai = createModelAdmin({ reactivity, calls, sessionStore: session, shellStore: shell, platform });
 
   const canAdminister = memo(() => !!runtime());
 
@@ -372,7 +226,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   // The schema language has no mount hook, and the alternatives are both worse than this: loading
   // at boot spends round trips on data most sessions never look at, while a "Load" button in each
   // section makes the page start empty and asks the user to do the app's job. Opening the settings
-  // overlay is the actual demand signal, and it is already reactive state. The model-admin part
+  // overlay is the actual demand signal, and it is already reactive state. The model-admin store
   // keeps its own, since its sections are also on a first run's AI step.
   effect(() => {
     if (shell.activeView() !== 'settings') return;
@@ -382,20 +236,17 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
       trust: access.canManageTrust(),
       apps: access.canManageApps(),
       languages: access.canManageLanguages(),
-      aiTasks: ai.canManageAi(),
       executor: executor.members.canConfigureExecutor(),
     };
     untrack(() => {
       if (wanted.trust) void access.loadTrustedAgents();
       if (wanted.apps) void access.loadAuthorizedApps();
       if (wanted.languages) void access.loadLanguages();
-      if (wanted.aiTasks) void ai.loadAiTasks();
       if (wanted.executor) void executor.loadExecutorSettings();
     });
   });
 
   return {
-    ...ai,
     ...access,
     ...executor.members,
     ...network,

@@ -326,6 +326,68 @@ interpretationStore (WE-host-only):
   - runningPasses: InterpretationActivityView[] — the passes still in flight, for a readout that lists them
 - Actions:
 
+modelAdminStore (WE-host-only):
+- State:
+  - canManageAi: boolean — gate the AI section on this
+  - canConfigureAi: boolean — the models can be changed, not just listed. False for a guest on somebody else's node, which grants reading the models but refuses changing them. Gate add/edit/remove/set-default controls on this and the section itself on canManageAi
+  - aiModels: AiModelView[] — the node's models, each a reference to a model a server (endpoint) serves: id, name, kind ('llm' | 'embedding' | 'transcription' | 'speech'), endpointId, remoteModel (the id the server knows it by), status ({ state: 'ready' | 'missing' | 'pulling' | 'endpoint-down' | 'unknown', progress, detail — the server's reason where it gave one }), isDefault, and its display strings kindLabel, endpointName, statusText, ready. Empty until loadAiModels() runs; statuses follow the backend's events while settings are open
+  - aiTasks: AiTask[] — named prompts apps registered against a model (id, name, modelId, systemPrompt)
+  - aiForm: AiModelForm | null — the model form while it is open, null when closed: { id, name, kind, endpointId, remoteModel }. Read with modelAdminStore.aiForm.<field>, write with setAiFormField. An empty name saves as the model's id
+  - aiFormComplete: boolean — the open model form names a server and a model on it
+  - aiFormDirty: boolean — the open model form has been edited since it opened. What a discard guard reads; compared against a snapshot taken on open, so looking at a model's settings and closing again asks nothing
+  - aiEndpointOptions: { label, value }[] — the servers that can serve the open model form's kind — an Ollama for language and embedding models whether or not it has one yet, since it can download one — for a we-select bound to aiForm.endpointId. Empty means no added server can: say so, and point at adding one
+  - canDiscoverAiModels: boolean — the backend can ask a server which models it serves. Gate a refresh control on it; where it is false, the model id is typed
+  - aiDiscoveredModelOptions: { label, value }[] — the models the open form's server said it serves, of the form's kind only, for a Combobox (a model the server does not have yet can still be typed). Asked when the form opens and whenever its server changes
+  - aiDiscoveredModelHint: string — why aiDiscoveredModelOptions is empty when the server answered with models of other kinds only (“None of this server's models are embedding models”), or empty. Show it beside the model field
+  - aiRecommendedModel: string — the model the backend recommends for the open form's kind on its server's kind (an Ollama, a speech server), or empty. Worth saying beside the model field
+  - aiCanPull: boolean — the open form's model can be downloaded onto its server: an Ollama that does not list it. Offer pullAiModel on it
+  - aiPullText: string — a download onto a server in progress, in words ("Downloading qwen3:8b — 45%"), or empty. Moves with the backend’s events
+  - canManageAiEndpoints: boolean — the backend shows its model servers to this connection: the operator only, since a server carries an address and health. Gate the servers section on it
+  - aiEndpoints: AiEndpointView[] — the model servers: id, name, kind, baseUrl, hasApiKey (never the key), capabilities, health ({ state, detail, models }), managed, and the display strings kindLabel, healthText, healthy, modelCount, editable. A managed server is the one local AI runs ("This device"): editable is false, it cannot be edited or removed as a server, and it goes with removeLocalAi. Loaded with loadAiModels()
+  - aiDetectedEndpoints: { kind, baseUrl, capabilities, models, label, detail }[] — model servers running on the node's machine that are not added yet, found when settings open or by detectAiEndpoints(). One press from use: addDetectedEndpoint(baseUrl)
+  - aiInstallLinks: { label, url }[] — where to get a model server (Ollama, a speech server), for when none runs on the node's machine
+  - aiEndpointForm: AiEndpointForm | null — the server form while it is open: { id, name, service, kind, baseUrl, apiKey, apiKeyStored, apiKeyBaseUrl, apiKeyRemoved, maxContext }. The backend never returns a stored key: apiKey is only a key typed to send (empty keeps the stored one), apiKeyStored says one is held, and apiKeyRemoved set true removes it on save. An empty name saves as the kind and port
+  - aiEndpointFormComplete: boolean — the open server form has an address and nothing holding its save
+  - aiEndpointFormDirty: boolean — the open server form has been edited since it opened, so a pasted key is not thrown away by a click on the backdrop. What a discard guard reads
+  - aiMaxContextError: string — why the open server form's context limit (aiEndpointForm.maxContext) cannot be saved, or empty. Bind it to that field's error: a limit that does not parse holds Save disabled, and nothing else says which field is doing it
+  - aiApiKeyError: string — why the open server form's key holds Save, or empty: the address moved away from the one the stored key was set for and no new key was typed. Bind it to the key field's error
+  - aiServiceOptions: { label, value }[] — the kinds of server an endpoint can be (Ollama, llama-server, vLLM, a speech server, Anthropic, OpenAI, OpenRouter…) plus 'custom', for a we-select bound to aiEndpointForm.service. Pass the value to setAiService, which sets the kind and a starting address
+  - canUseLocalAi: boolean — the backend can install and run models on its own machine, and shows this connection that machine and what an install would do. The operator only. Gate the "This device" section on it
+  - canConfigureLocalAi: boolean — local AI can be installed, started, stopped and removed from here: the connection holds the node's operator credential. A grant never does, whatever its capabilities, so WE web's app token reads false. Gate those controls on it
+  - localAi: LocalAiView — the "This device" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read
+  - aiSetupOptions: ('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in modelAdminStore.aiSetupOptions. Only 'skip' means there is nothing this connection can set up
+  - pending: string[] — the model-admin actions with a call in flight, by name: { $: "'saveAiModel' in modelAdminStore.pending" } spins a control for its own call
+  - error: string — the last model-admin error, for display: the AI sections' own line, apart from the runtime's (runtimeStore.error)
+- Actions:
+  - loadAiModels(): fetches the models and the servers they run on
+  - loadAiTasks(): fetches the prompts apps registered against a model
+  - newAiModel(): opens the model form empty, on the first server that can serve a language model
+  - editAiModel(id: string): opens the model form on an existing model
+  - setAiFormField(field: string, value: string): sets one field of the open model form. Takes the field name so one action serves every input. Changing kind moves the form to a server that can serve it; changing endpointId asks that server what it has
+  - discoverAiModels(): asks the open form's server which models it serves. A refusal lands in error; an empty model field takes the recommended model, else the first that fits
+  - pullAiModel(): downloads the open form's model onto its Ollama. Resolves when the server has all of it; aiPullText says how far meanwhile
+  - closeAiForm(): closes the model form, discarding it
+  - saveAiModel(): saves the open model form — adds or updates depending on whether it has an id
+  - removeAiModel(id: string): deletes a model. The model on its server is left alone
+  - setDefaultAiModel(id: string): makes this the model apps get when they ask for its kind
+  - removeAiTask(id: string): deletes a registered prompt
+  - detectAiEndpoints(): looks for model servers running on the node's machine. Saves nothing
+  - addDetectedEndpoint(baseUrl: string): adds a server detectAiEndpoints found, as it was found, and registers on it a model for each role nothing fills yet: the recommended model where the server serves it, else the first it serves for that role. The first model of a role becomes its default
+  - newAiEndpoint(): opens the server form empty, on Ollama at its default address
+  - editAiEndpoint(id: string): opens the server form on an existing server
+  - setAiEndpointField(field: string, value: string | boolean): sets one field of the open server form. Takes the field name so one action serves every input
+  - setAiService(id: string): chooses the open server form's service: sets its kind and a starting address, which stays editable. 'custom' is any other OpenAI-compatible server
+  - closeAiEndpointForm(): closes the server form, discarding it
+  - saveAiEndpoint(): saves the open server form — adds or updates. The backend checks the server once and saves it whatever it answers
+  - removeAiEndpoint(id: string): removes a server. Refused while models run on it, and for a managed server (local AI), which goes with removeLocalAi
+  - loadLocalAi(): reads the machine, the plan and how local AI runs. Done when the settings open
+  - installLocalAi(): downloads, checks, starts and registers what the plan says, making its models the defaults. Gigabytes: resolves when done, with localAi.progress moving meanwhile
+  - startLocalAi(): starts the local model servers
+  - stopLocalAi(): stops them. Their models stay registered and answer again once started
+  - removeLocalAi(deleteFiles: boolean): unregisters and stops local AI; deleteFiles true deletes the downloaded models and programs as well
+  - skipAiSetup(): leaves a first run's AI step (sessionStore.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account
+  - finishAiSetup(): leaves a first run's AI step with what was set up on it, and keeps that answer. Offer it once something is set up: a model, or local AI installing or installed
+
 policyStore (WE-host-only):
 - State:
 - Actions:
@@ -375,36 +437,8 @@ runtimeStore (WE-host-only):
   - canRestartNetwork: boolean — the backend can restart its networking layer, and the restart does something. Gate a restart control on this, not on canManageNetwork
   - canManageApps: boolean — gate the authorized-apps section on this
   - canManageLanguages: boolean — gate the languages section on this
-  - canManageAi: boolean — gate the AI section on this
-  - canConfigureAi: boolean — the models can be changed, not just listed. False for a guest on somebody else's node, which grants reading the models but refuses changing them. Gate add/edit/remove/set-default controls on this and the section itself on canManageAi
   - canConfigureExecutor: boolean — this host starts the backend, so how it starts it can be changed. False on web
   - unsupportedCapabilities: { name, firstSeen }[] — capabilities this backend was asked for and does not have, `name` being the backend's own word for each (its RPC method name), so it can be searched for in that backend's source. What a node running an older build looks like from inside the app: the adapter degrades rather than failing, so the symptom is a part of the app quietly doing less, and this is the only thing connecting that to the node. EMPTY MEANS NOTHING HAS BEEN REFUSED YET, not that the backend is current — nothing is recorded until something asks — so say as much rather than rendering silence as health
-  - aiModels: AiModelView[] — the node's models, each a reference to a model a server (endpoint) serves: id, name, kind ('llm' | 'embedding' | 'transcription' | 'speech'), endpointId, remoteModel (the id the server knows it by), status ({ state: 'ready' | 'missing' | 'pulling' | 'endpoint-down' | 'unknown', progress, detail — the server's reason where it gave one }), isDefault, and its display strings kindLabel, endpointName, statusText, ready. Empty until loadAiModels() runs; statuses follow the backend's events while settings are open
-  - aiTasks: AiTask[] — named prompts apps registered against a model (id, name, modelId, systemPrompt)
-  - aiForm: AiModelForm | null — the model form while it is open, null when closed: { id, name, kind, endpointId, remoteModel }. Read with runtimeStore.aiForm.<field>, write with setAiFormField. An empty name saves as the model's id
-  - aiFormComplete: boolean — the open model form names a server and a model on it
-  - aiFormDirty: boolean — the open model form has been edited since it opened. What a discard guard reads; compared against a snapshot taken on open, so looking at a model's settings and closing again asks nothing
-  - aiEndpointOptions: { label, value }[] — the servers that can serve the open model form's kind — an Ollama for language and embedding models whether or not it has one yet, since it can download one — for a we-select bound to aiForm.endpointId. Empty means no added server can: say so, and point at adding one
-  - canDiscoverAiModels: boolean — the backend can ask a server which models it serves. Gate a refresh control on it; where it is false, the model id is typed
-  - aiDiscoveredModelOptions: { label, value }[] — the models the open form's server said it serves, of the form's kind only, for a Combobox (a model the server does not have yet can still be typed). Asked when the form opens and whenever its server changes
-  - aiDiscoveredModelHint: string — why aiDiscoveredModelOptions is empty when the server answered with models of other kinds only (“None of this server's models are embedding models”), or empty. Show it beside the model field
-  - aiRecommendedModel: string — the model the backend recommends for the open form's kind on its server's kind (an Ollama, a speech server), or empty. Worth saying beside the model field
-  - aiCanPull: boolean — the open form's model can be downloaded onto its server: an Ollama that does not list it. Offer pullAiModel on it
-  - aiPullText: string — a download onto a server in progress, in words ("Downloading qwen3:8b — 45%"), or empty. Moves with the backend’s events
-  - canManageAiEndpoints: boolean — the backend shows its model servers to this connection: the operator only, since a server carries an address and health. Gate the servers section on it
-  - aiEndpoints: AiEndpointView[] — the model servers: id, name, kind, baseUrl, hasApiKey (never the key), capabilities, health ({ state, detail, models }), managed, and the display strings kindLabel, healthText, healthy, modelCount, editable. A managed server is the one local AI runs ("This device"): editable is false, it cannot be edited or removed as a server, and it goes with removeLocalAi. Loaded with loadAiModels()
-  - aiDetectedEndpoints: { kind, baseUrl, capabilities, models, label, detail }[] — model servers running on the node's machine that are not added yet, found when settings open or by detectAiEndpoints(). One press from use: addDetectedEndpoint(baseUrl)
-  - aiInstallLinks: { label, url }[] — where to get a model server (Ollama, a speech server), for when none runs on the node's machine
-  - aiEndpointForm: AiEndpointForm | null — the server form while it is open: { id, name, service, kind, baseUrl, apiKey, apiKeyStored, apiKeyBaseUrl, apiKeyRemoved, maxContext }. The backend never returns a stored key: apiKey is only a key typed to send (empty keeps the stored one), apiKeyStored says one is held, and apiKeyRemoved set true removes it on save. An empty name saves as the kind and port
-  - aiEndpointFormComplete: boolean — the open server form has an address and nothing holding its save
-  - aiEndpointFormDirty: boolean — the open server form has been edited since it opened, so a pasted key is not thrown away by a click on the backdrop. What a discard guard reads
-  - aiMaxContextError: string — why the open server form's context limit (aiEndpointForm.maxContext) cannot be saved, or empty. Bind it to that field's error: a limit that does not parse holds Save disabled, and nothing else says which field is doing it
-  - aiApiKeyError: string — why the open server form's key holds Save, or empty: the address moved away from the one the stored key was set for and no new key was typed. Bind it to the key field's error
-  - aiServiceOptions: { label, value }[] — the kinds of server an endpoint can be (Ollama, llama-server, vLLM, a speech server, Anthropic, OpenAI, OpenRouter…) plus 'custom', for a we-select bound to aiEndpointForm.service. Pass the value to setAiService, which sets the kind and a starting address
-  - canUseLocalAi: boolean — the backend can install and run models on its own machine, and shows this connection that machine and what an install would do. The operator only. Gate the "This device" section on it
-  - canConfigureLocalAi: boolean — local AI can be installed, started, stopped and removed from here: the connection holds the node's operator credential. A grant never does, whatever its capabilities, so WE web's app token reads false. Gate those controls on it
-  - localAi: LocalAiView — the "This device" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read
-  - aiSetupOptions: ('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in runtimeStore.aiSetupOptions. Only 'skip' means there is nothing this connection can set up
   - languages: InstalledLanguage[] — language plugins installed in this backend (address, name, system). Empty until loadLanguages() runs
   - trustedAgents: string[] — trusted peer ids. Empty until loadTrustedAgents() runs
   - authorizedApps: AuthorizedApp[] — external apps holding credentials (id, name, description, url, iconUrl, capabilities, revoked). Empty until loadAuthorizedApps() runs
@@ -426,34 +460,6 @@ runtimeStore (WE-host-only):
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
 - Actions:
-  - loadAiModels(): fetches the models and the servers they run on
-  - loadAiTasks(): fetches the prompts apps registered against a model
-  - newAiModel(): opens the model form empty, on the first server that can serve a language model
-  - editAiModel(id: string): opens the model form on an existing model
-  - setAiFormField(field: string, value: string): sets one field of the open model form. Takes the field name so one action serves every input. Changing kind moves the form to a server that can serve it; changing endpointId asks that server what it has
-  - discoverAiModels(): asks the open form's server which models it serves. A refusal lands in error; an empty model field takes the recommended model, else the first that fits
-  - pullAiModel(): downloads the open form's model onto its Ollama. Resolves when the server has all of it; aiPullText says how far meanwhile
-  - closeAiForm(): closes the model form, discarding it
-  - saveAiModel(): saves the open model form — adds or updates depending on whether it has an id
-  - removeAiModel(id: string): deletes a model. The model on its server is left alone
-  - setDefaultAiModel(id: string): makes this the model apps get when they ask for its kind
-  - removeAiTask(id: string): deletes a registered prompt
-  - detectAiEndpoints(): looks for model servers running on the node's machine. Saves nothing
-  - addDetectedEndpoint(baseUrl: string): adds a server detectAiEndpoints found, as it was found, and registers on it a model for each role nothing fills yet: the recommended model where the server serves it, else the first it serves for that role. The first model of a role becomes its default
-  - newAiEndpoint(): opens the server form empty, on Ollama at its default address
-  - editAiEndpoint(id: string): opens the server form on an existing server
-  - setAiEndpointField(field: string, value: string | boolean): sets one field of the open server form. Takes the field name so one action serves every input
-  - setAiService(id: string): chooses the open server form's service: sets its kind and a starting address, which stays editable. 'custom' is any other OpenAI-compatible server
-  - closeAiEndpointForm(): closes the server form, discarding it
-  - saveAiEndpoint(): saves the open server form — adds or updates. The backend checks the server once and saves it whatever it answers
-  - removeAiEndpoint(id: string): removes a server. Refused while models run on it, and for a managed server (local AI), which goes with removeLocalAi
-  - loadLocalAi(): reads the machine, the plan and how local AI runs. Done when the settings open
-  - installLocalAi(): downloads, checks, starts and registers what the plan says, making its models the defaults. Gigabytes: resolves when done, with localAi.progress moving meanwhile
-  - startLocalAi(): starts the local model servers
-  - stopLocalAi(): stops them. Their models stay registered and answer again once started
-  - removeLocalAi(deleteFiles: boolean): unregisters and stops local AI; deleteFiles true deletes the downloaded models and programs as well
-  - skipAiSetup(): leaves a first run's AI step (sessionStore.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account
-  - finishAiSetup(): leaves a first run's AI step with what was set up on it, and keeps that answer. Offer it once something is set up: a model, or local AI installing or installed
   - loadLanguages(): fetches the installed languages
   - installLanguage(address: string): installs a language by content address, then reloads the list
   - removeLanguage(address: string): removes an installed language. Refuses the backend own system languages

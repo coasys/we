@@ -200,7 +200,7 @@ costs them the one time it was about something real.
   reports unsaved work before anybody has touched it.
 - **Where the fields are not known in advance, ask a function of the values.** A record form's fields
   come from the model, so no set of local names exists to test: its values are one object local, and
-  `recordFormChanged` answers over them. `runtimeStore.aiFormDirty` is the one store-held draft left
+  `recordFormChanged` answers over them. `modelAdminStore.aiFormDirty` is the one store-held draft left
   that answers the same question itself, and it is derived, not stored.
 - **Content inside a component is the component's to report.** A `BlockComposer`'s document lives in
   the editor and no local can see it; it pushes `onDirtyChange` instead. Any component that owns

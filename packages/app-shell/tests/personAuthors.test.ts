@@ -110,7 +110,7 @@ describe.each(reactivityPorts)('ProfileStore — authors as persons, under %s', 
           sessionStore: sessionStub as never,
           platform: createTestPlatform(),
           accountStore: { syncDisplay: async () => {} },
-          runtimeStore: { openAiStep: async () => false },
+          modelAdminStore: { openAiStep: async () => false },
         }));
       }),
     );

@@ -299,6 +299,7 @@ import { createAppearance } from '../src/shared/stores/appearance';
 import { createAppStore } from '../src/shared/stores/AppStore';
 import { createChatStore } from '../src/shared/stores/ChatStore';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
+import { createModelAdminStore, type ModelAdminStore } from '../src/shared/stores/ModelAdminStore';
 import type { PolicyStore } from '../src/shared/stores/PolicyStore';
 import { createProfileStore, type ProfileStore } from '../src/shared/stores/ProfileStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
@@ -327,6 +328,7 @@ interface Stores {
   shapes: ShapeStore;
   profiles: ProfileStore;
   runtime: RuntimeStore;
+  modelAdmin: ModelAdminStore;
 }
 
 function mountShell(): Stores {
@@ -368,6 +370,7 @@ function mountShell(): Stores {
       shellStore,
       prompts,
     });
+    const modelAdminStore = createModelAdminStore({ reactivity: solidReactivity, platform, sessionStore, shellStore });
     const { store: datasetStore, lends: datasetLends } = createDatasetStore({
       reactivity: solidReactivity,
       firstScreen,
@@ -399,7 +402,7 @@ function mountShell(): Stores {
       credential,
       toasts: toastService,
       sessionStore,
-      runtimeStore,
+      modelAdminStore,
       accountStore,
       platform,
     });
@@ -502,6 +505,7 @@ function mountShell(): Stores {
     Object.assign(out, {
       profiles: profileStore,
       runtime: runtimeStore,
+      modelAdmin: modelAdminStore,
       session: sessionStore,
       datasets: datasetStore,
       spaces: spaceStore,
@@ -1389,7 +1393,7 @@ describe('first run', () => {
   it('sets up an account to the app where the backend has no AI to ask about', async () => {
     const stores = mountShell();
     await vi.waitFor(() => expect(stores.session.bootState()).toBe('createAgent'));
-    expect(stores.runtime.aiSetupOptions()).toEqual(['skip']);
+    expect(stores.modelAdmin.aiSetupOptions()).toEqual(['skip']);
 
     credential.set('a-strong-passphrase');
     credential.setConfirmation('a-strong-passphrase');

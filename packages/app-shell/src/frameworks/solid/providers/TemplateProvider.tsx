@@ -83,6 +83,7 @@ export default function TemplateProvider() {
   const sessionStore = useStore('sessionStore');
   const accountStore = useStore('accountStore');
   const runtimeStore = useStore('runtimeStore');
+  const modelAdminStore = useStore('modelAdminStore');
   const datasetStore = useStore('datasetStore');
   const profileStore = useStore('profileStore');
   const editorStore = useStore('editorStore');
@@ -465,6 +466,7 @@ export default function TemplateProvider() {
     sessionStore,
     accountStore,
     runtimeStore,
+    modelAdminStore,
     datasetStore,
     profileStore,
     editorStore,

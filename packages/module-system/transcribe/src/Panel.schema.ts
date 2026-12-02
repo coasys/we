@@ -3412,7 +3412,7 @@ export const captureStatus: SchemaNode = {
                 else: {
                   type: '$if',
                   props: {
-                    condition: { $: 'runtimeStore.canConfigureAi' },
+                    condition: { $: 'modelAdminStore.canConfigureAi' },
                     then: {
                       type: 'Row',
                       props: { gap: '200', ay: 'center', wrap: true },
@@ -3487,7 +3487,7 @@ export const captureStatus: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.canConfigureAi' },
+                condition: { $: 'modelAdminStore.canConfigureAi' },
                 then: {
                   type: 'we-button',
                   props: {

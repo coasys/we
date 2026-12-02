@@ -316,123 +316,11 @@
       "group": "runtime-admin",
       "kind": "state"
     },
-    "runtimeStore.canManageAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canConfigureAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
     "runtimeStore.canConfigureExecutor": {
       "group": "runtime-admin",
       "kind": "state"
     },
     "runtimeStore.unsupportedCapabilities": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiModels": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiTasks": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiForm": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiFormComplete": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiFormDirty": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpointOptions": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canDiscoverAiModels": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiDiscoveredModelOptions": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiDiscoveredModelHint": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiRecommendedModel": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiCanPull": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiPullText": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canManageAiEndpoints": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpoints": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiDetectedEndpoints": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiInstallLinks": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpointForm": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpointFormComplete": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiEndpointFormDirty": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiMaxContextError": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiApiKeyError": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiServiceOptions": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canUseLocalAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.canConfigureLocalAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.localAi": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.aiSetupOptions": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -518,137 +406,6 @@
     "runtimeStore.consentSecret": {
       "group": "runtime-admin",
       "kind": "state"
-    },
-    "runtimeStore.loadAiModels": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.loadAiTasks": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.newAiModel": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.editAiModel": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.setAiFormField": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.discoverAiModels": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.pullAiModel": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.closeAiForm": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.saveAiModel": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.removeAiModel": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "destructive": true
-    },
-    "runtimeStore.setDefaultAiModel": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.removeAiTask": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "destructive": true
-    },
-    "runtimeStore.detectAiEndpoints": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.addDetectedEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.newAiEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.editAiEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.setAiEndpointField": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.setAiService": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.closeAiEndpointForm": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.saveAiEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.removeAiEndpoint": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "destructive": true
-    },
-    "runtimeStore.loadLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "ambient": true
-    },
-    "runtimeStore.installLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.startLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.stopLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.removeLocalAi": {
-      "group": "runtime-admin",
-      "kind": "action",
-      "destructive": true
-    },
-    "runtimeStore.openAiStep": {
-      "wiring": true
-    },
-    "runtimeStore.skipAiSetup": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
-    "runtimeStore.finishAiSetup": {
-      "group": "runtime-admin",
-      "kind": "action"
     },
     "runtimeStore.loadLanguages": {
       "group": "runtime-admin",
@@ -773,6 +530,260 @@
       "group": "runtime-admin",
       "kind": "action",
       "ambient": true
+    },
+    "modelAdminStore.canManageAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canConfigureAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiModels": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiTasks": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiForm": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiFormComplete": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiFormDirty": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpointOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canDiscoverAiModels": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiDiscoveredModelOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiDiscoveredModelHint": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiRecommendedModel": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiCanPull": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiPullText": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canManageAiEndpoints": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpoints": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiDetectedEndpoints": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiInstallLinks": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpointForm": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpointFormComplete": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiEndpointFormDirty": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiMaxContextError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiApiKeyError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiServiceOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canUseLocalAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.canConfigureLocalAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.localAi": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.aiSetupOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.loadAiModels": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.loadAiTasks": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.newAiModel": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.editAiModel": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.setAiFormField": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.discoverAiModels": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.pullAiModel": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.closeAiForm": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.saveAiModel": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.removeAiModel": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "modelAdminStore.setDefaultAiModel": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.removeAiTask": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "modelAdminStore.detectAiEndpoints": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.addDetectedEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.newAiEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.editAiEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.setAiEndpointField": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.setAiService": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.closeAiEndpointForm": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.saveAiEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.removeAiEndpoint": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "modelAdminStore.loadLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "modelAdminStore.installLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.startLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.stopLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.removeLocalAi": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "modelAdminStore.openAiStep": {
+      "wiring": true
+    },
+    "modelAdminStore.skipAiSetup": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.finishAiSetup": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "modelAdminStore.pending": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "modelAdminStore.loading": {
+      "wiring": true
+    },
+    "modelAdminStore.error": {
+      "group": "runtime-admin",
+      "kind": "state"
     },
     "datasetStore.datasets": {
       "group": "navigation",

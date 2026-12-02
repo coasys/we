@@ -236,7 +236,12 @@ const weDomain: Record<string, SchemaNode> = {
   'discussionSection (flat)': discussionSection({ record: 'row', fractal: "navigation.params.threads != 'flat'" }),
   'signalDisplay (compact)': signalDisplay({ record: 'card', mode: 'compact', as: 'cardSig' }),
   'signalDisplay (total)': signalDisplay({ record: 'card', mode: 'total', as: 'cardTot' }),
-  adminSection: adminSection({ title: 'Models', icon: 'sparkle', refresh: 'runtimeStore.loadAiModels', children: [] }),
+  adminSection: adminSection({
+    title: 'Models',
+    icon: 'sparkle',
+    refresh: 'modelAdminStore.loadAiModels',
+    children: [],
+  }),
   marketplaceList: marketplaceList({
     entity: 'Template',
     as: 'template',

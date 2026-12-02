@@ -24,6 +24,7 @@ import type { EditorStore } from './EditorStore';
 import type { HistoryStore } from './HistoryStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
+import type { ModelAdminStore } from './ModelAdminStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
 import type { ProfileStore } from './ProfileStore';
@@ -77,6 +78,7 @@ export interface StoreRegistry {
    * registry.
    */
   leaveGuards: LeaveGuards;
+  modelAdminStore: ModelAdminStore;
   /**
    * Not a store: how this composition runs declared operations, with its own queues and its own
    * predictions (`invokeOperation.ts`). Composed with the stores and reached the same way, by the

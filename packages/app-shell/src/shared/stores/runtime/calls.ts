@@ -1,10 +1,10 @@
 /**
- * The runtime store's call runner, shared by every part of it. Part of `RuntimeStore` — see
- * `../RuntimeStore.ts`.
+ * A store's call runner, shared by every part of it: the runtime store's, and the model-admin store's.
  *
- * One runner rather than one per part, on purpose: the settings pages show one error line for the
- * whole store (`runtimeStore.error`), cleared when any call starts, and a part with an error slot of
- * its own would leave a stale failure standing beside a newer success.
+ * One runner per store rather than one per part, on purpose: a store's settings show one error line
+ * (`runtimeStore.error`, `modelAdminStore.error`), cleared when any of its calls starts, and a part with
+ * an error slot of its own would leave a stale failure standing beside a newer success. One per store
+ * rather than one for both, so an AI failure is not reported on the executor's line.
  */
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
@@ -38,7 +38,7 @@ export interface RuntimeCalls {
   setError: (message: string) => void;
 }
 
-export function createRuntimeCalls(reactivity: ReactivityPort): RuntimeCalls {
+export function createRuntimeCalls(reactivity: ReactivityPort, store = 'RuntimeStore'): RuntimeCalls {
   const { memo, untrack } = reactivity;
   const [pending, setPending] = reactivity.signal<string[]>([]);
   const [error, setError] = distinctSignal(reactivity, '');
@@ -50,7 +50,7 @@ export function createRuntimeCalls(reactivity: ReactivityPort): RuntimeCalls {
     try {
       return { ok: true, value: await fn() };
     } catch (err) {
-      console.error('RuntimeStore: runtime call failed', err);
+      console.error(`${store}: call failed`, err);
       /*
         The backend's own words, deliberately — this is the one surface where they are the useful
         thing rather than the leak.

@@ -2347,8 +2347,8 @@ describe('the way to AI settings', () => {
     // with nothing on it they could do.
     const offers = statusJson.split(opensAiSettings).length - 1;
     expect(offers).toBeGreaterThan(0);
-    expect(statusJson).not.toContain('runtimeStore.canManageAi');
-    expect(statusJson.split('{"$":"runtimeStore.canConfigureAi"}').length - 1).toBe(offers);
+    expect(statusJson).not.toContain('modelAdminStore.canManageAi');
+    expect(statusJson.split('{"$":"modelAdminStore.canConfigureAi"}').length - 1).toBe(offers);
   });
 
   it('is offered beside a model that cannot run, which waiting may never fix', () => {

@@ -227,7 +227,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
   it('places a form whose AI step the pre-sign-in tier could not draw', () => {
     const form = hostPartTree('host.signIn.form')!;
     const blocked = inspectTemplateSurface(form, PRE_SIGN_IN_TIER).blocked.map((reference) => reference.path);
-    expect(blocked).toContain('runtimeStore.skipAiSetup');
+    expect(blocked).toContain('modelAdminStore.skipAiSetup');
     expect(inspectTemplateSurface(form, CHROME_TIER).blocked).toEqual([]);
   });
 
@@ -238,7 +238,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
       bootState: () => 'finishing',
       isGuest: () => false,
     };
-    const runtimeStore = {
+    const modelAdminStore = {
       aiSetupOptions: () => ['skip'],
       skipAiSetup,
       finishAiSetup: () => {},
@@ -247,7 +247,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
     };
     const accountStore = { isFirstRun: () => true, activeAccount: () => null, accounts: () => [] };
     const templateStore = { brand: () => ({ name: 'Coasys', active: true }) };
-    const stores = { sessionStore, runtimeStore, accountStore, templateStore };
+    const stores = { sessionStore, modelAdminStore, accountStore, templateStore };
 
     const release = provideChromeBag(buildTemplateBag(stores as never, { grants: CHROME_TIER }) as never);
     try {
@@ -257,7 +257,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
         destructive: async () => true,
         join: async () => true,
       });
-      expect(signIn.runtimeStore).toEqual({});
+      expect(signIn.modelAdminStore).toEqual({});
       const registry = {
         ...chromeComponentRegistry,
         PartFrame: (props: { children?: JSX.Element }) => <>{props.children}</>,

@@ -52,6 +52,7 @@ import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
+import { createModelAdminStore } from './stores/ModelAdminStore';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
@@ -168,6 +169,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
   // live before anything can mount an embedded app that asks for credentials.
   const runtimeStore = createRuntimeStore({ reactivity, toasts, platform, sessionStore, shellStore, prompts });
+  // Beside it, over the backend's other administration port: the models, and a first run's AI step.
+  const modelAdminStore = createModelAdminStore({ reactivity, platform, sessionStore, shellStore });
   // Beside Runtime and for the same reason: they read only the port bundle and the host's custody.
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
@@ -202,7 +205,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     credential,
     toasts,
     sessionStore,
-    runtimeStore,
+    modelAdminStore,
     accountStore,
     platform,
   });
@@ -429,6 +432,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     identityStore,
     interpretationStore,
     leaveGuards,
+    modelAdminStore,
     operations,
     policyStore,
     presenceStore,

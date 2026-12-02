@@ -7258,143 +7258,13 @@
       }
     },
     {
-      "name": "policyStore",
-      "state": {},
-      "actions": ["createRole", "grantRole", "revokeRole", "setPolicyPreset"],
-      "groups": {
-        "createRole": "space-settings",
-        "grantRole": "space-settings",
-        "revokeRole": "space-settings",
-        "setPolicyPreset": "space-settings"
-      },
-      "needsArgs": ["createRole", "grantRole", "revokeRole", "setPolicyPreset"]
-    },
-    {
-      "name": "presenceStore",
+      "name": "modelAdminStore",
       "state": {
-        "calls": {
-          "type": "object"
-        }
-      },
-      "actions": [],
-      "groups": {
-        "calls": "presence"
-      }
-    },
-    {
-      "name": "profileStore",
-      "state": {
-        "needsName": {
-          "type": "boolean"
-        },
-        "pendingAvatar": {
-          "type": "string"
-        }
-      },
-      "actions": ["setPendingAvatar", "saveNameFromPrompt", "dismissNamePrompt", "completeAccountSetup"],
-      "groups": {
-        "completeAccountSetup": "session",
-        "dismissNamePrompt": "agent",
-        "needsName": "agent",
-        "pendingAvatar": "agent",
-        "saveNameFromPrompt": "agent",
-        "setPendingAvatar": "agent"
-      },
-      "needsArgs": ["setPendingAvatar", "saveNameFromPrompt", "completeAccountSetup"]
-    },
-    {
-      "name": "recordStore",
-      "state": {
-        "canvasHistory": {
-          "type": "object"
-        }
-      },
-      "actions": [
-        "dropOnCanvas",
-        "bringIn",
-        "updateRecordField",
-        "rekeyConnection",
-        "deleteRecords",
-        "undoCanvas",
-        "redoCanvas",
-        "anchorOnCanvas",
-        "rerouteOnCanvas",
-        "retargetOnCanvas",
-        "arrangeOnTree",
-        "setTypeColor",
-        "setSpaceTypeColor",
-        "createCardOnCanvas"
-      ],
-      "groups": {
-        "anchorOnCanvas": "content",
-        "arrangeOnTree": "content",
-        "bringIn": "content",
-        "canvasHistory": "content",
-        "createCardOnCanvas": "content",
-        "deleteRecords": "content",
-        "dropOnCanvas": "content",
-        "redoCanvas": "content",
-        "rekeyConnection": "content",
-        "rerouteOnCanvas": "content",
-        "retargetOnCanvas": "content",
-        "setSpaceTypeColor": "content",
-        "setTypeColor": "content",
-        "undoCanvas": "content",
-        "updateRecordField": "content"
-      },
-      "destructive": ["deleteRecords"],
-      "needsArgs": [
-        "dropOnCanvas",
-        "bringIn",
-        "updateRecordField",
-        "rekeyConnection",
-        "deleteRecords",
-        "undoCanvas",
-        "redoCanvas",
-        "anchorOnCanvas",
-        "rerouteOnCanvas",
-        "retargetOnCanvas",
-        "arrangeOnTree",
-        "setTypeColor",
-        "setSpaceTypeColor",
-        "createCardOnCanvas"
-      ]
-    },
-    {
-      "name": "routeStore",
-      "state": {},
-      "actions": []
-    },
-    {
-      "name": "runtimeStore",
-      "state": {
-        "canManageTrust": {
-          "type": "boolean"
-        },
-        "canManageNetwork": {
-          "type": "boolean"
-        },
-        "canRestartNetwork": {
-          "type": "boolean"
-        },
-        "canManageApps": {
-          "type": "boolean"
-        },
-        "canManageLanguages": {
-          "type": "boolean"
-        },
         "canManageAi": {
           "type": "boolean"
         },
         "canConfigureAi": {
           "type": "boolean"
-        },
-        "canConfigureExecutor": {
-          "type": "boolean"
-        },
-        "unsupportedCapabilities": {
-          "type": "array",
-          "properties": ["name", "firstSeen"]
         },
         "aiModels": {
           "type": "array",
@@ -7544,6 +7414,265 @@
         "aiSetupOptions": {
           "type": "array"
         },
+        "pending": {
+          "type": "array"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "actions": [
+        "loadAiModels",
+        "loadAiTasks",
+        "newAiModel",
+        "editAiModel",
+        "setAiFormField",
+        "discoverAiModels",
+        "pullAiModel",
+        "closeAiForm",
+        "saveAiModel",
+        "removeAiModel",
+        "setDefaultAiModel",
+        "removeAiTask",
+        "detectAiEndpoints",
+        "addDetectedEndpoint",
+        "newAiEndpoint",
+        "editAiEndpoint",
+        "setAiEndpointField",
+        "setAiService",
+        "closeAiEndpointForm",
+        "saveAiEndpoint",
+        "removeAiEndpoint",
+        "loadLocalAi",
+        "installLocalAi",
+        "startLocalAi",
+        "stopLocalAi",
+        "removeLocalAi",
+        "skipAiSetup",
+        "finishAiSetup"
+      ],
+      "groups": {
+        "addDetectedEndpoint": "runtime-admin",
+        "aiApiKeyError": "runtime-admin",
+        "aiCanPull": "runtime-admin",
+        "aiDetectedEndpoints": "runtime-admin",
+        "aiDiscoveredModelHint": "runtime-admin",
+        "aiDiscoveredModelOptions": "runtime-admin",
+        "aiEndpointForm": "runtime-admin",
+        "aiEndpointFormComplete": "runtime-admin",
+        "aiEndpointFormDirty": "runtime-admin",
+        "aiEndpointOptions": "runtime-admin",
+        "aiEndpoints": "runtime-admin",
+        "aiForm": "runtime-admin",
+        "aiFormComplete": "runtime-admin",
+        "aiFormDirty": "runtime-admin",
+        "aiInstallLinks": "runtime-admin",
+        "aiMaxContextError": "runtime-admin",
+        "aiModels": "runtime-admin",
+        "aiPullText": "runtime-admin",
+        "aiRecommendedModel": "runtime-admin",
+        "aiServiceOptions": "runtime-admin",
+        "aiSetupOptions": "runtime-admin",
+        "aiTasks": "runtime-admin",
+        "canConfigureAi": "runtime-admin",
+        "canConfigureLocalAi": "runtime-admin",
+        "canDiscoverAiModels": "runtime-admin",
+        "canManageAi": "runtime-admin",
+        "canManageAiEndpoints": "runtime-admin",
+        "canUseLocalAi": "runtime-admin",
+        "closeAiEndpointForm": "runtime-admin",
+        "closeAiForm": "runtime-admin",
+        "detectAiEndpoints": "runtime-admin",
+        "discoverAiModels": "runtime-admin",
+        "editAiEndpoint": "runtime-admin",
+        "editAiModel": "runtime-admin",
+        "error": "runtime-admin",
+        "finishAiSetup": "runtime-admin",
+        "installLocalAi": "runtime-admin",
+        "loadAiModels": "runtime-admin",
+        "loadAiTasks": "runtime-admin",
+        "loadLocalAi": "runtime-admin",
+        "localAi": "runtime-admin",
+        "newAiEndpoint": "runtime-admin",
+        "newAiModel": "runtime-admin",
+        "pending": "runtime-admin",
+        "pullAiModel": "runtime-admin",
+        "removeAiEndpoint": "runtime-admin",
+        "removeAiModel": "runtime-admin",
+        "removeAiTask": "runtime-admin",
+        "removeLocalAi": "runtime-admin",
+        "saveAiEndpoint": "runtime-admin",
+        "saveAiModel": "runtime-admin",
+        "setAiEndpointField": "runtime-admin",
+        "setAiFormField": "runtime-admin",
+        "setAiService": "runtime-admin",
+        "setDefaultAiModel": "runtime-admin",
+        "skipAiSetup": "runtime-admin",
+        "startLocalAi": "runtime-admin",
+        "stopLocalAi": "runtime-admin"
+      },
+      "ambient": [
+        "loadAiModels",
+        "loadAiTasks",
+        "newAiModel",
+        "editAiModel",
+        "setAiFormField",
+        "closeAiForm",
+        "newAiEndpoint",
+        "editAiEndpoint",
+        "setAiEndpointField",
+        "setAiService",
+        "closeAiEndpointForm",
+        "loadLocalAi"
+      ],
+      "destructive": ["removeAiModel", "removeAiTask", "removeAiEndpoint", "removeLocalAi"],
+      "needsArgs": [
+        "editAiModel",
+        "setAiFormField",
+        "removeAiModel",
+        "setDefaultAiModel",
+        "removeAiTask",
+        "addDetectedEndpoint",
+        "editAiEndpoint",
+        "setAiEndpointField",
+        "setAiService",
+        "removeAiEndpoint",
+        "removeLocalAi"
+      ]
+    },
+    {
+      "name": "policyStore",
+      "state": {},
+      "actions": ["createRole", "grantRole", "revokeRole", "setPolicyPreset"],
+      "groups": {
+        "createRole": "space-settings",
+        "grantRole": "space-settings",
+        "revokeRole": "space-settings",
+        "setPolicyPreset": "space-settings"
+      },
+      "needsArgs": ["createRole", "grantRole", "revokeRole", "setPolicyPreset"]
+    },
+    {
+      "name": "presenceStore",
+      "state": {
+        "calls": {
+          "type": "object"
+        }
+      },
+      "actions": [],
+      "groups": {
+        "calls": "presence"
+      }
+    },
+    {
+      "name": "profileStore",
+      "state": {
+        "needsName": {
+          "type": "boolean"
+        },
+        "pendingAvatar": {
+          "type": "string"
+        }
+      },
+      "actions": ["setPendingAvatar", "saveNameFromPrompt", "dismissNamePrompt", "completeAccountSetup"],
+      "groups": {
+        "completeAccountSetup": "session",
+        "dismissNamePrompt": "agent",
+        "needsName": "agent",
+        "pendingAvatar": "agent",
+        "saveNameFromPrompt": "agent",
+        "setPendingAvatar": "agent"
+      },
+      "needsArgs": ["setPendingAvatar", "saveNameFromPrompt", "completeAccountSetup"]
+    },
+    {
+      "name": "recordStore",
+      "state": {
+        "canvasHistory": {
+          "type": "object"
+        }
+      },
+      "actions": [
+        "dropOnCanvas",
+        "bringIn",
+        "updateRecordField",
+        "rekeyConnection",
+        "deleteRecords",
+        "undoCanvas",
+        "redoCanvas",
+        "anchorOnCanvas",
+        "rerouteOnCanvas",
+        "retargetOnCanvas",
+        "arrangeOnTree",
+        "setTypeColor",
+        "setSpaceTypeColor",
+        "createCardOnCanvas"
+      ],
+      "groups": {
+        "anchorOnCanvas": "content",
+        "arrangeOnTree": "content",
+        "bringIn": "content",
+        "canvasHistory": "content",
+        "createCardOnCanvas": "content",
+        "deleteRecords": "content",
+        "dropOnCanvas": "content",
+        "redoCanvas": "content",
+        "rekeyConnection": "content",
+        "rerouteOnCanvas": "content",
+        "retargetOnCanvas": "content",
+        "setSpaceTypeColor": "content",
+        "setTypeColor": "content",
+        "undoCanvas": "content",
+        "updateRecordField": "content"
+      },
+      "destructive": ["deleteRecords"],
+      "needsArgs": [
+        "dropOnCanvas",
+        "bringIn",
+        "updateRecordField",
+        "rekeyConnection",
+        "deleteRecords",
+        "undoCanvas",
+        "redoCanvas",
+        "anchorOnCanvas",
+        "rerouteOnCanvas",
+        "retargetOnCanvas",
+        "arrangeOnTree",
+        "setTypeColor",
+        "setSpaceTypeColor",
+        "createCardOnCanvas"
+      ]
+    },
+    {
+      "name": "routeStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "runtimeStore",
+      "state": {
+        "canManageTrust": {
+          "type": "boolean"
+        },
+        "canManageNetwork": {
+          "type": "boolean"
+        },
+        "canRestartNetwork": {
+          "type": "boolean"
+        },
+        "canManageApps": {
+          "type": "boolean"
+        },
+        "canManageLanguages": {
+          "type": "boolean"
+        },
+        "canConfigureExecutor": {
+          "type": "boolean"
+        },
+        "unsupportedCapabilities": {
+          "type": "array",
+          "properties": ["name", "firstSeen"]
+        },
         "languages": {
           "type": "array",
           "properties": ["address", "name", "system"]
@@ -7611,34 +7740,6 @@
         }
       },
       "actions": [
-        "loadAiModels",
-        "loadAiTasks",
-        "newAiModel",
-        "editAiModel",
-        "setAiFormField",
-        "discoverAiModels",
-        "pullAiModel",
-        "closeAiForm",
-        "saveAiModel",
-        "removeAiModel",
-        "setDefaultAiModel",
-        "removeAiTask",
-        "detectAiEndpoints",
-        "addDetectedEndpoint",
-        "newAiEndpoint",
-        "editAiEndpoint",
-        "setAiEndpointField",
-        "setAiService",
-        "closeAiEndpointForm",
-        "saveAiEndpoint",
-        "removeAiEndpoint",
-        "loadLocalAi",
-        "installLocalAi",
-        "startLocalAi",
-        "stopLocalAi",
-        "removeLocalAi",
-        "skipAiSetup",
-        "finishAiSetup",
         "loadLanguages",
         "installLanguage",
         "removeLanguage",
@@ -7668,130 +7769,62 @@
         "dismissConsentSecret"
       ],
       "groups": {
-        "addDetectedEndpoint": "runtime-admin",
         "addPeerInfos": "runtime-admin",
-        "aiApiKeyError": "runtime-admin",
-        "aiCanPull": "runtime-admin",
-        "aiDetectedEndpoints": "runtime-admin",
-        "aiDiscoveredModelHint": "runtime-admin",
-        "aiDiscoveredModelOptions": "runtime-admin",
-        "aiEndpointForm": "runtime-admin",
-        "aiEndpointFormComplete": "runtime-admin",
-        "aiEndpointFormDirty": "runtime-admin",
-        "aiEndpointOptions": "runtime-admin",
-        "aiEndpoints": "runtime-admin",
-        "aiForm": "runtime-admin",
-        "aiFormComplete": "runtime-admin",
-        "aiFormDirty": "runtime-admin",
-        "aiInstallLinks": "runtime-admin",
-        "aiMaxContextError": "runtime-admin",
-        "aiModels": "runtime-admin",
-        "aiPullText": "runtime-admin",
-        "aiRecommendedModel": "runtime-admin",
-        "aiServiceOptions": "runtime-admin",
-        "aiSetupOptions": "runtime-admin",
-        "aiTasks": "runtime-admin",
         "approveConsent": "runtime-admin",
         "authorizedApps": "runtime-admin",
         "backupStatus": "runtime-admin",
         "canBackUp": "runtime-admin",
-        "canConfigureAi": "runtime-admin",
         "canConfigureExecutor": "runtime-admin",
-        "canConfigureLocalAi": "runtime-admin",
-        "canDiscoverAiModels": "runtime-admin",
-        "canManageAi": "runtime-admin",
-        "canManageAiEndpoints": "runtime-admin",
         "canManageApps": "runtime-admin",
         "canManageLanguages": "runtime-admin",
         "canManageNetwork": "runtime-admin",
         "canManageTrust": "runtime-admin",
         "canRestartExecutor": "runtime-admin",
         "canRestartNetwork": "runtime-admin",
-        "canUseLocalAi": "runtime-admin",
-        "closeAiEndpointForm": "runtime-admin",
-        "closeAiForm": "runtime-admin",
         "consentSecret": "runtime-admin",
         "copyNetworkMetrics": "runtime-admin",
         "copyPeerInfos": "runtime-admin",
         "denyConsent": "runtime-admin",
-        "detectAiEndpoints": "runtime-admin",
-        "discoverAiModels": "runtime-admin",
         "dismissConsentSecret": "runtime-admin",
-        "editAiEndpoint": "runtime-admin",
-        "editAiModel": "runtime-admin",
         "error": "runtime-admin",
         "executorConfigFile": "runtime-admin",
         "executorConfigRows": "runtime-admin",
         "executorLogTail": "runtime-admin",
         "executorRestartPending": "runtime-admin",
         "exportDatabase": "runtime-admin",
-        "finishAiSetup": "runtime-admin",
         "importDatabase": "runtime-admin",
         "installLanguage": "runtime-admin",
-        "installLocalAi": "runtime-admin",
         "languages": "runtime-admin",
-        "loadAiModels": "runtime-admin",
-        "loadAiTasks": "runtime-admin",
         "loadAuthorizedApps": "runtime-admin",
         "loadExecutorLogTail": "runtime-admin",
         "loadLanguages": "runtime-admin",
-        "loadLocalAi": "runtime-admin",
         "loadNetworkMetrics": "runtime-admin",
         "loadPeerInfos": "runtime-admin",
         "loadTrustedAgents": "runtime-admin",
-        "localAi": "runtime-admin",
         "logLevels": "runtime-admin",
         "mcpEnabled": "runtime-admin",
         "mcpPort": "runtime-admin",
         "networkMetrics": "runtime-admin",
-        "newAiEndpoint": "runtime-admin",
-        "newAiModel": "runtime-admin",
         "peerInfos": "runtime-admin",
         "peerInfosReadable": "runtime-admin",
         "pending": "runtime-admin",
         "pendingConsent": "runtime-admin",
-        "pullAiModel": "runtime-admin",
-        "removeAiEndpoint": "runtime-admin",
-        "removeAiModel": "runtime-admin",
-        "removeAiTask": "runtime-admin",
         "removeApp": "runtime-admin",
         "removeLanguage": "runtime-admin",
-        "removeLocalAi": "runtime-admin",
         "removeLogLevel": "runtime-admin",
         "restartExecutor": "runtime-admin",
         "restartNetwork": "runtime-admin",
         "revokeApp": "runtime-admin",
-        "saveAiEndpoint": "runtime-admin",
-        "saveAiModel": "runtime-admin",
-        "setAiEndpointField": "runtime-admin",
-        "setAiFormField": "runtime-admin",
-        "setAiService": "runtime-admin",
-        "setDefaultAiModel": "runtime-admin",
         "setExecutorConfigValue": "runtime-admin",
         "setLogLevel": "runtime-admin",
         "setMcpEnabled": "runtime-admin",
         "setMcpPort": "runtime-admin",
-        "skipAiSetup": "runtime-admin",
-        "startLocalAi": "runtime-admin",
-        "stopLocalAi": "runtime-admin",
         "trustAgent": "runtime-admin",
         "trustedAgents": "runtime-admin",
         "unsupportedCapabilities": "runtime-admin",
         "untrustAgent": "runtime-admin"
       },
       "ambient": [
-        "loadAiModels",
-        "loadAiTasks",
-        "newAiModel",
-        "editAiModel",
-        "setAiFormField",
-        "closeAiForm",
-        "newAiEndpoint",
-        "editAiEndpoint",
-        "setAiEndpointField",
-        "setAiService",
-        "closeAiEndpointForm",
-        "loadLocalAi",
         "loadLanguages",
         "loadTrustedAgents",
         "loadAuthorizedApps",
@@ -7801,10 +7834,6 @@
         "dismissConsentSecret"
       ],
       "destructive": [
-        "removeAiModel",
-        "removeAiTask",
-        "removeAiEndpoint",
-        "removeLocalAi",
         "removeLanguage",
         "trustAgent",
         "untrustAgent",
@@ -7816,17 +7845,6 @@
         "approveConsent"
       ],
       "needsArgs": [
-        "editAiModel",
-        "setAiFormField",
-        "removeAiModel",
-        "setDefaultAiModel",
-        "removeAiTask",
-        "addDetectedEndpoint",
-        "editAiEndpoint",
-        "setAiEndpointField",
-        "setAiService",
-        "removeAiEndpoint",
-        "removeLocalAi",
         "installLanguage",
         "removeLanguage",
         "trustAgent",

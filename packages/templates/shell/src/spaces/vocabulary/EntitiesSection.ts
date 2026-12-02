@@ -7,7 +7,7 @@ import { confirmModal, discardGuard, sectionCard, SOCIAL_DNA_LABELS } from '@we/
  * models and for the core vocabulary (tasks, events) alike.
  *
  * All form state lives in `shapeStore` rather than `$localState`: the wizard's rows are
- * structured, interdependent and validated as a whole (the `runtimeStore.aiForm` precedent), and
+ * structured, interdependent and validated as a whole (the `modelAdminStore.aiForm` precedent), and
  * the LLM flow fills the same draft — both frontends share one review path. The only `$localState`
  * here is the delete confirmation, which is genuinely view-local.
  */
