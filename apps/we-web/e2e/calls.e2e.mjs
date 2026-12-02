@@ -137,6 +137,9 @@ after(async () => {
   for (const device of opened) await device.close().catch(() => {});
   await browser?.close().catch(() => {});
   await app?.close();
+  // An SDK client that has read a value reconnects for ever once the executor has gone, which would
+  // keep the test process alive after the last test.
+  account?.client.close?.();
   await executor?.stop();
 });
 

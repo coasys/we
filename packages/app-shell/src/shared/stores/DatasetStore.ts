@@ -165,9 +165,13 @@ export interface DatasetStore {
   initSystemDatasets: (known?: AppDataset[] | null) => Promise<AppDataset[] | null>;
   /**
    * Publish the dataset list. Given the list `initSystemDatasets` just read, publishes that rather
-   * than asking the backend again — every ask builds a handle per dataset, and a boot asked twice.
+   * than asking the backend again, which a boot has no need to do twice.
    */
   loadDatasets: (known?: AppDataset[] | null) => Promise<void>;
+  /**
+   * Follow the backend's changes, in place of any earlier call. Call it before reading the list: what
+   * is heard is held until the next `loadDatasets`, and applied on top of the list that publishes.
+   */
   subscribeToChanges: () => void;
   getDatasetOrder: () => string[];
 }
@@ -419,34 +423,49 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
     setAgentSettings(settings);
   }
 
+  /** Changes heard and not yet applied: publishing a list would undo them. */
+  let held: (() => void)[] | null = null;
+  const holdable =
+    <T>(apply: (change: T) => void) =>
+    (change: T): void => {
+      if (held) held.push(() => apply(change));
+      else apply(change);
+    };
+
+  /** Ends the subscription in use. */
+  let unsubscribe: (() => void) | undefined;
+  onCleanup(() => unsubscribe?.());
+
   function subscribeToChanges(): void {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return;
-    lifecycle.subscribe({
-      onAdded: (ref) => {
+    held = [];
+    // Every unlock subscribes: the one before it must stop hearing.
+    unsubscribe?.();
+    unsubscribe = lifecycle.subscribe({
+      onAdded: holdable((ref) => {
+        // Already listed: `trackDataset` or a loaded snapshot got there first.
         if (datasets().some((d) => d.id === ref.id)) return;
-        // Backend bookkeeping datasets never arrive here — the adapter filters its own. What this store still filters is the HOST's convention:
-        // the system datasets, excluded from the sidebar by `orderedDatasets`.
-        // Re-check after the async gap: createSpace's eager update may have run while
-        // the adapter resolved the handle, which would add a duplicate.
-        if (datasets().some((d) => d.id === ref.id)) return;
+        // Backend bookkeeping datasets never arrive here — the adapter filters its own. What this store
+        // still filters is the HOST's convention: the system datasets, excluded from the sidebar by
+        // `orderedDatasets`.
         setDatasets((prev) => [...prev, toApp(ref)]);
         reorderDatasets([...getDatasetOrder(), ref.id]).catch(console.error);
-      },
+      }),
 
-      // Update events fire on renames and share-state transitions — not on link changes.
+      // Updates are renames and publishes — not link changes.
       // Space model data lives in links, so there's nothing to refresh here beyond the handle.
-      onUpdated: (ref) => {
+      onUpdated: holdable((ref) => {
         setDatasets((prev) => prev.map((d) => (d.id === ref.id ? toApp(ref) : d)));
         followPublish(ref);
-      },
+      }),
 
       // Removal fires for deletions from any client
-      onRemoved: (uuid) => {
+      onRemoved: holdable((uuid) => {
         setDatasets((prev) => prev.filter((d) => d.id !== uuid));
         removedListeners.emit(uuid);
         reorderDatasets(getDatasetOrder().filter((id) => id !== uuid)).catch(console.error);
-      },
+      }),
     });
   }
 
@@ -476,6 +495,8 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
     } catch (error) {
       console.error('DatasetStore: loadDatasets error', error);
     } finally {
+      held?.forEach((change) => change());
+      held = null;
       // Set even on failure: the question has been asked and answered, badly. Leaving it false
       // would hold every gate in "still resolving" for the rest of the session, which is a worse
       // failure than showing what we know.
@@ -709,10 +730,10 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
    *
    * Replace, not skip. The backend's added event routinely wins the race with the action that made
    * the dataset — a shared space is created, then published, and the event lands in between — so the
-   * entry already listed can predate the publish: no `sharedUri`, and a handle whose `sharedUrl` is
-   * empty. Anything looking the space up by its shared uri then misses it, which is how a new space's
-   * presence never started and its transcript had no call to write into until a reload re-listed it.
-   * The caller's ref is the one that knows how the action ended.
+   * entry already listed can predate the publish, with no `sharedUri`. Anything looking the space up
+   * by its shared uri then misses it, which is how a new space's presence never started and its
+   * transcript had no call to write into until a reload re-listed it. The caller's ref is the one
+   * that knows how the action ended.
    */
   async function trackDataset(ref: DatasetRef): Promise<void> {
     if (datasets().some((existing) => existing.id === ref.id)) {
