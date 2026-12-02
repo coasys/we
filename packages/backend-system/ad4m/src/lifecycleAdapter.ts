@@ -352,7 +352,7 @@ export function createAd4mDatasetLifecycle(
         }
       }
 
-      function follow(baseline?: PerspectiveProxy[]): void {
+      function follow(baseline: PerspectiveProxy[]): void {
         if (released) return;
         compare(baseline);
         release = live.subscribe(({ value }) => compare(value));
@@ -363,8 +363,9 @@ export function createAd4mDatasetLifecycle(
       // gets too. An event during that read makes the SDK read again, and only the later answer shows
       // the change: taken as the baseline, it would hide the change from a caller holding the first.
       if (held) follow(held);
-      // A failed read is the caller's to report, from its own `list`: the next value is the baseline.
-      else void live.then(follow, () => follow());
+      // A failed read is the caller's to report, from its own `list`, which then published nothing:
+      // the baseline is empty, so the first list the SDK reads after it is announced in full.
+      else void live.then(follow, () => follow([]));
 
       return () => {
         released = true;

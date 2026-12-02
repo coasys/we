@@ -513,7 +513,7 @@ describe('datasets over the SDK’s perspective list', () => {
     expect(heard).toEqual([announced]);
   });
 
-  it('goes on following the list when its first read fails', async () => {
+  it('announces the first list read after a failed first read in full, then goes on following it', async () => {
     let refusals = 1;
     const { executor, lifecycle } = connect({
       'perspective.all': () => {
@@ -525,10 +525,16 @@ describe('datasets over the SDK’s perspective list', () => {
     lifecycle.subscribe(handlers);
     await settle();
 
+    // The shell's own `list` failed too and published nothing: every dataset is new to it.
+    expect(heard).toEqual([
+      ['added', 'a', 'Alpha'],
+      ['added', 'b', 'Beta'],
+    ]);
+
     executor.announceRemoval('b');
     await settle();
 
-    expect(heard).toEqual([['removed', 'b']]);
+    expect(heard.at(-1)).toEqual(['removed', 'b']);
   });
 
   it.each(['before', 'after'])('announces nothing once released, %s the first list is read', async (when) => {
