@@ -22,7 +22,10 @@ are in the directory README.
 - presence — roster, liveness, activities
 - `EntityManifest` — the neutral description of an entity's shape
 - `IdentityPort` — what a backend can do with a person's identity beyond the session (keys, devices,
-  bots, plan); optional, and capabilities only until a backend answers the calls behind them
+  bots, plan); optional, and capabilities only until a backend answers the calls behind them. A
+  backend offering it and `PersonPort` answers `personOf(this device's key)` with `status().did`
+  wherever that is set, and the key itself where it is not: a host reads who it is from the status,
+  once, and asks `PersonPort` about other keys
 
 ## The pool of live reads
 

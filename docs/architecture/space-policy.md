@@ -210,6 +210,9 @@ closed names its actions.
   every member uses a version of WE that has it. A write made by other software straight to the
   space's data, or by a version from before policies, is not judged. Counting only permitted writes
   when reading is the next step for the production adapter.
+- **Who "me" is to the policy.** The viewer is the session's `me.person`, from its one read of who
+  this device speaks for (the same read `identity.ownDids` and the identity store come from), and
+  never asked of `PersonPort`; the write check, the roles and `spaceSettings.policy` all read it.
 - **One person, one key, wherever a backend cannot tell them apart.** Persons are resolved through
   `PersonPort`, which the AD4M adapter answers from the key log (`identity.resolve`), so a write from
   a person's other computer is judged as theirs. `can()` reads a record's author the same way, through

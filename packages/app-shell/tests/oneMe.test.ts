@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { NO_IDENTITY_CAPABILITIES } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -102,6 +103,89 @@ describe('one me', () => {
 
     expect(asked).toContain(ADA);
     expect(asked.filter((did) => [ME, LAPTOP, PERSON].includes(did))).toEqual([]);
+  });
+});
+
+/**
+ * Booted over a backend whose key log says this device speaks for a person, on a computer that could
+ * sign identity changes — where the first-run question would come up for a device speaking for
+ * nobody. The status answers slowly, and every read of it is counted.
+ */
+async function bootSigning() {
+  const env = neutralContractHost.open(['/']);
+  const ports = await backendFor({ me: ME, persons: { [ME]: PERSON, [LAPTOP]: PERSON } });
+  const reads = { status: 0 };
+  const keyLog = ports.identity!;
+  const status = {
+    did: PERSON,
+    deviceKey: 'z6MkDesktop',
+    keyId: 'd1',
+    revoked: null,
+    head: null,
+    fork: null,
+    storeBehind: null,
+  };
+  ports.identity = {
+    ...keyLog,
+    capabilities: () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true, devices: true }),
+    status: async () => {
+      reads.status++;
+      await tick(150);
+      return status;
+    },
+    log: async (did: string) => ({ did, events: [], head: null, fork: null }),
+    custody: async () => ({ did: PERSON, holdsMaster: false, unlock: 'passphrase', blocked: null }),
+    change: async () => 'done',
+  } as never;
+  const firstRun: boolean[] = [];
+  const { host, dispose } = compose(env, ports);
+  const stores = host.stores as unknown as {
+    sessionStore: { bootState: () => string };
+    identityStore: {
+      needsFirstRun: () => boolean;
+      statusLoaded: () => boolean;
+      did: () => string;
+      refresh: () => Promise<void>;
+    };
+  };
+  // Every answer it gives, from the moment the stores exist.
+  const stopWatching = env.reactivity.root(() =>
+    env.reactivity.effect(() => void firstRun.push(stores.identityStore.needsFirstRun())),
+  );
+  disposers.push(() => {
+    stopWatching();
+    dispose();
+    env.close();
+  });
+  const started = Date.now();
+  let readsAtReady = -1;
+  while (stores.sessionStore.bootState() !== 'ready') {
+    if (Date.now() - started > 8000) throw new Error('the host never finished booting');
+    await tick(10);
+  }
+  readsAtReady = reads.status;
+  env.firstScreen.answered();
+  env.firstScreen.drawn();
+  return { stores, reads, readsAtReady, firstRun };
+}
+
+describe('one read of who this device speaks for', () => {
+  it('reads the status once before ready, the identity store drawing that read, and once per refresh after', async () => {
+    const { stores, reads, readsAtReady } = await bootSigning();
+    expect(readsAtReady).toBe(1);
+    expect(stores.identityStore.statusLoaded()).toBe(true);
+    expect(stores.identityStore.did()).toBe(PERSON);
+    await tick(400);
+    expect(reads.status).toBe(1);
+    await stores.identityStore.refresh();
+    expect(reads.status).toBe(2);
+  });
+
+  it('never asks a device that speaks for a person to make an identity, not even while its status is read', async () => {
+    const { firstRun } = await bootSigning();
+    await tick(1000);
+    expect(firstRun.length).toBeGreaterThan(0);
+    expect(firstRun.filter(Boolean)).toEqual([]);
   });
 });
 

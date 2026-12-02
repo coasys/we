@@ -10,10 +10,11 @@ import type {
   IdentityChangeOutcome,
   IdentityCustodyView,
   IdentityPort,
+  IdentityStatusView,
   KeyLogView,
 } from '@we/backend-shared';
 import { NO_IDENTITY_CAPABILITIES } from '@we/backend-shared';
-import type { ReactivityPort, Setter } from '@we/reactivity';
+import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
@@ -131,7 +132,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let setPorts: Setter<{ identity?: IdentityPort } | null>;
   let setBootState: Setter<string>;
   let sessionStub: IdentitySession;
-  const refreshMe = vi.fn(async () => {});
+  let refreshMe: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  /** What the session does on its own: reads who this device speaks for once it can, and forgets it on another backend. */
+  let sessionReads: () => void;
   let platform: TestPlatform;
   const disposers: (() => void)[] = [];
 
@@ -141,6 +144,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let deviceStore!: DeviceStore;
     disposers.push(
       reactivity.root(() => {
+        sessionReads();
         identity = createIdentityStore({ reactivity, platform, sessionStore: sessionStub });
         deviceStore = createDeviceStore({ reactivity, sessionStore: sessionStub, identityStore: identity });
       }),
@@ -154,9 +158,42 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const [bootState, writeBootState] = reactivity.signal('ready');
     setPorts = writePorts;
     setBootState = writeBootState;
+    /*
+      The session's half, as `SessionStore` does it: the status is read with `me` (boot's `refreshMe`,
+      before anything is drawn, and every `refreshMe` after), kept, and forgotten on another backend.
+      A reply from a backend the session has left is dropped.
+    */
+    const [identityStatus, setIdentityStatus] = reactivity.signal<IdentityStatusView | null>(null);
+    const [identityStatusError, setIdentityStatusError] = reactivity.signal('');
+    refreshMe = vi.fn(async () => {
+      const identity = reactivity.untrack(ports)?.identity;
+      if (!identity?.status) return;
+      try {
+        const read = await identity.status();
+        if (reactivity.untrack(ports)?.identity !== identity) return;
+        setIdentityStatus(read);
+        setIdentityStatusError('');
+      } catch (e) {
+        if (reactivity.untrack(ports)?.identity !== identity) return;
+        setIdentityStatusError(e instanceof Error ? e.message : String(e));
+      }
+    });
+    let seen: unknown;
+    sessionReads = () =>
+      reactivity.effect(() => {
+        const identity = ports()?.identity;
+        if (identity !== seen) {
+          seen = identity;
+          setIdentityStatus(null);
+          setIdentityStatusError('');
+        }
+        if (bootState() === 'ready' && identity) void reactivity.untrack(() => refreshMe());
+      });
     sessionStub = {
       backendPorts: ports,
       bootState,
+      identityStatus: identityStatus as Accessor<IdentityStatusView | null>,
+      identityStatusError,
       refreshMe,
       // As the session reads them from the port: linking a device needs a way to sign changes.
       identityCapabilities: () => ({
