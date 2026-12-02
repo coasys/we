@@ -144,6 +144,8 @@ const SOLID_TESTS = [
   'tests/routeSurface.test.tsx',
   // Mounts a thread through the real fragment and renderer, watching which drill-downs it issues.
   'tests/threadDepth.test.tsx',
+  // A record form held in a template's locals, drawn through the real renderer and catalog functions.
+  'tests/heldRecordForm.test.tsx',
   'tests/homeLaneState.test.tsx',
   // A lane holding any panel: renders the shell store's real reactivity, so the node build would not do.
   'tests/laneSections.test.tsx',

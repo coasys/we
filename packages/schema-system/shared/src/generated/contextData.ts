@@ -1103,6 +1103,7 @@ export const contextData: ContextData = {
         { name: 'fit', type: '"cover" | "contain" | "none" | "fill" | "scale-down"', optional: true },
         { name: 'placeholderIcon', type: 'string', optional: true },
         { name: 'onImageChange', type: '((file: File) => void)', optional: true },
+        { name: 'onImageHeld', type: '((token: FileToken) => void)', optional: true },
         { name: 'onImageRemove', type: '(() => void)', optional: true },
         { name: 'uploadLabel', type: 'string', optional: true },
         { name: 'editLabel', type: 'string', optional: true },

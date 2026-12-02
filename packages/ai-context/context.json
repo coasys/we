@@ -3223,6 +3223,11 @@
           "optional": true
         },
         {
+          "name": "onImageHeld",
+          "type": "((token: FileToken) => void)",
+          "optional": true
+        },
+        {
           "name": "onImageRemove",
           "type": "(() => void)",
           "optional": true
