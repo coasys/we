@@ -6,13 +6,15 @@
  * raw predicates; the port speaks WE's entity and property names, because a caller that had to know
  * `we://TaskBlock` and `we://due_date` would be coupled to the backend in everything but the import.
  *
- * ## What the executor does not do, and this does
+ * ## What the executor does, and what this still does
  *
- * **Parenting.** `runInterpretation` writes instances via `create_subject` and returns their URIs;
- * it does not attach them to anything. A `TaskBlock` with no parent is a real, queryable record that
- * no WE route lists, because the routes reach content by traversal. So a `parent` in the request
- * becomes a link written here, after the pass. Failing to write it would produce the worst kind of
- * bug — a successful extraction that looks like nothing happened.
+ * **Parenting, for what a pass creates, is the executor's.** A `TaskBlock` with no parent is a real,
+ * queryable record that no WE route lists, because the routes reach content by traversal. So the
+ * request's `parent` (and `provenance`) go to the executor as `mintScopes`, and it writes those
+ * links in the same commit as the record it creates — there is no window with a record and no edge,
+ * and nothing here to repair one. It links only records it creates: a pass that *matches* an existing
+ * record (one outside the conversation's own namespace) does not parent it, so those few links are
+ * still written here, once, for the records the pass reported.
  *
  * **Naming.** Overlay values come back keyed by predicate. They are re-keyed to property names off
  * the perspective's own registered shapes, so a review UI can render "title: Ship the docs".
@@ -38,6 +40,7 @@ import { getEntity, getEntityForDataset, getEntityTargetClass, getRegisteredEnti
 import { recordMissingMethod } from './missingMethods';
 import { readShapeProperties } from './perspectiveHelpers';
 import { parentPredicate, predicateOfRelation } from './relationPredicates';
+import { IRI_TERM } from './undeclaredReverse';
 
 const proxy = (dataset: DatasetHandle) => dataset as PerspectiveProxy;
 
@@ -119,6 +122,70 @@ export function provenanceLink(
 ): { id: string; predicate: string } | undefined {
   if (!provenance) return undefined;
   return recognised && !id.startsWith(prefix) ? recognised : provenance;
+}
+
+type Linked = { id: string; predicate: string };
+
+/** Where a pass files what it reports: the collection, and how its conversation relates to a record. */
+type Filing = {
+  id: string;
+  predicate: string;
+  provenance?: Linked;
+  recognised?: Linked;
+  prefix: string;
+};
+
+/**
+ * The links the executor writes, in the record's own commit, for every record a pass creates.
+ *
+ * The parent edge, and the provenance edge where a conversation is named. Both are the ones the
+ * records under the conversation's prefix used to be given here after the fact, so the predicates
+ * are the ones the caller resolved — never a second reading of them.
+ */
+function mintScopesFor(parent: Linked, provenance: Linked | undefined): Linked[] {
+  const scopes = [{ id: parent.id, predicate: parent.predicate }];
+  if (provenance) scopes.push({ id: provenance.id, predicate: provenance.predicate });
+  return scopes;
+}
+
+/**
+ * File the records a pass reported but did not create.
+ *
+ * The executor links what it creates. A base under the conversation's prefix is that, so it is left
+ * alone; a base outside it is one the pass matched, which the executor never parents. For those the
+ * parent link and the provenance (or `recognised`) link are written, each only where it is missing:
+ * a watch reports the same matched record on every pass, and this used to add the edge again each
+ * time.
+ *
+ * One read for all of them — every link ending at one of the bases — and one batch write.
+ */
+async function fileMatched(perspective: PerspectiveProxy, filing: Filing, bases: readonly string[]): Promise<void> {
+  const matched = [...new Set(bases)].filter((base) => !base.startsWith(filing.prefix));
+  if (!matched.length) return;
+
+  const wanted: Link[] = [];
+  for (const base of matched) {
+    wanted.push(new Link({ source: filing.id, predicate: filing.predicate, target: base }));
+    const made = provenanceLink(base, filing.prefix, filing.provenance, filing.recognised);
+    if (made) wanted.push(new Link({ source: made.id, predicate: made.predicate, target: base }));
+  }
+
+  const held = new Set<string>();
+  const askable = matched.filter((base) => IRI_TERM.test(base));
+  if (askable.length) {
+    const rows = await perspective.querySparql<Record<string, unknown>[]>(
+      `SELECT ?from ?via ?to WHERE { VALUES ?to { ${askable.map((base) => `<${base}>`).join(' ')} } ?from ?via ?to . }`,
+    );
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (typeof row.from === 'string' && typeof row.via === 'string' && typeof row.to === 'string') {
+        held.add(JSON.stringify([row.from, row.via, row.to]));
+      }
+    }
+  }
+  const missing = wanted.filter(
+    ({ source, predicate, target }) => !held.has(JSON.stringify([source, predicate, target])),
+  );
+  if (missing.length) await perspective.addLinks(missing);
 }
 
 /**
@@ -540,9 +607,10 @@ async function assertEndpointsAreLocal(perspective: PerspectiveProxy, overlayId:
  * **The namespace**, for the window before that link exists. An instance is minted under a prefix
  * derived from its parent, and the parenting is a separate write afterwards — on the watch path, a
  * write on whichever peer ran the pass. So there is a real interval, and a real failure mode, where
- * a record of *this* call is not yet linked to it. `reconcile` repairs exactly that case and keys on
- * exactly this prefix; a scope that admitted only the link would hide a suggestion the reviewer is
- * the right person to see, which is the failure this narrowing must not introduce.
+ * a record of *this* call is not yet linked to it. With the executor writing the edge in the record's
+ * own commit that window is closed for new records, but a suggestion staged before this was so keeps
+ * its place only through the prefix; a scope that admitted only the link would hide a suggestion the
+ * reviewer is the right person to see, which is the failure this narrowing must not introduce.
  *
  * One read, not one per overlay: the parent's children are fetched once and the prefix is a string
  * test. Falls open — everything passes — if the children cannot be read at all, because a review
@@ -659,6 +727,9 @@ function phaseOf(step: string): InterpretationPhase | null {
  * safe is the type, hence the widening here rather than at the call site, where it would read as a
  * cast somebody forgot to remove.
  *
+ * `mintScopes` rides in the same bag: the executor links each record the pass creates under every
+ * scope, in the record's own commit.
+ *
  * `emitDebugEvents` follows the observation rather than a separate switch. The payload travels over
  * the local WebSocket to this client alone and never touches the graph, so it costs a message and
  * nothing else — and having it already in hand is what lets somebody open a row and read the prompt
@@ -669,18 +740,21 @@ async function runObserved(
   turns: { speaker: string; text: string }[],
   basePrefix: string,
   classes: string[],
-  observationId?: string,
+  observationId: string | undefined,
+  mintScopes: Linked[],
 ): Promise<string[]> {
   type Observable = (
     turns: { speaker: string; text: string }[],
     basePrefix: string,
     classes?: string[],
-    options?: { observe?: { observationId: string; emitDebugEvents?: boolean } },
+    options?: { mintScopes?: Linked[]; observe?: { observationId: string; emitDebugEvents?: boolean } },
   ) => Promise<string[]>;
   const run = perspective.runInterpretation.bind<Observable>(perspective);
 
-  if (!observationId) return run(turns, basePrefix, classes);
-  return run(turns, basePrefix, classes, { observe: { observationId, emitDebugEvents: true } });
+  return run(turns, basePrefix, classes, {
+    mintScopes,
+    ...(observationId ? { observe: { observationId, emitDebugEvents: true } } : {}),
+  });
 }
 
 /**
@@ -700,7 +774,6 @@ const UNSUPPORTED_WATCH =
   'presses Interpret.';
 
 /** A link as this adapter writes it: the record it hangs off, and the predicate it is stored under. */
-type Linked = { id: string; predicate: string };
 /** A request with its relation-named references translated — what the implementation below reads. */
 type ByPredicate<T> = Omit<T, 'parent' | 'provenance' | 'recognised'> & {
   parent?: Linked;
@@ -746,27 +819,20 @@ export function createAd4mInterpretationPort(selfId?: () => string | undefined):
           : undefined,
       ),
     watch: (dataset, request) => inner.watch(dataset, linkedRequest(request)),
-    reconcile: (dataset, request) => inner.reconcile(dataset, linkedRequest(request)),
   };
 }
 
 function createLinkedInterpretationPort(selfId?: () => string | undefined) {
   /*
-    What each watch is hanging its results on, so the listener below can finish the job the engine
-    does not do.
+    What each watch is hanging its results on, so the listener below can file the records a pass
+    matched rather than created — the executor links only the ones it creates.
 
     The executor debounces a pass, so the last pass of a call often settles after the call ended,
     unwatched, or the page reloaded. So `watch` also writes the filing to the graph as a Local link
     (`filingNode`), and the listener reads it back when this map has no entry. A pass that completes
-    while no client of this agent runs at all is still left to the reconciliation sweep.
+    while no client of this agent runs at all files nothing for the records it only matched.
   */
-  type WatchFiling = {
-    id: string;
-    predicate: string;
-    provenance?: Linked;
-    recognised?: Linked;
-    prefix: string;
-  };
+  type WatchFiling = Filing;
   const watchParents = new Map<string, WatchFiling>();
 
   /** The filing `watch` left in the graph for `watchId`, when this session's map has none. */
@@ -904,19 +970,17 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
   const streams = new Map<string, DatasetStream>();
 
   /*
-    Parent what a standing pass minted.
+    File what a standing pass matched but did not create.
 
-    `addAutoProcessor` has no `parent` option — `basePrefix` decides the URI a new instance is
-    minted under, which confines a pass to a subtree but creates no edge — so nothing links the
-    result to the call it came from. A `TaskBlock` with no parent is a real, queryable record that
-    no traversal-shaped route lists, so the call card and the graph would show a successful pass as
-    nothing having happened. (The board and the calendar find them regardless: those read `status`
-    and `startDate`, not containment.)
+    The executor links what a pass *creates* — the processor's `mintScopes` — so a record under the
+    conversation's prefix arrives already parented and is left alone here. A record outside the
+    prefix is one the pass recognised (another call's, the space's own): the executor does not
+    re-parent an existing record, so the parent link and the `recognised` link are written here,
+    each only where it is missing (`fileMatched`).
 
     Guarded on the agent, and that is not defensive: the event stream carries *other peers'* passes
     too — `agentDid` is documented as "which peer claimed/processed/backed off" — so without it
-    every online member would link the same records and the call would collect one duplicate edge
-    per participant.
+    every online member would file the same records.
   */
   function attachListener(perspective: PerspectiveProxy): DatasetStream {
     const existing = streams.get(perspective.uuid);
@@ -1047,23 +1111,10 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
           const parent = watchParents.get(event.processorId) ?? (await filingFor(perspective, event.processorId));
           if (!parent) return;
 
-          for (const base of event.bases ?? []) {
-            try {
-              await perspective.add(new Link({ source: parent.id, predicate: parent.predicate, target: base }));
-              /*
-            And the second link, saying this record was *produced* here rather than merely put here.
-
-            Written in the same try as the containment one and after it, because containment is the
-            load-bearing half: a record that is parented but unmarked is listed everywhere and merely
-            loses its provenance, where one marked but unparented would be invisible to every surface
-            that reaches content by traversal.
-          */
-              const made = provenanceLink(base, parent.prefix, parent.provenance, parent.recognised);
-              if (made) await perspective.add(new Link({ source: made.id, predicate: made.predicate, target: base }));
-            } catch (error) {
-              // One failed link should not cost the rest of the batch its parent.
-              console.warn('[interpretation] could not parent an auto-extracted record', base, error);
-            }
+          try {
+            await fileMatched(perspective, parent, event.bases ?? []);
+          } catch (error) {
+            console.warn('[interpretation] could not file the records a pass matched', error);
           }
         })(),
     );
@@ -1183,7 +1234,14 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
         */
         let ids: string[];
         try {
-          ids = await runObserved(perspective, withTime(turns), basePrefix, classes, passId);
+          ids = await runObserved(
+            perspective,
+            withTime(turns),
+            basePrefix,
+            classes,
+            passId,
+            request.parent ? mintScopesFor(request.parent, request.provenance) : [],
+          );
         } catch (error) {
           if (!recordMissingMethod(error)) throw error;
           executorSupports = false;
@@ -1191,21 +1249,22 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
         }
         if (ctl?.signal?.aborted) return { turns: turns.length, ids: [], proposed: [] };
 
-        // Parent *after* the pass, because the engine has no notion of one. Sequential rather than
-        // Promise.all: these are writes to one perspective, and a burst of concurrent link adds buys
-        // nothing over a handful of items.
         if (request.parent && ids.length) {
-          for (const id of ids) {
-            await perspective.add(
-              new Link({ source: request.parent.id, predicate: request.parent.predicate, target: id }),
-            );
-            // The provenance link, for the reason the watch path writes one — see there — or the
-            // recognised one, for a record this pass matched rather than made.
-            const made = provenanceLink(id, basePrefix, request.provenance, request.recognised);
-            if (made) await perspective.add(new Link({ source: made.id, predicate: made.predicate, target: id }));
-            // And the run that wrote it, where it was made here and nothing names a run yet — see
-            // `run` on the port.
-            if (request.run && made && made === request.provenance) await markGenerated(perspective, id, request.run);
+          // The executor linked what it created. What it matched is filed here — see `fileMatched`.
+          const filing: Filing = {
+            ...request.parent,
+            provenance: request.provenance,
+            recognised: request.recognised,
+            prefix: basePrefix,
+          };
+          await fileMatched(perspective, filing, ids);
+          // And the run that wrote what was made here, where nothing names a run yet — see `run` on
+          // the port.
+          if (request.run) {
+            for (const id of ids) {
+              const made = provenanceLink(id, basePrefix, request.provenance, request.recognised);
+              if (made && made === request.provenance) await markGenerated(perspective, id, request.run);
+            }
           }
         }
 
@@ -1464,8 +1523,11 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
         */
         emitDebugEvents: true,
         persistDebug: false,
+        // The executor links what a pass creates, in the record's own commit — see `fileMatched`.
+        mintScopes: mintScopesFor(request.parent, request.provenance),
       };
       const desired = [...new Set(interpretationClasses)].sort();
+      const wantedScopes = scopeKeys(config.mintScopes);
 
       /*
         One read-compare-write at a time per watch.
@@ -1476,7 +1538,7 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
         stops there.
       */
       await oneAtATime(perspective, request.watchId, async () => {
-        let existing: RegisteredProcessor = { classes: [], scalars: new Map() };
+        let existing: RegisteredProcessor = { classes: [], mintScopes: [], scalars: new Map() };
         try {
           existing = await readProcessorConfig(perspective, request.watchId);
         } catch (error) {
@@ -1485,17 +1547,21 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
         if (existing.classes.length) {
           // Already registered as asked — by this client or any member. Nothing to write, which is
           // what keeps a watch called on every reactive re-run from churning the shared graph.
-          if (sameRegistration(existing, desired, config)) {
+          if (sameRegistration(existing, desired, config, wantedScopes)) {
             trace('interpretation', 'watch:unchanged', { watchId: request.watchId });
             return;
           }
           // Same classes, a setting changed: the scalars are overwritten by a registration, so this
-          // rewrites them in place. Only a different class list needs the delete.
-          if (existing.classes.join(',') !== desired.join(',')) {
+          // rewrites them in place. A different class list needs the delete, and so does a different
+          // mint-scope list — it is a collection, so a registration adds to it rather than replacing
+          // it. A processor registered before mint scopes existed holds none, so it lands here too.
+          const classesChanged = existing.classes.join(',') !== desired.join(',');
+          if (classesChanged || existing.mintScopes.join('\n') !== wantedScopes.join('\n')) {
             trace('interpretation', 'watch:classes-changed', {
               watchId: request.watchId,
               from: existing.classes,
               to: desired,
+              scopesChanged: !classesChanged,
             });
             await deleteProcessorConfig(perspective, request.watchId);
           }
@@ -1513,63 +1579,6 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
           throw new Error(UNSUPPORTED_WATCH);
         }
       });
-    },
-
-    async reconcile(dataset: DatasetHandle, request: LinkedRequest): Promise<number> {
-      if (!request.parent || !runtimeSupportsInterpretation(dataset)) return 0;
-      const perspective = proxy(dataset);
-      const prefix = prefixFor(conversationOf(request)!);
-      const provenance = request.provenance;
-      const produced = provenance
-        ? new Set(
-            (await perspective.get(new LinkQuery({ source: provenance.id, predicate: provenance.predicate }))).map(
-              (link) => link.data.target,
-            ),
-          )
-        : null;
-
-      const contained = new Set(
-        (await perspective.get(new LinkQuery({ source: request.parent.id, predicate: request.parent.predicate }))).map(
-          (link) => link.data.target,
-        ),
-      );
-
-      let linked = 0;
-      for (const name of request.classes) {
-        /*
-          Perspective-scoped, and the `continue` below now means something.
-
-          This read the global registry through `getEntity`, which *throws* for an unregistered name
-          rather than returning undefined — so the guard beneath it was unreachable, and one
-          community shape in the list took the whole repair pass down before it reached the classes
-          it could have repaired. Skipping is the right answer here in a way it is not on the watch
-          path: this attaches what a pass already minted, so a name it cannot resolve has nothing to
-          find and nothing to lose.
-        */
-        const model = getEntityForDataset(name, perspective) as unknown as
-          { findAll(p: PerspectiveProxy, o?: unknown): Promise<{ id: string }[]> } | undefined;
-        if (!model) continue;
-        for (const instance of await model.findAll(perspective)) {
-          if (!instance.id?.startsWith(prefix)) continue;
-          // Both links a pass writes, each only where it is missing — a record filed into a shared
-          // collection can lose its provenance as easily as its place.
-          let repaired = false;
-          if (!contained.has(instance.id)) {
-            await perspective.add(
-              new Link({ source: request.parent.id, predicate: request.parent.predicate, target: instance.id }),
-            );
-            repaired = true;
-          }
-          if (provenance && produced && !produced.has(instance.id)) {
-            await perspective.add(
-              new Link({ source: provenance.id, predicate: provenance.predicate, target: instance.id }),
-            );
-            repaired = true;
-          }
-          if (repaired) linked += 1;
-        }
-      }
-      return linked;
     },
 
     async unwatch(dataset: DatasetHandle, watchId: string): Promise<void> {
@@ -1666,9 +1675,18 @@ const PROCESSOR_SCALARS = {
   emitDebugEvents: 'ad4m://emit_debug_events',
 } as const;
 
+/** How the executor stores a processor's mint scopes: one link per scope, each the JSON of one. */
+const MINT_SCOPE_PREDICATE = 'ad4m://mint_scopes';
+
+/** Scopes as a sorted, distinct list of comparable keys — what two registrations are compared by. */
+const scopeKeys = (scopes: readonly Linked[]): string[] =>
+  [...new Set(scopes.map((scope) => `${scope.id} ${scope.predicate}`))].sort();
+
 /** A registered processor as its links say: the distinct classes, and every value each scalar holds. */
 interface RegisteredProcessor {
   classes: string[];
+  /** The distinct mint scopes, as {@link scopeKeys} writes them. */
+  mintScopes: string[];
   scalars: Map<string, Set<string>>;
 }
 
@@ -1692,6 +1710,7 @@ interface RegisteredProcessor {
 async function readProcessorConfig(perspective: PerspectiveProxy, watchId: string): Promise<RegisteredProcessor> {
   const links = await perspective.get(new LinkQuery({ source: processorNode(watchId) }));
   const classes = new Set<string>();
+  const scopes: Linked[] = [];
   const scalars = new Map<string, Set<string>>();
   for (const link of links) {
     const { predicate } = link.data;
@@ -1701,11 +1720,20 @@ async function readProcessorConfig(perspective: PerspectiveProxy, watchId: strin
       if (typeof value === 'string') classes.add(value);
       continue;
     }
+    if (predicate === MINT_SCOPE_PREDICATE) {
+      // Stored as the executor's JSON of one scope. One that does not parse can match nothing wanted.
+      try {
+        scopes.push(JSON.parse(comparableText(value)) as Linked);
+      } catch {
+        scopes.push({ id: comparableText(value), predicate: '' });
+      }
+      continue;
+    }
     const held = scalars.get(predicate) ?? new Set<string>();
     held.add(comparableText(value));
     scalars.set(predicate, held);
   }
-  return { classes: [...classes].sort(), scalars };
+  return { classes: [...classes].sort(), mintScopes: scopeKeys(scopes), scalars };
 }
 
 /**
@@ -1719,8 +1747,10 @@ function sameRegistration(
   existing: RegisteredProcessor,
   classes: readonly string[],
   config: Record<keyof typeof PROCESSOR_SCALARS, unknown>,
+  mintScopes: readonly string[],
 ): boolean {
   if (existing.classes.join(',') !== classes.join(',')) return false;
+  if (existing.mintScopes.join('\n') !== mintScopes.join('\n')) return false;
   return (Object.keys(PROCESSOR_SCALARS) as (keyof typeof PROCESSOR_SCALARS)[]).every((field) => {
     const held = existing.scalars.get(PROCESSOR_SCALARS[field]);
     return held?.size === 1 && held.has(String(config[field]));

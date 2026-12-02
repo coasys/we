@@ -963,8 +963,8 @@ describe('interpretation', () => {
     const calls: string[] = [];
     /** Every watch registration and removal, in order — `-id` for a removal. */
     const watches: string[] = [];
-    /** Collections a repair sweep was asked for. */
-    const reconciled: string[] = [];
+    /** Collections the host was told a pass settled on. */
+    const settled: string[] = [];
     /** The dataset each entry in `watches` named, in the same order — `''` for none. */
     const targetsSeen: string[] = [];
     /**
@@ -995,7 +995,7 @@ describe('interpretation', () => {
         loaded = next;
       },
       targetsSeen,
-      reconciled,
+      settled,
       /** What the watch would currently be registered for — the module hands the host a collection. */
       watchTargetsOf: (collection: string) => forCall(collection),
       /** Stand in for a community adopting (or withdrawing) a model while the call is running. */
@@ -1032,13 +1032,8 @@ describe('interpretation', () => {
           watches.push(`-${collectionId}`);
           targetsSeen.push(target?.dataset ?? '');
         },
-        reconcileCollection: async (collectionId: string) => {
-          reconciled.push(collectionId);
-          return 0;
-        },
-        // What the module actually calls: the host reconciles behind it, so the same list records it.
         passSettled: async (collectionId: string) => {
-          reconciled.push(collectionId);
+          settled.push(collectionId);
         },
         proposals: async () => [],
         accept: async () => true,
@@ -1218,13 +1213,13 @@ describe('interpretation', () => {
 
     it('tells the host a pass may have settled when it adopts a collection', async () => {
       // A pass can finish with nobody listening — on desktop the executor outlives the app — and
-      // those records would otherwise never get their place in the call. The module names the
-      // collection; what follows (the repair, a board) is the host's.
+      // the call would otherwise never get its board. The module names the collection; what
+      // follows is the host's.
       const i = interpreter();
       const h = harness(inCall, { interpretation: i.port });
       await h.say('worth writing down');
 
-      expect(i.reconciled).toEqual([i.watches[0]]);
+      expect(i.settled).toEqual([i.watches[0]]);
     });
 
     it('still watches the new call when stopping the old one fails', async () => {
@@ -1507,14 +1502,14 @@ describe('interpretation', () => {
       expect(i.watches).toHaveLength(1);
     });
 
-    it('names only the collection when it asks for a repair', async () => {
+    it('names only the collection when it reports a settled pass', async () => {
       const i = interpreter(undefined, true, ['EventBlock', 'Sighting', 'TaskBlock']);
       const h = harness(inCall, { interpretation: i.port });
       await h.say('a heron on the river this morning');
 
-      // The host resolves what a repair should look for, as it does for every other pass — this
-      // attaches what a *standing* pass minted, and that ran against the call's shared list.
-      expect(i.reconciled).toContain(h.store.liveCollectionId());
+      // The host resolves what follows, as it does for every other pass; the module does not
+      // restate the call's class list.
+      expect(i.settled).toContain(h.store.liveCollectionId());
     });
   });
 

@@ -40,8 +40,9 @@ remediation were the first to go: `registerShapes` compares each shape with the 
 only a changed one, so `sdnaEntities.ts` sends one call.)
 
 - Parenting interpreted records and re-keying overlay values from predicates to property names
-  (`interpretationAdapter.ts`) — `runInterpretation` writes instances and returns URIs; attaching
-  them to a container and naming their fields for a reviewer happens here.
+  (`interpretationAdapter.ts`) — the executor links what a pass creates (the request's parent and
+  provenance go to it as `mintScopes`), so only the records a pass matched are filed here, and the
+  naming of fields for a reviewer happens here.
 - The operators and bounds the planner refuses — `exists`, string range bounds, `startsWith` /
   `endsWith` — see the notes beside `ad4mCapabilities` in `ad4mAdapter.ts`, which say what the
   executor does with each and why the planner refuses it rather than sending it.

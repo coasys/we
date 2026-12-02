@@ -8,9 +8,9 @@
  * are invisible from the UI, which is why the narrowing is pinned here rather than described.
  *
  * The two ways of belonging are tested separately because only one of them is durable. The link is
- * what containment *is*; the namespace covers the window before that link exists — the interval a
- * watch pass leaves open, and the one `reconcile` repairs — and dropping it would hide a suggestion
- * from the very call that produced it.
+ * what containment *is*; the namespace covers a record whose link is not there yet, as on a pass
+ * the executor ran before it wrote mint scopes — and dropping it would hide a suggestion from the
+ * very call that produced it.
  */
 import { createAd4mInterpretationPort } from '@we/backend-ad4m';
 import { describe, expect, it } from 'vitest';
