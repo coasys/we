@@ -146,7 +146,7 @@ export function EditingBar() {
             r="var(--we-theme-control-radius, var(--we-radius-400))"
             p="200"
           >
-            <we-tooltip content="Undo" placement="bottom">
+            <we-tooltip content={session.undoHint()} placement="bottom">
               <we-button variant="ghost" square disabled={!session.canUndo()} onClick={() => void session.undo()}>
                 <we-icon name="arrow-u-up-left" />
               </we-button>
