@@ -643,14 +643,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     involvementKinds: state('content'),
     offeredInvolvementKinds: state('content'),
-    // Who holds which standing in the space — read by any template that shows a member's badge, so
-    // `content` for the reason the space's vocabulary is.
-    // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
-    roles: WIRING,
-    myRoles: WIRING,
-    rolesLoaded: WIRING,
-    // What the space's policy allows — read by any template deciding what to offer, through `can()`.
-    policy: state('content'),
     /*
       The order a record's reactions were settled into on a press, which the space holds until the
       address changes: what a template passes to `signalTypesByUse`. Holding one is view state.
@@ -676,16 +668,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `ops.core.updateSpaceMeta` …), whoever invokes them: the host's work around each is registered
       against the operation, so nothing here fronts one.
     */
-    /*
-      Who holds which role is who may change the space, so naming roles and granting them are the
-      space's own settings: the same tier as renaming it. They act on the space on screen and take no
-      space id, so there is nothing to truncate.
-    */
-    createRole: action('space-settings'),
-    updateRole: WIRING,
-    grantRole: action('space-settings'),
-    revokeRole: action('space-settings'),
-    setPolicyPreset: action('space-settings'),
 
     // ── navigation ──
     // The person's list of spaces, in their order: `shell.spaces` to a template.
@@ -720,8 +702,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     joinSpace: { ...action('navigation'), joinPrompt: true },
     navigateToSpace: ambient('navigation'),
     openRecordRef: ambient('navigation'),
-    canAdministerSpace: WIRING,
-    canAdministerCurrentSpace: state('navigation'),
     copyShareLink: action('navigation'),
     copyGuestLink: action('navigation'),
     activeModules: state('navigation'),
@@ -824,6 +804,30 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
     loadSpaces: WIRING,
     prepareSpaceAt: WIRING,
+  },
+
+  /*
+    Who administers a space, its roles and its rules. The roles and the policy are the space's own
+    settings, which every template deciding what to offer reads; naming roles and granting them is
+    the same tier as renaming the space. They act on the space on screen and take no space id, so
+    there is nothing to truncate.
+  */
+  policyStore: {
+    // Asked for a space by its id, which a template could aim anywhere: the host's own read.
+    canAdministerSpace: WIRING,
+    canAdministerCurrentSpace: state('navigation'),
+    governance: WIRING,
+    // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
+    roles: WIRING,
+    myRoles: WIRING,
+    rolesLoaded: WIRING,
+    // What the space's policy allows — read by any template deciding what to offer, through `can()`.
+    policy: state('content'),
+    createRole: action('space-settings'),
+    updateRole: WIRING,
+    grantRole: action('space-settings'),
+    revokeRole: action('space-settings'),
+    setPolicyPreset: action('space-settings'),
   },
 
   shapeStore: {
@@ -1184,6 +1188,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
+    // Where the view up stands, which the policy store reads to know whose settings page is open.
+    viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
@@ -1749,7 +1755,6 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   spaceSettings: {
     spaceStore: [
       'currentSpace',
-      'canAdministerCurrentSpace',
       'spaceDefaultTemplateId',
       'spaceDefaultThemeId',
       'myModuleSettings',
@@ -1757,8 +1762,8 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'setViewVisible',
       'setModuleVisible',
       'setMyModuleSetting',
-      'policy',
     ],
+    policyStore: ['canAdministerCurrentSpace', 'policy'],
   },
   appearance: {
     templateStore: [

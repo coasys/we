@@ -12,7 +12,7 @@
     "entities": "0.2.0",
     "workflows": "0.1.0",
     "history": "0.1.0",
-    "shell": "0.2.0"
+    "shell": "0.3.0"
   },
   "worlds": {
     "community": {
@@ -3611,6 +3611,1987 @@
         }
       ]
     },
+    "made-no-admins": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
+    "made-another-admins": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            },
+            {
+              "entity": "RoleGrant",
+              "id": "urn:example:grant-ada",
+              "fields": {
+                "role": "admin",
+                "agent": "did:example:ada"
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
+    "member-open": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              },
+              "author": "did:example:ada"
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
+    "admin-revoked": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              },
+              "author": "did:example:ada"
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            },
+            {
+              "entity": "RoleGrant",
+              "id": "urn:example:grant-mine",
+              "fields": {
+                "role": "admin",
+                "agent": "did:example:me",
+                "revokedAt": "2026-01-01T00:00:00.000Z"
+              }
+            },
+            {
+              "entity": "RoleGrant",
+              "id": "urn:example:grant-ada",
+              "fields": {
+                "role": "admin",
+                "agent": "did:example:ada"
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
+    "admin-frozen": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              },
+              "author": "did:example:ada"
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            },
+            {
+              "entity": "RoleGrant",
+              "id": "urn:example:grant-mine",
+              "fields": {
+                "role": "admin",
+                "agent": "did:example:me"
+              }
+            },
+            {
+              "entity": "Policy",
+              "id": "urn:example:policy-frozen",
+              "fields": {
+                "document": {
+                  "format": 1,
+                  "frozen": true,
+                  "permissions": [
+                    {
+                      "action": "*",
+                      "by": ["member"]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
+    "admin-not-council": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              },
+              "author": "did:example:ada"
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            },
+            {
+              "entity": "RoleGrant",
+              "id": "urn:example:grant-mine",
+              "fields": {
+                "role": "admin",
+                "agent": "did:example:me"
+              }
+            },
+            {
+              "entity": "Role",
+              "id": "urn:example:role-council",
+              "fields": {
+                "slug": "council",
+                "name": "Council"
+              }
+            },
+            {
+              "entity": "Policy",
+              "id": "urn:example:policy-council",
+              "fields": {
+                "document": {
+                  "format": 1,
+                  "permissions": [
+                    {
+                      "action": "*",
+                      "by": ["member"]
+                    },
+                    {
+                      "action": "Policy.edit",
+                      "by": [
+                        {
+                          "role": "council"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "Role.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "Role.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "Role.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleGrant.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleGrant.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleGrant.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
+    "council-not-admin": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              },
+              "author": "did:example:ada"
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            },
+            {
+              "entity": "RoleGrant",
+              "id": "urn:example:grant-ada",
+              "fields": {
+                "role": "admin",
+                "agent": "did:example:ada"
+              }
+            },
+            {
+              "entity": "Role",
+              "id": "urn:example:role-council",
+              "fields": {
+                "slug": "council",
+                "name": "Council"
+              }
+            },
+            {
+              "entity": "RoleGrant",
+              "id": "urn:example:grant-council",
+              "fields": {
+                "role": "council",
+                "agent": "did:example:me"
+              }
+            },
+            {
+              "entity": "Policy",
+              "id": "urn:example:policy-council",
+              "fields": {
+                "document": {
+                  "format": 1,
+                  "permissions": [
+                    {
+                      "action": "*",
+                      "by": ["member"]
+                    },
+                    {
+                      "action": "Policy.edit",
+                      "by": [
+                        {
+                          "role": "council"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "Role.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "Role.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "Role.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleGrant.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleGrant.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleGrant.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "author": "did:example:ada"
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
+    "admin-newer-rules": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              },
+              "author": "did:example:ada"
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            },
+            {
+              "entity": "RoleGrant",
+              "id": "urn:example:grant-mine",
+              "fields": {
+                "role": "admin",
+                "agent": "did:example:me"
+              }
+            },
+            {
+              "entity": "Policy",
+              "id": "urn:example:policy-newer",
+              "fields": {
+                "document": {
+                  "format": 99,
+                  "permissions": [
+                    {
+                      "action": "*",
+                      "by": ["member"]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
     "task-flow": {
       "me": "did:example:me",
       "profiles": [
@@ -4243,6 +6224,13 @@
         }
       }
     },
+    "Policy": {
+      "properties": {
+        "document": {
+          "type": "json"
+        }
+      }
+    },
     "ReadMarker": {
       "properties": {
         "lastReadAt": {
@@ -4254,6 +6242,38 @@
           "default": ""
         },
         "spaceUuid": {
+          "type": "string",
+          "default": ""
+        }
+      }
+    },
+    "Role": {
+      "properties": {
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "name": {
+          "type": "string",
+          "default": ""
+        },
+        "slug": {
+          "type": "string",
+          "default": ""
+        }
+      }
+    },
+    "RoleGrant": {
+      "properties": {
+        "agent": {
+          "type": "string",
+          "default": ""
+        },
+        "revokedAt": {
+          "type": "string",
+          "default": ""
+        },
+        "role": {
           "type": "string",
           "default": ""
         }
@@ -5031,7 +7051,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -5101,7 +7122,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -5171,7 +7193,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -5399,7 +7422,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -5469,7 +7493,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -8330,7 +10355,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -8366,7 +10392,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -8544,7 +10571,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -13828,7 +15856,7 @@
           },
           {
             "avatar": "",
-            "canAdminister": true,
+            "canAdminister": null,
             "defaultTemplateId": "",
             "defaultThemeId": "",
             "description": "Trees",
@@ -13887,7 +15915,7 @@
           },
           {
             "avatar": "",
-            "canAdminister": true,
+            "canAdminister": null,
             "defaultTemplateId": "",
             "defaultThemeId": "",
             "description": "Trees",
@@ -13959,7 +15987,7 @@
           },
           {
             "avatar": "",
-            "canAdminister": true,
+            "canAdminister": null,
             "defaultTemplateId": "",
             "defaultThemeId": "",
             "description": "Trees",
@@ -14116,7 +16144,8 @@
         "appearance": ["templates", "themes"],
         "vocabulary": ["taskStates", "involvementKinds"],
         "entities": ["entities"],
-        "workflows": ["workflows"]
+        "workflows": ["workflows"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -14463,6 +16492,162 @@
           "preset": "open",
           "roles": ["admin"]
         }
+      }
+    },
+    {
+      "id": "space-settings.administer.made-no-admins",
+      "contract": "space-settings",
+      "note": "Whoever made the space administers it while nobody holds admin.",
+      "world": "made-no-admins",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": true
+      }
+    },
+    {
+      "id": "space-settings.administer.made-another-admins",
+      "contract": "space-settings",
+      "note": "Whoever made the space does not administer it once somebody else holds admin.",
+      "world": "made-another-admins",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": false
+      }
+    },
+    {
+      "id": "space-settings.administer.member-open",
+      "contract": "space-settings",
+      "note": "A member under the open rules, who did not make the space and holds no admin, does not administer it.",
+      "world": "member-open",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": false
+      }
+    },
+    {
+      "id": "space-settings.administer.admin-revoked",
+      "contract": "space-settings",
+      "note": "A member whose admin was taken away does not administer it, while somebody else holds admin.",
+      "world": "admin-revoked",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": false
+      }
+    },
+    {
+      "id": "space-settings.administer.admin-frozen",
+      "contract": "space-settings",
+      "note": "An admin administers the space under rules nobody may change.",
+      "world": "admin-frozen",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": true
+      }
+    },
+    {
+      "id": "space-settings.administer.admin-not-council",
+      "contract": "space-settings",
+      "note": "An admin administers the space where changing the rules is given to another role they do not hold.",
+      "world": "admin-not-council",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": true
+      }
+    },
+    {
+      "id": "space-settings.administer.council-not-admin",
+      "contract": "space-settings",
+      "note": "Holding the role that may change the rules is not administering the space: only admin is.",
+      "world": "council-not-admin",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": false
+      }
+    },
+    {
+      "id": "space-settings.administer.admin-newer-rules",
+      "contract": "space-settings",
+      "note": "An admin administers the space under rules written in a newer format than the host reads.",
+      "world": "admin-newer-rules",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": true
+      }
+    },
+    {
+      "id": "space-settings.administer.personal",
+      "contract": "space-settings",
+      "note": "A personal space is administered by the person whose it is.",
+      "world": "community",
+      "address": "/space/notebook",
+      "observe": ["spaceSettings.canAdministerCurrentSpace"],
+      "state": {
+        "spaceSettings.canAdministerCurrentSpace": true
+      }
+    },
+    {
+      "id": "shell.spaces.unread-space-null",
+      "contract": "shell",
+      "note": "Whether the person administers a shared space whose rules the host has not read yet is not known: `canAdminister` is null on its row, and a boolean on the row of the space on screen.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["shell.spaces"],
+      "state": {
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          }
+        ]
       }
     },
     {

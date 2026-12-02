@@ -3077,6 +3077,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-set-space-interpretation-not-admin',
+    retired:
+      'Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-space-interpretation-not-admin-member',
     note: 'core.setSpaceInterpretation switching interpretation off fails as notAdmin for an invoker who holds no admin grant, and changes nothing',
     operations: CORE_OPERATIONS,
     dataset: [SPACE({ autoInterpret: true })],
@@ -3102,6 +3104,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-set-collection-interpretation-root-not-admin',
+    retired:
+      'Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-collection-interpretation-root-not-admin-member',
     note: 'core.setCollectionInterpretation on the space’s own collection fails as notAdmin for an invoker who holds no admin grant',
     operations: CORE_OPERATIONS,
     dataset: [
@@ -3153,6 +3157,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-set-task-workflow-rule-not-admin',
+    retired:
+      'Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-task-workflow-rule-not-admin-member',
     note: 'core.setTaskWorkflowRule fails as notAdmin for an invoker who holds no admin grant, and changes nothing',
     operations: CORE_OPERATIONS,
     dataset: [SPACE({})],
@@ -3444,6 +3450,128 @@ const CORE_CASES: OperationCase[] = [
     invocationId: '00000000-0000-4000-8000-0000000000e5',
     invokedAt: AT,
     observe: [{ entity: 'CollectionBlock', fields: ['kind'], relations: ['responses'] }],
+  },
+  /*
+    Who administers the space, as the operations read it: whoever holds `admin`, or whoever made the
+    space while nobody does. The seeded space is the runner's agent's, so "a member" is an invoker
+    speaking from another key.
+  */
+  {
+    id: 'core-set-space-interpretation-not-admin-member',
+    note: 'core.setSpaceInterpretation switching interpretation off fails as notAdmin for a member who neither holds admin nor made the space, and changes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({ autoInterpret: true })],
+    operation: 'setSpaceInterpretation',
+    args: { space: 'urn:example:space', autoInterpret: false },
+    invoker: 'did:example:member',
+    invokerDids: ['did:example:member'],
+    invocationId: '00000000-0000-4000-8000-0000000000f0',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'autoInterpret'], relations: [] }],
+  },
+  {
+    id: 'core-set-collection-interpretation-root-not-admin-member',
+    note: 'core.setCollectionInterpretation on the space’s own collection fails as notAdmin for a member who neither holds admin nor made the space',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({ root: 'urn:example:root' }),
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'channel', autoExtract: true } },
+    ],
+    operation: 'setCollectionInterpretation',
+    args: { collection: 'urn:example:root', autoExtract: false },
+    invoker: 'did:example:member',
+    invokerDids: ['did:example:member'],
+    invocationId: '00000000-0000-4000-8000-0000000000f1',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'autoExtract'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-not-admin-member',
+    note: 'core.setTaskWorkflowRule fails as notAdmin for a member who neither holds admin nor made the space, and changes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invoker: 'did:example:member',
+    invokerDids: ['did:example:member'],
+    invocationId: '00000000-0000-4000-8000-0000000000f2',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-creator-no-admins',
+    note: 'core.setTaskWorkflowRule succeeds for whoever made the space while nobody holds admin — a personal space’s owner among them',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000f3',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-creator-from-other-device',
+    note: 'core.setTaskWorkflowRule succeeds for whoever made the space, speaking from another of their devices, while nobody holds admin',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invoker: 'did:example:laptop',
+    invokerDids: ['did:example:laptop', VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000f4',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-creator-once-another-admins',
+    note: 'core.setTaskWorkflowRule fails as notAdmin for whoever made the space once somebody else holds admin',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({}),
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
+    ],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000f5',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-revoked-admin',
+    note: 'core.setTaskWorkflowRule fails as notAdmin for an invoker whose admin grant was revoked while somebody else still holds admin',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({}),
+      {
+        entity: 'RoleGrant',
+        id: 'urn:example:revoked',
+        fields: { role: 'admin', agent: VECTOR_INVOKER, revokedAt: '2026-01-01T00:00:00.000Z' },
+      },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
+    ],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000f6',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-creator-every-grant-revoked',
+    note: 'core.setTaskWorkflowRule succeeds for whoever made the space once every admin grant has been revoked, since nobody holds admin',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({}),
+      {
+        entity: 'RoleGrant',
+        id: 'urn:example:revoked',
+        fields: { role: 'admin', agent: 'did:example:ana', revokedAt: '2026-01-01T00:00:00.000Z' },
+      },
+    ],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000f7',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
   },
 ];
 

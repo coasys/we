@@ -132,14 +132,16 @@
         "steps": [
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
             }
           },
-          { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
           {
             "update": {
               "entity": "TaskState",
@@ -1968,14 +1970,16 @@
         "steps": [
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
             }
           },
-          { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
           {
             "update": {
               "entity": "TaskState",
@@ -2322,15 +2326,20 @@
           },
           { "find": { "as": "owners", "entity": "Space" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
-            },
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
             "when": { "$": "owners.exists(o, o.root == collection)" }
           },
           {
-            "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" },
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "owners.exists(o, o.root == collection)" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
             "when": { "$": "owners.exists(o, o.root == collection)" }
           },
           {
@@ -2809,15 +2818,20 @@
         "steps": [
           { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
-            },
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
             "when": { "$": "autoInterpret == true || autoInterpret == false" }
           },
           {
-            "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" },
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "autoInterpret == true || autoInterpret == false" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
             "when": { "$": "autoInterpret == true || autoInterpret == false" }
           },
           {
@@ -3063,14 +3077,16 @@
           "notARule": "That is not a rule moves between states can follow."
         },
         "steps": [
+          { "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } } },
+          { "find": { "as": "administered", "entity": "Space" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
             }
           },
-          { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
           { "check": { "condition": { "$": "(rule ?? '') in ['', 'next', 'next-and-back']" }, "error": "notARule" } },
           {
             "update": {
@@ -3588,15 +3604,20 @@
           { "find": { "as": "named", "entity": "TaskState", "where": { "slug": { "$": "slug" } }, "limit": 1 } },
           { "check": { "condition": { "$": "count(named) > 0" }, "error": "unknownState" } },
           {
-            "find": {
-              "as": "adminGrants",
-              "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
-            },
+            "find": { "as": "adminGrants", "entity": "RoleGrant", "where": { "role": "admin" } },
             "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
           },
           {
-            "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" },
+            "find": { "as": "administered", "entity": "Space" },
+            "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
+          },
+          {
+            "check": {
+              "condition": {
+                "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+              },
+              "error": "notAdmin"
+            },
             "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
           },
           {

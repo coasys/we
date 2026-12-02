@@ -66,6 +66,8 @@ import {
 } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
 import type { AppDataset } from '../DatasetStore';
+import { writeStartingPolicy } from '../policy/policy';
+import { writeAdminGrant } from '../policy/roles';
 import type { RouteStore } from '../RouteStore';
 import type { ShapeStore } from '../ShapeStore';
 import type { SpaceStore } from '../SpaceStore';
@@ -82,7 +84,6 @@ import {
   sharedIdOf,
   transportGaveUp,
 } from './joining';
-import { writeAdminGrant, writeStartingPolicy } from './roles';
 import type { ShareTask, SpaceInput, SpaceInvite, SpaceRow } from './types';
 
 /**

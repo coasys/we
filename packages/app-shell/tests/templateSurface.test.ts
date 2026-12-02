@@ -590,9 +590,9 @@ describe('contract namespaces', () => {
           return space;
         },
         setViewVisible: () => calls.push('setViewVisible'),
-        policy: () => 'rules',
         myMentions: () => [],
       },
+      policyStore: { policy: () => 'rules' },
     };
     const bag = buildTemplateBag(stores, { grants: SPACE_TIER, gesture }) as unknown as Record<
       string,
@@ -608,8 +608,8 @@ describe('contract namespaces', () => {
     expect('params' in bag.routeStore).toBe(false);
     expect('navigate' in bag.routeStore).toBe(false);
     expect('currentSpace' in bag.spaceStore).toBe(false);
+    expect('policy' in bag.policyStore).toBe(false);
     // What no contract holds stays under the store, so the name says it is WE's.
-    expect('policy' in bag.spaceStore).toBe(false);
     expect('myMentions' in bag.spaceStore).toBe(true);
   });
 

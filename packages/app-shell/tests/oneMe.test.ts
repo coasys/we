@@ -63,7 +63,7 @@ async function boot() {
   });
   const stores = host.stores as unknown as {
     sessionStore: { bootState: () => string; ownDids: () => string[] };
-    spaceStore: {
+    policyStore: {
       myRoles: () => string[];
       canAdministerCurrentSpace: () => boolean;
       rolesLoaded: () => boolean;
@@ -79,7 +79,7 @@ async function boot() {
   }
   env.firstScreen.answered();
   env.firstScreen.drawn();
-  while (!stores.spaceStore.rolesLoaded() || !stores.spaceStore.policy().loaded) {
+  while (!stores.policyStore.rolesLoaded() || !stores.policyStore.policy().loaded) {
     if (Date.now() - started > 8000) throw new Error('the garden’s roles never arrived');
     await tick(20);
   }
@@ -91,9 +91,9 @@ describe('one me', () => {
     const { stores, asked } = await boot();
     expect(stores.sessionStore.ownDids()).toEqual([ME, LAPTOP, PERSON]);
 
-    expect(stores.spaceStore.myRoles()).toContain('admin');
-    expect(stores.spaceStore.canAdministerCurrentSpace()).toBe(true);
-    expect(stores.spaceStore.policy().me).toBe(PERSON);
+    expect(stores.policyStore.myRoles()).toContain('admin');
+    expect(stores.policyStore.canAdministerCurrentSpace()).toBe(true);
+    expect(stores.policyStore.policy().me).toBe(PERSON);
     // The write check judges this as the person too: an admin may make a task state.
     const garden = stores.datasetStore.currentDataset()!.handle;
     await getEntity('TaskState').create(garden as never, { name: 'Review', slug: 'review' } as never);

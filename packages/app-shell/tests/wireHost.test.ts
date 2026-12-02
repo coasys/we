@@ -139,7 +139,7 @@ describe('every hand-over, made by the composition', () => {
       spaceRecord: () => '',
       moduleSettings: () => ({}),
       moduleHostServices: {},
-      writeCheck: () => {},
+      agreementCheck: () => {},
       identityDomain: () => Promise.resolve(null),
       hostSteps: { 'core.updateSpaceMeta': {}, 'core.deletePost': {} },
     } satisfies SpaceStoreLends;
@@ -170,10 +170,12 @@ describe('every hand-over, made by the composition', () => {
     const dispose = reactivity.root(() =>
       wireHost({
         reactivity,
+        toasts: { error: () => {} },
         appearance: { provideSpaceAppearance: lend('appearance') },
         stores,
         lends: {
           space: lends,
+          policy: { policyCheck: () => {} },
           dataset: none,
           profile: none,
           presence: none,

@@ -58,6 +58,8 @@ export interface WorldRecord {
   id: string;
   fields: Record<string, unknown>;
   relations?: Record<string, string[]>;
+  /** Who wrote it, where that is not the viewing person: a space somebody else made, say. */
+  author?: string;
 }
 
 /** A person's published profile: what they said about themselves. */
@@ -830,7 +832,16 @@ export async function backendFor(world: ContractWorld) {
       // dataset's id, and for a shared space by its shared id too.
       const link =
         record.entity === 'Space' && space ? { uuid: space.id, ...(space.shared ? { url: space.id } : {}) } : {};
-      await getEntity(record.entity).create(handle, { ...record.fields, ...link } as never, { id: record.id } as never);
+      actingAs = record.author;
+      try {
+        await getEntity(record.entity).create(
+          handle,
+          { ...record.fields, ...link } as never,
+          { id: record.id } as never,
+        );
+      } finally {
+        actingAs = undefined;
+      }
     }
     for (const record of records) {
       for (const [relation, ids] of Object.entries(record.relations ?? {})) {

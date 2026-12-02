@@ -95,7 +95,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const spaceStub = {
       taskStates: () => [],
       involvementKinds: () => [],
-      canAdministerCurrentSpace: () => admin,
     };
     let store!: WorkflowStore;
     disposers.push(
@@ -117,6 +116,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           sessionStore,
           datasetStore,
           spaceStore: spaceStub,
+          policyStore: { canAdministerCurrentSpace: () => admin },
           shapeStore: { spaceShapes: adoptedShapes } as never,
           parts: {
             watches: createWorkflowWatches({ reactivity, sessionStore, datasetStore }),

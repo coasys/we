@@ -7396,11 +7396,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
@@ -7409,7 +7415,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -7602,11 +7608,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
@@ -7615,7 +7627,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -7808,11 +7820,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
@@ -7821,7 +7839,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -8005,11 +8023,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
@@ -8018,7 +8042,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -8185,17 +8209,20 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 }
               },
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -11283,11 +11310,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "autoInterpret == true || autoInterpret == false"
@@ -11296,7 +11329,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -11391,159 +11424,7 @@
     {
       "id": "core-set-space-interpretation-not-admin",
       "note": "core.setSpaceInterpretation switching interpretation off fails as notAdmin for an invoker who holds no admin grant, and changes nothing",
-      "manifest": {
-        "version": "1",
-        "operations": {
-          "setSpaceInterpretation": {
-            "description": "Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.",
-            "params": {
-              "space": {
-                "type": "string",
-                "required": true,
-                "description": "The space record’s id."
-              },
-              "autoInterpret": {
-                "type": "boolean",
-                "description": "Interpreted as it grows, or not; absent leaves it."
-              },
-              "entity": {
-                "type": "string",
-                "description": "A model to add or remove; absent leaves the list."
-              },
-              "on": {
-                "type": "boolean",
-                "description": "Whether the model is wanted."
-              },
-              "fallback": {
-                "type": "list",
-                "description": "What the space looks for while it holds no list of its own."
-              }
-            },
-            "errors": {
-              "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
-            },
-            "serial": {
-              "$": "'interpretation ' + space"
-            },
-            "steps": [
-              {
-                "find": {
-                  "as": "record",
-                  "entity": "Space",
-                  "where": {
-                    "id": {
-                      "$": "space"
-                    }
-                  },
-                  "one": true
-                }
-              },
-              {
-                "find": {
-                  "as": "adminGrants",
-                  "entity": "RoleGrant",
-                  "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
-                  }
-                },
-                "when": {
-                  "$": "autoInterpret == true || autoInterpret == false"
-                }
-              },
-              {
-                "check": {
-                  "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
-                  },
-                  "error": "notAdmin"
-                },
-                "when": {
-                  "$": "autoInterpret == true || autoInterpret == false"
-                }
-              },
-              {
-                "update": {
-                  "entity": "Space",
-                  "id": {
-                    "$": "space"
-                  },
-                  "fields": {
-                    "autoInterpret": {
-                      "$": "autoInterpret"
-                    }
-                  }
-                },
-                "when": {
-                  "$": "autoInterpret == true || autoInterpret == false"
-                }
-              },
-              {
-                "update": {
-                  "entity": "Space",
-                  "id": {
-                    "$": "space"
-                  },
-                  "fields": {
-                    "extractionTargets": {
-                      "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
-                    }
-                  }
-                },
-                "when": {
-                  "$": "entity"
-                }
-              }
-            ],
-            "returns": {
-              "$": "{ autoInterpret: autoInterpret == true || autoInterpret == false ? autoInterpret : record.autoInterpret, extractionTargets: entity ? on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity) : record.extractionTargets }"
-            }
-          }
-        }
-      },
-      "calls": {},
-      "dataset": [
-        {
-          "entity": "Space",
-          "id": "urn:example:space",
-          "fields": {
-            "name": "Garden",
-            "autoInterpret": true
-          }
-        }
-      ],
-      "operation": "setSpaceInterpretation",
-      "args": {
-        "space": "urn:example:space",
-        "autoInterpret": false
-      },
-      "invoker": "did:example:invoker",
-      "invocationId": "00000000-0000-4000-8000-0000000000b6",
-      "invokedAt": "2026-11-24T00:00:00.000Z",
-      "observe": [
-        {
-          "entity": "Space",
-          "fields": ["name", "autoInterpret"],
-          "relations": []
-        }
-      ],
-      "outcome": {
-        "error": {
-          "class": "precondition",
-          "code": "notAdmin"
-        }
-      },
-      "records": {
-        "Space": [
-          {
-            "id": "urn:example:space",
-            "name": "Garden",
-            "autoInterpret": true
-          }
-        ]
-      }
+      "retired": "Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-space-interpretation-not-admin-member"
     },
     {
       "id": "core-set-space-interpretation-admin",
@@ -11600,11 +11481,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "autoInterpret == true || autoInterpret == false"
@@ -11613,7 +11500,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -11717,167 +11604,7 @@
     {
       "id": "core-set-collection-interpretation-root-not-admin",
       "note": "core.setCollectionInterpretation on the space’s own collection fails as notAdmin for an invoker who holds no admin grant",
-      "manifest": {
-        "version": "1",
-        "operations": {
-          "setCollectionInterpretation": {
-            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
-            "params": {
-              "collection": {
-                "type": "string",
-                "required": true,
-                "description": "The collection."
-              },
-              "autoExtract": {
-                "type": "boolean",
-                "description": "Interpreted as it grows, or not; absent leaves it."
-              },
-              "entity": {
-                "type": "string",
-                "description": "A model to add or remove; absent leaves the list."
-              },
-              "on": {
-                "type": "boolean",
-                "description": "Whether the model is wanted."
-              },
-              "fallback": {
-                "type": "list",
-                "description": "What the collection looks for while it holds no list of its own."
-              }
-            },
-            "errors": {
-              "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
-            },
-            "steps": [
-              {
-                "find": {
-                  "as": "record",
-                  "entity": "CollectionBlock",
-                  "where": {
-                    "id": {
-                      "$": "collection"
-                    }
-                  },
-                  "one": true
-                }
-              },
-              {
-                "find": {
-                  "as": "owners",
-                  "entity": "Space"
-                }
-              },
-              {
-                "find": {
-                  "as": "adminGrants",
-                  "entity": "RoleGrant",
-                  "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
-                  }
-                },
-                "when": {
-                  "$": "owners.exists(o, o.root == collection)"
-                }
-              },
-              {
-                "check": {
-                  "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
-                  },
-                  "error": "notAdmin"
-                },
-                "when": {
-                  "$": "owners.exists(o, o.root == collection)"
-                }
-              },
-              {
-                "update": {
-                  "entity": "CollectionBlock",
-                  "id": {
-                    "$": "collection"
-                  },
-                  "fields": {
-                    "autoExtract": {
-                      "$": "autoExtract"
-                    }
-                  }
-                },
-                "when": {
-                  "$": "autoExtract == true || autoExtract == false"
-                }
-              },
-              {
-                "update": {
-                  "entity": "CollectionBlock",
-                  "id": {
-                    "$": "collection"
-                  },
-                  "fields": {
-                    "extractionTargets": {
-                      "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
-                    }
-                  }
-                },
-                "when": {
-                  "$": "entity"
-                }
-              }
-            ]
-          }
-        }
-      },
-      "calls": {},
-      "dataset": [
-        {
-          "entity": "Space",
-          "id": "urn:example:space",
-          "fields": {
-            "name": "Garden",
-            "root": "urn:example:root"
-          }
-        },
-        {
-          "entity": "CollectionBlock",
-          "id": "urn:example:root",
-          "fields": {
-            "kind": "channel",
-            "autoExtract": true
-          }
-        }
-      ],
-      "operation": "setCollectionInterpretation",
-      "args": {
-        "collection": "urn:example:root",
-        "autoExtract": false
-      },
-      "invoker": "did:example:invoker",
-      "invocationId": "00000000-0000-4000-8000-0000000000b8",
-      "invokedAt": "2026-11-24T00:00:00.000Z",
-      "observe": [
-        {
-          "entity": "CollectionBlock",
-          "fields": ["kind", "autoExtract"],
-          "relations": []
-        }
-      ],
-      "outcome": {
-        "error": {
-          "class": "precondition",
-          "code": "notAdmin"
-        }
-      },
-      "records": {
-        "CollectionBlock": [
-          {
-            "id": "urn:example:root",
-            "kind": "channel",
-            "autoExtract": true
-          }
-        ]
-      }
+      "retired": "Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-collection-interpretation-root-not-admin-member"
     },
     {
       "id": "core-set-collection-interpretation-call",
@@ -11937,11 +11664,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "owners.exists(o, o.root == collection)"
@@ -11950,7 +11683,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -12236,111 +11969,7 @@
     {
       "id": "core-set-task-workflow-rule-not-admin",
       "note": "core.setTaskWorkflowRule fails as notAdmin for an invoker who holds no admin grant, and changes nothing",
-      "manifest": {
-        "version": "1",
-        "operations": {
-          "setTaskWorkflowRule": {
-            "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
-            "params": {
-              "space": {
-                "type": "string",
-                "required": true,
-                "description": "The space record’s id."
-              },
-              "rule": {
-                "type": "string",
-                "description": "'' for any move, 'next', or 'next-and-back'."
-              }
-            },
-            "errors": {
-              "notAdmin": "Only whoever administers this space can change what moving work needs.",
-              "notARule": "That is not a rule moves between states can follow."
-            },
-            "steps": [
-              {
-                "find": {
-                  "as": "adminGrants",
-                  "entity": "RoleGrant",
-                  "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
-                  }
-                }
-              },
-              {
-                "check": {
-                  "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
-                  },
-                  "error": "notAdmin"
-                }
-              },
-              {
-                "check": {
-                  "condition": {
-                    "$": "(rule ?? '') in ['', 'next', 'next-and-back']"
-                  },
-                  "error": "notARule"
-                }
-              },
-              {
-                "update": {
-                  "entity": "Space",
-                  "id": {
-                    "$": "space"
-                  },
-                  "fields": {
-                    "taskWorkflowRule": {
-                      "$": "rule ?? ''"
-                    }
-                  }
-                }
-              }
-            ]
-          }
-        }
-      },
-      "calls": {},
-      "dataset": [
-        {
-          "entity": "Space",
-          "id": "urn:example:space",
-          "fields": {
-            "name": "Garden"
-          }
-        }
-      ],
-      "operation": "setTaskWorkflowRule",
-      "args": {
-        "space": "urn:example:space",
-        "rule": "next"
-      },
-      "invoker": "did:example:invoker",
-      "invocationId": "00000000-0000-4000-8000-0000000000bc",
-      "invokedAt": "2026-11-24T00:00:00.000Z",
-      "observe": [
-        {
-          "entity": "Space",
-          "fields": ["name", "taskWorkflowRule"],
-          "relations": []
-        }
-      ],
-      "outcome": {
-        "error": {
-          "class": "precondition",
-          "code": "notAdmin"
-        }
-      },
-      "records": {
-        "Space": [
-          {
-            "id": "urn:example:space",
-            "name": "Garden"
-          }
-        ]
-      }
+      "retired": "Whoever made the space administers it while nobody holds `admin`, and the runner’s agent made the seeded space, so this invoker is allowed: core-set-task-workflow-rule-not-admin-member"
     },
     {
       "id": "core-set-task-workflow-rule",
@@ -12371,17 +12000,20 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 }
               },
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -13807,11 +13439,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
@@ -13820,7 +13458,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -14011,11 +13649,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
@@ -14024,7 +13668,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -14218,11 +13862,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
@@ -14231,7 +13881,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -14425,11 +14075,17 @@
                   "as": "adminGrants",
                   "entity": "RoleGrant",
                   "where": {
-                    "role": "admin",
-                    "agent": {
-                      "$": "last(invokerDids)"
-                    }
+                    "role": "admin"
                   }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
                 },
                 "when": {
                   "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
@@ -14438,7 +14094,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -14966,6 +14622,1044 @@
           {
             "id": "urn:example:reply",
             "kind": "reply"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-space-interpretation-not-admin-member",
+      "note": "core.setSpaceInterpretation switching interpretation off fails as notAdmin for a member who neither holds admin nor made the space, and changes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceInterpretation": {
+            "description": "Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "autoInterpret": {
+                "type": "boolean",
+                "description": "Interpreted as it grows, or not; absent leaves it."
+              },
+              "entity": {
+                "type": "string",
+                "description": "A model to add or remove; absent leaves the list."
+              },
+              "on": {
+                "type": "boolean",
+                "description": "Whether the model is wanted."
+              },
+              "fallback": {
+                "type": "list",
+                "description": "What the space looks for while it holds no list of its own."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'interpretation ' + space"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "record",
+                  "entity": "Space",
+                  "where": {
+                    "id": {
+                      "$": "space"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "autoInterpret": {
+                      "$": "autoInterpret"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entity"
+                }
+              }
+            ],
+            "returns": {
+              "$": "{ autoInterpret: autoInterpret == true || autoInterpret == false ? autoInterpret : record.autoInterpret, extractionTargets: entity ? on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity) : record.extractionTargets }"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "autoInterpret": true
+          }
+        }
+      ],
+      "operation": "setSpaceInterpretation",
+      "args": {
+        "space": "urn:example:space",
+        "autoInterpret": false
+      },
+      "invoker": "did:example:member",
+      "invokerDids": ["did:example:member"],
+      "invocationId": "00000000-0000-4000-8000-0000000000f0",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "autoInterpret"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAdmin"
+        }
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "autoInterpret": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-collection-interpretation-root-not-admin-member",
+      "note": "core.setCollectionInterpretation on the space’s own collection fails as notAdmin for a member who neither holds admin nor made the space",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setCollectionInterpretation": {
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "params": {
+              "collection": {
+                "type": "string",
+                "required": true,
+                "description": "The collection."
+              },
+              "autoExtract": {
+                "type": "boolean",
+                "description": "Interpreted as it grows, or not; absent leaves it."
+              },
+              "entity": {
+                "type": "string",
+                "description": "A model to add or remove; absent leaves the list."
+              },
+              "on": {
+                "type": "boolean",
+                "description": "Whether the model is wanted."
+              },
+              "fallback": {
+                "type": "list",
+                "description": "What the collection looks for while it holds no list of its own."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "record",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "collection"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "find": {
+                  "as": "owners",
+                  "entity": "Space"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "autoExtract": {
+                      "$": "autoExtract"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "autoExtract == true || autoExtract == false"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entity"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "root": "urn:example:root"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "channel",
+            "autoExtract": true
+          }
+        }
+      ],
+      "operation": "setCollectionInterpretation",
+      "args": {
+        "collection": "urn:example:root",
+        "autoExtract": false
+      },
+      "invoker": "did:example:member",
+      "invokerDids": ["did:example:member"],
+      "invocationId": "00000000-0000-4000-8000-0000000000f1",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "autoExtract"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAdmin"
+        }
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:root",
+            "kind": "channel",
+            "autoExtract": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-task-workflow-rule-not-admin-member",
+      "note": "core.setTaskWorkflowRule fails as notAdmin for a member who neither holds admin nor made the space, and changes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setTaskWorkflowRule": {
+            "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "rule": {
+                "type": "string",
+                "description": "'' for any move, 'next', or 'next-and-back'."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change what moving work needs.",
+              "notARule": "That is not a rule moves between states can follow."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "(rule ?? '') in ['', 'next', 'next-and-back']"
+                  },
+                  "error": "notARule"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "taskWorkflowRule": {
+                      "$": "rule ?? ''"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "setTaskWorkflowRule",
+      "args": {
+        "space": "urn:example:space",
+        "rule": "next"
+      },
+      "invoker": "did:example:member",
+      "invokerDids": ["did:example:member"],
+      "invocationId": "00000000-0000-4000-8000-0000000000f2",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "taskWorkflowRule"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAdmin"
+        }
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-task-workflow-rule-creator-no-admins",
+      "note": "core.setTaskWorkflowRule succeeds for whoever made the space while nobody holds admin — a personal space’s owner among them",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setTaskWorkflowRule": {
+            "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "rule": {
+                "type": "string",
+                "description": "'' for any move, 'next', or 'next-and-back'."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change what moving work needs.",
+              "notARule": "That is not a rule moves between states can follow."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "(rule ?? '') in ['', 'next', 'next-and-back']"
+                  },
+                  "error": "notARule"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "taskWorkflowRule": {
+                      "$": "rule ?? ''"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "setTaskWorkflowRule",
+      "args": {
+        "space": "urn:example:space",
+        "rule": "next"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000f3",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "taskWorkflowRule"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "taskWorkflowRule": "next"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-task-workflow-rule-creator-from-other-device",
+      "note": "core.setTaskWorkflowRule succeeds for whoever made the space, speaking from another of their devices, while nobody holds admin",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setTaskWorkflowRule": {
+            "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "rule": {
+                "type": "string",
+                "description": "'' for any move, 'next', or 'next-and-back'."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change what moving work needs.",
+              "notARule": "That is not a rule moves between states can follow."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "(rule ?? '') in ['', 'next', 'next-and-back']"
+                  },
+                  "error": "notARule"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "taskWorkflowRule": {
+                      "$": "rule ?? ''"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "setTaskWorkflowRule",
+      "args": {
+        "space": "urn:example:space",
+        "rule": "next"
+      },
+      "invoker": "did:example:laptop",
+      "invokerDids": ["did:example:laptop", "did:example:invoker", "did:example:person"],
+      "invocationId": "00000000-0000-4000-8000-0000000000f4",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "taskWorkflowRule"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "taskWorkflowRule": "next"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-task-workflow-rule-creator-once-another-admins",
+      "note": "core.setTaskWorkflowRule fails as notAdmin for whoever made the space once somebody else holds admin",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setTaskWorkflowRule": {
+            "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "rule": {
+                "type": "string",
+                "description": "'' for any move, 'next', or 'next-and-back'."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change what moving work needs.",
+              "notARule": "That is not a rule moves between states can follow."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "(rule ?? '') in ['', 'next', 'next-and-back']"
+                  },
+                  "error": "notARule"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "taskWorkflowRule": {
+                      "$": "rule ?? ''"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        },
+        {
+          "entity": "RoleGrant",
+          "id": "urn:example:grant",
+          "fields": {
+            "role": "admin",
+            "agent": "did:example:ana"
+          }
+        }
+      ],
+      "operation": "setTaskWorkflowRule",
+      "args": {
+        "space": "urn:example:space",
+        "rule": "next"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000f5",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "taskWorkflowRule"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAdmin"
+        }
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-task-workflow-rule-revoked-admin",
+      "note": "core.setTaskWorkflowRule fails as notAdmin for an invoker whose admin grant was revoked while somebody else still holds admin",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setTaskWorkflowRule": {
+            "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "rule": {
+                "type": "string",
+                "description": "'' for any move, 'next', or 'next-and-back'."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change what moving work needs.",
+              "notARule": "That is not a rule moves between states can follow."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "(rule ?? '') in ['', 'next', 'next-and-back']"
+                  },
+                  "error": "notARule"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "taskWorkflowRule": {
+                      "$": "rule ?? ''"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        },
+        {
+          "entity": "RoleGrant",
+          "id": "urn:example:revoked",
+          "fields": {
+            "role": "admin",
+            "agent": "did:example:invoker",
+            "revokedAt": "2026-01-01T00:00:00.000Z"
+          }
+        },
+        {
+          "entity": "RoleGrant",
+          "id": "urn:example:grant",
+          "fields": {
+            "role": "admin",
+            "agent": "did:example:ana"
+          }
+        }
+      ],
+      "operation": "setTaskWorkflowRule",
+      "args": {
+        "space": "urn:example:space",
+        "rule": "next"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000f6",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "taskWorkflowRule"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAdmin"
+        }
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-task-workflow-rule-creator-every-grant-revoked",
+      "note": "core.setTaskWorkflowRule succeeds for whoever made the space once every admin grant has been revoked, since nobody holds admin",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setTaskWorkflowRule": {
+            "description": "Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "rule": {
+                "type": "string",
+                "description": "'' for any move, 'next', or 'next-and-back'."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change what moving work needs.",
+              "notARule": "That is not a rule moves between states can follow."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "(rule ?? '') in ['', 'next', 'next-and-back']"
+                  },
+                  "error": "notARule"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "taskWorkflowRule": {
+                      "$": "rule ?? ''"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        },
+        {
+          "entity": "RoleGrant",
+          "id": "urn:example:revoked",
+          "fields": {
+            "role": "admin",
+            "agent": "did:example:ana",
+            "revokedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      ],
+      "operation": "setTaskWorkflowRule",
+      "args": {
+        "space": "urn:example:space",
+        "rule": "next"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000f7",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "taskWorkflowRule"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "taskWorkflowRule": "next"
           }
         ]
       }

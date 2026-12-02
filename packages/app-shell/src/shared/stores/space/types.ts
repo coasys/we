@@ -54,8 +54,11 @@ export interface SpaceRow {
    * not a dataset from another app, so a page must not say it is one.
    */
   loading: boolean;
-  /** Whether this agent may change what everyone here sees. See `SpaceStore.canAdministerSpace`. */
-  canAdminister: boolean;
+  /**
+   * Whether this agent may change what everyone here sees, or `null` while this space's rules have
+   * not been read this session. See `PolicyStore.canAdministerSpace`.
+   */
+  canAdminister: boolean | null;
   /**
    * This space's module settings, carried on the row rather than fetched per space.
    *

@@ -84,7 +84,7 @@ const createRoleModal: SchemaNode = formModal({
   discardWhen: { $: 'local.roleName || local.roleDescription' },
   submitLabel: 'Create',
   submit: {
-    $invoke: 'spaceStore.createRole',
+    $invoke: 'policyStore.createRole',
     args: [{ name: { $: 'local.roleName' }, description: { $: 'local.roleDescription' } }],
   },
 });
@@ -191,7 +191,7 @@ const presetOption = (preset: 'community' | 'open', name: string, description: s
           props: {
             variant: 'soft',
             size: 'sm',
-            onClick: { $invoke: 'spaceStore.setPolicyPreset', args: [preset] },
+            onClick: { $invoke: 'policyStore.setPolicyPreset', args: [preset] },
           },
           children: [{ type: 'we-text', children: ['Use these'] }],
         },
@@ -273,8 +273,8 @@ const memberRoleMenu: SchemaNode = {
         onSelect: {
           $if: {
             condition: { $: 'arg.checked' },
-            then: { $invoke: 'spaceStore.revokeRole', args: [{ $: 'arg.id' }, { $: 'member.did' }] },
-            else: { $invoke: 'spaceStore.grantRole', args: [{ $: 'arg.id' }, { $: 'member.did' }] },
+            then: { $invoke: 'policyStore.revokeRole', args: [{ $: 'arg.id' }, { $: 'member.did' }] },
+            else: { $invoke: 'policyStore.grantRole', args: [{ $: 'arg.id' }, { $: 'member.did' }] },
           },
         },
       },

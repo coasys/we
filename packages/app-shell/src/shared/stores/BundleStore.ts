@@ -48,6 +48,7 @@ import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
 import type { DatasetStore } from './DatasetStore';
+import type { PolicyStore } from './PolicyStore';
 import type { HostPrompts } from './prompts';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
@@ -188,7 +189,8 @@ export interface BundleSpaceRow {
   name: string;
   avatar: string;
   kind: string;
-  canAdminister: boolean;
+  /** `null` while the space's rules have not been read this session: see `governance`. */
+  canAdminister: boolean | null;
   views: { id: string; enabled: boolean }[];
 }
 
@@ -210,6 +212,8 @@ export interface BundleStoreDeps {
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
   shapeStore: Pick<ShapeStore, 'spaceShapes' | 'addRecordTypes'>;
   spaceStore: BundleSpaces;
+  /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
+  policyStore: Pick<PolicyStore, 'governance'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -304,10 +308,19 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const [chosen, setChosen] = signal<string[]>([]);
   const [pickerFor, setPickerFor] = distinctSignal<string | null>(reactivity, null);
 
+  const candidates = memo(() => spaceStore.spaces().filter((row) => row.kind === 'personal' || row.kind === 'shared'));
   /** The spaces this agent runs — the only ones an app's record types and sections may go into. */
-  const spacesYouRun = memo(() =>
-    spaceStore.spaces().filter((row) => (row.kind === 'personal' || row.kind === 'shared') && row.canAdminister),
-  );
+  const spacesYouRun = memo(() => candidates().filter((row) => row.canAdminister === true));
+  /*
+    Whether this agent runs a space not on screen is known only once its rules have been read, which
+    happens when something offers it — here, when the install prompt opens, for every space it could
+    offer. Never at boot.
+  */
+  effect(() => {
+    if (!pending()) return;
+    for (const row of untrack(candidates))
+      if (row.canAdminister === null) void deps.policyStore.governance(row.id).catch(() => undefined);
+  });
 
   const needsSpace = (source: Pick<SetUpSource, 'recordTypes' | 'sections'> & { workflows?: unknown[] }) =>
     source.recordTypes.length > 0 || source.sections.length > 0 || (source.workflows?.length ?? 0) > 0;

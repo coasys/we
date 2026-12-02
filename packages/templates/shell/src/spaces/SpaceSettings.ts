@@ -324,7 +324,7 @@ const locationEditor: SchemaNode = {
 };
 
 /**
- * What everyone in the space sees. Offered only where {@link canAdministerSpace} says so — which is
+ * What everyone in the space sees. Offered only where `space.canAdminister` says so — which is
  * an affordance, not a boundary: a shared space is a neighbourhood every member can write to.
  */
 const communitySection: SchemaNode = {
@@ -1428,6 +1428,21 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
             props: { gap: '400', width: '100%', ...fills },
             children: [
               ...chrome,
+              /*
+                A space not on screen says who runs it once its rules have been read, which opening
+                this page asks for. Until then its controls wait rather than show as refused.
+              */
+              {
+                type: '$if',
+                props: {
+                  condition: { $: "space.canAdminister == null && space.kind != 'foreign'" },
+                  then: {
+                    type: 'we-text',
+                    props: { variant: 'footnote', color: 'text-faint' },
+                    children: ['Checking who runs this space…'],
+                  },
+                },
+              },
               {
                 type: '$if',
                 props: {

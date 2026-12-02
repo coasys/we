@@ -52,6 +52,7 @@ import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
+import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
 import { createHostPrompts } from './stores/prompts';
@@ -60,6 +61,7 @@ import { createRouteStore } from './stores/RouteStore';
 import { createRuntimeStore } from './stores/RuntimeStore';
 import { createSessionStore } from './stores/SessionStore';
 import { createShapeStore } from './stores/ShapeStore';
+import { spaceSettingsPageFor } from './stores/shell/views';
 import { createShellStore, type ShellHostState } from './stores/ShellStore';
 import { createSpaceStore, type SpaceHostState } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
@@ -281,6 +283,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     space's task states, and what the space extracts. They come back beside the store and are handed
     on below, never lent back.
   */
+  const [administration, provideAdministration] = reactivity.signal<SpaceAdministration | undefined>(undefined);
   const {
     store: spaceStore,
     lends: spaceLends,
@@ -301,7 +304,24 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     templateStore,
     shellStore,
     workflowWatches,
+    administration,
   });
+  /*
+    After the space store, whose spaces and space on screen it reads: who administers each space, its
+    roles and its rules, and the policy half of the write check. The space store's rows are lent its
+    admin answer (`administration`), since it is built first.
+  */
+  const { store: policyStore, policyCheck } = createPolicyStore({
+    reactivity,
+    platform,
+    toasts,
+    sessionStore,
+    datasetStore,
+    mySpaces: spaceStore.mySpaces,
+    currentSpace: spaceStore.currentSpace,
+    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()),
+  });
+  provideAdministration(policyStore);
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
   // the sequence opens, so they are composed after it is set up.
@@ -342,6 +362,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     spaceStore,
+    policyStore,
     shapeStore,
     parts: { watches: workflowWatches, taskWorkflow: spaceParts.taskWorkflow },
   });
@@ -356,6 +377,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     themeStore,
     shapeStore,
     spaceStore,
+    policyStore,
     platform,
     prompts,
     files,
@@ -367,6 +389,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   */
   wireHost({
     reactivity,
+    toasts,
     appearance,
     stores: {
       appStore,
@@ -381,6 +404,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
     lends: {
       space: spaceLends,
+      policy: { policyCheck },
       dataset: datasetLends,
       profile: profileLends,
       presence: presenceLends,
@@ -406,6 +430,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     interpretationStore,
     leaveGuards,
     operations,
+    policyStore,
     presenceStore,
     profileStore,
     recordStore,

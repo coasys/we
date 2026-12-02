@@ -24,6 +24,7 @@ import type { EditorStore } from './EditorStore';
 import type { HistoryStore } from './HistoryStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
+import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
 import type { ProfileStore } from './ProfileStore';
 import type { RecordStore } from './RecordStore';
@@ -82,6 +83,7 @@ export interface StoreRegistry {
    * renderer and the components that invoke one; no template bag is built from this registry.
    */
   operations: Operations;
+  policyStore: PolicyStore;
   presenceStore: PresenceStore;
   profileStore: ProfileStore;
   recordStore: RecordStore;

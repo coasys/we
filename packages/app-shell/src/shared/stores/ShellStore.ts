@@ -134,6 +134,8 @@ export interface ShellStore {
    * `TemplateLayout`, so both are torn down by anything that rebuilds the main route table. This
    * store is above the Router, which is what makes it the only place the answer survives.
    */
+  /** Where the view up is standing, as its router last reported it — the host's own read. */
+  viewPath: Accessor<string | null>;
   rememberShellPath: (path: string) => void;
   /**
    * Whether the create-space modal is open.

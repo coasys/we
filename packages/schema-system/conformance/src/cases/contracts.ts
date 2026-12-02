@@ -363,6 +363,53 @@ const CANVAS = 'urn:example:canvas';
 const CARD_A = 'urn:example:placement-a';
 const CARD_B = 'urn:example:placement-b';
 
+/*
+  Who administers the garden: whoever holds its `admin` role, or whoever made it while nobody does.
+  Each world below is the garden with its roles, its rules and its maker set one way, read by the
+  viewing person, who is a member there.
+*/
+const grant = (id: string, role: string, agent: string, revoked = false): WorldRecord => ({
+  entity: 'RoleGrant',
+  id: `urn:example:grant-${id}`,
+  fields: { role, agent, ...(revoked ? { revokedAt: '2026-01-01T00:00:00.000Z' } : {}) },
+});
+const role = (slug: string, name: string): WorldRecord => ({
+  entity: 'Role',
+  id: `urn:example:role-${slug}`,
+  fields: { slug, name },
+});
+const rules = (id: string, document: Record<string, unknown>): WorldRecord => ({
+  entity: 'Policy',
+  id: `urn:example:policy-${id}`,
+  fields: { document },
+});
+/** The open rules with the right to change them given to `council` rather than to admins. */
+const COUNCIL_RULES = {
+  format: 1,
+  permissions: [
+    { action: '*', by: ['member'] },
+    { action: 'Policy.edit', by: [{ role: 'council' }] },
+    ...['Role', 'RoleGrant'].flatMap((entity) =>
+      ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [{ role: 'admin' }] })),
+    ),
+  ],
+};
+/** The garden, made by `maker`, holding `records` beside its own. */
+const governed = (records: WorldRecord[], maker?: string): ContractWorld => ({
+  ...COMMUNITY,
+  spaces: COMMUNITY.spaces!.map((one) =>
+    one.id === 'garden'
+      ? {
+          ...one,
+          records: [
+            ...(one.records ?? []).map((r) => (r.entity === 'Space' && maker ? { ...r, author: maker } : r)),
+            ...records,
+          ],
+        }
+      : one,
+  ),
+});
+
 export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   community: COMMUNITY,
   // Two people who each write from two devices: the viewing person, and Ada, who is muted by the DID
@@ -462,6 +509,35 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
         : one,
     ),
   },
+  // Who administers the garden, one way each: see `governed`.
+  'made-no-admins': governed([]),
+  'made-another-admins': governed([grant('ada', 'admin', ADA)]),
+  'member-open': governed([], ADA),
+  'admin-revoked': governed([grant('mine', 'admin', ME, true), grant('ada', 'admin', ADA)], ADA),
+  'admin-frozen': governed(
+    [
+      grant('mine', 'admin', ME),
+      rules('frozen', { format: 1, frozen: true, permissions: [{ action: '*', by: ['member'] }] }),
+    ],
+    ADA,
+  ),
+  'admin-not-council': governed(
+    [grant('mine', 'admin', ME), role('council', 'Council'), rules('council', COUNCIL_RULES)],
+    ADA,
+  ),
+  'council-not-admin': governed(
+    [
+      grant('ada', 'admin', ADA),
+      role('council', 'Council'),
+      grant('council', 'council', ME),
+      { ...rules('council', COUNCIL_RULES), author: ADA },
+    ],
+    ADA,
+  ),
+  'admin-newer-rules': governed(
+    [grant('mine', 'admin', ME), rules('newer', { format: 99, permissions: [{ action: '*', by: ['member'] }] })],
+    ADA,
+  ),
   // The same, with a state that asks two people to agree: the host keeps a workflow of its states too.
   'task-flow': withWorkflows(
     withVocabulary(null, [
@@ -1773,6 +1849,53 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The policy of the space on screen as this person reads it: the rules, and the roles they hold.',
     address: '/space/garden',
     observe: ['spaceSettings.policy'],
+  }),
+  ...(
+    [
+      ['made-no-admins', 'Whoever made the space administers it while nobody holds admin.'],
+      ['made-another-admins', 'Whoever made the space does not administer it once somebody else holds admin.'],
+      [
+        'member-open',
+        'A member under the open rules, who did not make the space and holds no admin, does not administer it.',
+      ],
+      ['admin-revoked', 'A member whose admin was taken away does not administer it, while somebody else holds admin.'],
+      ['admin-frozen', 'An admin administers the space under rules nobody may change.'],
+      [
+        'admin-not-council',
+        'An admin administers the space where changing the rules is given to another role they do not hold.',
+      ],
+      [
+        'council-not-admin',
+        'Holding the role that may change the rules is not administering the space: only admin is.',
+      ],
+      [
+        'admin-newer-rules',
+        'An admin administers the space under rules written in a newer format than the host reads.',
+      ],
+    ] as const
+  ).map(([world, note]) =>
+    c({
+      id: `space-settings.administer.${world}`,
+      contract: 'space-settings',
+      note,
+      world,
+      address: '/space/garden',
+      observe: ['spaceSettings.canAdministerCurrentSpace'],
+    }),
+  ),
+  c({
+    id: 'space-settings.administer.personal',
+    contract: 'space-settings',
+    note: 'A personal space is administered by the person whose it is.',
+    address: '/space/notebook',
+    observe: ['spaceSettings.canAdministerCurrentSpace'],
+  }),
+  c({
+    id: 'shell.spaces.unread-space-null',
+    contract: 'shell',
+    note: 'Whether the person administers a shared space whose rules the host has not read yet is not known: `canAdminister` is null on its row, and a boolean on the row of the space on screen.',
+    address: '/space/garden',
+    observe: ['shell.spaces'],
   }),
   c({
     id: 'appearance.brand',

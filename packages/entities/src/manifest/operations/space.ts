@@ -136,10 +136,13 @@ const settingWritten = (settings: string) => {
   tried, and a host running it with no such check holds the rule as well. Reading the grants is
   allowed; an operation never writes them.
 
-  A grant names a person, and the invoker is the key they speak from, so the grant is matched against
-  the invoker's person: the last of `invokerDids`. Only the person: a grant under one of their
-  devices, revoked or not, is not the person holding the role, and the write check, which judges
-  roles by person, would not count it either.
+  "Administers" means what it means everywhere: whoever holds the space's `admin` role, or — while
+  nobody holds it — whoever made the space. A grant names a person, and the invoker is the key they
+  speak from, so a grant is matched against the invoker's person: the last of `invokerDids`. Only the
+  person: a grant under one of their devices, revoked or not, is not the person holding the role, and
+  the write check, which judges roles by person, would not count it either. The space's own record is
+  signed by the device it was made on, so its maker is matched against every one of the invoker's
+  DIDs. A personal space has no grants, and its record is its owner's, so its owner administers it.
 */
 const ADMIN_ONLY = { notAdmin: 'Only whoever administers this space can change what moving work needs.' };
 
@@ -153,17 +156,20 @@ const ADMIN_ONLY_INTERPRETING = {
   notAdmin: 'Only whoever administers this space can change how its own conversation is interpreted.',
 };
 
-/** The invoker's person's standing grants of `admin`, and the check refusing an invoker with none. */
-const adminOnly = (when?: string): OperationStep[] => [
-  {
-    find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin', agent: { $: 'last(invokerDids)' } } },
-    ...(when ? { when: { $: when } } : {}),
-  },
-  {
-    check: { condition: { $: 'adminGrants.exists(g, !g.revokedAt)' }, error: 'notAdmin' },
-    ...(when ? { when: { $: when } } : {}),
-  },
-];
+/** Whether the invoker administers the space, from its standing `admin` grants and its own record. */
+const ADMINISTERS =
+  'adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || ' +
+  '(!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)';
+
+/** The space's `admin` grants and its own record, and the check refusing an invoker who does not administer it. */
+const adminOnly = (when?: string): OperationStep[] => {
+  const only = when ? { when: { $: when } } : {};
+  return [
+    { find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin' } }, ...only },
+    { find: { as: 'administered', entity: 'Space' }, ...only },
+    { check: { condition: { $: ADMINISTERS }, error: 'notAdmin' }, ...only },
+  ];
+};
 
 /** The states a board reads a new state's column against: see `createTaskState`. */
 const ORDERED = '((space ? spaces.find(s, s.id == space) : first(spaces)).taskStates ?? [])';

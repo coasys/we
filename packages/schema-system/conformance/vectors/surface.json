@@ -1025,19 +1025,6 @@
       "group": "content",
       "kind": "state"
     },
-    "spaceStore.roles": {
-      "wiring": true
-    },
-    "spaceStore.myRoles": {
-      "wiring": true
-    },
-    "spaceStore.rolesLoaded": {
-      "wiring": true
-    },
-    "spaceStore.policy": {
-      "group": "content",
-      "kind": "state"
-    },
     "spaceStore.reactionOrders": {
       "group": "view-state",
       "kind": "state"
@@ -1066,25 +1053,6 @@
     },
     "spaceStore.archivedWorkflows": {
       "wiring": true
-    },
-    "spaceStore.createRole": {
-      "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.updateRole": {
-      "wiring": true
-    },
-    "spaceStore.grantRole": {
-      "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.revokeRole": {
-      "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.setPolicyPreset": {
-      "group": "space-settings",
-      "kind": "action"
     },
     "spaceStore.spaces": {
       "group": "navigation",
@@ -1137,13 +1105,6 @@
       "group": "navigation",
       "kind": "action",
       "ambient": true
-    },
-    "spaceStore.canAdministerSpace": {
-      "wiring": true
-    },
-    "spaceStore.canAdministerCurrentSpace": {
-      "group": "navigation",
-      "kind": "state"
     },
     "spaceStore.copyShareLink": {
       "group": "navigation",
@@ -1305,6 +1266,48 @@
     },
     "spaceStore.prepareSpaceAt": {
       "wiring": true
+    },
+    "policyStore.canAdministerSpace": {
+      "wiring": true
+    },
+    "policyStore.canAdministerCurrentSpace": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "policyStore.governance": {
+      "wiring": true
+    },
+    "policyStore.roles": {
+      "wiring": true
+    },
+    "policyStore.myRoles": {
+      "wiring": true
+    },
+    "policyStore.rolesLoaded": {
+      "wiring": true
+    },
+    "policyStore.policy": {
+      "group": "content",
+      "kind": "state"
+    },
+    "policyStore.createRole": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.updateRole": {
+      "wiring": true
+    },
+    "policyStore.grantRole": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.revokeRole": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.setPolicyPreset": {
+      "group": "space-settings",
+      "kind": "action"
     },
     "shapeStore.spaceShapes": {
       "group": "space-settings",
@@ -2131,6 +2134,9 @@
       "wiring": true
     },
     "shellStore.rememberShellPath": {
+      "wiring": true
+    },
+    "shellStore.viewPath": {
       "wiring": true
     },
     "shellStore.createSpaceOpen": {
@@ -3104,16 +3110,15 @@
     "spaceSettings": {
       "spaceStore": [
         "currentSpace",
-        "canAdministerCurrentSpace",
         "spaceDefaultTemplateId",
         "spaceDefaultThemeId",
         "myModuleSettings",
         "prepareSpaceImage",
         "setViewVisible",
         "setModuleVisible",
-        "setMyModuleSetting",
-        "policy"
-      ]
+        "setMyModuleSetting"
+      ],
+      "policyStore": ["canAdministerCurrentSpace", "policy"]
     },
     "appearance": {
       "templateStore": [

@@ -11,11 +11,13 @@ import { InvolvementType, RoleGrant, Space, TaskState } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { InvokeOptions } from '../src/shared/invokeOperation';
+import type { PolicyStore } from '../src/shared/stores/PolicyStore';
 import { resolveEnabledModules } from '../src/shared/stores/space/enabledModules';
 import { createSpaceStore, type SpaceStore, type SpaceStoreLends } from '../src/shared/stores/SpaceStore';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { reactivityPorts } from './support/engines';
 import { testOperations, testPredictions } from './support/operations';
+import { administrationSlot, policyBeside } from './support/policy';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -29,6 +31,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   interface Built {
     h: SpaceHarness;
     store: SpaceStore;
+    policy: PolicyStore;
     lends: SpaceStoreLends;
     /** Invoke a core operation as Settings does: in the dataset named, as this agent, failures said. */
     op: (
@@ -53,8 +56,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { reactivity, ctx } = h;
     let store!: SpaceStore;
     let lends!: SpaceStoreLends;
+    let policy!: PolicyStore;
     disposers.push(
       reactivity.root(() => {
+        const slot = administrationSlot(reactivity);
         ({ store, lends } = createSpaceStore({
           operations: testOperations,
           workflowWatches: createWorkflowWatches({
@@ -104,7 +109,19 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           host: {
             signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} },
           },
+          administration: slot.administration,
         }));
+        ({ policyStore: policy } = policyBeside(
+          {
+            reactivity,
+            platform: h.platform,
+            toasts: ctx.toasts,
+            sessionStore: ctx.sessionStore,
+            datasetStore: ctx.datasetStore,
+          },
+          store,
+          slot,
+        ));
       }),
     );
     // As `wireHost` registers them.
@@ -119,7 +136,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         notify: (message) => ctx.toasts.error(message),
         ...more,
       });
-    return { h, store, lends, op, record };
+    return { h, store, policy, lends, op, record };
   }
 
   /** The row the list of spaces draws for a dataset. */
@@ -183,6 +200,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, store, op, record } = await build();
     await enter(h, 'ds-a');
     const allotment = await record('ds-a');
+    // Somebody else holds `admin`, so having made the space does not make this person its administrator.
+    await RoleGrant.create((await h.datasets.get('ds-a')).handle, { role: 'admin', agent: 'did:test:somebody' });
     await expect(op('setSpaceInterpretation', { space: allotment.id, autoInterpret: false })).rejects.toMatchObject({
       code: 'notAdmin',
     });
@@ -239,6 +258,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await op('updateTaskState', { slug: 'review', approvals: 2 });
     await op('addTaskStateEvidence', { slug: 'review', requirement: { entity: 'comment', via: 'responses', min: 1 } });
     await vi.waitFor(() => expect(store.taskStates()[0].evidence).toHaveLength(1));
+    // Somebody else made admin, and this person no longer one: having made the space no longer counts.
+    await RoleGrant.create(handle, { role: 'admin', agent: 'did:test:somebody' });
     await RoleGrant.delete(handle, grant.id);
 
     // As the edit form sends it: every field it shows, the agreement unchanged.
@@ -278,14 +299,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('changes one role at a time, in the order asked', async () => {
-    const { h, store } = await build();
+    const { h, policy } = await build();
     await enter(h, 'ds-a');
     await RoleGrant.create((await h.datasets.get('ds-a')).handle, { role: 'admin', agent: ME });
-    await vi.waitFor(() => expect(store.canAdministerCurrentSpace()).toBe(true));
+    await vi.waitFor(() => expect(policy.canAdministerCurrentSpace()).toBe(true));
     // Two presses before either has written: the second reads what the first left, so one role is made.
-    await Promise.all([store.createRole({ name: 'Steward' }), store.createRole({ name: 'Steward' })]);
+    await Promise.all([policy.createRole({ name: 'Steward' }), policy.createRole({ name: 'Steward' })]);
     await flush();
-    expect(store.roles().filter((role) => role.slug === 'steward')).toHaveLength(1);
+    expect(policy.roles().filter((role) => role.slug === 'steward')).toHaveLength(1);
     expect(h.toasts.said).toEqual(['error: This space already has one called that.']);
   });
 });

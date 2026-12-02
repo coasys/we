@@ -62,6 +62,7 @@ import {
   type WorkflowLabels,
 } from '../workflowViews';
 import type { DatasetStore } from './DatasetStore';
+import type { PolicyStore } from './PolicyStore';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
 import type { TaskStateWorkflow } from './workflow/taskStateWorkflow';
@@ -222,9 +223,8 @@ const stillRunning = (definition: WorkflowDefinition | undefined) => {
 /** A time from the backend as an ISO date, for a we-timestamp; empty where there is none. */
 const isoOf = (ms: number | undefined): string => (ms === undefined ? '' : new Date(ms).toISOString());
 
-/** What the workflow store reads of the space store: its words for steps, and who may edit. */
+/** What the workflow store reads of the space store: its words for steps. */
 export interface WorkflowSpace {
-  canAdministerCurrentSpace: Accessor<boolean>;
   /** The space's task states, whose names the task-state workflow's steps read as. */
   taskStates: Accessor<{ slug: string; name: string }[]>;
   /** The space's involvement kinds, whose names an approval rule's kind reads as. */
@@ -249,6 +249,8 @@ export interface WorkflowStoreDeps {
   sessionStore: Pick<SessionStore, 'backendPorts' | 'me' | 'ownDids'>;
   datasetStore: Pick<DatasetStore, 'isWeSpace' | 'currentDataset' | 'currentDatasetEntities'>;
   spaceStore: WorkflowSpace;
+  /** Who may edit the space's workflows: whoever administers it. */
+  policyStore: Pick<PolicyStore, 'canAdministerCurrentSpace'>;
   /** The models the space adopted, which name a record. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
   parts: WorkflowStoreParts;
@@ -271,7 +273,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
 
   const workflowsAvailable = () => Boolean(port() && handle());
   const capabilities = () => port()?.capabilities ?? null;
-  const canEdit = () => workflowsAvailable() && spaceStore.canAdministerCurrentSpace();
+  const canEdit = () => workflowsAvailable() && deps.policyStore.canAdministerCurrentSpace();
 
   /**
    * Words for a workflow's steps. The task-state workflow's steps are the space's task states, so they read as

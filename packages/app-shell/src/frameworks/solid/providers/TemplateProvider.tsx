@@ -90,6 +90,7 @@ export default function TemplateProvider() {
   const editorSession = useStore('editorSession');
   const appStore = useStore('appStore');
   const spaceStore = useStore('spaceStore');
+  const policyStore = useStore('policyStore');
   const historyStore = useStore('historyStore');
   const shapeStore = useStore('shapeStore');
   const recordStore = useStore('recordStore');
@@ -469,6 +470,7 @@ export default function TemplateProvider() {
     editorStore,
     appStore,
     spaceStore,
+    policyStore,
     shapeStore,
     recordStore,
     historyStore,
@@ -1591,7 +1593,7 @@ export default function TemplateProvider() {
       // template only says where the post goes and what happens once it is saved.
       writes={createComposerWrites({
         operations,
-        policy: () => spaceStore.policy(),
+        policy: () => policyStore.policy(),
         personOf: (did) => profileStore.personOf(did),
         taskStates: () => spaceStore.taskStates(),
         taskFlow: () => spaceStore.taskFlow(),

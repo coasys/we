@@ -1,7 +1,7 @@
 /**
  * What `spaceStore` offers a template: the spaces the agent holds, the one on screen and how to go to
- * one, what each space runs and shows, its task states, involvements, roles and policy, what it
- * extracts, what people make in it, and what is unread in it.
+ * one, what each space runs and shows, its task states and involvements, what it extracts, what
+ * people make in it, and what is unread in it.
  *
  * Several jobs over one surface. Each is a part of its own under `space/`, a factory over the
  * reactivity port; this file is the surface they are composed into — which the generated context and
@@ -26,12 +26,11 @@ import type { ModuleSurface } from '../registries/moduleRegistry';
 import type { SharingPickerOption } from '../sharingOptions';
 import type { SignalOrder } from '../signalOrder';
 import type { SpaceAppearance } from '../spaceAppearance';
-import type { PolicyPreset, SpacePolicyView } from '../spacePolicy';
-import type { RoleView } from '../spaceRoles';
 import type { LocationData } from '../spaceSync';
 import type { Toasts } from '../toasts';
 import type { AppDataset } from './DatasetStore';
 import { createSpaceExtraction, type SpaceExtraction, type SpaceExtractionDeps } from './interpretation/extraction';
+import type { SpaceAdministration } from './PolicyStore';
 import type { ProfileStore } from './ProfileStore';
 import type { ContentHomes } from './RecordStore';
 import type { ShapeStore } from './ShapeStore';
@@ -43,7 +42,6 @@ import { createSpaceInvolvements } from './space/involvements';
 import { createSpaceModules, type SpaceModulesDeps } from './space/modules';
 import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigation';
 import { createSpaceOnScreen } from './space/onScreen';
-import { composeWriteCheck, createSpaceRoles } from './space/roles';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
 import type { LauncherRow, SpaceInvite, SpaceRow, StarterOption, TaskStateView } from './space/types';
@@ -143,18 +141,6 @@ export interface SpaceStore {
   involvementKinds: Accessor<InvolvementTypeView[]>;
   /** The same list without the withdrawn ones — what an assign menu or an RSVP control offers. */
   offeredInvolvementKinds: Accessor<InvolvementTypeView[]>;
-  /**
-   * The standings people hold across the space — admin, moderator, whatever this community names —
-   * each with the people holding it: `{ id, slug, name, description, holders }`. Admin first.
-   *
-   * The host's own view, behind `myRoles`, the policy and who administers the space. A template
-   * reads the space's `Role` and `RoleGrant` records with a query.
-   */
-  roles: Accessor<RoleView[]>;
-  /** The slugs of the roles the viewer holds here. */
-  myRoles: Accessor<string[]>;
-  /** The space has been asked for its roles. An empty list is otherwise "not fetched yet". */
-  rolesLoaded: Accessor<boolean>;
   /** Feature modules this *agent* wants available anywhere. Personal; see AgentSettings.installedModules. */
   installedModules: Accessor<string[]>;
   /** Module ids the template on screen mounts components from — derived from the schema, not declared. */
@@ -437,29 +423,10 @@ export interface SpaceStore {
   archivedWorkflows: Accessor<string[]>;
   navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
   openRecordRef: (ref: string) => Promise<void>;
-  /** Whether this agent may change what every member of that space sees. */
-  canAdministerSpace: (uuid: string) => boolean;
-  /** The same, about the space on screen, as something an expression can read. */
-  canAdministerCurrentSpace: Accessor<boolean>;
-  /** Name a role this community holds — "Moderator". Only whoever administers the space. */
-  createRole: (config: { name: string; description?: string }) => Promise<void>;
-  /** Rename a role or change what it says it means. Its slug, which grants hold, stays. */
-  updateRole: (slug: string, updates: { name?: string; description?: string }) => Promise<void>;
-  /** Give `agent` the role. Only whoever administers the space; holding it already is no change. */
-  grantRole: (slug: string, agent: string) => Promise<void>;
-  /** Take the role from `agent`. Refused for the last admin — see `cannotRevoke`. */
-  revokeRole: (slug: string, agent: string) => Promise<void>;
-  /**
-   * The space's policy in force — who may do what to its records — as a template reads it:
-   * `{ loaded, preset, permissions, frozen, me, roles, sentences }`. Pass it to `can()`.
-   */
-  policy: Accessor<SpacePolicyView>;
   /** By record id, the order its reaction types were held in on a press, until the address changes. */
   reactionOrders: Accessor<Record<string, string[]>>;
   /** Hold the order a record's reaction types are drawn in now. See `signalOrder.ts`. */
   holdReactionOrder: (record: string, ids: string[]) => void;
-  /** Replace the space's policy with a preset: `open` or `community`. Only whoever may change the rules. */
-  setPolicyPreset: (preset: PolicyPreset) => Promise<void>;
   /** Copy a space's share link to the clipboard. No-op for a space that has none. */
   copyShareLink: (uuid: string) => Promise<void>;
   /** Copy a guest invite link — auto-creates account, auto-joins the space. No-op without a host. */
@@ -520,6 +487,8 @@ export interface SpaceStoreDeps {
   host: SpaceHostState;
   /** The composition's one watch per workflow, which the space's task-state workflow watches through. */
   workflowWatches: Pick<WorkflowWatches, 'hold' | 'views'>;
+  /** Who administers each space: the policy store's answer, lent once it is built. */
+  administration: Accessor<SpaceAdministration | undefined>;
 }
 
 /**
@@ -547,10 +516,10 @@ export interface SpaceStoreLends {
   /** What the space lends modules: where the agent is, a board's hook, and keeping a suggestion that asks for agreement. */
   moduleHostServices: ModuleHostServices;
   /**
-   * Whether a write is allowed, asked by every backend before it writes: the space's policy, and the
-   * agreement its task states ask for.
+   * The agreement the space's task states ask for, as a rule of the write check: the composition puts
+   * it after the policy store's own (`composeWriteCheck`) and registers the one check every backend asks.
    */
-  writeCheck: EntityWriteCheck;
+  agreementCheck: EntityWriteCheck;
   /** How a dataset's identity domain is found, for the operations that derive ids within it. */
   identityDomain: (dataset: unknown) => Promise<IdentityDomain>;
   /**
@@ -632,13 +601,16 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const modules = createSpaceModules({ ...ctx, templateStore, shellStore, spaces, onScreen, writes });
   spaces.provideSectionSwitch((viewId, spaceId) => modules.members.setViewEnabled(viewId, true, spaceId));
 
-  // Who stands where in each space and what its rules allow, and the write check that holds them.
-  const roles = createSpaceRoles({ ...ctx, spaces, onScreen });
-  const { canAdministerSpace, canAdministerCurrentSpace } = roles.members;
+  /*
+    Who administers each space is the policy store's answer, and it is built after this store, over
+    the spaces here: lent once it is, and false (or, for a row, not yet known) until then.
+  */
+  const canAdministerSpace = (uuid: string) => deps.administration()?.canAdministerSpace(uuid) ?? null;
+  const canAdministerCurrentSpace = () => deps.administration()?.canAdministerCurrentSpace() ?? false;
 
   /*
     The person's list of spaces: a row per joined dataset in their order, its columns answered by each
-    job — whether this agent administers the space (its roles), what it runs and shows and this agent's
+    job — whether this agent administers the space (the policy store's answer), what it runs and shows and this agent's
     own choices about it (the modules part). A plain list, rebuilt whenever anything in it changes.
     What keeps a row's mount — a half-typed name, the settings page's scroll — is the renderer, which
     keeps the rows of a list by `id`; each row's is its dataset's.
@@ -742,18 +714,11 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     now: () => platform.now(),
   });
 
-  /*
-    The one check every backend asks before a write: the space's policy, then the agreement its task
-    states ask for — two rules, composed here and registered once by the composition (`wireHost`).
-  */
-  const writeCheck = composeWriteCheck(toasts, [roles.policyCheck, taskWorkflow.agreementCheck]);
-
   const store: SpaceStore = {
     ...spaces.members,
     ...navigation.members,
     ...modules.members,
     ...extraction.members,
-    ...roles.members,
     ...vocabulary.members,
     ...taskWorkflow.members,
     ...involvements.members,
@@ -780,7 +745,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ...content.moduleHostServices,
         ...taskWorkflow.moduleHostServices,
       },
-      writeCheck,
+      agreementCheck: taskWorkflow.agreementCheck,
       identityDomain: spaces.identityDomain,
       // Each operation's host work is one part's: the part holding what the work reads.
       hostSteps: {

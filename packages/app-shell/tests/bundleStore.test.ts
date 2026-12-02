@@ -74,6 +74,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           prompts: createHostPrompts(reactivity),
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
+          policyStore: { governance: () => Promise.resolve(null) },
           sessionStore: { me: () => ({ id: DID, did: DID }), backendPorts: () => null },
           datasetStore: {
             agentSettings: settings as never,

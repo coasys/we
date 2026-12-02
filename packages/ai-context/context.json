@@ -6567,7 +6567,7 @@
       "actions": ["prepareSpaceImage", "setViewVisible", "setModuleVisible", "setMyModuleSetting"],
       "homes": {
         "currentSpace": "spaceStore",
-        "canAdministerCurrentSpace": "spaceStore",
+        "canAdministerCurrentSpace": "policyStore",
         "spaceDefaultTemplateId": "spaceStore",
         "spaceDefaultThemeId": "spaceStore",
         "myModuleSettings": "spaceStore",
@@ -6575,7 +6575,7 @@
         "setViewVisible": "spaceStore",
         "setModuleVisible": "spaceStore",
         "setMyModuleSetting": "spaceStore",
-        "policy": "spaceStore"
+        "policy": "policyStore"
       },
       "needsArgs": ["prepareSpaceImage", "setViewVisible", "setModuleVisible", "setMyModuleSetting"]
     },
@@ -7256,6 +7256,18 @@
         "runningCount": "presence",
         "runningPasses": "presence"
       }
+    },
+    {
+      "name": "policyStore",
+      "state": {},
+      "actions": ["createRole", "grantRole", "revokeRole", "setPolicyPreset"],
+      "groups": {
+        "createRole": "space-settings",
+        "grantRole": "space-settings",
+        "revokeRole": "space-settings",
+        "setPolicyPreset": "space-settings"
+      },
+      "needsArgs": ["createRole", "grantRole", "revokeRole", "setPolicyPreset"]
     },
     {
       "name": "presenceStore",
@@ -8443,10 +8455,6 @@
         "uploadFile",
         "setAgentModuleSetting",
         "setModuleInstalled",
-        "createRole",
-        "grantRole",
-        "revokeRole",
-        "setPolicyPreset",
         "copyShareLink",
         "copyGuestLink",
         "exportInterpretationLog"
@@ -8456,13 +8464,11 @@
         "agentModuleSettings": "space-settings",
         "copyGuestLink": "navigation",
         "copyShareLink": "navigation",
-        "createRole": "space-settings",
         "createSpace": "space-admin",
         "defaultSharing": "space-admin",
         "exportInterpretationLog": "content",
         "firstScreenOpen": "content",
         "foreignSpacePrefill": "space-admin",
-        "grantRole": "space-settings",
         "initializeAsWeSpace": "space-admin",
         "interpretationTargets": "space-settings",
         "joinError": "space-admin",
@@ -8472,10 +8478,8 @@
         "moduleInstallSettings": "space-admin",
         "myMentions": "content",
         "removeSpace": "space-admin",
-        "revokeRole": "space-settings",
         "setAgentModuleSetting": "space-settings",
         "setModuleInstalled": "agent",
-        "setPolicyPreset": "space-settings",
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
         "spaceGate": "space-admin",
@@ -8494,10 +8498,6 @@
         "uploadFile",
         "setAgentModuleSetting",
         "setModuleInstalled",
-        "createRole",
-        "grantRole",
-        "revokeRole",
-        "setPolicyPreset",
         "copyShareLink",
         "copyGuestLink",
         "exportInterpretationLog"

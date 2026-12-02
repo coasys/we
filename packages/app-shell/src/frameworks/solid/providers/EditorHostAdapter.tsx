@@ -27,6 +27,7 @@ export function EditorHostAdapter(props: ParentProps) {
   const datasetStore = useStore('datasetStore');
   const profileStore = useStore('profileStore');
   const space = useStore('spaceStore');
+  const policy = useStore('policyStore');
   const shell = useStore('shellStore');
   const edit = useStore('editTarget');
 
@@ -54,7 +55,7 @@ export function EditorHostAdapter(props: ParentProps) {
     if (id in viewRegistry || id in moduleRegistry.views() || template.isBuiltInTemplateId(id)) return null;
     const stored = template.allTemplates().find((t) => t.id === id && t.meta?.role === 'view');
     if (!stored) return null;
-    if (stored._fromSpace && !space.canAdministerCurrentSpace()) return null;
+    if (stored._fromSpace && !policy.canAdministerCurrentSpace()) return null;
     return stored;
   };
 
@@ -84,7 +85,7 @@ export function EditorHostAdapter(props: ParentProps) {
     },
 
     // Who provides the regions of the page the template does not own — see `ownersPort.ts`.
-    owners: createOwnersPort({ space, shell, dataset: datasetStore, template }),
+    owners: createOwnersPort({ space, policy, shell, dataset: datasetStore, template }),
 
     // A getter, and `currentTemplate` read through the proxy each time — reading it eagerly here would
     // snapshot the template and the editor would render a stale copy after every edit.

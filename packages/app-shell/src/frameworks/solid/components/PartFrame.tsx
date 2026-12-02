@@ -203,7 +203,7 @@ function frameAttrs(of: { part: string; at?: string }) {
  * needs a module you cannot turn on" is a problem with no answer.
  */
 function MissingPart(props: { part: string; at?: string; why: MissingPartReason }) {
-  const spaceStore = useStore('spaceStore');
+  const policyStore = useStore('policyStore');
   const shellStore = useStore('shellStore');
   const editorSession = useStore('editorSession');
   const datasetStore = useStore('datasetStore');
@@ -213,11 +213,11 @@ function MissingPart(props: { part: string; at?: string; why: MissingPartReason 
   const label = () => moduleRegistry.parts()[props.part]?.label ?? humanise(props.part.split('.')[1] ?? props.part);
 
   const reason = () =>
-    describeMissing(props.why, { moduleName: moduleName(), canAdminister: spaceStore.canAdministerCurrentSpace() });
+    describeMissing(props.why, { moduleName: moduleName(), canAdminister: policyStore.canAdministerCurrentSpace() });
 
   const fix = () =>
     fixFor(props.why, {
-      canAdminister: spaceStore.canAdministerCurrentSpace(),
+      canAdminister: policyStore.canAdministerCurrentSpace(),
       datasetId: datasetStore.currentDataset()?.id,
       openView: shellStore.openView,
       openSpaceSettings: shellStore.openSpaceSettings,

@@ -299,6 +299,7 @@ import { createAppearance } from '../src/shared/stores/appearance';
 import { createAppStore } from '../src/shared/stores/AppStore';
 import { createChatStore } from '../src/shared/stores/ChatStore';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
+import type { PolicyStore } from '../src/shared/stores/PolicyStore';
 import { createProfileStore, type ProfileStore } from '../src/shared/stores/ProfileStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
@@ -312,6 +313,7 @@ import { createTemplateStore } from '../src/shared/stores/TemplateStore';
 import { createThemeParts, createThemeStore } from '../src/shared/stores/ThemeStore';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
+import { administrationSlot, policyBeside } from './support/policy';
 
 provideSeed({ name: 'test', modules: [] } as never);
 
@@ -319,6 +321,7 @@ interface Stores {
   session: SessionStore;
   datasets: DatasetStore;
   spaces: SpaceStore;
+  policy: PolicyStore;
   templates: { setSpaceTemplateOverride: (id: string, datasetId: string) => Promise<void> };
   records: RecordStore;
   shapes: ShapeStore;
@@ -437,6 +440,7 @@ function mountShell(): Stores {
       appTheme,
     });
     const appStore = createAppStore({ reactivity: solidReactivity });
+    const slot = administrationSlot(solidReactivity);
     const {
       store: spaceStore,
       lends,
@@ -457,7 +461,14 @@ function mountShell(): Stores {
       templateStore,
       shellStore,
       workflowWatches: createWorkflowWatches({ reactivity: solidReactivity, sessionStore, datasetStore }),
+      administration: slot.administration,
     });
+    const { policyStore, writeCheck } = policyBeside(
+      { reactivity: solidReactivity, platform, toasts: toastService, sessionStore, datasetStore },
+      spaceStore,
+      slot,
+      lends.agreementCheck,
+    );
     /*
       Handed over as `wireHost` does, for the stores built here: the editor, presence and
       interpretation stores are not, so their dock store and module services are left out, and the
@@ -484,7 +495,7 @@ function mountShell(): Stores {
     // The extraction runtime, which the interpretation store lends: that store is not built here.
     onCleanup(provideModuleHostServices(parts.extraction.moduleHostServices));
     onCleanup(moduleRegistry.provideSettings(lends.moduleSettings));
-    onCleanup(registerEntityWriteCheck(lends.writeCheck));
+    onCleanup(registerEntityWriteCheck(writeCheck));
     onCleanup(registerIdentityDomain(lends.identityDomain));
     for (const [name, steps] of Object.entries(lends.hostSteps)) onCleanup(testOperations.hostSteps(name, steps));
     startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
@@ -494,6 +505,7 @@ function mountShell(): Stores {
       session: sessionStore,
       datasets: datasetStore,
       spaces: spaceStore,
+      policy: policyStore,
       templates: templateStore,
       records: recordStore,
       shapes: shapeStore,
@@ -2694,27 +2706,27 @@ describe('what the stores actually wrote', () => {
     await stores.spaces.createSpace('Stewarded', 'x', 'personal', 'hidden');
     const ref = (await lifecycle.list()).find((d) => d.name === 'Stewarded')!;
     await stores.datasets.switchDataset(ref.id);
-    await vi.waitFor(() => expect(stores.spaces.roles().map((r) => [r.slug, r.holders])).toEqual([['admin', [me]]]));
-    expect(stores.spaces.myRoles()).toEqual(['admin']);
+    await vi.waitFor(() => expect(stores.policy.roles().map((r) => [r.slug, r.holders])).toEqual([['admin', [me]]]));
+    expect(stores.policy.myRoles()).toEqual(['admin']);
 
-    await stores.spaces.createRole({ name: 'Moderator', description: 'Looks after posts' });
-    await stores.spaces.grantRole('moderator', 'did:test:ben');
+    await stores.policy.createRole({ name: 'Moderator', description: 'Looks after posts' });
+    await stores.policy.grantRole('moderator', 'did:test:ben');
     const held = (did: string) =>
-      stores.spaces
+      stores.policy
         .roles()
         .filter((r) => r.holders.includes(did))
         .map((r) => r.slug);
     await vi.waitFor(() => expect(held('did:test:ben')).toEqual(['moderator']));
-    expect(stores.spaces.roles().find((r) => r.slug === 'moderator')).toMatchObject({
+    expect(stores.policy.roles().find((r) => r.slug === 'moderator')).toMatchObject({
       name: 'Moderator',
       description: 'Looks after posts',
     });
 
     // The last admin keeps the role: somebody else has to be made one first.
-    await stores.spaces.revokeRole('admin', me);
-    expect(stores.spaces.myRoles()).toEqual(['admin']);
+    await stores.policy.revokeRole('admin', me);
+    expect(stores.policy.myRoles()).toEqual(['admin']);
 
-    await stores.spaces.revokeRole('moderator', 'did:test:ben');
+    await stores.policy.revokeRole('moderator', 'did:test:ben');
     await vi.waitFor(() => expect(held('did:test:ben')).toEqual([]));
   }, 10000);
 
@@ -2729,17 +2741,17 @@ describe('what the stores actually wrote', () => {
     );
     const ref = (await lifecycle.list()).find((d) => d.name === 'Handed On')!;
     await stores.datasets.switchDataset(ref.id);
-    await vi.waitFor(() => expect(stores.spaces.myRoles()).toEqual(['admin']));
-    expect(stores.spaces.canAdministerCurrentSpace()).toBe(true);
+    await vi.waitFor(() => expect(stores.policy.myRoles()).toEqual(['admin']));
+    expect(stores.policy.canAdministerCurrentSpace()).toBe(true);
 
     // Hand the space on: another admin first, then step down.
-    await stores.spaces.grantRole('admin', 'did:test:ben');
-    await stores.spaces.revokeRole('admin', me);
-    await vi.waitFor(() => expect(stores.spaces.myRoles()).toEqual([]));
+    await stores.policy.grantRole('admin', 'did:test:ben');
+    await stores.policy.revokeRole('admin', me);
+    await vi.waitFor(() => expect(stores.policy.myRoles()).toEqual([]));
 
     // Having made the space is no way back in while somebody holds the role.
-    expect(stores.spaces.canAdministerCurrentSpace()).toBe(false);
-    await expect(stores.spaces.grantRole('admin', me)).rejects.toThrow(/administers/);
+    expect(stores.policy.canAdministerCurrentSpace()).toBe(false);
+    await expect(stores.policy.grantRole('admin', me)).rejects.toThrow(/administers/);
   }, 10000);
 
   it('starts a shared space open, and once it is on community, refuses at the write what that does not allow', async () => {
@@ -2755,30 +2767,30 @@ describe('what the stores actually wrote', () => {
     await stores.datasets.switchDataset(ref.id);
     const handle = ref.handle as never;
     // Nothing written: a space with no policy reads as open, as every space did before.
-    await vi.waitFor(() => expect(stores.spaces.policy()).toMatchObject({ loaded: true, preset: 'open' }));
+    await vi.waitFor(() => expect(stores.policy.policy()).toMatchObject({ loaded: true, preset: 'open' }));
     expect(await Policy.count(handle as never)).toBe(0);
-    expect(stores.spaces.policy().roles).toEqual(['admin']);
+    expect(stores.policy.policy().roles).toEqual(['admin']);
 
     // An admin may change the rules; choosing what is in force already writes nothing.
     // Versions are ordered by when they were made, so each is made a moment after the last: two in
     // the same millisecond would leave which is in force to chance.
     const later = () => new Promise((resolve) => setTimeout(resolve, 5));
-    await stores.spaces.setPolicyPreset('open');
+    await stores.policy.setPolicyPreset('open');
     await later();
-    await stores.spaces.setPolicyPreset('community');
-    await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('community'));
+    await stores.policy.setPolicyPreset('community');
+    await vi.waitFor(() => expect(stores.policy.policy().preset).toBe('community'));
     await later();
-    await stores.spaces.setPolicyPreset('open');
-    await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('open'));
+    await stores.policy.setPolicyPreset('open');
+    await vi.waitFor(() => expect(stores.policy.policy().preset).toBe('open'));
     await later();
-    await stores.spaces.setPolicyPreset('community');
-    await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('community'));
+    await stores.policy.setPolicyPreset('community');
+    await vi.waitFor(() => expect(stores.policy.policy().preset).toBe('community'));
     expect(await Policy.count(handle as never)).toBe(3);
 
     // Somebody else administers it now; this agent is a member.
-    await stores.spaces.grantRole('admin', 'did:test:somebody-else');
-    await stores.spaces.revokeRole('admin', me);
-    await vi.waitFor(() => expect(stores.spaces.policy().roles).toEqual([]));
+    await stores.policy.grantRole('admin', 'did:test:somebody-else');
+    await stores.policy.revokeRole('admin', me);
+    await vi.waitFor(() => expect(stores.policy.policy().roles).toEqual([]));
 
     const refused = vi.spyOn(toastService, 'error');
     const [space] = await Space.findAll(handle as never, { where: { name: 'Ruled' } });
@@ -2787,8 +2799,8 @@ describe('what the stores actually wrote', () => {
     });
     expect(refused).toHaveBeenCalledWith(expect.stringContaining('Space.edit'));
     expect((await Space.findOne(handle as never, { where: { id: space.id } }))?.description).toBe('x');
-    await expect(stores.spaces.setPolicyPreset('open')).rejects.toMatchObject({ name: 'PolicyRefusal' });
-    expect(stores.spaces.policy().preset).toBe('community');
+    await expect(stores.policy.setPolicyPreset('open')).rejects.toMatchObject({ name: 'PolicyRefusal' });
+    expect(stores.policy.policy().preset).toBe('community');
 
     // What members make is still theirs to make.
     await expect(CollectionBlock.create(handle, { kind: 'post' } as never)).resolves.toBeDefined();
@@ -3126,7 +3138,7 @@ describe('following a space from the rows its live queries push', () => {
     await vi.waitFor(() => expect(stores.spaces.currentSpace()?.name).toBe(name));
     await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     await vi.waitFor(() => expect(stores.spaces.vocabularyLoaded()).toBe(true));
-    await vi.waitFor(() => expect(stores.spaces.policy().loaded).toBe(true));
+    await vi.waitFor(() => expect(stores.policy.policy().loaded).toBe(true));
     return { stores, handle: ref.handle as never, spaceId: stores.spaces.currentSpace()!.id };
   }
 
@@ -3197,13 +3209,13 @@ describe('following a space from the rows its live queries push', () => {
 
   it('hears a new role and a new grant without reading either again', async () => {
     const { stores, handle } = await openSpace('Pushed Roles');
-    await vi.waitFor(() => expect(stores.spaces.roles().length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(stores.policy.roles().length).toBeGreaterThan(0));
     const roleReads = spyFindAll('Role');
     const grantReads = spyFindAll('RoleGrant');
     await getEntity('Role').create(handle, { slug: 'steward', name: 'Steward' } as never);
     await getEntity('RoleGrant').create(handle, { role: 'steward', agent: 'did:key:steward' } as never);
     await vi.waitFor(() =>
-      expect(stores.spaces.roles().find((r) => r.slug === 'steward')?.holders).toEqual(['did:key:steward']),
+      expect(stores.policy.roles().find((r) => r.slug === 'steward')?.holders).toEqual(['did:key:steward']),
     );
     expect(roleReads).not.toHaveBeenCalled();
     expect(grantReads).not.toHaveBeenCalled();
@@ -3213,10 +3225,10 @@ describe('following a space from the rows its live queries push', () => {
 
   it('hears a new version of the policy without reading the versions again', async () => {
     const { stores, handle } = await openSpace('Pushed Policy');
-    expect(stores.spaces.policy().preset).not.toBe('community');
+    expect(stores.policy.policy().preset).not.toBe('community');
     const reads = spyFindAll('Policy');
     await Policy.create(handle, { document: COMMUNITY_POLICY } as never);
-    await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('community'));
+    await vi.waitFor(() => expect(stores.policy.policy().preset).toBe('community'));
     expect(reads).not.toHaveBeenCalled();
     reads.mockRestore();
   }, 10000);
@@ -3230,7 +3242,7 @@ describe('following a space from the rows its live queries push', () => {
     const { stores, handle } = await openSpace('Policy Watch Fails');
     const here = stores.datasets.currentDataset()!.id;
     await Policy.create(handle, { document: COMMUNITY_POLICY } as never);
-    await vi.waitFor(() => expect(stores.spaces.policy().preset).toBe('community'));
+    await vi.waitFor(() => expect(stores.policy.policy().preset).toBe('community'));
 
     await stores.spaces.createSpace('Policy Elsewhere', 'x', 'personal', 'hidden');
     const elsewhere = (await lifecycle.list()).find((d) => d.name === 'Policy Elsewhere')!;
@@ -3246,7 +3258,7 @@ describe('following a space from the rows its live queries push', () => {
         dispose: () => undefined,
       }));
     await stores.datasets.switchDataset(here);
-    await vi.waitFor(() => expect(stores.spaces.policy()).toMatchObject({ loaded: true, preset: 'community' }));
+    await vi.waitFor(() => expect(stores.policy.policy()).toMatchObject({ loaded: true, preset: 'community' }));
     expect(failing).toHaveBeenCalled();
     failing.mockRestore();
   }, 15000);
@@ -3274,7 +3286,7 @@ describe('following a space from the rows its live queries push', () => {
     await vi.waitFor(() => expect(failingWatch).toHaveBeenCalled());
     await vi.waitFor(() => expect(failingRead).toHaveBeenCalled());
     // Not the open policy standing in for rules nobody could read.
-    expect(stores.spaces.policy().loaded).toBe(false);
+    expect(stores.policy.policy().loaded).toBe(false);
     // Past the few seconds a successful read of a space's rules is kept for.
     const later = Date.now() + 10_000;
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
@@ -3310,7 +3322,7 @@ describe('following a space from the rows its live queries push', () => {
     const failingRead = vi.spyOn(model, 'findAll').mockRejectedValue(new Error('executor unreachable'));
     await stores.datasets.switchDataset(here);
     await vi.waitFor(() => expect(failingRead).toHaveBeenCalled());
-    expect(stores.spaces.policy().loaded).toBe(false);
+    expect(stores.policy.policy().loaded).toBe(false);
     const later = Date.now() + 10_000;
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
     const boards = () => CollectionBlock.findAll(handle, { where: { kind: 'board' } } as never);
@@ -3367,11 +3379,11 @@ describe('following a space from the rows its live queries push', () => {
     const failingRead = vi.spyOn(model, 'findAll').mockRejectedValue(new Error('executor unreachable'));
     await stores.datasets.switchDataset(here);
     await vi.waitFor(() => expect(failingRead).toHaveBeenCalled());
-    expect(stores.spaces.policy().loaded).toBe(false);
+    expect(stores.policy.policy().loaded).toBe(false);
 
     // The connection is back: the watch pushes the versions.
     push!({ status: 'ready', data: { results: [] }, initial: false });
-    await vi.waitFor(() => expect(stores.spaces.policy()).toMatchObject({ loaded: true, preset: 'open' }));
+    await vi.waitFor(() => expect(stores.policy.policy()).toMatchObject({ loaded: true, preset: 'open' }));
     failingRead.mockRestore();
     watch.mockRestore();
   }, 15000);
@@ -3446,13 +3458,13 @@ describe('following a space from the rows its live queries push', () => {
     await getEntity('Role').create(handle, { slug: 'steward', name: 'Steward' } as never);
     await getEntity('RoleGrant').create(handle, { role: 'steward', agent: 'did:key:steward' } as never);
     await vi.waitFor(() =>
-      expect(stores.spaces.roles().find((r) => r.slug === 'steward')?.holders).toEqual(['did:key:steward']),
+      expect(stores.policy.roles().find((r) => r.slug === 'steward')?.holders).toEqual(['did:key:steward']),
     );
     const failing = await reenterWithFailingWatch(stores, 'RoleGrant');
-    await vi.waitFor(() => expect(stores.spaces.rolesLoaded()).toBe(true));
+    await vi.waitFor(() => expect(stores.policy.rolesLoaded()).toBe(true));
     expect(failing).toHaveBeenCalled();
     // Loaded with the grants the space stores, not with that half empty.
-    expect(stores.spaces.roles().find((r) => r.slug === 'steward')?.holders).toEqual(['did:key:steward']);
+    expect(stores.policy.roles().find((r) => r.slug === 'steward')?.holders).toEqual(['did:key:steward']);
     failing.mockRestore();
   }, 15000);
 
@@ -4309,10 +4321,10 @@ describe('what a collection interprets', () => {
     const call = await CollectionBlock.create(handle, { kind: 'call', mode: 'feed', autoExtract: true } as never);
 
     // A space somebody else administers: they hold its admin role, and this agent no longer does.
-    await vi.waitFor(() => expect(stores.spaces.myRoles()).toEqual(['admin']));
-    await stores.spaces.grantRole('admin', 'did:test:somebody-else');
-    await stores.spaces.revokeRole('admin', stores.session.me()?.did ?? '');
-    await vi.waitFor(() => expect(stores.spaces.canAdministerCurrentSpace()).toBe(false));
+    await vi.waitFor(() => expect(stores.policy.myRoles()).toEqual(['admin']));
+    await stores.policy.grantRole('admin', 'did:test:somebody-else');
+    await stores.policy.revokeRole('admin', stores.session.me()?.did ?? '');
+    await vi.waitFor(() => expect(stores.policy.canAdministerCurrentSpace()).toBe(false));
 
     expect(stores.spaces.canSetInterpretationFor(root)).toBe(false);
     expect(stores.spaces.canSetInterpretationFor(call.id)).toBe(true);
