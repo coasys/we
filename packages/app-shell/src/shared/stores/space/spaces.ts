@@ -34,6 +34,7 @@ import { distinctSignal, updatingSignal } from '../../distinctSignal';
 import { buildGuestLink } from '../../guestLink';
 import { hostSlot } from '../../hostSlot';
 import { reportModuleRefusal } from '../../moduleSchemaRefusal';
+import { selfDids } from '../../personProfile';
 import { moduleRegistry } from '../../registries/moduleRegistry';
 import { seedBundlePieces } from '../../registries/seedBundles';
 import { getSeed } from '../../seedRegistry';
@@ -1119,11 +1120,11 @@ export function createSpaceList(deps: SpaceListDeps) {
       const globalDs = datasetStore.globalDataset();
       const myDid = session.me()?.did;
       if (globalDs && myDid) {
-        // Only remove from global discovery if the current user is the author of that
-        // space entry — a peer who joined and later deletes their local copy should not
+        // Only remove from global discovery if the current user (from any of their devices) is the
+        // author of that space entry — a peer who joined and later deletes their local copy should not
         // affect the global listing.
         const spaceInGlobal = await Space.findOne(globalDs.handle, { where: { uuid } }).catch(() => null);
-        if (spaceInGlobal && spaceInGlobal.author === myDid) {
+        if (spaceInGlobal?.author && selfDids(session.me()?.dids ?? myDid).has(spaceInGlobal.author)) {
           await removeSpaceFromParent(uuid, globalDs.handle).catch((err) =>
             console.error('SpaceStore: removeSpaceFromParent on delete error', err),
           );

@@ -53,14 +53,17 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let credential: Credential;
   const disposers: (() => void)[] = [];
 
-  function mount(session: AgentSessionPort, options: { onUnlock?: (store: SessionStore) => Promise<void> } = {}) {
+  function mount(
+    session: AgentSessionPort,
+    options: { onUnlock?: (store: SessionStore) => Promise<void>; identity?: Record<string, unknown> } = {},
+  ) {
     let store!: SessionStore;
     const agentDids: (() => string | undefined)[] = [];
     const firstScreen = createFirstScreen({ signal: reactivity.signal });
     const ports = {
       agentSession: session,
       lifecycle: {},
-      identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }) },
+      identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }), ...options.identity },
       ephemeral: () => null,
     };
     disposers.push(
@@ -117,6 +120,32 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // The shell and the chat both follow the signed-in agent.
     expect(agentDids.map((did) => did())).toEqual([DID, DID]);
     expect(store.identityCapabilities().keyLog).toBe(true);
+  });
+
+  it('answers "is this me" with this device alone, without a key log', async () => {
+    const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port);
+    await flush();
+    expect(store.ownDids()).toEqual([DID]);
+  });
+
+  it('answers "is this me" with every device of the person and the person, this device first', async () => {
+    const PERSON = 'did:example:person';
+    const OTHER = 'did:example:other-device';
+    const identity = {
+      status: async () => ({ did: PERSON }),
+      devices: async () => [
+        { keyId: 'k1', author: DID, thisDevice: true },
+        { keyId: 'k2', author: OTHER, thisDevice: false },
+      ],
+    };
+    const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, { identity });
+    await flush();
+    expect(store.ownDids()).toEqual([DID, OTHER, PERSON]);
+    // Read again with nothing new, the list is the same one.
+    const before = store.ownDids();
+    await store.refreshMe();
+    await flush();
+    expect(store.ownDids()).toBe(before);
   });
 
   it('signs in with what was typed into the host field, then forgets it', async () => {

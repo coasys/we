@@ -253,6 +253,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     createAgentLoading: state('session'),
     // The person signed in. Templates read the neutral host value `me`, which every host provides.
     me: WIRING,
+    ownDids: state('identity'),
     host: state('session'),
     hostAccount: state('session'),
     isGuest: state('session'),
@@ -527,6 +528,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // — this only reads the cache, so exposing it would add a second spelling that silently answers
     // nothing for anybody who has not been fetched yet.
     profileFor: WIRING,
+    // Host plumbing for grouping authors by person in code. A template reaches the same answer
+    // through `$agent` and `identity.profiles`, which answer a device's DID as its person, and
+    // `identity.ownDids`, which holds every DID that is the viewing person.
+    personOf: WIRING,
+    didsOf: WIRING,
     ownProfile: state('identity'),
     ownProfileLoaded: state('identity'),
     fetchProfile: ambient('identity'),
@@ -1542,6 +1548,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     error: state('devices'),
     refresh: ambient('devices'),
     addDevice: action('devices'),
+    unlink: action('devices'),
     revoke: action('devices'),
   },
 
@@ -1765,6 +1772,7 @@ export const PROFILE_HOMES: Readonly<Record<string, Readonly<Record<string, read
   },
   identity: {
     profileStore: ['ownProfile', 'ownProfileLoaded', 'profiles'],
+    sessionStore: ['ownDids'],
     spaceStore: ['memberDids', 'mutedDids', 'readMarkers'],
   },
   spaceSettings: {

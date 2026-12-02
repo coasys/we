@@ -54,7 +54,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         firstScreen: ctx.firstScreen,
         sessionStore: ctx.sessionStore,
         datasetStore: ctx.datasetStore,
-        profileStore: { profiles: () => [], fetchProfile: () => Promise.resolve(undefined) } as never,
+        profileStore: {
+          profileFor: () => undefined,
+          fetchProfile: () => Promise.resolve(undefined),
+          personOf: (did: string) => did,
+          didsOf: (did: string) => [did],
+        } as never,
         recordStore: {
           provideVocabularies: () => {
             lent.vocabularies += 1;
