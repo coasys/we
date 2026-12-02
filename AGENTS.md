@@ -4604,6 +4604,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: edits a Space
 
+- ops.core.setSpaceInterpretationTarget — Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.
+  Params: space: string (required) — The space record’s id.; entity: string (required) — The model.; on: boolean (required) — Whether the model is wanted.; fallback: list — What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
+
 - ops.core.setSpaceModuleSetting — Write, or withdraw, the community’s answer to one setting.
   Params: space: string (required) — The space record’s id.; group: string (required) — The module or capability the setting belongs to.; key: string (required) — The setting.; value: json — The answer; absent withdraws it, so the level has no opinion again.
   Returns: a value, read in onSuccess as result

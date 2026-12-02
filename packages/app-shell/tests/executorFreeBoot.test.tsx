@@ -4237,12 +4237,11 @@ describe('what a collection interprets', () => {
   }, 15000);
 
   /*
-    Two switches each write the whole list, read from the copy the store is holding. Nightly V5
-    turned Decision on, saw that write stored, then turned Task on and read back a list that had
-    Task and not Decision: the second write had taken the list from before the first one was
-    published. The executor shows a write to the test before this app has published it, and a live
-    row from before the write can replace the copy, so both writes are held here and the older one
-    is finished last.
+    Two switches each add one class to the list the record holds when the write is made
+    (`setSpaceInterpretationTarget`). Nightly V5 turned Decision on, saw that write stored, then
+    turned Task on and read back a list that had Task and not Decision: the second write had taken
+    the list from a copy that was out of date (we#608). The operations are held here and the older
+    one is released last.
   */
   it('keeps every class two overlapping extraction switches turned on, even when the older write finishes last', async () => {
     const stores = mountShell();
@@ -4252,11 +4251,9 @@ describe('what a collection interprets', () => {
     const before = (Array.isArray(storedBefore) ? (storedBefore as string[]) : ['TaskBlock', 'EventBlock']).slice();
 
     const writes: { released: boolean; release: () => void }[] = [];
-    const Entity = getEntity('Space') as unknown as { update: (...a: unknown[]) => Promise<unknown> };
-    const update = Entity.update.bind(Entity);
-    const spy = vi.spyOn(Entity, 'update').mockImplementation(async (...args: unknown[]) => {
-      const fields = args[2] as { extractionTargets?: string[] } | undefined;
-      if (!fields || !('extractionTargets' in fields)) return update(...args);
+    const invoke = testOperations.invoke.bind(testOperations);
+    const spy = vi.spyOn(testOperations, 'invoke').mockImplementation(async (...args: Parameters<typeof invoke>) => {
+      if (args[0] !== 'core.setSpaceInterpretationTarget') return invoke(...args);
       await new Promise<void>((resolve) => {
         const write = {
           released: false,
@@ -4267,7 +4264,7 @@ describe('what a collection interprets', () => {
         };
         writes.push(write);
       });
-      return update(...args);
+      return invoke(...args);
     });
 
     const saving = Promise.all([

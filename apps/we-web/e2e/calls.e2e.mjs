@@ -35,6 +35,26 @@ const liveCallRow = (page) =>
     .getByRole('treeitem', { name: /\bLive$/ })
     .first();
 
+/**
+ * Waits for the running call's row. When it does not appear, the error says what the tab shows — its
+ * tree and its text — so a failure says whether the tab never got the call or showed it under another
+ * name (we#613: the wait ended after 60 s with only the locator in the message).
+ */
+async function untilLiveCallRow(page, timeout = 60_000) {
+  try {
+    await liveCallRow(page).waitFor({ timeout });
+  } catch (error) {
+    const tree = await page
+      .locator('we-tree')
+      .first()
+      .innerText({ timeout: 2_000 })
+      .catch((e) => `no tree: ${e.message}`);
+    const body = await text(page).catch((e) => `no text: ${e.message}`);
+    error.message += `\nThe tab's tree:\n${tree}\nThe tab's text (first 2000 characters):\n${body.slice(0, 2_000)}`;
+    throw error;
+  }
+}
+
 /** Join the call running in the open space: its Live row opens the call's page, which has the way in. */
 async function joinFromTree(page) {
   await liveCallRow(page).click({ timeout: 30_000 });
@@ -154,7 +174,7 @@ for (const [topology, mode] of [
     step('a second tab sees the call the first tab is in', async () => {
       tabB = await laptop.tab('B');
       await openSpace(tabB, app, space);
-      await liveCallRow(tabB).waitFor({ timeout: 60_000 });
+      await untilLiveCallRow(tabB);
     });
 
     step('joining from the second tab moves the call there, and the first lets go', async () => {
@@ -183,7 +203,7 @@ for (const [topology, mode] of [
     step("a second device of the same agent joins beside the first, each showing the other's tile", async () => {
       phoneTab = await phone.tab('C');
       await openSpace(phoneTab, app, space);
-      await liveCallRow(phoneTab).waitFor({ timeout: 60_000 });
+      await untilLiveCallRow(phoneTab);
       await joinFromTree(phoneTab);
       await cameraOn(phoneTab);
       await waitInCall(phoneTab, 2, 'the second device to count both devices');
