@@ -333,7 +333,13 @@ interface NameTables {
   flat: Map<string, string>;
 }
 
-async function predicateNames(perspective: PerspectiveProxy): Promise<NameTables> {
+/**
+ * `classNames` are the models of the staged records being named. The native tables are built for
+ * every registered model (compiled in, no read); the executor is asked only for those of
+ * `classNames` that WE does not hold natively, so a review refresh does not pull every shape the
+ * perspective has on each staged change.
+ */
+async function predicateNames(perspective: PerspectiveProxy, classNames: Iterable<string>): Promise<NameTables> {
   const tables: NameTables = { byEntity: new Map(), flat: new Map() };
 
   const absorb = (entity: string, properties: { path?: string; name?: string }[]) => {
@@ -346,36 +352,43 @@ async function predicateNames(perspective: PerspectiveProxy): Promise<NameTables
     }
   };
 
-  for (const name of getRegisteredEntityNames()) {
+  const native = new Set(getRegisteredEntityNames());
+  for (const name of native) {
     const shape = (
       getEntity(name) as unknown as { generateSHACL?: () => { shape: { properties?: unknown[] } } }
     ).generateSHACL?.().shape;
     absorb(name, (shape?.properties ?? []) as { path?: string; name?: string }[]);
   }
 
-  // Shapes only this perspective has — a module's entities, or a foreign app's. Best-effort: a
-  // failure here costs a proposal its readable field names, which is worth degrading over rather
-  // than failing the whole review list for.
-  try {
-    for (const { name, properties } of await perspectiveOnlyShapes(perspective)) absorb(name, properties);
-  } catch {
-    // Leave what we have.
+  // Shapes only this perspective has — a module's entities, or a foreign app's — and only for the
+  // classes the staged records are. Named, `shapes()` reads a class by its name, the way
+  // `assertShapesInstalled` reads one WE has no model for. Best-effort: a failure here costs a
+  // proposal its readable field names, which is worth degrading over rather than failing the whole
+  // review list for.
+  const foreign = [...new Set(classNames)].filter((name) => !native.has(name));
+  if (foreign.length) {
+    try {
+      for (const { name, properties } of await perspectiveOnlyShapes(perspective, foreign)) absorb(name, properties);
+    } catch {
+      // Leave what we have.
+    }
   }
 
   return tables;
 }
 
 /**
- * The properties of every shape this perspective holds beyond the compiled-in registry. Every read
- * of `proposals()` and every per-field decision asks; `readShapeProperties` answers it in one
- * `shapes()` call.
+ * The properties of the shapes this perspective holds beyond the compiled-in registry — all of them,
+ * or with `names` only those classes. `proposals()` passes the classes of its staged records; a
+ * per-field decision asks for all, because it looks a property up by name across every class.
+ * `readShapeProperties` answers either in one `shapes()` call.
  *
  * A shape with a native model's name is skipped whatever its target class: the compiled-in shape
  * answers for that name, as it always has here.
  */
-async function perspectiveOnlyShapes(perspective: PerspectiveProxy) {
+async function perspectiveOnlyShapes(perspective: PerspectiveProxy, names?: string[]) {
   const native = new Set(getRegisteredEntityNames());
-  return (await readShapeProperties(perspective)).filter(({ name }) => !native.has(name));
+  return (await readShapeProperties(perspective, names)).filter(({ name }) => !native.has(name));
 }
 
 /**
@@ -597,42 +610,28 @@ async function assertEndpointsAreLocal(perspective: PerspectiveProxy, overlayId:
 }
 
 /**
- * Which staged bases belong to one node — the test behind `proposals`' `scope`.
+ * The staged overlays, all of them or those on the records one scope's links point to.
  *
- * ## Two ways to belong, and both are needed
+ * ## Scoped by the executor, through the link
  *
- * **The link**, which is what containment actually is: a pass parents what it minted onto the
- * collection it read, and that link is what every route in WE reaches the record by.
+ * A pass parents what it minted onto the collection it read, and onto the conversation where one is
+ * named — and the executor writes those links in the record's own commit. So "a record of this
+ * node" is exactly "a record `<scope.id> <scope.predicate> ?` points to", and the executor answers
+ * that itself rather than sending every overlay of the perspective (thousands, megabytes) for this
+ * client to filter. Asked on every staged change, the unscoped read was the largest cost of the
+ * review list.
  *
- * **The namespace**, for the window before that link exists. An instance is minted under a prefix
- * derived from its parent, and the parenting is a separate write afterwards — on the watch path, a
- * write on whichever peer ran the pass. So there is a real interval, and a real failure mode, where
- * a record of *this* call is not yet linked to it. With the executor writing the edge in the record's
- * own commit that window is closed for new records, but a suggestion staged before this was so keeps
- * its place only through the prefix; a scope that admitted only the link would hide a suggestion the
- * reviewer is the right person to see, which is the failure this narrowing must not introduce.
+ * A suggestion staged before the executor wrote the link in the record's commit, and not linked
+ * since, is no longer admitted by the namespace it was minted under. That exists only in old data,
+ * and there is no migration before the beta.
  *
- * One read, not one per overlay: the parent's children are fetched once and the prefix is a string
- * test. Falls open — everything passes — if the children cannot be read at all, because a review
- * list that silently empties on a failed read is worse than one showing too much.
+ * Typed locally because the pinned client's `interpretationOverlays` takes no scope yet; an older
+ * client drops the argument at the call boundary, and then every overlay comes back — the unscoped
+ * answer, never fewer than it should.
  */
-async function scopeFilter(perspective: PerspectiveProxy, scope: LinkedScope): Promise<(base: string) => boolean> {
-  /*
-    By the conversation where the caller names one. When every conversation files into one shared
-    collection, containment admits every call's suggestions at once, so the narrowing has to come
-    from the provenance link instead — and from the namespace minted under the conversation, for the
-    same window the containment case covers.
-  */
-  const by = scope.provenance ?? scope.parent;
-  const prefix = prefixFor(by.id);
-  let contained: Set<string>;
-  try {
-    const links = await perspective.get(new LinkQuery({ source: by.id, predicate: by.predicate }));
-    contained = new Set(links.map((link) => link.data.target));
-  } catch {
-    return () => true;
-  }
-  return (base: string) => contained.has(base) || base.startsWith(prefix);
+function overlaysOf(perspective: PerspectiveProxy, scope?: Linked) {
+  type Scoped = (scope?: Linked) => ReturnType<PerspectiveProxy['interpretationOverlays']>;
+  return perspective.interpretationOverlays.bind<Scoped>(perspective)(scope);
 }
 
 /**
@@ -1270,7 +1269,9 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
 
         // Which of these are staged rather than committed. Read back rather than inferred: the
         // divergence gate decides per property, and only the executor knows what it did.
-        const staged = new Set((await perspective.interpretationOverlays()).map((o) => o.base));
+        // Only what this pass could have staged: what it minted is linked under the node it read.
+        const by = request.parent && (request.provenance ?? request.parent);
+        const staged = new Set((await overlaysOf(perspective, by)).map((o) => o.base));
         // Read before the `finally` below drops it — see `oneShotExchange`.
         const exchange = oneShotExchange.get(passId) ?? {};
         return {
@@ -1303,18 +1304,17 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
       // every render.
       if (!runtimeSupportsInterpretation(dataset)) return [];
       const perspective = proxy(dataset);
-      const overlays = await perspective.interpretationOverlays();
-      if (!overlays.length) return [];
+      // The executor narrows to the scope's records — by the conversation where one is named, else by
+      // the collection; see `overlaysOf`.
+      const staged = await overlaysOf(perspective, scope && (scope.provenance ?? scope.parent));
+      if (!staged.length) return [];
 
-      const wanted = scope ? await scopeFilter(perspective, scope) : () => true;
-      const staged = overlays.filter((o) => wanted(o.base));
-      const [names, entities] = await Promise.all([
-        predicateNames(perspective),
-        entitiesOf(
-          perspective,
-          staged.map((o) => o.base),
-        ),
-      ]);
+      // Entities first: the names to read are those of the classes the staged records are.
+      const entities = await entitiesOf(
+        perspective,
+        staged.map((o) => o.base),
+      );
+      const names = await predicateNames(perspective, entities.values());
       const proposals = await Promise.all(
         staged.map(async (o): Promise<InterpretationProposal | null> => {
           const entity = entities.get(o.base);

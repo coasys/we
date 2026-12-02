@@ -32,6 +32,7 @@ function perspectiveReturning(ids: string[], existing: StoredLink[] = []) {
   const links: StoredLink[] = [...existing];
   const classes: string[][] = [];
   const options: Record<string, unknown>[] = [];
+  const overlayScopes: unknown[] = [];
   const registry = [TASK, 'other-app://TaskBlock'].map((targetClass) => ({
     name: 'TaskBlock',
     shape: { targetClass },
@@ -52,7 +53,10 @@ function perspectiveReturning(ids: string[], existing: StoredLink[] = []) {
     },
     shapes: async (keys?: string[]) =>
       registry.filter(({ name, shape }) => !keys || keys.includes(name) || keys.includes(shape.targetClass)),
-    interpretationOverlays: async () => [],
+    interpretationOverlays: async (scope?: unknown) => {
+      overlayScopes.push(scope);
+      return ids.map((base) => ({ base, kind: 'create', inferred: [] }));
+    },
     add: async (link: { data: StoredLink } | StoredLink) => {
       links.push('data' in link ? link.data : link);
     },
@@ -68,7 +72,7 @@ function perspectiveReturning(ids: string[], existing: StoredLink[] = []) {
     get: async (query: { source?: string; predicate?: string }) =>
       links.filter((l) => l.source === query.source && l.predicate === query.predicate).map((l) => ({ data: l })),
   };
-  return { handle: handle as never, links, classes, options };
+  return { handle: handle as never, links, classes, options, overlayScopes };
 }
 
 const request = (run?: string) => ({
@@ -147,6 +151,32 @@ describe('a pass asks the executor to link what it creates', () => {
     await port.interpret(handle, turns, request());
 
     expect(links).toHaveLength(after);
+  });
+});
+
+describe('a pass reads back which of its records are staged', () => {
+  it('asks the executor for the conversation it named, not for every overlay', async () => {
+    const made = `${MINTED}task-1`;
+    const { handle, overlayScopes } = perspectiveReturning([made]);
+    const result = await createAd4mInterpretationPort().interpret(handle, turns, request());
+
+    expect(overlayScopes).toEqual([{ id: CALL, predicate: 'we://extracted' }]);
+    expect(result.proposed).toEqual([made]);
+  });
+
+  it('falls back to the parent when no provenance is named', async () => {
+    const { handle, overlayScopes } = perspectiveReturning([`${MINTED}task-1`]);
+    const { provenance: _unused, ...withoutProvenance } = request();
+    await createAd4mInterpretationPort().interpret(handle, turns, withoutProvenance);
+
+    expect(overlayScopes).toEqual([{ id: CALL, predicate: 'ad4m://has_child' }]);
+  });
+
+  it('asks for no scope when the pass has no parent', async () => {
+    const { handle, overlayScopes } = perspectiveReturning([`${MINTED}task-1`]);
+    await createAd4mInterpretationPort().interpret(handle, turns, { classes: ['TaskBlock'] });
+
+    expect(overlayScopes).toEqual([undefined]);
   });
 });
 
