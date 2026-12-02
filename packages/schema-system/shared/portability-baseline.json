@@ -2,12 +2,10 @@
   "version": 1,
   "templates": {
     "cardsView@packages/templates/views/src/Views.schema.ts": {
-      "datasetStore.currentDatasetEntities": 5,
       "recordStore.bringIn": 1,
       "templateStore.currentTemplate": 1
     },
     "graphView@packages/templates/views/src/Views.schema.ts": {
-      "datasetStore.currentDataset": 4,
       "recordStore.anchorOnCanvas": 1,
       "recordStore.createCardOnCanvas": 1,
       "recordStore.deleteRecords": 2,
@@ -17,8 +15,7 @@
       "recordStore.setTypeColor": 1
     },
     "space@bundles/coasys.bundle.json": {
-      "datasetStore.currentDataset": 1,
-      "datasetStore.currentDatasetEntities": 15,
+      "datasetStore.currentDatasetEntities": 1,
       "recordStore.anchorOnCanvas": 1,
       "recordStore.arrangeOnTree": 1,
       "recordStore.createCardOnCanvas": 1,
@@ -29,8 +26,7 @@
       "recordStore.retargetOnCanvas": 1,
       "recordStore.undoCanvas": 1,
       "recordStore.updateRecordField": 16,
-      "shapeStore.spaceShapes": 3,
-      "spaceStore.activeModules": 1,
+      "shapeStore.spaceShapes": 1,
       "spaceStore.firstScreenOpen": 2,
       "themeStore.setCurrentTheme": 1
     },
@@ -44,7 +40,6 @@
       "recordStore.redoCanvas": 1,
       "recordStore.rerouteOnCanvas": 1,
       "recordStore.retargetOnCanvas": 1,
-      "recordStore.setSpaceTypeColor": 14,
       "recordStore.undoCanvas": 1,
       "recordStore.updateRecordField": 16,
       "shapeStore.spaceShapes": 1

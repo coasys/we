@@ -312,11 +312,11 @@ const INTERPRETATION_SUBJECT =
   'spaceSettings.currentSpace.root)';
 
 /**
- * Whether the space has transcription on. The panel the button opens belongs to the transcribe
- * module, and `launchModule` opens nothing for a module the space has turned off, so the button is
- * not offered there.
+ * Whether the host has transcription. The panel the button opens belongs to the transcribe module,
+ * which this template requires, so a space showing it has the module on; the button is still gated on
+ * it, so a host that draws the template without it offers nothing that opens nothing.
  */
-const TRANSCRIBE_ON = "'transcribe' in spaceStore.activeModules";
+const TRANSCRIBE_ON = '!!modules.transcribe';
 
 /** How many suggestions on it nobody has kept or dropped yet. */
 const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}])`;

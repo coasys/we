@@ -826,7 +826,7 @@ const findOrAsk: SchemaNode = {
                 $invoke: 'shell.openChat',
                 args: [
                   {
-                    $: `{ datasetId: datasetStore.currentDataset.id, spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }`,
+                    $: `{ spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }`,
                   },
                 ],
               },

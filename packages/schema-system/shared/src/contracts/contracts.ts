@@ -59,7 +59,7 @@ const STEP =
  * A member is written under its contract's namespace — `navigation.params`, `viewState.openPanel`,
  * `spaceSettings.currentSpace` — never under the store a host keeps it in. Stores are how one host is built
  * and may be split or merged; the contract is what a template relies on. So the first segment of a name says
- * whether it travels: a contract namespace does, a store name (`spaceStore.myMentions`) is WE's alone.
+ * whether it travels: a contract namespace does, a store name (`spaceStore.firstScreenOpen`) is WE's alone.
  *
  * Every member here must be classified in the host's template surface with the same group, kind and
  * `ambient` — the app shell's tests hold the two together.
@@ -1577,7 +1577,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           },
         ],
         description:
-          'Opens the host’s conversation with the assistant: the one about the space on screen, or the app’s own with no space named. Words a template gives (`draft` or `prefill`) are put in the composer for the person to read and send, never sent: a template asks, a person sends. A template may name only the space on screen; a host drawing app chrome may name another.',
+          'Opens the host’s conversation with the assistant: the one about the space on screen, or the app’s own with no space named. Words a template gives (`draft` or `prefill`) are put in the composer for the person to read and send, never sent: a template asks, a person sends. From a space’s template the conversation is always the space on screen’s, whatever `datasetId` says or leaves out, so such a template names none; a host drawing app chrome may name another space, or none for the app’s own.',
         events: [],
       },
       {
