@@ -67,6 +67,13 @@ export function buildStrangerBag<T extends Record<string, unknown>>(
   stores: T,
   grants: readonly CapabilityGroup[],
   ask: StrangerPrompts,
+  owner?: () => string,
 ): T & Record<string, unknown> {
-  return buildTemplateBag(stores, { grants, onDestructive: ask.destructive, onJoin: ask.join, gesture: 'enforce' });
+  return buildTemplateBag(stores, {
+    grants,
+    onDestructive: ask.destructive,
+    onJoin: ask.join,
+    gesture: 'enforce',
+    ...(owner ? { owner } : {}),
+  });
 }

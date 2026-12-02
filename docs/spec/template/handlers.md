@@ -76,14 +76,17 @@ elsewhere: `record.create`, `record.update` and `record.delete`, which write one
 model, and `ops.<namespace>.<name>`, which runs a declared operation
 ([Operations](../operations/README.md)).
 
-**Previewing an operation.** An `ops.<namespace>.<name>` call takes an options object as its
-second argument. Besides `dataset`, it may carry:
+**Previewing an operation, and remembering it for undo.** An `ops.<namespace>.<name>` call takes an
+options object as its second argument. Besides `dataset`, it may carry:
 
 | Option            | Value                    | What it does                                                                                                                                                                  |
 | ----------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `preview`         | a key, text              | Runs the operation as a preview ([Operations: previewing](../operations/execution.md#previewing)): nothing is written, and the action answers with what it would, or nothing. |
 | `end`             | `true`, with `preview`   | Stops drawing the preview under the key.                                                                                                                                      |
 | `replacesPreview` | a key, or a list of keys | On a real call: the previews it replaces, taken away in the same change that draws the call's own writes.                                                                     |
+| `history`         | a key, text              | On a real call: remember what undoes it under the key, in the [history contract](../host-contracts/members.md) (`history.undo(key)`). The key is the template's own.          |
+| `label`           | text, with `history`     | What the act is called where undo is offered ("move 3 cards").                                                                                                                |
+| `coalesce`        | text, with `history`     | Calls under the same key and `coalesce`, with nothing undone between them, are one act.                                                                                       |
 
 ```json
 {
@@ -104,6 +107,9 @@ second argument. Besides `dataset`, it may carry:
 - The key is the template's own, with no default, so two unrelated previews never share one. A later
   preview under the same key replaces the earlier one.
 - A host that does not preview answers a preview with nothing and draws nothing.
+- `history` records nothing for a preview. A run that cannot be undone records nothing either, and
+  one that deletes what it cannot put back clears the key: an older act under it may name what is
+  gone.
 
 > **Why exactly `args`.** When an `$invoke` without `args` was handed whatever the element emitted,
 > every action's signature was coupled, unseen, to every element's event shape: a button's click

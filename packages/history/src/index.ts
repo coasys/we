@@ -252,6 +252,13 @@ export interface KeyedEntry {
   size?: number;
   /** Follow records made again under new ids, where the entry names them. */
   rename?: (ids: Readonly<Record<string, string>>) => void;
+  /**
+   * Acts pushed one after another under the same key with the same `coalesce`, and nothing undone
+   * between them, are one act: the later is handed to the earlier's `absorb`, and is not pushed when
+   * it answers true. Six nudges of a slider are one press of undo.
+   */
+  coalesce?: string;
+  absorb?: (later: KeyedEntry) => boolean;
 }
 
 /** What one press did. */
@@ -393,6 +400,17 @@ export function createHistories(signal: ReactivityPort['signal'], options: Histo
   return {
     push(key, entry) {
       const stack = stackOf(key);
+      const last = top(stack.past);
+      const absorbed =
+        entry.coalesce !== undefined &&
+        !stack.future.length &&
+        last?.coalesce === entry.coalesce &&
+        last.absorb?.(entry) === true;
+      if (absorbed) {
+        last.seq = ++seq;
+        publish();
+        return;
+      }
       stack.past.push({ ...entry, seq: ++seq });
       // A new act of this agent's ends the future; a peer's write only makes entries not apply.
       stack.future = [];

@@ -49,6 +49,7 @@ import { createDatasetStore } from './stores/DatasetStore';
 import { createDeviceStore } from './stores/DeviceStore';
 import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
+import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createPresenceStore } from './stores/PresenceStore';
@@ -171,6 +172,11 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     platform,
   });
+  /*
+    After the session and the datasets, which say when a stack is forgotten: undo by key, recorded by
+    the operations a template invokes with `{ history }`, and replayed through the same runner.
+  */
+  const historyStore = createHistoryStore({ reactivity, operations, toasts, datasetStore, sessionStore });
   // The shape adoption rail follows the current dataset, and everything that renders a space may
   // query the entities it registers.
   const shapeStore = createShapeStore({ reactivity, toasts, sessionStore, datasetStore, platform });
@@ -390,6 +396,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     editorStore,
     editTarget,
     files,
+    historyStore,
     identityStore,
     interpretationStore,
     leaveGuards,

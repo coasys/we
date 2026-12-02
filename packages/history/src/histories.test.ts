@@ -101,6 +101,25 @@ describe('createHistories', () => {
     expect(Object.keys(histories.all()).sort()).toEqual(['b', 'c']);
   });
 
+  it('makes acts with the same coalesce one, until something is undone between them', async () => {
+    const absorbed: string[] = [];
+    const nudge = (n: string): KeyedEntry => ({
+      label: `nudge ${n}`,
+      undo: () => true,
+      redo: () => true,
+      coalesce: 'slider',
+      absorb: (later) => (absorbed.push(later.label), true),
+    });
+    const histories = createHistories(signal);
+    histories.push('k', nudge('1'));
+    histories.push('k', nudge('2'));
+    expect(absorbed).toEqual(['nudge 2']);
+    await histories.undo('k');
+    histories.push('k', nudge('3'));
+    expect(absorbed).toEqual(['nudge 2']);
+    expect(histories.state('k')).toMatchObject({ canUndo: true, undoLabel: 'nudge 3' });
+  });
+
   it('forgets one key, or every key', () => {
     const histories = createHistories(signal);
     histories.push('a', entry({ value: 'b' }, 'a', 'b'));

@@ -252,3 +252,44 @@ function parentedUnder(steps: readonly OperationStep[], entities: EntitiesInView
   }
   return false;
 }
+
+/**
+ * One inverse for two runs made one after the other, `later` after `earlier`, as one act: a single
+ * group whose replay undoes both. Where both edited a record, one `set` keeps the earlier run's
+ * before-values and the later run's written values; where the earlier made a record the later
+ * edited, its `remove` expects the record as the later left it and the later's `set` goes. Null
+ * when either is null: an act part of which cannot be undone cannot be undone whole.
+ */
+export function coalesceInverse(earlier: Inverse, later: Inverse): Inverse {
+  if (!earlier || !later) return null;
+  // Replay order: the later run's writes first, then the earlier's.
+  const writes = [...[...later.groups].reverse(), ...[...earlier.groups].reverse()].flatMap((group) =>
+    group.writes.map((write) => structuredClone(write)),
+  );
+  const out: (GuardedWrite | null)[] = [];
+  const setAt = new Map<string, number>();
+  for (const write of writes) {
+    if ('set' in write) {
+      const at = setAt.get(write.set.id);
+      if (at !== undefined) {
+        const kept = (out[at] as { set: { expect: InverseFields; fields: InverseFields } }).set;
+        // The earlier edit's before-values win; the later's written values win.
+        for (const [field, value] of Object.entries(write.set.expect))
+          if (!(field in kept.expect)) kept.expect[field] = value;
+        Object.assign(kept.fields, write.set.fields);
+        continue;
+      }
+      setAt.set(write.set.id, out.length);
+    } else if ('remove' in write) {
+      const at = setAt.get(write.remove.id);
+      if (at !== undefined) {
+        // The record the earlier run made: deleting it undoes the later edit too.
+        const later = (out[at] as { set: { expect: InverseFields } }).set;
+        write.remove.expect = { ...write.remove.expect, ...later.expect };
+        out[at] = null;
+      }
+    }
+    out.push(write);
+  }
+  return { groups: [{ writes: out.filter((write): write is GuardedWrite => write !== null) }] };
+}

@@ -18,6 +18,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Vocabulary](#vocabulary) | `vocabulary` | 0.1.0 | 6 |
 | [Entities](#entities) | `entities` | 0.2.0 | 6 |
 | [Workflows](#workflows) | `workflows` | 0.1.0 | 12 |
+| [History](#history) | `history` | 0.1.0 | 3 |
 | [Shell](#shell) | `shell` | 0.2.0 | 11 |
 
 ## navigation
@@ -330,6 +331,29 @@ tooling, is [`contracts.json`](contracts.json).
 | `workflows` | `workflows.workflowsAvailable`, `workflows.capabilities`, `workflows.list`, `workflows.listLoaded`, `workflows.details` | A workflow was made, changed, put away, brought back or removed, or its definition was read; or a different space is on screen. |
 | `runs` | `workflows.list`, `workflows.runs`, `workflows.byRecord`, `workflows.details` | A record was started on a workflow, a move was asked for, agreed, withdrawn or made, or a record was named; or a different space is on screen. |
 | `history` | `workflows.history` | A record’s moves were read; or a different space is on screen. |
+
+## history
+
+**History, version 0.1.0, written under `history`.** Undo and redo by key, of this person’s own acts. A template records an act by invoking an operation with `{ history: key }` (and `label`, and `coalesce` for acts that are one, such as the steps of a drag), and the host remembers what undoes it: each write the run made, guarded by what it left. An undo is a new write of this person’s own, judged as the same writes made by hand would be, never a rollback of anybody else’s. It is replayed whole or not at all: where anything it would put back has changed since, nothing is written, the person is told, and nothing older is undone on that press. A key is the template’s own (`canvas:<id>`): another template cannot read or press it, and it is kept per space. A run that deletes something it cannot make again clears its key. Nothing here can replay an arbitrary set of writes; the host only ever replays what a run of this person’s recorded.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| `history.of` | `Record<string, { canUndo: boolean, canRedo: boolean, undoLabel: string, redoLabel: string }>` | `content` | `history` | `held` | `live` | Each of this template’s keys holding anything, by the key it was recorded under: whether a press of undo or redo there would do something, and the label of the act it would undo or redo. A key holding nothing is absent, so read `history.of[key].canUndo ?? false`. Somebody else’s writes never change it. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Does |
+| --- | --- | --- | --- | --- | --- |
+| `history.undo` | `key: string` | `content` | no | `history` | Puts back this person’s latest act under `key`, whole. Where it no longer applies as a whole it is dropped, the person is told, and nothing else is undone. |
+| `history.redo` | `key: string` | `content` | no | `history` | Does again the latest act undone under `key`, whole, or drops it as undo does. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `history` | `history.of` | An act was recorded, undone, redone, dropped or forgotten under one of the template’s keys. |
 
 ## shell
 

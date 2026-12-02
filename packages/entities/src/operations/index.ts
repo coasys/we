@@ -35,6 +35,7 @@ export {
   unregisterOperations,
 } from './registry';
 export {
+  coalesceInverse,
   type EntitiesInView,
   type GuardedWrite,
   INVERSE_FIELD_BUDGET,

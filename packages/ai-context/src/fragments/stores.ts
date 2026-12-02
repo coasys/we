@@ -984,6 +984,15 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(workflow: string, record: string): takes back the viewer's own asks on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included",
     },
   },
+  history: {
+    state: {
+      of: "Record<key, { canUndo, canRedo, undoLabel, redoLabel }> — this template's own undo keys holding anything, by the key each was recorded under. Read history.of[key].canUndo ?? false for an undo button, and undoLabel for its tooltip. Another template's keys are never here",
+    },
+    actions: {
+      undo: '(key: string): puts back the latest act recorded under key, whole; where it no longer applies (somebody changed what it would put back) it is dropped, the person is told, and nothing older is undone on that press. An act is recorded by invoking an operation with { history: key, label } as its second argument. Needs a press',
+      redo: '(key: string): does again the latest act undone under key, whole, or drops it as undo does. Needs a press',
+    },
+  },
   shell: {
     state: {
       spaces:

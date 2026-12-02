@@ -90,6 +90,7 @@ export default function TemplateProvider() {
   const editorSession = useStore('editorSession');
   const appStore = useStore('appStore');
   const spaceStore = useStore('spaceStore');
+  const historyStore = useStore('historyStore');
   const shapeStore = useStore('shapeStore');
   const recordStore = useStore('recordStore');
   const themeStore = useStore('themeStore');
@@ -197,6 +198,16 @@ export default function TemplateProvider() {
         ...(options?.previews ? { previews: options.previews } : {}),
         ...(options?.preview ? { preview: options.preview } : {}),
         ...(options?.replacesPreview ? { replacesPreview: options.replacesPreview } : {}),
+        // What undoes the run, remembered under the key the template named for its owner.
+        ...(options?.history
+          ? {
+              recordUndo: historyStore.recorder(
+                options.history,
+                { dataset, invoker, ...(options.admitChosen ? { admitChosen: options.admitChosen } : {}) },
+                name,
+              ),
+            }
+          : {}),
       });
     },
     // One per bag: what a surface previews is drawn on that surface alone.
@@ -470,6 +481,7 @@ export default function TemplateProvider() {
     spaceStore,
     shapeStore,
     recordStore,
+    historyStore,
     themeStore,
     templateStore,
     routeStore,
@@ -758,10 +770,15 @@ export default function TemplateProvider() {
   const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
   // And before a space a stranger's template asks to join: joining shares who the person is.
   const confirmJoin = (link: string) => shellStore.requestJoin(link);
-  const strangerBag = (grants: readonly CapabilityGroup[]) =>
-    buildStrangerBag(stores, grants, { destructive: confirmDestructive, join: confirmJoin });
+  const strangerBag = (grants: readonly CapabilityGroup[], owner?: () => string) =>
+    buildStrangerBag(stores, grants, { destructive: confirmDestructive, join: confirmJoin }, owner);
 
-  const templateBag = strangerBag(SPACE_TIER);
+  /*
+    Whose undo stacks each bag reaches: the template on screen for a space's, the app for an app's
+    and its pages'. One template's keys are never another's (`history` in `templateSurface.ts`).
+  */
+  const templateBag = strangerBag(SPACE_TIER, () => `template:${templateStore.currentSwitcherId()}`);
+  const appOwner = () => `app:${templateStore.appTemplateId()}`;
   onCleanup(() => dropPreviews(templateBag));
 
   /*
@@ -773,7 +790,7 @@ export default function TemplateProvider() {
   const appBag = createMemo(() => {
     const grants = templateStore.appGrants();
     if (!grants) return chromeBag;
-    const bag = strangerBag(grants);
+    const bag = strangerBag(grants, appOwner);
     // The app is remounted with a new bag, and what the old one previewed goes with it.
     onCleanup(() => dropPreviews(bag));
     return bag;
@@ -781,7 +798,7 @@ export default function TemplateProvider() {
   /** The bag and grants a bundle's page is drawn with: those of the bundle it came in. */
   const pageTier = (page: TemplateSchema) => {
     const grants = templateStore.grantsOf(page);
-    return grants ? { bag: strangerBag(grants), grants } : { bag: chromeBag, grants: CHROME_TIER };
+    return grants ? { bag: strangerBag(grants, appOwner), grants } : { bag: chromeBag, grants: CHROME_TIER };
   };
   // An installed app's own sign-in screen, at the fixed tier every such screen gets. See `AppSignInScreen`.
   onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));

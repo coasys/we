@@ -959,7 +959,8 @@ export function compose(
           throw new Error(`${name}: "${options.dataset}" names no dataset this host holds`);
         const dataset = named ?? registry.datasetStore.currentDataset()?.handle;
         if (!invoker || !dataset) throw new Error(`${name} has nobody signed in, or no space to run in`);
-        return registry.operations.invoke(name, params, { dataset, invoker });
+        const recordUndo = registry.historyStore.recorder(options?.history, { dataset, invoker }, name);
+        return registry.operations.invoke(name, params, { dataset, invoker, ...(recordUndo ? { recordUndo } : {}) });
       },
     };
     const withOps = { ...registry, ops } as unknown as Stores;
@@ -972,8 +973,13 @@ export function compose(
       prompts
         ? Promise.resolve(prompts === 'accept')
         : Promise.reject(new Error('the host asked the person, and the world says nothing of how they answer'));
-    bag = buildTemplateBag(withOps, { grants: SPACE_TIER, onJoin: answer }) as Stores;
-    chromeBag = buildTemplateBag(withOps, { grants: CHROME_TIER }) as Stores;
+    /*
+      Both bags record and read undo as the template on screen: a case's operation is called through
+      the chrome bag (below), and what it remembers is read through the space bag.
+    */
+    const owner = () => `template:${registry.templateStore.currentSwitcherId()}`;
+    bag = buildTemplateBag(withOps, { grants: SPACE_TIER, onJoin: answer, owner }) as Stores;
+    chromeBag = buildTemplateBag(withOps, { grants: CHROME_TIER, owner }) as Stores;
   });
   return {
     host: { stores, bag, chromeBag, untrack: reactivity.untrack },
