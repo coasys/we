@@ -210,6 +210,7 @@ closed names its actions.
   when reading is the next step for the production adapter.
 - **One person, one key, wherever a backend cannot tell them apart.** Persons are resolved through
   `PersonPort`, which the AD4M adapter answers from the key log (`identity.resolve`), so a write from
-  a person's other computer is judged as theirs. `can()` compares a record's author with the viewer
-  directly, which is exact wherever a person is one key; a template's own "is this mine" reads
+  a person's other computer is judged as theirs. `can()` reads a record's author the same way, through
+  the host's `personOf`, so it and the write check give one answer, and the composer leaves out no
+  edit to a block the viewer wrote on another device. A template's own "is this mine" reads
   `author in identity.ownDids` (see `packages/entities/CONVENTIONS.md`, "`author` is a device").

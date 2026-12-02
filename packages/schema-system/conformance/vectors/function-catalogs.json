@@ -736,6 +736,72 @@
       "result": false
     },
     {
+      "id": "permissions.can.7",
+      "note": "can, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.edit",
+              "by": ["author"]
+            }
+          ],
+          "me": "did:p",
+          "roles": []
+        },
+        "action": "CollectionBlock.edit",
+        "record": {
+          "id": "p:1",
+          "author": "did:k1"
+        }
+      },
+      "host": {
+        "persons": {
+          "did:k1": "did:p",
+          "did:k2": "did:p"
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "permissions.can.8",
+      "note": "can, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.edit",
+              "by": ["author"]
+            }
+          ],
+          "me": "did:p",
+          "roles": []
+        },
+        "action": "CollectionBlock.edit",
+        "record": {
+          "id": "p:1",
+          "author": "did:k3"
+        }
+      },
+      "host": {
+        "persons": {
+          "did:k1": "did:p",
+          "did:k3": "did:q"
+        }
+      },
+      "result": false
+    },
+    {
       "id": "reactions.signalTypesByUse.6",
       "note": "signalTypesByUse, from the reactions catalog",
       "catalog": "reactions",

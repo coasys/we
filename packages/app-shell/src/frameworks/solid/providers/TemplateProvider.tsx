@@ -1603,6 +1603,7 @@ export default function TemplateProvider() {
         operations,
         invoker: () => sessionStore.me()?.did,
         policy: () => spaceStore.policy(),
+        personOf: (did) => profileStore.personOf(did),
         taskStates: () => spaceStore.taskStates(),
         taskFlow: () => spaceStore.taskFlow(),
         move: (workflow, record, to) => workflowStore.move(workflow, record, to),

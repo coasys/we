@@ -23,6 +23,11 @@ export interface ComposerWritesDeps {
   /** The policy of the space on screen. */
   policy: () => SpacePolicyView | undefined;
   /**
+   * The person a key speaks for, so a block written on the viewer's other device is read as theirs
+   * when deciding what an edit may change.
+   */
+  personOf: (did: string) => string;
+  /**
    * The space's task states, and the workflow they run as where they ask for agreement — what decides
    * a state that asks for agreement.
    */
@@ -48,7 +53,7 @@ export function createComposerWrites(deps: ComposerWritesDeps): ComposerWrites {
     // A policy not read yet decides nothing here: the write is judged again when it is made.
     mayEdit: (block) => {
       const policy = deps.policy();
-      return !policy?.loaded || canFrom(policy, `${block.entity}.edit`, block);
+      return !policy?.loaded || canFrom(policy, `${block.entity}.edit`, block, deps.personOf);
     },
     stateEntry: (state) => entryFor({ to: state, states: deps.taskStates(), enabled: Boolean(deps.taskFlow()) }),
     moveState: (record, to) => deps.move(TASK_WORKFLOW, record, to),

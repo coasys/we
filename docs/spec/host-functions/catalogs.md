@@ -256,7 +256,7 @@ Answers `WorkflowDefinition \| null`. For example, `workflowDefinition({ edit: l
 
 ### can
 
-Whether the viewer may take an action under the space’s policy, for hiding what they may not do. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.
+Whether the viewer may take an action under the space’s policy, for hiding what they may not do. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.
 
 Answers `boolean`. For example, `can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })`.
 

@@ -61,7 +61,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     vi.restoreAllMocks();
   });
 
-  async function build(options: { policy?: SpacePolicyView; states?: TaskStateView[]; workflow?: boolean } = {}) {
+  async function build(
+    options: {
+      policy?: SpacePolicyView;
+      states?: TaskStateView[];
+      workflow?: boolean;
+      persons?: Record<string, string>;
+    } = {},
+  ) {
     const h: SpaceHarness = await spaceHarness(makePort(), [{ id: 'ds-a', name: 'Allotment' }]);
     h.datasets.show('ds-a');
     await flush();
@@ -78,6 +85,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       },
       invoker: () => ME,
       policy: () => options.policy,
+      personOf: (did) => options.persons?.[did] ?? did,
       taskStates: () => options.states ?? [],
       taskFlow: () => (options.workflow ? 'TaskStates' : undefined),
       move: async (workflow, record, to) => {
@@ -214,6 +222,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(upserts.map((upsert) => upsert.id)).toEqual([mine]);
     expect((await TextBlock.findOne(handle, { where: { id: mine } }))?.text).toBe('Mine, edited');
     expect((await TextBlock.findOne(handle, { where: { id: theirs.id } }))?.text).toBe('Theirs');
+  });
+
+  it('keeps an edit to a paragraph the viewer wrote on their other device', async () => {
+    const laptop = 'did:key:my-laptop';
+    const { h, handle, writes, invoked } = await build({ policy: COMMUNITY, persons: { [laptop]: ME } });
+    const made = await saveComposition(handle, doc([paragraph('Mine')]), {}, writes);
+    if (!('saved' in made)) throw new Error(made.failed);
+    const post = made.saved;
+    const [mine] = ids((await CollectionBlock.findOne(handle, { where: { id: post } }))?.children);
+    const fromLaptop = await h.as(laptop, () =>
+      TextBlock.create(handle, { text: 'From my laptop' }, { parent: { id: post, relation: 'children' } } as never),
+    );
+
+    const outcome = await saveComposition(
+      handle,
+      doc([paragraph('Mine', mine), paragraph('From my laptop, edited', fromLaptop.id)], [mine, fromLaptop.id]),
+      { post },
+      writes,
+    );
+    expect(outcome).toEqual({ saved: post });
+    expect(h.toasts.said).toEqual([]);
+    const upserts = (invoked.at(-1)?.args.upserts ?? []) as { id?: string }[];
+    expect(upserts.map((upsert) => upsert.id)).toContain(fromLaptop.id);
   });
 
   it('asks for a task’s state that needs agreement once the save has landed, rather than writing it', async () => {
