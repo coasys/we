@@ -232,3 +232,197 @@ export function createHistory(signal: ReactivityPort['signal'], options: { limit
     state,
   };
 }
+
+// ── One stack per key ─────────────────────────────────────────────────────────
+
+/**
+ * What replaying an entry did. `false`, or `{ applied: false }`, says its guards found the world
+ * moved and nothing was written; `ids` names records the replay made again, by the id each had, so
+ * the other entries under the key can follow them.
+ */
+export type ReplayOutcome = void | boolean | { applied: boolean; ids?: Readonly<Record<string, string>> };
+
+/** One reversible act under a key. */
+export interface KeyedEntry {
+  /** A short phrase naming the act, for a tooltip or a notice: "move 3 cards". */
+  label: string;
+  undo: () => Promise<ReplayOutcome> | ReplayOutcome;
+  redo: () => Promise<ReplayOutcome> | ReplayOutcome;
+  /** Roughly how many bytes it holds, for the budgets. Absent: counted as nothing. */
+  size?: number;
+  /** Follow records made again under new ids, where the entry names them. */
+  rename?: (ids: Readonly<Record<string, string>>) => void;
+}
+
+/** What one press did. */
+export type PressOutcome =
+  | { done: 'applied'; label: string }
+  /** The entry on top no longer applied as a whole: it was dropped, and nothing else was done. */
+  | { done: 'skipped'; label: string }
+  | { done: 'nothing' };
+
+export interface HistoriesOptions {
+  /** The most entries one key remembers. */
+  limit?: number;
+  /** The most keys remembered at once; the least recently used goes first. */
+  keys?: number;
+  /** The most bytes all keys hold together. */
+  bytes?: number;
+  /** The most bytes one key holds; its oldest entries go first. */
+  bytesPerKey?: number;
+}
+
+export interface Histories {
+  /** Record an act under `key` that has just been performed. Ends that key's redo. */
+  push(key: string, entry: KeyedEntry): void;
+  /**
+   * Undo the latest act under `key`. When it no longer applies as a whole it is dropped and the press
+   * does nothing else: one press, one visible result, which the caller says aloud.
+   */
+  undo(key: string): Promise<PressOutcome>;
+  redo(key: string): Promise<PressOutcome>;
+  state(key: string): HistoryState;
+  /** Every key holding anything, and its state. */
+  all(): Readonly<Record<string, HistoryState>>;
+  /** Of these keys, the one whose next act in `direction` is the latest: one order across several stacks. */
+  latest(keys: readonly string[], direction: 'undo' | 'redo'): string | undefined;
+  /** Tell every entry under `key` that records it names now have these ids. */
+  rename(key: string, ids: Readonly<Record<string, string>>): void;
+  /** Forget everything under `key`. */
+  clear(key: string): void;
+  /** Forget every key, as on signing out. */
+  clearAll(): void;
+}
+
+interface Stack {
+  past: (KeyedEntry & { seq: number })[];
+  future: (KeyedEntry & { seq: number })[];
+  used: number;
+  running: boolean;
+}
+
+const sizeOf = (stack: Stack) => [...stack.past, ...stack.future].reduce((sum, entry) => sum + (entry.size ?? 0), 0);
+
+/** Whether a replay wrote anything, and the ids it answered with. */
+function outcomeOf(result: ReplayOutcome): { applied: boolean; ids?: Readonly<Record<string, string>> } {
+  if (result === false) return { applied: false };
+  if (result && typeof result === 'object') return result;
+  return { applied: true };
+}
+
+/**
+ * A stack per key — a canvas, a template being edited, a theme — kept for the session, so leaving a
+ * canvas and coming back finds its undo where it was, and the editor's stack and a canvas's live side
+ * by side. The state of every key is one signal from the host's reactivity port.
+ *
+ * Entries are replayed all or nothing by whoever made them; this owns the order, the budgets and what
+ * a press does when the top entry no longer applies: it is dropped, and the press stops there.
+ */
+export function createHistories(signal: ReactivityPort['signal'], options: HistoriesOptions = {}): Histories {
+  const limit = options.limit ?? DEFAULT_LIMIT;
+  const maxKeys = options.keys ?? 32;
+  const maxBytes = options.bytes ?? 4_000_000;
+  const maxBytesPerKey = options.bytesPerKey ?? 512_000;
+  const [states, setStates] = signal<Readonly<Record<string, HistoryState>>>({});
+  const stacks = new Map<string, Stack>();
+  let seq = 0;
+  let clock = 0;
+
+  const top = <T>(list: T[]) => list[list.length - 1];
+  const stateOf = (stack: Stack): HistoryState => ({
+    canUndo: stack.past.length > 0,
+    canRedo: stack.future.length > 0,
+    undoLabel: top(stack.past)?.label ?? '',
+    redoLabel: top(stack.future)?.label ?? '',
+  });
+
+  function publish(): void {
+    const next: Record<string, HistoryState> = {};
+    for (const [key, stack] of stacks) if (stack.past.length || stack.future.length) next[key] = stateOf(stack);
+    setStates(next);
+  }
+
+  function stackOf(key: string): Stack {
+    let stack = stacks.get(key);
+    if (!stack) stacks.set(key, (stack = { past: [], future: [], used: 0, running: false }));
+    stack.used = ++clock;
+    return stack;
+  }
+
+  /** Hold the budgets: a key's oldest entries past its bytes, then the least recently used keys. */
+  function trim(): void {
+    for (const stack of stacks.values()) {
+      while (stack.past.length > limit) stack.past.shift();
+      while (stack.past.length > 1 && sizeOf(stack) > maxBytesPerKey) stack.past.shift();
+    }
+    const total = () => [...stacks.values()].reduce((sum, stack) => sum + sizeOf(stack), 0);
+    while (stacks.size > maxKeys || (stacks.size > 1 && total() > maxBytes)) {
+      const oldest = [...stacks.entries()].sort(([, a], [, b]) => a.used - b.used)[0];
+      if (!oldest) break;
+      stacks.delete(oldest[0]);
+    }
+  }
+
+  async function press(key: string, direction: 'undo' | 'redo'): Promise<PressOutcome> {
+    const stack = stacks.get(key);
+    if (!stack || stack.running) return { done: 'nothing' };
+    stack.used = ++clock;
+    const [from, to] = direction === 'undo' ? [stack.past, stack.future] : [stack.future, stack.past];
+    const entry = from.pop();
+    if (!entry) return { done: 'nothing' };
+    stack.running = true;
+    publish();
+    try {
+      const outcome = outcomeOf(await (direction === 'undo' ? entry.undo() : entry.redo()));
+      if (!outcome.applied) return { done: 'skipped', label: entry.label };
+      // Moved now, so `latest` orders it by when it was last replayed.
+      to.push({ ...entry, seq: ++seq });
+      if (outcome.ids && Object.keys(outcome.ids).length)
+        for (const other of [...stack.past, ...stack.future]) other.rename?.(outcome.ids);
+      return { done: 'applied', label: entry.label };
+    } catch (error) {
+      // What failed is not something pressing again fixes; the entry goes rather than blocking the stack.
+      console.error(`history: could not ${direction} "${entry.label}"`, error);
+      return { done: 'skipped', label: entry.label };
+    } finally {
+      stack.running = false;
+      publish();
+    }
+  }
+
+  return {
+    push(key, entry) {
+      const stack = stackOf(key);
+      stack.past.push({ ...entry, seq: ++seq });
+      // A new act of this agent's ends the future; a peer's write only makes entries not apply.
+      stack.future = [];
+      trim();
+      publish();
+    },
+    undo: (key) => press(key, 'undo'),
+    redo: (key) => press(key, 'redo'),
+    state: (key) => states()[key] ?? EMPTY,
+    all: () => states(),
+    latest(keys, direction) {
+      let best: { key: string; seq: number } | undefined;
+      for (const key of keys) {
+        const stack = stacks.get(key);
+        const next = stack && top(direction === 'undo' ? stack.past : stack.future);
+        if (next && (!best || next.seq > best.seq)) best = { key, seq: next.seq };
+      }
+      return best?.key;
+    },
+    rename(key, ids) {
+      const stack = stacks.get(key);
+      if (stack) for (const entry of [...stack.past, ...stack.future]) entry.rename?.(ids);
+    },
+    clear(key) {
+      if (!stacks.delete(key)) return;
+      publish();
+    },
+    clearAll() {
+      stacks.clear();
+      publish();
+    },
+  };
+}
