@@ -98,6 +98,11 @@ export async function speculateOperation(
 export interface SpeculationOptions {
   dataset: unknown;
   invoker: string;
+  /**
+   * Every DID that is the invoker, as the real run will be given them: a speculation matching
+   * authorship against the invoker alone would draw a refusal the real run does not give.
+   */
+  invokerDids?: readonly string[];
   invocationId: string;
   invokedAt: string;
   /** The host's predictions: what it holds, and what it has already predicted, are read first. */

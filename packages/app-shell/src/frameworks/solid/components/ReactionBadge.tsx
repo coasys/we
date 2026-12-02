@@ -105,8 +105,7 @@ export function ReactionBadge(props: {
     if (!record() || !typeId()) return;
     if (pretend()) return answerAs(pretend(), record(), value);
     const dataset = datasetStore.currentDataset()?.handle;
-    const invoker = sessionStore.me()?.did;
-    if (!dataset || !invoker) return;
+    if (!dataset) return;
     const target = { node: record(), signalType: typeId() };
     void operations
       .invoke(
@@ -114,7 +113,6 @@ export function ReactionBadge(props: {
         value === null ? target : { ...target, value },
         {
           dataset,
-          invoker,
           notify: (message) => toastService.error(message),
           failure: 'Could not record that reaction.',
         },

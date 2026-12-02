@@ -16,7 +16,7 @@ import { canvasChildren, operationRunner } from '../src/shared/stores/records/co
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { createRecordTree, type RecordTree } from '../src/shared/stores/records/tree';
 import { reactivityPorts } from './support/engines';
-import { testOperations } from './support/operations';
+import { runTestOperationsAs, testOperations } from './support/operations';
 
 const CANVAS = 'canvas-1';
 const SPINE = 'kind-1';
@@ -36,6 +36,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   function build(): { tree: RecordTree; canvas: RecordCanvas } {
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    runTestOperationsAs(sessionStore);
     let built!: { tree: RecordTree; canvas: RecordCanvas };
     disposers.push(
       reactivity.root(() => {
@@ -55,7 +56,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             datasets: () => [],
           } as never,
           operations: testOperations,
-          runOp: operationRunner(sessionStore, testOperations),
+          runOp: operationRunner(testOperations),
         };
         const shapeStore = { spaceShapes: () => [], shapesLoaded: () => true };
         const kinds = createRecordKinds({ ...context, shapeStore });

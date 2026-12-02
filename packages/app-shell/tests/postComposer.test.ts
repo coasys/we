@@ -83,7 +83,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           return invoke(name, args, opts);
         },
       },
-      invoker: () => ME,
       policy: () => options.policy,
       personOf: (did) => options.persons?.[did] ?? did,
       taskStates: () => options.states ?? [],

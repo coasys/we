@@ -334,7 +334,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   const datasetStore = deps.datasetStore;
   const session = deps.sessionStore;
   const { operations } = deps;
-  const runOp = operationRunner(session, operations);
+  const runOp = operationRunner(operations);
   const context = { reactivity, toasts, sessionStore: session, datasetStore, operations, runOp };
 
   const kinds = createRecordKinds({ ...context, shapeStore: deps.shapeStore });

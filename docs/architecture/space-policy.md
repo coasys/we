@@ -152,7 +152,9 @@ out from what it writes, is for.
   `core.setTaskWorkflowRule` also read the invoker's `admin` grant inside the operation and fail with
   `notAdmin` without a standing one, so they say why before anything is tried, and a host running them
   with no write check of WE's holds the rule as well. The grant names a person and the invoker is the
-  key they write with, so this holds where a person is one key.
+  key they write with, so the grant is matched against the invoker's person, the last of the
+  operation's `invokerDids`, as the write check matches roles by person. A grant under one of their
+  other keys does not count.
 - **What the space's own conversation is interpreted for** is whoever administers the space's to
   change as well: interpreting sends members' words to a model, so whether the messages typed outside
   calls are interpreted, and whether a new conversation starts out interpreted, is theirs.

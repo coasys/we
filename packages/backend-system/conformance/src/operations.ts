@@ -160,9 +160,16 @@ export interface OperationCase {
   /**
    * Somebody other than the invoker the dataset was seeded by, for a case about what may be done to
    * another person's records. Such a case ends before anything is written: the runner's agent is the
-   * only writer there is.
+   * only writer there is. One whose `invokerDids` names the file's invoker may write, since the
+   * runner's agent is then another of the invoker's keys.
    */
   invoker?: string;
+  /**
+   * Every DID that is the invoker, as a host binds them (`invokerDids`): the invoker's own key first,
+   * the person last. The file's invoker may be one of them, which is how a case says a record the
+   * runner's agent seeded was written on another of the invoker's devices. Absent: `[invoker]`.
+   */
+  invokerDids?: string[];
   invocationId: string;
   invokedAt: string;
   /**
@@ -237,6 +244,7 @@ export interface OperationVector {
   operation: string;
   args: Record<string, unknown>;
   invoker: string;
+  invokerDids?: string[];
   invocationId: string;
   invokedAt: string;
   concurrent?: SeedRecord[];
@@ -3325,6 +3333,118 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'ModelRun', fields: ['kind', 'model'], relations: [] },
     ],
   },
+  /*
+    Who the invoker is, across their devices (`invokerDids`). A grant names a person, so it is matched
+    against the person alone, the last of the list: not a grant under one of their other keys, a
+    revoked device's or one acting for them. Authorship is matched against the whole list, so a post
+    or a reply the runner's agent seeded — written, for these cases, on another of the invoker's
+    devices — is the invoker's own.
+  */
+  {
+    id: 'core-update-task-state-admin-grant-under-person',
+    note: 'core.updateTaskState changing a state’s approvals succeeds for an invoker whose person holds the admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:person' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invokerDids: [VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e0',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-admin-grant-under-other-person',
+    note: 'core.updateTaskState changing a state’s approvals fails as notAdmin when somebody else’s person holds the only admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invokerDids: [VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e1',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-admin-grant-under-revoked-device',
+    note: 'core.updateTaskState fails as notAdmin when the only admin grant is under another of the invoker’s keys, a revoked device’s, and not their person',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:old-laptop' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invokerDids: [VECTOR_INVOKER, 'did:example:old-laptop', 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e2',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-admin-grant-under-own-bot',
+    note: 'core.updateTaskState fails as notAdmin when the only admin grant is under a key acting for the invoker’s person, and not the person',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:my-bot' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invokerDids: [VECTOR_INVOKER, 'did:example:my-bot', 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e3',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-delete-post-own-from-other-device',
+    note: 'core.deletePost deletes a post the invoker wrote on another of their devices, with its blocks',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { children: ['urn:example:line'] },
+      },
+      { entity: 'TextBlock', id: 'urn:example:line', fields: { text: 'line' } },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [{ entity: 'TextBlock', id: 'urn:example:line' }] },
+    invoker: 'did:example:laptop',
+    invokerDids: ['did:example:laptop', VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e4',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-delete-post-own-reply-from-other-device',
+    note: 'core.deletePost deletes a post whose only reply the invoker wrote on another of their devices, rather than refusing it as othersBuiltOnIt, and leaves the reply',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { responses: ['urn:example:reply'] },
+      },
+      { entity: 'CollectionBlock', id: 'urn:example:reply', fields: { kind: 'reply', mode: 'document' } },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [] },
+    invoker: 'did:example:laptop',
+    invokerDids: ['did:example:laptop', VECTOR_INVOKER, 'did:example:person'],
+    invocationId: '00000000-0000-4000-8000-0000000000e5',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind'], relations: ['responses'] }],
+  },
 ];
 
 /** The suite's own operations a definition calls, by bare name, and their callees in turn. */
@@ -3651,6 +3771,7 @@ export async function runVector(
     const result = await runOperation(`${VECTOR_NAMESPACE}.${vector.operation}`, inbound(vector.args), {
       dataset: subject.dataset,
       invoker,
+      ...(vector.invokerDids ? { invokerDids: inbound(vector.invokerDids) } : {}),
       invocationId: vector.invocationId,
       invokedAt: vector.invokedAt,
       // The case's, never the host's: a dataset in a vector has the identity domain the file gives it.
@@ -3690,6 +3811,7 @@ export function vectorInput(c: OperationCase): VectorInput {
     operation: c.operation,
     args: c.args,
     invoker: c.invoker ?? VECTOR_INVOKER,
+    ...(c.invokerDids ? { invokerDids: c.invokerDids } : {}),
     invocationId: c.invocationId,
     invokedAt: c.invokedAt,
     ...(c.concurrent ? { concurrent: c.concurrent } : {}),

@@ -54,11 +54,7 @@ describe('the history contract', () => {
   it('shows a template its own keys only, by the names it gave them', () => {
     const store = historyStore();
     const record = (owner: string, key: string) =>
-      store.recorder(
-        { owner, key, label: 'move card' },
-        { dataset: 'ds-1', invoker: 'did:test:me' },
-        'core.editRecord',
-      )!({
+      store.recorder({ owner, key, label: 'move card' }, { dataset: 'ds-1' }, 'core.editRecord')!({
         inverse: { groups: [{ writes: [] }] },
         destroyed: false,
       });
@@ -76,7 +72,7 @@ describe('the history contract', () => {
     const toast = vi.fn();
     const store = historyStore(toast);
     // A run that recorded nothing to put back pushes nothing; one that destroyed something clears the key.
-    const done = store.recorder({ owner: 'we', key: 'k' }, { dataset: 'ds-1', invoker: 'did:test:me' }, 'core.x')!;
+    const done = store.recorder({ owner: 'we', key: 'k' }, { dataset: 'ds-1' }, 'core.x')!;
     done({ inverse: { groups: [{ writes: [] }] }, destroyed: false });
     expect(Object.keys(store.of())).toHaveLength(1);
     done({ inverse: null, destroyed: true });

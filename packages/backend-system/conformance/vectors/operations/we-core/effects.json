@@ -136,7 +136,7 @@
             "find": {
               "as": "adminGrants",
               "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "invoker" } }
+              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
             }
           },
           { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
@@ -1205,7 +1205,7 @@
               "as": "replies",
               "entity": "CollectionBlock",
               "scope": { "anchor": "CollectionBlock", "via": "responses", "anchorId": { "$": "post" } },
-              "where": { "author": { "not": { "$": "invoker" } } },
+              "where": { "author": { "not": { "$": "invokerDids" } } },
               "limit": 1
             }
           },
@@ -1215,7 +1215,7 @@
               "entity": "Involvement",
               "where": {
                 "node": { "$": "concat([post], (parts ?? []).map(p, p.id))" },
-                "author": { "not": { "$": "invoker" } }
+                "author": { "not": { "$": "invokerDids" } }
               },
               "limit": 1
             }
@@ -1234,7 +1234,7 @@
                     "as": "reactions",
                     "entity": "Signal",
                     "scope": { "anchor": "WeNode", "via": "signals", "anchorId": { "$": "node" } },
-                    "where": { "author": { "not": { "$": "invoker" } } },
+                    "where": { "author": { "not": { "$": "invokerDids" } } },
                     "limit": 1
                   }
                 },
@@ -1972,7 +1972,7 @@
             "find": {
               "as": "adminGrants",
               "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "invoker" } }
+              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
             }
           },
           { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
@@ -2325,7 +2325,7 @@
             "find": {
               "as": "adminGrants",
               "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "invoker" } }
+              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
             },
             "when": { "$": "owners.exists(o, o.root == collection)" }
           },
@@ -2812,7 +2812,7 @@
             "find": {
               "as": "adminGrants",
               "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "invoker" } }
+              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
             },
             "when": { "$": "autoInterpret == true || autoInterpret == false" }
           },
@@ -3067,7 +3067,7 @@
             "find": {
               "as": "adminGrants",
               "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "invoker" } }
+              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
             }
           },
           { "check": { "condition": { "$": "adminGrants.exists(g, !g.revokedAt)" }, "error": "notAdmin" } },
@@ -3591,7 +3591,7 @@
             "find": {
               "as": "adminGrants",
               "entity": "RoleGrant",
-              "where": { "role": "admin", "agent": { "$": "invoker" } }
+              "where": { "role": "admin", "agent": { "$": "last(invokerDids)" } }
             },
             "when": { "$": "(approvals ?? approverKind ?? evidence ?? null) != null" }
           },

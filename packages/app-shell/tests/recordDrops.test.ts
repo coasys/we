@@ -16,7 +16,7 @@ import { canvasChildren, operationRunner } from '../src/shared/stores/records/co
 import { createRecordDrops, type RecordDrops } from '../src/shared/stores/records/drops';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations } from './support/operations';
+import { runTestOperationsAs, testOperations } from './support/operations';
 
 const CANVAS = 'canvas-1';
 type Row = Record<string, unknown> & { id: string };
@@ -34,6 +34,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   function build(): { drops: RecordDrops; canvas: RecordCanvas } {
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    runTestOperationsAs(sessionStore);
     let built!: { drops: RecordDrops; canvas: RecordCanvas };
     disposers.push(
       reactivity.root(() => {
@@ -53,7 +54,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             datasets: () => [],
           } as never,
           operations: testOperations,
-          runOp: operationRunner(sessionStore, testOperations),
+          runOp: operationRunner(testOperations),
         };
         const kinds = createRecordKinds({
           ...context,

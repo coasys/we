@@ -312,7 +312,9 @@ const shapeStub = { spaceShapes: () => [], shapesLoaded: () => true };
 
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';
-import { testOperations } from './support/operations';
+import { runTestOperationsAs, testOperations } from './support/operations';
+
+runTestOperationsAs(sessionStub);
 
 /*
   Run once under each engine (Solid, the test port, Vue). Each store is built in a root of its own

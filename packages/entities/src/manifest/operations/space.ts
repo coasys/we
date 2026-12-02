@@ -136,8 +136,10 @@ const settingWritten = (settings: string) => {
   tried, and a host running it with no such check holds the rule as well. Reading the grants is
   allowed; an operation never writes them.
 
-  A grant names a person, and the invoker is the key they speak from, so this holds where a person is
-  one key.
+  A grant names a person, and the invoker is the key they speak from, so the grant is matched against
+  the invoker's person: the last of `invokerDids`. Only the person: a grant under one of their
+  devices, revoked or not, is not the person holding the role, and the write check, which judges
+  roles by person, would not count it either.
 */
 const ADMIN_ONLY = { notAdmin: 'Only whoever administers this space can change what moving work needs.' };
 
@@ -151,10 +153,10 @@ const ADMIN_ONLY_INTERPRETING = {
   notAdmin: 'Only whoever administers this space can change how its own conversation is interpreted.',
 };
 
-/** The invoker's standing grants of `admin`, and the check refusing an invoker with none. */
+/** The invoker's person's standing grants of `admin`, and the check refusing an invoker with none. */
 const adminOnly = (when?: string): OperationStep[] => [
   {
-    find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin', agent: { $: 'invoker' } } },
+    find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin', agent: { $: 'last(invokerDids)' } } },
     ...(when ? { when: { $: when } } : {}),
   },
   {

@@ -81,6 +81,14 @@ export interface RunOperationOptions {
   dataset: unknown;
   /** The agent the operation acts as — bound as `invoker`. */
   invoker: string;
+  /**
+   * Every DID that is the invoker — bound as `invokerDids`: the invoker's own key first and the person
+   * it speaks for last, with their other devices between, as `identity.ownDids` lists them. What an
+   * operation matches authorship against (a record written on the person's other device is theirs),
+   * and, by its last entry, a grant (which names the person). Absent, `[invoker]`: a host with one
+   * key per person.
+   */
+  invokerDids?: readonly string[];
   /** When it was invoked, as ISO text — bound as `invokedAt`. Now, unless a replay supplies the original. */
   invokedAt?: string;
   /** What the created records' ids derive from. A fresh UUID, unless a replay supplies the original. */
@@ -176,6 +184,8 @@ interface Run {
   batchId?: string;
   invocationId: string;
   invoker: string;
+  /** Every DID that is the invoker, the invoker's own key first and the person last. */
+  invokerDids: readonly string[];
   invokedAt: string;
   admitChosen?: (entity: string) => boolean;
   /**
@@ -241,6 +251,7 @@ export async function runOperation(
     dataset: options.dataset,
     invocationId: options.invocationId ?? crypto.randomUUID(),
     invoker: options.invoker,
+    invokerDids: invokerDidsOf(options),
     invokedAt: options.invokedAt ?? new Date().toISOString(),
     domain: once(() =>
       options.domain !== undefined ? Promise.resolve(options.domain || null) : identityDomainOf(options.dataset),
@@ -318,6 +329,7 @@ async function invoke(
 ): Promise<unknown> {
   const scope = new Map<string, unknown>(Object.entries(checkArgs(name, op, args, stepPath)));
   scope.set('invoker', run.invoker);
+  scope.set('invokerDids', run.invokerDids);
   scope.set('invokedAt', run.invokedAt);
   await runSteps(run, op, op.steps, scope, segments, `${stepPath}/steps`, 0);
   return op.returns === undefined ? undefined : resolve(op.returns, scope, `${stepPath}/returns`);
@@ -924,10 +936,26 @@ function entityIn(run: Run, entity: string): unknown {
 
 /**
  * Whether a value names the invoker: the one place the runner asks "is this me", for an `own` delete.
- * A key is its own person here, so it is the invoker's key and nothing else.
+ * Any DID that is the invoker counts — a record written on the person's other device is theirs, and
+ * so is one a device wrote while it spoke for them, revoked since or not.
  */
 function isInvoker(run: Run, value: unknown): boolean {
-  return value === run.invoker;
+  return typeof value === 'string' && run.invokerDids.includes(value);
+}
+
+/**
+ * The invoker's DIDs as a run binds them: the ones given, with the invoker first where the caller
+ * left it out, so the list always holds the key the writes are signed with; `[invoker]` when none
+ * are given. Refused when not a list of text, since a check reading it would otherwise answer
+ * wrongly rather than fail.
+ */
+function invokerDidsOf(options: RunOperationOptions): readonly string[] {
+  const given: unknown = options.invokerDids;
+  if (given === undefined) return [options.invoker];
+  if (!Array.isArray(given) || !given.every((did): did is string => typeof did === 'string' && did !== ''))
+    throw staticError('malformed', 'invokerDids is a list of DIDs');
+  const dids: string[] = given;
+  return dids.includes(options.invoker) ? [...dids] : [options.invoker, ...dids];
 }
 
 /** Whom an `own` delete asks a record to be the invoker's: who made it, or who the field it names is about. */

@@ -765,6 +765,14 @@
         "operations.t.steps.3.delete.unanswered",
         "operations.t.steps.3.delete.unanswered.0"
       ]
+    },
+    {
+      "id": "static.reserved-param-invoker-dids",
+      "check": 3,
+      "note": "a param named invokerDids, which every invocation binds, so no caller may supply it",
+      "operations": { "t": { "description": "A case.", "steps": [], "params": { "invokerDids": { "type": "list" } } } },
+      "refused": true,
+      "paths": ["operations.t.params.invokerDids"]
     }
   ]
 }

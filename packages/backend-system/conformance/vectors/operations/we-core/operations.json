@@ -6126,7 +6126,7 @@
                   "where": {
                     "author": {
                       "not": {
-                        "$": "invoker"
+                        "$": "invokerDids"
                       }
                     }
                   },
@@ -6143,7 +6143,7 @@
                     },
                     "author": {
                       "not": {
-                        "$": "invoker"
+                        "$": "invokerDids"
                       }
                     }
                   },
@@ -6182,7 +6182,7 @@
                         "where": {
                           "author": {
                             "not": {
-                              "$": "invoker"
+                              "$": "invokerDids"
                             }
                           }
                         },
@@ -6365,7 +6365,7 @@
                   "where": {
                     "author": {
                       "not": {
-                        "$": "invoker"
+                        "$": "invokerDids"
                       }
                     }
                   },
@@ -6382,7 +6382,7 @@
                     },
                     "author": {
                       "not": {
-                        "$": "invoker"
+                        "$": "invokerDids"
                       }
                     }
                   },
@@ -6421,7 +6421,7 @@
                         "where": {
                           "author": {
                             "not": {
-                              "$": "invoker"
+                              "$": "invokerDids"
                             }
                           }
                         },
@@ -6575,7 +6575,7 @@
                   "where": {
                     "author": {
                       "not": {
-                        "$": "invoker"
+                        "$": "invokerDids"
                       }
                     }
                   },
@@ -6592,7 +6592,7 @@
                     },
                     "author": {
                       "not": {
-                        "$": "invoker"
+                        "$": "invokerDids"
                       }
                     }
                   },
@@ -6631,7 +6631,7 @@
                         "where": {
                           "author": {
                             "not": {
-                              "$": "invoker"
+                              "$": "invokerDids"
                             }
                           }
                         },
@@ -6814,7 +6814,7 @@
                   "where": {
                     "author": {
                       "not": {
-                        "$": "invoker"
+                        "$": "invokerDids"
                       }
                     }
                   },
@@ -6831,7 +6831,7 @@
                     },
                     "author": {
                       "not": {
-                        "$": "invoker"
+                        "$": "invokerDids"
                       }
                     }
                   },
@@ -6870,7 +6870,7 @@
                         "where": {
                           "author": {
                             "not": {
-                              "$": "invoker"
+                              "$": "invokerDids"
                             }
                           }
                         },
@@ -7398,7 +7398,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -7604,7 +7604,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -7810,7 +7810,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -8007,7 +8007,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -8187,7 +8187,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 }
@@ -11285,7 +11285,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -11445,7 +11445,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -11602,7 +11602,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -11774,7 +11774,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -11939,7 +11939,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 },
@@ -12264,7 +12264,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 }
@@ -12373,7 +12373,7 @@
                   "where": {
                     "role": "admin",
                     "agent": {
-                      "$": "invoker"
+                      "$": "last(invokerDids)"
                     }
                   }
                 }
@@ -13730,6 +13730,1242 @@
             "id": "urn:uuid:86450be3-fc2b-882d-984e-96338f27d3b2",
             "kind": "connect",
             "model": "a model"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-task-state-admin-grant-under-person",
+      "note": "core.updateTaskState changing a state’s approvals succeeds for an invoker whose person holds the admin grant",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updateTaskState": {
+            "description": "Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true,
+                "description": "The state’s slug."
+              },
+              "name": {
+                "type": "string",
+                "description": "A new name; empty or absent keeps the old one."
+              },
+              "icon": {
+                "type": "string",
+                "description": "A glyph; empty clears it."
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour; empty clears it."
+              },
+              "semantic": {
+                "type": "string",
+                "description": "What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; anything else is ignored."
+              },
+              "approvals": {
+                "type": "number",
+                "description": "How many must agree to a move into it."
+              },
+              "approverKind": {
+                "type": "string",
+                "description": "The involvement kind whose holders’ approval counts; empty for anybody’s."
+              },
+              "evidence": {
+                "type": "json",
+                "description": "What must be there first, as the state stores it; empty clears it."
+              }
+            },
+            "errors": {
+              "unknownState": "This space has no state by that slug.",
+              "notAdmin": "Only whoever administers this space can change what moving work needs."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "named",
+                  "entity": "TaskState",
+                  "where": {
+                    "slug": {
+                      "$": "slug"
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(named) > 0"
+                  },
+                  "error": "unknownState"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin",
+                    "agent": {
+                      "$": "last(invokerDids)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "icon": {
+                      "$": "icon"
+                    },
+                    "color": {
+                      "$": "color"
+                    },
+                    "approvals": {
+                      "$": "approvals"
+                    },
+                    "approverKind": {
+                      "$": "approverKind"
+                    },
+                    "evidence": {
+                      "$": "evidence"
+                    }
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "name": {
+                      "$": "trim(name)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "trim(name ?? '') != ''"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "semantic": {
+                      "$": "semantic"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "semantic in ['open', 'active', 'blocked', 'done', 'cancelled']"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "TaskState",
+          "id": "urn:example:review",
+          "fields": {
+            "name": "Review",
+            "slug": "review",
+            "semantic": "active"
+          }
+        },
+        {
+          "entity": "RoleGrant",
+          "id": "urn:example:grant",
+          "fields": {
+            "role": "admin",
+            "agent": "did:example:person"
+          }
+        }
+      ],
+      "operation": "updateTaskState",
+      "args": {
+        "slug": "review",
+        "approvals": 2
+      },
+      "invoker": "did:example:invoker",
+      "invokerDids": ["did:example:invoker", "did:example:person"],
+      "invocationId": "00000000-0000-4000-8000-0000000000e0",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "TaskState",
+          "fields": ["name", "approvals"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "TaskState": [
+          {
+            "id": "urn:example:review",
+            "name": "Review",
+            "approvals": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-task-state-admin-grant-under-other-person",
+      "note": "core.updateTaskState changing a state’s approvals fails as notAdmin when somebody else’s person holds the only admin grant",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updateTaskState": {
+            "description": "Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true,
+                "description": "The state’s slug."
+              },
+              "name": {
+                "type": "string",
+                "description": "A new name; empty or absent keeps the old one."
+              },
+              "icon": {
+                "type": "string",
+                "description": "A glyph; empty clears it."
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour; empty clears it."
+              },
+              "semantic": {
+                "type": "string",
+                "description": "What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; anything else is ignored."
+              },
+              "approvals": {
+                "type": "number",
+                "description": "How many must agree to a move into it."
+              },
+              "approverKind": {
+                "type": "string",
+                "description": "The involvement kind whose holders’ approval counts; empty for anybody’s."
+              },
+              "evidence": {
+                "type": "json",
+                "description": "What must be there first, as the state stores it; empty clears it."
+              }
+            },
+            "errors": {
+              "unknownState": "This space has no state by that slug.",
+              "notAdmin": "Only whoever administers this space can change what moving work needs."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "named",
+                  "entity": "TaskState",
+                  "where": {
+                    "slug": {
+                      "$": "slug"
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(named) > 0"
+                  },
+                  "error": "unknownState"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin",
+                    "agent": {
+                      "$": "last(invokerDids)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "icon": {
+                      "$": "icon"
+                    },
+                    "color": {
+                      "$": "color"
+                    },
+                    "approvals": {
+                      "$": "approvals"
+                    },
+                    "approverKind": {
+                      "$": "approverKind"
+                    },
+                    "evidence": {
+                      "$": "evidence"
+                    }
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "name": {
+                      "$": "trim(name)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "trim(name ?? '') != ''"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "semantic": {
+                      "$": "semantic"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "semantic in ['open', 'active', 'blocked', 'done', 'cancelled']"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "TaskState",
+          "id": "urn:example:review",
+          "fields": {
+            "name": "Review",
+            "slug": "review",
+            "semantic": "active"
+          }
+        },
+        {
+          "entity": "RoleGrant",
+          "id": "urn:example:grant",
+          "fields": {
+            "role": "admin",
+            "agent": "did:example:ana"
+          }
+        }
+      ],
+      "operation": "updateTaskState",
+      "args": {
+        "slug": "review",
+        "approvals": 2
+      },
+      "invoker": "did:example:invoker",
+      "invokerDids": ["did:example:invoker", "did:example:person"],
+      "invocationId": "00000000-0000-4000-8000-0000000000e1",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "TaskState",
+          "fields": ["name", "approvals"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAdmin"
+        }
+      },
+      "records": {
+        "TaskState": [
+          {
+            "id": "urn:example:review",
+            "name": "Review",
+            "approvals": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-task-state-admin-grant-under-revoked-device",
+      "note": "core.updateTaskState fails as notAdmin when the only admin grant is under another of the invoker’s keys, a revoked device’s, and not their person",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updateTaskState": {
+            "description": "Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true,
+                "description": "The state’s slug."
+              },
+              "name": {
+                "type": "string",
+                "description": "A new name; empty or absent keeps the old one."
+              },
+              "icon": {
+                "type": "string",
+                "description": "A glyph; empty clears it."
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour; empty clears it."
+              },
+              "semantic": {
+                "type": "string",
+                "description": "What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; anything else is ignored."
+              },
+              "approvals": {
+                "type": "number",
+                "description": "How many must agree to a move into it."
+              },
+              "approverKind": {
+                "type": "string",
+                "description": "The involvement kind whose holders’ approval counts; empty for anybody’s."
+              },
+              "evidence": {
+                "type": "json",
+                "description": "What must be there first, as the state stores it; empty clears it."
+              }
+            },
+            "errors": {
+              "unknownState": "This space has no state by that slug.",
+              "notAdmin": "Only whoever administers this space can change what moving work needs."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "named",
+                  "entity": "TaskState",
+                  "where": {
+                    "slug": {
+                      "$": "slug"
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(named) > 0"
+                  },
+                  "error": "unknownState"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin",
+                    "agent": {
+                      "$": "last(invokerDids)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "icon": {
+                      "$": "icon"
+                    },
+                    "color": {
+                      "$": "color"
+                    },
+                    "approvals": {
+                      "$": "approvals"
+                    },
+                    "approverKind": {
+                      "$": "approverKind"
+                    },
+                    "evidence": {
+                      "$": "evidence"
+                    }
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "name": {
+                      "$": "trim(name)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "trim(name ?? '') != ''"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "semantic": {
+                      "$": "semantic"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "semantic in ['open', 'active', 'blocked', 'done', 'cancelled']"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "TaskState",
+          "id": "urn:example:review",
+          "fields": {
+            "name": "Review",
+            "slug": "review",
+            "semantic": "active"
+          }
+        },
+        {
+          "entity": "RoleGrant",
+          "id": "urn:example:grant",
+          "fields": {
+            "role": "admin",
+            "agent": "did:example:old-laptop"
+          }
+        }
+      ],
+      "operation": "updateTaskState",
+      "args": {
+        "slug": "review",
+        "approvals": 2
+      },
+      "invoker": "did:example:invoker",
+      "invokerDids": ["did:example:invoker", "did:example:old-laptop", "did:example:person"],
+      "invocationId": "00000000-0000-4000-8000-0000000000e2",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "TaskState",
+          "fields": ["name", "approvals"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAdmin"
+        }
+      },
+      "records": {
+        "TaskState": [
+          {
+            "id": "urn:example:review",
+            "name": "Review",
+            "approvals": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-update-task-state-admin-grant-under-own-bot",
+      "note": "core.updateTaskState fails as notAdmin when the only admin grant is under a key acting for the invoker’s person, and not the person",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "updateTaskState": {
+            "description": "Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.",
+            "params": {
+              "slug": {
+                "type": "string",
+                "required": true,
+                "description": "The state’s slug."
+              },
+              "name": {
+                "type": "string",
+                "description": "A new name; empty or absent keeps the old one."
+              },
+              "icon": {
+                "type": "string",
+                "description": "A glyph; empty clears it."
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour; empty clears it."
+              },
+              "semantic": {
+                "type": "string",
+                "description": "What it counts as, one of ['open', 'active', 'blocked', 'done', 'cancelled']; anything else is ignored."
+              },
+              "approvals": {
+                "type": "number",
+                "description": "How many must agree to a move into it."
+              },
+              "approverKind": {
+                "type": "string",
+                "description": "The involvement kind whose holders’ approval counts; empty for anybody’s."
+              },
+              "evidence": {
+                "type": "json",
+                "description": "What must be there first, as the state stores it; empty clears it."
+              }
+            },
+            "errors": {
+              "unknownState": "This space has no state by that slug.",
+              "notAdmin": "Only whoever administers this space can change what moving work needs."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "named",
+                  "entity": "TaskState",
+                  "where": {
+                    "slug": {
+                      "$": "slug"
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(named) > 0"
+                  },
+                  "error": "unknownState"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin",
+                    "agent": {
+                      "$": "last(invokerDids)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !g.revokedAt)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "icon": {
+                      "$": "icon"
+                    },
+                    "color": {
+                      "$": "color"
+                    },
+                    "approvals": {
+                      "$": "approvals"
+                    },
+                    "approverKind": {
+                      "$": "approverKind"
+                    },
+                    "evidence": {
+                      "$": "evidence"
+                    }
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "name": {
+                      "$": "trim(name)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "trim(name ?? '') != ''"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TaskState",
+                  "id": {
+                    "$": "first(named)"
+                  },
+                  "fields": {
+                    "semantic": {
+                      "$": "semantic"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "semantic in ['open', 'active', 'blocked', 'done', 'cancelled']"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "TaskState",
+          "id": "urn:example:review",
+          "fields": {
+            "name": "Review",
+            "slug": "review",
+            "semantic": "active"
+          }
+        },
+        {
+          "entity": "RoleGrant",
+          "id": "urn:example:grant",
+          "fields": {
+            "role": "admin",
+            "agent": "did:example:my-bot"
+          }
+        }
+      ],
+      "operation": "updateTaskState",
+      "args": {
+        "slug": "review",
+        "approvals": 2
+      },
+      "invoker": "did:example:invoker",
+      "invokerDids": ["did:example:invoker", "did:example:my-bot", "did:example:person"],
+      "invocationId": "00000000-0000-4000-8000-0000000000e3",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "TaskState",
+          "fields": ["name", "approvals"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAdmin"
+        }
+      },
+      "records": {
+        "TaskState": [
+          {
+            "id": "urn:example:review",
+            "name": "Review",
+            "approvals": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-delete-post-own-from-other-device",
+      "note": "core.deletePost deletes a post the invoker wrote on another of their devices, with its blocks",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "deletePost": {
+            "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply."
+              },
+              "parts": {
+                "type": "list",
+                "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "errors": {
+              "othersBuiltOnIt": "Others have replied to this, or are on or reacted to something in it. Delete it as a moderator, or ask them first."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "replies",
+                  "entity": "CollectionBlock",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "responses",
+                    "anchorId": {
+                      "$": "post"
+                    }
+                  },
+                  "where": {
+                    "author": {
+                      "not": {
+                        "$": "invokerDids"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "find": {
+                  "as": "involved",
+                  "entity": "Involvement",
+                  "where": {
+                    "node": {
+                      "$": "concat([post], (parts ?? []).map(p, p.id))"
+                    },
+                    "author": {
+                      "not": {
+                        "$": "invokerDids"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(replies) == 0 && count(involved) == 0"
+                  },
+                  "error": "othersBuiltOnIt"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "concat([post], (parts ?? []).map(p, p.id))"
+                  },
+                  "as": "node",
+                  "key": {
+                    "$": "node"
+                  },
+                  "steps": [
+                    {
+                      "find": {
+                        "as": "reactions",
+                        "entity": "Signal",
+                        "scope": {
+                          "anchor": "WeNode",
+                          "via": "signals",
+                          "anchorId": {
+                            "$": "node"
+                          }
+                        },
+                        "where": {
+                          "author": {
+                            "not": {
+                              "$": "invokerDids"
+                            }
+                          }
+                        },
+                        "limit": 1
+                      }
+                    },
+                    {
+                      "check": {
+                        "condition": {
+                          "$": "count(reactions) == 0"
+                        },
+                        "error": "othersBuiltOnIt"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "parts ?? []"
+                  },
+                  "as": "part",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "part.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "part.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "delete": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "own": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document"
+          },
+          "relations": {
+            "children": ["urn:example:line"]
+          }
+        },
+        {
+          "entity": "TextBlock",
+          "id": "urn:example:line",
+          "fields": {
+            "text": "line"
+          }
+        }
+      ],
+      "operation": "deletePost",
+      "args": {
+        "post": "urn:example:post",
+        "parts": [
+          {
+            "entity": "TextBlock",
+            "id": "urn:example:line"
+          }
+        ]
+      },
+      "invoker": "did:example:laptop",
+      "invokerDids": ["did:example:laptop", "did:example:invoker", "did:example:person"],
+      "invocationId": "00000000-0000-4000-8000-0000000000e4",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "TextBlock",
+          "fields": ["text"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [],
+        "TextBlock": []
+      }
+    },
+    {
+      "id": "core-delete-post-own-reply-from-other-device",
+      "note": "core.deletePost deletes a post whose only reply the invoker wrote on another of their devices, rather than refusing it as othersBuiltOnIt, and leaves the reply",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "deletePost": {
+            "description": "Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.",
+            "params": {
+              "post": {
+                "type": "string",
+                "required": true,
+                "description": "The post, message or reply."
+              },
+              "parts": {
+                "type": "list",
+                "description": "Its blocks, each { entity, id }; absent or empty, the host reads them before it runs."
+              }
+            },
+            "serial": {
+              "$": "'post ' + post"
+            },
+            "errors": {
+              "othersBuiltOnIt": "Others have replied to this, or are on or reacted to something in it. Delete it as a moderator, or ask them first."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "replies",
+                  "entity": "CollectionBlock",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "responses",
+                    "anchorId": {
+                      "$": "post"
+                    }
+                  },
+                  "where": {
+                    "author": {
+                      "not": {
+                        "$": "invokerDids"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "find": {
+                  "as": "involved",
+                  "entity": "Involvement",
+                  "where": {
+                    "node": {
+                      "$": "concat([post], (parts ?? []).map(p, p.id))"
+                    },
+                    "author": {
+                      "not": {
+                        "$": "invokerDids"
+                      }
+                    }
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "count(replies) == 0 && count(involved) == 0"
+                  },
+                  "error": "othersBuiltOnIt"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "concat([post], (parts ?? []).map(p, p.id))"
+                  },
+                  "as": "node",
+                  "key": {
+                    "$": "node"
+                  },
+                  "steps": [
+                    {
+                      "find": {
+                        "as": "reactions",
+                        "entity": "Signal",
+                        "scope": {
+                          "anchor": "WeNode",
+                          "via": "signals",
+                          "anchorId": {
+                            "$": "node"
+                          }
+                        },
+                        "where": {
+                          "author": {
+                            "not": {
+                              "$": "invokerDids"
+                            }
+                          }
+                        },
+                        "limit": 1
+                      }
+                    },
+                    {
+                      "check": {
+                        "condition": {
+                          "$": "count(reactions) == 0"
+                        },
+                        "error": "othersBuiltOnIt"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "parts ?? []"
+                  },
+                  "as": "part",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": {
+                          "$": "part.entity"
+                        },
+                        "oneOf": [
+                          {
+                            "category": "blockable"
+                          }
+                        ],
+                        "id": {
+                          "$": "part.id"
+                        },
+                        "own": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "delete": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "post"
+                  },
+                  "own": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:post",
+          "fields": {
+            "kind": "post",
+            "mode": "document"
+          },
+          "relations": {
+            "responses": ["urn:example:reply"]
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:reply",
+          "fields": {
+            "kind": "reply",
+            "mode": "document"
+          }
+        }
+      ],
+      "operation": "deletePost",
+      "args": {
+        "post": "urn:example:post",
+        "parts": []
+      },
+      "invoker": "did:example:laptop",
+      "invokerDids": ["did:example:laptop", "did:example:invoker", "did:example:person"],
+      "invocationId": "00000000-0000-4000-8000-0000000000e5",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["responses"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:reply",
+            "kind": "reply"
           }
         ]
       }

@@ -311,7 +311,7 @@ import { createSpaceStore, type SpaceStore } from '../src/shared/stores/SpaceSto
 import { createTemplateStore } from '../src/shared/stores/TemplateStore';
 import { createThemeParts, createThemeStore } from '../src/shared/stores/ThemeStore';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
 
 provideSeed({ name: 'test', modules: [] } as never);
 
@@ -354,6 +354,8 @@ function mountShell(): Stores {
       firstScreen,
       accountStore,
     });
+    // The test operations run as this session, as a composition's run as its own.
+    runTestOperationsAs(sessionStore);
     // Setting up an account asks it whether there is an AI question, as the real order has it.
     const runtimeStore = createRuntimeStore({
       reactivity: solidReactivity,

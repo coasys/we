@@ -13,7 +13,7 @@ import { createRecordConnections, type RecordConnections } from '../src/shared/s
 import { operationRunner } from '../src/shared/stores/records/context';
 import { createRecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
 
 /** Ask this check before every write, in place of the one this file registered before. */
 let releaseWriteCheck = (): void => {};
@@ -45,6 +45,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   function build(): RecordConnections {
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    runTestOperationsAs(sessionStore);
     let connections!: RecordConnections;
     disposers.push(
       reactivity.root(() => {
@@ -59,7 +60,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             datasets: () => [],
           } as never,
           operations: testOperations,
-          runOp: operationRunner(sessionStore, testOperations),
+          runOp: operationRunner(testOperations),
         };
         const kinds = createRecordKinds({
           ...context,

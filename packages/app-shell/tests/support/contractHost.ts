@@ -959,8 +959,8 @@ export function compose(
           throw new Error(`${name}: "${options.dataset}" names no dataset this host holds`);
         const dataset = named ?? registry.datasetStore.currentDataset()?.handle;
         if (!invoker || !dataset) throw new Error(`${name} has nobody signed in, or no space to run in`);
-        const recordUndo = registry.historyStore.recorder(options?.history, { dataset, invoker }, name);
-        return registry.operations.invoke(name, params, { dataset, invoker, ...(recordUndo ? { recordUndo } : {}) });
+        const recordUndo = registry.historyStore.recorder(options?.history, { dataset }, name);
+        return registry.operations.invoke(name, params, { dataset, ...(recordUndo ? { recordUndo } : {}) });
       },
     };
     const withOps = { ...registry, ops } as unknown as Stores;
