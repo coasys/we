@@ -102,10 +102,10 @@ vertical('V1 space: create, invite, join', (v) => {
     ]) {
       facts[name] = {
         state: await who.client.perspective
-          .byUUID(own.uuid)
+          .byUUID(own?.uuid)
           .then((p) => p?.state ?? null)
           .catch((e) => `unreadable: ${e.message}`),
-        otherAgents: await who.client.neighbourhood.otherAgents(own.uuid).catch((e) => `unreadable: ${e.message}`),
+        otherAgents: await who.client.neighbourhood.otherAgents(own?.uuid).catch((e) => `unreadable: ${e.message}`),
       };
     }
     return facts;
