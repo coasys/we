@@ -13,6 +13,7 @@ import type { FileData, InvolvementSemantic, MutedAgent, Space } from '@we/entit
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView } from '@we/schema-shared';
 
+import type { MentionRow } from '../containerActivity';
 import type { FirstScreen } from '../firstScreen';
 import type { InvolvementTypeView } from '../involvements';
 import type { SettingRow, SettingValue } from '../moduleSettings';
@@ -26,6 +27,7 @@ import type { LocationData } from '../spaceSync';
 import type { TaskWorkflowLive } from '../taskWorkflowLive';
 import type { Toasts } from '../toasts';
 import type { AppDataset } from './DatasetStore';
+import type { ProfileStore } from './ProfileStore';
 import { createCallExports } from './space/callExports';
 import { createSpaceContent, type SpaceContentDeps } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
@@ -339,8 +341,13 @@ export interface SpaceStore {
    * most recent. A backend without references falls back to filtering the space's containers, which
    * misses lines.
    */
-  /** `createdAt` is the backend's comparable timestamp, in epoch milliseconds. */
-  myMentions: Accessor<{ id: string; author: string; createdAt: number }[]>;
+  /**
+   * `createdAt` is the backend's comparable timestamp, in epoch milliseconds. `author` is
+   * the device that signed. `verdict` is present only where the backend could not confirm that
+   * device spoke for its person — `cantCheck` or `flagged`, which a byline draws as a quiet mark
+   * (`agentByline({ verdict })`); a refused signature is never a row at all.
+   */
+  myMentions: Accessor<MentionRow[]>;
   /**
    * Put a file somewhere the space can reference, and return the URL that points at it.
    *
@@ -633,7 +640,7 @@ export interface SpaceStoreDeps {
   datasetStore: SpaceDatasets;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: SpaceContext['operations'];
-  profileStore: SpaceDetailsDeps['profileStore'];
+  profileStore: SpaceDetailsDeps['profileStore'] & Pick<ProfileStore, 'didsOf'>;
   recordStore: SpaceTaskStatesDeps['recordStore'] & SpaceContentDeps['recordStore'];
   routeStore: SpaceListDeps['routeStore'] & SpaceNavigationDeps['routeStore'];
   shapeStore: SpaceListDeps['shapeStore'] & SpaceExtractionDeps['shapeStore'];
@@ -759,7 +766,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   });
 
   // What is new to this agent in each space, and who it has muted.
-  const unread = createSpaceUnread(ctx);
+  const unread = createSpaceUnread({ ...ctx, persons: profileStore });
 
   // What people make in each space: posts, boards and files, and where content with no other home lives.
   const content = createSpaceContent({

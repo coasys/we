@@ -9,6 +9,7 @@
 import type { AgentProfileSummary } from '@we/backend-shared';
 import { compressImageToFileData, type FileData, LocationBlock, Space } from '@we/entities';
 
+import { onePerPerson } from '../../personProfile';
 import { removeSpaceFromParent, spaceSelfWhere, syncSpaceToParent } from '../../spaceSync';
 import type { ProfileStore } from '../ProfileStore';
 import type { SpaceStore } from '../SpaceStore';
@@ -19,7 +20,7 @@ import type { SpaceMetaUpdate } from './types';
 import type { SpaceWrites } from './writes';
 
 export interface SpaceDetailsDeps extends SpaceContext {
-  profileStore: Pick<ProfileStore, 'profiles' | 'fetchProfile'>;
+  profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile' | 'personOf'>;
   spaces: Pick<SpaceList, 'heldSpace'> & { members: Pick<SpaceList['members'], 'updateSpaceInCache'> };
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
   writes: Pick<SpaceWrites, 'writeSpaceFields'>;
@@ -44,7 +45,8 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
   const { currentSpace } = onScreen;
   const { writeSpaceFields } = writes;
 
-  const [memberDids, setMemberDids] = reactivity.signal<string[]>([]);
+  /** The DIDs the backend lists as members: one per device that joined. */
+  const [memberKeys, setMemberDids] = reactivity.signal<string[]>([]);
 
   /**
    * What the space's record stores for a picture the person chose: compressed, and an avatar sized
@@ -169,12 +171,22 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
       });
   });
 
-  // The members whose profiles have arrived, in the order the backend listed them.
-  const members = memo<AgentProfileSummary[]>(() => {
-    const cached = profileStore.profiles();
-    return memberDids()
-      .map((did) => cached.find((a) => a.did === did))
-      .filter((a): a is AgentProfileSummary => a != null);
+  /*
+    The member keys as people: one entry per person, its `did` the person and its `devices` the keys
+    that joined for them, so somebody on two computers is one member. A key whose profile has not
+    arrived is left out until it does, in the order the backend listed them.
+  */
+  const members = memo<AgentProfileSummary[]>(() => onePerPerson(memberKeys(), profileStore.profileFor));
+
+  /*
+    The members as `identity.memberDids` lists them: one DID per person, the person's own once a
+    device that joined is resolved to them, in the order the backend listed them. Held as one string,
+    so a resolution that changes nothing hands back the same list.
+  */
+  const memberKey = memo(() => [...new Set(memberKeys().map((did) => profileStore.personOf(did)))].join('\n'));
+  const memberDids = memo(() => {
+    const key = memberKey();
+    return key ? key.split('\n') : [];
   });
 
   const storeMembers: Pick<

@@ -63,8 +63,8 @@ name and cannot check one only known at run time.
 Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts) (`QueryToken`),
 [`zodSchemas.ts`](../../../packages/schema-system/shared/src/zodSchemas.ts) (`zQuery`),
 [`query.ts`](../../../packages/schema-system/shared/src/propResolvers/query.ts) (`resolveQueryProp`),
-[`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts) (`compileQuery`),
-[`queryRouting.ts`](../../../packages/backend-system/shared/src/queryRouting.ts).
+[`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts) (`compileQuery`),
+[`queryRouting.ts`](../../../packages/query/src/queryRouting.ts).
 Pinned by: `query-compile.json` family `q`; [`query.test.ts`](../../../packages/schema-system/shared/src/propResolvers/query.test.ts).
 
 ## Where
@@ -103,12 +103,12 @@ and `find()` every operator works on every host.
 
 ---
 
-Implemented by: [`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts)
-(`translateWhere`), [`whereMatch.ts`](../../../packages/backend-system/shared/src/whereMatch.ts),
+Implemented by: [`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts)
+(`translateWhere`), [`whereMatch.ts`](../../../packages/query/src/whereMatch.ts),
 [`where.ts`](../../../packages/schema-system/expressions/src/where.ts),
-[`queryCapabilities.ts`](../../../packages/backend-system/shared/src/queryCapabilities.ts).
+[`queryCapabilities.ts`](../../../packages/query/src/queryCapabilities.ts).
 Pinned by: `query.core.where-*`; `query-compile.json` (`q.where`, `q.where-in`, `q.where-ops`);
-[`whereMatch.test.ts`](../../../packages/backend-system/shared/src/whereMatch.test.ts); the backend
+[`whereMatch.test.ts`](../../../packages/query/src/whereMatch.test.ts); the backend
 conformance suite's empty-value cases.
 
 ## Order and limits
@@ -131,7 +131,7 @@ order.
 
 ---
 
-Implemented by: [`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts)
+Implemented by: [`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts)
 (`translateOrder`, `compileQuery`).
 Pinned by: `query.core.order-*`, `query.core.limit*`, `query.core.offset-without-limit`;
 `query-compile.json` (`q.order-limit`).
@@ -165,8 +165,8 @@ An ordered to-many relation comes back in its stored order.
 
 ---
 
-Implemented by: [`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts)
-(`translateInclude`), [`queryEngine.ts`](../../../packages/backend-system/shared/src/queryEngine.ts)
+Implemented by: [`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts)
+(`translateInclude`), [`queryEngine.ts`](../../../packages/query/src/queryEngine.ts)
 (`hydrate`).
 Pinned by: `query.core.include-*`, `query.core.projection-*`; `query-compile.json` (`q.include`).
 
@@ -179,8 +179,8 @@ always comes. A field left out reads as no value. Without `select` a row carries
 
 ---
 
-Implemented by: [`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts)
-(`compileQuery`), [`queryEngine.ts`](../../../packages/backend-system/shared/src/queryEngine.ts).
+Implemented by: [`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts)
+(`compileQuery`), [`queryEngine.ts`](../../../packages/query/src/queryEngine.ts).
 Pinned by: `query.core.select*`, `query.core.include-select`.
 
 ## Several entities
@@ -199,9 +199,9 @@ _Level: core._
 
 ---
 
-Implemented by: [`queryUnion.ts`](../../../packages/backend-system/shared/src/queryUnion.ts).
+Implemented by: [`entityRows.ts`](../../../packages/query/src/entityRows.ts).
 Pinned by: `query.core.entities-*`;
-[`queryUnion.test.ts`](../../../packages/backend-system/shared/src/queryUnion.test.ts);
+[`entityRows.test.ts`](../../../packages/query/src/entityRows.test.ts);
 `query-compile.json` (`q.expr-entity`).
 
 ## Refusal
@@ -219,11 +219,11 @@ listed with the reason and run inverted, so a gap that closes is noticed.
 
 ---
 
-Implemented by: [`queryRouting.ts`](../../../packages/backend-system/shared/src/queryRouting.ts),
-[`queryCapabilities.ts`](../../../packages/backend-system/shared/src/queryCapabilities.ts).
+Implemented by: [`queryRouting.ts`](../../../packages/query/src/queryRouting.ts),
+[`queryCapabilities.ts`](../../../packages/query/src/queryCapabilities.ts).
 Pinned by: `query.core.offset-without-limit`, `query.core.entities-offset`;
-[`queryRouting.test.ts`](../../../packages/backend-system/shared/src/queryRouting.test.ts),
-[`queryCapabilities.test.ts`](../../../packages/backend-system/shared/src/queryCapabilities.test.ts).
+[`queryRouting.test.ts`](../../../packages/query/src/queryRouting.test.ts),
+[`queryCapabilities.test.ts`](../../../packages/query/src/queryCapabilities.test.ts).
 
 ## Scope
 
@@ -259,10 +259,10 @@ holds the query's entity.
 
 ---
 
-Implemented by: [`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts),
-[`queryIR.ts`](../../../packages/backend-system/shared/src/queryIR.ts) (`Scope`),
-[`queryEngine.ts`](../../../packages/backend-system/shared/src/queryEngine.ts) (`scopeRows`),
-[`queryCapabilities.ts`](../../../packages/backend-system/shared/src/queryCapabilities.ts)
+Implemented by: [`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts),
+[`queryIR.ts`](../../../packages/query/src/queryIR.ts) (`Scope`),
+[`queryEngine.ts`](../../../packages/query/src/queryEngine.ts) (`scopeRows`),
+[`queryCapabilities.ts`](../../../packages/query/src/queryCapabilities.ts)
 (`boundedTraversal`).
 Pinned by: `query.traversal.*`; `query-compile.json` (`q.scope`, `q.everything`); the scope cases
 of the [operations vectors](../operations/conformance.md#the-cases) (`find-scope-levels`,
@@ -288,8 +288,8 @@ the same.
 
 ---
 
-Implemented by: [`queryCompiler.ts`](../../../packages/backend-system/shared/src/queryCompiler.ts)
-(`translateInclude`), [`queryEngine.ts`](../../../packages/backend-system/shared/src/queryEngine.ts)
+Implemented by: [`queryCompiler.ts`](../../../packages/query/src/queryCompiler.ts)
+(`translateInclude`), [`queryEngine.ts`](../../../packages/query/src/queryEngine.ts)
 (`computeAggregate`).
 Pinned by: `query.aggregates.*`.
 
@@ -304,12 +304,12 @@ a record it includes, or what a relation it counts or walks holds. A query read 
 answer it was given.
 
 The handle a backend hands over for this is the one in
-[`liveQuery.ts`](../../../packages/backend-system/shared/src/liveQuery.ts): a first result, a snapshot,
+[`liveQuery.ts`](../../../packages/query/src/liveQuery.ts): a first result, a snapshot,
 a subscription and a way to stop.
 
 ---
 
-Implemented by: [`liveQuery.ts`](../../../packages/backend-system/shared/src/liveQuery.ts)
+Implemented by: [`liveQuery.ts`](../../../packages/query/src/liveQuery.ts)
 (`LiveQuery`, `createLiveQuery`, `combineLiveQueries`).
 Pinned by: `query.live.*`; the backend conformance suite's live cases.
 
@@ -327,7 +327,7 @@ record's own, as `id` is, so an entity MUST NOT declare a field of either name: 
 
 ---
 
-Implemented by: [`whereMatch.ts`](../../../packages/backend-system/shared/src/whereMatch.ts).
+Implemented by: [`whereMatch.ts`](../../../packages/query/src/whereMatch.ts).
 Pinned by: `query.provenance.*`.
 
 ## Unresolved operands and `when`

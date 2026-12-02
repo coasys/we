@@ -189,7 +189,7 @@ schema, `OPERATION_CATEGORIES`, `inCategory`), the reference implementations of 
 [`connectionKey.ts`](../../../packages/app-shell/src/shared/kernels/connectionKey.ts) (`connectionKey`: a
 connection's stored key),
 [`recordContract.ts`](../../../packages/backend-system/shared/src/recordContract.ts) (`WriteValue`,
-`json` properties), [`whereMatch.ts`](../../../packages/backend-system/shared/src/whereMatch.ts)
+`json` properties), [`whereMatch.ts`](../../../packages/query/src/whereMatch.ts)
 (`isAbsent`), [`registry.ts`](../../../packages/entities/src/operations/registry.ts)
 (`categoryMembers`).
 Pinned by: [`treeRanks.json`](../../../packages/app-shell/src/shared/kernels/vectors/treeRanks.json)

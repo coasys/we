@@ -29,7 +29,19 @@
  *
  * Holders who have left the space are still listed, from their cached profile where there is one,
  * so a card never ticks somebody the menu cannot untick.
+ *
+ * ## One row per person
+ *
+ * `members` is one DID per person (`identity.memberDids`), while an involvement names whichever DID
+ * it was written under — one of a person's devices, or the person. A holder is found by the person
+ * the host says that DID speaks for (`host.personOf`), so somebody who took the work on their laptop
+ * is ticked on their one row, and the row's `id` is the DID the involvement holds — what unticking
+ * has to remove. A row nobody holds offers the member's DID; "Assign to me" offers this device.
+ * `me` is `identity.ownDids`, so the viewer is the viewer from any of their devices.
  */
+import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
+
+import { selfDids } from '../personProfile';
 import { involvement, type InvolvementKindInput, type InvolvementRowInput, TONE_BY_SEMANTIC } from './involvement';
 
 interface Member {
@@ -56,18 +68,23 @@ export interface InvolvementMenuOptions {
   members?: string[] | null;
   /** `identity.profiles`: who each member is, and somebody who holds a part and is no longer one. */
   profiles?: Member[] | null;
-  /** The viewer's DID. */
-  me?: string | null;
+  /** The viewer: `identity.ownDids` (this device first), or one DID. */
+  me?: string | readonly string[] | null;
   /** A name somebody said for who should do it — `TaskBlock.assignee`. See above. */
   said?: string | null;
 }
 
 const asRows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
-export function involvementMenu(options: InvolvementMenuOptions | null | undefined): unknown[] {
+export function involvementMenu(
+  options: InvolvementMenuOptions | null | undefined,
+  host: FunctionHost = NO_FUNCTION_HOST,
+): unknown[] {
   const node = options?.node ?? '';
   const entity = options?.entity ?? '';
-  const me = options?.me ?? '';
+  const self = selfDids(options?.me);
+  // This device: what "Assign to me" writes, as every other write from here is signed by it.
+  const me = [...self][0] ?? '';
   if (!node) return [];
 
   const kinds = asRows<Kind>(options?.types).filter(
@@ -84,28 +101,40 @@ export function involvementMenu(options: InvolvementMenuOptions | null | undefin
   }).byNode[node];
   const holdersOf = (slug: string) => (on?.people ?? []).filter((p) => p.kind === slug).map((p) => p.did);
 
+  const personOf = (did: string) => host.personOf(did) || did;
+  // `identity.profiles` answers any DID, a device's included, with its person's profile.
   const profiles = new Map(asRows<Member>(options?.profiles).map((p) => [p.did, p]));
-  // A member is offered once their profile has arrived, as the space's people are listed elsewhere.
+  // A member is offered once their profile has arrived, as the space's people are listed elsewhere:
+  // one row per person, keyed by the person.
   const members = new Map<string, Member>();
   for (const did of asRows<string>(options?.members)) {
     const profile = typeof did === 'string' ? profiles.get(did) : undefined;
-    if (profile) members.set(did, profile);
+    if (profile && !members.has(personOf(did))) members.set(personOf(did), { ...profile, did });
   }
+  const memberRows = [...members.values()];
   // Somebody holding a part who has since left is still somebody the menu has to be able to untick.
   for (const person of on?.people ?? []) {
-    if (!members.has(person.did)) members.set(person.did, profiles.get(person.did) ?? { did: person.did });
+    const key = personOf(person.did);
+    if (!members.has(key)) members.set(key, { ...(profiles.get(person.did) ?? {}), did: person.did });
   }
+  const rowOf = (did: string) => members.get(personOf(did));
+  const isMe = (member: Member) => self.has(member.did) || self.has(personOf(member.did));
+  const writeAs = (member: Member) => member.did;
 
   const nameOf = (member: Member) => member.name || `${member.did.slice(0, 16)}…`;
   const byName = [...members.values()].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
 
   const groups = kinds.map((kind) => {
-    const holders = holdersOf(kind.slug);
-    const held = new Set(holders);
+    // Each holding row's member, with the DID it is held under — one row per person.
+    const heldAs = new Map<Member, string>();
+    for (const did of holdersOf(kind.slug)) {
+      const member = rowOf(did);
+      if (member && !heldAs.has(member)) heldAs.set(member, did);
+    }
     const ordered = [
-      ...holders.map((did) => members.get(did)!).filter(Boolean),
-      ...byName.filter((m) => !held.has(m.did) && m.did === me),
-      ...byName.filter((m) => !held.has(m.did) && m.did !== me),
+      ...heldAs.keys(),
+      ...byName.filter((m) => !heldAs.has(m) && isMe(m)),
+      ...byName.filter((m) => !heldAs.has(m) && !isMe(m)),
     ];
     const tone = TONE_BY_SEMANTIC[kind.semantic ?? ''] ?? '';
     return {
@@ -116,18 +145,19 @@ export function involvementMenu(options: InvolvementMenuOptions | null | undefin
       collapsed: false,
       items: ordered.map((member) => ({
         type: 'toggle',
-        id: member.did,
+        id: heldAs.get(member) ?? (isMe(member) ? me : writeAs(member)),
         kind: kind.slug,
-        label: member.did === me ? `${nameOf(member)} (you)` : nameOf(member),
-        checked: held.has(member.did),
+        label: isMe(member) ? `${nameOf(member)} (you)` : nameOf(member),
+        checked: heldAs.has(member),
         avatar: { image: member.avatar ?? '', hash: member.did, tone },
       })),
     };
   });
 
   const doing = kinds.find((kind) => kind.semantic === 'responsible');
+  const amMember = memberRows.some(isMe);
   const takeIt =
-    doing && me && members.has(me) && !holdersOf(doing.slug).includes(me)
+    doing && me && amMember && !holdersOf(doing.slug).some((did) => self.has(did))
       ? [{ id: me, kind: doing.slug, label: 'Assign to me', icon: 'user-circle-plus' }]
       : [];
 
@@ -139,10 +169,10 @@ export function involvementMenu(options: InvolvementMenuOptions | null | undefin
       })
     : [];
   const suggestion =
-    doing && named.length === 1 && named[0].did !== me && holdersOf(doing.slug).length === 0
+    doing && named.length === 1 && !isMe(named[0]) && holdersOf(doing.slug).length === 0
       ? [
           {
-            id: named[0].did,
+            id: writeAs(named[0]),
             kind: doing.slug,
             label: `Assign ${nameOf(named[0])} — named in the conversation`,
             avatar: { image: named[0].avatar ?? '', hash: named[0].did, tone: '' },
