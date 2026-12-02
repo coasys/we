@@ -220,6 +220,7 @@ Creates one record.
 | `fields`   | yes                         | An object of field name to value, or one expression giving the whole object.                                                                                                                                                                         |
 | `parent`   | no                          | `{ "id": value, "relation": name, "entity"?: name }`: a record this one is created under, through the parent's to-many relation `relation`. `entity` names the parent's entity where the relation's name alone does not decide it. `id` is required. |
 | `identity` | no                          | A literal non-empty list of field names: the record's **identity**. Its id derives from the entity and these fields' values rather than from the invocation ([Identity ids](execution.md#identity-ids)).                                             |
+| `inverse`  | no                          | `true`: a run asked for its inverse may record deleting this record again as what undoes it ([Inverses](execution.md#inverses)). The entity MUST be a literal [leaf](#leaves).                                                                       |
 
 `fields` MUST NOT name `id`: a created record's id is derived ([Ids](execution.md#ids)). The same
 holds for `update`.
@@ -250,18 +251,37 @@ Edits one record's fields.
 
 ### `delete`
 
-| Key      | Required                    | Value                                                                                             |
-| -------- | --------------------------- | ------------------------------------------------------------------------------------------------- |
-| `entity` | yes                         | An entity.                                                                                        |
-| `oneOf`  | with an expression `entity` | See [Chosen entities](#chosen-entities).                                                          |
-| `id`     | yes                         | A value giving the record or its id.                                                              |
-| `own`    | no                          | `true`: only a record the invoker made. A field's name: only a record whose field is the invoker. |
+| Key       | Required                    | Value                                                                                                                                                                                       |
+| --------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`  | yes                         | An entity.                                                                                                                                                                                  |
+| `oneOf`   | with an expression `entity` | See [Chosen entities](#chosen-entities).                                                                                                                                                    |
+| `id`      | yes                         | A value giving the record or its id.                                                                                                                                                        |
+| `own`     | no                          | `true`: only a record the invoker made. A field's name: only a record whose field is the invoker.                                                                                           |
+| `inverse` | no                          | `{ "fields": [names], "parent"?: { "id", "relation", "entity"? }, "unless"?: where }`: what a run keeps so an undo can make the record again. The entity MUST be a literal [leaf](#leaves). |
 
 `own` is what taking back one's own part says (a reaction withdrawn, an answer replaced, oneself
 taken off a task): the run refuses to delete a record that is not the invoker's, and the
 [effect summary](execution.md#the-effect-summary) does not count the step as destructive. `true`
 asks who made the record. A field's name asks who the record is about, whoever made it: an
 involvement somebody else put the invoker on is still the invoker's to come off.
+
+`inverse` keeps, before the record goes, the `fields` it names as they stand, the record it was under
+(`parent`, evaluated like a create's), and `unless`, a where (evaluated now) that an undo asks under
+that parent: matching anything, the record is back already and the undo makes no second one. The
+effect summary counts the step as `deleteRestorable`, which is not destructive: what it removes is a
+leaf, and the run keeps how to make it again.
+
+### Leaves
+
+A **leaf** is an entity an undo can delete and make again without breaking anything: it holds no
+records (it declares no to-many relation, inherited ones included), no relation of any entity in view
+names it or an entity it extends as its `target`, and no `create` in view is made under one of its
+records (`parent.entity`). A relation with no target names no entity and does not count. Only a leaf's
+creates and deletes may carry `inverse`.
+
+> **Why the rule is static.** `inverse` makes a delete not destructive, so the host does not confirm
+> it. Were it allowed on a record others point at, an operation could delete a post without asking
+> and call it undoable, while the undo would bring back a post whose replies pointed nowhere.
 
 ### `link` and `unlink`
 
@@ -408,6 +428,9 @@ SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.s
 14. A `create` with `identity` names a literal entity, and each identity field once, each a property
     or a to-one relation of the entity and, where `fields` is a literal map, given in it.
 15. `serial` is an expression token, and every name it reads is a param.
+16. A `create` or `delete` with `inverse` names a literal entity that is a [leaf](#leaves) among
+    every entity in view; every field a delete's `inverse.fields` names exists on the entity, and its
+    `inverse.unless` is checked as a `where` is.
 
 Checks 5 and 8 to 10 do not apply to the members of `{ "category": "any" }`, which nothing in view
 stands for, nor to a `relation` given as an expression: those are judged by the backend when the

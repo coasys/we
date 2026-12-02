@@ -90,6 +90,7 @@ export type {
   CallStep,
   CheckStep,
   CreateStep,
+  DeleteInverse,
   DeleteStep,
   FindStep,
   ForEachStep,

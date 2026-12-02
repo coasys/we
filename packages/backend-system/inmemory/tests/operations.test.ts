@@ -240,6 +240,11 @@ const OPS: Record<string, OperationDefinition> = {
       { create: { entity: 'CollectionBlock', fields: { kind: 'tag' } } },
     ],
   },
+  stamps: {
+    description: 'Finds the notes and answers with when each was last written, as the find bound it.',
+    steps: [{ find: { as: 'notes', entity: 'CollectionBlock', where: { kind: 'note' } } }],
+    returns: { $: 'notes.map(n, n.updatedAt)' },
+  },
   echo: {
     description: 'Returns what it was given.',
     params: { value: { type: 'json' } },
@@ -417,6 +422,16 @@ describe('running an operation', () => {
   it('binds invoker and invokedAt, and returns an optional param as absent', async () => {
     const result = (await run('echo', {}, { invokedAt: '2026-11-24T10:00:00.000Z' })) as Record<string, unknown>;
     expect(result).toEqual({ got: undefined, who: AGENT, when: '2026-11-24T10:00:00.000Z' });
+  });
+});
+
+describe('when a record was last written, as a step binds it', () => {
+  it('is epoch milliseconds, from a number or ISO text', async () => {
+    await Collection().create(dataset, { kind: 'note', title: 'a' }, { id: 'n1' });
+    const stamps = (await run('stamps')) as unknown[];
+    expect(stamps).toHaveLength(1);
+    expect(typeof stamps[0]).toBe('number');
+    expect(Number.isFinite(stamps[0])).toBe(true);
   });
 });
 

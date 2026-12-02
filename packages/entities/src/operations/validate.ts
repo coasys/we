@@ -25,6 +25,7 @@ import {
 } from '@we/backend-shared';
 import { checkExpression, EXPRESSION_KEYWORDS, parseExpression, referencedRoots } from '@we/expressions';
 
+import { notLeafReason } from './inverse';
 import {
   expressionsIn,
   INVOCATION_NAMES,
@@ -92,9 +93,33 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
     return opts.operations?.(qualified);
   };
 
+  /** Every entity in view, inherited fields kept where they are declared. */
+  const inView = () => Object.fromEntries(entityNames().map((name) => [name, declared(name)!]));
+  const allOperations = () => [
+    ...Object.values(operations),
+    ...Object.values(operations)
+      .flatMap((op) => callsOf(op))
+      .map((name) => lookup(name))
+      .filter((op): op is OperationDefinition => !!op),
+  ];
+
   for (const [opName, op] of Object.entries(operations)) {
     const base = `operations.${opName}`;
     const issue = (path: string, message: string) => issues.push({ path, message });
+
+    /**
+     * An `inverse` create or delete names one entity, and a leaf: one nothing typed points at and that
+     * holds no records, so an undo making it again leaves nothing pointing at nothing.
+     */
+    const leaf = (body: Record<string, unknown>, path: string) => {
+      if (typeof body.entity !== 'string') {
+        issue(path, 'an undo makes or deletes one known entity; this step’s entity is chosen when it runs');
+        return;
+      }
+      if (!view(body.entity)) return;
+      const reason = notLeafReason(body.entity, inView(), allOperations());
+      if (reason) issue(path, `${body.entity} cannot be made again by an undo: ${reason}`);
+    };
 
     const params = Object.keys(op.params ?? {});
     /** A word the expression language reads as itself can name nothing an expression reads. */
@@ -318,6 +343,7 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
                   issue(`${bp}.identity.${i}`, `"${field}" is the record’s identity, and this create does not give it`);
               });
             }
+            if (body.inverse) leaf(body, `${bp}.inverse`);
             const parent = body.parent as { id: unknown; relation: string; entity?: string } | undefined;
             if (parent) {
               checkValue(parent.id, scope, `${bp}.parent.id`);
@@ -351,12 +377,30 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
             });
             break;
           }
-          case 'delete':
+          case 'delete': {
             checkValue(body.id, scope, `${bp}.id`);
-            chosenEntities(body, scope, bp).entities.forEach(({ entity, path: entityPath }) =>
-              knownEntity(entity, entityPath, true),
-            );
+            const chosen = chosenEntities(body, scope, bp).entities.map(({ entity, path: entityPath }) => ({
+              entity,
+              target: knownEntity(entity, entityPath, true),
+            }));
+            const inverse = body.inverse as
+              | { fields: string[]; parent?: { id: unknown; relation: string; entity?: string }; unless?: unknown }
+              | undefined;
+            if (inverse) {
+              leaf(body, `${bp}.inverse`);
+              if (inverse.parent) checkValue(inverse.parent.id, scope, `${bp}.inverse.parent.id`);
+              checkValue(inverse.unless, scope, `${bp}.inverse.unless`);
+              for (const { entity, target } of chosen) {
+                if (!target) continue;
+                inverse.fields.forEach((field, i) => {
+                  if (!(field in target.properties) && !target.relations[field])
+                    issue(`${bp}.inverse.fields.${i}`, `${entity} has no field "${field}" to keep`);
+                });
+                checkWhere(entity, target, inverse.unless, `${bp}.inverse.unless`);
+              }
+            }
             break;
+          }
           case 'link':
           case 'unlink':
           case 'setRelation': {

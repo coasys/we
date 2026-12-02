@@ -1,6 +1,6 @@
 # Declared operations
 
-**Spec version 1.1.** Operations format version: the declaring manifest's `version`
+**Spec version 1.2.** Operations format version: the declaring manifest's `version`
 ([Versioning](versioning.md)).
 
 A declared operation is a named, parameterised write of several records, declared as JSON data

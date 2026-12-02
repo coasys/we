@@ -210,6 +210,11 @@ const SUITE_CASES: EffectCase[] = [
       ]),
     },
   },
+  {
+    id: 'effects.delete-restorable',
+    note: 'a delete keeping what makes the record again is deleteRestorable, and not destructive',
+    operation: op([{ delete: { entity: 'Reaction', id, inverse: { fields: ['value'] } } }]),
+  },
 ];
 
 const CORE_CASES: EffectCase[] = Object.keys(CORE_OPERATIONS)

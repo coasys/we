@@ -57,7 +57,15 @@ import {
   staticError,
 } from './errors';
 import { callSegment, deriveIdentityId, deriveRecordId, identityText, keySegment } from './ids';
-import { categoryMembers, getOperation, isAbstract, operationsVersion } from './registry';
+import { type Inverse, InverseRecorder, notLeafReason } from './inverse';
+import {
+  categoryMembers,
+  getOperation,
+  isAbstract,
+  operationsVersion,
+  registeredEntities,
+  registeredOperations,
+} from './registry';
 import { splitName } from './validate';
 import {
   isExpressionToken,
@@ -103,6 +111,21 @@ export interface RunOperationOptions {
    * making it (`speculateOperation`). Absent, the backend's own classes and transaction runner.
    */
   view?: OperationView;
+  /**
+   * Record what undoes the run as it writes (`inverse.ts`), and answer `{ result, inverse, destroyed }`
+   * instead of the result alone. `inverse` is null when the run made or deleted a record it cannot
+   * put back; `destroyed` is true when that was a delete. Only a real run should ask: it reads what is
+   * committed, which is what an undo is guarded on.
+   */
+  inverse?: true;
+}
+
+/** What a run asked for its inverse answers. */
+export interface RunWithInverse {
+  result: unknown;
+  inverse: Inverse;
+  /** A record was deleted with nothing kept to make it again, so an older undo may name it. */
+  destroyed: boolean;
 }
 
 /** A dataset as an operation sees it — see {@link RunOperationOptions.view}. */
@@ -168,6 +191,10 @@ interface Run {
   created: Map<string, string>;
   expectations: Expectation[];
   callDepth: number;
+  /** What undoes the run, when the caller asked for it. */
+  recorder?: InverseRecorder;
+  /** A record was deleted that the inverse cannot make again. */
+  destroyed?: boolean;
 }
 
 /** A where that can match nothing, because it compares with an absent value. */
@@ -185,6 +212,16 @@ function once<T>(fn: () => T): () => T {
  * Run a registered operation by qualified name (`core.createPost`), and answer with its `returns`.
  * Fails with an `OperationError` — static or precondition — and then nothing it wrote has landed.
  */
+export async function runOperation(
+  name: string,
+  args: Record<string, unknown> | undefined,
+  options: RunOperationOptions & { inverse: true },
+): Promise<RunWithInverse>;
+export async function runOperation(
+  name: string,
+  args: Record<string, unknown> | undefined,
+  options: RunOperationOptions,
+): Promise<unknown>;
 export async function runOperation(
   name: string,
   args: Record<string, unknown> | undefined,
@@ -215,6 +252,7 @@ export async function runOperation(
     created: new Map(),
     expectations: [],
     callDepth: 0,
+    ...(options.inverse ? { recorder: new InverseRecorder() } : {}),
   };
 
   try {
@@ -224,9 +262,11 @@ export async function runOperation(
       await checkExpectations(run);
       return result;
     };
-    return await (options.view
+    const result = await (options.view
       ? options.view.transaction(options.dataset, steps)
       : runEntityTransaction(options.dataset, steps));
+    if (!run.recorder) return result;
+    return { result, inverse: run.recorder.result(), destroyed: Boolean(run.destroyed) } satisfies RunWithInverse;
   } catch (error) {
     throw asOperationError(error, run);
   }
@@ -389,6 +429,11 @@ async function runStep(
       if (run.created.has(id))
         throw preconditionError('recordExists', `${entity} ${id} was made earlier in this operation`, step);
       run.created.set(id, step);
+      if (body.inverse) leafOnly(entity, step);
+      if (run.recorder) {
+        if (body.inverse) run.recorder.created(entity, id, fields, parent);
+        else run.recorder.spoil();
+      }
       const instance = await Model.create(run.dataset, fields, {
         id,
         ...(run.batchId ? { batchId: run.batchId } : {}),
@@ -411,6 +456,12 @@ async function runStep(
       const fields = body.fields === undefined ? {} : fieldsOf(value('fields'), step);
       // Clearing a field is writing '' on every backend: the contract never stores it.
       for (const field of (body.unset as string[] | undefined) ?? []) fields[field] = '';
+      run.recorder?.updated(
+        entity,
+        instance.id,
+        Object.fromEntries(Object.keys(fields).map((field) => [field, instance[field]])),
+        fields,
+      );
       Object.assign(instance, fields);
       await instance.save(run.batchId);
       return undefined;
@@ -428,7 +479,11 @@ async function runStep(
           body.own === true ? `${entity} ${id} was made by somebody else` : `${entity} ${id} is about somebody else`,
           step,
         );
-      if (instance) await instance.delete(run.batchId);
+      if (body.inverse) leafOnly(entity, step);
+      if (instance) {
+        keepForUndo(run, entity, instance, body, scope, step);
+        await instance.delete(run.batchId);
+      }
       run.instances.delete(id);
       return undefined;
     }
@@ -450,10 +505,12 @@ async function runStep(
       if (verb === 'link') {
         if (present) return undefined;
         await Model.addRelation(run.dataset, id, relation, target, run.batchId);
+        run.recorder?.linked(entity, id, relation, target);
         setMembership(run, id, relation, [...members, target]);
       } else {
         if (!present) return undefined;
         await Model.removeRelation(run.dataset, id, relation, target, run.batchId);
+        run.recorder?.unlinked(entity, id, relation, target);
         setMembership(
           run,
           id,
@@ -471,14 +528,11 @@ async function runStep(
       const relation = relationOf(body, scope, step);
       const given = idsOf(value('targets') ?? []);
       if (!given) throw staticError('notAList', `${step}.targets is not a list of records or ids`, step);
+      const before = await membershipOf(run, Model, id, relation, step);
       // Kept: whatever the relation holds that the list leaves out follows it, in the order it was.
-      const targets = body.keep
-        ? [
-            ...given,
-            ...(await membershipOf(run, Model, id, relation, step)).filter((member) => !given.includes(member)),
-          ]
-        : given;
+      const targets = body.keep ? [...given, ...before.filter((member) => !given.includes(member))] : given;
       await Model.setRelation(run.dataset, id, relation, targets, run.batchId);
+      run.recorder?.related(entity, id, relation, before, targets);
       setMembership(run, id, relation, targets);
       return undefined;
     }
@@ -681,6 +735,7 @@ async function move(run: Run, body: Record<string, unknown>, scope: Map<string, 
       throw preconditionError('notLinked', `${target} is not in ${entity}.${relation} of ${from}`, step);
     if (present) {
       await Model.removeRelation(run.dataset, from, relation, target, run.batchId);
+      run.recorder?.unlinked(entity, from, relation, target);
       setMembership(
         run,
         from,
@@ -692,9 +747,57 @@ async function move(run: Run, body: Record<string, unknown>, scope: Map<string, 
   const held = await membershipOf(run, Model, to, relation, step);
   if (!held.includes(target)) {
     await Model.addRelation(run.dataset, to, relation, target, run.batchId);
+    run.recorder?.linked(entity, to, relation, target);
     setMembership(run, to, relation, [...held, target]);
   }
   return undefined;
+}
+
+/**
+ * Refuse an `inverse` create or delete of an entity something could point at or that holds records:
+ * an undo making it again would leave those pointing at nothing. Checked against every manifest
+ * registered when the step runs, since a manifest registered later may name it.
+ */
+function leafOnly(entity: string, step: string): void {
+  const reason = notLeafReason(entity, registeredEntities(), registeredOperations());
+  if (reason) throw staticError('notLeaf', `${entity} cannot be made again by an undo: ${reason}`, step);
+}
+
+/**
+ * Before a delete lands, keep what an undo needs to make the record again: the fields its `inverse`
+ * names, the record it was under and the where that says it is back already. A delete with no
+ * `inverse` makes the run one nothing can undo.
+ */
+function keepForUndo(
+  run: Run,
+  entity: string,
+  instance: Instance,
+  body: Record<string, unknown>,
+  scope: Map<string, unknown>,
+  step: string,
+): void {
+  if (!run.recorder) return;
+  const inverse = body.inverse as
+    { fields: string[]; parent?: { id: unknown; relation: string; entity?: string }; unless?: unknown } | undefined;
+  if (!inverse) {
+    run.recorder.spoil();
+    run.destroyed = true;
+    return;
+  }
+  const parentId = inverse.parent ? resolve(inverse.parent.id, scope, `${step}.inverse.parent.id`) : undefined;
+  const parent =
+    inverse.parent && parentId !== undefined && parentId !== null
+      ? {
+          id: idOf(parentId, `${step}.inverse.parent.id`),
+          relation: inverse.parent.relation,
+          ...(inverse.parent.entity ? { entity: inverse.parent.entity } : {}),
+        }
+      : undefined;
+  const unless =
+    inverse.unless === undefined ? undefined : (resolve(inverse.unless, scope, `${step}.inverse.unless`) as object);
+  const fields = Object.fromEntries(inverse.fields.map((field) => [field, instance[field]]));
+  if (!run.recorder.deleted(entity, instance.id, fields, parent, isPlainObject(unless) ? unless : undefined))
+    run.destroyed = true;
 }
 
 function chosenEntity(run: Run, body: Record<string, unknown>, scope: Map<string, unknown>, step: string): string {
@@ -896,5 +999,22 @@ function snapshot(instance: Instance): Bound {
   const out: Bound = {};
   for (const [key, value] of Object.entries(instance)) if (typeof value !== 'function') out[key] = value;
   for (const key of RECORD_BASE_FIELDS) if (instance[key] !== undefined) out[key] = instance[key];
+  // One spelling of when a record was last written, whatever the backend holds: epoch milliseconds,
+  // from a number or ISO text, and no value for anything else — so `sortBy` orders a mix of them as
+  // the times they are, and every host binds the same value.
+  if ('updatedAt' in out) {
+    const at = epochMillis(out.updatedAt);
+    if (at === undefined) delete out.updatedAt;
+    else out.updatedAt = at;
+  }
   return out;
+}
+
+function epochMillis(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && value) {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? undefined : parsed;
+  }
+  return undefined;
 }
