@@ -1563,18 +1563,6 @@
       "group": "content",
       "kind": "action"
     },
-    "recordStore.placeOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.dragOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.removeFromCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
     "recordStore.deleteRecords": {
       "group": "content",
       "kind": "action",
@@ -1592,10 +1580,6 @@
       "group": "content",
       "kind": "state"
     },
-    "recordStore.resizeOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
     "recordStore.anchorOnCanvas": {
       "group": "content",
       "kind": "action"
@@ -1609,15 +1593,6 @@
       "kind": "action"
     },
     "recordStore.arrangeOnTree": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.previewCardStyle": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.setCardStyle": {
       "group": "content",
       "kind": "action"
     },

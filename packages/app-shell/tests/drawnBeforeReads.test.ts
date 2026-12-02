@@ -251,7 +251,7 @@ describe('drawn before any read answers', () => {
     const kinds = createRecordKinds({ ...context, shapeStore: { spaceShapes: () => [], shapesLoaded: () => true } });
     const connections = createRecordConnections({ ...context, kinds });
     const canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });
-    await canvas.placeOnCanvas(CANVAS, one.id, 'TaskBlock', 10, 10);
+    await canvas.writePlacement(CANVAS, one.id, 'TaskBlock', 10, 10);
 
     // The canvas's reads: its placements with their cards, and the lines from the cards it draws.
     const placements = await follow('Placement', {
@@ -263,7 +263,7 @@ describe('drawn before any read answers', () => {
     await follow('TaskBlock', {});
     const reads = holdReads(['Placement', 'Relationship', 'TaskBlock']);
 
-    const styling = canvas.setCardStyle(CANVAS, one.id, 'color', 'danger-100');
+    const styling = canvas.stylePlacement(CANVAS, one.id, { color: 'danger-100' });
     expect(await until(() => placements()[0]?.color === 'danger-100')).toBe(true);
     expect(reads.answered()).toBe(0);
 
