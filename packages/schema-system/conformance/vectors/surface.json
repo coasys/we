@@ -2903,8 +2903,8 @@
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.draft": {
-      "group": "view-state",
+    "workflowStore.definitions": {
+      "group": "content",
       "kind": "state"
     },
     "workflowStore.active": {
@@ -2931,22 +2931,7 @@
       "group": "content",
       "kind": "action"
     },
-    "workflowStore.newWorkflow": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.editWorkflow": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.cancelDraft": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.saveDraft": {
+    "workflowStore.saveWorkflow": {
       "group": "space-settings",
       "kind": "action"
     },
@@ -2954,82 +2939,6 @@
       "group": "space-settings",
       "kind": "action",
       "destructive": true
-    },
-    "workflowStore.setDraftLabel": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.setDraftHint": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.setDraftEntities": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.addStep": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.removeStep": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.moveStep": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.renameStep": {
-      "wiring": true
-    },
-    "workflowStore.setStepHint": {
-      "wiring": true
-    },
-    "workflowStore.updateStep": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.addBranch": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.setBranchEnd": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.setRule": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.addException": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.removeException": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.addEvidence": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.removeEvidence": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
     },
     "appStore.apps": {
       "group": "navigation",

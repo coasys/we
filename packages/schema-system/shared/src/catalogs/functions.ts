@@ -311,9 +311,10 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
   },
   {
     id: 'requirements',
-    version: '0.1.0',
-    title: 'Requirements',
-    description: 'What a step or a task state asks to be there first, in words.',
+    version: '0.2.0',
+    title: 'Requirements and workflows',
+    description:
+      'What a step or a task state asks to be there first, in words, and a workflow being written: held by the template, changed one command at a time, drawn, and what saving it writes.',
     functions: [
       {
         name: 'requirementLabel',
@@ -340,6 +341,88 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         answers: 'string',
         doc: 'What a step or a task state asks to be there first, in the words the app uses for it ("at least 1 comment in response to it"): a requirement a form holds and has not saved yet, or a saved one as `vocabulary.taskStates` lists it, which can be passed whole.',
         example: 'requirementLabel({ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin })',
+      },
+      {
+        name: 'workflowDraftOpen',
+        options: [
+          {
+            name: 'definition',
+            type: 'WorkflowDefinition',
+            optional: true,
+            doc: 'A saved workflow to edit, as stored: its name, entities, hint, states and transitions.',
+          },
+          {
+            name: 'preset',
+            type: 'string',
+            optional: true,
+            doc: 'Where a new workflow starts, when there is no `definition`: "proposal" (draft, discussion, vote, adopted or rejected, withdrawn), "review" (draft, review, published, with changes sent back) or "blank" (start and done).',
+          },
+          {
+            name: 'label',
+            type: 'string',
+            optional: true,
+            doc: 'What a person called the new workflow. Its name is the words capitalised and run together ("Design review" is DesignReview), or NewWorkflow for none.',
+          },
+          {
+            name: 'entities',
+            type: 'string[]',
+            optional: true,
+            doc: 'The kinds of record a new workflow may be started on; empty for any. Defaults to tasks.',
+          },
+        ],
+        answers: '{ draft, saved, refused } | null',
+        doc: 'A workflow being written, for a template to hold in one local and change with `workflowDraftApply`: `draft` is the workflow as lanes (a main line, branches that leave it and rejoin or end, a sequence rule, and moves nothing else covers), `saved` the definition it was opened from (null for a new one), `refused` empty. Nothing is written until the host saves what `workflowDefinition` answers. Null for a definition that does not read back as lanes, which cannot be edited as lanes, and for anything else.',
+        example: "workflowDraftOpen({ preset: 'review', label: local.workflowLabel, entities: ['TaskBlock'] })",
+      },
+      {
+        name: 'workflowDraftApply',
+        options: [
+          { name: 'edit', type: 'WorkflowEdit', doc: 'What `workflowDraftOpen` or an earlier apply answered.' },
+          {
+            name: 'command',
+            type: 'WorkflowCommand',
+            doc: 'One change, by `op`: setLabel { label } (a new workflow only), setHint { hint }, setEntities { entities }, setRule { rule: next | next-and-back | any }, addStep { lane, label, after? } (at the lane’s start without `after`), removeStep { name }, moveStep { name, by: -1 | 1 }, renameStep { name, label }, setStepHint { name, hint }, updateStep { name, label?, hint?, approvals?, kind? } (as one change, renamed last), addBranch { from, label, rejoins? }, setBranchEnd { lane, rejoins? }, addException { from, to }, removeException { from, to }, addEvidence { name, entity, via?, min? } (`entity` a word such as comment, or an entity name) and removeEvidence { name, index }.',
+          },
+        ],
+        answers: '{ draft, saved, refused } | null',
+        doc: 'The edit with one change made, `refused` empty; or, where the change cannot be made — a step name already used or empty, a step or lane that is not there, a branch left hanging by removing the step it leaves from, the main line’s last step, branches where any step reaches any other, a move to itself or one already covered, a saved workflow’s name — the draft exactly as it was, with `refused` saying why in words for the person who tried. So a form that submits a change closes when `refused` is empty after it. A command it does not know leaves the edit as it was. Null when `edit` is not an edit.',
+        example: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeStep', name: step.name } })",
+      },
+      {
+        name: 'workflowDraftView',
+        options: [
+          { name: 'edit', type: 'WorkflowEdit', doc: 'The workflow being written.' },
+          {
+            name: 'workflows',
+            type: '{ name }[]',
+            optional: true,
+            doc: 'The space’s workflows (`workflows.list`), so a new one named like another is a problem.',
+          },
+          {
+            name: 'capabilities',
+            type: 'WorkflowCapabilities',
+            optional: true,
+            doc: 'What the backend can hold (`workflows.capabilities`), so a requirement it cannot is a problem.',
+          },
+          {
+            name: 'labels',
+            type: '{ slug, name }[]',
+            optional: true,
+            doc: 'The space’s involvement kinds (`vocabulary.involvementKinds`), whose names an approval rule’s kind reads as.',
+          },
+        ],
+        answers:
+          '{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, isNew, dirty, problems, refused } | null',
+        doc: 'The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made. Null when `edit` is not an edit.',
+        example:
+          'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes',
+      },
+      {
+        name: 'workflowDefinition',
+        options: [{ name: 'edit', type: 'WorkflowEdit', doc: 'The workflow being written.' }],
+        answers: 'WorkflowDefinition | null',
+        doc: 'What saving the draft writes: its states lane by lane, main line first, each with what entering it takes and its hint, and the moves its lanes, rule and exceptions make. Null when `edit` is not an edit.',
+        example: 'workflowDefinition({ edit: local.workflowEdit })',
       },
     ],
   },

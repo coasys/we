@@ -8719,7 +8719,7 @@
     {
       "name": "workflowStore",
       "state": {
-        "draft": {
+        "definitions": {
           "type": "object"
         },
         "active": {
@@ -8739,89 +8739,15 @@
           ]
         }
       },
-      "actions": [
-        "newWorkflow",
-        "editWorkflow",
-        "cancelDraft",
-        "saveDraft",
-        "deleteWorkflow",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "addEvidence",
-        "removeEvidence"
-      ],
+      "actions": ["saveWorkflow", "deleteWorkflow"],
       "groups": {
         "active": "content",
-        "addBranch": "view-state",
-        "addEvidence": "view-state",
-        "addException": "view-state",
-        "addStep": "view-state",
-        "cancelDraft": "view-state",
+        "definitions": "content",
         "deleteWorkflow": "space-settings",
-        "draft": "view-state",
-        "editWorkflow": "view-state",
-        "moveStep": "view-state",
-        "newWorkflow": "view-state",
-        "removeEvidence": "view-state",
-        "removeException": "view-state",
-        "removeStep": "view-state",
-        "saveDraft": "space-settings",
-        "setBranchEnd": "view-state",
-        "setDraftEntities": "view-state",
-        "setDraftHint": "view-state",
-        "setDraftLabel": "view-state",
-        "setRule": "view-state",
-        "updateStep": "view-state"
+        "saveWorkflow": "space-settings"
       },
-      "ambient": [
-        "newWorkflow",
-        "editWorkflow",
-        "cancelDraft",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "addEvidence",
-        "removeEvidence"
-      ],
       "destructive": ["deleteWorkflow"],
-      "needsArgs": [
-        "newWorkflow",
-        "editWorkflow",
-        "deleteWorkflow",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "addEvidence",
-        "removeEvidence"
-      ]
+      "needsArgs": ["saveWorkflow", "deleteWorkflow"]
     },
     {
       "name": "record",

@@ -3575,6 +3575,4795 @@
       "result": ""
     },
     {
+      "id": "requirements.workflowDraftOpen.1",
+      "note": "workflowDraftOpen, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftOpen",
+      "options": {
+        "preset": "blank",
+        "label": "Checks"
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftOpen.2",
+      "note": "workflowDraftOpen, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftOpen",
+      "options": {
+        "preset": "review",
+        "label": "Design review",
+        "entities": ["CollectionBlock"]
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["CollectionBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftOpen.3",
+      "note": "workflowDraftOpen, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftOpen",
+      "options": {
+        "preset": "proposal",
+        "label": ""
+      },
+      "result": {
+        "draft": {
+          "name": "NewWorkflow",
+          "entities": ["TaskBlock"],
+          "hint": "A proposal the group discusses and decides on.",
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["draft", "discussion", "vote", "adopted"]
+              },
+              {
+                "states": ["rejected"],
+                "leaves": "vote"
+              },
+              {
+                "states": ["withdrawn"],
+                "leaves": "discussion"
+              }
+            ],
+            "exceptions": [
+              {
+                "from": "draft",
+                "to": "withdrawn"
+              }
+            ]
+          },
+          "states": {
+            "adopted": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 3
+                }
+              ],
+              "hint": "Agreed by the group."
+            },
+            "rejected": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 3
+                }
+              ],
+              "hint": "Turned down by the group."
+            },
+            "withdrawn": {
+              "hint": "Taken back before a decision."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftOpen.4",
+      "note": "workflowDraftOpen, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftOpen",
+      "options": {
+        "definition": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "transitions": [
+            {
+              "from": "draft",
+              "to": "published"
+            }
+          ]
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["draft", "published"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          }
+        },
+        "saved": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "transitions": [
+            {
+              "from": "draft",
+              "to": "published"
+            }
+          ]
+        },
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftOpen.5",
+      "note": "workflowDraftOpen, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftOpen",
+      "options": {
+        "definition": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "transitions": [
+            {
+              "from": "published",
+              "to": "draft"
+            }
+          ]
+        }
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDraftOpen.6",
+      "note": "workflowDraftOpen, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftOpen",
+      "options": {
+        "preset": "kanban"
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDraftOpen.7",
+      "note": "workflowDraftOpen, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftOpen",
+      "options": {
+        "definition": "Review"
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDraftOpen.8",
+      "note": "workflowDraftOpen, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftOpen",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDraftApply.1",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setLabel",
+          "label": "Weekly checks"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "WeeklyChecks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.2",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setLabel",
+          "label": " — "
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "A workflow needs a name."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.3",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["draft", "published"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            }
+          },
+          "saved": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "states": [
+              {
+                "name": "draft"
+              },
+              {
+                "name": "published",
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            ],
+            "transitions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ]
+          },
+          "refused": ""
+        },
+        "command": {
+          "op": "setLabel",
+          "label": "Other"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["draft", "published"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          }
+        },
+        "saved": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "transitions": [
+            {
+              "from": "draft",
+              "to": "published"
+            }
+          ]
+        },
+        "refused": "A saved workflow keeps its name."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.4",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setHint",
+          "hint": "  What we check every week.  "
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {},
+          "hint": "What we check every week."
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.5",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["draft", "published"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            }
+          },
+          "saved": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "states": [
+              {
+                "name": "draft"
+              },
+              {
+                "name": "published",
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            ],
+            "transitions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ]
+          },
+          "refused": ""
+        },
+        "command": {
+          "op": "setHint",
+          "hint": ""
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["draft", "published"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          }
+        },
+        "saved": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "transitions": [
+            {
+              "from": "draft",
+              "to": "published"
+            }
+          ]
+        },
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.6",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setEntities",
+          "entities": ["TaskBlock", "", "TaskBlock", "EventBlock"]
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock", "EventBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.7",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setEntities",
+          "entities": []
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": [],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.8",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setRule",
+          "rule": "next-and-back"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.9",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setRule",
+          "rule": "any"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "Remove the branches first: where any step can reach any other, there are none."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.10",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setRule",
+          "rule": "sideways"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "Steps move on to the next, on or back one, or anywhere."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.11",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addStep",
+          "lane": 0,
+          "label": "In review",
+          "after": "start"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "in-review", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.12",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addStep",
+          "lane": 0,
+          "label": "Proposed"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["proposed", "start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.13",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addStep",
+          "lane": 0,
+          "label": "!!"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "A step needs a name."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.14",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addStep",
+          "lane": 0,
+          "label": "Done"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is already a step called \"Done\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.15",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addStep",
+          "lane": 3,
+          "label": "Elsewhere"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is no such lane."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.16",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addStep",
+          "lane": 0,
+          "label": "Later",
+          "after": "nowhere"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "\"Nowhere\" is not on that lane."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.17",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "removeStep",
+          "name": "published"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.18",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "removeStep",
+          "name": "review"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "A branch leaves from or rejoins at \"Review\". Move or remove the branch first."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.19",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "removeStep",
+          "name": "changes"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.20",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "removeStep",
+          "name": "start"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "A workflow needs at least one step on its main line."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.21",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "moveStep",
+          "name": "done",
+          "by": -1
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["done", "start"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.22",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "moveStep",
+          "name": "done",
+          "by": 1
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.23",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "moveStep",
+          "name": "nowhere",
+          "by": 1
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is no step \"Nowhere\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.24",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "renameStep",
+          "name": "review",
+          "label": "Checking"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "checking", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "checking",
+                "rejoins": "checking"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.25",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "renameStep",
+          "name": "review",
+          "label": "Review"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.26",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "renameStep",
+          "name": "review",
+          "label": "Draft"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "There is already a step called \"Draft\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.27",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "renameStep",
+          "name": "review",
+          "label": ""
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "A step needs a name."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.28",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setStepHint",
+          "name": "done",
+          "hint": "Finished."
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "done": {
+              "hint": "Finished."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.29",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setStepHint",
+          "name": "nowhere",
+          "hint": "Finished."
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is no step \"Nowhere\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.30",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "updateStep",
+          "name": "done",
+          "label": "Finished",
+          "hint": "All checked.",
+          "approvals": 2,
+          "kind": "reviewer"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "finished"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "finished": {
+              "hint": "All checked.",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2,
+                  "from": {
+                    "entity": "Involvement",
+                    "agentField": "agent",
+                    "where": {
+                      "kind": "reviewer"
+                    },
+                    "recordField": "node"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.31",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["draft", "published"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            }
+          },
+          "saved": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "states": [
+              {
+                "name": "draft"
+              },
+              {
+                "name": "published",
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            ],
+            "transitions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ]
+          },
+          "refused": ""
+        },
+        "command": {
+          "op": "updateStep",
+          "name": "published",
+          "approvals": 1
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["draft", "published"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {}
+          }
+        },
+        "saved": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "transitions": [
+            {
+              "from": "draft",
+              "to": "published"
+            }
+          ]
+        },
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.32",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "updateStep",
+          "name": "start",
+          "label": "Done",
+          "hint": "Begun."
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is already a step called \"Done\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.33",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "updateStep",
+          "name": "nowhere",
+          "hint": "Begun."
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is no step \"Nowhere\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.34",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addBranch",
+          "from": "start",
+          "label": "Parked"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              },
+              {
+                "states": ["parked"],
+                "leaves": "start"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.35",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addBranch",
+          "from": "start",
+          "label": "Parked",
+          "rejoins": "done"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              },
+              {
+                "states": ["parked"],
+                "leaves": "start",
+                "rejoins": "done"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.36",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "any",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addBranch",
+          "from": "start",
+          "label": "Parked"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "any",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "Where any step can reach any other, there are no branches."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.37",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addBranch",
+          "from": "nowhere",
+          "label": "Parked"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is no step \"Nowhere\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.38",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addBranch",
+          "from": "start",
+          "label": "Done"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is already a step called \"Done\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.39",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addBranch",
+          "from": "start",
+          "label": "Parked",
+          "rejoins": "nowhere"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is no step \"Nowhere\" to rejoin at."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.40",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setBranchEnd",
+          "lane": 1,
+          "rejoins": ""
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.41",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setBranchEnd",
+          "lane": 1,
+          "rejoins": "draft"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "draft"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.42",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setBranchEnd",
+          "lane": 0,
+          "rejoins": "draft"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "Only a branch can rejoin."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.43",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "setBranchEnd",
+          "lane": 1,
+          "rejoins": "nowhere"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "There is no step \"Nowhere\" to rejoin at."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.44",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addException",
+          "from": "draft",
+          "to": "published"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ]
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.45",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addException",
+          "from": "draft",
+          "to": "nowhere"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "Both ends of a move must be steps of this workflow."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.46",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addException",
+          "from": "draft",
+          "to": "draft"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "A move from a step to itself goes nowhere."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.47",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addException",
+          "from": "draft",
+          "to": "review"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "hint": "Work that is checked before it is published.",
+          "model": {
+            "rule": "next-and-back",
+            "lanes": [
+              {
+                "states": ["draft", "review", "published"]
+              },
+              {
+                "states": ["changes"],
+                "leaves": "review",
+                "rejoins": "review"
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "published": {
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            "changes": {
+              "hint": "Sent back with something to change."
+            }
+          }
+        },
+        "saved": null,
+        "refused": "\"Draft\" already moves to \"Review\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.48",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "middle", "done"]
+                }
+              ],
+              "exceptions": [
+                {
+                  "from": "start",
+                  "to": "done"
+                }
+              ]
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "removeException",
+          "from": "start",
+          "to": "done"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "middle", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.49",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addEvidence",
+          "name": "done",
+          "entity": "comment",
+          "via": "responses"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "done": {
+              "requires": [
+                {
+                  "kind": "evidence",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "kind": "reply"
+                  },
+                  "via": {
+                    "relation": "responses"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.50",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addEvidence",
+          "name": "done",
+          "entity": "Sighting",
+          "min": 3
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "done": {
+              "requires": [
+                {
+                  "kind": "evidence",
+                  "entity": "Sighting",
+                  "min": 3
+                }
+              ]
+            }
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.51",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addEvidence",
+          "name": "done",
+          "entity": ""
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "Say what kind of record has to be there."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.52",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "addEvidence",
+          "name": "nowhere",
+          "entity": "file"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": "There is no step \"Nowhere\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.53",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "done": {
+                "requires": [
+                  {
+                    "kind": "evidence",
+                    "entity": "CollectionBlock",
+                    "where": {
+                      "kind": "reply"
+                    },
+                    "via": {
+                      "relation": "responses"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "removeEvidence",
+          "name": "done",
+          "index": 0
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "done": {}
+          }
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.54",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "done": {
+                "requires": [
+                  {
+                    "kind": "evidence",
+                    "entity": "CollectionBlock",
+                    "where": {
+                      "kind": "reply"
+                    },
+                    "via": {
+                      "relation": "responses"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "removeEvidence",
+          "name": "nowhere",
+          "index": 0
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {
+            "done": {
+              "requires": [
+                {
+                  "kind": "evidence",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "kind": "reply"
+                  },
+                  "via": {
+                    "relation": "responses"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "saved": null,
+        "refused": "There is no step \"Nowhere\"."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.55",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": {
+          "op": "paint"
+        }
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.56",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "command": "addStep"
+      },
+      "result": {
+        "draft": {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "model": {
+            "rule": "next",
+            "lanes": [
+              {
+                "states": ["start", "done"]
+              }
+            ],
+            "exceptions": []
+          },
+          "states": {}
+        },
+        "saved": null,
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftApply.57",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "edit": "not an edit",
+        "command": {
+          "op": "setHint",
+          "hint": "x"
+        }
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDraftApply.58",
+      "note": "workflowDraftApply, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftApply",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDraftView.1",
+      "note": "workflowDraftView, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftView",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        },
+        "workflows": [
+          {
+            "name": "DesignReview"
+          }
+        ],
+        "capabilities": {
+          "requirements": ["evidence"],
+          "enforcement": "peers",
+          "sealedEvidence": false,
+          "contention": "stall"
+        }
+      },
+      "result": {
+        "name": "DesignReview",
+        "entities": ["TaskBlock"],
+        "hint": "Work that is checked before it is published.",
+        "rule": "next-and-back",
+        "fits": true,
+        "lanes": [
+          {
+            "index": 0,
+            "main": true,
+            "leaves": "",
+            "leavesLabel": "",
+            "rejoins": "",
+            "rejoinsLabel": "",
+            "ends": false,
+            "column": 0,
+            "lastColumn": 2,
+            "rejoinsColumn": -1,
+            "leavesLane": -1,
+            "rejoinsLane": -1,
+            "steps": [
+              {
+                "name": "draft",
+                "label": "Draft",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:0"
+              },
+              {
+                "name": "review",
+                "label": "Review",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:1"
+              },
+              {
+                "name": "published",
+                "label": "Published",
+                "final": true,
+                "approvals": 2,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": ["2 approvals"],
+                "hint": "Checked and agreed by two people.",
+                "alsoFrom": [],
+                "id": "step:0:2"
+              }
+            ],
+            "id": "lane:0"
+          },
+          {
+            "index": 1,
+            "main": false,
+            "leaves": "review",
+            "leavesLabel": "Review",
+            "rejoins": "review",
+            "rejoinsLabel": "Review",
+            "ends": false,
+            "column": 2,
+            "lastColumn": 2,
+            "rejoinsColumn": 1,
+            "leavesLane": 0,
+            "rejoinsLane": 0,
+            "steps": [
+              {
+                "name": "changes",
+                "label": "Changes",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "Sent back with something to change.",
+                "alsoFrom": [],
+                "id": "step:1:0"
+              }
+            ],
+            "id": "lane:1"
+          }
+        ],
+        "exceptions": [],
+        "steps": [
+          {
+            "name": "draft",
+            "label": "Draft",
+            "final": false,
+            "approvals": 1,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": [],
+            "hint": "",
+            "alsoFrom": [],
+            "id": "step:0"
+          },
+          {
+            "name": "review",
+            "label": "Review",
+            "final": false,
+            "approvals": 1,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": [],
+            "hint": "",
+            "alsoFrom": [],
+            "id": "step:1"
+          },
+          {
+            "name": "published",
+            "label": "Published",
+            "final": true,
+            "approvals": 2,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": ["2 approvals"],
+            "hint": "Checked and agreed by two people.",
+            "alsoFrom": [],
+            "id": "step:2"
+          },
+          {
+            "name": "changes",
+            "label": "Changes",
+            "final": false,
+            "approvals": 1,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": [],
+            "hint": "Sent back with something to change.",
+            "alsoFrom": [],
+            "id": "step:3"
+          }
+        ],
+        "label": "Design review",
+        "isNew": true,
+        "dirty": true,
+        "problems": [
+          "There is already a workflow called \"Design review\".",
+          "\"published\" requires approvals, which this backend cannot enforce."
+        ],
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftView.2",
+      "note": "workflowDraftView, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftView",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["draft", "published"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            }
+          },
+          "saved": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "states": [
+              {
+                "name": "draft"
+              },
+              {
+                "name": "published",
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            ],
+            "transitions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ]
+          },
+          "refused": ""
+        }
+      },
+      "result": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "Checked before it goes out.",
+        "rule": "next",
+        "fits": true,
+        "lanes": [
+          {
+            "index": 0,
+            "main": true,
+            "leaves": "",
+            "leavesLabel": "",
+            "rejoins": "",
+            "rejoinsLabel": "",
+            "ends": false,
+            "column": 0,
+            "lastColumn": 1,
+            "rejoinsColumn": -1,
+            "leavesLane": -1,
+            "rejoinsLane": -1,
+            "steps": [
+              {
+                "name": "draft",
+                "label": "Draft",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:0"
+              },
+              {
+                "name": "published",
+                "label": "Published",
+                "final": true,
+                "approvals": 2,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": ["2 approvals"],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:1"
+              }
+            ],
+            "id": "lane:0"
+          }
+        ],
+        "exceptions": [],
+        "steps": [
+          {
+            "name": "draft",
+            "label": "Draft",
+            "final": false,
+            "approvals": 1,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": [],
+            "hint": "",
+            "alsoFrom": [],
+            "id": "step:0"
+          },
+          {
+            "name": "published",
+            "label": "Published",
+            "final": true,
+            "approvals": 2,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": ["2 approvals"],
+            "hint": "",
+            "alsoFrom": [],
+            "id": "step:1"
+          }
+        ],
+        "label": "Review",
+        "isNew": false,
+        "dirty": true,
+        "problems": [],
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftView.3",
+      "note": "workflowDraftView, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftView",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["draft", "published"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2,
+                    "from": {
+                      "entity": "Involvement",
+                      "agentField": "agent",
+                      "where": {
+                        "kind": "reviewer"
+                      },
+                      "recordField": "node"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "saved": {
+            "name": "Review",
+            "entities": ["TaskBlock"],
+            "hint": "Checked before it goes out.",
+            "states": [
+              {
+                "name": "draft"
+              },
+              {
+                "name": "published",
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ]
+              }
+            ],
+            "transitions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ]
+          },
+          "refused": ""
+        },
+        "workflows": [
+          {
+            "name": "Review"
+          }
+        ],
+        "labels": [
+          {
+            "slug": "reviewer",
+            "name": "Reviewers"
+          }
+        ]
+      },
+      "result": {
+        "name": "Review",
+        "entities": ["TaskBlock"],
+        "hint": "Checked before it goes out.",
+        "rule": "next",
+        "fits": true,
+        "lanes": [
+          {
+            "index": 0,
+            "main": true,
+            "leaves": "",
+            "leavesLabel": "",
+            "rejoins": "",
+            "rejoinsLabel": "",
+            "ends": false,
+            "column": 0,
+            "lastColumn": 1,
+            "rejoinsColumn": -1,
+            "leavesLane": -1,
+            "rejoinsLane": -1,
+            "steps": [
+              {
+                "name": "draft",
+                "label": "Draft",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:0"
+              },
+              {
+                "name": "published",
+                "label": "Published",
+                "final": true,
+                "approvals": 2,
+                "approverKind": "reviewer",
+                "approverLabel": "Reviewers",
+                "evidence": [],
+                "requires": ["2 approvals from Reviewers"],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:1"
+              }
+            ],
+            "id": "lane:0"
+          }
+        ],
+        "exceptions": [],
+        "steps": [
+          {
+            "name": "draft",
+            "label": "Draft",
+            "final": false,
+            "approvals": 1,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": [],
+            "hint": "",
+            "alsoFrom": [],
+            "id": "step:0"
+          },
+          {
+            "name": "published",
+            "label": "Published",
+            "final": true,
+            "approvals": 2,
+            "approverKind": "reviewer",
+            "approverLabel": "Reviewers",
+            "evidence": [],
+            "requires": ["2 approvals from Reviewers"],
+            "hint": "",
+            "alsoFrom": [],
+            "id": "step:1"
+          }
+        ],
+        "label": "Review",
+        "isNew": false,
+        "dirty": true,
+        "problems": [],
+        "refused": ""
+      }
+    },
+    {
+      "id": "requirements.workflowDraftView.4",
+      "note": "workflowDraftView, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftView",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {}
+          },
+          "saved": null,
+          "refused": "\"Nowhere\" is not on that lane."
+        }
+      },
+      "result": {
+        "name": "Checks",
+        "entities": ["TaskBlock"],
+        "hint": "",
+        "rule": "next",
+        "fits": true,
+        "lanes": [
+          {
+            "index": 0,
+            "main": true,
+            "leaves": "",
+            "leavesLabel": "",
+            "rejoins": "",
+            "rejoinsLabel": "",
+            "ends": false,
+            "column": 0,
+            "lastColumn": 1,
+            "rejoinsColumn": -1,
+            "leavesLane": -1,
+            "rejoinsLane": -1,
+            "steps": [
+              {
+                "name": "start",
+                "label": "Start",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:0"
+              },
+              {
+                "name": "done",
+                "label": "Done",
+                "final": true,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:1"
+              }
+            ],
+            "id": "lane:0"
+          }
+        ],
+        "exceptions": [],
+        "steps": [
+          {
+            "name": "start",
+            "label": "Start",
+            "final": false,
+            "approvals": 1,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": [],
+            "hint": "",
+            "alsoFrom": [],
+            "id": "step:0"
+          },
+          {
+            "name": "done",
+            "label": "Done",
+            "final": true,
+            "approvals": 1,
+            "approverKind": "",
+            "approverLabel": "",
+            "evidence": [],
+            "requires": [],
+            "hint": "",
+            "alsoFrom": [],
+            "id": "step:1"
+          }
+        ],
+        "label": "Checks",
+        "isNew": true,
+        "dirty": true,
+        "problems": [],
+        "refused": "\"Nowhere\" is not on that lane."
+      }
+    },
+    {
+      "id": "requirements.workflowDraftView.5",
+      "note": "workflowDraftView, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftView",
+      "options": {
+        "edit": "not an edit"
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDraftView.6",
+      "note": "workflowDraftView, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDraftView",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDefinition.1",
+      "note": "workflowDefinition, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDefinition",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "DesignReview",
+            "entities": ["TaskBlock"],
+            "hint": "Work that is checked before it is published.",
+            "model": {
+              "rule": "next-and-back",
+              "lanes": [
+                {
+                  "states": ["draft", "review", "published"]
+                },
+                {
+                  "states": ["changes"],
+                  "leaves": "review",
+                  "rejoins": "review"
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "published": {
+                "requires": [
+                  {
+                    "kind": "approvals",
+                    "count": 2
+                  }
+                ],
+                "hint": "Checked and agreed by two people."
+              },
+              "changes": {
+                "hint": "Sent back with something to change."
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        }
+      },
+      "result": {
+        "name": "DesignReview",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "draft"
+          },
+          {
+            "name": "review"
+          },
+          {
+            "name": "published",
+            "requires": [
+              {
+                "kind": "approvals",
+                "count": 2
+              }
+            ],
+            "hint": "Checked and agreed by two people."
+          },
+          {
+            "name": "changes",
+            "hint": "Sent back with something to change."
+          }
+        ],
+        "transitions": [
+          {
+            "from": "draft",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "published"
+          },
+          {
+            "from": "review",
+            "to": "draft"
+          },
+          {
+            "from": "review",
+            "to": "changes"
+          },
+          {
+            "from": "changes",
+            "to": "review"
+          }
+        ],
+        "hint": "Work that is checked before it is published."
+      }
+    },
+    {
+      "id": "requirements.workflowDefinition.2",
+      "note": "workflowDefinition, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDefinition",
+      "options": {
+        "edit": {
+          "draft": {
+            "name": "Checks",
+            "entities": ["TaskBlock"],
+            "model": {
+              "rule": "next",
+              "lanes": [
+                {
+                  "states": ["start", "done"]
+                }
+              ],
+              "exceptions": []
+            },
+            "states": {
+              "done": {
+                "requires": [
+                  {
+                    "kind": "evidence",
+                    "entity": "CollectionBlock",
+                    "where": {
+                      "kind": "reply"
+                    },
+                    "via": {
+                      "relation": "responses"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "saved": null,
+          "refused": ""
+        }
+      },
+      "result": {
+        "name": "Checks",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "start"
+          },
+          {
+            "name": "done",
+            "requires": [
+              {
+                "kind": "evidence",
+                "entity": "CollectionBlock",
+                "where": {
+                  "kind": "reply"
+                },
+                "via": {
+                  "relation": "responses"
+                }
+              }
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "from": "start",
+            "to": "done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "requirements.workflowDefinition.3",
+      "note": "workflowDefinition, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDefinition",
+      "options": {
+        "edit": null
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowDefinition.4",
+      "note": "workflowDefinition, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowDefinition",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
       "id": "records.recordForm.1",
       "note": "recordForm, from the records catalog",
       "catalog": "records",

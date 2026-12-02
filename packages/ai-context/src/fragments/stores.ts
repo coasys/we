@@ -653,7 +653,7 @@ export const storeEntries: StoreEntry[] = [
       byRecord: { type: 'object' },
       details: { type: 'object' },
       history: { type: 'object' },
-      draft: { type: 'object' },
+      definitions: { type: 'object' },
       active: {
         type: 'array',
         properties: [
@@ -671,31 +671,7 @@ export const storeEntries: StoreEntry[] = [
         ],
       },
     },
-    actions: [
-      'loadHistory',
-      'start',
-      'move',
-      'withdraw',
-      'newWorkflow',
-      'editWorkflow',
-      'cancelDraft',
-      'saveDraft',
-      'deleteWorkflow',
-      'setDraftLabel',
-      'setDraftHint',
-      'setDraftEntities',
-      'addStep',
-      'removeStep',
-      'moveStep',
-      'updateStep',
-      'addBranch',
-      'setBranchEnd',
-      'setRule',
-      'addException',
-      'removeException',
-      'addEvidence',
-      'removeEvidence',
-    ],
+    actions: ['loadHistory', 'start', 'move', 'withdraw', 'saveWorkflow', 'deleteWorkflow'],
   },
   {
     name: 'identityStore',
@@ -2026,42 +2002,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   workflowStore: {
     state: {
-      draft:
-        '{ …the shape of a detail’s lanes, label, isNew, dirty, problems } | null — the workflow being written, after newWorkflow or editWorkflow. `problems` are sentences saying what saving would be refused for; saveDraft refuses while there are any, so show them beside the button',
+      definitions:
+        '{ [name]: WorkflowDefinition } — every workflow definition read so far, as stored: what workflowDraftOpen({ definition: workflowStore.definitions[name] }) opens a saved workflow for editing from. The draft itself is the template’s own local, changed with workflowDraftApply and drawn with workflowDraftView (the requirements function catalog)',
       active:
         "{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow a record can be started on (not at a final step), across all of them, the one with the latest activity first. A record in two workflows is two rows. `title` is what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `lastActivity` an ISO date for a we-timestamp — when it started, or a move was last asked for or made — `waiting` how many moves are asked for and not made. `count(workflowStore.active)` is how many are running; take the first few with `slice` for a short list. Live, for this member's moves and anybody else's",
     },
     actions: {
-      newWorkflow:
-        "(preset: 'blank' | 'review' | 'proposal', label: string, entities?: string[]): starts writing a new workflow from a preset into `draft`. Nothing is written into the space until saveDraft",
-      editWorkflow: '(name: string): starts editing a workflow, when it is `editable`',
-      cancelDraft: '(): throws the draft away',
-      saveDraft:
-        "(): writes the draft into the space, resolving with the workflow's name — set the page's open workflow to `result` in onSuccess. Only whoever administers the space; rejects while draft.problems has anything, and on failure, so an onSuccess after it means it saved",
+      saveWorkflow:
+        "(definition, isNew: boolean): writes a workflow into the space — pass workflowDefinition({ edit: local.workflowEdit }) and whether it was never saved — resolving with the workflow's name: set the page's open workflow to `result` and the edit local to null in onSuccess. Only whoever administers the space; rejects, with a toast, for a new workflow named like another, for anything workflowDraftView's problems lists, and on failure",
       deleteWorkflow:
         '(name: string): takes a workflow out of the space. Refused while any record is going through it — offer ops.core.setWorkflowArchived instead then',
-      setDraftLabel: '(label: string): names a new workflow. A saved workflow keeps its name',
-      setDraftHint: '(hint: string): one sentence on what the workflow is about',
-      setDraftEntities:
-        '(entities: string[]): which kinds of record the workflow is for, by entity name; empty for any record',
-      addStep:
-        '(lane: number, label: string, after?: string): a new step on a lane (0 is the main line), after the step named, or first. Refused, with a toast, for a name already used',
-      removeStep:
-        '(name: string): takes a step out, and every move naming it. Refused while a branch leaves from or rejoins at it',
-      moveStep: '(name: string, by: number): moves a step one place along its lane: -1 earlier, 1 later',
-      updateStep:
-        "(name: string, changes: { label?, hint?, approvals?, kind? }): a step's name, hint and approvals at once — what a step's edit form saves. `kind` is the involvement kind whose holders' approval counts, '' for anybody's. All or nothing: a name already used refuses the lot",
-      addBranch:
-        '(from: string, label: string, rejoins?: string): a new branch leaving the step `from`, with one step on it, ending there unless `rejoins` names where it comes back',
-      setBranchEnd: "(lane: number, rejoins: string): where a branch comes back, or '' for a branch that ends",
-      setRule:
-        "(rule: 'next' | 'next-and-back' | 'any'): how steps move along a lane — on only, on and back, or anywhere to anywhere (no branches then)",
-      addException: '(from: string, to: string): a move nothing else covers',
-      removeException: '(from: string, to: string): takes such a move away',
-      addEvidence:
-        "(name: string, entity: string, via?: string, min?: number): something that must be there before a record enters the step — at least `min` of `entity`, held by the record through the relation `via` ('responses' for what was made in response to it), or anywhere when `via` is ''. `entity` is 'comment', 'call', 'task', 'file', 'link' or 'image' — a comment is a reply post, not the text inside one — or an entity name",
-      removeEvidence:
-        "(name: string, index: number): takes away the step's evidence requirement at that position in its `evidence`",
     },
   },
   clockStore: {

@@ -3469,7 +3469,7 @@ export const workshopTemplate: TemplateSchema = {
       ],
       // The key's button for editing the states opens the host's space settings, where it has them.
       optionalContracts: ['shell'],
-      functions: ['calendar', 'reactions', 'involvements', 'boards', 'permissions', 'records'],
+      functions: ['calendar', 'reactions', 'involvements', 'boards', 'requirements', 'permissions', 'records'],
       modules: ['call', 'transcribe', 'graph'],
     },
     /*
