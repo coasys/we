@@ -1144,6 +1144,7 @@ export const seedBundles: Bundle[] = [
               'vocabulary',
               'entities',
               'workflows',
+              'history',
               'shell',
             ],
             functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
@@ -22667,22 +22668,36 @@ export const seedBundles: Bundle[] = [
                                 },
                               },
                               onNodeDragEnd: {
-                                $invoke: 'recordStore.dragOnCanvas',
-                                args: [
-                                  {
-                                    $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                $if: {
+                                  condition: { $: 'count(event.cards) > 0' },
+                                  then: {
+                                    $invoke: 'ops.core.placeCards',
+                                    args: [
+                                      {
+                                        $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), cards: event.cards.map(c, { node: c.recordId, nodeType: c.recordType, x: c.x, y: c.y }) }",
+                                      },
+                                      {
+                                        $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: count(event.cards) > 1 ? 'move ' + count(event.cards) + ' cards' : 'move card' }",
+                                      },
+                                    ],
                                   },
-                                  { $: 'event' },
-                                ],
+                                },
                               },
                               onNodeResize: {
-                                $invoke: 'recordStore.resizeOnCanvas',
-                                args: [
-                                  {
-                                    $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                $if: {
+                                  condition: { $: 'event.recordId && event.width && event.height' },
+                                  then: {
+                                    $invoke: 'ops.core.styleCards',
+                                    args: [
+                                      {
+                                        $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
+                                      },
+                                      {
+                                        $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'resize card' }",
+                                      },
+                                    ],
                                   },
-                                  { $: 'event' },
-                                ],
+                                },
                               },
                               onEdgeAnchor: {
                                 $invoke: 'recordStore.anchorOnCanvas',
@@ -22738,20 +22753,46 @@ export const seedBundles: Bundle[] = [
                                 },
                               ],
                               onUndo: {
-                                $invoke: 'recordStore.undoCanvas',
-                                args: [
-                                  {
-                                    $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                $if: {
+                                  condition: { $: 'local.treeMode' },
+                                  then: {
+                                    $invoke: 'recordStore.undoCanvas',
+                                    args: [
+                                      {
+                                        $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                      },
+                                    ],
                                   },
-                                ],
+                                  else: {
+                                    $invoke: 'history.undo',
+                                    args: [
+                                      {
+                                        $: "'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')",
+                                      },
+                                    ],
+                                  },
+                                },
                               },
                               onRedo: {
-                                $invoke: 'recordStore.redoCanvas',
-                                args: [
-                                  {
-                                    $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                $if: {
+                                  condition: { $: 'local.treeMode' },
+                                  then: {
+                                    $invoke: 'recordStore.redoCanvas',
+                                    args: [
+                                      {
+                                        $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                      },
+                                    ],
                                   },
-                                ],
+                                  else: {
+                                    $invoke: 'history.redo',
+                                    args: [
+                                      {
+                                        $: "'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')",
+                                      },
+                                    ],
+                                  },
+                                },
                               },
                               carry: true,
                               selectionActions: [
@@ -22769,8 +22810,15 @@ export const seedBundles: Bundle[] = [
                                   $if: {
                                     condition: { $: "event.action == 'color' && event.preview" },
                                     then: {
-                                      $invoke: 'recordStore.previewCardStyle',
-                                      args: [{ $: 'event.records.map(r, r.recordId)' }, 'color', { $: 'event.value' }],
+                                      $invoke: 'ops.core.styleCards',
+                                      args: [
+                                        {
+                                          $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }",
+                                        },
+                                        {
+                                          $: "{ preview: 'colour ' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') }",
+                                        },
+                                      ],
                                     },
                                   },
                                 },
@@ -22778,14 +22826,14 @@ export const seedBundles: Bundle[] = [
                                   $if: {
                                     condition: { $: "event.action == 'color' && !event.preview" },
                                     then: {
-                                      $invoke: 'recordStore.setCardStyle',
+                                      $invoke: 'ops.core.styleCards',
                                       args: [
                                         {
-                                          $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                          $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }",
                                         },
-                                        { $: 'event.records.map(r, r.recordId)' },
-                                        'color',
-                                        { $: 'event.value' },
+                                        {
+                                          $: "{ replacesPreview: 'colour ' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'restyle ' + count(event.records) + ' cards' }",
+                                        },
                                       ],
                                     },
                                   },
@@ -22858,15 +22906,14 @@ export const seedBundles: Bundle[] = [
                                     then: [
                                       { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.recordId' }] },
                                       {
-                                        $invoke: 'recordStore.placeOnCanvas',
+                                        $invoke: 'ops.core.placeCard',
                                         args: [
                                           {
-                                            $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                            $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }",
                                           },
-                                          { $: 'event.recordId' },
-                                          { $: 'event.recordType' },
-                                          { $: 'event.x' },
-                                          { $: 'event.y' },
+                                          {
+                                            $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'place card' }",
+                                          },
                                         ],
                                       },
                                     ],
@@ -22896,8 +22943,13 @@ export const seedBundles: Bundle[] = [
                                       $: "event.action in ['color', 'cardShape', 'contentScale'] && event.preview",
                                     },
                                     then: {
-                                      $invoke: 'recordStore.previewCardStyle',
-                                      args: [{ $: 'event.recordId' }, { $: 'event.action' }, { $: 'event.value' }],
+                                      $invoke: 'ops.core.styleCards',
+                                      args: [
+                                        {
+                                          $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }",
+                                        },
+                                        { $: "{ preview: 'style ' + event.recordId + ' ' + event.action }" },
+                                      ],
                                     },
                                   },
                                 },
@@ -22907,14 +22959,14 @@ export const seedBundles: Bundle[] = [
                                       $: "event.action in ['color', 'cardShape', 'contentScale'] && !event.preview",
                                     },
                                     then: {
-                                      $invoke: 'recordStore.setCardStyle',
+                                      $invoke: 'ops.core.styleCards',
                                       args: [
                                         {
-                                          $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
+                                          $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }",
                                         },
-                                        { $: 'event.recordId' },
-                                        { $: 'event.action' },
-                                        { $: 'event.value' },
+                                        {
+                                          $: "{ replacesPreview: 'style ' + event.recordId + ' ' + event.action, history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'restyle card' }",
+                                        },
                                       ],
                                     },
                                   },

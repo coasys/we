@@ -88,6 +88,8 @@ export {
 export { WORKFLOW, WORKFLOW_HISTORY } from './we/workflowView.ts';
 export {
   canvasEditing,
+  canvasUndo,
+  canvasUndoKey,
   CANVAS_CARDS_PER_KIND,
   CANVAS_MAX_CARDS,
   canvasSeedOptions,

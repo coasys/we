@@ -65,6 +65,7 @@ import {
   BACK_TO_CHOOSER,
   canvasEditing,
   canvasSeedOptions,
+  canvasUndo,
   CARD_LOCALS,
   CHANGED,
   deletePost,
@@ -190,6 +191,8 @@ const CALL = { $: CALL_EXPR };
  */
 const SPACE_CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
+/** The canvas's undo, for the buttons outside it. The graph's own key presses the tree's while it is one. */
+const UNDO = canvasUndo(SPACE_CANVAS);
 
 /**
  * Everything that could be extracted here — every type, whether or not any call has it ticked now.
@@ -1077,7 +1080,7 @@ const historyPill: SchemaNode = {
           props: {
             placement: 'bottom',
             content: {
-              $: "recordStore.canvasHistory.undoLabel ? `Undo ${recordStore.canvasHistory.undoLabel}` : 'Nothing to undo'",
+              $: `${UNDO.undoLabel} ? 'Undo ' + ${UNDO.undoLabel} : 'Nothing to undo'`,
             },
           },
           children: [
@@ -1087,8 +1090,8 @@ const historyPill: SchemaNode = {
                 variant: 'ghost',
                 square: true,
                 label: 'Undo',
-                disabled: { $: '!recordStore.canvasHistory.canUndo' },
-                onClick: { $invoke: 'recordStore.undoCanvas', args: [SPACE_CANVAS] },
+                disabled: { $: `!${UNDO.canUndo}` },
+                onClick: UNDO.undo,
               },
               children: [{ type: 'we-icon', props: { name: 'arrow-u-up-left' } }],
             },
@@ -1099,7 +1102,7 @@ const historyPill: SchemaNode = {
           props: {
             placement: 'bottom',
             content: {
-              $: "recordStore.canvasHistory.redoLabel ? `Redo ${recordStore.canvasHistory.redoLabel}` : 'Nothing to redo'",
+              $: `${UNDO.redoLabel} ? 'Redo ' + ${UNDO.redoLabel} : 'Nothing to redo'`,
             },
           },
           children: [
@@ -1109,8 +1112,8 @@ const historyPill: SchemaNode = {
                 variant: 'ghost',
                 square: true,
                 label: 'Redo',
-                disabled: { $: '!recordStore.canvasHistory.canRedo' },
-                onClick: { $invoke: 'recordStore.redoCanvas', args: [SPACE_CANVAS] },
+                disabled: { $: `!${UNDO.canRedo}` },
+                onClick: UNDO.redo,
               },
               children: [{ type: 'we-icon', props: { name: 'arrow-u-up-right' } }],
             },
@@ -1951,6 +1954,7 @@ const canvas: SchemaNode = {
     */
     ...canvasEditing({
       canvas: SPACE_CANVAS,
+      treeOn: TREE_ON,
       afterConnect: [
         { $setLocal: 'inspecting', value: { $: 'result' } },
         { $setLocal: 'inspectingType', value: { $: "result ? 'Relationship' : ''" } },
@@ -3466,6 +3470,7 @@ export const workshopTemplate: TemplateSchema = {
         'vocabulary',
         'entities',
         'workflows',
+        'history',
       ],
       // The key's button for editing the states opens the host's space settings, where it has them.
       optionalContracts: ['shell'],

@@ -1155,6 +1155,7 @@
             "vocabulary",
             "entities",
             "workflows",
+            "history",
             "shell"
           ],
           "functions": ["reactions", "involvements", "requirements", "permissions", "records"],
@@ -20358,22 +20359,36 @@
                               }
                             },
                             "onNodeDragEnd": {
-                              "$invoke": "recordStore.dragOnCanvas",
-                              "args": [
-                                {
-                                  "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
-                                },
-                                { "$": "event" }
-                              ]
+                              "$if": {
+                                "condition": { "$": "count(event.cards) > 0" },
+                                "then": {
+                                  "$invoke": "ops.core.placeCards",
+                                  "args": [
+                                    {
+                                      "$": "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), cards: event.cards.map(c, { node: c.recordId, nodeType: c.recordType, x: c.x, y: c.y }) }"
+                                    },
+                                    {
+                                      "$": "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: count(event.cards) > 1 ? 'move ' + count(event.cards) + ' cards' : 'move card' }"
+                                    }
+                                  ]
+                                }
+                              }
                             },
                             "onNodeResize": {
-                              "$invoke": "recordStore.resizeOnCanvas",
-                              "args": [
-                                {
-                                  "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
-                                },
-                                { "$": "event" }
-                              ]
+                              "$if": {
+                                "condition": { "$": "event.recordId && event.width && event.height" },
+                                "then": {
+                                  "$invoke": "ops.core.styleCards",
+                                  "args": [
+                                    {
+                                      "$": "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }"
+                                    },
+                                    {
+                                      "$": "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'resize card' }"
+                                    }
+                                  ]
+                                }
+                              }
                             },
                             "onEdgeAnchor": {
                               "$invoke": "recordStore.anchorOnCanvas",
@@ -20429,20 +20444,46 @@
                               }
                             ],
                             "onUndo": {
-                              "$invoke": "recordStore.undoCanvas",
-                              "args": [
-                                {
-                                  "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
+                              "$if": {
+                                "condition": { "$": "local.treeMode" },
+                                "then": {
+                                  "$invoke": "recordStore.undoCanvas",
+                                  "args": [
+                                    {
+                                      "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
+                                    }
+                                  ]
+                                },
+                                "else": {
+                                  "$invoke": "history.undo",
+                                  "args": [
+                                    {
+                                      "$": "'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')"
+                                    }
+                                  ]
                                 }
-                              ]
+                              }
                             },
                             "onRedo": {
-                              "$invoke": "recordStore.redoCanvas",
-                              "args": [
-                                {
-                                  "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
+                              "$if": {
+                                "condition": { "$": "local.treeMode" },
+                                "then": {
+                                  "$invoke": "recordStore.redoCanvas",
+                                  "args": [
+                                    {
+                                      "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
+                                    }
+                                  ]
+                                },
+                                "else": {
+                                  "$invoke": "history.redo",
+                                  "args": [
+                                    {
+                                      "$": "'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')"
+                                    }
+                                  ]
                                 }
-                              ]
+                              }
                             },
                             "carry": true,
                             "selectionActions": [
@@ -20465,11 +20506,14 @@
                                 "$if": {
                                   "condition": { "$": "event.action == 'color' && event.preview" },
                                   "then": {
-                                    "$invoke": "recordStore.previewCardStyle",
+                                    "$invoke": "ops.core.styleCards",
                                     "args": [
-                                      { "$": "event.records.map(r, r.recordId)" },
-                                      "color",
-                                      { "$": "event.value" }
+                                      {
+                                        "$": "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }"
+                                      },
+                                      {
+                                        "$": "{ preview: 'colour ' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') }"
+                                      }
                                     ]
                                   }
                                 }
@@ -20478,14 +20522,14 @@
                                 "$if": {
                                   "condition": { "$": "event.action == 'color' && !event.preview" },
                                   "then": {
-                                    "$invoke": "recordStore.setCardStyle",
+                                    "$invoke": "ops.core.styleCards",
                                     "args": [
                                       {
-                                        "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
+                                        "$": "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }"
                                       },
-                                      { "$": "event.records.map(r, r.recordId)" },
-                                      "color",
-                                      { "$": "event.value" }
+                                      {
+                                        "$": "{ replacesPreview: 'colour ' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'restyle ' + count(event.records) + ' cards' }"
+                                      }
                                     ]
                                   }
                                 }
@@ -20564,15 +20608,14 @@
                                       "args": [{ "$": "event.recordId" }]
                                     },
                                     {
-                                      "$invoke": "recordStore.placeOnCanvas",
+                                      "$invoke": "ops.core.placeCard",
                                       "args": [
                                         {
-                                          "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
+                                          "$": "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }"
                                         },
-                                        { "$": "event.recordId" },
-                                        { "$": "event.recordType" },
-                                        { "$": "event.x" },
-                                        { "$": "event.y" }
+                                        {
+                                          "$": "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'place card' }"
+                                        }
                                       ]
                                     }
                                   ]
@@ -20602,8 +20645,13 @@
                                     "$": "event.action in ['color', 'cardShape', 'contentScale'] && event.preview"
                                   },
                                   "then": {
-                                    "$invoke": "recordStore.previewCardStyle",
-                                    "args": [{ "$": "event.recordId" }, { "$": "event.action" }, { "$": "event.value" }]
+                                    "$invoke": "ops.core.styleCards",
+                                    "args": [
+                                      {
+                                        "$": "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }"
+                                      },
+                                      { "$": "{ preview: 'style ' + event.recordId + ' ' + event.action }" }
+                                    ]
                                   }
                                 }
                               },
@@ -20613,14 +20661,14 @@
                                     "$": "event.action in ['color', 'cardShape', 'contentScale'] && !event.preview"
                                   },
                                   "then": {
-                                    "$invoke": "recordStore.setCardStyle",
+                                    "$invoke": "ops.core.styleCards",
                                     "args": [
                                       {
-                                        "$": "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''"
+                                        "$": "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }"
                                       },
-                                      { "$": "event.recordId" },
-                                      { "$": "event.action" },
-                                      { "$": "event.value" }
+                                      {
+                                        "$": "{ replacesPreview: 'style ' + event.recordId + ' ' + event.action, history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'restyle card' }"
+                                      }
                                     ]
                                   }
                                 }
