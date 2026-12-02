@@ -26,13 +26,13 @@
     "@we/reactivity": "workspace:*"
   },
   "peerDependencies": {
-    "solid-js": "^1.9.18"
+    "solid-js": "^2.0.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@we/cli": "workspace:*",
     "happy-dom": "^21.0.4",
-    "solid-js": "^1.9.18",
+    "solid-js": "^2.0.4",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5"

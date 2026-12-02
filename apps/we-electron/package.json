@@ -43,7 +43,7 @@
     "concurrently": "^10.0.6",
     "electron": "^44.10.1",
     "electron-builder": "^26.18.0",
-    "solid-js": "^1.9.18",
+    "solid-js": "^2.0.4",
     "typescript": "^6.0.3",
     "vite": "^8.3.5",
     "vite-plugin-solid": "^2.11.15",

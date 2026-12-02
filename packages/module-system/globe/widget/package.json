@@ -28,12 +28,12 @@
   },
   "peerDependencies": {
     "cesium": "^1.146.0",
-    "solid-js": "^1.9.18"
+    "solid-js": "^2.0.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "cesium": "^1.146.0",
-    "solid-js": "^1.9.18",
+    "solid-js": "^2.0.4",
     "vite": "^8.3.5"
   }
 }

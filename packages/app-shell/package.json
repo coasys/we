@@ -90,7 +90,7 @@
     "@we/tokens": "workspace:*",
     "@we/widgets": "workspace:*",
     "lib0": "^0.2.119",
-    "solid-js": "^1.9.18",
+    "solid-js": "^2.0.4",
     "three": "^0.187.0",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.33"

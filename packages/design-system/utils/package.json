@@ -28,7 +28,7 @@
     "@we/tokens": "workspace:*"
   },
   "peerDependencies": {
-    "solid-js": "^1.9.18"
+    "solid-js": "^2.0.4"
   },
   "peerDependenciesMeta": {
     "solid-js": {
@@ -40,7 +40,7 @@
     "@we/cli": "workspace:*",
     "@we/design-types": "workspace:*",
     "esbuild-plugin-solid": "^0.6.0",
-    "solid-js": "^1.9.18",
+    "solid-js": "^2.0.4",
     "tsup": "^9.0.0",
     "vitest": "^5.0.5"
   },
