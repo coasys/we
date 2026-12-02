@@ -59,7 +59,7 @@ type FakeLink = { author: string; data: { source: string; predicate: string; tar
  */
 function perspective(agent = 'did:me', foreign: Record<string, string> = {}) {
   let links: FakeLink[] = [];
-  const calls = { get: 0, add: 0, remove: 0, failedRemove: 0, removeProcessor: 0, sparql: 0, addLinks: 0 };
+  const calls = { get: 0, byTarget: 0, add: 0, remove: 0, failedRemove: 0, removeProcessor: 0, addLinks: 0 };
   /** Every config `addAutoProcessor` was given, as given. */
   const configs: Record<string, unknown>[] = [];
   const order: string[] = [];
@@ -91,14 +91,17 @@ function perspective(agent = 'did:me', foreign: Record<string, string> = {}) {
         ...Object.keys(MODELS).map((name) => ({ name, shape: { targetClass: targetOf(name) }, hash: '' })),
         ...Object.entries(foreign).map(([name, targetClass]) => ({ name, shape: { targetClass }, hash: '' })),
       ].filter(({ name, shape }) => !keys || keys.includes(name) || keys.includes(shape.targetClass)),
-    get: async (query: { source?: string; predicate?: string }) => {
+    get: async (query: { source?: string; predicate?: string; target?: string }) => {
       calls.get += 1;
+      if (query.target !== undefined) calls.byTarget += 1;
       // A real read yields the event loop; so does this one, so concurrent callers interleave.
       await new Promise((resolve) => setTimeout(resolve, 0));
+      // The executor converts a wire-form target itself, for every literal form, so equality here.
       return links.filter(
         (l) =>
           (!query.source || l.data.source === query.source) &&
-          (!query.predicate || l.data.predicate === query.predicate),
+          (!query.predicate || l.data.predicate === query.predicate) &&
+          (query.target === undefined || l.data.target === query.target),
       );
     },
     remove: async (link: FakeLink) => {
@@ -131,14 +134,6 @@ function perspective(agent = 'did:me', foreign: Record<string, string> = {}) {
     add: async (link: { data: FakeLink['data'] } | FakeLink['data']) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       links.push({ author: agent, data: 'data' in link ? link.data : link });
-    },
-    // The one read `fileMatched` makes: every link ending at one of the named bases.
-    querySparql: async (query: string) => {
-      calls.sparql += 1;
-      const ends = [...(/VALUES \?to \{([^}]*)\}/.exec(query)?.[1] ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1]);
-      return links
-        .filter((l) => ends.includes(l.data.target))
-        .map((l) => ({ from: l.data.source, via: l.data.predicate, to: l.data.target }));
     },
     addLinks: async (batch: { source: string; predicate: string; target: string }[]) => {
       calls.addLinks += 1;
@@ -410,7 +405,7 @@ describe('a pass that outlives its watch', () => {
     await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [MADE] });
 
     expect(p.linksTo(MADE)).toBe(0);
-    expect(p.calls.sparql).toBe(0);
+    expect(p.calls.byTarget).toBe(0);
     expect(p.calls.addLinks).toBe(0);
   });
 
@@ -438,7 +433,7 @@ describe('a pass that outlives its watch', () => {
     expect(p.calls.addLinks).toBe(1);
   });
 
-  it('reads once per event whatever the number of bases, and writes the missing ones in one batch', async () => {
+  it('looks each matched base up by its target, and writes the missing links in one batch', async () => {
     const p = perspective();
     await registeredOnce(p);
     await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [BASE] });
@@ -446,11 +441,47 @@ describe('a pass that outlives its watch', () => {
 
     await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [BASE, OTHER, MADE] });
 
-    expect(p.calls.sparql - before.sparql).toBe(1);
+    // BASE and OTHER are matched; MADE is the executor's and is not looked up.
+    expect(p.calls.byTarget - before.byTarget).toBe(2);
     expect(p.calls.addLinks - before.addLinks).toBe(1);
     expect(p.linksTo(BASE)).toBe(2);
     expect(p.linksTo(OTHER)).toBe(2);
     expect(p.linksTo(MADE)).toBe(0);
+  });
+
+  describe('a matched base in the single-colon literal form', () => {
+    // Stored by the executor as an RDF literal, so it is only found by asking in the wire form.
+    const LITERAL = 'literal:string:x';
+    const watched = async (p: ReturnType<typeof perspective>) =>
+      createAd4mInterpretationPort(() => 'did:me').watch!(
+        p.handle,
+        request(['TaskBlock'], {
+          recognised: { id: 'we://collection/root', relation: 'recognised', entity: 'CollectionBlock' },
+        }) as never,
+      );
+
+    it('is filed once when it has no links yet', async () => {
+      const p = perspective();
+      await watched(p);
+
+      await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [LITERAL] });
+
+      expect(p.linksTo(LITERAL)).toBe(2);
+      expect(p.calls.addLinks).toBe(1);
+    });
+
+    it('gets no new link on a repeated pass when its links already exist', async () => {
+      const p = perspective();
+      await watched(p);
+      await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [LITERAL] });
+      const before = { ...p.calls };
+
+      await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [LITERAL] });
+      await p.emit({ step: 'processed', processorId: WATCH, agentDid: 'did:me', bases: [LITERAL] });
+
+      expect(p.linksTo(LITERAL)).toBe(2);
+      expect(p.calls.addLinks - before.addLinks).toBe(0);
+    });
   });
 
   it('does not file another agent’s pass, whatever the graph says', async () => {

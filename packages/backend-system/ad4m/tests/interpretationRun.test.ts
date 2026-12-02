@@ -63,14 +63,15 @@ function perspectiveReturning(ids: string[], existing: StoredLink[] = []) {
     addLinks: async (batch: StoredLink[]) => {
       links.push(...batch.map(({ source, predicate, target }) => ({ source, predicate, target })));
     },
-    querySparql: async (query: string) => {
-      const ends = [...(/VALUES \?to \{([^}]*)\}/.exec(query)?.[1] ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1]);
-      return links
-        .filter((l) => ends.includes(l.target))
-        .map((l) => ({ from: l.source, via: l.predicate, to: l.target }));
-    },
-    get: async (query: { source?: string; predicate?: string }) =>
-      links.filter((l) => l.source === query.source && l.predicate === query.predicate).map((l) => ({ data: l })),
+    get: async (query: { source?: string; predicate?: string; target?: string }) =>
+      links
+        .filter(
+          (l) =>
+            (query.source === undefined || l.source === query.source) &&
+            (query.predicate === undefined || l.predicate === query.predicate) &&
+            (query.target === undefined || l.target === query.target),
+        )
+        .map((l) => ({ data: l })),
   };
   return { handle: handle as never, links, classes, options, overlayScopes };
 }
