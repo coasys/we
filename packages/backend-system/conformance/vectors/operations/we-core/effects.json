@@ -1262,24 +1262,23 @@
       "id": "effects.core-detachConnection",
       "note": "WE’s core.detachConnection",
       "operation": {
-        "description": "Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.",
+        "description": "Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.",
         "params": { "connection": { "type": "string", "required": true, "description": "The Relationship." } },
-        "errors": { "discussed": "People have discussed that connection. Select the line itself to remove it." },
         "steps": [
           {
             "find": { "as": "found", "entity": "Relationship", "where": { "id": { "$": "connection" } }, "one": true }
           },
           {
-            "check": {
-              "condition": { "$": "count(found.responses) == 0 && count(found.signals) == 0" },
-              "error": "discussed"
+            "delete": {
+              "entity": "Relationship",
+              "id": { "$": "connection" },
+              "unanswered": ["responses", "thread", "runs", "signals", "participants", "mentions"]
             }
-          },
-          { "delete": { "entity": "Relationship", "id": { "$": "connection" } } }
+          }
         ]
       },
-      "summary": { "entities": { "Relationship": ["delete"] }, "categories": {}, "bulk": false, "destructive": true },
-      "permission": { "group": "content", "chosen": [], "destructive": true, "writes": true }
+      "summary": { "entities": { "Relationship": ["detach"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
       "id": "effects.core-editRecord",

@@ -251,13 +251,17 @@ Edits one record's fields.
 
 ### `delete`
 
-| Key       | Required                    | Value                                                                                                                                                                                       |
-| --------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entity`  | yes                         | An entity.                                                                                                                                                                                  |
-| `oneOf`   | with an expression `entity` | See [Chosen entities](#chosen-entities).                                                                                                                                                    |
-| `id`      | yes                         | A value giving the record or its id.                                                                                                                                                        |
-| `own`     | no                          | `true`: only a record the invoker made. A field's name: only a record whose field is the invoker.                                                                                           |
-| `inverse` | no                          | `{ "fields": [names], "parent"?: { "id", "relation", "entity"? }, "unless"?: where }`: what a run keeps so an undo can make the record again. The entity MUST be a literal [leaf](#leaves). |
+| Key           | Required                    | Value                                                                                                                                                                                       |
+| ------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`      | yes                         | An entity.                                                                                                                                                                                  |
+| `oneOf`       | with an expression `entity` | See [Chosen entities](#chosen-entities).                                                                                                                                                    |
+| `id`          | yes                         | A value giving the record or its id.                                                                                                                                                        |
+| `own`         | no                          | `true`: only a record the invoker made. A field's name: only a record whose field is the invoker.                                                                                           |
+| `inverse`     | no                          | `{ "fields": [names], "parent"?: { "id", "relation", "entity"? }, "unless"?: where }`: what a run keeps so an undo can make the record again. The entity MUST be a literal [leaf](#leaves). |
+| `duplicateOf` | no                          | A value giving the record this one duplicates, or its id. With it, `same` and `under` are required.                                                                                         |
+| `same`        | with `duplicateOf`          | A literal list of field names the two records must hold alike.                                                                                                                              |
+| `under`       | with `duplicateOf`          | `{ "anchor", "via", "anchorId" }`, as a find's [scope](#scope): the parent both must be under.                                                                                              |
+| `unanswered`  | no                          | A literal list naming every to-many relation of the entity: the record must hold nothing in any of them.                                                                                    |
 
 `own` is what taking back one's own part says (a reaction withdrawn, an answer replaced, oneself
 taken off a task): the run refuses to delete a record that is not the invoker's, and the
@@ -270,6 +274,24 @@ involvement somebody else put the invoker on is still the invoker's to come off.
 that parent: matching anything, the record is back already and the undo makes no second one. The
 effect summary counts the step as `deleteRestorable`, which is not destructive: what it removes is a
 leaf, and the run keeps how to make it again.
+
+`duplicateOf` heals a duplicate: the run deletes the record only when the one it names is another
+record of the entity, both are found under `under`, and they hold the same value in every `same` field
+([Execution](execution.md#delete)). What it removes is said again by a record that stays, so the
+effect summary counts it as `deleteDuplicate`, which is not destructive, and an undo has nothing to
+put back.
+
+`unanswered` deletes a record only while it holds nothing at all: nobody has answered it, reacted to
+it or put anything in it. The run checks it; the summary counts it as `detach`, which is not
+destructive. The list names every to-many relation the entity has, so the rule cannot be narrowed to
+the relations that happen to be empty.
+
+A delete says at most one of `own`, `inverse`, `duplicateOf` and `unanswered`.
+
+> **Why these, and no wider rule.** Each is a promise the run checks about what is lost: the
+> invoker's own record, a leaf kept to make again, a record another restates, a record holding
+> nothing. "A record nothing points at" in general would make deleting an unanswered post silent for
+> every template; holding nothing at all is narrower, since a post holds its own blocks.
 
 ### Leaves
 
@@ -431,6 +453,10 @@ SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.s
 16. A `create` or `delete` with `inverse` names a literal entity that is a [leaf](#leaves) among
     every entity in view; every field a delete's `inverse.fields` names exists on the entity, and its
     `inverse.unless` is checked as a `where` is.
+17. A `delete` says at most one of `own`, `inverse`, `duplicateOf` and `unanswered`. `duplicateOf`
+    comes with `same` and `under`, and they come only with it; every `same` field exists on the
+    entity, and `under.via` is a relation of `under.anchor`. `unanswered` is on a literal entity and
+    names exactly its to-many relations, every one.
 
 Checks 5 and 8 to 10 do not apply to the members of `{ "category": "any" }`, which nothing in view
 stands for, nor to a `relation` given as an expression: those are judged by the backend when the

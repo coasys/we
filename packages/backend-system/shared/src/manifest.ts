@@ -598,6 +598,24 @@ export interface DeleteStep {
    * delete (`deleteRestorable`), which is not destructive.
    */
   inverse?: DeleteInverse;
+  /**
+   * The record is a duplicate of this one, which stays: the run refuses (`notDuplicate`) unless both
+   * are of the entity, both are found under `under`, and they are equal on every field of `same`. So
+   * what the step removes is said again by a record that stays, and the effect summary counts it as
+   * `deleteDuplicate`, which is not destructive.
+   */
+  duplicateOf?: OperationValue;
+  /** With `duplicateOf`: the fields the two records must hold alike. */
+  same?: string[];
+  /** With `duplicateOf`: the parent both are found under, as a find's scope names one. */
+  under?: OperationScope;
+  /**
+   * The record holds nothing in any of these relations, or the run refuses (`answered`): nobody has
+   * answered it or reacted to it. They must be every to-many relation the entity has, so the step
+   * deletes only a record holding nothing at all, and the effect summary counts it as `detach`, which
+   * is not destructive.
+   */
+  unanswered?: string[];
 }
 
 export interface LinkStep {
@@ -857,6 +875,10 @@ const operationStepSchema: z.ZodType<OperationStep> = z.lazy(() =>
             unless: valueMap.optional(),
           })
           .optional(),
+        duplicateOf: value.optional(),
+        same: z.array(z.string()).min(1).optional(),
+        under: z.strictObject({ anchor: z.string(), via: z.string(), anchorId: present }).optional(),
+        unanswered: z.array(z.string()).min(1).optional(),
       }),
     }),
     z.strictObject({ ...guard, link: linkBody }),

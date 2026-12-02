@@ -46,7 +46,7 @@ describe('static-checks.json', () => {
 
   it('has a refused case for every check the spec lists, and one that passes', () => {
     const refused = new Set(file.cases.filter((c) => c.refused).map((c) => c.check));
-    expect([...Array(16).keys()].map((i) => i + 1).filter((n) => !refused.has(n))).toEqual([]);
+    expect([...Array(17).keys()].map((i) => i + 1).filter((n) => !refused.has(n))).toEqual([]);
     expect(file.cases.some((c) => !c.refused)).toBe(true);
   });
 });

@@ -21,6 +21,8 @@ export type OperationEffectVerb =
   | 'delete'
   | 'deleteOwn'
   | 'deleteRestorable'
+  | 'deleteDuplicate'
+  | 'detach'
   | `add:${string}`
   | `remove:${string}`
   | `move:${string}`;
@@ -95,7 +97,21 @@ export function effectSummary(op: OperationDefinition, opts: EffectOptions = {})
           // Only the invoker's own record, which the run refuses to go beyond: taking back what one
           // gave is not destroying anything of anybody else's. Or a record nothing points at and
           // that holds nothing, kept so an undo makes it again: nothing is lost with it.
-          addChosen(body, body.own ? 'deleteOwn' : body.inverse ? 'deleteRestorable' : 'delete', inLoop);
+          // A duplicate the run checks is one, whose removal a record that stays restates; or a record
+          // the run checks holds nothing at all, which nobody has answered or reacted to.
+          addChosen(
+            body,
+            body.own
+              ? 'deleteOwn'
+              : body.inverse
+                ? 'deleteRestorable'
+                : body.duplicateOf !== undefined
+                  ? 'deleteDuplicate'
+                  : body.unanswered
+                    ? 'detach'
+                    : 'delete',
+            inLoop,
+          );
           break;
         case 'link':
           addChosen(body, `add:${relationName(body)}`, inLoop);

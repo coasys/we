@@ -57,7 +57,7 @@ import {
   staticError,
 } from './errors';
 import { callSegment, deriveIdentityId, deriveRecordId, identityText, keySegment } from './ids';
-import { type Inverse, InverseRecorder, notLeafReason } from './inverse';
+import { type Inverse, InverseRecorder, notLeafReason, sameInverseValue } from './inverse';
 import {
   categoryMembers,
   getOperation,
@@ -480,8 +480,11 @@ async function runStep(
           step,
         );
       if (body.inverse) leafOnly(entity, step);
+      if (instance && body.duplicateOf !== undefined) await duplicateOnly(run, entity, instance, body, scope, step);
+      if (instance && body.unanswered) unansweredOnly(entity, instance, body.unanswered as string[], step);
       if (instance) {
-        keepForUndo(run, entity, instance, body, scope, step);
+        // A duplicate's removal is restated by the record that stays, so an undo has nothing to put back.
+        if (body.duplicateOf === undefined) keepForUndo(run, entity, instance, body, scope, step);
         await instance.delete(run.batchId);
       }
       run.instances.delete(id);
@@ -761,6 +764,48 @@ async function move(run: Run, body: Record<string, unknown>, scope: Map<string, 
 function leafOnly(entity: string, step: string): void {
   const reason = notLeafReason(entity, registeredEntities(), registeredOperations());
   if (reason) throw staticError('notLeaf', `${entity} cannot be made again by an undo: ${reason}`, step);
+}
+
+/**
+ * A `duplicateOf` delete runs only on a true duplicate: another record of the entity, found with it
+ * under the same parent, holding the same value in every `same` field. Otherwise the step fails with
+ * precondition `notDuplicate` — what it would remove is not said again by anything that stays.
+ */
+async function duplicateOnly(
+  run: Run,
+  entity: string,
+  instance: Instance,
+  body: Record<string, unknown>,
+  scope: Map<string, unknown>,
+  step: string,
+): Promise<void> {
+  const keeper = resolve(body.duplicateOf, scope, `${step}.duplicateOf`);
+  const keeperId = keeper === undefined || keeper === null ? undefined : idOf(keeper, `${step}.duplicateOf`);
+  const under = body.under as OperationScope;
+  const anchor = resolve(under.anchorId, scope, `${step}.under.anchorId`);
+  const refuse = (why: string) => {
+    throw preconditionError('notDuplicate', `${entity} ${instance.id} is not a duplicate: ${why}`, step);
+  };
+  if (!keeperId || keeperId === instance.id) return refuse('there is no other record to keep');
+  if (anchor === undefined || anchor === null) return refuse('there is no parent to find both under');
+  const rows = await statics(run, entity, step).findAll(run.dataset, {
+    where: { id: [instance.id, keeperId] },
+    parent: { id: idOf(anchor, `${step}.under.anchorId`), relation: under.via, entity: under.anchor },
+  });
+  const kept = rows.find((row) => row.id === keeperId);
+  if (!kept || !rows.some((row) => row.id === instance.id)) return refuse('the two are not under the same parent');
+  for (const field of (body.same as string[] | undefined) ?? [])
+    if (!sameInverseValue(instance[field], kept[field])) return refuse(`the two differ in "${field}"`);
+}
+
+/**
+ * An `unanswered` delete runs only on a record holding nothing in the relations it names — every one
+ * the entity has, by the static check — or fails with precondition `answered`.
+ */
+function unansweredOnly(entity: string, instance: Instance, relations: readonly string[], step: string): void {
+  for (const relation of relations)
+    if ((idsOf(instance[relation] ?? []) ?? []).length > 0)
+      throw preconditionError('answered', `${entity} ${instance.id} holds something in "${relation}"`, step);
 }
 
 /**

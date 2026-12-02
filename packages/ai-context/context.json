@@ -11580,7 +11580,7 @@
     },
     {
       "name": "core.detachConnection",
-      "description": "Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.",
+      "description": "Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.",
       "params": {
         "connection": {
           "type": "string",
@@ -11591,11 +11591,11 @@
       "returns": false,
       "effects": {
         "entities": {
-          "Relationship": ["delete"]
+          "Relationship": ["detach"]
         },
         "categories": {},
         "bulk": false,
-        "destructive": true
+        "destructive": false
       }
     },
     {
