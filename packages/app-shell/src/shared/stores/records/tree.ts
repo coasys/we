@@ -20,7 +20,10 @@ import { isUnder, rowFor, seatInRow } from '../../kernels/treeRanks';
 import { modelManifestEntries, parseSpine, type Spine } from '../../sources/treeSpines';
 import type { RecordStore } from '../RecordStore';
 import type { ShapeStore } from '../ShapeStore';
-import type { RecordCanvas, StyleChange } from './canvas';
+import type { RecordCanvas } from './canvas';
+
+/** One card's presentation before and after a gesture — what an undo of it replays. */
+type StyleChange = { nodeId: string; before: Record<string, unknown>; after: Record<string, unknown> };
 import type { RecordConnections } from './connections';
 import { canvasChildren, entityNamed, type RecordContext, RELATIONSHIP } from './context';
 import type { RecordKinds } from './kinds';

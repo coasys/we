@@ -903,11 +903,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // What the canvas's own reads lay a previewed look over (`GraphHost`); never a template's to read.
     canvasPreviews: WIRING,
     createCardOnCanvas: action('content'),
-    placeOnCanvas: action('content'),
-    dragOnCanvas: action('content'),
-    removeFromCanvas: action('content'),
     /*
-      Destructive, where `removeFromCanvas` beside it is not, and the pair is the whole point.
+      Destructive, where taking a card off a canvas (`core.clearPlacements`) is not, and the pair is
+      the whole point.
 
       Taking a card off a canvas ends a placement; this ends the records, for everybody, with no way
       back. So the host asks — once for the whole list, which is why this exists rather than a
@@ -915,23 +913,17 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     deleteRecords: destructive('content'),
     /*
-      Undo over a canvas's arrangement. Not destructive: every entry it replays is itself an
-      ordinary `content` write that was already granted when it was made, so guarding the replay
-      would be asking a second time about a decision the reader has already taken — and asking it
-      about a key press, which is the interaction least able to carry a modal.
+      Undo over a canvas read as a tree, whose drops are still this store's. Not destructive: every
+      entry it replays is itself an ordinary `content` write that was already granted when it was
+      made. Everything else on a canvas is undone through the `history` contract.
     */
     undoCanvas: action('content'),
     redoCanvas: action('content'),
     canvasHistory: state('content'),
-    resizeOnCanvas: action('content'),
     anchorOnCanvas: action('content'),
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
     arrangeOnTree: action('content'),
-    // Template-facing: a control that reports while it moves previews through this and writes on
-    // release, which is what makes a slider show its result before the drag ends.
-    previewCardStyle: ambient('content'),
-    setCardStyle: action('content'),
     setTypeColor: action('content'),
     setSpaceTypeColor: action('content'),
     // The rest of a type's presentation in the space's key, written as the colour beside it is.
