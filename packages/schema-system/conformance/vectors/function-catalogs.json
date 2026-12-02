@@ -8430,6 +8430,453 @@
       "result": null
     },
     {
+      "id": "requirements.workflowLanes.1",
+      "note": "workflowLanes, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowLanes",
+      "options": {
+        "definition": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "transitions": [
+            {
+              "from": "draft",
+              "to": "published"
+            }
+          ]
+        }
+      },
+      "result": {
+        "rule": "next",
+        "fits": true,
+        "lanes": [
+          {
+            "index": 0,
+            "main": true,
+            "leaves": "",
+            "leavesLabel": "",
+            "rejoins": "",
+            "rejoinsLabel": "",
+            "ends": false,
+            "column": 0,
+            "lastColumn": 1,
+            "rejoinsColumn": -1,
+            "leavesLane": -1,
+            "rejoinsLane": -1,
+            "steps": [
+              {
+                "name": "draft",
+                "label": "Draft",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:0"
+              },
+              {
+                "name": "published",
+                "label": "Published",
+                "final": true,
+                "approvals": 2,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": ["2 approvals"],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:1"
+              }
+            ],
+            "id": "lane:0"
+          }
+        ],
+        "exceptions": []
+      }
+    },
+    {
+      "id": "requirements.workflowLanes.2",
+      "note": "workflowLanes, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowLanes",
+      "options": {
+        "definition": {
+          "name": "Review",
+          "entities": ["TaskBlock"],
+          "hint": "Checked before it goes out.",
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "transitions": [
+            {
+              "from": "draft",
+              "to": "published"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "name": "draft",
+            "label": "Being written",
+            "requires": []
+          },
+          {
+            "name": "published",
+            "label": "Out",
+            "requires": ["2 people agree"]
+          }
+        ]
+      },
+      "result": {
+        "rule": "next",
+        "fits": true,
+        "lanes": [
+          {
+            "index": 0,
+            "main": true,
+            "leaves": "",
+            "leavesLabel": "",
+            "rejoins": "",
+            "rejoinsLabel": "",
+            "ends": false,
+            "column": 0,
+            "lastColumn": 1,
+            "rejoinsColumn": -1,
+            "leavesLane": -1,
+            "rejoinsLane": -1,
+            "steps": [
+              {
+                "name": "draft",
+                "label": "Being written",
+                "requires": [],
+                "alsoFrom": [],
+                "id": "step:0:0"
+              },
+              {
+                "name": "published",
+                "label": "Out",
+                "requires": ["2 people agree"],
+                "alsoFrom": [],
+                "id": "step:0:1"
+              }
+            ],
+            "id": "lane:0"
+          }
+        ],
+        "exceptions": []
+      }
+    },
+    {
+      "id": "requirements.workflowLanes.3",
+      "note": "workflowLanes, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowLanes",
+      "options": {
+        "definition": {
+          "name": "DesignReview",
+          "entities": ["TaskBlock"],
+          "states": [
+            {
+              "name": "draft"
+            },
+            {
+              "name": "review"
+            },
+            {
+              "name": "published",
+              "requires": [
+                {
+                  "kind": "approvals",
+                  "count": 2
+                }
+              ],
+              "hint": "Checked and agreed by two people."
+            },
+            {
+              "name": "changes",
+              "hint": "Sent back with something to change."
+            }
+          ],
+          "transitions": [
+            {
+              "from": "draft",
+              "to": "review"
+            },
+            {
+              "from": "review",
+              "to": "published"
+            },
+            {
+              "from": "review",
+              "to": "draft"
+            },
+            {
+              "from": "review",
+              "to": "changes"
+            },
+            {
+              "from": "changes",
+              "to": "review"
+            }
+          ],
+          "hint": "Work that is checked before it is published."
+        }
+      },
+      "result": {
+        "rule": "next-and-back",
+        "fits": true,
+        "lanes": [
+          {
+            "index": 0,
+            "main": true,
+            "leaves": "",
+            "leavesLabel": "",
+            "rejoins": "",
+            "rejoinsLabel": "",
+            "ends": false,
+            "column": 0,
+            "lastColumn": 2,
+            "rejoinsColumn": -1,
+            "leavesLane": -1,
+            "rejoinsLane": -1,
+            "steps": [
+              {
+                "name": "draft",
+                "label": "Draft",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:0"
+              },
+              {
+                "name": "review",
+                "label": "Review",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:1"
+              },
+              {
+                "name": "published",
+                "label": "Published",
+                "final": true,
+                "approvals": 2,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": ["2 approvals"],
+                "hint": "Checked and agreed by two people.",
+                "alsoFrom": [],
+                "id": "step:0:2"
+              }
+            ],
+            "id": "lane:0"
+          },
+          {
+            "index": 1,
+            "main": false,
+            "leaves": "review",
+            "leavesLabel": "Review",
+            "rejoins": "review",
+            "rejoinsLabel": "Review",
+            "ends": false,
+            "column": 2,
+            "lastColumn": 2,
+            "rejoinsColumn": 1,
+            "leavesLane": 0,
+            "rejoinsLane": 0,
+            "steps": [
+              {
+                "name": "changes",
+                "label": "Changes",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "Sent back with something to change.",
+                "alsoFrom": [],
+                "id": "step:1:0"
+              }
+            ],
+            "id": "lane:1"
+          }
+        ],
+        "exceptions": []
+      }
+    },
+    {
+      "id": "requirements.workflowLanes.4",
+      "note": "workflowLanes, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowLanes",
+      "options": {
+        "definition": {
+          "name": "Loose",
+          "entities": [],
+          "states": [
+            {
+              "name": "a"
+            },
+            {
+              "name": "b"
+            },
+            {
+              "name": "c"
+            }
+          ],
+          "transitions": [
+            {
+              "from": "a",
+              "to": "c"
+            },
+            {
+              "from": "c",
+              "to": "b"
+            }
+          ]
+        }
+      },
+      "result": {
+        "rule": "next",
+        "fits": false,
+        "lanes": [
+          {
+            "index": 0,
+            "main": true,
+            "leaves": "",
+            "leavesLabel": "",
+            "rejoins": "",
+            "rejoinsLabel": "",
+            "ends": false,
+            "column": 0,
+            "lastColumn": 2,
+            "rejoinsColumn": -1,
+            "leavesLane": -1,
+            "rejoinsLane": -1,
+            "steps": [
+              {
+                "name": "a",
+                "label": "A",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": [],
+                "id": "step:0:0"
+              },
+              {
+                "name": "b",
+                "label": "B",
+                "final": true,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": ["C"],
+                "id": "step:0:1"
+              },
+              {
+                "name": "c",
+                "label": "C",
+                "final": false,
+                "approvals": 1,
+                "approverKind": "",
+                "approverLabel": "",
+                "evidence": [],
+                "requires": [],
+                "hint": "",
+                "alsoFrom": ["A"],
+                "id": "step:0:2"
+              }
+            ],
+            "id": "lane:0"
+          }
+        ],
+        "exceptions": [
+          {
+            "from": "a",
+            "to": "c",
+            "fromLabel": "A",
+            "toLabel": "C",
+            "name": ""
+          },
+          {
+            "from": "c",
+            "to": "b",
+            "fromLabel": "C",
+            "toLabel": "B",
+            "name": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "requirements.workflowLanes.5",
+      "note": "workflowLanes, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowLanes",
+      "options": {
+        "definition": "not a definition"
+      },
+      "result": null
+    },
+    {
+      "id": "requirements.workflowLanes.6",
+      "note": "workflowLanes, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "workflowLanes",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
       "id": "records.recordForm.1",
       "note": "recordForm, from the records catalog",
       "catalog": "records",

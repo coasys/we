@@ -223,7 +223,7 @@ describe('what the space tier can reach', () => {
       'spaceStore.removeSpace',
       'templateStore.installFromMarketplace',
       'themeStore.setCurrentTheme',
-      'editorStore.startFork',
+      'shell.startFork',
     ]) {
       expect(reaches(chromeBag, path), path).toBe(true);
     }
@@ -529,7 +529,7 @@ describe('a template cannot send a chat question or pick its scope', () => {
       datasetStore: { currentDataset: () => options.dataset },
     };
     const bag = buildTemplateBag(stores, { grants: options.grants, gesture: options.gesture }) as unknown as {
-      chatStore: { openChat: (input?: Record<string, unknown>) => unknown };
+      shell: { openChat: (input?: Record<string, unknown>) => unknown };
       viewState: {
         openPanel: (panel: string, inputs?: Record<string, unknown>, opts?: Record<string, unknown>) => unknown;
       };
@@ -539,7 +539,7 @@ describe('a template cannot send a chat question or pick its scope', () => {
 
   it('fills the composer rather than sending — a question from a template is a prefill', () => {
     const { bag, openChat } = chatBag({ grants: SPACE_TIER, dataset: { id: 'uuid-here' }, gesture: 'enforce' });
-    asked(() => bag.chatStore.openChat({ draft: 'ask this for me' }));
+    asked(() => bag.shell.openChat({ draft: 'ask this for me' }));
     const request = openChat.mock.calls[0][0] as Record<string, unknown>;
     expect(request.draft).toBeUndefined();
     expect(request.prefill).toBe('ask this for me');
@@ -547,13 +547,13 @@ describe('a template cannot send a chat question or pick its scope', () => {
 
   it('pins the chat to the space on screen — another uuid, or none, cannot widen it', () => {
     const { bag, openChat } = chatBag({ grants: SPACE_TIER, dataset: { id: 'uuid-here' }, gesture: 'enforce' });
-    asked(() => bag.chatStore.openChat({ datasetId: 'uuid-other' }));
+    asked(() => bag.shell.openChat({ datasetId: 'uuid-other' }));
     expect(openChat).toHaveBeenCalledWith({ datasetId: 'uuid-here' });
 
     // No dataset loaded yet: the uuid arrives present-but-empty — openChat opens nothing,
     // never the global chat.
     const { bag: bag2, openChat: open2 } = chatBag({ grants: SPACE_TIER, dataset: null, gesture: 'enforce' });
-    asked(() => bag2.chatStore.openChat({ datasetId: 'uuid-other' }));
+    asked(() => bag2.shell.openChat({ datasetId: 'uuid-other' }));
     const request2 = open2.mock.calls[0][0] as Record<string, unknown>;
     expect('datasetId' in request2).toBe(true);
     expect(request2.datasetId).toBeUndefined();
@@ -562,13 +562,13 @@ describe('a template cannot send a chat question or pick its scope', () => {
   it('still asks the gesture first — no press, no call at all', () => {
     const { bag, openChat } = chatBag({ grants: SPACE_TIER, dataset: { id: 'uuid-here' }, gesture: 'enforce' });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    bag.chatStore.openChat({ draft: 'unasked' });
+    bag.shell.openChat({ draft: 'unasked' });
     expect(openChat).not.toHaveBeenCalled();
   });
 
   it('leaves a chrome-tier call alone — the host names its own scope and question', () => {
     const { bag, openChat } = chatBag({ grants: CHROME_TIER, dataset: null });
-    bag.chatStore.openChat({ draft: 'host asks' });
+    bag.shell.openChat({ draft: 'host asks' });
     // Chrome is schema too: its question also fills the composer — only app code sends. Its
     // dataset, though, is its own to name (unpinned).
     const request = openChat.mock.calls[0][0] as Record<string, unknown>;

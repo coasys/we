@@ -50,6 +50,8 @@ export interface CatalogCore {
 
 /** A model a community defined, as the shape store holds it. */
 export interface CatalogShape {
+  /** The community's own record of the model, where it has one: what its settings name it by. */
+  id?: string;
   name: string;
   icon: string;
   description?: string;
@@ -107,6 +109,10 @@ export interface DeclaredClass extends FormDeclaration {
   nameProperty?: string;
   /** How the class asks to be read by an interpretation pass, where it says. */
   interpretationHint?: string;
+  /** For a model the community defined, its own record's id: what the space's settings open it by. */
+  shapeId?: string;
+  /** For a class another app wrote, the class it is stored as (an IRI), where the backend says. */
+  targetClass?: string;
 }
 
 export interface RecordCatalog {
@@ -505,10 +511,12 @@ function declaredClasses(input: RecordCatalogInput): DeclaredClass[] {
     for (const [name, schema] of entries.sort(([a], [b]) => byCodePoint(a, b))) {
       if (named.has(name)) continue;
       named.add(name);
-      out.push(declaredClass(name, source, schema, look(name)));
+      const shapeId = source === 'space' ? shapeIds.get(name) : undefined;
+      out.push({ ...declaredClass(name, source, schema, look(name)), ...(shapeId ? { shapeId } : {}) });
     }
   };
   const shapeIcons = new Map((input.shapes ?? []).map((shape) => [shape.name, shape.icon]));
+  const shapeIds = new Map((input.shapes ?? []).flatMap((shape) => (shape.id ? [[shape.name, shape.id]] : [])));
   // A community's model is named as its author named it, as `kindSchemaOf` names it.
   add(
     'space',
@@ -544,6 +552,7 @@ function declaredClasses(input: RecordCatalogInput): DeclaredClass[] {
       properties: entry.properties.map((property) => property.name),
       ...(nameProperty ? { nameProperty } : {}),
       ...(hint ? { interpretationHint: hint } : {}),
+      ...(entry.targetClass ? { targetClass: entry.targetClass } : {}),
     });
   }
   return out;

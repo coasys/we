@@ -97,10 +97,7 @@ import type { ShareTask, SpaceInput, SpaceInvite, SpaceRow } from './types';
 export const SPACE_AVATAR_PX = 512;
 
 /** The columns of a row of the list of spaces that other jobs answer — see `spaceRows`. */
-export type SpaceRowDetails = Pick<
-  SpaceRow,
-  'canAdminister' | 'modules' | 'views' | 'usesSections' | 'templateOverride' | 'themeOverride'
->;
+export type SpaceRowDetails = Pick<SpaceRow, 'canAdminister'>;
 
 /** The pauses an identity create waits through for a space's own record that has not arrived: 3 s in all. */
 const DOMAIN_ARRIVAL_WAITS_MS = [200, 400, 800, 1600];

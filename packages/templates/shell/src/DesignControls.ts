@@ -458,7 +458,7 @@ export function templatePicker(): SchemaNode {
             width: '100%',
             ax: 'start',
             gap: '200',
-            onClick: [{ $invoke: 'editorStore.startFresh' }, closeTemplatePicker],
+            onClick: [{ $invoke: 'shell.startFresh' }, closeTemplatePicker],
           },
           children: [
             { type: 'we-icon', props: { name: 'plus' } },
@@ -473,7 +473,7 @@ export function templatePicker(): SchemaNode {
 }
 
 /**
- * Naming a fork or a new template: the dialog `editorStore.startFork` and `startFresh` open.
+ * Naming a fork or a new template: the dialog `shell.startFork` and `startFresh` open.
  *
  * The host's, drawn as an overlay of its own (`core:templateNameDialog`) rather than inside the
  * template picker that opens it most often. The picker is in the module rail, which is a piece of the
@@ -603,7 +603,7 @@ export function themePicker(): SchemaNode {
                 width: '100%',
                 ax: 'start',
                 gap: '200',
-                onClick: [{ $invoke: 'themeStore.startThemeFork' }, closeThemePicker],
+                onClick: [{ $invoke: 'shell.startThemeFork' }, closeThemePicker],
               },
               children: [
                 { type: 'we-icon', props: { name: 'plus' } },
@@ -646,7 +646,7 @@ export function themePicker(): SchemaNode {
 }
 
 /**
- * Naming a new theme or a fork of one: the dialog `themeStore.startThemeFork` opens, from the rail's
+ * Naming a new theme or a fork of one: the dialog `shell.startThemeFork` opens, from the rail's
  * picker or from a space's own list of themes. The host's, as {@link templateNameDialog} is — so a
  * template can offer a fork without being able to make a theme: it is made by a press here.
  */
@@ -679,7 +679,7 @@ export const themeNameDialog: SchemaNode = nameDialog({
       {
         $if: {
           condition: { $: 'result' },
-          then: { $invoke: 'editorStore.enterThemeEditing', args: [{ $: 'result' }] },
+          then: { $invoke: 'shell.enterThemeEditing', args: [{ $: 'result' }] },
         },
       },
       { $if: { condition: { $: 'result' }, then: { $invoke: 'themeStore.cancelThemeFork' } } },

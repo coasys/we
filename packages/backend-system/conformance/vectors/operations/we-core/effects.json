@@ -370,11 +370,11 @@
       "id": "effects.core-colorSpaceType",
       "note": "WE’s core.colorSpaceType",
       "operation": {
-        "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.",
+        "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.",
         "params": {
           "space": { "type": "string", "required": true, "description": "The Space record." },
           "nodeType": { "type": "string", "required": true, "description": "The kind of record." },
-          "color": { "type": "string", "required": true, "description": "The colour." }
+          "color": { "type": "string", "description": "The colour; empty or absent takes it away." }
         },
         "steps": [
           {
@@ -390,7 +390,8 @@
               "in": { "$": "slice(styles, 1)" },
               "as": "duplicate",
               "steps": [{ "delete": { "entity": "TypeStyle", "id": { "$": "duplicate" } } }]
-            }
+            },
+            "when": { "$": "!(trim(color ?? '') == '')" }
           },
           {
             "update": {
@@ -398,7 +399,7 @@
               "id": { "$": "first(styles)" },
               "fields": { "color": { "$": "color" } }
             },
-            "when": { "$": "count(styles) > 0" }
+            "when": { "$": "!(trim(color ?? '') == '') && count(styles) > 0" }
           },
           {
             "create": {
@@ -406,7 +407,27 @@
               "fields": { "nodeType": { "$": "nodeType" }, "color": { "$": "color" } },
               "parent": { "id": { "$": "space" }, "relation": "typeStyles", "entity": "Space" }
             },
-            "when": { "$": "count(styles) == 0" }
+            "when": { "$": "!(trim(color ?? '') == '') && count(styles) == 0" }
+          },
+          {
+            "forEach": {
+              "in": { "$": "styles" },
+              "as": "style",
+              "steps": [{ "delete": { "entity": "TypeStyle", "id": { "$": "style" } } }]
+            },
+            "when": { "$": "trim(color ?? '') == ''" }
+          },
+          {
+            "create": {
+              "entity": "TypeStyle",
+              "fields": {
+                "$": "merge(pick(first(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')), ['display', 'controls', 'authoring']), { nodeType: nodeType })"
+              },
+              "parent": { "id": { "$": "space" }, "relation": "typeStyles", "entity": "Space" }
+            },
+            "when": {
+              "$": "(trim(color ?? '') == '') && count(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')) > 0"
+            }
           }
         ]
       },

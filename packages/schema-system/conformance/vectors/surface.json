@@ -1072,6 +1072,14 @@
       "group": "chrome-only",
       "kind": "state"
     },
+    "spaceStore.spaceFeatures": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "spaceStore.reorderSpaces": {
+      "group": "spaces",
+      "kind": "action"
+    },
     "spaceStore.mySpaces": {
       "wiring": true
     },
@@ -2913,11 +2921,7 @@
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.history": {
-      "group": "content",
-      "kind": "state"
-    },
-    "workflowStore.definitions": {
+    "workflowStore.moves": {
       "group": "content",
       "kind": "state"
     },
@@ -2928,7 +2932,7 @@
     "workflowStore.refreshWorkflows": {
       "wiring": true
     },
-    "workflowStore.loadHistory": {
+    "workflowStore.loadMoves": {
       "group": "content",
       "kind": "action",
       "ambient": true
@@ -2945,11 +2949,11 @@
       "group": "content",
       "kind": "action"
     },
-    "workflowStore.saveWorkflow": {
+    "workflowStore.save": {
       "group": "space-settings",
       "kind": "action"
     },
-    "workflowStore.deleteWorkflow": {
+    "workflowStore.remove": {
       "group": "space-settings",
       "kind": "action",
       "destructive": true
@@ -3196,11 +3200,14 @@
         "runs",
         "byRecord",
         "details",
-        "history",
+        "active",
+        "moves",
         "start",
         "move",
         "withdraw",
-        "loadHistory"
+        "loadMoves",
+        "save",
+        "remove"
       ]
     },
     "history": {
@@ -3217,7 +3224,10 @@
         "openCreateSpace",
         "openJoinSpace"
       ],
-      "spaceStore": ["spaces", "moduleLaunchers", "launchModule"]
+      "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
+      "chatStore": ["openChat"],
+      "editorStore": ["startFork", "startFresh", "enterTemplateEditing", "enterThemeEditing"],
+      "themeStore": ["startThemeFork"]
     }
   },
   "operations": {

@@ -1135,7 +1135,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'entities',
     namespace: 'entities',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'Entities',
     description:
       'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
@@ -1177,9 +1177,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         kind: 'state',
         group: 'content',
         shape:
-          "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] | null, fields: Record<string, { type: string, required?: boolean, default?: string | number | boolean | null, options?: (string | number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }> }[]",
+          "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] | null, fields: Record<string, { type: string, required?: boolean, default?: string | number | boolean | null, options?: (string | number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }>, shapeId?: string, targetClass?: string }[]",
         description:
-          'Every class the space knows of, each once, from where its name resolves: the community’s models, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a model the community defined, every field of which is the author’s; `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared.',
+          'Every class the space knows of, each once, from where its name resolves: the community’s models, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a model the community defined, every field of which is the author’s; `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared. A model the community defined carries `shapeId`, its own record, which the space’s settings open it by; a class another app wrote carries `targetClass`, the class it is stored as, where the backend says.',
         events: ['entities'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
@@ -1222,10 +1222,10 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'workflows',
     namespace: 'workflows',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Workflows',
     description:
-      'The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`. Writing a workflow is not part of this contract. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval.',
+      'The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`, and laid out as lanes by the `workflowLanes` function. Whoever administers the space writes and removes a workflow (`save`, `remove`); putting one away is the operation `ops.core.setWorkflowArchived`. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval.',
     members: [
       {
         path: 'workflows.workflowsAvailable',
@@ -1290,21 +1290,32 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'workflows.details',
         kind: 'state',
         group: 'content',
-        shape: `Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: '' | 'next' | 'next-and-back', fits: boolean, lanes: { index: number, main: boolean, leaves: string, leavesLabel: string, rejoins: string, rejoinsLabel: string, ends: boolean, column: number, lastColumn: number, rejoinsColumn: number, leavesLane: number, rejoinsLane: number, steps: ${STEP}[] }[], exceptions: { from: string, to: string, fromLabel: string, toLabel: string, name: string }[], steps: ${STEP}[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: ${ASK}[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsLoaded: boolean }>`,
+        shape: `Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: 'next' | 'next-and-back' | 'any', definition: { name: string, entities: string[], hint?: string, states: { name: string, requires?: Record<string, unknown>[], hint?: string }[], transitions: { from: string, to: string, name?: string }[] }, steps: ${STEP}[], transitions: { from: string, to: string, fromLabel: string, toLabel: string }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: ${ASK}[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsLoaded: boolean }>`,
         description:
-          'By name, every workflow not put away, once its definition is read: its steps drawn as lanes (a main line, and branches saying where each leaves and rejoins or ends; `fits` false for one written as no lanes, drawn as one line with every other move an exception), what entering each step takes in words, the sequence rule (`next`: only forward, one step at a time; `next-and-back`: and one back), and each record going through it, newest first, as a walk — the steps taken, the one it is at, the ones ahead — with what it is called, the moves waiting on it and where it may go next. `recordsLoaded` says the records have answered.',
+          'By name, every workflow not put away, once its definition is read: the definition as stored (what an editor opens it from, `workflowDraftOpen`), each step with what entering it takes in words, every move it allows (`transitions`), the sequence rule its moves follow (`next`: only forward, one step at a time; `next-and-back`: and one back; `any`: anywhere), and each record going through it, newest first, as a walk — the steps taken, the one it is at, the ones ahead — with what it is called, the moves waiting on it and where it may go next. How it is drawn as lanes is not state: `workflowLanes` lays a definition out. `recordsLoaded` says the records have answered.',
         events: ['workflows', 'runs'],
         freshness: { own: 'landed', peers: 'live' },
       },
       {
-        path: 'workflows.history',
+        path: 'workflows.active',
+        kind: 'state',
+        group: 'content',
+        shape:
+          '{ id: string, workflow: string, label: string, record: string, title: string, kind: string, state: string | null, stateLabel: string, lastActivity: string, waiting: number, stalled: boolean }[]',
+        description:
+          'What is going on: every record still going through a workflow it can be started on — not at a final step — across all of them, the one with the latest activity first (by when it started, where the backend cannot say), a record in two workflows two rows. `lastActivity` is an ISO date, empty where unknown. The task workflow is not among them: the board is where a task is.',
+        events: ['runs'],
+        freshness: { own: 'landed', peers: 'live' },
+      },
+      {
+        path: 'workflows.moves',
         kind: 'state',
         group: 'content',
         shape:
           'Record<string, Record<string, { from: string, to: string, fromLabel: string, toLabel: string, approvers: string[], at: number | null, when: string, evidence: string[], note: string }[]>>',
         description:
-          'By workflow, then by record id, the moves a record has made, oldest first: from where to where, who agreed, when (`when` as an ISO date, empty where the backend cannot say), the records cited as evidence and any note. Read from the backend when `loadHistory` asks, so a record is absent until it has been asked for, and it is read again by asking again.',
-        events: ['history'],
+          'By workflow, then by record id, the moves a record has made, oldest first: from where to where, who agreed, when (`when` as an ISO date, empty where the backend cannot say), the records cited as evidence and any note. Read from the backend when `loadMoves` asks, so a record is absent until it has been asked for, and it is read again by asking again.',
+        events: ['moves'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
       {
@@ -1346,7 +1357,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['workflows', 'runs'],
       },
       {
-        path: 'workflows.loadHistory',
+        path: 'workflows.loadMoves',
         kind: 'action',
         group: 'content',
         ambient: true,
@@ -1355,8 +1366,29 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           { name: 'record', type: 'string' },
         ],
         description:
-          'Reads the moves a record has made in a workflow into `history`. Reads only, so it may run with nobody asking.',
-        events: ['history'],
+          'Reads the moves a record has made in a workflow into `moves`. Reads only, so it may run with nobody asking.',
+        events: ['moves'],
+      },
+      {
+        path: 'workflows.save',
+        kind: 'action',
+        group: 'space-settings',
+        args: [
+          { name: 'definition', type: 'WorkflowDefinition' },
+          { name: 'isNew', type: 'boolean' },
+        ],
+        description:
+          'Writes a workflow — a new one, or an edit of one by its name — as `workflowDefinition` of a draft says it, answering its name. Refused, with nothing written, for anybody who does not administer the space (`spaceSettings.canAdministerCurrentSpace`), for the task workflow, which the task states write, for one `editable` says the host cannot write, for a new one named like another, and for anything the backend’s capabilities cannot hold.',
+        events: ['workflows', 'runs'],
+      },
+      {
+        path: 'workflows.remove',
+        kind: 'action',
+        group: 'space-settings',
+        args: [{ name: 'name', type: 'string' }],
+        description:
+          'Deletes a workflow nothing is going through. Refused as `save` is, and for one a record is still in: put that away instead (`ops.core.setWorkflowArchived`), which keeps its records.',
+        events: ['workflows', 'runs'],
       },
     ],
     events: [
@@ -1374,13 +1406,13 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         name: 'runs',
-        changes: ['workflows.list', 'workflows.runs', 'workflows.byRecord', 'workflows.details'],
+        changes: ['workflows.list', 'workflows.runs', 'workflows.byRecord', 'workflows.details', 'workflows.active'],
         description:
           'A record was started on a workflow, a move was asked for, agreed, withdrawn or made, or a record was named; or a different space is on screen.',
       },
       {
-        name: 'history',
-        changes: ['workflows.history'],
+        name: 'moves',
+        changes: ['workflows.moves'],
         description: 'A record’s moves were read; or a different space is on screen.',
       },
     ],
@@ -1435,7 +1467,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     version: '0.3.0',
     title: 'Shell',
     description:
-      'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
+      'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
     members: [
       {
         path: 'shell.spaces',
@@ -1444,7 +1476,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape:
           "{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading: boolean, canAdminister: boolean | null, discovery: 'listed' | 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } | null, defaultTemplateId: string, defaultThemeId: string }[]",
         description:
-          'The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in. A host may carry more fields on a row, which are its own.',
+          'The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in.',
         events: ['spaces'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
@@ -1522,6 +1554,78 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         args: [{ name: 'link', type: 'string', optional: true }],
         description:
           'Opens the host’s own dialog for joining a space, holding `link` where one is given. Opening it joins nothing: the person presses its button.',
+        events: [],
+      },
+      {
+        path: 'shell.reorderSpaces',
+        kind: 'action',
+        group: 'spaces',
+        args: [{ name: 'ids', type: 'string[]' }],
+        description:
+          'Keeps the person’s spaces in a new order, by row `id`: the order `spaces` lists them in from then on. Ids it does not hold are left out, and spaces it holds that the list does not name keep their place after the ones it does. Private to the person: nobody else’s list changes.',
+        events: ['spaces'],
+      },
+      {
+        path: 'shell.openChat',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          {
+            name: 'request',
+            type: '{ datasetId?: string, spaceName?: string, draft?: string, prefill?: string }',
+            optional: true,
+          },
+        ],
+        description:
+          'Opens the host’s conversation with the assistant: the one about the space on screen, or the app’s own with no space named. Words a template gives (`draft` or `prefill`) are put in the composer for the person to read and send, never sent: a template asks, a person sends. A template may name only the space on screen; a host drawing app chrome may name another.',
+        events: [],
+      },
+      {
+        path: 'shell.startFork',
+        kind: 'action',
+        group: 'appearance',
+        ambient: true,
+        args: [],
+        description:
+          'Opens the host’s own dialog for naming a copy of the template on screen. Opening it copies nothing: the person names the copy and presses its button.',
+        events: [],
+      },
+      {
+        path: 'shell.startFresh',
+        kind: 'action',
+        group: 'appearance',
+        ambient: true,
+        args: [],
+        description:
+          'Opens the host’s own dialog for naming a new, empty template. Opening it makes nothing: the person names it and presses its button.',
+        events: [],
+      },
+      {
+        path: 'shell.enterTemplateEditing',
+        kind: 'action',
+        group: 'appearance',
+        args: [{ name: 'action', type: "'edit' | 'fork' | 'fresh'", optional: true }],
+        description:
+          'Opens the host’s editor on the template on screen (`edit`, the default), or the dialog for a copy (`fork`) or a new one (`fresh`). Answers whether an editing session opened: asking to edit one the person may not change, a built-in, offers its copy instead. Saving is the editor’s own controls’.',
+        events: [],
+      },
+      {
+        path: 'shell.enterThemeEditing',
+        kind: 'action',
+        group: 'appearance',
+        args: [{ name: 'themeId', type: 'string', optional: true }],
+        description:
+          'Opens the host’s theme editor on a theme by its id, else on the one being edited, else on the theme on screen. Saving is the editor’s own controls’.',
+        events: [],
+      },
+      {
+        path: 'shell.startThemeFork',
+        kind: 'action',
+        group: 'appearance',
+        ambient: true,
+        args: [{ name: 'themeId', type: 'string', optional: true }],
+        description:
+          'Opens the host’s own dialog for naming a new theme, a copy of the one named, or of the theme on screen without one. Opening it makes nothing.',
         events: [],
       },
       {

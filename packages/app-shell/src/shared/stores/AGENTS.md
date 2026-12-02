@@ -32,10 +32,10 @@ Host contracts come first. A contract's members are written under its namespace 
 - spaceSettings (space-settings 0.3.0): currentSpace, canAdministerCurrentSpace, spaceDefaultTemplateId, spaceDefaultThemeId, myModuleSettings, prepareSpaceImage, setViewVisible, setModuleVisible, setMyModuleSetting, policy
 - appearance (appearance 0.3.0): switcherGroups, currentSwitcherId, templateOverrideOptions, builtInThemes, installedThemes, spaceThemes, themeOverrideOptions, currentThemeId, spaceThemePinned, switchTemplate, setSpaceTemplateOverride, applyTheme, clearSpaceThemePin, setSpaceThemeOverride, brand, themeMode, setThemeMode
 - vocabulary (vocabulary 0.1.0): taskStates, offeredTaskStates, involvementKinds, offeredInvolvementKinds, taskFlow, vocabularyLoaded
-- entities (entities 0.2.0): displays, kinds, creatable, declared, interpretable, entitiesLoaded
-- workflows (workflows 0.1.0): workflowsAvailable, capabilities, list, listLoaded, runs, byRecord, details, history, start, move, withdraw, loadHistory
+- entities (entities 0.3.0): displays, kinds, creatable, declared, interpretable, entitiesLoaded
+- workflows (workflows 0.2.0): workflowsAvailable, capabilities, list, listLoaded, runs, byRecord, details, active, moves, start, move, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.3.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, moduleLaunchers, launchModule
+- shell (shell 0.3.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, reorderSpaces, openChat, startFork, startFresh, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.4.0):
 - State:
@@ -154,7 +154,7 @@ vocabulary (the vocabulary contract, 0.1.0):
   - vocabularyLoaded: boolean — the space’s task states, its kinds of involvement and its order of states have all answered, so an empty list is empty rather than not yet arrived. True outside a space
 - Actions:
 
-entities (the entities contract, 0.2.0):
+entities (the entities contract, 0.3.0):
 - State:
   - displays: Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'entities.displays[row.type]' } — and render the fields with $each; see "A record of any type" in Common Patterns
   - kinds: { label, value, icon, hue, group }[] — every kind of record that can be shown here: what can be made, then every core block and the kinds read without being made (a drawn connection, the space's vocabulary). hue is the palette hue the kind is drawn in where the community has chosen no colour — WE's own kinds have one chosen for what they are, and any other takes one from its name, the same everywhere. For colouring cards by kind: the kit's kindColour reads the community's choice first
@@ -164,7 +164,7 @@ entities (the entities contract, 0.2.0):
   - entitiesLoaded: boolean — the space's own models and the classes it already had have both been read. Until then the lists are missing members that are coming; wait for this before treating one as decided
 - Actions:
 
-workflows (the workflows contract, 0.1.0):
+workflows (the workflows contract, 0.2.0):
 - State:
   - workflowsAvailable: boolean — this space has workflows at all: its backend offers them and it is a WE space. Gate a Workflows route or a "Start workflow" control on it
   - capabilities: { requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence'); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins
@@ -172,13 +172,16 @@ workflows (the workflows contract, 0.1.0):
   - listLoaded: boolean — the backend has answered with this space's workflows. An empty `list` before then is not yet an answer: gate a "no workflows" sentence on it and draw the list as loading until it is true
   - runs: Record<workflow, { record, state, since, lastActivity, waiting, stalled }[]> — by workflow, every record going through each workflow not put away, the task-state one included: where it stands, and the moves asked for out of there ({ to, approvers, askedAt, note }). A board passes `workflows.runs[vocabulary.taskFlow]` to arrangedBoard as runs
   - byRecord: Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already
-  - details: Record<workflow, { name, label, hint, entities, rule, fits, editable, archived, lanes, exceptions, steps, records, recordsLoaded }> — by name, every workflow not put away, drawn, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `lanes` is the workflow as a main line and branches: each { index, main, leaves, leavesLabel, rejoins, rejoinsLabel, ends, steps }, every step { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint }, `requires` being each thing entering it takes as a short phrase. `rule` is 'next', 'next-and-back' or 'any'; `exceptions` the moves nothing else covers, { from, to, fromLabel, toLabel, name }. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it
-  - history: Record<workflow, Record<recordId, { from, to, fromLabel, toLabel, approvers, at, when, evidence, note }[]>> — the moves a record made in a workflow, oldest first, filled by loadHistory; `when` is `at` as an ISO date. Read as `workflows.history[name][record]` (the kit's WORKFLOW_HISTORY), undefined until asked for
+  - details: Record<workflow, { name, label, hint, entities, editable, archived, rule, definition, steps, transitions, records, recordsLoaded }> — by name, every workflow not put away, once its definition is read. Which one a page shows is the page's own state: `workflows.details[local.flow]` (the kit's WORKFLOW(name)). `definition` is the workflow as stored — what workflowDraftOpen opens an edit from, and what workflowLanes lays out as lanes to draw. `steps` are { name, label, final, approvals, approverKind, approverLabel, evidence, requires, hint, alsoFrom }, `requires` being each thing entering it takes as a short phrase; `transitions` every move it allows, { from, to, fromLabel, toLabel }; `rule` is 'next', 'next-and-back' or 'any'. `records` are what is going through it, newest first: { id, record, title, kind, startedAt, state, stateLabel, stalled, waiting, walk, next }, `title` what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `startedAt` an ISO date for a we-timestamp (empty when unknown), `walk` its path as { name, label, at } with `at` 'done', 'current' or 'ahead' — a stepper — and `next` where it may be asked to go, `waiting` each move asked for { to, toLabel, approvers, needs, note, mine }. `recordsLoaded` says the records have been read — gate anything offered only for a workflow with none on it
+  - active: { id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow it can be started on, across all of them, latest activity first; a record in two workflows is two rows. `lastActivity` is an ISO date, empty where unknown. The task workflow is not among them: the board is where a task is
+  - moves: Record<workflow, Record<recordId, { from, to, fromLabel, toLabel, approvers, at, when, evidence, note }[]>> — the moves a record made in a workflow, oldest first, filled by loadMoves; `when` is `at` as an ISO date. Read as `workflows.moves[name][record]` (the kit's WORKFLOW_MOVES), undefined until asked for
 - Actions:
   - start(workflow: string, record: string): puts a record through a workflow, at its first step. Anybody may
   - move(workflow: string, record: string, to: string, note?: string): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with 'moved', 'already-there', 'waiting', 'already-approved', 'not-allowed', 'unmet', 'stalled' or 'slow', and says the unhappy ones in a toast itself. For the task-state workflow (vocabulary.taskFlow) it is how a task's state changes where a state asks for agreement: once the move has happened its status is written; a board chains ops.core.moveCard on 'moved' to place the card. A task's status written directly into a state that asks for agreement is refused
   - withdraw(workflow: string, record: string): takes back the viewer's own asks on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included
-  - loadHistory(workflow: string, record: string): reads the moves a record made in a workflow into workflows.history[workflow][record] — for an expanded row
+  - loadMoves(workflow: string, record: string): reads the moves a record made in a workflow into workflows.moves[workflow][record] — for an expanded row. Reads only
+  - save(definition: WorkflowDefinition, isNew: boolean): writes a workflow — a new one, or an edit of one by its name — as workflowDefinition of a draft says it, and resolves with its name. Refused for anybody who does not administer the space, for the task workflow, for one `editable` is false on, for a new one named like another, and for what the backend cannot hold
+  - remove(name: string): deletes a workflow nothing is going through. Refused as save is, and for one a record is still in: archive that instead (ops.core.setWorkflowArchived), which keeps its records
 
 history (the history contract, 0.1.0):
 - State:
@@ -200,6 +203,13 @@ shell (the shell contract, 0.3.0):
   - closeSpaceSettings(): closes the space's settings
   - openCreateSpace(): opens the host's dialog for making a space; the person fills it in. Needs a press
   - openJoinSpace(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press
+  - reorderSpaces(ids: string[]): keeps the person's spaces in a new order, by row id — the order shell.spaces lists them in from then on. Private to the person. Needs the spaces capability
+  - openChat(request?: { datasetId?, spaceName?, draft?, prefill? }): opens the host's conversation with the assistant. From a space's template it is always the space on screen's, so name no space; `draft` or `prefill` is put in the composer for the person to send, never sent
+  - startFork(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press
+  - startFresh(): opens the host's dialog for naming a new, empty template. Needs a press
+  - enterTemplateEditing(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead
+  - enterThemeEditing(themeId?: string): opens the host's theme editor on that theme, else the one being edited, else the theme on screen
+  - startThemeFork(themeId?: string): opens the host's dialog for naming a new theme, a copy of the one named or of the theme on screen. Needs a press
   - launchModule(id: string): presses a launcher by its row's id — opens its panel, closes it if it is in sight, brings it into sight if it is hidden, or does what the module's launcher does. Needs a press
 
 accountStore (WE-host-only):
@@ -244,11 +254,6 @@ bundleStore (WE-host-only):
   - confirmSetUp(): adds the picker’s app’s record types to every ticked space, copies its sections in and switches them on — for everybody in each. Only spaces this agent runs are ever offered
   - removeBundle(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it
 
-chatStore (WE-host-only):
-- State:
-- Actions:
-  - openChat(input?: { datasetId?: string; spaceName?: string; draft?: string }): opens an AI chat — global with no datasetId (the session carries no capabilities, so it reaches everything the app's token does), or scoped to that one dataset with 'this space only'. `draft` is a question the chat opens a fresh conversation for and sends at once. A panel on desktop, the bottom sheet on a phone
-
 datasetStore (WE-host-only):
 - State:
   - datasets: array of dataset handles (all joined datasets)
@@ -292,10 +297,6 @@ editorStore (WE-host-only):
 - Actions:
   - editApp(id?: string): opens an editing session on the app — the chrome around every space — made the agent's app first when an id is given. Starts in preview, as a template's session does. Asked of a built-in app (WE's own), it opens the fork picker instead, and the copy is what gets edited
   - forkApp(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited
-  - enterTemplateEditing(action?: 'edit' | 'fork' | 'fresh'): opens a template editing session on the template on screen. Omit action to edit in place; asked of a built-in template, it opens the fork picker instead, since a built-in is forked rather than edited
-  - enterThemeEditing(themeId?: string): opens the theme panel on a theme being edited: on that theme, started afresh, when one is named; otherwise on the one already being edited, else on the theme on screen
-  - startFork(): opens the picker to copy the current template into one you own
-  - startFresh(): opens the picker to start an empty template
   - confirmPicker(name: string, icon: string, destination: 'personal' | 'space'): creates the fork or fresh template and enters editing on it
   - cancelPicker(): closes the picker without creating anything
 
@@ -638,6 +639,7 @@ shellStore (WE-host-only):
 spaceStore (WE-host-only):
 - State:
   - spaceInvites: Record<datasetId, { shareLink, guestLink, sharing, shareError }> — how each joined space is reached from outside, and how sharing it is going. WE's own chrome only: an installed app never sees it. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`. Read one with spaceStore.spaceInvites[space.id]
+  - spaceFeatures: Record<datasetId, { modules, views, usesSections, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (SettingRow[]), its sections with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `spaceStore.spaceFeatures[space.id].views`. WE's own chrome only
   - spaceGate: 'join' | 'initialize' | 'pending' | null — what stands at a space's address while the space cannot be drawn: 'join' for a space this agent has not joined, 'initialize' for a held dataset another app made that is not a WE space yet, 'pending' while neither is settled (nothing is drawn), null otherwise. The host draws its space gate in place of the space's routes for the first three, so a space template never mounts under it; an app that redraws the gate (a bundle's spaceGate) reads this to place host.spaceGate.join or host.spaceGate.initialize. WE's chrome only
   - joiningSpace: string — the shared id of the space a join is running for, '' when none is. The id rather than a flag so a list can spin only the row being joined; a gate compares it against its own route segment. Stays set for the whole join, which outlives the network call that starts it
   - joinSlow: boolean — that join has been going long enough to be worth mentioning. Joining a shared space has to fetch and install it before it exists anywhere, so a first join routinely takes a minute; pair with joiningSpace to say so instead of spinning in silence
@@ -718,21 +720,12 @@ themeStore (WE-host-only):
   - setThemeInstalled(themeId: string, visible: boolean): shows or hides a custom theme in the pickers; does not delete it. Takes the value rather than toggling, so a `we-switch` can pass `event.detail` straight through
   - setThemeScopeGlobal(global: boolean): persists whether a space's theme covers the whole window (true) or only the space's own content (false, the default). Takes a boolean because a switch emits one; an expression over event in the args is evaluated when the switch fires, so pass `event.detail` bare
   - setUseTemplateTheme(enabled: boolean): persists whether templates may bring their own theme. Boolean, so a switch can pass `event.detail` bare
-  - createTheme(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): makes a new theme — copied from sourceId when given — and puts it on screen. Resolves to its id, or empty when it could not be made; pass the id to editorStore.enterThemeEditing to edit it
-  - startThemeFork(sourceId?: string): opens the host's dialog for naming a fork of that theme, or a new theme without one. Writes nothing — the theme is made by a press in that dialog — so any list of themes may offer it
+  - createTheme(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): makes a new theme — copied from sourceId when given — and puts it on screen. Resolves to its id, or empty when it could not be made; pass the id to shell.enterThemeEditing to edit it
   - cancelThemeFork(): closes that dialog without making anything
   - deleteTheme(themeId: string): permanently deletes a custom theme
   - installFromMarketplace(marketplaceThemeId: string): installs a marketplace theme into your own library (installedThemes). A personal act — use installToSpace to give the community a theme
   - installToSpace(marketplaceThemeId: string): copies a marketplace theme into the current space, so every member of that community gets it. The counterpart to templateStore.installToSpace. Pair with themeStore.operationLoading to show progress on the row being installed
   - deleteMarketplaceTheme(themeId: string): removes a theme this agent published from the marketplace. Only its author may
-
-workflowStore (WE-host-only):
-- State:
-  - definitions: { [name]: WorkflowDefinition } — every workflow definition read so far, as stored: what workflowDraftOpen({ definition: workflowStore.definitions[name] }) opens a saved workflow for editing from. The draft itself is the template’s own local, changed with workflowDraftApply and drawn with workflowDraftView (the requirements function catalog)
-  - active: { id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow a record can be started on (not at a final step), across all of them, the one with the latest activity first. A record in two workflows is two rows. `title` is what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `lastActivity` an ISO date for a we-timestamp — when it started, or a move was last asked for or made — `waiting` how many moves are asked for and not made. `count(workflowStore.active)` is how many are running; take the first few with `slice` for a short list. Live, for this member's moves and anybody else's
-- Actions:
-  - saveWorkflow(definition, isNew: boolean): writes a workflow into the space — pass workflowDefinition({ edit: local.workflowEdit }) and whether it was never saved — resolving with the workflow's name: set the page's open workflow to `result` and the edit local to null in onSuccess. Only whoever administers the space; rejects, with a toast, for a new workflow named like another, for anything workflowDraftView's problems lists, and on failure
-  - deleteWorkflow(name: string): takes a workflow out of the space. Refused while any record is going through it — offer ops.core.setWorkflowArchived instead then
 
 record (every host):
 - State:

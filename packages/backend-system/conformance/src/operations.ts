@@ -3573,6 +3573,62 @@ const CORE_CASES: OperationCase[] = [
     invokedAt: AT,
     observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
   },
+  /*
+    A kind's colour in the space's key: given, changed, and taken away — keeping what else the style
+    says of how the kind is laid out, and nothing where it says nothing else.
+  */
+  {
+    id: 'core-color-space-type-new',
+    note: 'core.colorSpaceType colours a kind the key does not have yet: one style, under the space',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'colorSpaceType',
+    args: { space: 'urn:example:space', nodeType: 'TaskBlock', color: '#336699' },
+    invocationId: '00000000-0000-4000-8000-0000000000f8',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['name'], relations: ['typeStyles'] },
+      { entity: 'TypeStyle', fields: ['nodeType', 'color', 'display'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-color-space-type-clear-keeps-layout',
+    note: 'core.colorSpaceType with an empty colour takes the colour away and keeps how the kind is laid out',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { ...SPACE({}), relations: { typeStyles: ['urn:example:style'] } },
+      {
+        entity: 'TypeStyle',
+        id: 'urn:example:style',
+        fields: { nodeType: 'TaskBlock', color: '#336699', display: '{"as":"card"}' },
+      },
+    ],
+    operation: 'colorSpaceType',
+    args: { space: 'urn:example:space', nodeType: 'TaskBlock', color: '' },
+    invocationId: '00000000-0000-4000-8000-0000000000f9',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['name'], relations: ['typeStyles'] },
+      { entity: 'TypeStyle', fields: ['nodeType', 'color', 'display'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-color-space-type-clear-only-colour',
+    note: 'core.colorSpaceType with an empty colour removes a style that said nothing but the colour',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { ...SPACE({}), relations: { typeStyles: ['urn:example:style'] } },
+      { entity: 'TypeStyle', id: 'urn:example:style', fields: { nodeType: 'TaskBlock', color: '#336699' } },
+    ],
+    operation: 'colorSpaceType',
+    args: { space: 'urn:example:space', nodeType: 'TaskBlock' },
+    invocationId: '00000000-0000-4000-8000-0000000000fa',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['name'], relations: ['typeStyles'] },
+      { entity: 'TypeStyle', fields: ['nodeType', 'color', 'display'], relations: [] },
+    ],
+  },
 ];
 
 /** The suite's own operations a definition calls, by bare name, and their callees in turn. */

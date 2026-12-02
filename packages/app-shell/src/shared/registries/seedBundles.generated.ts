@@ -157,7 +157,7 @@ export const seedBundles: Bundle[] = [
                                     py: '300',
                                     px: { $: 'local.railInset' },
                                     label: 'AI chat',
-                                    onClick: { $invoke: 'chatStore.openChat' },
+                                    onClick: { $invoke: 'shell.openChat' },
                                     bg: { $: "false ? 'accent-soft' : ''" },
                                     color: { $: "false ? 'accent-text' : 'text-muted'" },
                                     hoverProps: {
@@ -271,10 +271,7 @@ export const seedBundles: Bundle[] = [
                                         direction: 'vertical',
                                         gap: 'var(--we-space-200)',
                                         width: '100%',
-                                        onReorder: {
-                                          $invoke: 'datasetStore.reorderDatasets',
-                                          args: [{ $: 'arg.detail' }],
-                                        },
+                                        onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
                                       },
                                       children: [
                                         {
@@ -1299,7 +1296,7 @@ export const seedBundles: Bundle[] = [
                               },
                               then: [
                                 {
-                                  $invoke: 'chatStore.openChat',
+                                  $invoke: 'shell.openChat',
                                   args: [
                                     {
                                       $: '{ datasetId: datasetStore.currentDataset.id, spaceName: spaceSettings.currentSpace.name, draft: local.findQuery }',
@@ -1819,7 +1816,7 @@ export const seedBundles: Bundle[] = [
                               value: 'group|workflows',
                               open: { $: "'group|workflows' in local.openRows" },
                               onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|workflows' },
-                              expandable: { $: 'count(workflowStore.active) > 0' },
+                              expandable: { $: 'count(workflows.active) > 0' },
                             },
                             children: [
                               {
@@ -1839,11 +1836,11 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'count(workflowStore.active)' },
+                                          condition: { $: 'count(workflows.active)' },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
-                                            children: [{ $: 'count(workflowStore.active)' }],
+                                            children: [{ $: 'count(workflows.active)' }],
                                           },
                                         },
                                       },
@@ -1853,7 +1850,7 @@ export const seedBundles: Bundle[] = [
                               },
                               {
                                 type: '$each',
-                                props: { items: { $: 'workflowStore.active' }, as: 'run' },
+                                props: { items: { $: 'workflows.active' }, as: 'run' },
                                 children: [
                                   {
                                     type: 'we-tree-item',
@@ -2474,7 +2471,7 @@ export const seedBundles: Bundle[] = [
                                                   variant: 'ghost',
                                                   square: true,
                                                   label: 'New template',
-                                                  onClick: { $invoke: 'editorStore.startFresh' },
+                                                  onClick: { $invoke: 'shell.startFresh' },
                                                 },
                                                 children: [{ type: 'we-icon', props: { name: 'plus' } }],
                                               },
@@ -2601,10 +2598,7 @@ export const seedBundles: Bundle[] = [
                                                               $invoke: 'appearance.switchTemplate',
                                                               args: [{ $: 'template.id' }],
                                                             },
-                                                            {
-                                                              $invoke: 'editorStore.enterTemplateEditing',
-                                                              args: ['edit'],
-                                                            },
+                                                            { $invoke: 'shell.enterTemplateEditing', args: ['edit'] },
                                                           ],
                                                         },
                                                         children: [
@@ -2635,7 +2629,7 @@ export const seedBundles: Bundle[] = [
                                                           $invoke: 'appearance.switchTemplate',
                                                           args: [{ $: 'template.id' }],
                                                         },
-                                                        { $invoke: 'editorStore.startFork' },
+                                                        { $invoke: 'shell.startFork' },
                                                       ],
                                                     },
                                                     children: [
@@ -3028,7 +3022,7 @@ export const seedBundles: Bundle[] = [
                                               variant: 'ghost',
                                               square: true,
                                               label: 'New theme',
-                                              onClick: { $invoke: 'themeStore.startThemeFork' },
+                                              onClick: { $invoke: 'shell.startThemeFork' },
                                             },
                                             children: [{ type: 'we-icon', props: { name: 'plus' } }],
                                           },
@@ -3145,7 +3139,7 @@ export const seedBundles: Bundle[] = [
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                         {
-                                                          $invoke: 'editorStore.enterThemeEditing',
+                                                          $invoke: 'shell.enterThemeEditing',
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                       ],
@@ -3174,7 +3168,7 @@ export const seedBundles: Bundle[] = [
                                                   color: 'text-faint',
                                                   hoverProps: { color: 'text' },
                                                   onClick: [
-                                                    { $invoke: 'themeStore.startThemeFork', args: [{ $: 'theme.id' }] },
+                                                    { $invoke: 'shell.startThemeFork', args: [{ $: 'theme.id' }] },
                                                   ],
                                                 },
                                                 children: [
@@ -26805,7 +26799,7 @@ export const seedBundles: Bundle[] = [
                                                         $: 'count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).problems) > 0 || !workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
                                                       },
                                                       onClick: {
-                                                        $invoke: 'workflowStore.saveWorkflow',
+                                                        $invoke: 'workflows.save',
                                                         args: [
                                                           { $: 'workflowDefinition({ edit: local.workflowEdit })' },
                                                           {
@@ -27680,7 +27674,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: 'workflows.details[navigation.params.flow].editable && workflows.details[navigation.params.flow].fits',
+                                                                    $: 'workflows.details[navigation.params.flow].editable && workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).fits',
                                                                   },
                                                                   then: {
                                                                     type: 'we-button',
@@ -27690,7 +27684,7 @@ export const seedBundles: Bundle[] = [
                                                                       onClick: {
                                                                         $setLocal: 'workflowEdit',
                                                                         value: {
-                                                                          $: 'workflowDraftOpen({ definition: workflowStore.definitions[navigation.params.flow] })',
+                                                                          $: 'workflowDraftOpen({ definition: workflows.details[navigation.params.flow].definition })',
                                                                         },
                                                                       },
                                                                     },
@@ -27742,7 +27736,7 @@ export const seedBundles: Bundle[] = [
                                                                       size: 'sm',
                                                                       variant: 'ghost',
                                                                       onClick: {
-                                                                        $invoke: 'workflowStore.deleteWorkflow',
+                                                                        $invoke: 'workflows.remove',
                                                                         args: [{ $: 'navigation.params.flow' }],
                                                                         onSuccess: [
                                                                           {
@@ -27796,7 +27790,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$if',
                                                     props: {
                                                       condition: {
-                                                        $: '!workflows.details[navigation.params.flow].fits',
+                                                        $: '!workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).fits',
                                                       },
                                                       then: {
                                                         type: 'we-text',
@@ -27908,7 +27902,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$each',
                                                             props: {
                                                               items: {
-                                                                $: 'workflows.details[navigation.params.flow].lanes',
+                                                                $: 'workflowLanes({ definition: workflows.details[navigation.params.flow].definition, steps: workflows.details[navigation.params.flow].steps }).lanes',
                                                               },
                                                               as: 'lane',
                                                             },
@@ -28381,7 +28375,7 @@ export const seedBundles: Bundle[] = [
                                                                           label: 'What has happened to it',
                                                                           onClick: [
                                                                             {
-                                                                              $invoke: 'workflows.loadHistory',
+                                                                              $invoke: 'workflows.loadMoves',
                                                                               args: [
                                                                                 { $: 'navigation.params.flow' },
                                                                                 { $: 'rec.record' },
@@ -28615,7 +28609,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$each',
                                                                         props: {
                                                                           items: {
-                                                                            $: 'workflows.history[navigation.params.flow][rec.record] ?? []',
+                                                                            $: 'workflows.moves[navigation.params.flow][rec.record] ?? []',
                                                                           },
                                                                           as: 'step',
                                                                         },
@@ -28701,7 +28695,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: '!count(workflows.history[navigation.params.flow][rec.record] ?? [])',
+                                                                            $: '!count(workflows.moves[navigation.params.flow][rec.record] ?? [])',
                                                                           },
                                                                           then: {
                                                                             type: 'we-text',

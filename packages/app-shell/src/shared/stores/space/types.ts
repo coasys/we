@@ -59,28 +59,6 @@ export interface SpaceRow {
    * not been read this session. See `PolicyStore.canAdministerSpace`.
    */
   canAdminister: boolean | null;
-  /**
-   * This space's module settings, carried on the row rather than fetched per space.
-   *
-   * A store read resolves a literal path, so a settings page rendered for one row of a list cannot ask
-   * for `moduleSettingsFor(<that row's uuid>)` — the same constraint that made `launchModule` take
-   * an id. Precomputing puts the answer where the row's context already reaches it.
-   */
-  modules: ModuleSetting[];
-  /**
-   * This space's sections, with both layers' answers — the community's and this agent's.
-   *
-   * On the row for the same reason `modules` is: a store read resolves a literal path, so a settings
-   * page rendered per row cannot ask for the sections of "that row's space".
-   */
-  views: ViewSetting[];
-  /**
-   * Whether the interface this agent sees here has sections at all.
-   *
-   * False for a shell with a route table of its own and no `$views` marker — a showcase template,
-   * say. The settings page reads it so it can explain rather than offer switches nothing reads.
-   */
-  usesSections: boolean;
   /** `'listed'` or `'hidden'` — whether this space appears on the global discovery globe. */
   discovery: string;
   /**
@@ -93,6 +71,30 @@ export interface SpaceRow {
   /** What the community set, so a picker can label the "follow the space" option with it. */
   defaultTemplateId: string;
   defaultThemeId: string;
+}
+
+/**
+ * What WE's own settings page draws for one held space beyond the contract's row: its modules and
+ * sections with both layers' answers, whether the interface seen there has sections at all, and this
+ * agent's template and theme overrides. Keyed by the row's id (`spaceStore.spaceFeatures`), apart
+ * from the row, which carries exactly what `shell.spaces` says it does.
+ */
+export interface SpaceFeatures {
+  /**
+   * This space's module settings. Precomputed per space, because a store read resolves a literal path:
+   * a settings page drawn for one row of a list cannot ask for "that row's space's" settings, so the
+   * answer is put where the row's id reaches it.
+   */
+  modules: ModuleSetting[];
+  /** This space's sections, with both layers' answers — the community's and this agent's. */
+  views: ViewSetting[];
+  /**
+   * Whether the interface this agent sees here has sections at all.
+   *
+   * False for a shell with a route table of its own and no `$views` marker — a showcase template,
+   * say. The settings page reads it so it can explain rather than offer switches nothing reads.
+   */
+  usesSections: boolean;
   /** This agent's override: FOLLOW_SPACE, AGENT_DEFAULT, or a concrete id. Private to this agent. */
   templateOverride: string;
   themeOverride: string;

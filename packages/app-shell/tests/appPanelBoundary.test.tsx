@@ -4,7 +4,7 @@
  * The app's `chat-global`/`chat-space` declarations ride inside the same `declaredPanels()` list a
  * space template's `openPanel` resolves against — merged under the interface's, marked the app's by
  * identity (`isAppPanel`). A `viaTemplate` call that reached them opened a chat with template-chosen
- * inputs, where `chatStore.openChat` — the one way a template may ask for a chat — pins the scope
+ * inputs, where `shell.openChat` — the one way a template may ask for a chat — pins the scope
  * and fills the composer rather than sending.
  *
  * The chain is the real one: the real shell store, the app's real declarations merged the real way
@@ -167,7 +167,7 @@ describe("a template's openPanel aimed at the app's chat panels", () => {
     expect(bag.viewState.openPanel('inspector', {})).not.toBe('');
     expect(store.panelInstances()).toHaveLength(1);
 
-    // And the host's own path in — `chatStore.openChat`'s, unmarked — still opens the chat.
+    // And the host's own path in — `shell.openChat`'s, unmarked — still opens the chat.
     expect(store.openPanel('chat-global', { prefill: 'x' }, { scope: 'app' })).not.toBe('');
     await vi.waitFor(() => expect(agentChatMounts).toBe(1), { timeout: 2000 });
   });

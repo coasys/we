@@ -313,7 +313,7 @@ describe('the Coasys cartridge', () => {
     )!;
     const enter = (input.props as { onKeyDown: { $if: { then: { $invoke?: string; args?: { $: string }[] }[] } } })
       .onKeyDown.$if.then[0];
-    expect(enter.$invoke).toBe('chatStore.openChat');
+    expect(enter.$invoke).toBe('shell.openChat');
     const source = enter.args![0].$;
     expect(source).toContain('datasetStore.currentDataset.id');
     expect(source).not.toContain('spaceSettings.currentSpace.uuid');
@@ -922,11 +922,11 @@ describe('the Coasys cartridge', () => {
       // Active flows lists a row for each record still running, and opens like any group with rows.
       const active = top[2];
       const runs = (active.children as Node[]).find((c) => c.type === '$each')!;
-      expect(runs.props?.items).toEqual({ $: 'workflowStore.active' });
+      expect(runs.props?.items).toEqual({ $: 'workflows.active' });
       expect((runs.children?.[0] as Node).props?.value).toEqual({ $: "'run|' + run.workflow + '|' + run.record" });
-      expect(active.props?.expandable).toEqual({ $: 'count(workflowStore.active) > 0' });
+      expect(active.props?.expandable).toEqual({ $: 'count(workflows.active) > 0' });
       // Its count is its rows, so it adds up when opened.
-      expect(JSON.stringify(active)).toContain('count(workflowStore.active)');
+      expect(JSON.stringify(active)).toContain('count(workflows.active)');
     });
 
     // A record's row opens its flow on the flows page with the record chosen, and is lit there.

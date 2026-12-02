@@ -7,6 +7,7 @@
  */
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
+import { HOST_CONTRACTS } from '@we/schema-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SpaceAppearance } from '../src/shared/spaceAppearance';
@@ -187,6 +188,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     const row = store.spaces().find((entry) => entry.id === 'ds-a');
     expect(row).toMatchObject({ name: 'The Allotment', canAdminister: true });
+    // Exactly the contract's fields: what WE's settings page draws beyond them is keyed apart.
+    const shape = HOST_CONTRACTS.find((c) => c.id === 'shell')!.members.find((m) => m.path === 'shell.spaces')!.shape!;
+    const fields = [...shape.slice(shape.indexOf('{') + 1).matchAll(/(?:^\s*|, )(\w+):/g)].map((m) => m[1]);
+    expect(Object.keys(row!).sort()).toEqual([...new Set(fields)].sort());
+    expect(store.spaceFeatures()['ds-a']).toMatchObject({ usesSections: expect.any(Boolean) });
     expect(lent.appearance[0].spaces().map((space) => space.uuid)).toEqual(['ds-a']);
   });
 

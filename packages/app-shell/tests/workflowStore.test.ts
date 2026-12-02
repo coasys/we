@@ -188,26 +188,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('writes it, holds its definition and lists it, answering its name', async () => {
       const store = mount();
       await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
-      await expect(store.saveWorkflow(CHECKS, true)).resolves.toBe('Checks');
-      expect(store.definitions().Checks).toEqual(CHECKS);
+      await expect(store.save(CHECKS, true)).resolves.toBe('Checks');
       await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('Checks'));
+      await vi.waitFor(() => expect(store.details().Checks?.definition).toEqual(CHECKS));
     });
 
     it('refuses a new one named like another, and one a backend would refuse', async () => {
       await workflowPort.install(dataset, CHECKS);
       const store = mount();
       await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('Checks'));
-      await expect(store.saveWorkflow(CHECKS, true)).rejects.toThrow('There is already a workflow called "Checks".');
-      await expect(store.saveWorkflow({ ...CHECKS, name: 'not a name' }, true)).rejects.toThrow('not a workflow name');
+      await expect(store.save(CHECKS, true)).rejects.toThrow('There is already a workflow called "Checks".');
+      await expect(store.save({ ...CHECKS, name: 'not a name' }, true)).rejects.toThrow('not a workflow name');
       // Saving an edit of it keeps its name.
-      await expect(store.saveWorkflow({ ...CHECKS, hint: 'Checked first.' }, false)).resolves.toBe('Checks');
+      await expect(store.save({ ...CHECKS, hint: 'Checked first.' }, false)).resolves.toBe('Checks');
     });
 
     it('refuses anybody who does not administer the space', async () => {
       const store = mount({ admin: false });
       await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
-      await expect(store.saveWorkflow(CHECKS, true)).rejects.toThrow('Only whoever administers this space');
-      expect(store.definitions().Checks).toBeUndefined();
+      await expect(store.save(CHECKS, true)).rejects.toThrow('Only whoever administers this space');
+      expect(store.details().Checks).toBeUndefined();
     });
   });
 
@@ -391,13 +391,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const store = mount();
       await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['review']));
       await store.start('review', 'r1');
-      await store.loadHistory('review', 'r1');
+      await store.loadMoves('review', 'r1');
       await vi.waitFor(() => expect(store.details().review?.label).toBe('Review'));
 
       setSpace(other);
       expect(store.details()).toEqual({});
-      expect(store.history()).toEqual({});
-      expect(store.definitions()).toEqual({});
+      expect(store.moves()).toEqual({});
       expect(store.listLoaded()).toBe(false);
       await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['elsewhere']));
       await vi.waitFor(() => expect(store.list()[0]?.steps.map((step) => step.name)).toEqual(['only']));
@@ -444,8 +443,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const store = await startedOn('review', 'r1');
       await expect(store.move('review', 'r1', 'published')).resolves.toBe('moved');
       await expect(store.move('review', 'r1', 'draft')).resolves.toBe('not-allowed');
-      await store.loadHistory('review', 'r1');
-      expect(store.history().review?.r1?.map((step) => [step.from, step.to])).toEqual([['draft', 'published']]);
+      await store.loadMoves('review', 'r1');
+      expect(store.moves().review?.r1?.map((step) => [step.from, step.to])).toEqual([['draft', 'published']]);
     });
   });
 });

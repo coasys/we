@@ -252,7 +252,7 @@ const sectionsCard: SchemaNode = {
       children: [
         {
           type: '$each',
-          props: { items: { $: 'filter(space.views, { enabled: true })' }, as: 'view' },
+          props: { items: { $: 'filter(spaceStore.spaceFeatures[space.id].views, { enabled: true })' }, as: 'view' },
           children: [draggableRow],
         },
       ],
@@ -260,7 +260,7 @@ const sectionsCard: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'count(filter(space.views, { enabled: false }))' },
+        condition: { $: 'count(filter(spaceStore.spaceFeatures[space.id].views, { enabled: false }))' },
         then: {
           type: 'Column',
           props: { gap: '200', pt: '300', mt: '200', borderTop: '1px solid border' },
@@ -268,7 +268,10 @@ const sectionsCard: SchemaNode = {
             sectionLabel({ label: 'Not in this space' }),
             {
               type: '$each',
-              props: { items: { $: 'filter(space.views, { enabled: false })' }, as: 'view' },
+              props: {
+                items: { $: 'filter(spaceStore.spaceFeatures[space.id].views, { enabled: false })' },
+                as: 'view',
+              },
               children: [sectionRow],
             },
           ],
@@ -280,5 +283,9 @@ const sectionsCard: SchemaNode = {
 
 export const spaceSectionsSection: SchemaNode = {
   type: '$if',
-  props: { condition: { $: 'space.usesSections' }, then: sectionsCard, else: noSectionsNotice },
+  props: {
+    condition: { $: 'spaceStore.spaceFeatures[space.id].usesSections' },
+    then: sectionsCard,
+    else: noSectionsNotice,
+  },
 };

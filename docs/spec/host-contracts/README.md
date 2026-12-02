@@ -74,6 +74,12 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
   the record of that entity, with the fields its model declares. A host MUST answer a read with a
   value of that shape, or with no value where the description says it may be absent. Reading a member
   never changes anything.
+- **A row carries exactly its shape.** Where a shape is a record, or a list of rows, a host MUST NOT
+  add fields of its own to it. A template written against one host would read such a field as if the
+  contract promised it, and break on the next host; a validator counts the members a template names,
+  not the fields it reads off a row, so it cannot say so. What a host keeps beside a contract's rows
+  is a member of its own, outside every contract, keyed by the row's id. A `Space` record (a shape
+  naming an entity) carries the fields its model declares, which the model, not the host, decides.
 - **An action** is called through `$invoke` with its **arguments**, in order. A host MUST accept every
   argument listed and MUST ignore arguments beyond them: a template-tier call passes no more, and a
   host that read extra arguments could be steered by a template past what the contract promises. What

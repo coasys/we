@@ -555,10 +555,12 @@ function projected(path: string, value: unknown): unknown {
       return byFlow(value, (detail) => {
         const d = detail as Record<string, unknown>;
         return {
-          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'fits', 'recordsLoaded']),
+          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'recordsLoaded']),
+          definition: pick(d.definition, ['states', 'transitions', 'entities']),
           steps: (d.steps as Record<string, unknown>[]).map((step) =>
             pick(step, ['name', 'final', 'approvals', 'approverKind']),
           ),
+          transitions: (d.transitions as Record<string, unknown>[]).map((move) => pick(move, ['from', 'to'])),
           records: (d.records as Record<string, unknown>[]).map((row) => ({
             ...pick(row, ['record', 'state', 'stalled']),
             walk: (row.walk as Record<string, unknown>[]).map((step) => pick(step, ['name', 'at'])),
@@ -567,7 +569,7 @@ function projected(path: string, value: unknown): unknown {
           })),
         };
       });
-    case 'workflows.history':
+    case 'workflows.moves':
       return byFlow(value, (records) =>
         Object.fromEntries(
           Object.entries(records as Record<string, Record<string, unknown>[]>).map(([record, moves]) => [
@@ -1059,9 +1061,13 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   }
   worldMade = madeBy(input.world);
   worldModels = new Set((input.world.spaces ?? []).flatMap((space) => (space.models ?? []).map((m) => m.name)));
-  worldWorkflows = new Set(
-    (input.world.spaces ?? []).flatMap((space) => (space.workflows ?? []).map((w) => w.definition.name)),
-  );
+  worldWorkflows = new Set([
+    ...(input.world.spaces ?? []).flatMap((space) => (space.workflows ?? []).map((w) => w.definition.name)),
+    // A workflow the case itself saves is the world's too, by the name the case gave it.
+    ...[...(input.setup ?? []), ...(input.action ? [{ action: input.action, args: input.args ?? [] }] : [])]
+      .filter((step) => step.action === 'workflows.save')
+      .map((step) => (step.args[0] as { name?: string } | undefined)?.name ?? ''),
+  ]);
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed({
     ...SEED,

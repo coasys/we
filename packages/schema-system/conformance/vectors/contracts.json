@@ -9,8 +9,8 @@
     "space-settings": "0.3.0",
     "appearance": "0.3.0",
     "vocabulary": "0.1.0",
-    "entities": "0.2.0",
-    "workflows": "0.1.0",
+    "entities": "0.3.0",
+    "workflows": "0.2.0",
     "history": "0.1.0",
     "shell": "0.3.0"
   },
@@ -14079,9 +14079,25 @@
         "workflows.details": {
           "review": {
             "archived": false,
+            "definition": {
+              "entities": ["TaskBlock"],
+              "states": [
+                {
+                  "name": "draft"
+                },
+                {
+                  "name": "published"
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "draft",
+                  "to": "published"
+                }
+              ]
+            },
             "editable": true,
             "entities": ["TaskBlock"],
-            "fits": true,
             "records": [
               {
                 "next": [],
@@ -14133,13 +14149,41 @@
                 "final": true,
                 "name": "published"
               }
+            ],
+            "transitions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
             ]
           },
           "signoff": {
             "archived": false,
+            "definition": {
+              "entities": [],
+              "states": [
+                {
+                  "name": "proposed"
+                },
+                {
+                  "name": "agreed",
+                  "requires": [
+                    {
+                      "count": 2,
+                      "kind": "approvals"
+                    }
+                  ]
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "proposed",
+                  "to": "agreed"
+                }
+              ]
+            },
             "editable": true,
             "entities": [],
-            "fits": true,
             "records": [
               {
                 "next": ["agreed"],
@@ -14206,6 +14250,12 @@
                 "approverKind": "",
                 "final": true,
                 "name": "agreed"
+              }
+            ],
+            "transitions": [
+              {
+                "from": "proposed",
+                "to": "agreed"
               }
             ]
           }
@@ -15297,14 +15347,14 @@
       "note": "A record’s moves, read when asked for, under its workflow: from where to where, and who agreed.",
       "world": "workflows",
       "address": "/space/garden",
-      "observe": ["workflows.history"],
-      "action": "workflows.loadHistory",
+      "observe": ["workflows.moves"],
+      "action": "workflows.loadMoves",
       "args": ["review", "urn:example:task-t3"],
       "before": {
-        "workflows.history": {}
+        "workflows.moves": {}
       },
       "after": {
-        "workflows.history": {
+        "workflows.moves": {
           "review": {
             "urn:example:task-t3": [
               {
@@ -15319,7 +15369,895 @@
         }
       },
       "events": {
-        "workflows": ["history"]
+        "workflows": ["moves"]
+      }
+    },
+    {
+      "id": "workflows.active",
+      "contract": "workflows",
+      "note": "What is going on: every record still going through a workflow, across all of them, each where it stands.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "observe": ["workflows.active"],
+      "state": {
+        "workflows.active": [
+          {
+            "id": "signoff|urn:example:task-t1",
+            "kind": "Task",
+            "label": "Signoff",
+            "lastActivity": "1970-01-01T00:00:00.010Z",
+            "record": "urn:example:task-t1",
+            "stalled": false,
+            "state": "proposed",
+            "stateLabel": "Proposed",
+            "title": "Edge the beds",
+            "waiting": 1,
+            "workflow": "signoff"
+          },
+          {
+            "id": "signoff|urn:example:task-t2",
+            "kind": "Task",
+            "label": "Signoff",
+            "lastActivity": "1970-01-01T00:00:00.007Z",
+            "record": "urn:example:task-t2",
+            "stalled": false,
+            "state": "proposed",
+            "stateLabel": "Proposed",
+            "title": "Order seed",
+            "waiting": 1,
+            "workflow": "signoff"
+          },
+          {
+            "id": "review|urn:example:task-t1",
+            "kind": "Task",
+            "label": "Review",
+            "lastActivity": "1970-01-01T00:00:00.001Z",
+            "record": "urn:example:task-t1",
+            "stalled": false,
+            "state": "draft",
+            "stateLabel": "Draft",
+            "title": "Edge the beds",
+            "waiting": 0,
+            "workflow": "review"
+          }
+        ]
+      }
+    },
+    {
+      "id": "workflows.save-new",
+      "contract": "workflows",
+      "note": "Whoever administers the space saves a new workflow: it is listed, and drawn from its definition.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "observe": ["workflows.list", "workflows.details"],
+      "action": "workflows.save",
+      "args": [
+        {
+          "name": "Checks",
+          "entities": ["TaskBlock"],
+          "states": [
+            {
+              "name": "open"
+            },
+            {
+              "name": "checked"
+            }
+          ],
+          "transitions": [
+            {
+              "from": "open",
+              "to": "checked"
+            }
+          ]
+        },
+        true
+      ],
+      "before": {
+        "workflows.list": [
+          {
+            "archived": true,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ],
+            "name": "retired",
+            "records": 1,
+            "running": 0,
+            "steps": [
+              {
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "final": true,
+                "name": "published"
+              }
+            ]
+          },
+          {
+            "archived": false,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ],
+            "name": "review",
+            "records": 2,
+            "running": 1,
+            "steps": [
+              {
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "final": true,
+                "name": "published"
+              }
+            ]
+          },
+          {
+            "archived": false,
+            "editable": true,
+            "entities": [],
+            "moves": [
+              {
+                "from": "proposed",
+                "to": "agreed"
+              }
+            ],
+            "name": "signoff",
+            "records": 2,
+            "running": 2,
+            "steps": [
+              {
+                "final": false,
+                "name": "proposed"
+              },
+              {
+                "final": true,
+                "name": "agreed"
+              }
+            ]
+          }
+        ],
+        "workflows.details": {
+          "review": {
+            "archived": false,
+            "definition": {
+              "entities": ["TaskBlock"],
+              "states": [
+                {
+                  "name": "draft"
+                },
+                {
+                  "name": "published"
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "draft",
+                  "to": "published"
+                }
+              ]
+            },
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "records": [
+              {
+                "next": [],
+                "record": "urn:example:task-t3",
+                "stalled": false,
+                "state": "published",
+                "waiting": [],
+                "walk": [
+                  {
+                    "at": "done",
+                    "name": "draft"
+                  },
+                  {
+                    "at": "current",
+                    "name": "published"
+                  }
+                ]
+              },
+              {
+                "next": ["published"],
+                "record": "urn:example:task-t1",
+                "stalled": false,
+                "state": "draft",
+                "waiting": [],
+                "walk": [
+                  {
+                    "at": "current",
+                    "name": "draft"
+                  },
+                  {
+                    "at": "ahead",
+                    "name": "published"
+                  }
+                ]
+              }
+            ],
+            "recordsLoaded": true,
+            "rule": "next",
+            "steps": [
+              {
+                "approvals": 1,
+                "approverKind": "",
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "approvals": 1,
+                "approverKind": "",
+                "final": true,
+                "name": "published"
+              }
+            ],
+            "transitions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ]
+          },
+          "signoff": {
+            "archived": false,
+            "definition": {
+              "entities": [],
+              "states": [
+                {
+                  "name": "proposed"
+                },
+                {
+                  "name": "agreed",
+                  "requires": [
+                    {
+                      "count": 2,
+                      "kind": "approvals"
+                    }
+                  ]
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "proposed",
+                  "to": "agreed"
+                }
+              ]
+            },
+            "editable": true,
+            "entities": [],
+            "records": [
+              {
+                "next": ["agreed"],
+                "record": "urn:example:task-t1",
+                "stalled": false,
+                "state": "proposed",
+                "waiting": [
+                  {
+                    "approvers": ["did:example:me"],
+                    "mine": true,
+                    "needs": 2,
+                    "note": "",
+                    "to": "agreed"
+                  }
+                ],
+                "walk": [
+                  {
+                    "at": "current",
+                    "name": "proposed"
+                  },
+                  {
+                    "at": "ahead",
+                    "name": "agreed"
+                  }
+                ]
+              },
+              {
+                "next": ["agreed"],
+                "record": "urn:example:task-t2",
+                "stalled": false,
+                "state": "proposed",
+                "waiting": [
+                  {
+                    "approvers": ["did:example:ada"],
+                    "mine": false,
+                    "needs": 2,
+                    "note": "",
+                    "to": "agreed"
+                  }
+                ],
+                "walk": [
+                  {
+                    "at": "current",
+                    "name": "proposed"
+                  },
+                  {
+                    "at": "ahead",
+                    "name": "agreed"
+                  }
+                ]
+              }
+            ],
+            "recordsLoaded": true,
+            "rule": "next",
+            "steps": [
+              {
+                "approvals": 1,
+                "approverKind": "",
+                "final": false,
+                "name": "proposed"
+              },
+              {
+                "approvals": 2,
+                "approverKind": "",
+                "final": true,
+                "name": "agreed"
+              }
+            ],
+            "transitions": [
+              {
+                "from": "proposed",
+                "to": "agreed"
+              }
+            ]
+          }
+        }
+      },
+      "after": {
+        "workflows.list": [
+          {
+            "archived": false,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "open",
+                "to": "checked"
+              }
+            ],
+            "name": "Checks",
+            "records": 0,
+            "running": 0,
+            "steps": [
+              {
+                "final": false,
+                "name": "open"
+              },
+              {
+                "final": true,
+                "name": "checked"
+              }
+            ]
+          },
+          {
+            "archived": true,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ],
+            "name": "retired",
+            "records": 1,
+            "running": 0,
+            "steps": [
+              {
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "final": true,
+                "name": "published"
+              }
+            ]
+          },
+          {
+            "archived": false,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ],
+            "name": "review",
+            "records": 2,
+            "running": 1,
+            "steps": [
+              {
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "final": true,
+                "name": "published"
+              }
+            ]
+          },
+          {
+            "archived": false,
+            "editable": true,
+            "entities": [],
+            "moves": [
+              {
+                "from": "proposed",
+                "to": "agreed"
+              }
+            ],
+            "name": "signoff",
+            "records": 2,
+            "running": 2,
+            "steps": [
+              {
+                "final": false,
+                "name": "proposed"
+              },
+              {
+                "final": true,
+                "name": "agreed"
+              }
+            ]
+          }
+        ],
+        "workflows.details": {
+          "Checks": {
+            "archived": false,
+            "definition": {
+              "entities": ["TaskBlock"],
+              "states": [
+                {
+                  "name": "open"
+                },
+                {
+                  "name": "checked"
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "open",
+                  "to": "checked"
+                }
+              ]
+            },
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "records": [],
+            "recordsLoaded": true,
+            "rule": "next",
+            "steps": [
+              {
+                "approvals": 1,
+                "approverKind": "",
+                "final": false,
+                "name": "open"
+              },
+              {
+                "approvals": 1,
+                "approverKind": "",
+                "final": true,
+                "name": "checked"
+              }
+            ],
+            "transitions": [
+              {
+                "from": "open",
+                "to": "checked"
+              }
+            ]
+          },
+          "review": {
+            "archived": false,
+            "definition": {
+              "entities": ["TaskBlock"],
+              "states": [
+                {
+                  "name": "draft"
+                },
+                {
+                  "name": "published"
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "draft",
+                  "to": "published"
+                }
+              ]
+            },
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "records": [
+              {
+                "next": [],
+                "record": "urn:example:task-t3",
+                "stalled": false,
+                "state": "published",
+                "waiting": [],
+                "walk": [
+                  {
+                    "at": "done",
+                    "name": "draft"
+                  },
+                  {
+                    "at": "current",
+                    "name": "published"
+                  }
+                ]
+              },
+              {
+                "next": ["published"],
+                "record": "urn:example:task-t1",
+                "stalled": false,
+                "state": "draft",
+                "waiting": [],
+                "walk": [
+                  {
+                    "at": "current",
+                    "name": "draft"
+                  },
+                  {
+                    "at": "ahead",
+                    "name": "published"
+                  }
+                ]
+              }
+            ],
+            "recordsLoaded": true,
+            "rule": "next",
+            "steps": [
+              {
+                "approvals": 1,
+                "approverKind": "",
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "approvals": 1,
+                "approverKind": "",
+                "final": true,
+                "name": "published"
+              }
+            ],
+            "transitions": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ]
+          },
+          "signoff": {
+            "archived": false,
+            "definition": {
+              "entities": [],
+              "states": [
+                {
+                  "name": "proposed"
+                },
+                {
+                  "name": "agreed",
+                  "requires": [
+                    {
+                      "count": 2,
+                      "kind": "approvals"
+                    }
+                  ]
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "proposed",
+                  "to": "agreed"
+                }
+              ]
+            },
+            "editable": true,
+            "entities": [],
+            "records": [
+              {
+                "next": ["agreed"],
+                "record": "urn:example:task-t1",
+                "stalled": false,
+                "state": "proposed",
+                "waiting": [
+                  {
+                    "approvers": ["did:example:me"],
+                    "mine": true,
+                    "needs": 2,
+                    "note": "",
+                    "to": "agreed"
+                  }
+                ],
+                "walk": [
+                  {
+                    "at": "current",
+                    "name": "proposed"
+                  },
+                  {
+                    "at": "ahead",
+                    "name": "agreed"
+                  }
+                ]
+              },
+              {
+                "next": ["agreed"],
+                "record": "urn:example:task-t2",
+                "stalled": false,
+                "state": "proposed",
+                "waiting": [
+                  {
+                    "approvers": ["did:example:ada"],
+                    "mine": false,
+                    "needs": 2,
+                    "note": "",
+                    "to": "agreed"
+                  }
+                ],
+                "walk": [
+                  {
+                    "at": "current",
+                    "name": "proposed"
+                  },
+                  {
+                    "at": "ahead",
+                    "name": "agreed"
+                  }
+                ]
+              }
+            ],
+            "recordsLoaded": true,
+            "rule": "next",
+            "steps": [
+              {
+                "approvals": 1,
+                "approverKind": "",
+                "final": false,
+                "name": "proposed"
+              },
+              {
+                "approvals": 2,
+                "approverKind": "",
+                "final": true,
+                "name": "agreed"
+              }
+            ],
+            "transitions": [
+              {
+                "from": "proposed",
+                "to": "agreed"
+              }
+            ]
+          }
+        }
+      },
+      "events": {
+        "workflows": ["workflows", "runs"]
+      }
+    },
+    {
+      "id": "workflows.remove",
+      "contract": "workflows",
+      "note": "Whoever administers the space removes a workflow nothing is going through.",
+      "world": "workflows",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "workflows.save",
+          "args": [
+            {
+              "name": "Checks",
+              "entities": ["TaskBlock"],
+              "states": [
+                {
+                  "name": "open"
+                },
+                {
+                  "name": "checked"
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "open",
+                  "to": "checked"
+                }
+              ]
+            },
+            true
+          ]
+        }
+      ],
+      "observe": ["workflows.list"],
+      "action": "workflows.remove",
+      "args": ["Checks"],
+      "before": {
+        "workflows.list": [
+          {
+            "archived": false,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "open",
+                "to": "checked"
+              }
+            ],
+            "name": "Checks",
+            "records": 0,
+            "running": 0,
+            "steps": [
+              {
+                "final": false,
+                "name": "open"
+              },
+              {
+                "final": true,
+                "name": "checked"
+              }
+            ]
+          },
+          {
+            "archived": true,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ],
+            "name": "retired",
+            "records": 1,
+            "running": 0,
+            "steps": [
+              {
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "final": true,
+                "name": "published"
+              }
+            ]
+          },
+          {
+            "archived": false,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ],
+            "name": "review",
+            "records": 2,
+            "running": 1,
+            "steps": [
+              {
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "final": true,
+                "name": "published"
+              }
+            ]
+          },
+          {
+            "archived": false,
+            "editable": true,
+            "entities": [],
+            "moves": [
+              {
+                "from": "proposed",
+                "to": "agreed"
+              }
+            ],
+            "name": "signoff",
+            "records": 2,
+            "running": 2,
+            "steps": [
+              {
+                "final": false,
+                "name": "proposed"
+              },
+              {
+                "final": true,
+                "name": "agreed"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "workflows.list": [
+          {
+            "archived": true,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ],
+            "name": "retired",
+            "records": 1,
+            "running": 0,
+            "steps": [
+              {
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "final": true,
+                "name": "published"
+              }
+            ]
+          },
+          {
+            "archived": false,
+            "editable": true,
+            "entities": ["TaskBlock"],
+            "moves": [
+              {
+                "from": "draft",
+                "to": "published"
+              }
+            ],
+            "name": "review",
+            "records": 2,
+            "running": 1,
+            "steps": [
+              {
+                "final": false,
+                "name": "draft"
+              },
+              {
+                "final": true,
+                "name": "published"
+              }
+            ]
+          },
+          {
+            "archived": false,
+            "editable": true,
+            "entities": [],
+            "moves": [
+              {
+                "from": "proposed",
+                "to": "agreed"
+              }
+            ],
+            "name": "signoff",
+            "records": 2,
+            "running": 2,
+            "steps": [
+              {
+                "final": false,
+                "name": "proposed"
+              },
+              {
+                "final": true,
+                "name": "agreed"
+              }
+            ]
+          }
+        ]
+      },
+      "events": {
+        "workflows": ["workflows", "runs"]
       }
     },
     {
@@ -16925,6 +17863,221 @@
       "state": {
         "spaceSettings.canAdministerCurrentSpace": true
       }
+    },
+    {
+      "id": "shell.open-chat",
+      "contract": "shell",
+      "note": "Asking for the assistant, with words for the person to send, changes nothing a template reads: the words wait in the composer.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.openChat",
+      "args": [
+        {
+          "prefill": "What is planted where?"
+        }
+      ],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.start-fork",
+      "contract": "shell",
+      "note": "Asking for the host’s dialog for a copy of the template on screen copies nothing.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.startFork",
+      "args": [],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.start-fresh",
+      "contract": "shell",
+      "note": "Asking for the host’s dialog for a new template makes nothing.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.startFresh",
+      "args": [],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.enter-template-editing",
+      "contract": "shell",
+      "note": "Asking to edit a copy of the template on screen opens the host’s dialog for one, and changes nothing a template reads.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.enterTemplateEditing",
+      "args": ["fork"],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.enter-theme-editing",
+      "contract": "shell",
+      "note": "Opening the host’s theme editor changes nothing a template reads.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.enterThemeEditing",
+      "args": [],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.start-theme-fork",
+      "contract": "shell",
+      "note": "Asking for the host’s dialog for a new theme makes nothing.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView"],
+      "action": "shell.startThemeFork",
+      "args": [],
+      "before": {
+        "shell.activeView": ""
+      },
+      "after": {
+        "shell.activeView": ""
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.reorder-spaces",
+      "contract": "shell",
+      "note": "The person puts their spaces in an order of their own: the list follows it.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["shell.spaces"],
+      "action": "shell.reorderSpaces",
+      "args": [["notebook", "orchard", "garden"]],
+      "before": {
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          }
+        ]
+      },
+      "after": {
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          }
+        ]
+      },
+      "events": {}
     },
     {
       "id": "shell.spaces.unread-space-null",

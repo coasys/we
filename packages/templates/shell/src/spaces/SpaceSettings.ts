@@ -648,7 +648,7 @@ const personalAppearanceSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            value: { $: 'space.templateOverride' },
+            value: { $: 'spaceStore.spaceFeatures[space.id].templateOverride' },
             options: { $: 'appearance.templateOverrideOptions' },
             onChange: {
               $invoke: 'appearance.setSpaceTemplateOverride',
@@ -665,7 +665,7 @@ const personalAppearanceSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            value: { $: 'space.themeOverride' },
+            value: { $: 'spaceStore.spaceFeatures[space.id].themeOverride' },
             options: { $: 'appearance.themeOverrideOptions' },
             onChange: {
               $invoke: 'appearance.setSpaceThemeOverride',
@@ -773,7 +773,11 @@ const modulesSection: SchemaNode = {
         },
       ],
     },
-    { type: '$each', props: { items: { $: 'space.modules' }, as: 'mod' }, children: [moduleRow] },
+    {
+      type: '$each',
+      props: { items: { $: 'spaceStore.spaceFeatures[space.id].modules' }, as: 'mod' },
+      children: [moduleRow],
+    },
   ],
 };
 

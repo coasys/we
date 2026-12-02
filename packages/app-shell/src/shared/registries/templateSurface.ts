@@ -266,7 +266,7 @@ interface MemberSpec {
    */
   arity?: number;
   /**
-   * The first argument is a chat-open request (`chatStore.openChat`), rewritten before the store
+   * The first argument is a chat-open request (`shell.openChat`, `chatStore.openChat` in WE), rewritten before the store
    * sees it.
    *
    * A `draft` it carries becomes `prefill` — words in the composer, at every tier: a question a
@@ -704,6 +704,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       would not do it, since an app may be granted that.
     */
     spaceInvites: state('chrome-only'),
+    /*
+      What WE's settings page draws for each held space beyond its row — its modules and sections and
+      this agent's overrides — by the row's id, as `spaceInvites` is: off the rows, which carry exactly
+      `shell.spaces`'s fields, and in no contract.
+    */
+    spaceFeatures: state('chrome-only'),
+    // The person's own order of their spaces: `shell.reorderSpaces`, beside the list it orders.
+    reorderSpaces: action('spaces'),
     // Every Space record held, which the host's parts read; a template reads `shell.spaces`.
     mySpaces: WIRING,
     personalSpaces: WIRING,
@@ -1053,7 +1061,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     clearSpaceTheme: WIRING,
     // Forking a theme from any list of themes — a space's own included. A fork only opens the host's
     // naming dialog: the theme is made by a press there, never by the template asking. Editing one is
-    // the editor's (`editorStore.enterThemeEditing`).
+    // the editor's (`shell.enterThemeEditing`).
     themeFork: state('appearance'),
     startThemeFork: ambient('appearance'),
     cancelThemeFork: ambient('appearance'),
@@ -1634,7 +1642,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
     `content`; templates read them as the `workflows` contract. Which workflow a page shows, and the draft
-    of one being written, are the page's own state. Writing a workflow — saving, deleting — changes the
+    of one being written, are the page's own state. Writing a workflow — saving, removing — changes the
     space's rules for everybody, so it is `space-settings`, and the store refuses it from anybody who does
     not administer the space anyway.
   */
@@ -1646,16 +1654,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runs: state('content'),
     byRecord: state('content'),
     details: state('content'),
-    history: state('content'),
-    definitions: state('content'),
+    moves: state('content'),
     active: state('content'),
     refreshWorkflows: WIRING,
-    loadHistory: ambient('content'),
+    loadMoves: ambient('content'),
     start: action('content'),
     move: action('content'),
     withdraw: action('content'),
-    saveWorkflow: action('space-settings'),
-    deleteWorkflow: destructive('space-settings'),
+    save: action('space-settings'),
+    remove: destructive('space-settings'),
   },
 
   appStore: {
@@ -1861,11 +1868,14 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'runs',
       'byRecord',
       'details',
-      'history',
+      'active',
+      'moves',
       'start',
       'move',
       'withdraw',
-      'loadHistory',
+      'loadMoves',
+      'save',
+      'remove',
     ],
   },
   history: {
@@ -1882,7 +1892,10 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openCreateSpace',
       'openJoinSpace',
     ],
-    spaceStore: ['spaces', 'moduleLaunchers', 'launchModule'],
+    spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
+    chatStore: ['openChat'],
+    editorStore: ['startFork', 'startFresh', 'enterTemplateEditing', 'enterThemeEditing'],
+    themeStore: ['startThemeFork'],
   },
 };
 

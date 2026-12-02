@@ -191,12 +191,13 @@ export interface BundleSpaceRow {
   kind: string;
   /** `null` while the space's rules have not been read this session: see `governance`. */
   canAdminister: boolean | null;
-  views: { id: string; enabled: boolean }[];
 }
 
 /** What it reads and writes of the spaces: which this agent runs, and the modules and sections on. */
 export interface BundleSpaces {
   spaces: Accessor<BundleSpaceRow[]>;
+  /** Each held space's sections, with whether each is on, by dataset id. */
+  spaceFeatures: Accessor<Record<string, { views: { id: string; enabled: boolean }[] }>>;
   installedModules: Accessor<string[]>;
   setModuleInstalled: (moduleId: string, installed: boolean) => Promise<void>;
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
@@ -333,7 +334,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'sections'>, spaceId: string) => {
     const row = spacesYouRun().find((r) => r.id === spaceId);
     if (!row) return false;
-    const enabled = new Set(row.views.filter((view) => view.enabled).map((view) => view.id));
+    const views = spaceStore.spaceFeatures()[row.id]?.views ?? [];
+    const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
     if (!source.sections.every((id) => enabled.has(id))) return false;
     if (spaceId !== datasetStore.currentDataset()?.id) return source.sections.length > 0;
     const shapes = new Set(shapeStore.spaceShapes().map((shape) => shape.name));
@@ -662,8 +664,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         ),
       finish: async () => {
         await copySectionsInto(source, spaceId);
-        const row = spacesYouRun().find((r) => r.id === spaceId);
-        const enabled = new Set((row?.views ?? []).filter((view) => view.enabled).map((view) => view.id));
+        const views = spaceStore.spaceFeatures()[spaceId]?.views ?? [];
+        const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
         for (const section of source.sections)
           if (!enabled.has(section)) await spaceStore.setViewEnabled(section, true, spaceId);
       },

@@ -6762,11 +6762,27 @@
         "details": {
           "type": "object"
         },
-        "history": {
+        "active": {
+          "type": "array",
+          "properties": [
+            "id",
+            "workflow",
+            "label",
+            "record",
+            "title",
+            "kind",
+            "state",
+            "stateLabel",
+            "lastActivity",
+            "waiting",
+            "stalled"
+          ]
+        },
+        "moves": {
           "type": "object"
         }
       },
-      "actions": ["start", "move", "withdraw", "loadHistory"],
+      "actions": ["start", "move", "withdraw", "loadMoves", "save", "remove"],
       "homes": {
         "workflowsAvailable": "workflowStore",
         "capabilities": "workflowStore",
@@ -6775,14 +6791,18 @@
         "runs": "workflowStore",
         "byRecord": "workflowStore",
         "details": "workflowStore",
-        "history": "workflowStore",
+        "active": "workflowStore",
+        "moves": "workflowStore",
         "start": "workflowStore",
         "move": "workflowStore",
         "withdraw": "workflowStore",
-        "loadHistory": "workflowStore"
+        "loadMoves": "workflowStore",
+        "save": "workflowStore",
+        "remove": "workflowStore"
       },
-      "ambient": ["loadHistory"],
-      "needsArgs": ["start", "move", "withdraw", "loadHistory"]
+      "ambient": ["loadMoves"],
+      "destructive": ["remove"],
+      "needsArgs": ["start", "move", "withdraw", "loadMoves", "save", "remove"]
     },
     {
       "name": "history",
@@ -6814,15 +6834,10 @@
             "kind",
             "loading",
             "canAdminister",
-            "modules",
-            "views",
-            "usesSections",
             "discovery",
             "location",
             "defaultTemplateId",
-            "defaultThemeId",
-            "templateOverride",
-            "themeOverride"
+            "defaultThemeId"
           ]
         },
         "activeView": {
@@ -6843,6 +6858,13 @@
         "closeSpaceSettings",
         "openCreateSpace",
         "openJoinSpace",
+        "reorderSpaces",
+        "openChat",
+        "startFork",
+        "startFresh",
+        "enterTemplateEditing",
+        "enterThemeEditing",
+        "startThemeFork",
         "launchModule"
       ],
       "homes": {
@@ -6855,11 +6877,18 @@
         "closeSpaceSettings": "shellStore",
         "openCreateSpace": "shellStore",
         "openJoinSpace": "shellStore",
+        "reorderSpaces": "spaceStore",
+        "openChat": "chatStore",
+        "startFork": "editorStore",
+        "startFresh": "editorStore",
+        "enterTemplateEditing": "editorStore",
+        "enterThemeEditing": "editorStore",
+        "startThemeFork": "themeStore",
         "moduleLaunchers": "spaceStore",
         "launchModule": "spaceStore"
       },
-      "ambient": ["closeView", "closeSpaceSettings"],
-      "needsArgs": ["openView", "launchModule"]
+      "ambient": ["closeView", "closeSpaceSettings", "startFork", "startFresh", "startThemeFork"],
+      "needsArgs": ["openView", "reorderSpaces", "launchModule"]
     },
     {
       "name": "accountStore",
@@ -6985,10 +7014,7 @@
     {
       "name": "chatStore",
       "state": {},
-      "actions": ["openChat"],
-      "groups": {
-        "openChat": "view-state"
-      }
+      "actions": []
     },
     {
       "name": "clockStore",
@@ -7137,33 +7163,20 @@
           "type": "boolean"
         }
       },
-      "actions": [
-        "editApp",
-        "forkApp",
-        "enterTemplateEditing",
-        "enterThemeEditing",
-        "startFork",
-        "startFresh",
-        "confirmPicker",
-        "cancelPicker"
-      ],
+      "actions": ["editApp", "forkApp", "confirmPicker", "cancelPicker"],
       "groups": {
         "cancelPicker": "editor",
         "confirmPicker": "editor",
         "editApp": "editor",
-        "enterTemplateEditing": "appearance",
-        "enterThemeEditing": "appearance",
         "forkApp": "editor",
         "isReadOnly": "editor",
         "pickerAction": "editor",
         "pickerDefaultIcon": "editor",
         "pickerDefaultName": "editor",
         "pickerOpen": "editor",
-        "pickerShowDestination": "editor",
-        "startFork": "appearance",
-        "startFresh": "appearance"
+        "pickerShowDestination": "editor"
       },
-      "ambient": ["startFork", "startFresh", "cancelPicker"],
+      "ambient": ["cancelPicker"],
       "needsArgs": ["confirmPicker"]
     },
     {
@@ -8411,6 +8424,9 @@
         "spaceInvites": {
           "type": "object"
         },
+        "spaceFeatures": {
+          "type": "object"
+        },
         "spaceGate": {
           "type": "string"
         },
@@ -8500,6 +8516,7 @@
         "setModuleInstalled": "agent",
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
+        "spaceFeatures": "chrome-only",
         "spaceGate": "space-admin",
         "spaceInvites": "chrome-only",
         "spaceModuleSettings": "space-settings",
@@ -8679,7 +8696,6 @@
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
         "createTheme",
-        "startThemeFork",
         "cancelThemeFork",
         "deleteTheme",
         "installFromMarketplace",
@@ -8706,7 +8722,6 @@
         "setThemeScopeGlobal": "agent",
         "setUseTemplateTheme": "agent",
         "spaceThemeHiddenBy": "space-settings",
-        "startThemeFork": "appearance",
         "systemThemeOptions": "agent",
         "systemThemes": "agent",
         "themeFork": "appearance",
@@ -8715,7 +8730,7 @@
         "themeScopePreviewing": "editor",
         "useTemplateTheme": "view-state"
       },
-      "ambient": ["startThemeFork", "cancelThemeFork"],
+      "ambient": ["cancelThemeFork"],
       "destructive": ["deleteTheme", "deleteMarketplaceTheme"],
       "needsArgs": [
         "setCurrentTheme",
@@ -8734,36 +8749,8 @@
     },
     {
       "name": "workflowStore",
-      "state": {
-        "definitions": {
-          "type": "object"
-        },
-        "active": {
-          "type": "array",
-          "properties": [
-            "id",
-            "workflow",
-            "label",
-            "record",
-            "title",
-            "kind",
-            "state",
-            "stateLabel",
-            "lastActivity",
-            "waiting",
-            "stalled"
-          ]
-        }
-      },
-      "actions": ["saveWorkflow", "deleteWorkflow"],
-      "groups": {
-        "active": "content",
-        "definitions": "content",
-        "deleteWorkflow": "space-settings",
-        "saveWorkflow": "space-settings"
-      },
-      "destructive": ["deleteWorkflow"],
-      "needsArgs": ["saveWorkflow", "deleteWorkflow"]
+      "state": {},
+      "actions": []
     },
     {
       "name": "record",
@@ -11087,7 +11074,7 @@
     },
     {
       "name": "core.colorSpaceType",
-      "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.",
+      "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.",
       "params": {
         "space": {
           "type": "string",
@@ -11101,8 +11088,7 @@
         },
         "color": {
           "type": "string",
-          "required": true,
-          "description": "The colour."
+          "description": "The colour; empty or absent takes it away."
         }
       },
       "returns": false,

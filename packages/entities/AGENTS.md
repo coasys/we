@@ -551,8 +551,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: adds to CollectionBlock.children; creates a TypeStyle; edits a TypeStyle
 
-- ops.core.colorSpaceType — Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed.
-  Params: space: string (required) — The Space record.; nodeType: string (required) — The kind of record.; color: string (required) — The colour.
+- ops.core.colorSpaceType — Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.
+  Params: space: string (required) — The Space record.; nodeType: string (required) — The kind of record.; color: string — The colour; empty or absent takes it away.
   Returns: nothing
   Writes: adds to Space.typeStyles; creates a TypeStyle; deletes a TypeStyle; edits a TypeStyle (may write many records in one call, destructive)
 

@@ -107,6 +107,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           shapeStore: { spaceShapes: () => [], addRecordTypes: async () => [] },
           spaceStore: {
             spaces,
+            spaceFeatures: () => ({}),
             installedModules: () => [],
             setModuleInstalled: async () => {},
             setViewEnabled: async () => {},

@@ -27,6 +27,7 @@ import type { SharingPickerOption } from '../sharingOptions';
 import type { SignalOrder } from '../signalOrder';
 import type { SpaceAppearance } from '../spaceAppearance';
 import type { LocationData } from '../spaceSync';
+import { isSpaceSelf } from '../spaceSync';
 import type { Toasts } from '../toasts';
 import type { AppDataset } from './DatasetStore';
 import { createSpaceExtraction, type SpaceExtraction, type SpaceExtractionDeps } from './interpretation/extraction';
@@ -43,7 +44,7 @@ import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigat
 import { createSpaceOnScreen } from './space/onScreen';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
-import type { LauncherRow, SpaceInvite, SpaceRow, StarterOption, TaskStateView } from './space/types';
+import type { LauncherRow, SpaceFeatures, SpaceInvite, SpaceRow, StarterOption, TaskStateView } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceVocabulary } from './space/vocabulary';
 import { createSpaceWrites } from './space/writes';
@@ -73,6 +74,14 @@ export interface SpaceStore {
    * drawing a list of spaces is never handed the link into every one of them.
    */
   spaceInvites: Accessor<Record<string, SpaceInvite>>;
+  /**
+   * What WE's settings page draws for each held space beyond its row of `spaces`: its modules and
+   * sections with both layers' answers, whether the interface seen there has sections, and this
+   * agent's overrides, by dataset id. See {@link SpaceFeatures}.
+   */
+  spaceFeatures: Accessor<Record<string, SpaceFeatures>>;
+  /** Keep the person's spaces in a new order, by row id — `shell.reorderSpaces`. Private to them. */
+  reorderSpaces: (ids: string[]) => Promise<void>;
   /**
    * The route points at a space the agent has not joined — settled, not merely unresolved.
    *
@@ -616,11 +625,20 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     keeps the rows of a list by `id`; each row's is its dataset's.
   */
   const spaceRows = reactivity.memo<SpaceRow[]>(() =>
-    spaces.spaceRows((id, space) => ({
-      canAdminister: space ? canAdministerSpace(space.uuid) : false,
-      ...modules.listColumns(id, space),
-    })),
+    spaces.spaceRows((_id, space) => ({ canAdminister: space ? canAdministerSpace(space.uuid) : false })),
   );
+  /*
+    What WE's settings page draws for each held space beyond the row — its modules and sections, and
+    this agent's overrides — by the row's id, so the row carries exactly the contract's fields.
+  */
+  const spaceFeatures = reactivity.memo<Record<string, SpaceFeatures>>(() => {
+    const out: Record<string, SpaceFeatures> = {};
+    for (const ds of datasetStore.datasets()) {
+      const space = spaces.members.mySpaces().find((s) => isSpaceSelf(s, ds));
+      out[ds.id] = modules.listColumns(ds.id, space);
+    }
+    return out;
+  });
 
   // Where the agent is, and the sections and structure of the space it is in.
   const navigation = createSpaceNavigation({
@@ -716,6 +734,9 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...content.members,
     ...details.members,
     spaces: spaceRows,
+    spaceFeatures,
+    reorderSpaces: (ids) =>
+      datasetStore.reorderDatasets(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []),
     firstScreenOpen: () => firstScreen.open(),
   };
   return {

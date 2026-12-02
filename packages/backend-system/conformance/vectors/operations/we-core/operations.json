@@ -15663,6 +15663,614 @@
           }
         ]
       }
+    },
+    {
+      "id": "core-color-space-type-new",
+      "note": "core.colorSpaceType colours a kind the key does not have yet: one style, under the space",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "colorSpaceType": {
+            "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The Space record."
+              },
+              "nodeType": {
+                "type": "string",
+                "required": true,
+                "description": "The kind of record."
+              },
+              "color": {
+                "type": "string",
+                "description": "The colour; empty or absent takes it away."
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "styles",
+                  "entity": "TypeStyle",
+                  "scope": {
+                    "anchor": "Space",
+                    "via": "typeStyles",
+                    "anchorId": {
+                      "$": "space"
+                    }
+                  },
+                  "where": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "slice(styles, 1)"
+                  },
+                  "as": "duplicate",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "TypeStyle",
+                        "id": {
+                          "$": "duplicate"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '')"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TypeStyle",
+                  "id": {
+                    "$": "first(styles)"
+                  },
+                  "fields": {
+                    "color": {
+                      "$": "color"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '') && count(styles) > 0"
+                }
+              },
+              {
+                "create": {
+                  "entity": "TypeStyle",
+                  "fields": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    },
+                    "color": {
+                      "$": "color"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "space"
+                    },
+                    "relation": "typeStyles",
+                    "entity": "Space"
+                  }
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '') && count(styles) == 0"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "styles"
+                  },
+                  "as": "style",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "TypeStyle",
+                        "id": {
+                          "$": "style"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "trim(color ?? '') == ''"
+                }
+              },
+              {
+                "create": {
+                  "entity": "TypeStyle",
+                  "fields": {
+                    "$": "merge(pick(first(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')), ['display', 'controls', 'authoring']), { nodeType: nodeType })"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "space"
+                    },
+                    "relation": "typeStyles",
+                    "entity": "Space"
+                  }
+                },
+                "when": {
+                  "$": "(trim(color ?? '') == '') && count(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')) > 0"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "colorSpaceType",
+      "args": {
+        "space": "urn:example:space",
+        "nodeType": "TaskBlock",
+        "color": "#336699"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000f8",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name"],
+          "relations": ["typeStyles"]
+        },
+        {
+          "entity": "TypeStyle",
+          "fields": ["nodeType", "color", "display"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "typeStyles": ["urn:uuid:d6d7aebf-b86e-8231-98fc-d732775fb8b9"]
+          }
+        ],
+        "TypeStyle": [
+          {
+            "id": "urn:uuid:d6d7aebf-b86e-8231-98fc-d732775fb8b9",
+            "nodeType": "TaskBlock",
+            "color": "#336699"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-color-space-type-clear-keeps-layout",
+      "note": "core.colorSpaceType with an empty colour takes the colour away and keeps how the kind is laid out",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "colorSpaceType": {
+            "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The Space record."
+              },
+              "nodeType": {
+                "type": "string",
+                "required": true,
+                "description": "The kind of record."
+              },
+              "color": {
+                "type": "string",
+                "description": "The colour; empty or absent takes it away."
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "styles",
+                  "entity": "TypeStyle",
+                  "scope": {
+                    "anchor": "Space",
+                    "via": "typeStyles",
+                    "anchorId": {
+                      "$": "space"
+                    }
+                  },
+                  "where": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "slice(styles, 1)"
+                  },
+                  "as": "duplicate",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "TypeStyle",
+                        "id": {
+                          "$": "duplicate"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '')"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TypeStyle",
+                  "id": {
+                    "$": "first(styles)"
+                  },
+                  "fields": {
+                    "color": {
+                      "$": "color"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '') && count(styles) > 0"
+                }
+              },
+              {
+                "create": {
+                  "entity": "TypeStyle",
+                  "fields": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    },
+                    "color": {
+                      "$": "color"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "space"
+                    },
+                    "relation": "typeStyles",
+                    "entity": "Space"
+                  }
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '') && count(styles) == 0"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "styles"
+                  },
+                  "as": "style",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "TypeStyle",
+                        "id": {
+                          "$": "style"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "trim(color ?? '') == ''"
+                }
+              },
+              {
+                "create": {
+                  "entity": "TypeStyle",
+                  "fields": {
+                    "$": "merge(pick(first(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')), ['display', 'controls', 'authoring']), { nodeType: nodeType })"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "space"
+                    },
+                    "relation": "typeStyles",
+                    "entity": "Space"
+                  }
+                },
+                "when": {
+                  "$": "(trim(color ?? '') == '') && count(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')) > 0"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          },
+          "relations": {
+            "typeStyles": ["urn:example:style"]
+          }
+        },
+        {
+          "entity": "TypeStyle",
+          "id": "urn:example:style",
+          "fields": {
+            "nodeType": "TaskBlock",
+            "color": "#336699",
+            "display": "{\"as\":\"card\"}"
+          }
+        }
+      ],
+      "operation": "colorSpaceType",
+      "args": {
+        "space": "urn:example:space",
+        "nodeType": "TaskBlock",
+        "color": ""
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000f9",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name"],
+          "relations": ["typeStyles"]
+        },
+        {
+          "entity": "TypeStyle",
+          "fields": ["nodeType", "color", "display"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "typeStyles": ["urn:uuid:7c1f90a7-a0cb-8ec2-ab5b-af97998194e9"]
+          }
+        ],
+        "TypeStyle": [
+          {
+            "id": "urn:uuid:7c1f90a7-a0cb-8ec2-ab5b-af97998194e9",
+            "nodeType": "TaskBlock",
+            "display": {
+              "as": "card"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-color-space-type-clear-only-colour",
+      "note": "core.colorSpaceType with an empty colour removes a style that said nothing but the colour",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "colorSpaceType": {
+            "description": "Colour one kind of record in the space’s key: its style edited, or made where there is none, and any duplicate removed. An empty colour takes the colour away, keeping what else the style says of how the kind is laid out — and the style itself only where it says something.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The Space record."
+              },
+              "nodeType": {
+                "type": "string",
+                "required": true,
+                "description": "The kind of record."
+              },
+              "color": {
+                "type": "string",
+                "description": "The colour; empty or absent takes it away."
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "styles",
+                  "entity": "TypeStyle",
+                  "scope": {
+                    "anchor": "Space",
+                    "via": "typeStyles",
+                    "anchorId": {
+                      "$": "space"
+                    }
+                  },
+                  "where": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "slice(styles, 1)"
+                  },
+                  "as": "duplicate",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "TypeStyle",
+                        "id": {
+                          "$": "duplicate"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '')"
+                }
+              },
+              {
+                "update": {
+                  "entity": "TypeStyle",
+                  "id": {
+                    "$": "first(styles)"
+                  },
+                  "fields": {
+                    "color": {
+                      "$": "color"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '') && count(styles) > 0"
+                }
+              },
+              {
+                "create": {
+                  "entity": "TypeStyle",
+                  "fields": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    },
+                    "color": {
+                      "$": "color"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "space"
+                    },
+                    "relation": "typeStyles",
+                    "entity": "Space"
+                  }
+                },
+                "when": {
+                  "$": "!(trim(color ?? '') == '') && count(styles) == 0"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "styles"
+                  },
+                  "as": "style",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "TypeStyle",
+                        "id": {
+                          "$": "style"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "when": {
+                  "$": "trim(color ?? '') == ''"
+                }
+              },
+              {
+                "create": {
+                  "entity": "TypeStyle",
+                  "fields": {
+                    "$": "merge(pick(first(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')), ['display', 'controls', 'authoring']), { nodeType: nodeType })"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "space"
+                    },
+                    "relation": "typeStyles",
+                    "entity": "Space"
+                  }
+                },
+                "when": {
+                  "$": "(trim(color ?? '') == '') && count(styles.filter(s, (s.display ?? '') != '' || (s.controls ?? '') != '' || (s.authoring ?? '') != '')) > 0"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          },
+          "relations": {
+            "typeStyles": ["urn:example:style"]
+          }
+        },
+        {
+          "entity": "TypeStyle",
+          "id": "urn:example:style",
+          "fields": {
+            "nodeType": "TaskBlock",
+            "color": "#336699"
+          }
+        }
+      ],
+      "operation": "colorSpaceType",
+      "args": {
+        "space": "urn:example:space",
+        "nodeType": "TaskBlock"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000fa",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name"],
+          "relations": ["typeStyles"]
+        },
+        {
+          "entity": "TypeStyle",
+          "fields": ["nodeType", "color", "display"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden"
+          }
+        ],
+        "TypeStyle": []
+      }
     }
   ]
 }
