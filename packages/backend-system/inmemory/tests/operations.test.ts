@@ -10,6 +10,7 @@ import {
   OperationError,
   registerEntityWriteCheck,
   registerOperations,
+  revertInverse,
   runOperation,
   unregisterEntity,
   unregisterOperations,
@@ -422,6 +423,52 @@ describe('running an operation', () => {
   it('binds invoker and invokedAt, and returns an optional param as absent', async () => {
     const result = (await run('echo', {}, { invokedAt: '2026-11-24T10:00:00.000Z' })) as Record<string, unknown>;
     expect(result).toEqual({ got: undefined, who: AGENT, when: '2026-11-24T10:00:00.000Z' });
+  });
+});
+
+describe('an undo, recorded by the run and replayed', () => {
+  it('puts back what an update changed, and redoes it from what the replay answers', async () => {
+    await Collection().create(dataset, { kind: 'note', title: 'first' }, { id: 'n1' });
+    const run = await runOperation(
+      'core.editRecord',
+      { entity: 'CollectionBlock', id: 'n1', fields: { title: 'second' } },
+      { dataset, invoker: AGENT, inverse: true },
+    );
+    expect(await titles('note')).toEqual(['second']);
+    const undo = await revertInverse(run.inverse, { dataset, invoker: AGENT });
+    expect(undo.applied).toBe(true);
+    expect(await titles('note')).toEqual(['first']);
+    const redo = await revertInverse(undo.applied ? undo.inverse : null, { dataset, invoker: AGENT });
+    expect(redo.applied).toBe(true);
+    expect(await titles('note')).toEqual(['second']);
+  });
+
+  it('writes nothing when a peer changed the record since', async () => {
+    await Collection().create(dataset, { kind: 'note', title: 'first' }, { id: 'n1' });
+    const run = await runOperation(
+      'core.editRecord',
+      { entity: 'CollectionBlock', id: 'n1', fields: { title: 'second' } },
+      { dataset, invoker: AGENT, inverse: true },
+    );
+    await runOperation(
+      'core.editRecord',
+      { entity: 'CollectionBlock', id: 'n1', fields: { title: 'peer' } },
+      { dataset, invoker: AGENT },
+    );
+    expect((await revertInverse(run.inverse, { dataset, invoker: AGENT })).applied).toBe(false);
+    expect(await titles('note')).toEqual(['peer']);
+  });
+
+  it('refuses the whole replay where the pressing caller may not write an entity in it', async () => {
+    await Collection().create(dataset, { kind: 'note', title: 'first' }, { id: 'n1' });
+    const run = await runOperation(
+      'core.editRecord',
+      { entity: 'CollectionBlock', id: 'n1', fields: { title: 'second' } },
+      { dataset, invoker: AGENT, inverse: true },
+    );
+    const error = await failure(revertInverse(run.inverse, { dataset, invoker: AGENT, admitChosen: () => false }));
+    expect(error.code).toBe('notGranted');
+    expect(await titles('note')).toEqual(['second']);
   });
 });
 

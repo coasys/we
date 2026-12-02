@@ -42,6 +42,7 @@ import {
   PROTECTED_ENTITIES,
   registerEntityWriteCheck,
   registerOperations,
+  revertInverse,
   runOperation,
   unregisterOperations,
 } from '@we/entities';
@@ -179,6 +180,12 @@ export interface OperationCase {
    * whether the run deleted something it cannot put back.
    */
   inverse?: true;
+  /**
+   * Replay this inverse instead of running an operation (`revertInverse`), with `invocationId` as the
+   * replay's: the outcome says whether it applied and, when it did, what undoes it and the ids of the
+   * records it made again.
+   */
+  revert?: Inverse;
   observe: Observation[];
 }
 
@@ -232,8 +239,13 @@ export interface OperationVector {
   version?: string;
   deniedChosen?: string[];
   inverse?: true;
+  revert?: Inverse;
   observe: Observation[];
-  outcome: { result: unknown; inverse?: Inverse; destroyed?: boolean } | { error: { class: string; code: string } };
+  outcome:
+    | { result: unknown; inverse?: Inverse; destroyed?: boolean }
+    | { applied: true; inverse: Inverse; ids: Record<string, string> }
+    | { applied: false }
+    | { error: { class: string; code: string } };
   records: Record<string, ObservedRecord[]>;
 }
 
@@ -1730,6 +1742,256 @@ const CASES: OperationCase[] = [
     invokedAt: AT,
     observe: [ITEMS],
   },
+  /*
+    Replaying an inverse: every guard checked before anything is written, and nothing written when one
+    does not hold.
+  */
+  {
+    id: 'revert-update',
+    note: 'a set whose record still holds what the run wrote puts back what it held before',
+    operations: {},
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'second' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d1',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              set: {
+                entity: 'Item',
+                id: 'urn:example:a',
+                expect: { title: 'second' },
+                fields: { title: 'start', slug: null },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-peer-change',
+    note: 'a set whose record a peer has changed since fails its guard, and the set beside it is not written either',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:a', fields: { title: 'second' } },
+      { entity: 'Item', id: 'urn:example:b', fields: { title: 'peer' } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d2',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              set: {
+                entity: 'Item',
+                id: 'urn:example:a',
+                expect: { title: 'second' },
+                fields: { title: 'start', slug: null },
+              },
+            },
+            { set: { entity: 'Item', id: 'urn:example:b', expect: { title: 'moved' }, fields: { title: 'back' } } },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-groups',
+    note: 'groups replay last first, each against what the later one left',
+    operations: {},
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'third' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d3',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              set: {
+                entity: 'Item',
+                id: 'urn:example:a',
+                expect: { title: 'second' },
+                fields: { title: 'start', slug: null },
+              },
+            },
+          ],
+        },
+        {
+          writes: [
+            { set: { entity: 'Item', id: 'urn:example:a', expect: { title: 'third' }, fields: { title: 'second' } } },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-remove',
+    note: 'a remove of a record still as the run made it deletes it, and its redo makes it again under its parent',
+    operations: {},
+    dataset: [{ entity: 'Card', id: 'urn:example:card', fields: { title: 'Fresh' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d4',
+    invokedAt: AT,
+    revert: {
+      groups: [{ writes: [{ remove: { entity: 'Card', id: 'urn:example:card', expect: { title: 'Fresh' } } }] }],
+    },
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'revert-remove-holding',
+    note: 'a remove of a record that has come to hold something since is not applied',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:b', fields: {} },
+      { entity: 'Item', id: 'urn:example:a', fields: { title: 'made' }, relations: { contents: ['urn:example:b'] } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d5',
+    invokedAt: AT,
+    revert: { groups: [{ writes: [{ remove: { entity: 'Item', id: 'urn:example:a', expect: { title: 'made' } } }] }] },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-remove-pointed-at',
+    note: 'a remove of a record something has come to point at since is not applied',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:a', fields: { title: 'made' } },
+      { entity: 'Item', id: 'urn:example:b', fields: {}, relations: { cites: ['urn:example:a'] } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d6',
+    invokedAt: AT,
+    revert: { groups: [{ writes: [{ remove: { entity: 'Item', id: 'urn:example:a', expect: { title: 'made' } } }] }] },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-make',
+    note: 'a make writes the record again under a new id, and answers the id it had and the one it has',
+    operations: {},
+    dataset: [],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d7',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              make: {
+                entity: 'Card',
+                id: 'urn:example:gone',
+                fields: { title: 'Old', status: 'open' },
+                unless: { title: 'Old' },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'revert-make-back',
+    note: 'a make whose unless matches a record is not applied: the record is back already',
+    operations: {},
+    dataset: [{ entity: 'Card', id: 'urn:example:again', fields: { title: 'Old' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d8',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              make: {
+                entity: 'Card',
+                id: 'urn:example:gone',
+                fields: { title: 'Old', status: 'open' },
+                unless: { title: 'Old' },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'revert-move',
+    note: 'the inverse of a move takes the target out of where it went and puts it back where it was',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:item', fields: {} },
+      { entity: 'Item', id: 'urn:example:from', fields: {} },
+      { entity: 'Item', id: 'urn:example:to', fields: {}, relations: { contents: ['urn:example:item'] } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d9',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            { unlink: { entity: 'Item', id: 'urn:example:to', relation: 'contents', target: 'urn:example:item' } },
+            { link: { entity: 'Item', id: 'urn:example:from', relation: 'contents', target: 'urn:example:item' } },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-relate-changed',
+    note: 'a relation set whose members have changed since is not applied, and the link before it is not written',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:a', fields: {} },
+      { entity: 'Item', id: 'urn:example:c', fields: {} },
+      { entity: 'Item', id: 'urn:example:holder', fields: {}, relations: { cites: ['urn:example:c'] } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000da',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            { link: { entity: 'Item', id: 'urn:example:holder', relation: 'contents', target: 'urn:example:a' } },
+            {
+              relate: {
+                entity: 'Item',
+                id: 'urn:example:holder',
+                relation: 'cites',
+                expect: ['urn:example:a'],
+                targets: [],
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
 ];
 
 /** A space record for the settings cases, named, with whatever settings the case starts from. */
@@ -2917,6 +3179,33 @@ const CORE_CASES: OperationCase[] = [
     inverse: true,
     observe: [{ entity: 'Placement', fields: ['x', 'y', 'color'], relations: [] }],
   },
+  {
+    id: 'core-revert-unset-sentinel',
+    note: 'a set putting back the old stored sentinel compares and writes it raw, so the row reads as it did',
+    operations: {},
+    dataset: [{ entity: 'Placement', id: 'urn:example:placement', fields: { x: 30, y: 20, color: '#ff0000' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000db',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              set: {
+                entity: 'Placement',
+                id: 'urn:example:placement',
+                expect: { color: '#ff0000', x: 30 },
+                fields: { color: 'we:unset', x: 10 },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [{ entity: 'Placement', fields: ['x', 'y', 'color'], relations: [] }],
+  },
 ];
 
 /** The suite's own operations a definition calls, by bare name, and their callees in turn. */
@@ -2932,6 +3221,8 @@ function suiteCallees(name: string, into: Record<string, OperationDefinition>): 
  * vector reads on its own.
  */
 function trimmed(c: OperationCase): OperationCase {
+  // A replay runs no operation of the suite's.
+  if (c.revert) return { ...c, operations: {} };
   if (c.operations !== OPERATIONS) return { ...c, operations: { [c.operation]: c.operations[c.operation] } };
   const operations: Record<string, OperationDefinition> = {};
   suiteCallees(c.operation, operations);
@@ -3219,6 +3510,23 @@ export async function runVector(
   const releaseWriteCheck = registerEntityWriteCheck(policyCheck(context.policy, agent));
   let outcome: OperationVector['outcome'];
   try {
+    if (vector.revert) {
+      const replay = await revertInverse(inbound(vector.revert), {
+        dataset: subject.dataset,
+        invoker,
+        invocationId: vector.invocationId,
+      });
+      // Why a replay did not apply is said in each implementation's own words, so only that it did not is compared.
+      outcome = swap(
+        replay.applied ? { applied: true, inverse: replay.inverse, ids: replay.ids } : { applied: false },
+        agent,
+        VECTOR_INVOKER,
+      );
+      return {
+        outcome,
+        records: swap(await observe(subject.dataset, vector.observe, context.entities), agent, VECTOR_INVOKER),
+      };
+    }
     const result = await runOperation(`${VECTOR_NAMESPACE}.${vector.operation}`, inbound(vector.args), {
       dataset: subject.dataset,
       invoker,
@@ -3268,6 +3576,7 @@ export function vectorInput(c: OperationCase): VectorInput {
     ...(c.version ? { version: c.version } : {}),
     ...(c.deniedChosen ? { deniedChosen: c.deniedChosen } : {}),
     ...(c.inverse ? { inverse: c.inverse } : {}),
+    ...(c.revert ? { revert: c.revert } : {}),
     observe: c.observe,
   };
 }
