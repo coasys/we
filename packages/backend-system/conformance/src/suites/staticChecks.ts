@@ -463,6 +463,52 @@ export const STATIC_CASES: StaticCase[] = [
       ),
     },
   },
+  {
+    id: 'static.delete-forms',
+    check: 17,
+    note: 'a duplicate delete and a delete of a record holding nothing, each as the format has them: nothing to refuse',
+    operations: {
+      t: op(
+        [
+          {
+            delete: {
+              entity: 'Column',
+              id: { $: 'kind' },
+              duplicateOf: { $: 'kind' },
+              same: ['title'],
+              under: { anchor: 'Board', via: 'columns', anchorId: { $: 'kind' } },
+            },
+          },
+          { delete: { entity: 'Column', id: { $: 'kind' }, unanswered: ['cards'] } },
+        ],
+        { params: kind },
+      ),
+    },
+  },
+  {
+    id: 'static.delete-forms-broken',
+    check: 17,
+    note: 'two forms on one delete, a duplicate with no fields or parent, a field it lacks, and a record holding through a relation left unnamed',
+    operations: {
+      t: op(
+        [
+          { delete: { entity: 'Column', id: { $: 'kind' }, own: true, unanswered: ['cards'] } },
+          { delete: { entity: 'Column', id: { $: 'kind' }, duplicateOf: { $: 'kind' } } },
+          {
+            delete: {
+              entity: 'Column',
+              id: { $: 'kind' },
+              duplicateOf: { $: 'kind' },
+              same: ['nope'],
+              under: { anchor: 'Board', via: 'nope', anchorId: { $: 'kind' } },
+            },
+          },
+          { delete: { entity: 'Board', id: { $: 'kind' }, unanswered: ['lead'] } },
+        ],
+        { params: kind },
+      ),
+    },
+  },
 ];
 
 /** The paths a manifest's operations are refused at, by code point: structure first, then the rest. */

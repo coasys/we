@@ -242,6 +242,16 @@ suite:
 | `inverse-relations`     | A link records an unlink, an unlink a link, a `setRelation` its members before.                   |
 | `inverse-move`          | A move records the target taken out of where it went and put back where it was.                   |
 
+**Deletes that destroy nothing**, each checked when it runs:
+
+| Case                  | What it shows                                                                |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `duplicate-healed`    | A true duplicate is deleted, and the run's inverse has nothing for it.       |
+| `duplicate-differs`   | A record differing in a `same` field fails as `notDuplicate`; nothing lands. |
+| `duplicate-elsewhere` | A record not under the same parent fails as `notDuplicate`.                  |
+| `unanswered-deleted`  | A record holding nothing in the relations named is deleted.                  |
+| `unanswered-answered` | A record holding something in one fails as `answered`; nothing lands.        |
+
 ### WE's core operations
 
 [`we-core/operations.json`](../../../packages/backend-system/conformance/vectors/operations/we-core/operations.json)

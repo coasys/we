@@ -247,20 +247,24 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
     ],
   },
 
+  /*
+    Not destructive, so a drag out of a tree asks nothing: the run deletes the connection only while it
+    holds nothing at all — no reply, no reaction, nothing it was part of — and otherwise fails with
+    precondition `answered`, which is the caller's cue to ask before deleting it (`core.deleteRecords`).
+  */
   detachConnection: {
     description:
-      'Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.',
+      'Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.',
     params: { connection: CONNECTION },
-    errors: { discussed: 'People have discussed that connection. Select the line itself to remove it.' },
     steps: [
       { find: { as: 'found', entity: 'Relationship', where: { id: { $: 'connection' } }, one: true } },
       {
-        check: {
-          condition: { $: 'count(found.responses) == 0 && count(found.signals) == 0' },
-          error: 'discussed',
+        delete: {
+          entity: 'Relationship',
+          id: { $: 'connection' },
+          unanswered: ['responses', 'thread', 'runs', 'signals', 'participants', 'mentions'],
         },
       },
-      { delete: { entity: 'Relationship', id: { $: 'connection' } } },
     ],
   },
 

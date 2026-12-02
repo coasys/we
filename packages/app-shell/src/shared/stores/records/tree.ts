@@ -92,8 +92,8 @@ export function createRecordTree(deps: RecordTreeDeps): RecordTree {
       await runOp('core.detachConnection', { connection: linkId }, handle);
     } catch (error) {
       // Discussed between the read above and the write: the operation's own check, said the same way.
-      if (isOperationError(error) && error.code === 'discussed') {
-        toasts.info(error.message);
+      if (isOperationError(error) && error.code === 'answered') {
+        toasts.info('People have discussed that connection. Select the line itself to remove it.');
         return false;
       }
       throw error;

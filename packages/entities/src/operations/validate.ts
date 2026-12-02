@@ -399,6 +399,56 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
                 checkWhere(entity, target, inverse.unless, `${bp}.inverse.unless`);
               }
             }
+            /*
+              The delete forms that are not destructive each say why in a way the run checks; one step
+              says one of them, since each is a different promise about what is lost.
+            */
+            const forms = ['own', 'inverse', 'duplicateOf', 'unanswered'].filter((key) => body[key] !== undefined);
+            if (forms.length > 1)
+              issue(bp, `a delete says one of own, inverse, duplicateOf or unanswered, not ${forms.join(' and ')}`);
+            const under = body.under as { anchor: string; via: string; anchorId: unknown } | undefined;
+            if (body.duplicateOf !== undefined) {
+              checkValue(body.duplicateOf, scope, `${bp}.duplicateOf`);
+              if (!body.same) issue(`${bp}.same`, 'a duplicate is a duplicate in named fields: give "same"');
+              if (!under) issue(`${bp}.under`, 'a duplicate is one under the same parent: give "under"');
+              for (const { entity, target } of chosen)
+                ((body.same as string[] | undefined) ?? []).forEach((field, i) => {
+                  if (target && !(field in target.properties) && !target.relations[field])
+                    issue(`${bp}.same.${i}`, `${entity} has no field "${field}"`);
+                });
+            } else {
+              if (body.same) issue(`${bp}.same`, '"same" goes with "duplicateOf"');
+              if (under) issue(`${bp}.under`, '"under" goes with "duplicateOf"');
+            }
+            if (under) {
+              checkValue(under.anchorId, scope, `${bp}.under.anchorId`);
+              const anchor = knownEntity(under.anchor, `${bp}.under.anchor`, false);
+              if (anchor && !anchor.relations[under.via])
+                issue(`${bp}.under.via`, `${under.anchor} has no relation "${under.via}"`);
+            }
+            const unanswered = body.unanswered as string[] | undefined;
+            if (unanswered) {
+              if (typeof body.entity !== 'string')
+                issue(
+                  `${bp}.unanswered`,
+                  'a record holding nothing is judged for one known entity; this step’s entity is chosen when it runs',
+                );
+              const target = typeof body.entity === 'string' ? view(body.entity) : undefined;
+              if (target) {
+                unanswered.forEach((relation, i) => {
+                  if (target.relations[relation]?.cardinality !== 'many')
+                    issue(`${bp}.unanswered.${i}`, `${String(body.entity)} has no to-many relation "${relation}"`);
+                });
+                const missing = Object.entries(target.relations)
+                  .filter(([name, rel]) => rel.cardinality === 'many' && !unanswered.includes(name))
+                  .map(([name]) => name);
+                if (missing.length)
+                  issue(
+                    `${bp}.unanswered`,
+                    `${String(body.entity)} also holds records through ${missing.join(', ')}: name every one, so the step deletes only a record holding nothing`,
+                  );
+              }
+            }
             break;
           }
           case 'link':

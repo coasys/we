@@ -153,6 +153,15 @@ the step runs fails with static `notLeaf`, before anything is written; so does a
    With `own`, a record that exists, that this operation did not create, and that is not the
    invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is not
    `invoker`; with a field's name, one whose value of that field is not `invoker`.
+
+   With `duplicateOf`, which is evaluated to an id, a record that exists is deleted only when that
+   id names a different record, both are found by a read of the entity under `under` (its `anchorId`
+   evaluated), and the two hold the same value in every `same` field (no value, `''` and `null`
+   alike); otherwise the operation fails with precondition `notDuplicate`.
+
+   With `unanswered`, a record that exists and holds any member in a relation the list names fails
+   with precondition `answered`.
+
 3. Result: no value.
 
 A record a step binds carries `updatedAt` as a number of milliseconds since the epoch: a number is
@@ -625,15 +634,15 @@ Walk every step of the operation, through every `forEach` body and into every ca
 (each callee once per path), **ignoring `when`**: the summary says what the operation could write,
 not what one run will. Record, per entity:
 
-| Step                               | Verbs recorded                                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `create`                           | `create` on its entity; with a `parent`, `add:<parent.relation>` on `parent.entity`, or on `*` when the parent names no entity. |
-| `update`                           | `edit`                                                                                                                          |
-| `delete`                           | `delete`; `deleteOwn` with `own`; `deleteRestorable` with `inverse`                                                             |
-| `link`                             | `add:<relation>`                                                                                                                |
-| `unlink`                           | `remove:<relation>`; `move:<relation>` with `moveTo`                                                                            |
-| `setRelation`                      | `add:<relation>` and `remove:<relation>`; `add:<relation>` alone with `keep`                                                    |
-| `find`, `check`, `forEach`, `call` | nothing themselves                                                                                                              |
+| Step                               | Verbs recorded                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `create`                           | `create` on its entity; with a `parent`, `add:<parent.relation>` on `parent.entity`, or on `*` when the parent names no entity.       |
+| `update`                           | `edit`                                                                                                                                |
+| `delete`                           | `delete`; `deleteOwn` with `own`; `deleteRestorable` with `inverse`; `deleteDuplicate` with `duplicateOf`; `detach` with `unanswered` |
+| `link`                             | `add:<relation>`                                                                                                                      |
+| `unlink`                           | `remove:<relation>`; `move:<relation>` with `moveTo`                                                                                  |
+| `setRelation`                      | `add:<relation>` and `remove:<relation>`; `add:<relation>` alone with `keep`                                                          |
+| `find`, `check`, `forEach`, `call` | nothing themselves                                                                                                                    |
 
 - A literal `entity` records under its name. A chosen entity records under each name in its `oneOf`,
   and under each category in `oneOf` in `categories`, as the category itself, never expanded into its
@@ -644,7 +653,10 @@ not what one run will. Record, per entity:
   `moveTo`, and every `setRelation` without `keep`). `deleteOwn` is not destructive: the run cannot
   reach beyond the invoker's own records with it, and taking back what one gave destroys nothing of
   anybody else's. `deleteRestorable` is not destructive: it removes only a [leaf](format.md#leaves),
-  which nothing points at, and the run keeps how to make it again. `move:` is not destructive either: the run cannot end with the target held by
+  which nothing points at, and the run keeps how to make it again. `deleteDuplicate` is not
+  destructive: the run deletes only a record another one, which stays, says again. `detach` is not
+  destructive: the run deletes only a record holding nothing at all, which nobody has answered or
+  reacted to. `move:` is not destructive either: the run cannot end with the target held by
   neither holder, so what it takes out of one it puts in the other, and destroys nothing.
 - Entity and category keys, and each list of verbs, are sorted by code point.
 
@@ -706,6 +718,7 @@ One run is one group. Its writes are the reverse of the order the run made them:
 | `update`                                               | `set`: `expect` the fields as written, `fields` what each held before. A record updated twice keeps the first before-value and the last written value per field. |
 | `create` with `inverse`                                | `remove`, with `expect` the fields as created and as any later `update` in the run left them, and the create's evaluated `parent`.                               |
 | `delete` with `inverse`                                | `make`, from the `fields` the step names, the `id` the record had, and its evaluated `parent` and `unless`.                                                      |
+| `delete` with `duplicateOf`                            | Nothing: the record that stays says what it did, and an undo must not bring a duplicate back.                                                                    |
 | `link` (one that added)                                | `unlink` of the same target.                                                                                                                                     |
 | `unlink` (one that removed)                            | `link` of the same target. An `unlink` with `moveTo` records both: the `unlink` from `moveTo` and the `link` back to `id`.                                       |
 | `setRelation`                                          | `relate`: `expect` the members written, `targets` the members before.                                                                                            |

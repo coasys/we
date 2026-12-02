@@ -39,7 +39,9 @@ export type PreconditionErrorCode =
   | 'recordExists'
   | 'expectChanged'
   | 'refused'
-  | 'spaceNotReady';
+  | 'spaceNotReady'
+  | 'notDuplicate'
+  | 'answered';
 
 export interface OperationErrorInit {
   class: OperationErrorClass;

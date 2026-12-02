@@ -149,7 +149,7 @@ describe('connections', () => {
     await run('core.detachConnection', { connection: quiet });
     const error = await run('core.detachConnection', { connection: argued }).catch((e) => e);
 
-    expect(isOperationError(error) && error.code).toBe('discussed');
+    expect(isOperationError(error) && error.code).toBe('answered');
     expect((await model('Relationship').findAll(dataset)).map((row) => row.id)).toEqual([argued]);
   });
 });

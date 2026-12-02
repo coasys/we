@@ -5855,10 +5855,10 @@ export const contextData: ContextData = {
     {
       name: 'core.detachConnection',
       description:
-        'Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.',
+        'Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.',
       params: { connection: { type: 'string', required: true, description: 'The Relationship.' } },
       returns: false,
-      effects: { entities: { Relationship: ['delete'] }, categories: {}, bulk: false, destructive: true },
+      effects: { entities: { Relationship: ['detach'] }, categories: {}, bulk: false, destructive: false },
     },
     {
       name: 'core.editRecord',

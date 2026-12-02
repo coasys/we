@@ -611,10 +611,10 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: deletes any record type (may write many records in one call, destructive)
 
-- ops.core.detachConnection — Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.
+- ops.core.detachConnection — Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.
   Params: connection: string (required) — The Relationship.
   Returns: nothing
-  Writes: deletes a Relationship (destructive)
+  Writes: deletes a Relationship nobody has answered
 
 - ops.core.editRecord — Change the named fields of one record of any type, leaving the rest — a relation among them as a list of ids, a to-one as one, and a field cleared by giving it no value.
   Params: entity: string (required) — Its entity.; id: string (required) — The record.; fields: object (required) — The fields to write.
