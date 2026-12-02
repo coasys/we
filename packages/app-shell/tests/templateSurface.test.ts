@@ -22,6 +22,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { CapabilityGroup } from '../src/shared/registries/templateSurface';
 import {
+  APP_TIER,
   buildTemplateBag,
   CAPABILITY_GROUPS,
   CHROME_TIER,
@@ -127,6 +128,16 @@ describe('what the space tier can reach', () => {
     // A space template could show one thing and copy another, so it waits for a decision.
     expect(reaches(chromeBag, 'clipboard.copy')).toBe(true);
     expect(reaches(spaceBag, 'clipboard.copy')).toBe(false);
+  });
+
+  it('keeps a space’s invite links off the clipboard of anything but WE’s own chrome', () => {
+    // Held by every space template, they put another space's invite link on the clipboard on a press.
+    const appBag = buildTemplateBag(fakeStores, { grants: APP_TIER });
+    for (const path of ['spaceStore.copyShareLink', 'spaceStore.copyGuestLink', 'spaceStore.spaceInvites']) {
+      expect(reaches(chromeBag, path), path).toBe(true);
+      expect(reaches(spaceBag, path), path).toBe(false);
+      expect(reaches(appBag, path), path).toBe(false);
+    }
   });
 
   it('cannot reach the things that made this necessary', () => {

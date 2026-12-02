@@ -43,8 +43,8 @@ describe('the tiers', () => {
   it('give an app everything chrome has but the backend’s administration, the editor and the host’s furniture', () => {
     expect(APP_TIER).not.toContain('runtime-admin');
     expect(APP_TIER).not.toContain('editor');
-    expect(APP_TIER).not.toContain('host-layout');
-    expect([...APP_TIER, 'runtime-admin', 'editor', 'host-layout'].sort()).toEqual([...CHROME_TIER].sort());
+    expect(APP_TIER).not.toContain('chrome-only');
+    expect([...APP_TIER, 'runtime-admin', 'editor', 'chrome-only'].sort()).toEqual([...CHROME_TIER].sort());
   });
 
   it('give a sign-in screen only what signing in needs', () => {

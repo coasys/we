@@ -89,7 +89,8 @@ export const CAPABILITY_GROUPS = {
   session: 'Sign in and out, and manage local accounts',
   'runtime-admin': 'Administer the backend — trust, network, AI models, the database',
   editor: 'Drive the template and theme editing surface',
-  'host-layout': "Move and resize the app's own panels and docks",
+  'chrome-only':
+    "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
   clipboard: 'Put text on your clipboard when you ask it to',
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
   devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
@@ -137,7 +138,7 @@ export const SPACE_TIER: readonly CapabilityGroup[] = [
  */
 export const CHROME_TIER: readonly CapabilityGroup[] = [
   ...SPACE_TIER,
-  'host-layout',
+  'chrome-only',
   'space-admin',
   'library',
   'agent',
@@ -174,9 +175,9 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
  *   else's.
  * - `editor`: driving the editing surface. The entry points a template needs (fork, start fresh,
  *   edit) are `appearance`; the rest is the editor's own working state.
- * - `host-layout`: the host's own furniture — the docks' geometry and their drags, the host's
- *   questions (which screen to share, whether to go ahead with a delete), and every member a module
- *   keeps private for its own panel. The host draws all of it with its own bag, around and inside
+ * - `chrome-only`: what only WE's own chrome holds — the docks' geometry and their drags, the host's
+ *   questions (which screen to share, whether to go ahead with a delete), a space's invite links, and
+ *   every member a module keeps private for its own panel. The host draws all of it with its own bag, around and inside
  *   whatever app is in use, so an app needs none of it; and an app that could read the delete
  *   prompt's state or call its answer could answer its own question. What an app's chrome does need
  *   of the host's — its views, the space's settings, the dialogs for a new space, the module
@@ -192,7 +193,7 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
  * the app around it could not name one member of it.
  */
 export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
-  (group) => group !== 'runtime-admin' && group !== 'editor' && group !== 'host-layout',
+  (group) => group !== 'runtime-admin' && group !== 'editor' && group !== 'chrome-only',
 );
 
 /**
@@ -684,12 +685,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     spaces: state('navigation'),
     /*
       How each space is reached from outside — its invite and guest links, and a share in flight. Off
-      the rows of `spaces` and in no contract, and granted with `host-layout`, the one group WE's own
+      the rows of `spaces` and in no contract, and granted with `chrome-only`, the one group WE's own
       chrome holds and no installed app does (see `APP_TIER`): Settings shows a space's links, and an
       app drawing a list of spaces is never handed the link into every one of them. `space-admin`
       would not do it, since an app may be granted that.
     */
-    spaceInvites: state('host-layout'),
+    spaceInvites: state('chrome-only'),
     mySpaces: state('navigation'),
     personalSpaces: WIRING,
     /*
@@ -712,8 +713,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     joinSpace: { ...action('navigation'), joinPrompt: true },
     navigateToSpace: ambient('navigation'),
     openRecordRef: ambient('navigation'),
-    copyShareLink: action('navigation'),
-    copyGuestLink: action('navigation'),
+    /*
+      A space's invite links onto the clipboard, for any space by its id: `chrome-only`, beside
+      `spaceInvites`. Held by every space template, they would let a community's template put the
+      invite link of another of the person's spaces on their clipboard — round both the invite-link
+      rule and the clipboard rule. Only Settings offers them.
+    */
+    copyShareLink: action('chrome-only'),
+    copyGuestLink: action('chrome-only'),
     activeModules: state('navigation'),
     moduleLaunchers: state('navigation'),
     launchModule: action('navigation'),
@@ -1222,21 +1229,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     openJoinSpace: action('navigation'),
     /*
-      `host-layout`, like the destructive prompt beside it and for the same reason: the *chrome*
+      `chrome-only`, like the destructive prompt beside it and for the same reason: the *chrome*
       draws this, and chrome renders at a tier that sees everything, so the classification is about
       what a space template could reach rather than about where it is used. A template naming these
       would be drawing its own dialog over a `getDisplayMedia` the host is holding — answering a
       question about which of somebody's screens to share, on their behalf.
     */
-    pendingScreenSources: state('host-layout'),
-    chooseScreenSource: action('host-layout'),
+    pendingScreenSources: state('chrome-only'),
+    chooseScreenSource: action('chrome-only'),
     /*
-      The host's prompt before a template's join, `host-layout` for the destructive prompt's reason:
+      The host's prompt before a template's join, `chrome-only` for the destructive prompt's reason:
       chrome draws it (`JoinPrompt.schema.ts`), and nothing a stranger draws may read or answer it.
     */
-    pendingJoin: state('host-layout'),
-    confirmJoin: action('host-layout'),
-    cancelJoin: ambient('host-layout'),
+    pendingJoin: state('chrome-only'),
+    confirmJoin: action('chrome-only'),
+    cancelJoin: ambient('chrome-only'),
     requestJoin: WIRING,
     /*
       The host's delete confirmation.
@@ -1251,20 +1258,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       Chrome reaches them the way it reaches everything else the templates may not touch: it is not
       in a bag at all. `DestructivePrompt.schema.ts` is a host slot, rendered against the chrome
       bag — so these must appear in the chrome tier too, and `wiring` would exclude them from both.
-      They are `host-layout`, the group chrome-only surfaces already live in.
+      They are `chrome-only`, the group the host's own surfaces live in.
     */
-    pendingDestructive: state('host-layout'),
-    confirmDestructive: action('host-layout'),
-    cancelDestructive: action('host-layout'),
+    pendingDestructive: state('chrome-only'),
+    confirmDestructive: action('chrome-only'),
+    cancelDestructive: action('chrome-only'),
     requestDestructive: WIRING,
     /*
-      The host's question before leaving work a template's guard holds, `host-layout` for the
+      The host's question before leaving work a template's guard holds, `chrome-only` for the
       destructive prompt's reason: chrome draws it (`LeavePrompt.schema.ts`), and a template that
       could read or answer it could make its own guard's question disappear.
     */
-    pendingLeave: state('host-layout'),
-    confirmLeave: action('host-layout'),
-    cancelLeave: action('host-layout'),
+    pendingLeave: state('chrome-only'),
+    confirmLeave: action('chrome-only'),
+    cancelLeave: action('chrome-only'),
     requestLeave: WIRING,
     /*
       The space-settings panel — which host surface is open, and asking for it.
@@ -1294,7 +1301,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   /*
     The app's furniture: its panels and docks and how they are arranged. A store of its own, the one
-    dock store, but no grant of its own: each member keeps the group it had (`host-layout`, the
+    dock store, but no grant of its own: each member keeps the group it had (`chrome-only`, the
     space tier's own view of its panels in `view-state`).
   */
   layoutStore: {
@@ -1321,7 +1328,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     provideTemplateSaver: WIRING,
 
     /*
-      The app's own furniture — and `host-layout` exists because of a wrong guess here.
+      The app's own furniture, which is why a group only chrome holds exists: a wrong guess here.
 
       These were `WIRING`, on the reasoning that dock geometry is "the host's layout arithmetic,
       driven by a resize handle it owns". The arithmetic is the host's; the handle is not code. Docks
@@ -1335,16 +1342,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       chrome-tier: a space's template has no business moving the app's panels around, and its own
       view state is `view-state`.
     */
-    dockGeometry: state('host-layout'),
+    dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
-    dockResizing: state('host-layout'),
+    dockResizing: state('chrome-only'),
     /*
       Read by the sidebar and the module rail, and by an installed app's own rail, which all hide while
       a panel is maximised.
 
-      `view-state` rather than `host-layout`, where the rest of the docks' state is: an installed app
-      draws its own rail and is not granted `host-layout` (see `APP_TIER`), and whether a panel covers
+      `view-state` rather than `chrome-only`, where the rest of the docks' state is: an installed app
+      draws its own rail and is not granted `chrome-only` (see `APP_TIER`), and whether a panel covers
       the window is a fact about what is on screen, which tells a template nothing it could act on.
     */
     panelMaximised: state('view-state'),
@@ -1356,12 +1363,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       resize reported itself as nobody having asked. They only arrange this agent's own panels, which
       is the arranging of surfaces the gate already lets anything do.
     */
-    beginDockResize: action('host-layout'),
-    resizeDock: ambient('host-layout'),
+    beginDockResize: action('chrome-only'),
+    resizeDock: ambient('chrome-only'),
     // The divider between two stacked panels — one number, because a boundary has one degree of
     // freedom and what one panel gains the other gives up.
     resizeColumn: WIRING,
-    endDockResize: ambient('host-layout'),
+    endDockResize: ambient('chrome-only'),
     /*
       Moving a panel, which is the same capability as resizing one and is listed for the same reason.
 
@@ -1370,21 +1377,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `activeSnap` and `snapTargets`, which are what make the eight landing spots appear under a panel
       while it is being dragged and nowhere else.
     */
-    dockPlacement: state('host-layout'),
-    movingDock: state('host-layout'),
-    activeSnap: state('host-layout'),
-    snapTargets: state('host-layout'),
+    dockPlacement: state('chrome-only'),
+    movingDock: state('chrome-only'),
+    activeSnap: state('chrome-only'),
+    snapTargets: state('chrome-only'),
     // The gaps in a strip, and which one a drop would take — what makes reordering a dock possible.
-    insertSlots: state('host-layout'),
-    activeInsert: state('host-layout'),
-    dragGhost: state('host-layout'),
+    insertSlots: state('chrome-only'),
+    activeInsert: state('chrome-only'),
+    dragGhost: state('chrome-only'),
     insertDock: WIRING,
-    beginDockMove: action('host-layout'),
-    raiseDock: ambient('host-layout'),
+    beginDockMove: action('chrome-only'),
+    raiseDock: ambient('chrome-only'),
     // What a lane draws and which tab of a seat is in front — read by the lane, never by a template.
     laneSections: WIRING,
     // How a panel on an edge is framed — read by the frame the host draws around it.
-    panelFrames: state('host-layout'),
+    panelFrames: state('chrome-only'),
     // The lanes at the window's edges — read by the host's edge lanes, never by a template.
     edgeLanes: WIRING,
     // What a template lane's divider writes — called by the lane, never by a template.
@@ -1392,42 +1399,42 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     panelDeclaration: WIRING,
     seatFront: WIRING,
     // A move's own calls are ambient, for the reason a resize's are — see `resizeDock`.
-    moveDock: ambient('host-layout'),
-    beginTabDrag: action('host-layout'),
-    moveTab: ambient('host-layout'),
-    endTabDrag: ambient('host-layout'),
-    endDockMove: ambient('host-layout'),
-    snapDock: action('host-layout'),
-    toggleMaximiseDock: action('host-layout'),
-    fitDock: action('host-layout'),
-    toggleDockDisplace: action('host-layout'),
-    toggleCollapseDock: action('host-layout'),
+    moveDock: ambient('chrome-only'),
+    beginTabDrag: action('chrome-only'),
+    moveTab: ambient('chrome-only'),
+    endTabDrag: ambient('chrome-only'),
+    endDockMove: ambient('chrome-only'),
+    snapDock: action('chrome-only'),
+    toggleMaximiseDock: action('chrome-only'),
+    fitDock: action('chrome-only'),
+    toggleDockDisplace: action('chrome-only'),
+    toggleCollapseDock: action('chrome-only'),
     // A lane put away to a strip at its edge, and bringing a panel into sight from wherever it is
     // hidden — the first is what the titlebar and the strip press, the second what the module rail
     // does on a panel that is open but out of view.
-    toggleStowLane: action('host-layout'),
+    toggleStowLane: action('chrome-only'),
     revealDock: WIRING,
     // The host's half of a module panel's openness. Chrome — the rail, a titlebar — is what asks.
-    closeModulePanel: ambient('host-layout'),
+    closeModulePanel: ambient('chrome-only'),
     toggleModulePanel: WIRING,
     // Every panel put away at once, which the rail's toggle reads and presses.
-    panelsHidden: state('host-layout'),
-    hasPanels: state('host-layout'),
-    togglePanelsHidden: ambient('host-layout'),
+    panelsHidden: state('chrome-only'),
+    hasPanels: state('chrome-only'),
+    togglePanelsHidden: ambient('chrome-only'),
     breakOut: WIRING,
-    returnHome: action('host-layout'),
+    returnHome: action('chrome-only'),
     stackDock: WIRING,
     insertHome: WIRING,
-    saveArrangementAsTemplate: action('host-layout'),
+    saveArrangementAsTemplate: action('chrome-only'),
     // Whether a panel has been dragged away from what the interface declared, and the way back.
-    layoutPinned: state('host-layout'),
-    resetDockToLayout: action('host-layout'),
+    layoutPinned: state('chrome-only'),
+    resetDockToLayout: action('chrome-only'),
     // The same question and the same answer about the whole arrangement, for chrome that is not a
     // panel's own titlebar — a panel somebody closed has no titlebar left to ask from.
     // This agent's own arrangement of the template on screen, as a lane's fold is: view state.
     layoutDirty: state('view-state'),
     // Read by a module's own dock frame, to know whether the interface is supplying its contents.
-    panelSupplied: state('host-layout'),
+    panelSupplied: state('chrome-only'),
     resetTemplateLayout: ambient('view-state'),
     // A space template folding its own sidebar away is its own view, so the space tier has it; the
     // width is written by the lane's own handle, never by a template.
@@ -1436,13 +1443,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setLaneCollapsed: ambient('view-state'),
     laneWidth: WIRING,
     setLaneWidth: WIRING,
-    customisingLayout: state('host-layout'),
+    customisingLayout: state('chrome-only'),
     toggleCustomiseLayout: WIRING,
-    layoutNames: state('host-layout'),
-    activeLayout: state('host-layout'),
-    saveLayout: action('host-layout'),
-    applyLayout: action('host-layout'),
-    deleteLayout: action('host-layout'),
+    layoutNames: state('chrome-only'),
+    activeLayout: state('chrome-only'),
+    saveLayout: action('chrome-only'),
+    applyLayout: action('chrome-only'),
+    deleteLayout: action('chrome-only'),
     /*
       Dismissing and restoring a panel the interface itself supplied. What the titlebar's close
       button calls, and reachable by the template that declared the panel — which is the only way
@@ -2256,11 +2263,11 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
       Object.defineProperty(bag, key, {
         enumerable: true,
         // WE's chrome sees every member; anything below it — an installed app included, which is not
-        // granted `host-layout` — sees what the module marked public.
+        // granted `chrome-only` — sees what the module marked public.
         get: () =>
           taggedModuleStores(
             stores[key] as Record<string, Record<string, unknown>>,
-            !granted.has('host-layout'),
+            !granted.has('chrome-only'),
             options.gesture,
           ),
       });

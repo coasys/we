@@ -177,7 +177,7 @@ export function createLayoutTemplatePanels(deps: {
             The frame wraps a *marker*, not the node.
 
             Everything in the slot registry is drawn with the chrome bag, because everything in it is
-            chrome — including this frame, whose grip and menus name `host-layout` members no
+            chrome — including this frame, whose grip and menus name `chrome-only` members no
             template may have. The node inside is the template's, and rendered through the same bag
             it could name `runtimeStore`, `editorStore` and the rest: an escalation reached by
             declaring a panel rather than by being granted anything. `TemplatePanelBody` looks the

@@ -99,7 +99,7 @@ describe("a space's views", () => {
  * or one nobody classified, and the module's chrome quietly renders with a dead control in it.
  *
  * At the chrome tier, because that is where module chrome renders — a docked panel legitimately
- * drives `host-layout`. The question here is existence and classification, not privilege.
+ * drives `chrome-only`. The question here is existence and classification, not privilege.
  */
 describe('bundled module chrome', () => {
   // The globe and the graph take a component from the host; nothing here renders one, so a stub is
@@ -187,7 +187,7 @@ describe('the chrome the shell renders', () => {
   });
 
   it('keeps the app furniture out of a space template', () => {
-    // The other direction: `host-layout` is chrome-tier, so a template cannot move the app's docks.
+    // The other direction: `chrome-only` is chrome-tier, so a template cannot move the app's docks.
     const { blocked } = inspectTemplateSurface(
       dockFrame({ id: 'call', edge: 'left' } as never, { type: 'Column' } as never),
       SPACE_TIER,

@@ -97,7 +97,7 @@ describe('the panels on screen', () => {
 /**
  * A panel's frame and its contents have different authors, so they get different grants.
  *
- * The frame is chrome — its grip, its snap menu and its reset name `host-layout` members, which the
+ * The frame is chrome — its grip, its snap menu and its reset name `chrome-only` members, which the
  * space tier does not have. Its contents are the template's. Rendered as one tree through the chrome
  * bag, as it was, a template's panel node could name `runtimeStore`, `editorStore` and every other
  * chrome-only member: an escalation reached by *declaring a panel*, which is the one thing
@@ -122,7 +122,7 @@ describe('a template panel’s contents', () => {
     expect(json).toContain('"panelId":"interpretation"');
   });
 
-  it('the frame itself still names the host-layout members it needs', () => {
+  it('the frame itself still names the chrome-only members it needs', () => {
     // The other half of the split: taking chrome grants away from the *frame* would break the grip
     // and the position menu, which is why the fix is two bags rather than one demotion.
     const frame = dockFrame(

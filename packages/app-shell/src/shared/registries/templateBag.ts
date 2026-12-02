@@ -9,7 +9,7 @@
  * every site renders one author's work.
  *
  * A **template panel** is not such a site. Its frame is chrome — the grip, the snap menu and the
- * reset all name `host-layout` members a template must never have — and its *contents* are the
+ * reset all name `chrome-only` members a template must never have — and its *contents* are the
  * template's. One tree, two authors. Rendered whole through the chrome bag, as it was, a template's
  * panel node could name `runtimeStore`, `editorStore` and every other chrome-only member: a
  * capability escalation through `meta.panels`, reached by declaring a panel rather than by being

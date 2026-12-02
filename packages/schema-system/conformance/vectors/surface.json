@@ -15,7 +15,7 @@
     "session": "Sign in and out, and manage local accounts",
     "runtime-admin": "Administer the backend — trust, network, AI models, the database",
     "editor": "Drive the template and theme editing surface",
-    "host-layout": "Move and resize the app's own panels and docks",
+    "chrome-only": "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
     "clipboard": "Put text on your clipboard when you ask it to",
     "keys": "See your identity and its key log, and ask to make or change it — you confirm every change yourself",
     "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself"
@@ -49,7 +49,7 @@
       "identity",
       "space-settings",
       "appearance",
-      "host-layout",
+      "chrome-only",
       "space-admin",
       "library",
       "agent",
@@ -1066,7 +1066,7 @@
       "kind": "state"
     },
     "spaceStore.spaceInvites": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "spaceStore.mySpaces": {
@@ -1114,11 +1114,11 @@
       "ambient": true
     },
     "spaceStore.copyShareLink": {
-      "group": "navigation",
+      "group": "chrome-only",
       "kind": "action"
     },
     "spaceStore.copyGuestLink": {
-      "group": "navigation",
+      "group": "chrome-only",
       "kind": "action"
     },
     "spaceStore.activeModules": {
@@ -2177,23 +2177,23 @@
       "kind": "action"
     },
     "shellStore.pendingScreenSources": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "shellStore.chooseScreenSource": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.pendingJoin": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "shellStore.confirmJoin": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.cancelJoin": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
@@ -2201,30 +2201,30 @@
       "wiring": true
     },
     "shellStore.pendingDestructive": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "shellStore.confirmDestructive": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.cancelDestructive": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.requestDestructive": {
       "wiring": true
     },
     "shellStore.pendingLeave": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "shellStore.confirmLeave": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.cancelLeave": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "shellStore.requestLeave": {
@@ -2275,7 +2275,7 @@
       "wiring": true
     },
     "layoutStore.dockGeometry": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.contentInset": {
@@ -2285,7 +2285,7 @@
       "wiring": true
     },
     "layoutStore.dockResizing": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.panelMaximised": {
@@ -2293,11 +2293,11 @@
       "kind": "state"
     },
     "layoutStore.beginDockResize": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.resizeDock": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
@@ -2305,47 +2305,47 @@
       "wiring": true
     },
     "layoutStore.endDockResize": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
     "layoutStore.dockPlacement": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.movingDock": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.activeSnap": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.snapTargets": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.insertSlots": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.activeInsert": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.dragGhost": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.insertDock": {
       "wiring": true
     },
     "layoutStore.beginDockMove": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.raiseDock": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
@@ -2353,7 +2353,7 @@
       "wiring": true
     },
     "layoutStore.panelFrames": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.edgeLanes": {
@@ -2369,58 +2369,58 @@
       "wiring": true
     },
     "layoutStore.moveDock": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
     "layoutStore.beginTabDrag": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.moveTab": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
     "layoutStore.endTabDrag": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
     "layoutStore.endDockMove": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
     "layoutStore.snapDock": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.toggleMaximiseDock": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.fitDock": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.toggleDockDisplace": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.toggleCollapseDock": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.toggleStowLane": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.revealDock": {
       "wiring": true
     },
     "layoutStore.closeModulePanel": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
@@ -2428,15 +2428,15 @@
       "wiring": true
     },
     "layoutStore.panelsHidden": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.hasPanels": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.togglePanelsHidden": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action",
       "ambient": true
     },
@@ -2444,7 +2444,7 @@
       "wiring": true
     },
     "layoutStore.returnHome": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.stackDock": {
@@ -2454,15 +2454,15 @@
       "wiring": true
     },
     "layoutStore.saveArrangementAsTemplate": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.layoutPinned": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.resetDockToLayout": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.layoutDirty": {
@@ -2470,7 +2470,7 @@
       "kind": "state"
     },
     "layoutStore.panelSupplied": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.resetTemplateLayout": {
@@ -2499,30 +2499,30 @@
       "wiring": true
     },
     "layoutStore.customisingLayout": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.toggleCustomiseLayout": {
       "wiring": true
     },
     "layoutStore.layoutNames": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.activeLayout": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "state"
     },
     "layoutStore.saveLayout": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.applyLayout": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.deleteLayout": {
-      "group": "host-layout",
+      "group": "chrome-only",
       "kind": "action"
     },
     "layoutStore.closeTemplatePanel": {

@@ -271,7 +271,7 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
 `shared/bundles/appTier.ts`:
 
 - **`APP_TIER`** — WE's chrome less `runtime-admin` (trusting another agent, importing a database, the
-  AI endpoint and its key), `editor` and `host-layout` (the docks' geometry and drags, the host's own
+  AI endpoint and its key), `editor` and `chrome-only` (the docks' geometry and drags, the host's own
   questions — which screen to share, whether a delete goes ahead — and every member a module keeps
   for its own panel). The most an install can grant. An app, its pages and its space templates are
   judged against it, and the install prompt lists what they reach inside it. What an app's chrome

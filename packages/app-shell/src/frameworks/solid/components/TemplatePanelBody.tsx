@@ -1,7 +1,7 @@
 /**
  * The contents of a panel an interface supplied, rendered with the interface's own grants.
  *
- * The frame around it is chrome — its grip, snap menu and reset name `host-layout` members no
+ * The frame around it is chrome — its grip, snap menu and reset name `chrome-only` members no
  * template may have — and its body is the template's. Two authors in one tree, so two bags: the
  * frame goes through the chrome bag with everything else in the slot registry, and this switches to
  * the template's for the node inside. See `shared/registries/templateBag.ts` for why that matters.
