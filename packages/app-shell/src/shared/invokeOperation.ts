@@ -100,12 +100,17 @@ import {
   createPredictions,
   createPreviewLayer,
   datasetKey,
+  type Inverse,
   onSpeculationMiss,
   type Predictions,
   type PreviewLayer,
+  revertInverse,
+  type RevertResult,
   runOperation,
+  type RunWithInverse,
   serialKey,
   speculateOperation,
+  speculateRevert,
 } from '@we/entities';
 
 import { operationFailureMessage } from './operationFailure';
@@ -143,6 +148,19 @@ export interface InvokeOptions {
   replacesPreview?: string | readonly string[];
   /** The preview layer of the surface that asked — the one a preview draws into, and is replaced in. */
   previews?: PreviewLayer;
+  /**
+   * Record what undoes the real run, and hand it here once the run has landed (`RunWithInverse`):
+   * the inverse, or null when the run cannot be undone, and whether it deleted something it cannot
+   * put back. The run answers its result as ever.
+   */
+  recordUndo?: (run: Pick<RunWithInverse, 'inverse' | 'destroyed'>) => void;
+}
+
+/** Who replays an inverse, and with whose grants. */
+export interface ReplayOptions {
+  dataset: unknown;
+  invoker: string;
+  admitChosen?: (entity: string) => boolean;
 }
 
 /*
@@ -232,6 +250,11 @@ export interface Operations {
    * into it, and only that surface's reads lay it over what they read.
    */
   previewLayer(): PreviewLayer;
+  /**
+   * Replay an inverse — an undo or a redo — drawn before it lands as an invocation is: predicted from
+   * a speculative replay over what this host holds, then written, all or nothing (`revertInverse`).
+   */
+  replay(inverse: Inverse, options: ReplayOptions): Promise<RevertResult>;
 }
 
 /**
@@ -277,6 +300,7 @@ export function createOperations(
       invokedAt: new Date().toISOString(),
       ...(admitChosen ? { admitChosen } : {}),
     };
+    const recordUndo = options.recordUndo;
     let settled = false;
     /*
       Started here, once, and awaited inside each queued work rather than before queueing it: what is
@@ -308,7 +332,10 @@ export function createOperations(
     const real = async () => {
       const ready = await prepared;
       await options.before?.();
-      return runOperation(name, ready, invocation);
+      if (!recordUndo) return runOperation(name, ready, invocation);
+      const run = await runOperation(name, ready, { ...invocation, inverse: true });
+      recordUndo({ inverse: run.inverse, destroyed: run.destroyed });
+      return run.result;
     };
     const key = serialKey(name, args);
     try {
@@ -394,7 +421,37 @@ export function createOperations(
     }
   }
 
-  return { invoke, hostSteps, predictions, previewLayer: () => createPreviewLayer(predictions) };
+  async function replay(inverse: Inverse, { dataset, invoker, admitChosen }: ReplayOptions): Promise<RevertResult> {
+    const invocationId = crypto.randomUUID();
+    const replaying = { dataset, invoker, invocationId, ...(admitChosen ? { admitChosen } : {}) };
+    let settled = false;
+    // Drawn as soon as it is predicted, as an invocation is; a replay its guards refuse draws nothing.
+    void after(speculations, datasetKey(dataset), async () => {
+      try {
+        const { writes } = await speculateRevert(inverse, {
+          ...replaying,
+          invokedAt: new Date().toISOString(),
+          predictions,
+        });
+        if (!settled && writes.length) predictions.predict(dataset, invocationId, writes);
+      } catch {
+        // The real replay says why.
+      }
+    });
+    try {
+      const result = await revertInverse(inverse, replaying);
+      settled = true;
+      if (result.applied) predictions.landed(invocationId);
+      else predictions.withdraw(invocationId);
+      return result;
+    } catch (error) {
+      settled = true;
+      predictions.withdraw(invocationId);
+      throw error;
+    }
+  }
+
+  return { invoke, hostSteps, predictions, previewLayer: () => createPreviewLayer(predictions), replay };
 }
 
 const keysOf = (keys: string | readonly string[]): string[] =>

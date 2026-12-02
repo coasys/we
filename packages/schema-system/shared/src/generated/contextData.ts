@@ -2617,6 +2617,13 @@ export const contextData: ContextData = {
       needsArgs: ['start', 'move', 'withdraw', 'loadHistory'],
     },
     {
+      name: 'history',
+      state: { of: { type: 'object' } },
+      actions: ['undo', 'redo'],
+      homes: { of: 'historyStore', undo: 'historyStore', redo: 'historyStore' },
+      needsArgs: ['undo', 'redo'],
+    },
+    {
       name: 'shell',
       state: {
         spaces: {
@@ -2880,6 +2887,7 @@ export const contextData: ContextData = {
       ambient: ['startFork', 'startFresh', 'cancelPicker'],
       needsArgs: ['confirmPicker'],
     },
+    { name: 'historyStore', state: {}, actions: [] },
     {
       name: 'identityStore',
       state: {

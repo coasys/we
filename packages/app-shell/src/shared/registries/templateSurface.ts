@@ -64,6 +64,7 @@ import {
 } from '@we/schema-shared';
 
 import { withPredictedReads } from '../predictedBindings';
+import type { HistoryStore, UndoAsked } from '../stores/HistoryStore';
 import { admitsChosen, operationMemberSpec, operationSurfaceEntries } from './operationGroups';
 
 /**
@@ -1511,6 +1512,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     move. So a template may play one on load as freely as on a press, which is what an animation that
     starts by itself is.
   */
+  /*
+    Undo by key. A template reaches its own keys only: the bag turns `canvas:<id>` into the full key
+    and back (`ownHistory`). Undo and redo are writes, so they wait for a press, as any write does;
+    replaying an inverse itself is never on any surface.
+  */
+  historyStore: {
+    of: state('content'),
+    undo: action('content'),
+    redo: action('content'),
+    fullKey: WIRING,
+    scope: WIRING,
+    recorder: WIRING,
+    clearAll: WIRING,
+  },
+
   clockStore: {
     clocks: state('view-state'),
     play: ambient('view-state'),
@@ -1800,6 +1816,9 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'loadHistory',
     ],
   },
+  history: {
+    historyStore: ['of', 'undo', 'redo'],
+  },
   shell: {
     shellStore: [
       'activeView',
@@ -1961,6 +1980,12 @@ export interface BuildBagOptions {
    * are never gated. See {@link MemberSpec.ambient}.
    */
   gesture?: GestureGate;
+  /**
+   * Whose undo stacks this bag reaches (`history`), and records into with `{ history: key }`: the
+   * template on screen, or the app. A template names its own keys and never another's. Absent: WE's
+   * own chrome.
+   */
+  owner?: () => string;
 }
 
 type GestureGate = 'enforce' | 'report' | undefined;
@@ -2007,6 +2032,8 @@ export interface OperationRunOptions {
   preview?: { key: string; end?: true };
   replacesPreview?: string | string[];
   previews?: PreviewLayer;
+  /** Remember the run for undo, under the bag owner's key — `{ history: key, label?, coalesce? }` as written. */
+  history?: UndoAsked;
 }
 
 export interface OperationHost {
@@ -2020,6 +2047,18 @@ function previewAsked(given: Record<string, unknown>): { key: string; end?: true
   const { preview, end } = given;
   if (typeof preview !== 'string' || !preview) return undefined;
   return end === true ? { key: preview, end: true } : { key: preview };
+}
+
+/** The undo a template asked a real call to be remembered under, or undefined when it asked for none. */
+function undoAsked(given: Record<string, unknown>, owner: string): UndoAsked | undefined {
+  const { history, label, coalesce } = given;
+  if (typeof history !== 'string' || !history) return undefined;
+  return {
+    owner,
+    key: history,
+    ...(typeof label === 'string' && label ? { label } : {}),
+    ...(typeof coalesce === 'string' && coalesce ? { coalesce } : {}),
+  };
 }
 
 /** The previews a real call replaces, as the template named them: one key, or a list of them. */
@@ -2049,6 +2088,7 @@ function operationNamespaces(
   previews: PreviewLayer | undefined,
 ): Record<string, Record<string, AnyFn>> {
   const out: Record<string, Record<string, AnyFn>> = {};
+  const owner = options.owner ?? CHROME_OWNER;
   for (const [name, spec] of Object.entries(operationSurfaceEntries())) {
     if (!granted.has(spec.group)) continue;
     const path = `ops.${name}`;
@@ -2066,6 +2106,7 @@ function operationNamespaces(
       const { dataset, space } = asked as OperationRunOptions;
       const preview = previewAsked(asked);
       const replacesPreview = previewsReplaced(asked);
+      const history = preview ? undefined : undoAsked(asked, owner());
       // A preview the host cannot draw is nothing to run.
       if (preview && !previews) return Promise.resolve(undefined);
       return host.run(name, params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined, {
@@ -2075,6 +2116,7 @@ function operationNamespaces(
         ...(preview ? { preview } : {}),
         ...(replacesPreview && !preview ? { replacesPreview } : {}),
         ...(previews ? { previews } : {}),
+        ...(history ? { history } : {}),
       });
     };
     /*
@@ -2334,9 +2376,37 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
     }
     bag[key] = filtered;
   }
+  if (contracts.history) ownHistory(contracts.history, stores.historyStore as HistoryStore | undefined, options);
   Object.assign(bag, contracts);
 
   return bag as T;
+}
+
+/** The owner WE's own chrome records under. */
+const CHROME_OWNER = () => 'we';
+
+/**
+ * The `history` namespace as one owner sees it: its own keys, by the names it gave them, and undo
+ * and redo of those alone. The store holds every owner's keys in full (`HistoryStore`); this is
+ * where a template's `canvas:<id>` becomes its own and no other template's.
+ */
+function ownHistory(history: Record<string, unknown>, store: HistoryStore | undefined, options: BuildBagOptions) {
+  if (!store) return;
+  const owner = options.owner ?? CHROME_OWNER;
+  if ('of' in history)
+    history.of = markReactive(() => {
+      const prefix = store.scope(owner());
+      const out: Record<string, unknown> = {};
+      for (const [key, state] of Object.entries(store.of()))
+        if (key.startsWith(prefix)) out[key.slice(prefix.length)] = state;
+      return out;
+    });
+  for (const action of ['undo', 'redo'] as const) {
+    const press = history[action] as AnyFn | undefined;
+    if (press)
+      history[action] = (key: unknown) =>
+        typeof key === 'string' && key ? press(store.fullKey(owner(), key)) : undefined;
+  }
 }
 
 /**

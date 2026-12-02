@@ -102,7 +102,8 @@ The ROOT node carries two more, and both are required:
   and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
   install or keeps the module on.
   contracts lists, by id, the host contracts whose members it names (navigation, view-state,
-  layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, shell).
+  layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history,
+  shell).
   Writing contracts declares the template portable — it runs on any host with those contracts and
   modules — so a contract it names and lists in neither contracts nor optionalContracts is an error,
   and so is every use of a store member only WE has (spaceStore.…, recordStore.…): write the

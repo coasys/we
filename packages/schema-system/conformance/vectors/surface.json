@@ -2680,6 +2680,30 @@
     "interpretationStore.dismissSettled": {
       "wiring": true
     },
+    "historyStore.of": {
+      "group": "content",
+      "kind": "state"
+    },
+    "historyStore.undo": {
+      "group": "content",
+      "kind": "action"
+    },
+    "historyStore.redo": {
+      "group": "content",
+      "kind": "action"
+    },
+    "historyStore.fullKey": {
+      "wiring": true
+    },
+    "historyStore.scope": {
+      "wiring": true
+    },
+    "historyStore.recorder": {
+      "wiring": true
+    },
+    "historyStore.clearAll": {
+      "wiring": true
+    },
     "clockStore.clocks": {
       "group": "view-state",
       "kind": "state"
@@ -3162,6 +3186,9 @@
         "loadHistory"
       ]
     },
+    "history": {
+      "historyStore": ["of", "undo", "redo"]
+    },
     "shell": {
       "shellStore": [
         "activeView",
@@ -3262,8 +3289,7 @@
     },
     "core.detachConnection": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
     },
     "core.editRecord": {
       "group": "content",

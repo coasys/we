@@ -23,7 +23,7 @@ Stores provide state (readable values) and actions (methods) for dynamic logic i
 Read state in an expression ({ "$": "storeName.member" }) and call actions with $invoke.
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
-Host contracts come first. A contract's members are written under its namespace — navigation, viewState, layout, presence, identity, spaceSettings, appearance, vocabulary, entities, workflows, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.myMentions) works only in WE: it is WE-host-only, the validator reports it (an error in a template that writes meta.requires.contracts), and where it has a neutral equivalent its entry names it. A contract member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.
+Host contracts come first. A contract's members are written under its namespace — navigation, viewState, layout, presence, identity, spaceSettings, appearance, vocabulary, entities, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.myMentions) works only in WE: it is WE-host-only, the validator reports it (an error in a template that writes meta.requires.contracts), and where it has a neutral equivalent its entry names it. A contract member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.
 - navigation (navigation 0.3.0): currentPath, segments, templateSegments, params, navigate, setParam, back, mySpaces, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.2.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, reactionOrders, holdReactionOrder
 - layout (layout 0.1.0): layoutDirty, collapsedLanes, toggleLane, setLaneCollapsed, resetTemplateLayout
@@ -34,6 +34,7 @@ Host contracts come first. A contract's members are written under its namespace 
 - vocabulary (vocabulary 0.1.0): taskStates, offeredTaskStates, involvementKinds, offeredInvolvementKinds, taskFlow, vocabularyLoaded
 - entities (entities 0.2.0): displays, kinds, creatable, declared, interpretable, entitiesLoaded
 - workflows (workflows 0.1.0): workflowsAvailable, capabilities, list, listLoaded, runs, byRecord, details, history, start, move, withdraw, loadHistory
+- history (history 0.1.0): of, undo, redo
 - shell (shell 0.2.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.3.0):
@@ -179,6 +180,13 @@ workflows (the workflows contract, 0.1.0):
   - move(workflow: string, record: string, to: string, note?: string): asks for a record to move — the same call whether the viewer is first to ask or agreeing with somebody who did. Resolves with 'moved', 'already-there', 'waiting', 'already-approved', 'not-allowed', 'unmet', 'stalled' or 'slow', and says the unhappy ones in a toast itself. For the task-state workflow (vocabulary.taskFlow) it is how a task's state changes where a state asks for agreement: once the move has happened its status is written; a board chains ops.core.moveCard on 'moved' to place the card. A task's status written directly into a state that asks for agreement is refused
   - withdraw(workflow: string, record: string): takes back the viewer's own asks on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included
   - loadHistory(workflow: string, record: string): reads the moves a record made in a workflow into workflows.history[workflow][record] — for an expanded row
+
+history (the history contract, 0.1.0):
+- State:
+  - of: Record<key, { canUndo, canRedo, undoLabel, redoLabel }> — this template's own undo keys holding anything, by the key each was recorded under. Read history.of[key].canUndo ?? false for an undo button, and undoLabel for its tooltip. Another template's keys are never here
+- Actions:
+  - undo(key: string): puts back the latest act recorded under key, whole; where it no longer applies (somebody changed what it would put back) it is dropped, the person is told, and nothing older is undone on that press. An act is recorded by invoking an operation with { history: key, label } as its second argument. Needs a press
+  - redo(key: string): does again the latest act undone under key, whole, or drops it as undo does. Needs a press
 
 shell (the shell contract, 0.2.0):
 - State:
