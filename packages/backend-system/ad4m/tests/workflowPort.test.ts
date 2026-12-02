@@ -236,7 +236,7 @@ describe('install', () => {
 describe('installing beside a flow of the same name written another way', () => {
   /** As the Coasys spaces hold the flow installed into them by hand, before WE carried it. */
   const handInstalled = (name = 'Tasks', register = true) => [
-    { source: 'conv://TasksFlow', predicate: 'rdf://type', target: 'ad4m://Flow' },
+    { source: 'conv://TasksFlow', predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'ad4m://Flow' },
     { source: 'conv://TasksFlow', predicate: 'ad4m://flowName', target: `literal:string:${name}` },
     { source: 'conv://TasksFlow', predicate: 'ad4m://hasState', target: 'conv://Tasks.todo' },
     { source: 'conv://Tasks.todo', predicate: 'ad4m://stateName', target: 'literal:string:todo' },

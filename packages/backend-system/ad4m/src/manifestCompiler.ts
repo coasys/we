@@ -14,7 +14,7 @@
  * the executor enforces from AD4M task A1 on — except on a `vocabulary` property, whose real value
  * set is the space's own (see options.ts). `abstract` compiles to `@Model({ abstract })`, and
  * `extends` to the parent's *shape*. A concrete parent is extended in TypeScript, which writes
- * `sh://node`. An abstract parent is declared through `implements` (the structural check) and the
+ * `sh:node`. An abstract parent is declared through `implements` (the structural check) and the
  * compiled shape also names that parent's shape URI, because `implements` itself writes no link.
  */
 import {
@@ -39,6 +39,7 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
 import { toAd4mPredicate } from './containment';
+import { xsd } from './iris';
 import { registerJsonFields } from './jsonValues';
 import type { EntityManifestEntry } from './manifestTypes';
 import { toAd4mOptions } from './options';
@@ -115,7 +116,7 @@ export function buildEntityFromEntry(
   /*
     `extends` names the parent's *class*, and how the child binds depends on what that class is.
     A concrete parent is extended in the TypeScript sense: the SDK reads the class's prototype
-    chain and writes a `sh://node` link to the parent's shape — the same link every generated
+    chain and writes a `sh:node` link to the parent's shape — the same link every generated
     class's `extends WeNode` already writes. An abstract parent cannot be instantiated and AD4M's
     is-a is structural anyway, so the child declares it through `implements` — `checkImplements`
     holds the child's names against the parent's at declaration, and the flattening in
@@ -194,8 +195,8 @@ export function buildEntityFromEntry(
         through: p.predicate,
         // AD4M infers a property's datatype from the value a constructed instance holds, and a
         // declaration with no default leaves that value unset — so number and boolean say so.
-        ...(p.type === 'number' ? { datatype: 'xsd://decimal' } : {}),
-        ...(p.type === 'boolean' ? { datatype: 'xsd://boolean' } : {}),
+        ...(p.type === 'number' ? { datatype: xsd('decimal') } : {}),
+        ...(p.type === 'boolean' ? { datatype: xsd('boolean') } : {}),
         ...(p.required ? { required: true } : {}),
         ...(p.writable === false ? { readOnly: true } : {}),
         ...(p.resolveLanguage !== undefined ? { resolveLanguage: p.resolveLanguage } : {}),
@@ -233,7 +234,7 @@ export function buildEntityFromEntry(
   // here, while this child is still being built, would generate the parent early: a typed relation
   // on that parent whose target is this child, or a class compiled later, resolves to nothing, and
   // the SDK memoises that shape. `addParentShape` ignores a repeat, so a second `generateSHACL()`
-  // does not write a second `sh://node`. The SDK's own memo stays in place.
+  // does not write a second `sh:node`. The SDK's own memo stays in place.
   if (parentClass !== undefined && abstractParent) {
     const parent = parentClass as unknown as {
       generateSHACL?: () => { shape?: { nodeShapeUri?: string } };

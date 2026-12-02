@@ -55,6 +55,7 @@ import { type EntityClass as Ad4mEntityClass, getEntity, getEntityForDataset } f
 import { toAd4mPredicate } from './containment';
 import type { EntityManifestEntry } from './manifestTypes';
 import { nameRecordTypes, namingLive } from './recordTypes';
+import { planSparql, runSparql, type SparqlReadContext } from './sparqlRead';
 import { linksEndingAt, withUndeclaredReverse } from './undeclaredReverse';
 import { type MemberReader, withUntypedProjectionWheres } from './untypedProjectionWheres';
 
@@ -107,11 +108,67 @@ function asPerspective(dataset: DatasetHandle): PerspectiveProxy {
  * `$getEntity` call made every query look like a different model to anything comparing them — the
  * renderer's subscription pool shared nothing because of it.
  */
-const rendererEntities = new WeakMap<Ad4mEntityClass, RendererEntityClass>();
+const rendererEntities = new WeakMap<Ad4mEntityClass, WeakMap<() => EntityManifestEntry[], RendererEntityClass>>();
 
-export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
-  const known = rendererEntities.get(Model);
+/** No entries: a handle made without them reads through the model, as the SPARQL read needs them. */
+const NO_ENTRIES = (): EntityManifestEntry[] => [];
+
+/**
+ * Whether a field is filled by code (a getter, a filtered or ordered relation, a language lookup). Such a
+ * field has no link to read, so a SPARQL read cannot answer it. A class that cannot say is read through
+ * the model.
+ */
+function readsByCode(entity: string, field: string): boolean {
+  try {
+    const meta = (getEntity(entity) as unknown as typeof Ad4mModel).getModelMetadata();
+    const property = meta.properties[field];
+    const relation = meta.relations[field];
+    return Boolean(
+      property?.getter ||
+      property?.resolveLanguage ||
+      relation?.getter ||
+      relation?.filter ||
+      relation?.where ||
+      relation?.ordering,
+    );
+  } catch {
+    return true;
+  }
+}
+
+function sparqlContext(entries: () => EntityManifestEntry[]): SparqlReadContext {
+  return { entries, readsByCode };
+}
+
+/**
+ * The renderer's handle for one model class. A `findAll` that SPARQL can say is compiled to SPARQL and
+ * asked of the perspective (`sparqlRead.ts`). One that it cannot say, and every live `query`, goes
+ * through the model. `entries` are the perspective's entity entries, which hold the storage predicates.
+ */
+export function toRendererEntity(
+  Model: Ad4mEntityClass,
+  entries: () => EntityManifestEntry[] = NO_ENTRIES,
+): RendererEntityClass {
+  const perEntries = rendererEntities.get(Model) ?? new WeakMap();
+  rendererEntities.set(Model, perEntries);
+  const known = perEntries.get(entries);
   if (known) return known;
+  const entityName = (Model as unknown as { className?: string }).className;
+  /** The rows, when the read compiles to SPARQL. Nothing, when it does not, and the model answers. */
+  const sparqlFindAll = async (
+    dataset: DatasetHandle,
+    opts: unknown,
+    ctl: unknown,
+  ): Promise<ReturnType<RendererEntityClass['findAll']> | undefined> => {
+    const plan = entityName
+      ? planSparql(entityName, opts as Record<string, unknown>, sparqlContext(entries))
+      : undefined;
+    if (!plan?.ok) return undefined;
+    const rows = (await runSparql(asPerspective(dataset), plan.read, ctl)) as unknown as ReturnType<
+      RendererEntityClass['findAll']
+    >;
+    return nameRecordTypes(rows, dataset);
+  };
   const adapted: RendererEntityClass = withUndeclaredReverse(
     {
       // The registry types its classes loosely; every AD4M-registered one is an Ad4mModel subclass,
@@ -126,6 +183,7 @@ export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
           dataset,
         ),
       findAll: async (dataset, opts, ctl) =>
+        (await sparqlFindAll(dataset, opts, ctl)) ??
         nameRecordTypes(
           // Called through a widened signature on purpose: `@coasys/ad4m` types `findAll` as
           // `(perspective, query?)`, with no third argument — yet the renderer passes an abort-signal
@@ -148,7 +206,7 @@ export function toRendererEntity(Model: Ad4mEntityClass): RendererEntityClass {
   // `untypedProjectionWheres.ts`.
   const name = (Model as unknown as { className?: string }).className;
   const answered = inModelNames(name ? withUntypedProjectionWheres(adapted, name, untypedWhereDeps) : adapted);
-  rendererEntities.set(Model, answered);
+  perEntries.set(entries, answered);
   return answered;
 }
 
@@ -268,10 +326,10 @@ export function createAd4mDataBindings(
   return {
     // Adapted, not raw: AD4M's model statics take a `PerspectiveProxy` and AD4M's own query shape,
     // so `toRendererEntity` maps them onto the neutral `query`/`findAll` the renderer depends on.
-    $getEntity: (name) => toRendererEntity(getEntity(name)),
+    $getEntity: (name) => toRendererEntity(getEntity(name), deps.currentPerspectiveEntities),
     $getEntityForDataset: (name, dataset) => {
       const model = getEntityForDataset(name, dataset);
-      return model ? toRendererEntity(model) : undefined;
+      return model ? toRendererEntity(model, deps.currentPerspectiveEntities) : undefined;
     },
     $getEntitiesForDataset: (names, dataset) => {
       const models = names
@@ -555,11 +613,30 @@ function withInboundAsFilter(ir: QueryIR, entities: EntityManifestEntry[]): Quer
   return { ...rest, filter: ir.filter ? { and: [ir.filter, inbound] } : inbound };
 }
 
-export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[]): QueryAdapter {
-  return {
+export function createAd4mQueryAdapter(
+  getEntities: () => EntityManifestEntry[],
+  /** Whether a field is filled by code. The model class answers; a test with no class says so itself. */
+  fieldReadsByCode: SparqlReadContext['readsByCode'] = readsByCode,
+): QueryAdapter {
+  /** Whether the read of `ir` compiles to SPARQL: the same compile the handle runs. */
+  const sparqlRuns = (ir: QueryIR): boolean => {
+    try {
+      const context = { entries: getEntities, readsByCode: fieldReadsByCode };
+      return planSparql(ir.entity, adapter.lower(ir), context).ok;
+    } catch {
+      return false;
+    }
+  };
+  const adapter: QueryAdapter = {
     capabilities: ad4mCapabilities,
 
     plan(ir: QueryIR): QueryPlan {
+      /*
+        A one-shot query that SPARQL can say has no capability gap: the gaps below are the model
+        query's, and the read does not go through it. A live query still goes through the model, which
+        keeps the subscription, so it is planned as before. So is what SPARQL cannot say.
+      */
+      if (ir.live === false && sparqlRuns(ir)) return { runnable: true, gaps: [] };
       const base = planQuery(ir, ad4mCapabilities);
       const gaps: CapabilityGap[] = [...base.gaps];
       if (ir.sort?.length) {
@@ -614,4 +691,5 @@ export function createAd4mQueryAdapter(getEntities: () => EntityManifestEntry[])
       return selectAsProperties(opts);
     },
   };
+  return adapter;
 }

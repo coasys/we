@@ -111,7 +111,11 @@ function storedLinks(shape: ShapeInput, resolve?: Resolve): LinkLike[] {
  * graph, so a constraint the parser drops is still among the links.
  */
 function held(links: readonly LinkLike[]): HeldShape {
-  const uri = links.find((l) => l.predicate === 'rdf://type' && l.target === 'sh://NodeShape')!.source;
+  const uri = links.find(
+    (l) =>
+      l.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' &&
+      l.target === 'http://www.w3.org/ns/shacl#NodeShape',
+  )!.source;
   return { shape: SHACLShape.fromLinks(links as never, uri), links };
 }
 
@@ -238,11 +242,14 @@ describe('whether a stored model can be saved from WE without loss', () => {
   it('is not, when something else wrote to the shape', () => {
     const held = stored(input(SIGHTING));
     const field = held.links.find(
-      (l) => l.predicate === 'sh://path' && l.target === 'we://module/shape/x/count',
+      (l) => l.predicate === 'http://www.w3.org/ns/shacl#path' && l.target === 'we://module/shape/x/count',
     )!.source;
     const extra = {
       ...held,
-      links: [...held.links, { source: field, predicate: 'sh://maxInclusive', target: 'literal:100^^xsd:integer' }],
+      links: [
+        ...held.links,
+        { source: field, predicate: 'http://www.w3.org/ns/shacl#maxInclusive', target: 'literal:100^^xsd:integer' },
+      ],
     };
     expect(sameShape(extra, rebuilt(extra))).toBe(false);
   });
@@ -254,9 +261,11 @@ describe('whether a stored model can be saved from WE without loss', () => {
     const resolveWeNode = (name: string) => (name === 'WeNode' ? WeNode : undefined);
     const links = storedLinks(input(SIGHTING), resolveWeNode);
     // The shape under test carries both links the old compiler did not write.
-    expect(links.filter((l) => l.predicate === 'sh://node')).toHaveLength(1);
-    expect(links.filter((l) => l.predicate === 'sh://in')).toHaveLength(1);
-    const prePR = links.filter((l) => l.predicate !== 'sh://node' && l.predicate !== 'sh://in');
+    expect(links.filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')).toHaveLength(1);
+    expect(links.filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#in')).toHaveLength(1);
+    const prePR = links.filter(
+      (l) => l.predicate !== 'http://www.w3.org/ns/shacl#node' && l.predicate !== 'http://www.w3.org/ns/shacl#in',
+    );
     expect(same(prePR, rebuilt(prePR, resolveWeNode))).toBe(true);
   });
 
@@ -280,19 +289,19 @@ describe('whether a stored model can be saved from WE without loss', () => {
 
   const CERTAINTY = 'we://module/shape/x/certainty';
 
-  /** The property shape that constrains `path`, so a test can replace that one `sh://in`. */
+  /** The property shape that constrains `path`, so a test can replace that one `sh:in`. */
   function propertyNode(links: readonly LinkLike[], path: string): string {
-    const node = links.find((l) => l.predicate === 'sh://path' && l.target === path)?.source;
+    const node = links.find((l) => l.predicate === 'http://www.w3.org/ns/shacl#path' && l.target === path)?.source;
     if (!node) throw new Error(`no property for ${path}`);
     return node;
   }
 
   function replaceIn(links: readonly LinkLike[], path: string, values: unknown): LinkLike[] {
     const field = propertyNode(links, path);
-    const rest = links.filter((l) => !(l.source === field && l.predicate === 'sh://in'));
+    const rest = links.filter((l) => !(l.source === field && l.predicate === 'http://www.w3.org/ns/shacl#in'));
     if (values === 'absent') return rest;
     const target = values === 'malformed' ? 'literal:string:not-json' : `literal:string:${JSON.stringify(values)}`;
-    return [...rest, { source: field, predicate: 'sh://in', target }];
+    return [...rest, { source: field, predicate: 'http://www.w3.org/ns/shacl#in', target }];
   }
 
   function without(links: readonly LinkLike[], predicate: string, source?: string): LinkLike[] {
@@ -333,7 +342,7 @@ describe('whether a stored model can be saved from WE without loss', () => {
     const field = propertyNode(links, CERTAINTY);
     const malformed = replaceIn(links, CERTAINTY, 'malformed');
     expect(same(malformed, rebuilt(malformed))).toBe(false);
-    const full = links.find((l) => l.source === field && l.predicate === 'sh://in')!;
+    const full = links.find((l) => l.source === field && l.predicate === 'http://www.w3.org/ns/shacl#in')!;
     const duplicated = [...links, { ...full, target: `literal:string:${JSON.stringify([{ value: 'sure' }])}` }];
     expect(same(duplicated, rebuilt(duplicated))).toBe(false);
   });
@@ -346,7 +355,11 @@ describe('whether a stored model can be saved from WE without loss', () => {
     const count = propertyNode(links, 'we://module/shape/x/count');
     const gained = [
       ...links,
-      { source: count, predicate: 'sh://in', target: `literal:string:${JSON.stringify([{ value: '1' }])}` },
+      {
+        source: count,
+        predicate: 'http://www.w3.org/ns/shacl#in',
+        target: `literal:string:${JSON.stringify([{ value: '1' }])}`,
+      },
     ];
     expect(same(links, gained)).toBe(false);
   });
@@ -365,7 +378,11 @@ describe('whether a stored model can be saved from WE without loss', () => {
     // Pinned @coasys/ad4m has no auto_accept field. The link must stay put: a save that drops it
     // would erase a declaration the manifest cannot say.
     const links = storedLinks(input(SIGHTING));
-    const shapeUri = links.find((l) => l.predicate === 'rdf://type' && l.target === 'sh://NodeShape')!.source;
+    const shapeUri = links.find(
+      (l) =>
+        l.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' &&
+        l.target === 'http://www.w3.org/ns/shacl#NodeShape',
+    )!.source;
     const extra = [
       ...links,
       { source: shapeUri, predicate: 'ad4m://auto_accept', target: 'literal:string:when_placed' },
@@ -375,7 +392,7 @@ describe('whether a stored model can be saved from WE without loss', () => {
 
   it('is not, when the abstract annotation has no matching ad4m://abstract link', () => {
     // Adding the native flag is not the legacy allowance. That allowance is only a missing
-    // sh://in or sh://node beside an annotation that already says the same thing.
+    // sh:in or sh:node beside an annotation that already says the same thing.
     const manifest: EntityManifest = {
       version: '1',
       entities: {
@@ -394,16 +411,19 @@ describe('reading options, abstract and extends from the shape itself', () => {
   const resolveWeNode = (name: string) => (name === 'WeNode' ? WeNode : undefined);
 
   function propertyNode(links: readonly LinkLike[], path: string): string {
-    const node = links.find((l) => l.predicate === 'sh://path' && l.target === path)?.source;
+    const node = links.find((l) => l.predicate === 'http://www.w3.org/ns/shacl#path' && l.target === path)?.source;
     if (!node) throw new Error(`no property for ${path}`);
     return node;
   }
 
   function replaceIn(links: readonly LinkLike[], path: string, values: unknown): LinkLike[] {
     const field = propertyNode(links, path);
-    const rest = links.filter((l) => !(l.source === field && l.predicate === 'sh://in'));
+    const rest = links.filter((l) => !(l.source === field && l.predicate === 'http://www.w3.org/ns/shacl#in'));
     if (values === 'absent') return rest;
-    return [...rest, { source: field, predicate: 'sh://in', target: `literal:string:${JSON.stringify(values)}` }];
+    return [
+      ...rest,
+      { source: field, predicate: 'http://www.w3.org/ns/shacl#in', target: `literal:string:${JSON.stringify(values)}` },
+    ];
   }
 
   it('recovers string options from sh:in when the annotation is absent', () => {
@@ -537,18 +557,27 @@ describe('reading options, abstract and extends from the shape itself', () => {
 
   it('resolves one native parent link to the known class, and does not guess a name from the URI', () => {
     const links = storedLinks(input(SIGHTING), resolveWeNode).filter((l) => l.predicate !== ANNOTATION.extends);
-    expect(links.filter((l) => l.predicate === 'sh://node')).toHaveLength(1);
+    expect(links.filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')).toHaveLength(1);
     expect(readHeld(links)?.manifest.entities.Sighting.extends).toBe('WeNode');
     expect(same(links, rebuilt(links, resolveWeNode))).toBe(true);
   });
 
   it('does not turn two parent links, or an unknown one, into a single extends', () => {
     const links = storedLinks(input(SIGHTING), resolveWeNode).filter((l) => l.predicate !== ANNOTATION.extends);
-    const shapeUri = links.find((l) => l.predicate === 'rdf://type' && l.target === 'sh://NodeShape')!.source;
-    const many = [...links, { source: shapeUri, predicate: 'sh://node', target: 'we://OtherShape' }];
+    const shapeUri = links.find(
+      (l) =>
+        l.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' &&
+        l.target === 'http://www.w3.org/ns/shacl#NodeShape',
+    )!.source;
+    const many = [
+      ...links,
+      { source: shapeUri, predicate: 'http://www.w3.org/ns/shacl#node', target: 'we://OtherShape' },
+    ];
     expect(readHeld(many)?.manifest.entities.Sighting.extends).toBeUndefined();
     expect(same(many, rebuilt(many, resolveWeNode))).toBe(false);
-    const unknown = links.map((l) => (l.predicate === 'sh://node' ? { ...l, target: 'we://NotAClassShape' } : l));
+    const unknown = links.map((l) =>
+      l.predicate === 'http://www.w3.org/ns/shacl#node' ? { ...l, target: 'we://NotAClassShape' } : l,
+    );
     expect(readHeld(unknown)?.manifest.entities.Sighting.extends).toBeUndefined();
     expect(same(unknown, rebuilt(unknown, resolveWeNode))).toBe(false);
   });
@@ -586,7 +615,7 @@ describe('reading options, abstract and extends from the shape itself', () => {
       },
     };
     const links = storedLinks(input(manifest));
-    expect(links.filter((l) => l.predicate === 'sh://in')).toEqual([]);
+    expect(links.filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#in')).toEqual([]);
     expect(readHeld(links)?.manifest.entities.Note.properties.state).toMatchObject({
       options: ['a', 'b'],
       vocabulary: 'communityStates',
@@ -600,7 +629,10 @@ describe('reading options, abstract and extends from the shape itself', () => {
     const json = held.shape.toJSON();
     const wider = SHACLShape.fromJSON({
       ...json,
-      properties: [...json.properties, { path: 'other://ring', name: 'ring', datatype: 'xsd://string' } as never],
+      properties: [
+        ...json.properties,
+        { path: 'other://ring', name: 'ring', datatype: 'http://www.w3.org/2001/XMLSchema#string' } as never,
+      ],
     });
     expect(sameShape({ ...held, shape: wider }, rebuilt(held))).toBe(false);
   });

@@ -440,7 +440,7 @@ async function withoutUnchanged(
  * records. Then every comparison failed: no record counted as a draft, so every suggestion on every
  * board and canvas looked accepted, and no change was ever recognised as one.
  *
- * Decoded here, unwrapping the envelope the way the executor's own `parse_literal_value` does, and a
+ * Decoded here, unwrapping the envelope the way the executor's own `expression_data` function does, and a
  * few levels deep in case the envelope's data is itself a literal. Anything that is not `update` is
  * `create`: provisional is the safe misreading — a draft drawn as a draft — where the other way
  * round draws a suggestion as agreed, which is the bug this exists to end. Correct against an

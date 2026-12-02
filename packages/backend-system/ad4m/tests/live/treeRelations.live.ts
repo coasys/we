@@ -31,7 +31,7 @@ const TOPIC = {
     {
       path: 'treelive://title',
       name: 'title',
-      datatype: 'xsd://string',
+      datatype: 'http://www.w3.org/2001/XMLSchema#string',
       min_count: 1,
       max_count: 1,
       writable: true,
@@ -57,7 +57,7 @@ const POSITION = {
     {
       path: 'treelive://statement',
       name: 'statement',
-      datatype: 'xsd://string',
+      datatype: 'http://www.w3.org/2001/XMLSchema#string',
       min_count: 1,
       max_count: 1,
       writable: true,
@@ -86,7 +86,7 @@ const AGENDA = {
     {
       path: 'treelive://agendaTitle',
       name: 'title',
-      datatype: 'xsd://string',
+      datatype: 'http://www.w3.org/2001/XMLSchema#string',
       min_count: 1,
       max_count: 1,
       writable: true,

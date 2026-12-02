@@ -27,7 +27,7 @@ const TOPIC = {
     {
       path: 'manifestlive://title',
       name: 'title',
-      datatype: 'xsd://string',
+      datatype: 'http://www.w3.org/2001/XMLSchema#string',
       min_count: 1,
       max_count: 1,
       writable: true,
@@ -50,7 +50,7 @@ const POSITION = {
     {
       path: 'manifestlive://statement',
       name: 'statement',
-      datatype: 'xsd://string',
+      datatype: 'http://www.w3.org/2001/XMLSchema#string',
       min_count: 1,
       max_count: 1,
       writable: true,
