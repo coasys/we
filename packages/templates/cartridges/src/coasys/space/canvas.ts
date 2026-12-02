@@ -394,6 +394,7 @@ export const canvasPane: SchemaNode = {
             emptyGradient: 'accent',
             ...canvasEditing({
               canvas: CANVAS,
+              treeOn: TREE_ON,
               // Read old against new in the inspector beside the canvas, as the workshop does.
               onReview: inspect('event.recordId', { $: 'event.recordType' }),
             }),

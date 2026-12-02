@@ -53,6 +53,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
         'vocabulary',
         'entities',
         'workflows',
+        'history',
         'shell',
       ],
       functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],

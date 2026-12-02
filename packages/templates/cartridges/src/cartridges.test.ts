@@ -1322,7 +1322,7 @@ describe('the Coasys cartridge', () => {
         // A drag in the tree writes the structure the layout reads, not a position it then erases.
         expect(graphJson).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
         expect(graphJson).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
-        expect(graphJson).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
+        expect(graphJson).toContain('"$invoke":"ops.core.placeCards"');
       });
 
       it('gives every card one box in the tree, and its own on the canvas', () => {

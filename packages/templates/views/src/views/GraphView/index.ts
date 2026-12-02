@@ -226,7 +226,7 @@ export const graphView: TemplateSchema = {
     role: 'view',
     segment: 'graph',
     requires: {
-      contracts: ['view-state', 'identity', 'space-settings', 'entities'],
+      contracts: ['view-state', 'identity', 'space-settings', 'entities', 'history'],
       functions: ['reactions', 'permissions'],
     },
   },
