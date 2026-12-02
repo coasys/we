@@ -88,7 +88,31 @@ vertical('V1 space: create, invite, join', (v) => {
     await bob.page.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
   });
 
-  v.step('both see two members', async () => {
+  /**
+   * What each executor says of the space when the members do not show (we#609): the perspective's
+   * sync state and who the neighbourhood lists, for both people. The screen alone says only that a
+   * row never came, and the cause may be a link language that did not sync.
+   */
+  async function membershipFacts() {
+    const facts = {};
+    for (const [name, who] of [
+      ['alice', alice],
+      ['bob', bob],
+    ]) {
+      facts[name] = {
+        state: await who.client.perspective
+          .byUUID(perspective.uuid)
+          .then((p) => p?.state ?? null)
+          .catch((e) => `unreadable: ${e.message}`),
+        otherAgents: await who.client.neighbourhood
+          .otherAgents(perspective.uuid)
+          .catch((e) => `unreadable: ${e.message}`),
+      };
+    }
+    return facts;
+  }
+
+  async function bothSeeTwoMembers() {
     for (const who of [alice, bob]) {
       const { app } = await world();
       await who.page.goto(`${app.url}/space/${shared.replace('neighbourhood://', '')}/people`);
@@ -106,6 +130,15 @@ vertical('V1 space: create, invite, join', (v) => {
       { timeout: 120_000, what: "Bob among the space's other agents" },
     );
     assert.ok(others.includes(bob.did));
+  }
+
+  v.step('both see two members', async () => {
+    try {
+      await bothSeeTwoMembers();
+    } catch (error) {
+      error.message += `\nThe executors' view of the space: ${JSON.stringify(await membershipFacts(), null, 2)}`;
+      throw error;
+    }
   });
 
   v.todo('"+ Invite" in the tree: invite people from the space tree');

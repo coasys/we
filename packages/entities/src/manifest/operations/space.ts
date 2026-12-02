@@ -533,6 +533,17 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     },
     ...spaceList('enabledModules', toggled(`(${decided('enabledModules')})`, 'module', 'on')),
   },
+  setSpaceInterpretationTarget: {
+    description:
+      'Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.',
+    params: {
+      space: spaceParam,
+      entity: { type: 'string', required: true, description: 'The model.' },
+      on: { type: 'boolean', required: true, description: 'Whether the model is wanted.' },
+      fallback: fallbackParam,
+    },
+    ...spaceList('extractionTargets', toggled(`(${decided('extractionTargets')})`, 'entity', 'on')),
+  },
   setViewEnabled: {
     description:
       'Add a section to the space, at the end, or take it out — for every member. Sections this host does not know stay where they are.',
