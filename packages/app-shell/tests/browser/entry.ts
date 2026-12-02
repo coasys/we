@@ -1180,7 +1180,7 @@ function withShellStore(build: (shellStore: ShellStore & LayoutStore) => JSX.Ele
 let dockProbeShell: (ShellStore & LayoutStore) | undefined;
 function dockProbe(panels: DockProbePanel[]): void {
   // A clean arrangement: what an earlier probe left stored (a stowed lane, a dragged card) is not this one's.
-  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:layout.')) localStorage.removeItem(key);
   // In a space: at the root address the shell opens its landing page, and panels stand aside for it.
   const address = window.location.pathname;
   window.history.replaceState({}, '', '/space/probe');
@@ -1466,7 +1466,7 @@ function editorProbeSelect(id: string | null): void {
  * reading how far a lane can be dragged. Disposed by `editorProbeDispose`.
  */
 function laneRoomProbe(): void {
-  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:layout.')) localStorage.removeItem(key);
   const root = document.createElement('div');
   root.id = 'room-row';
   Object.assign(root.style, {
