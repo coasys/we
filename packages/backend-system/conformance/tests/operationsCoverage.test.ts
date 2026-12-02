@@ -28,6 +28,7 @@ const STATIC_CODES: Record<StaticErrorCode, true> = {
   unknownEntity: true,
   outsideOneOf: true,
   notGranted: true,
+  notLeaf: true,
   protectedEntity: true,
   forEachKey: true,
   notAList: true,

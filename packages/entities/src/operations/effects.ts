@@ -16,7 +16,14 @@ import type { OneOfEntry, OperationCategory, OperationDefinition, OperationStep 
 import { stepParts } from './values';
 
 export type OperationEffectVerb =
-  'create' | 'edit' | 'delete' | 'deleteOwn' | `add:${string}` | `remove:${string}` | `move:${string}`;
+  | 'create'
+  | 'edit'
+  | 'delete'
+  | 'deleteOwn'
+  | 'deleteRestorable'
+  | `add:${string}`
+  | `remove:${string}`
+  | `move:${string}`;
 
 export interface OperationEffects {
   /**
@@ -86,8 +93,9 @@ export function effectSummary(op: OperationDefinition, opts: EffectOptions = {})
           break;
         case 'delete':
           // Only the invoker's own record, which the run refuses to go beyond: taking back what one
-          // gave is not destroying anything of anybody else's.
-          addChosen(body, body.own ? 'deleteOwn' : 'delete', inLoop);
+          // gave is not destroying anything of anybody else's. Or a record nothing points at and
+          // that holds nothing, kept so an undo makes it again: nothing is lost with it.
+          addChosen(body, body.own ? 'deleteOwn' : body.inverse ? 'deleteRestorable' : 'delete', inLoop);
           break;
         case 'link':
           addChosen(body, `add:${relationName(body)}`, inLoop);

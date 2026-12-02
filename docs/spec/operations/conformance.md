@@ -75,8 +75,9 @@ Each case:
 | `domain`       | Optional. The dataset's identity domain ([Identity ids](execution.md#identity-ids)), or `{ "arriving": true }` for one whose domain has not arrived. Absent: the dataset has none.                                                                                            |
 | `version`      | Optional. The invocation's `version`. Absent: none is passed.                                                                                                                                                                                                                 |
 | `deniedChosen` | Optional. Entities the host refuses this caller when a step chooses them at call time ([Chosen entities](execution.md#chosen-entities)). Absent: every entity the `oneOf` admits is written.                                                                                  |
+| `inverse`      | Optional. `true`: run asking for the inverse ([Inverses](execution.md#inverses)); a successful `outcome` then also carries `inverse` (the recorded inverse, or `null`) and `destroyed`.                                                                                       |
 | `observe`      | What to read back afterwards: a list of `{ "entity", "fields", "relations" }`. `fields` may name `author`.                                                                                                                                                                    |
-| `outcome`      | `{ "result": … }` when the operation succeeds, or `{ "error": { "class", "code" } }` when it fails.                                                                                                                                                                           |
+| `outcome`      | `{ "result": … }` when the operation succeeds (with `inverse` and `destroyed` for a case asking for them), or `{ "error": { "class", "code" } }` when it fails.                                                                                                               |
 | `records`      | What the reads in `observe` produce: an object of entity name to a list of observed records.                                                                                                                                                                                  |
 
 ## Running a vector
@@ -226,6 +227,21 @@ suite:
 | `unknown-operation`  | A `call` to an operation nobody registered fails as `unknownOperation`.                  |
 | `version-mismatch`   | An invocation for another version of the namespace fails as `versionMismatch`.           |
 
+**What undoes a run**, each case asking for its inverse ([Inverses](execution.md#inverses)):
+
+| Case                    | What it shows                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `inverse-update`        | An update records the fields as written and their before; a second edit keeps the first's before. |
+| `inverse-clear`         | A field cleared is recorded as `null` written.                                                    |
+| `inverse-create-leaf`   | A create with `inverse` records a `remove` expecting the record as the run left it.               |
+| `inverse-create-plain`  | A create without `inverse`: the inverse is `null`, and nothing was destroyed.                     |
+| `inverse-not-leaf`      | `inverse` on an entity a relation points at fails as `notLeaf`; nothing lands.                    |
+| `inverse-delete-leaf`   | A delete with `inverse` records a `make` of the fields it names, with its `unless` evaluated.     |
+| `inverse-delete-budget` | Kept fields over 16 KB: no inverse, and the run says it destroyed a record.                       |
+| `inverse-delete-plain`  | A delete without `inverse`: no inverse, and destroyed.                                            |
+| `inverse-relations`     | A link records an unlink, an unlink a link, a `setRelation` its members before.                   |
+| `inverse-move`          | A move records the target taken out of where it went and put back where it was.                   |
+
 ### WE's core operations
 
 [`we-core/operations.json`](../../../packages/backend-system/conformance/vectors/operations/we-core/operations.json)
@@ -281,6 +297,7 @@ made of:
 | `core-set-task-workflow-rule-not-admin`             | `setTaskWorkflowRule`         | Fails as `notAdmin` for an invoker with no admin grant, and changes nothing.                                                                           |
 | `core-set-task-workflow-rule`                       | `setTaskWorkflowRule`         | Writes the rule for an invoker holding a standing admin grant.                                                                                         |
 | `core-create-space`                                 | `createSpace`                 | The space's record, its place and its own collection (interpreted as the record says new conversations start) in one, the collection named its `root`. |
+| `core-inverse-unset-sentinel`                       | `editRecord`                  | A placement field holding the old stored sentinel is recorded raw, as itself, so its undo writes back what the row held.                               |
 
 ## The core-subset expression vectors
 

@@ -29,10 +29,22 @@ export {
   listNamespaces,
   listOperations,
   operationsVersion,
+  registeredEntities,
+  registeredOperations,
   registerOperations,
   unregisterOperations,
 } from './registry';
-export { type OperationView, runOperation, type RunOperationOptions, serialKey } from './run';
+export {
+  type EntitiesInView,
+  type GuardedWrite,
+  INVERSE_FIELD_BUDGET,
+  type Inverse,
+  type InverseGroup,
+  inverseValue,
+  notLeafReason,
+  sameInverseValue,
+} from './inverse';
+export { type OperationView, runOperation, type RunOperationOptions, type RunWithInverse, serialKey } from './run';
 export { onSpeculationMiss, type SpeculationMiss, speculateOperation, type Speculation } from './speculate';
 export {
   callsOf,

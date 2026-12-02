@@ -37,6 +37,7 @@ import {
   callsOf,
   type EntityWriteCheck,
   getEntityForDataset,
+  type Inverse,
   isOperationError,
   PROTECTED_ENTITIES,
   registerEntityWriteCheck,
@@ -173,6 +174,11 @@ export interface OperationCase {
   version?: string;
   /** Entities the host refuses this caller when a step chooses them at call time. Absent: none. */
   deniedChosen?: string[];
+  /**
+   * Run asking for what undoes it (`inverse: true`), so the outcome carries the recorded inverse and
+   * whether the run deleted something it cannot put back.
+   */
+  inverse?: true;
   observe: Observation[];
 }
 
@@ -225,8 +231,9 @@ export interface OperationVector {
   domain?: string | { arriving: true };
   version?: string;
   deniedChosen?: string[];
+  inverse?: true;
   observe: Observation[];
-  outcome: { result: unknown } | { error: { class: string; code: string } };
+  outcome: { result: unknown; inverse?: Inverse; destroyed?: boolean } | { error: { class: string; code: string } };
   records: Record<string, ObservedRecord[]>;
 }
 
@@ -697,6 +704,83 @@ const OPERATIONS: Record<string, OperationDefinition> = {
       ...(['first', 'second', 'third', 'fourth'] as const).map((target) => ({
         link: { entity: 'Item', id: { $: 'holder' }, relation: 'cites', target: { $: target } },
       })),
+    ],
+  },
+  retitleTwice: {
+    description: 'Retitles an item and gives it a slug, then retitles it again.',
+    params: { id: { type: 'string', required: true } },
+    steps: [
+      { update: { entity: 'Item', id: { $: 'id' }, fields: { title: 'first', slug: 'moved' } } },
+      { update: { entity: 'Item', id: { $: 'id' }, fields: { title: 'second' } } },
+    ],
+  },
+  clearTitle: {
+    description: 'Clears an item’s title.',
+    params: { id: { type: 'string', required: true } },
+    steps: [{ update: { entity: 'Item', id: { $: 'id' }, unset: ['title'] } }],
+  },
+  makeCard: {
+    description: 'Makes a card an undo may delete again, and retitles it.',
+    params: { title: { type: 'string', required: true } },
+    steps: [
+      { create: { as: 'card', entity: 'Card', fields: { title: { $: 'title' } }, inverse: true } },
+      { update: { entity: 'Card', id: { $: 'card' }, fields: { status: 'new' } } },
+    ],
+    returns: { $: 'card.id' },
+  },
+  makeItemUndoably: {
+    description: 'Makes an item, asking that an undo may delete it again — which the rule refuses.',
+    steps: [{ create: { entity: 'Item', fields: { title: 'kept' }, inverse: true } }],
+  },
+  dropCard: {
+    description: 'Deletes a card, keeping what an undo needs to make it again, unless one of that title is back.',
+    params: { id: { type: 'string', required: true }, title: { type: 'string' } },
+    steps: [
+      {
+        delete: {
+          entity: 'Card',
+          id: { $: 'id' },
+          inverse: { fields: ['title', 'status'], unless: { title: { $: 'title' } } },
+        },
+      },
+    ],
+  },
+  dropCardForGood: {
+    description: 'Deletes a card with nothing kept.',
+    params: { id: { type: 'string', required: true } },
+    steps: [{ delete: { entity: 'Card', id: { $: 'id' } } }],
+  },
+  regroup: {
+    description: 'Puts one item in a holder’s contents, takes another out, and sets what it cites.',
+    params: {
+      holder: { type: 'string', required: true },
+      add: { type: 'string', required: true },
+      drop: { type: 'string', required: true },
+      cites: { type: 'list', required: true },
+    },
+    steps: [
+      { link: { entity: 'Item', id: { $: 'holder' }, relation: 'contents', target: { $: 'add' } } },
+      { unlink: { entity: 'Item', id: { $: 'holder' }, relation: 'contents', target: { $: 'drop' } } },
+      { setRelation: { entity: 'Item', id: { $: 'holder' }, relation: 'cites', targets: { $: 'cites' } } },
+    ],
+  },
+  moveAcross: {
+    description: 'Moves an item from one holder’s contents to another’s.',
+    params: {
+      from: { type: 'string', required: true },
+      to: { type: 'string', required: true },
+      item: { type: 'string', required: true },
+    },
+    steps: [
+      {
+        unlink: {
+          entity: 'Item',
+          id: { $: 'from' },
+          relation: 'contents',
+          target: { $: 'item' },
+          moveTo: { $: 'to' },
+        },
+      },
     ],
   },
 };
@@ -1401,6 +1485,144 @@ const CASES: OperationCase[] = [
     invocationId: '00000000-0000-4000-8000-000000000061',
     invokedAt: AT,
     version: '2',
+    observe: [ITEMS],
+  },
+  /*
+    What undoes a run. Each case asks for its inverse, so the outcome carries the writes an undo makes,
+    each with what it expects to find, last first.
+  */
+  {
+    id: 'inverse-update',
+    note: 'an update records the fields as written and what each held before; a second edit keeps the first one’s before',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'start' } }],
+    operation: 'retitleTwice',
+    args: { id: 'urn:example:a' },
+    invocationId: '00000000-0000-4000-8000-0000000000c1',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-clear',
+    note: 'a field cleared is recorded as null written, and its value before as itself',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'start' } }],
+    operation: 'clearTitle',
+    args: { id: 'urn:example:a' },
+    invocationId: '00000000-0000-4000-8000-0000000000c2',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-create-leaf',
+    note: 'a create marked inverse records a remove expecting the record as the run left it, its later edit folded in',
+    operations: OPERATIONS,
+    dataset: [],
+    operation: 'makeCard',
+    args: { title: 'Fresh' },
+    invocationId: '00000000-0000-4000-8000-0000000000c3',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'inverse-create-plain',
+    note: 'a create not marked inverse makes the run one nothing undoes: the inverse is null, and nothing was destroyed',
+    operations: OPERATIONS,
+    dataset: [],
+    operation: 'note',
+    args: { title: 'hello' },
+    invocationId: '00000000-0000-4000-8000-0000000000c4',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-not-leaf',
+    note: 'inverse on a create of an entity something points at fails as notLeaf, and nothing lands',
+    operations: OPERATIONS,
+    dataset: [],
+    operation: 'makeItemUndoably',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000c5',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-delete-leaf',
+    note: 'a delete marked inverse records a make of the fields it names, and its unless evaluated',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Card', id: 'urn:example:card', fields: { title: 'Old', status: 'open' } }],
+    operation: 'dropCard',
+    args: { id: 'urn:example:card', title: 'Old' },
+    invocationId: '00000000-0000-4000-8000-0000000000c6',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'inverse-delete-budget',
+    note: 'a delete whose kept fields weigh over 16 KB records no inverse; the record is gone, and the run says so',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Card', id: 'urn:example:card', fields: { title: 'x'.repeat(17000), status: 'open' } }],
+    operation: 'dropCard',
+    args: { id: 'urn:example:card' },
+    invocationId: '00000000-0000-4000-8000-0000000000c7',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'inverse-delete-plain',
+    note: 'a delete not marked inverse records no inverse, and says it destroyed a record',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Card', id: 'urn:example:card', fields: { title: 'Old' } }],
+    operation: 'dropCardForGood',
+    args: { id: 'urn:example:card' },
+    invocationId: '00000000-0000-4000-8000-0000000000c8',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'inverse-relations',
+    note: 'a link records an unlink, an unlink a link, and a whole relation set its members before',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:a', fields: {} },
+      { entity: 'Item', id: 'urn:example:b', fields: {} },
+      { entity: 'Item', id: 'urn:example:c', fields: {} },
+      {
+        entity: 'Item',
+        id: 'urn:example:holder',
+        fields: {},
+        relations: { contents: ['urn:example:b'], cites: ['urn:example:c'] },
+      },
+    ],
+    operation: 'regroup',
+    args: { holder: 'urn:example:holder', add: 'urn:example:a', drop: 'urn:example:b', cites: ['urn:example:a'] },
+    invocationId: '00000000-0000-4000-8000-0000000000c9',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-move',
+    note: 'a move records the target taken back out of where it went, and put back where it was',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:item', fields: {} },
+      { entity: 'Item', id: 'urn:example:from', fields: {}, relations: { contents: ['urn:example:item'] } },
+      { entity: 'Item', id: 'urn:example:to', fields: {} },
+    ],
+    operation: 'moveAcross',
+    args: { from: 'urn:example:from', to: 'urn:example:to', item: 'urn:example:item' },
+    invocationId: '00000000-0000-4000-8000-0000000000ca',
+    invokedAt: AT,
+    inverse: true,
     observe: [ITEMS],
   },
 ];
@@ -2578,6 +2800,18 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'CollectionBlock', fields: ['kind', 'mode', 'autoExtract', 'extractionTargets'], relations: [] },
     ],
   },
+  {
+    id: 'core-inverse-unset-sentinel',
+    note: 'a placement field holding the old stored sentinel is recorded as itself, raw, so its undo writes back what the row held',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'Placement', id: 'urn:example:placement', fields: { x: 10, y: 20, color: 'we:unset' } }],
+    operation: 'editRecord',
+    args: { entity: 'Placement', id: 'urn:example:placement', fields: { color: '#ff0000', x: 30 } },
+    invocationId: '00000000-0000-4000-8000-0000000000cb',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Placement', fields: ['x', 'y', 'color'], relations: [] }],
+  },
 ];
 
 /** The suite's own operations a definition calls, by bare name, and their callees in turn. */
@@ -2889,8 +3123,16 @@ export async function runVector(
       domain: vector.domain ?? null,
       ...(vector.version ? { version: vector.version } : {}),
       ...(vector.deniedChosen ? { admitChosen: (entity: string) => !vector.deniedChosen!.includes(entity) } : {}),
+      ...(vector.inverse ? { inverse: true as const } : {}),
     });
-    outcome = { result: result === undefined ? null : swap(result, agent, VECTOR_INVOKER) };
+    if (vector.inverse) {
+      const run = result as { result: unknown; inverse: Inverse; destroyed: boolean };
+      outcome = swap(
+        { result: run.result === undefined ? null : run.result, inverse: run.inverse, destroyed: run.destroyed },
+        agent,
+        VECTOR_INVOKER,
+      );
+    } else outcome = { result: result === undefined ? null : swap(result, agent, VECTOR_INVOKER) };
   } catch (error) {
     if (!isOperationError(error)) throw error;
     outcome = { error: { class: error.class, code: error.code } };
@@ -2920,6 +3162,7 @@ export function vectorInput(c: OperationCase): VectorInput {
     ...(c.domain ? { domain: c.domain } : {}),
     ...(c.version ? { version: c.version } : {}),
     ...(c.deniedChosen ? { deniedChosen: c.deniedChosen } : {}),
+    ...(c.inverse ? { inverse: c.inverse } : {}),
     observe: c.observe,
   };
 }

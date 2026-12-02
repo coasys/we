@@ -13074,6 +13074,123 @@
           }
         ]
       }
+    },
+    {
+      "id": "core-inverse-unset-sentinel",
+      "note": "a placement field holding the old stored sentinel is recorded as itself, raw, so its undo writes back what the row held",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "editRecord": {
+            "description": "Change the named fields of one record of any type, leaving the rest — a relation among them as a list of ids, a to-one as one, and a field cleared by giving it no value.",
+            "params": {
+              "entity": {
+                "type": "string",
+                "required": true,
+                "description": "Its entity."
+              },
+              "id": {
+                "type": "string",
+                "required": true,
+                "description": "The record."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "The fields to write."
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": {
+                    "$": "entity"
+                  },
+                  "oneOf": [
+                    {
+                      "category": "any"
+                    }
+                  ],
+                  "id": {
+                    "$": "id"
+                  },
+                  "fields": {
+                    "$": "fields"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Placement",
+          "id": "urn:example:placement",
+          "fields": {
+            "x": 10,
+            "y": 20,
+            "color": "we:unset"
+          }
+        }
+      ],
+      "operation": "editRecord",
+      "args": {
+        "entity": "Placement",
+        "id": "urn:example:placement",
+        "fields": {
+          "color": "#ff0000",
+          "x": 30
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000cb",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "inverse": true,
+      "observe": [
+        {
+          "entity": "Placement",
+          "fields": ["x", "y", "color"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null,
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "set": {
+                    "entity": "Placement",
+                    "id": "urn:example:placement",
+                    "expect": {
+                      "color": "#ff0000",
+                      "x": 30
+                    },
+                    "fields": {
+                      "color": "we:unset",
+                      "x": 10
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "destroyed": false
+      },
+      "records": {
+        "Placement": [
+          {
+            "id": "urn:example:placement",
+            "x": 30,
+            "y": 20,
+            "color": "#ff0000"
+          }
+        ]
+      }
     }
   ]
 }

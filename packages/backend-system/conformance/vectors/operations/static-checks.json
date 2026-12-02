@@ -651,6 +651,60 @@
       },
       "refused": true,
       "paths": ["operations.t.serial"]
+    },
+    {
+      "id": "static.inverse-leaf",
+      "check": 16,
+      "note": "an undoable create and delete of an entity nothing points at and that holds nothing: nothing to refuse",
+      "operations": {
+        "t": {
+          "description": "A case.",
+          "steps": [
+            { "create": { "as": "made", "entity": "Note", "fields": { "text": "x" }, "inverse": true } },
+            {
+              "delete": {
+                "entity": "Note",
+                "id": { "$": "id" },
+                "inverse": { "fields": ["text", "version"], "unless": { "text": "x" } }
+              }
+            }
+          ],
+          "params": { "id": { "type": "string" } }
+        }
+      },
+      "refused": false,
+      "paths": []
+    },
+    {
+      "id": "static.inverse-not-leaf",
+      "check": 16,
+      "note": "an undoable create of an entity a relation points at, of a chosen entity, a delete of one that holds records, and a kept field it lacks",
+      "operations": {
+        "t": {
+          "description": "A case.",
+          "steps": [
+            { "create": { "entity": "Card", "fields": { "text": "x" }, "inverse": true } },
+            {
+              "create": {
+                "entity": { "$": "kind" },
+                "oneOf": ["Note"],
+                "fields": { "$": "{ text: kind }" },
+                "inverse": true
+              }
+            },
+            { "delete": { "entity": "Board", "id": { "$": "kind" }, "inverse": { "fields": ["title"] } } },
+            { "delete": { "entity": "Note", "id": { "$": "kind" }, "inverse": { "fields": ["nope"] } } }
+          ],
+          "params": { "kind": { "type": "string" } }
+        }
+      },
+      "refused": true,
+      "paths": [
+        "operations.t.steps.0.create.inverse",
+        "operations.t.steps.1.create.inverse",
+        "operations.t.steps.2.delete.inverse",
+        "operations.t.steps.3.delete.inverse.fields.0"
+      ]
     }
   ]
 }

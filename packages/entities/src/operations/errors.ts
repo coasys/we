@@ -27,7 +27,8 @@ export type StaticErrorCode =
   | 'protectedEntity'
   | 'forEachKey'
   | 'notAList'
-  | 'callDepth';
+  | 'callDepth'
+  | 'notLeaf';
 
 export type PreconditionErrorCode =
   | 'notFound'

@@ -551,6 +551,23 @@ export interface CreateStep {
    * the same record, and a second is refused as `recordExists`.
    */
   identity?: string[];
+  /**
+   * The run may record what undoes this create: deleting the record again, guarded on its fields
+   * being as made. Allowed only on an entity nothing can point at or hold anything (a leaf), so the
+   * undo can take nothing else with it.
+   */
+  inverse?: true;
+}
+
+/**
+ * What a delete keeps so the run can make the record again on an undo: these fields as they stood,
+ * the record it was under, and a where that, matching anything under that parent, says the record
+ * has been put back already.
+ */
+export interface DeleteInverse {
+  fields: string[];
+  parent?: { id: OperationValue; relation: string; entity?: string };
+  unless?: Record<string, OperationValue>;
 }
 
 export interface UpdateStep {
@@ -575,6 +592,12 @@ export interface DeleteStep {
    * and the effect summary does not count it as destructive.
    */
   own?: boolean | string;
+  /**
+   * What the run keeps so an undo can make the record again. Allowed only on an entity nothing can
+   * point at or hold anything (a leaf); the effect summary then counts the step as a restorable
+   * delete (`deleteRestorable`), which is not destructive.
+   */
+  inverse?: DeleteInverse;
 }
 
 export interface LinkStep {
@@ -807,6 +830,7 @@ const operationStepSchema: z.ZodType<OperationStep> = z.lazy(() =>
         fields: z.union([expressionToken, valueMap]),
         parent: z.strictObject({ id: present, relation: z.string(), entity: z.string().optional() }).optional(),
         identity: z.array(z.string()).min(1).optional(),
+        inverse: z.literal(true).optional(),
       }),
     }),
     z.strictObject({
@@ -826,6 +850,13 @@ const operationStepSchema: z.ZodType<OperationStep> = z.lazy(() =>
         oneOf,
         id: present,
         own: z.union([z.boolean(), z.string().min(1)]).optional(),
+        inverse: z
+          .strictObject({
+            fields: z.array(z.string()).min(1),
+            parent: z.strictObject({ id: present, relation: z.string(), entity: z.string().optional() }).optional(),
+            unless: valueMap.optional(),
+          })
+          .optional(),
       }),
     }),
     z.strictObject({ ...guard, link: linkBody }),
