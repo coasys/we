@@ -272,12 +272,18 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
 
 - **`APP_TIER`** — WE's chrome less `runtime-admin` (trusting another agent, importing a database, the
   AI endpoint and its key), `editor` and `chrome-only` (the docks' geometry and drags, the host's own
-  questions — which screen to share, whether a delete goes ahead — and every member a module keeps
-  for its own panel). The most an install can grant. An app, its pages and its space templates are
+  questions — which screen to share, whether a delete goes ahead — the links into a space, and every
+  member a module keeps for its own panel). The most an install can grant. An app, its pages and its space templates are
   judged against it, and the install prompt lists what they reach inside it. What an app's chrome
   needs of the host's — its views, the space's settings, the dialogs for a new space, the module
   launchers — is the `shell` contract; whether a panel covers the window, which an app's rail hides
   for, is `layoutStore.panelMaximised`, in `view-state`.
+- **Which spaces the person is in** — `shell.spaces`, keeping them in order (`shell.reorderSpaces`)
+  and the dataset list behind them — is the `spaces` group. An app reaches it when the person agrees
+  at install, as any group; a space template never does, so it sees only the space it is in. The
+  exception is a few built-ins that ship holding it (`shared/registries/builtInGrants.ts`: the Cards
+  and Globe views, and the Default template's home route, which lists your spaces); a fork of one is
+  a stranger's work and does not.
 - **What was agreed.** An installed app is drawn with `APP_TIER` cut to the groups the person agreed
   to at install (`BundleGrant.groups`), so an app that reaches further after a change nobody agreed to
   finds the rest absent. A built-in bundle is drawn at `APP_TIER` whole: the deployment chose it and

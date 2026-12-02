@@ -74,9 +74,10 @@ state to schemas. The renderer, the design system and the module contract never 
 
 The stores are in `app-shell/src/shared/stores/`, every one written against the reactivity port, and
 `composeStores` (`shared/composeStores.ts`, called by `BootController`) composes them once, each given
-the stores it reads. The five largest are an
+the stores it reads. The largest are an
 interface and a composition over parts, one per job (`stores/space/`, `stores/shell/`,
-`stores/records/`, `stores/template/`, `stores/runtime/`), so a template still reads `spaceStore.x`.
+`stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/`, `stores/runtime/`), so a
+template still reads `spaceStore.x`.
 The workflow store is composed over `stores/workflow/`: one watch per workflow, built before the space
 store, and the space's task states as a workflow, which the space store builds and fronts. The
 interpretation store is composed over `stores/interpretation/`: what each space extracts and the

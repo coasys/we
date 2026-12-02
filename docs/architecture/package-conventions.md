@@ -385,10 +385,11 @@ the first, and the shape the rest copy:
   state and the live template document are the rest of a second host's bill (`plainLiveTemplates`
   serves any engine).
 - A store with several jobs is one factory per job, composed back into one store. `SpaceStore`,
-  `ShellStore`, `RecordStore`, `TemplateStore` and `RuntimeStore` are each an interface and a
-  composition in `shared/stores/`, with their parts in `stores/space/`, `stores/shell/`,
-  `stores/records/`, `stores/template/` and `stores/runtime/` (split along the backend's ports: model
-  administration, and the runtime's own); `WorkflowStore` and `InterpretationStore` are composed over `stores/workflow/` and `stores/interpretation/`. A part is a factory
+  `ShellStore`, `LayoutStore`, `PolicyStore`, `RecordStore`, `TemplateStore` and `RuntimeStore` are
+  each an interface and a composition in `shared/stores/`, with their parts in `stores/space/`,
+  `stores/shell/`, `stores/layout/`, `stores/policy/`, `stores/records/`, `stores/template/` and
+  `stores/runtime/` (model administration is a store of its own, `ModelAdminStore`, beside the
+  runtime's); `WorkflowStore` and `InterpretationStore` are composed over `stores/workflow/` and `stores/interpretation/`. A part is a factory
   (`createPolicyRoles(deps)`, `createLayoutDocks(deps)`, `createRecordCanvas(deps)`) returning the store
   members it owns, typed as a `Pick` of the store's interface, and what later parts read; the
   composition builds them in order and spreads their members, so a template still reads one

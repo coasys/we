@@ -441,14 +441,15 @@ keep a card's heading.
   `movedBoundary`, `liftedCard`) — against the scenarios recorded beside it
   (`vectors/dockLayout.json`). The rest of the file is how WE computes those answers, pinned by
   `tests/dockLayoutHelpers.test.ts` rather than by the vectors, so it can change shape without them.
-- `packages/app-shell/src/shared/stores/ShellStore.ts` — the store's interface, composed of its
-  parts in `stores/shell/`, on the reactivity port: `arrangement.ts` (what the reader has done to the
-  panels, and the declarations it is read against), `docks.ts` (each panel's box, the edge lanes, the
-  insets and the custom properties), `dockDrag.ts` (the drag and resize gestures), `templatePanels.ts`
-  (an interface's declared panels as docks), and the overlays and prompts. The host state it reads
-  and publishes (the app frame, lane frames, panel instances) is a dependency, `ShellHostState`;
-  the app's copy, made over Solid's port, is `frameworks/solid/stores/hostState.ts`, and a test
-  builds its own (`tests/support/shellPorts.ts`).
+- `packages/app-shell/src/shared/stores/LayoutStore.ts` — the layout store's interface, composed of
+  its parts in `stores/layout/`, on the reactivity port: `arrangement.ts` (what the reader has done to
+  the panels, and the declarations it is read against), `docks.ts` (each panel's box, the edge lanes,
+  the insets and the custom properties), `dockDrag.ts` (the drag and resize gestures) and
+  `templatePanels.ts` (an interface's declared panels as docks). It also holds what each composition
+  draws of its own — the app's frame and its edges' frames, the lanes' frames, the panel instances
+  on screen, the outlets a template drew — and the window's size, read once (`narrowViewport`), so
+  two compositions in one process never draw each other's furniture. The overlays and prompts stay
+  in `ShellStore`, over `stores/shell/`.
 - `packages/app-shell/src/shared/registries/dockRegistry.ts` — the frame a panel is wrapped in
   (`frameBox`), over the window or filling its seat in an edge lane.
 - `packages/app-shell/src/frameworks/solid/components/PanelHost.tsx` — every panel's content, drawn
