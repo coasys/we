@@ -1293,7 +1293,7 @@ export const contextData: ContextData = {
         { name: 'onSelectionChange', type: '((ids: string[]) => void)', optional: true },
         {
           name: 'onNodeDragEnd',
-          type: '((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void)',
+          type: '((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; cards: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void)',
           optional: true,
         },
         {
