@@ -24,6 +24,7 @@ import { provideChromeBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
 import { graphModuleFunctions, hostSourceBag } from '@shared/sources';
+import { createLayoutStore, type LayoutStore } from '@shared/stores/LayoutStore';
 import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
 import { EdgeLanes } from '@solid/components/EdgeLanes';
 import { PanelHost } from '@solid/components/PanelHost';
@@ -32,7 +33,6 @@ import { MissingMarker, PresentPart } from '@solid/components/PartFrame';
 import { injectDSInteropStyles } from '@solid/dsInterop';
 import { askBeforeLeaving } from '@solid/layouts/askBeforeLeaving';
 import { chromeComponentRegistry, componentRegistry } from '@solid/registries/componentRegistry';
-import { shellHost } from '@solid/stores/hostState';
 import { StoreRegistryContext } from '@solid/stores/useStore';
 import { buildRoutes } from '@solid/utils/buildRoutes';
 import { Router, useNavigate } from '@solidjs/router';
@@ -1161,22 +1161,23 @@ function dockProbeOpen(id: string): void {
  * A shell store, composed as the host composes it, with what `render` builds reading it through
  * `useStore` as the app's components do.
  */
-function withShellStore(build: (shellStore: ShellStore) => JSX.Element): JSX.Element {
+function withShellStore(build: (shellStore: ShellStore & LayoutStore) => JSX.Element): JSX.Element {
   const shellStore = createShellStore({
     reactivity: solidReactivity,
     platform: createBrowserPlatform(),
-    host: shellHost,
     prompts: createHostPrompts(solidReactivity),
   });
+  const layoutStore = createLayoutStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), shellStore });
+  const both = { ...shellStore, ...layoutStore };
   return createComponent(StoreRegistryContext.Provider, {
-    value: { shellStore },
+    value: { shellStore, layoutStore },
     get children() {
-      return createComponent(() => build(shellStore), {});
+      return createComponent(() => build(both), {});
     },
   });
 }
 
-let dockProbeShell: ShellStore | undefined;
+let dockProbeShell: (ShellStore & LayoutStore) | undefined;
 function dockProbe(panels: DockProbePanel[]): void {
   // A clean arrangement: what an earlier probe left stored (a stowed lane, a dragged card) is not this one's.
   for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
@@ -1232,10 +1233,11 @@ function dockProbe(panels: DockProbePanel[]): void {
     releaseKeys();
     dockProbeShell = undefined;
   });
-  const Chrome = (shellStore: ShellStore) => {
+  const Chrome = (shellStore: ShellStore & LayoutStore) => {
+    const layoutStore = shellStore;
     dockProbeShell = shellStore;
     // Wrapped as the app wraps chrome's stores, so an expression reads a member's value, not its accessor.
-    const bag = buildTemplateBag({ shellStore } as never, { grants: CHROME_TIER }) as never;
+    const bag = buildTemplateBag({ shellStore, layoutStore } as never, { grants: CHROME_TIER }) as never;
     provideChromeBag(bag);
     const frames = entries.map((entry) =>
       RenderSchema({
@@ -1252,7 +1254,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     space.id = 'probe-space';
     space.style.position = 'fixed';
     createEffect(() => {
-      const inset = shellStore.contentInset();
+      const inset = layoutStore.contentInset();
       Object.assign(space.style, {
         left: `${inset.left}px`,
         right: `${inset.right}px`,
@@ -1614,7 +1616,6 @@ function leaveGuardProbe(): void {
   const shellStore = createShellStore({
     reactivity: solidReactivity,
     platform: createBrowserPlatform(),
-    host: shellHost,
     prompts: createHostPrompts(solidReactivity),
   });
   const leaveGuards = createLeaveGuards();

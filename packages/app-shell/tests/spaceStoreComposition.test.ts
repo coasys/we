@@ -97,6 +97,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           revealDock: () => {},
           toggleModulePanel: () => {},
         } as never,
+        layoutStore: {
+          dockGeometry: () => ({}),
+          revealDock: () => {},
+          toggleModulePanel: () => {},
+        },
         templateStore: {
           appTemplate: () => null,
           preloadSpaceTemplates: () => Promise.resolve(),

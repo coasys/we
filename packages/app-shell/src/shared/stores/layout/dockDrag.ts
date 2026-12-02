@@ -2,7 +2,7 @@
  * Dragging a panel: moving it by its titlebar, tearing a tab out of a stack, resizing it by an edge or
  * a lane's boundary, and the targets a drag is offered while it is in the air. Each gesture settles
  * through the docks' own actions (`insertDock`, `stackDock`, `insertHome`, `breakOut`).
- * Part of `ShellStore` — see `../ShellStore.ts`.
+ * Part of `LayoutStore` — see `../LayoutStore.ts`.
  */
 import {
   displaces,
@@ -30,7 +30,7 @@ import {
   unlaned,
 } from '@shared/kernels/dockLayout';
 import { dockRegistry, dockTitle } from '@shared/registries/dockRegistry';
-import { HOME_SECTION_ATTR, homeLanes } from '@shared/registries/homeLanes';
+import { HOME_SECTION_ATTR } from '@shared/registries/homeLanes';
 import { declaredPanelOf } from '@shared/registries/panelInstances';
 import { DRAGGING_ATTR } from '@we/drag';
 import { type DockEdge } from '@we/module-shared';
@@ -38,18 +38,20 @@ import { type ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
 import type { PlatformPort } from '../../platform/port';
-import { type ShellStore } from '../ShellStore';
-import { type ShellArrangement } from './arrangement';
-import { type ShellDocks } from './docks';
+import type { LayoutFrames, LayoutStore } from '../LayoutStore';
+import { type LayoutArrangement } from './arrangement';
+import { type LayoutDocks } from './docks';
 import { dropSlotStyleOf } from './dockStyle';
 
-export function createShellDockDrag(deps: {
+export function createLayoutDockDrag(deps: {
   reactivity: ReactivityPort;
   /** The window a drag is followed on once its grip is gone, and the document's drag marks. */
   platform: Pick<PlatformPort, 'listen' | 'document' | 'elapsed'>;
-  arrangement: Pick<ShellArrangement, 'declarationFor' | 'placementKey' | 'placements' | 'raise' | 'writePlacement'>;
+  arrangement: Pick<LayoutArrangement, 'declarationFor' | 'placementKey' | 'placements' | 'raise' | 'writePlacement'>;
+  /** The outlets on screen, measured while a drag is on. */
+  host: Pick<LayoutFrames, 'homeLanes'>;
   docks: Pick<
-    ShellDocks,
+    LayoutDocks,
     | 'boxOnScreen'
     | 'dockBoxes'
     | 'dockRequests'
@@ -71,11 +73,12 @@ export function createShellDockDrag(deps: {
     | 'setStowPending'
     | 'stowPending'
     | 'viewport'
-  > & { members: Pick<ShellDocks['members'], 'breakOut' | 'insertDock' | 'insertHome' | 'stackDock'> };
+  > & { members: Pick<LayoutDocks['members'], 'breakOut' | 'insertDock' | 'insertHome' | 'stackDock'> };
 }) {
   const { reactivity, platform } = deps;
   const { memo, effect } = reactivity;
   const { declarationFor, placementKey, placements, raise, writePlacement } = deps.arrangement;
+  const { homeLanes } = deps.host;
   const {
     boxOnScreen,
     dockBoxes,
@@ -309,7 +312,7 @@ export function createShellDockDrag(deps: {
   };
 
   const members: Pick<
-    ShellStore,
+    LayoutStore,
     | 'dockResizing'
     | 'beginDockResize'
     | 'resizeDock'
@@ -959,4 +962,4 @@ export function createShellDockDrag(deps: {
   return { members };
 }
 
-export type ShellDockDrag = ReturnType<typeof createShellDockDrag>;
+export type LayoutDockDrag = ReturnType<typeof createLayoutDockDrag>;

@@ -65,6 +65,7 @@ export interface HostWiring {
     | 'recordStore'
     | 'sessionStore'
     | 'shapeStore'
+    | 'layoutStore'
     | 'shellStore'
     | 'templateStore'
     | 'themeStore'
@@ -76,7 +77,17 @@ export interface HostWiring {
 
 /** Make every hand-over between the composed stores, and every registration they need. */
 export function wireHost({ reactivity, toasts, appearance, stores, lends, operations }: HostWiring): void {
-  const { appStore, chatStore, editorStore, recordStore, sessionStore, shapeStore, shellStore, templateStore } = stores;
+  const {
+    appStore,
+    chatStore,
+    editorStore,
+    layoutStore,
+    recordStore,
+    sessionStore,
+    shapeStore,
+    shellStore,
+    templateStore,
+  } = stores;
   const { themeStore } = stores;
   const { space } = lends;
   // A registration with the process's registries, taken away with this composition and no other.
@@ -95,14 +106,14 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
     agent's records from reach. Both are composed before the session that knows.
   */
   const agentDid = () => sessionStore.me()?.did;
-  shellStore.provideAgentDid(agentDid);
+  layoutStore.provideAgentDid(agentDid);
   chatStore.provideAgentDid(agentDid);
 
   // The shell cannot see the template on screen or a library to save into, for "save this
   // arrangement as a template": the template store's to lend.
   // Which ids are the app's own pages, so a template opening one by id opens it and nothing else.
   shellStore.provideAppPages((id) => !!templateStore.bundlePage(id));
-  shellStore.provideTemplateSaver({
+  layoutStore.provideTemplateSaver({
     current: () => templateStore.currentTemplate,
     save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
   });
@@ -116,8 +127,8 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
   */
   appearance.provideSpaceAppearance(space.appearance);
   appStore.provideInstalledModules(space.installedModules);
-  shellStore.provideDatasetOnScreen(space.datasetOnScreen);
-  shellStore.provideModuleGate(space.moduleGate);
+  layoutStore.provideDatasetOnScreen(space.datasetOnScreen);
+  layoutStore.provideModuleGate(space.moduleGate);
   // The record layer's pickers offer the states this community has named, and content made on the
   // space's canvas, or with no other home, goes in the space's collection.
   bound(recordStore.provideVocabularies(space.vocabularies));

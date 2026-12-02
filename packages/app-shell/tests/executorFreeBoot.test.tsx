@@ -40,7 +40,7 @@ import { solidReactivity } from '@we/reactivity-solid';
 import { createEffect, createRoot, onCleanup } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { shellHost, spaceHost } from '../src/frameworks/solid/stores/hostState';
+import { spaceHost } from '../src/frameworks/solid/stores/hostState';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { isSpaceSelf, spaceSelfWhere } from '../src/shared/spaceSync';
 import { heldLive } from './liveRows';
@@ -299,6 +299,7 @@ import { createAppearance } from '../src/shared/stores/appearance';
 import { createAppStore } from '../src/shared/stores/AppStore';
 import { createChatStore } from '../src/shared/stores/ChatStore';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
+import { createLayoutStore } from '../src/shared/stores/LayoutStore';
 import { createModelAdminStore, type ModelAdminStore } from '../src/shared/stores/ModelAdminStore';
 import type { PolicyStore } from '../src/shared/stores/PolicyStore';
 import { createProfileStore, type ProfileStore } from '../src/shared/stores/ProfileStore';
@@ -344,10 +345,11 @@ function mountShell(): Stores {
     const backend = useBackend();
     const routeStore = createRouteStore({ reactivity: solidReactivity, platform });
     const prompts = createHostPrompts(solidReactivity);
-    const shellStore = createShellStore({ reactivity: solidReactivity, platform, host: shellHost, prompts });
-    // The signed-in DID is handed to Chat as well as Shell, so the chat store is built where the
+    const shellStore = createShellStore({ reactivity: solidReactivity, platform, prompts });
+    const layoutStore = createLayoutStore({ reactivity: solidReactivity, platform, shellStore });
+    // The signed-in DID is handed to Chat as well as the layout, so the chat store is built where the
     // composition builds it.
-    const chatStore = createChatStore({ reactivity: solidReactivity, platform, shellStore });
+    const chatStore = createChatStore({ reactivity: solidReactivity, platform, layoutStore });
     // The mocked platform supplies no `accounts`, so this is built in its web-degraded form — which
     // is what the profile write-through has to tolerate.
     const accountStore = createAccountStore({ reactivity: solidReactivity, platform, prompts });
@@ -463,6 +465,7 @@ function mountShell(): Stores {
       routeStore,
       templateStore,
       shellStore,
+      layoutStore,
       workflowWatches: createWorkflowWatches({ reactivity: solidReactivity, sessionStore, datasetStore }),
       administration: slot.administration,
     });
@@ -478,16 +481,16 @@ function mountShell(): Stores {
       theme store is a fake, so its named themes are too.
     */
     const agentDid = () => sessionStore.me()?.did;
-    shellStore.provideAgentDid(agentDid);
+    layoutStore.provideAgentDid(agentDid);
     chatStore.provideAgentDid(agentDid);
-    shellStore.provideTemplateSaver({
+    layoutStore.provideTemplateSaver({
       current: () => templateStore.currentTemplate,
       save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
     });
     appearance.provideSpaceAppearance(lends.appearance);
     appStore.provideInstalledModules(lends.installedModules);
-    shellStore.provideDatasetOnScreen(lends.datasetOnScreen);
-    shellStore.provideModuleGate(lends.moduleGate);
+    layoutStore.provideDatasetOnScreen(lends.datasetOnScreen);
+    layoutStore.provideModuleGate(lends.moduleGate);
     onCleanup(recordStore.provideVocabularies(lends.vocabularies));
     onCleanup(recordStore.provideContentHomes(lends.contentHomes));
     onCleanup(recordStore.provideSpaceRecord(lends.spaceRecord));

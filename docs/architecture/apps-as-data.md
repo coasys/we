@@ -277,7 +277,7 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
   judged against it, and the install prompt lists what they reach inside it. What an app's chrome
   needs of the host's — its views, the space's settings, the dialogs for a new space, the module
   launchers — is the `shell` contract; whether a panel covers the window, which an app's rail hides
-  for, is `shellStore.panelMaximised`, in `view-state`.
+  for, is `layoutStore.panelMaximised`, in `view-state`.
 - **What was agreed.** An installed app is drawn with `APP_TIER` cut to the groups the person agreed
   to at install (`BundleGrant.groups`), so an app that reaches further after a change nobody agreed to
   finds the rest absent. A built-in bundle is drawn at `APP_TIER` whole: the deployment chose it and

@@ -611,8 +611,6 @@ export const storeEntries: StoreEntry[] = [
       joinSpaceOpen: { type: 'boolean' },
       joinSpaceLink: { type: 'string' },
       pendingScreenSources: { type: 'array' },
-      collapsedLanes: { type: 'array' },
-      customisingLayout: { type: 'boolean' },
     },
     actions: [
       'openView',
@@ -623,9 +621,15 @@ export const storeEntries: StoreEntry[] = [
       'openJoinSpace',
       'chooseScreenSource',
       'scrollToId',
-      'toggleLane',
-      'setLaneCollapsed',
     ],
+  },
+  {
+    name: 'layoutStore',
+    state: {
+      collapsedLanes: { type: 'array' },
+      customisingLayout: { type: 'boolean' },
+    },
+    actions: ['toggleLane', 'setLaneCollapsed'],
   },
   {
     name: 'chatStore',
@@ -1776,16 +1780,48 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
       pendingLeave:
         "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
-      layoutPinned:
-        'Record<string, boolean> keyed by panel id — whether that panel has been dragged away from where meta.panels declared it. False for a panel no layout mentions, since there is nothing to go back to. Gate a "reset to layout" affordance on it rather than on a placement merely existing',
       createSpaceOpen:
         'boolean — the create-space modal is open. Shell state because more than one place opens it; bind the modal’s open prop to this and close it with setCreateSpaceOpen. A template opens it with shell.openCreateSpace',
       joinSpaceOpen:
         'boolean — the join-a-space dialog is open, where somebody pastes an address they were sent. Shell state for createSpaceOpen’s reason, opened from the same two places. It exists because a share link only opens itself on the web: a desktop build has no address bar and registers no protocol handler, so an address arriving by any other route needs somewhere to go',
       pendingScreenSources:
         'ScreenSource[] \u2014 the screens and windows the host is waiting for somebody to choose between ({ id, name, thumbnail }), or empty. Non-empty only on a desktop host whose OS draws no picker of its own, and only while a share is being asked for: on the web, on macOS 15+ and under a Wayland portal the OS or the browser asks instead',
+    },
+    actions: {
+      openModulePanel:
+        '(dockId: string): opens one of a module’s panels, by its dock id (`<moduleId>:<name>`). The host holds whether most panels are open, so this is where the flag lives; a module that owns its own flag is asked through the actions it named instead',
+      confirmDestructive:
+        '(): runs the destructive action the host is asking about. Host chrome only, for the reason pendingDestructive is: an action able to answer its own confirmation is the confirmation being skipped',
+      cancelDestructive: '(): refuses it. The waiting action resolves as though it had been blocked',
+      confirmJoin: '(): agrees to the join a template asked for, which then goes ahead. Host chrome only',
+      cancelJoin: '(): refuses it. The template’s call answers as a blocked one and nothing changes',
+      confirmLeave:
+        '(): leaves: the navigation the leave prompt held goes ahead, and the guarded work is lost. Host chrome only',
+      cancelLeave:
+        '(): stays: the held navigation is dropped, and the page and what was typed in it are left as they were',
+      openView:
+        '(id: string, path?: string): opens a view above everything by id, optionally at a route inside it — the overlay keeps its own memory router, so this never touches the browser URL. An id that is neither the host\u2019s view nor one of the app\u2019s pages opens nothing. A template calls it as shell.openView, with the id alone',
+      setCreateSpaceOpen:
+        '(open: boolean): opens or closes the create-space modal — what the dialog closes itself by. Shell state rather than a page\u2019s $localState because more than one place opens it — the settings page and the sidebar\u2019s spaces group — and a page-scoped flag could only be set from inside that page',
+      openCreateSpace: '(): opens the create-space modal. A template calls it as shell.openCreateSpace',
+      setJoinSpaceOpen:
+        '(open: boolean): opens or closes the join-a-space dialog, where somebody pastes an address they were sent — what the dialog closes itself by. Asking for the dialog is not joining anything — navigation.joinSpace is where that decision is taken and keeps its own grant',
+      openJoinSpace:
+        '(link?: string): opens the join-a-space dialog, holding the address given. A template calls it as shell.openJoinSpace',
+      chooseScreenSource:
+        '(sourceId: string): answers the host\u2019s "which screen do you want to share" with one of pendingScreenSources, or an empty id to cancel \u2014 which the page receives as the same refusal a browser\u2019s own picker gives when dismissed. Host chrome only: a `getDisplayMedia` is outstanding the whole time the prompt is up',
+      closeView: '(): closes the currently open shell overlay',
+      openSpaceSettings:
+        '(tab?: string, focus?: string): opens that panel, on a tab and about a record when given them, without closing it again. For a control that sits on the very fields it leads to (the About view\u2019s pencil), where a toggle would break the promise to show them',
+      closeSpaceSettings: '(): closes the space-settings panel',
+    },
+  },
+  layoutStore: {
+    state: {
+      layoutPinned:
+        'Record<string, boolean> keyed by panel id — whether that panel has been dragged away from where meta.panels declared it. False for a panel no layout mentions, since there is nothing to go back to. Gate a "reset to layout" affordance on it rather than on a placement merely existing',
       dockGeometry:
-        "Record<dockId, DockGeometry> — every registered panel's resolved box (top, left, width, height, edge, mode) and its state — hidden behind another tab, collapsed to its bar, stowed in a lane collapsed to its edge, and which of those its titlebar may offer (canCollapse, canStow). Read a field as { $: \"shellStore.dockGeometry['<id>'].<field>\" } — by index, since a dock id holds a colon; the frame a panel is wrapped in binds its geometry this way so a move rewrites props rather than remounting",
+        "Record<dockId, DockGeometry> — every registered panel's resolved box (top, left, width, height, edge, mode) and its state — hidden behind another tab, collapsed to its bar, stowed in a lane collapsed to its edge, and which of those its titlebar may offer (canCollapse, canStow). Read a field as { $: \"layoutStore.dockGeometry['<id>'].<field>\" } — by index, since a dock id holds a colon; the frame a panel is wrapped in binds its geometry this way so a move rewrites props rather than remounting",
       contentInset:
         '{ top, right, bottom, left } in pixels — what the content viewport gives up to panels that displace it. Read it to keep your own fixed chrome clear of docked panels',
       coveredInset:
@@ -1858,8 +1894,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): puts every panel away at once, or brings them all back exactly as they were — hidden, never unmounted, with the content given their room while they are away. Does nothing while a shell overlay is up, when the panels are away already. Asking for one panel (revealDock, a rail launcher) brings them all back',
       toggleStowLane:
         "(id: string): collapses the whole displacing lane this panel is in to a strip at its edge naming its panels, or opens it again. Every panel keeps its size, which tab is showing and whether it is folded; the content is hidden, never unmounted. Offered on the lane's first titlebar — read dockGeometry[id].canStow — and a press anywhere on the strip opens it",
-      openModulePanel:
-        '(dockId: string): opens one of a module’s panels, by its dock id (`<moduleId>:<name>`). The host holds whether most panels are open, so this is where the flag lives; a module that owns its own flag is asked through the actions it named instead',
       closeModulePanel:
         '(dockId: string): closes one of a module’s panels. What the titlebar’s close button calls for a host-owned panel',
       toggleModulePanel:
@@ -1876,27 +1910,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(id: string, lane: string, position: number): drops a panel into a home lane at that position along it, renumbering the lane. Only a template's own sections land in one, and only where the lane's `accepts` allows",
       saveArrangementAsTemplate:
         '(): saves the arrangement on screen as a template of your own — a copy of the schema with the resolved placements written into its meta.panels and nothing else changed. The explicit bridge from arranging to authoring. Resolves true on success. Pair with layoutDirty',
-      confirmDestructive:
-        '(): runs the destructive action the host is asking about. Host chrome only, for the reason pendingDestructive is: an action able to answer its own confirmation is the confirmation being skipped',
-      cancelDestructive: '(): refuses it. The waiting action resolves as though it had been blocked',
-      confirmJoin: '(): agrees to the join a template asked for, which then goes ahead. Host chrome only',
-      cancelJoin: '(): refuses it. The template’s call answers as a blocked one and nothing changes',
-      confirmLeave:
-        '(): leaves: the navigation the leave prompt held goes ahead, and the guarded work is lost. Host chrome only',
-      cancelLeave:
-        '(): stays: the held navigation is dropped, and the page and what was typed in it are left as they were',
-      openView:
-        '(id: string, path?: string): opens a view above everything by id, optionally at a route inside it — the overlay keeps its own memory router, so this never touches the browser URL. An id that is neither the host\u2019s view nor one of the app\u2019s pages opens nothing. A template calls it as shell.openView, with the id alone',
-      setCreateSpaceOpen:
-        '(open: boolean): opens or closes the create-space modal — what the dialog closes itself by. Shell state rather than a page\u2019s $localState because more than one place opens it — the settings page and the sidebar\u2019s spaces group — and a page-scoped flag could only be set from inside that page',
-      openCreateSpace: '(): opens the create-space modal. A template calls it as shell.openCreateSpace',
-      setJoinSpaceOpen:
-        '(open: boolean): opens or closes the join-a-space dialog, where somebody pastes an address they were sent — what the dialog closes itself by. Asking for the dialog is not joining anything — navigation.joinSpace is where that decision is taken and keeps its own grant',
-      openJoinSpace:
-        '(link?: string): opens the join-a-space dialog, holding the address given. A template calls it as shell.openJoinSpace',
-      chooseScreenSource:
-        '(sourceId: string): answers the host\u2019s "which screen do you want to share" with one of pendingScreenSources, or an empty id to cancel \u2014 which the page receives as the same refusal a browser\u2019s own picker gives when dismissed. Host chrome only: a `getDisplayMedia` is outstanding the whole time the prompt is up',
-      closeView: '(): closes the currently open shell overlay',
       resetDockToLayout:
         '(panelId: string): puts a panel back where meta.panels asked for it, forgetting where it was dragged. Forgets rather than rewrites, so the panel keeps following the layout afterwards \u2014 including when the template changes it. Pair with layoutPinned',
       saveLayout:
@@ -1904,9 +1917,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       applyLayout:
         '(name: string): puts the arrangement back to a saved layout. What the layout does not mention returns to what meta.panels declared, exactly as a reset would leave it',
       deleteLayout: '(name: string): forgets a saved layout',
-      openSpaceSettings:
-        '(tab?: string, focus?: string): opens that panel, on a tab and about a record when given them, without closing it again. For a control that sits on the very fields it leads to (the About view\u2019s pencil), where a toggle would break the promise to show them',
-      closeSpaceSettings: '(): closes the space-settings panel',
     },
   },
   appStore: {

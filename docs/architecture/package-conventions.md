@@ -389,7 +389,7 @@ the first, and the shape the rest copy:
   composition in `shared/stores/`, with their parts in `stores/space/`, `stores/shell/`,
   `stores/records/`, `stores/template/` and `stores/runtime/` (split along the backend's ports: model
   administration, and the runtime's own); `WorkflowStore` and `InterpretationStore` are composed over `stores/workflow/` and `stores/interpretation/`. A part is a factory
-  (`createSpaceRoles(deps)`, `createShellDocks(deps)`, `createRecordCanvas(deps)`) returning the store
+  (`createPolicyRoles(deps)`, `createLayoutDocks(deps)`, `createRecordCanvas(deps)`) returning the store
   members it owns, typed as a `Pick` of the store's interface, and what later parts read; the
   composition builds them in order and spreads their members, so a template still reads one
   namespace (`spaceStore.x`, or a contract's, `spaceSettings.x`) and the template surface and contracts

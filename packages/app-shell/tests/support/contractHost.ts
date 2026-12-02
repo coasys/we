@@ -34,11 +34,8 @@ import { createFirstScreen, type FirstScreen } from '../../src/shared/firstScree
 import { plainLiveTemplates } from '../../src/shared/liveTemplate';
 import { createTestPlatform } from '../../src/shared/platform/testPlatform';
 import type { PlatformAdapter } from '../../src/shared/platform/types';
-import { createAppFrame } from '../../src/shared/registries/appFrame';
 import { DEFAULT_APP_ID } from '../../src/shared/registries/appTemplates';
-import { createLaneFrames } from '../../src/shared/registries/homeLanes';
 import { moduleRegistry } from '../../src/shared/registries/moduleRegistry';
-import { createPanelInstances } from '../../src/shared/registries/panelInstances';
 import { setTemplatePanels } from '../../src/shared/registries/templatePanels';
 import {
   buildTemplateBag,
@@ -744,9 +741,6 @@ export const neutralContractHost: ContractHostKit = {
     const [first, ...rest] = entries;
     const platform = createTestPlatform({ url: first });
     for (const entry of rest) platform.history.push(entry);
-    const { appFrame, appEdgeFrames } = createAppFrame(reactivity);
-    const { laneFrames } = createLaneFrames(reactivity);
-    const { publishPanelInstances } = createPanelInstances(reactivity);
     const ignore = () => {};
     return {
       reactivity,
@@ -755,7 +749,6 @@ export const neutralContractHost: ContractHostKit = {
       firstScreen: createFirstScreen({ signal: reactivity.signal }),
       credential: createCredential(reactivity),
       liveTemplates: plainLiveTemplates(reactivity),
-      shellHost: { appFrame, appEdgeFrames, laneFrames, publishPanelInstances },
       spaceHost: { signalOrder: createSignalOrder(reactivity) },
       close: () => {},
     };

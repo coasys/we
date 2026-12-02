@@ -350,7 +350,7 @@ export const sidebar: SchemaNode = {
     then: {
       type: 'Column',
       props: {
-        styles: { $: "shellStore.panelMaximised ? { display: 'none' } : null" },
+        styles: { $: "layoutStore.panelMaximised ? { display: 'none' } : null" },
       },
       children: [rail],
     },

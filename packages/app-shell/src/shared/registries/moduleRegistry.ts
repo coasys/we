@@ -299,7 +299,7 @@ function suppliedOrOwn(moduleId: string, dockId: string, dock: string, own: Sche
   return {
     type: '$if',
     props: {
-      condition: { $: `shellStore.panelSupplied['${dockId}']` },
+      condition: { $: `layoutStore.panelSupplied['${dockId}']` },
       then: { type: 'TemplatePanelBody', props: { moduleId, dock } },
       /*
         The module's own composition, marked as the module's.
@@ -660,7 +660,7 @@ export const moduleRegistry = {
         // The module's own close where it owns the flag; the host's where it does not. A panel that
         // owns its flag and names no close gets no button, as before.
         ...(controls.hostOwned
-          ? { closeAction: { $invoke: 'shellStore.closeModulePanel', args: [dockId] } }
+          ? { closeAction: { $invoke: 'layoutStore.closeModulePanel', args: [dockId] } }
           : panel.close
             ? { close: panel.close }
             : {}),

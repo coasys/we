@@ -1232,6 +1232,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     pendingScreenSources: state('host-layout'),
     chooseScreenSource: action('host-layout'),
     /*
+      The host's prompt before a template's join, `host-layout` for the destructive prompt's reason:
+      chrome draws it (`JoinPrompt.schema.ts`), and nothing a stranger draws may read or answer it.
+    */
+    pendingJoin: state('host-layout'),
+    confirmJoin: action('host-layout'),
+    cancelJoin: ambient('host-layout'),
+    requestJoin: WIRING,
+    /*
       The host's delete confirmation.
 
       `wiring` for all four, deliberately, and this is the one classification in the file where
@@ -1246,35 +1254,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       bag — so these must appear in the chrome tier too, and `wiring` would exclude them from both.
       They are `host-layout`, the group chrome-only surfaces already live in.
     */
-    /*
-      Which modules' chrome is live here, `SpaceStore`'s answer, handed over by the composition — see
-      `ShellStore.moduleGate`.
-
-      Wiring in the strictest sense: it is one store handing another an answer it cannot compute,
-      and a template able to call it could make every module's panel claim room it is not using.
-    */
-    provideModuleGate: WIRING,
-    /*
-      Which space a space-bound chat belongs to, `SpaceStore`'s answer — the same hand-off as
-      `provideModuleGate` above, and wiring for the same reason: a template able to call it could
-      show a space's chat anywhere, or nowhere.
-    */
-    provideDatasetOnScreen: WIRING,
-    /*
-      Who the kept panel instances belong to, `SessionStore`'s answer — the same hand-off as
-      `provideDatasetOnScreen` above, and wiring for the same reason: a template able to call it could
-      read another agent's records as its own.
-    */
-    provideAgentDid: WIRING,
-    provideTemplateSaver: WIRING,
-    /*
-      The host's prompt before a template's join, `host-layout` for the destructive prompt's reason:
-      chrome draws it (`JoinPrompt.schema.ts`), and nothing a stranger draws may read or answer it.
-    */
-    pendingJoin: state('host-layout'),
-    confirmJoin: action('host-layout'),
-    cancelJoin: ambient('host-layout'),
-    requestJoin: WIRING,
     pendingDestructive: state('host-layout'),
     confirmDestructive: action('host-layout'),
     cancelDestructive: action('host-layout'),
@@ -1307,11 +1286,40 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     openSpaceSettings: action('navigation'),
     closeSpaceSettings: ambient('navigation'),
     // Where the host should put that panel — read by the dock resolver in TypeScript, never by a
-    // schema, which addresses a dock through `shellStore.dockGeometry` instead.
+    // schema, which addresses a dock through `layoutStore.dockGeometry` instead.
     spaceSettingsEdge: WIRING,
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
+  },
+
+  /*
+    The app's furniture: its panels and docks and how they are arranged. A store of its own, the one
+    dock store, but no grant of its own: each member keeps the group it had (`host-layout`, the
+    space tier's own view of its panels in `view-state`).
+  */
+  layoutStore: {
+    /*
+      Which modules' chrome is live here, `SpaceStore`'s answer, handed over by the composition — see
+      `LayoutStore.moduleGate`.
+
+      Wiring in the strictest sense: it is one store handing another an answer it cannot compute,
+      and a template able to call it could make every module's panel claim room it is not using.
+    */
+    provideModuleGate: WIRING,
+    /*
+      Which space a space-bound chat belongs to, `SpaceStore`'s answer — the same hand-off as
+      `provideModuleGate` above, and wiring for the same reason: a template able to call it could
+      show a space's chat anywhere, or nowhere.
+    */
+    provideDatasetOnScreen: WIRING,
+    /*
+      Who the kept panel instances belong to, `SessionStore`'s answer — the same hand-off as
+      `provideDatasetOnScreen` above, and wiring for the same reason: a template able to call it could
+      read another agent's records as its own.
+    */
+    provideAgentDid: WIRING,
+    provideTemplateSaver: WIRING,
 
     /*
       The app's own furniture — and `host-layout` exists because of a wrong guess here.
@@ -1319,8 +1327,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       These were `WIRING`, on the reasoning that dock geometry is "the host's layout arithmetic,
       driven by a resize handle it owns". The arithmetic is the host's; the handle is not code. Docks
       are built as *schema* by `dockRegistry.dockFrame` — the geometry arrives through
-      `{ $: 'shellStore.dockGeometry.<id>.<field>' }` and the drag through
-      `{ $invoke: 'shellStore.beginDockResize' }` — so marking them wiring removed them from every
+      `{ $: 'layoutStore.dockGeometry.<id>.<field>' }` and the drag through
+      `{ $invoke: 'layoutStore.beginDockResize' }` — so marking them wiring removed them from every
       bag, chrome's included. Every docked panel rendered as empty space with no resize rail.
 
       That is the gap `WIRING` had: it conflated "no schema may have this" with "no *template* may
@@ -1461,6 +1469,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     },
     closePanel: ambient('view-state'),
     panelInstances: state('view-state'),
+    // The frames, the panel instances and the outlets the host's own components declare and read.
+    appFrame: WIRING,
+    declareAppFrame: WIRING,
+    appEdgeFrames: WIRING,
+    declareAppEdges: WIRING,
+    laneFrames: WIRING,
+    declareLaneFrame: WIRING,
+    panelInstancesById: WIRING,
+    registerHomeLane: WIRING,
+    narrowViewport: WIRING,
   },
 
   presenceStore: {
@@ -1682,7 +1700,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   */
   chatStore: {
     sheet: WIRING,
-    isNarrow: WIRING,
     /*
       The rewrite `chatRequest` names: a template's `draft` fills the composer rather than sending
       — only a person's Send sends a question — and its `datasetId` is the space on screen
@@ -1741,12 +1758,13 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
   },
   viewState: {
-    shellStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel', 'scrollToId'],
+    layoutStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel'],
+    shellStore: ['scrollToId'],
     clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   layout: {
-    shellStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
+    layoutStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
   },
   presence: {
     presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],

@@ -93,7 +93,7 @@ describe("a space's views", () => {
  * Every bundled feature module's chrome.
  *
  * A module's bar, panel and launcher are schema exactly as a template is, and they name host store
- * members — `identity.memberDids`, `shellStore.toggleMaximiseDock`, `presence.peers`. Nothing
+ * members — `identity.memberDids`, `layoutStore.toggleMaximiseDock`, `presence.peers`. Nothing
  * checked them. `modules.<id>.…` is ungated by design (a module's own store is not in the manifest
  * and cannot be), so what is under test is the *host* members a module reaches for: a renamed one,
  * or one nobody classified, and the module's chrome quietly renders with a dead control in it.
@@ -182,8 +182,8 @@ describe('the chrome the shell renders', () => {
     );
     const paths = allowed.map((reference) => reference.path);
 
-    expect(paths).toContain('shellStore.beginDockResize');
-    expect(paths.some((path) => path.startsWith('shellStore.dockGeometry'))).toBe(true);
+    expect(paths).toContain('layoutStore.beginDockResize');
+    expect(paths.some((path) => path.startsWith('layoutStore.dockGeometry'))).toBe(true);
   });
 
   it('keeps the app furniture out of a space template', () => {
@@ -192,7 +192,7 @@ describe('the chrome the shell renders', () => {
       dockFrame({ id: 'call', edge: 'left' } as never, { type: 'Column' } as never),
       SPACE_TIER,
     );
-    expect(blocked.map((reference) => reference.path)).toContain('shellStore.beginDockResize');
+    expect(blocked.map((reference) => reference.path)).toContain('layoutStore.beginDockResize');
   });
 });
 

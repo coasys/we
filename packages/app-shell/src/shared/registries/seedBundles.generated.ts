@@ -61,7 +61,7 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'Column',
-                  props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+                  props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
                   children: [
                     {
                       type: 'Column',

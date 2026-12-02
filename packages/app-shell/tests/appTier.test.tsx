@@ -141,13 +141,17 @@ describe('an installed app’s bag', () => {
   });
 
   it('cannot read or answer the host’s own questions', () => {
-    const shellStore = { pendingDestructive: () => null, confirmDestructive: () => {}, panelMaximised: () => false };
-    const app = buildStrangerBag({ shellStore }, APP_TIER, { destructive: async () => true, join: async () => true })
-      .shellStore as Record<string, unknown>;
+    const shellStore = { pendingDestructive: () => null, confirmDestructive: () => {} };
+    const layoutStore = { panelMaximised: () => false };
+    const bag = buildStrangerBag({ shellStore, layoutStore }, APP_TIER, {
+      destructive: async () => true,
+      join: async () => true,
+    });
+    const app = bag.shellStore as Record<string, unknown>;
     expect(app.pendingDestructive).toBeUndefined();
     expect(app.confirmDestructive).toBeUndefined();
     // What it needs to hide its own rail under a maximised panel, it still has.
-    expect(app.panelMaximised).toBeDefined();
+    expect((bag.layoutStore as Record<string, unknown>).panelMaximised).toBeDefined();
   });
 
   it('reads the person’s spaces, and never how to reach one from outside', () => {

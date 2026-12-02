@@ -73,7 +73,6 @@ import { drawRecordForm } from '../components/RecordFormHost';
 import { registerRecordGhost } from '../drag/recordGhost';
 import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
-import { appFrame, declareAppEdges, declareAppFrame } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { buildRoutes } from '../utils/buildRoutes';
 import { usePlatform } from './PlatformProvider';
@@ -106,6 +105,7 @@ export default function TemplateProvider() {
   const leaveGuards = useStore('leaveGuards');
   const platform = usePlatform();
   const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const chatStore = useStore('chatStore');
   const presenceStore = useStore('presenceStore');
   const interpretationStore = useStore('interpretationStore');
@@ -126,12 +126,12 @@ export default function TemplateProvider() {
   // Both follow the app's frame, which the app template declares (`meta.frame`): a frame with no rail
   // publishes no rail width, so nothing keeps clear of a rail that is not there.
   // The bands the app's chrome holds, as it declares them — what panels dock against.
-  createEffect(() => declareAppFrame(templateStore.appTemplate().meta?.frame));
+  createEffect(() => layoutStore.declareAppFrame(templateStore.appTemplate().meta?.frame));
   // And how its edges frame the panels pushing the content aside there (`meta.edges`).
-  createEffect(() => declareAppEdges(templateStore.appTemplate().meta?.edges));
+  createEffect(() => layoutStore.declareAppEdges(templateStore.appTemplate().meta?.edges));
 
   createEffect(() => {
-    const frame = appFrame();
+    const frame = layoutStore.appFrame();
     document.documentElement.style.setProperty('--we-sidebar-width', `${frame.left}px`);
     document.documentElement.style.setProperty('--we-chrome-rail-width', `${frame.right}px`);
   });
@@ -480,6 +480,7 @@ export default function TemplateProvider() {
     templateStore,
     routeStore,
     shellStore,
+    layoutStore,
     chatStore,
     presenceStore,
     interpretationStore,

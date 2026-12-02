@@ -270,7 +270,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
             // Out of the way while a panel covers the window, without forgetting what it held.
             {
               type: 'Column',
-              props: { display: { $: "shellStore.panelMaximised ? 'none' : 'flex'" } },
+              props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
               children: [rail],
             },
             // Not inside the rail's column: the first run covers the whole window, a maximised panel

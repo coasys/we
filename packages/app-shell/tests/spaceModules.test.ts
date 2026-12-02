@@ -94,7 +94,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             defaultTemplateId: () => '',
             currentTemplate: { type: 'Column' },
           } as never,
-          shellStore: {
+          layoutStore: {
             dockGeometry: () => ({}),
             revealDock: () => {},
             toggleModulePanel: () => {},

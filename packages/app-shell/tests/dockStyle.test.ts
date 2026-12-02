@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PANEL_LAYER_BASE } from '../src/shared/kernels/dockLayout';
-import { dockStyleOf, dropSlotStyleOf } from '../src/shared/stores/shell/dockStyle';
+import { dockStyleOf, dropSlotStyleOf } from '../src/shared/stores/layout/dockStyle';
 
 describe('dockStyleOf', () => {
   it('writes each length in pixels and the rank as a z-index, and leaves the rest', () => {

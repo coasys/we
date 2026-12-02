@@ -287,11 +287,11 @@ function appsSection(): SchemaNode {
  * Not currently placed — see {@link LAYOUTS_READY}.
  */
 function layoutsSection(): SchemaNode {
-  const rows = { $: 'shellStore.layoutNames' };
+  const rows = { $: 'layoutStore.layoutNames' };
   return {
     type: '$if',
     props: {
-      condition: { $: 'count(shellStore.layoutNames) || layout.layoutDirty' },
+      condition: { $: 'count(layoutStore.layoutNames) || layout.layoutDirty' },
       then: {
         type: 'Column',
         props: { gap: '100' },
@@ -308,13 +308,13 @@ function layoutsSection(): SchemaNode {
               pickerRow({
                 icon: 'bookmark-simple',
                 label: { $: 'layout' },
-                selected: { $: 'layout == shellStore.activeLayout' },
-                select: { $invoke: 'shellStore.applyLayout', args: [{ $: 'layout' }] },
+                selected: { $: 'layout == layoutStore.activeLayout' },
+                select: { $invoke: 'layoutStore.applyLayout', args: [{ $: 'layout' }] },
                 actions: [
                   {
                     icon: 'trash',
                     tooltip: 'Forget this layout',
-                    onClick: { $invoke: 'shellStore.deleteLayout', args: [{ $: 'layout' }] },
+                    onClick: { $invoke: 'layoutStore.deleteLayout', args: [{ $: 'layout' }] },
                   },
                 ],
               }),
@@ -358,7 +358,7 @@ function layoutsSection(): SchemaNode {
                   width: '100%',
                   ax: 'start',
                   gap: '200',
-                  onClick: [{ $invoke: 'shellStore.saveArrangementAsTemplate' }, closeTemplatePicker],
+                  onClick: [{ $invoke: 'layoutStore.saveArrangementAsTemplate' }, closeTemplatePicker],
                 },
                 children: [
                   { type: 'we-icon', props: { name: 'git-fork' } },
@@ -397,7 +397,7 @@ function saveLayoutDialog(): SchemaNode {
                 props: {
                   size: 'sm',
                   disabled: { $: '!local.layoutName' },
-                  onClick: [{ $invoke: 'shellStore.saveLayout', args: [{ $: 'local.layoutName' }] }, close],
+                  onClick: [{ $invoke: 'layoutStore.saveLayout', args: [{ $: 'local.layoutName' }] }, close],
                 },
                 children: ['Save'],
               },

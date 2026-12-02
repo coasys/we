@@ -2188,18 +2188,6 @@
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.provideModuleGate": {
-      "wiring": true
-    },
-    "shellStore.provideDatasetOnScreen": {
-      "wiring": true
-    },
-    "shellStore.provideAgentDid": {
-      "wiring": true
-    },
-    "shellStore.provideTemplateSaver": {
-      "wiring": true
-    },
     "shellStore.pendingJoin": {
       "group": "host-layout",
       "kind": "state"
@@ -2278,268 +2266,280 @@
     "shellStore.takePendingPath": {
       "wiring": true
     },
-    "shellStore.dockGeometry": {
+    "layoutStore.provideModuleGate": {
+      "wiring": true
+    },
+    "layoutStore.provideDatasetOnScreen": {
+      "wiring": true
+    },
+    "layoutStore.provideAgentDid": {
+      "wiring": true
+    },
+    "layoutStore.provideTemplateSaver": {
+      "wiring": true
+    },
+    "layoutStore.dockGeometry": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.contentInset": {
+    "layoutStore.contentInset": {
       "wiring": true
     },
-    "shellStore.coveredInset": {
+    "layoutStore.coveredInset": {
       "wiring": true
     },
-    "shellStore.dockResizing": {
+    "layoutStore.dockResizing": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.panelMaximised": {
+    "layoutStore.panelMaximised": {
       "group": "view-state",
       "kind": "state"
     },
-    "shellStore.beginDockResize": {
+    "layoutStore.beginDockResize": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.resizeDock": {
+    "layoutStore.resizeDock": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.resizeColumn": {
+    "layoutStore.resizeColumn": {
       "wiring": true
     },
-    "shellStore.endDockResize": {
+    "layoutStore.endDockResize": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.dockPlacement": {
+    "layoutStore.dockPlacement": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.movingDock": {
+    "layoutStore.movingDock": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.activeSnap": {
+    "layoutStore.activeSnap": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.snapTargets": {
+    "layoutStore.snapTargets": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.insertSlots": {
+    "layoutStore.insertSlots": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.activeInsert": {
+    "layoutStore.activeInsert": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.dragGhost": {
+    "layoutStore.dragGhost": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.insertDock": {
+    "layoutStore.insertDock": {
       "wiring": true
     },
-    "shellStore.beginDockMove": {
+    "layoutStore.beginDockMove": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.raiseDock": {
+    "layoutStore.raiseDock": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.laneSections": {
+    "layoutStore.laneSections": {
       "wiring": true
     },
-    "shellStore.panelFrames": {
+    "layoutStore.panelFrames": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.edgeLanes": {
+    "layoutStore.edgeLanes": {
       "wiring": true
     },
-    "shellStore.setSectionGrow": {
+    "layoutStore.setSectionGrow": {
       "wiring": true
     },
-    "shellStore.panelDeclaration": {
+    "layoutStore.panelDeclaration": {
       "wiring": true
     },
-    "shellStore.seatFront": {
+    "layoutStore.seatFront": {
       "wiring": true
     },
-    "shellStore.moveDock": {
+    "layoutStore.moveDock": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.beginTabDrag": {
+    "layoutStore.beginTabDrag": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.moveTab": {
+    "layoutStore.moveTab": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.endTabDrag": {
+    "layoutStore.endTabDrag": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.endDockMove": {
+    "layoutStore.endDockMove": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.snapDock": {
+    "layoutStore.snapDock": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.toggleMaximiseDock": {
+    "layoutStore.toggleMaximiseDock": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.fitDock": {
+    "layoutStore.fitDock": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.toggleDockDisplace": {
+    "layoutStore.toggleDockDisplace": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.toggleCollapseDock": {
+    "layoutStore.toggleCollapseDock": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.toggleStowLane": {
+    "layoutStore.toggleStowLane": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.revealDock": {
+    "layoutStore.revealDock": {
       "wiring": true
     },
-    "shellStore.closeModulePanel": {
+    "layoutStore.closeModulePanel": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.toggleModulePanel": {
+    "layoutStore.toggleModulePanel": {
       "wiring": true
     },
-    "shellStore.panelsHidden": {
+    "layoutStore.panelsHidden": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.hasPanels": {
+    "layoutStore.hasPanels": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.togglePanelsHidden": {
+    "layoutStore.togglePanelsHidden": {
       "group": "host-layout",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.breakOut": {
+    "layoutStore.breakOut": {
       "wiring": true
     },
-    "shellStore.returnHome": {
+    "layoutStore.returnHome": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.stackDock": {
+    "layoutStore.stackDock": {
       "wiring": true
     },
-    "shellStore.insertHome": {
+    "layoutStore.insertHome": {
       "wiring": true
     },
-    "shellStore.saveArrangementAsTemplate": {
+    "layoutStore.saveArrangementAsTemplate": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.layoutPinned": {
+    "layoutStore.layoutPinned": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.resetDockToLayout": {
+    "layoutStore.resetDockToLayout": {
       "group": "host-layout",
       "kind": "action"
     },
-    "shellStore.layoutDirty": {
+    "layoutStore.layoutDirty": {
       "group": "view-state",
       "kind": "state"
     },
-    "shellStore.panelSupplied": {
+    "layoutStore.panelSupplied": {
       "group": "host-layout",
       "kind": "state"
     },
-    "shellStore.resetTemplateLayout": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "shellStore.collapsedLanes": {
-      "group": "view-state",
-      "kind": "state"
-    },
-    "shellStore.toggleLane": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "shellStore.setLaneCollapsed": {
+    "layoutStore.resetTemplateLayout": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.laneWidth": {
-      "wiring": true
-    },
-    "shellStore.setLaneWidth": {
-      "wiring": true
-    },
-    "shellStore.customisingLayout": {
-      "group": "host-layout",
+    "layoutStore.collapsedLanes": {
+      "group": "view-state",
       "kind": "state"
     },
-    "shellStore.toggleCustomiseLayout": {
-      "wiring": true
-    },
-    "shellStore.layoutNames": {
-      "group": "host-layout",
-      "kind": "state"
-    },
-    "shellStore.activeLayout": {
-      "group": "host-layout",
-      "kind": "state"
-    },
-    "shellStore.saveLayout": {
-      "group": "host-layout",
-      "kind": "action"
-    },
-    "shellStore.applyLayout": {
-      "group": "host-layout",
-      "kind": "action"
-    },
-    "shellStore.deleteLayout": {
-      "group": "host-layout",
-      "kind": "action"
-    },
-    "shellStore.closeTemplatePanel": {
+    "layoutStore.toggleLane": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.openTemplatePanel": {
+    "layoutStore.setLaneCollapsed": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.openPanel": {
+    "layoutStore.laneWidth": {
+      "wiring": true
+    },
+    "layoutStore.setLaneWidth": {
+      "wiring": true
+    },
+    "layoutStore.customisingLayout": {
+      "group": "host-layout",
+      "kind": "state"
+    },
+    "layoutStore.toggleCustomiseLayout": {
+      "wiring": true
+    },
+    "layoutStore.layoutNames": {
+      "group": "host-layout",
+      "kind": "state"
+    },
+    "layoutStore.activeLayout": {
+      "group": "host-layout",
+      "kind": "state"
+    },
+    "layoutStore.saveLayout": {
+      "group": "host-layout",
+      "kind": "action"
+    },
+    "layoutStore.applyLayout": {
+      "group": "host-layout",
+      "kind": "action"
+    },
+    "layoutStore.deleteLayout": {
+      "group": "host-layout",
+      "kind": "action"
+    },
+    "layoutStore.closeTemplatePanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "layoutStore.openTemplatePanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "layoutStore.openPanel": {
       "group": "view-state",
       "kind": "action",
       "ambient": true,
@@ -2551,14 +2551,41 @@
         }
       }
     },
-    "shellStore.closePanel": {
+    "layoutStore.closePanel": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
-    "shellStore.panelInstances": {
+    "layoutStore.panelInstances": {
       "group": "view-state",
       "kind": "state"
+    },
+    "layoutStore.appFrame": {
+      "wiring": true
+    },
+    "layoutStore.declareAppFrame": {
+      "wiring": true
+    },
+    "layoutStore.appEdgeFrames": {
+      "wiring": true
+    },
+    "layoutStore.declareAppEdges": {
+      "wiring": true
+    },
+    "layoutStore.laneFrames": {
+      "wiring": true
+    },
+    "layoutStore.declareLaneFrame": {
+      "wiring": true
+    },
+    "layoutStore.panelInstancesById": {
+      "wiring": true
+    },
+    "layoutStore.registerHomeLane": {
+      "wiring": true
+    },
+    "layoutStore.narrowViewport": {
+      "wiring": true
     },
     "presenceStore.peers": {
       "group": "presence",
@@ -3042,9 +3069,6 @@
     "chatStore.sheet": {
       "wiring": true
     },
-    "chatStore.isNarrow": {
-      "wiring": true
-    },
     "chatStore.openChat": {
       "group": "view-state",
       "kind": "action",
@@ -3089,19 +3113,13 @@
       "spaceStore": ["mySpaces", "spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
-      "shellStore": [
-        "panelInstances",
-        "openTemplatePanel",
-        "closeTemplatePanel",
-        "openPanel",
-        "closePanel",
-        "scrollToId"
-      ],
+      "layoutStore": ["panelInstances", "openTemplatePanel", "closeTemplatePanel", "openPanel", "closePanel"],
+      "shellStore": ["scrollToId"],
       "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "layout": {
-      "shellStore": ["layoutDirty", "collapsedLanes", "toggleLane", "setLaneCollapsed", "resetTemplateLayout"]
+      "layoutStore": ["layoutDirty", "collapsedLanes", "toggleLane", "setLaneCollapsed", "resetTemplateLayout"]
     },
     "presence": {
       "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]

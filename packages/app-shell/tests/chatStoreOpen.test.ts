@@ -15,7 +15,6 @@ import type { ReactivityPort } from '@we/reactivity';
 import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NARROW_VIEWPORT_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { type ChatStore, createChatStore } from '../src/shared/stores/ChatStore';
 import { reactivityPorts } from './support/engines';
@@ -26,10 +25,22 @@ let port: ReactivityPort = solidReactivity;
 let platform: TestPlatform = createTestPlatform();
 const disposers: (() => void)[] = [];
 
-/** The chat store over a stand-in shell store, inside a root of its own as the host builds it. */
+/** Whether the window is narrow, as the layout store reads it: the test sets it. */
+let narrow = false;
+
+/** The chat store over a stand-in layout store, inside a root of its own as the host builds it. */
 function withStore(): ChatStore {
   let store!: ChatStore;
-  disposers.push(port.root(() => (store = createChatStore({ reactivity: port, platform, shellStore: { openPanel } }))));
+  disposers.push(
+    port.root(
+      () =>
+        (store = createChatStore({
+          reactivity: port,
+          platform,
+          layoutStore: { openPanel, narrowViewport: () => narrow },
+        })),
+    ),
+  );
   return store;
 }
 
@@ -43,6 +54,7 @@ describe.each(reactivityPorts)('the chat store, under %s', (_name, makePort) => 
   beforeEach(() => {
     port = makePort();
     platform = createTestPlatform();
+    narrow = false;
   });
 
   describe('opening a chat', () => {
@@ -152,30 +164,14 @@ describe.each(reactivityPorts)('the chat store, under %s', (_name, makePort) => 
   });
 
   describe('a narrow window', () => {
-    it('opens a sheet over the space instead of a panel, and follows the width as it changes', () => {
+    it('opens a sheet over the space instead of a panel', () => {
       const store = withStore();
-      const narrow: boolean[] = [];
-      disposers.push(port.root(() => port.effect(() => void narrow.push(store.isNarrow()))));
-
-      platform.resize({ width: NARROW_VIEWPORT_PX - 1, height: 900 });
-      expect(store.isNarrow()).toBe(true);
-      const seen = narrow.length;
-      // A resize that crosses nothing wakes nothing.
-      platform.resize({ width: NARROW_VIEWPORT_PX - 2, height: 900 });
-      expect(narrow.length).toBe(seen);
-
+      narrow = true;
       store.openChat({ datasetId: 'uuid-9', spaceName: 'Garden', prefill: 'about' });
       expect(openPanel).not.toHaveBeenCalled();
       expect(store.sheet()).toEqual({ datasetId: 'uuid-9', spaceName: 'Garden', prefill: 'about' });
       store.closeSheet();
       expect(store.sheet()).toBeNull();
-    });
-
-    it('stops following the width once its owner is disposed', () => {
-      const store = withStore();
-      disposers.splice(0).forEach((dispose) => dispose());
-      platform.resize({ width: NARROW_VIEWPORT_PX - 1, height: 900 });
-      expect(store.isNarrow()).toBe(false);
     });
   });
 });

@@ -7,21 +7,19 @@ import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import PanelLane from '../src/frameworks/solid/components/PanelLane';
-import { shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
-import { createShellStore } from '../src/shared/stores/ShellStore';
+import { shellAndLayout } from './support/shellPorts';
 
-function mountShellStore(): ShellStore {
-  let store!: ShellStore;
+function mountShellStore(): ShellStore & LayoutStore {
+  let store!: ShellStore & LayoutStore;
   render(() => {
-    store = createShellStore({
-      reactivity: solidReactivity,
+    store = shellAndLayout(solidReactivity, {
       platform: createBrowserPlatform(),
-      host: shellHost,
       prompts: createHostPrompts(solidReactivity),
     });
     return null;
@@ -115,16 +113,14 @@ describe('customising the layout', () => {
 */
 describe('a home lane folding', () => {
   function mountLane() {
-    let store!: ShellStore;
+    let store!: ShellStore & LayoutStore;
     const { container } = render(() => {
-      store = createShellStore({
-        reactivity: solidReactivity,
+      store = shellAndLayout(solidReactivity, {
         platform: createBrowserPlatform(),
-        host: shellHost,
         prompts: createHostPrompts(solidReactivity),
       });
       return (
-        <StoreRegistryContext.Provider value={{ shellStore: store }}>
+        <StoreRegistryContext.Provider value={{ shellStore: store, layoutStore: store }}>
           <PanelLane lane="side" width="280px" resize="end" />
         </StoreRegistryContext.Provider>
       );

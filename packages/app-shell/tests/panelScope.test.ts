@@ -130,7 +130,7 @@ describe('a template panel’s contents', () => {
       { type: 'TemplatePanelBody', props: { panelId: 'interpretation' } },
     );
 
-    expect(JSON.stringify(frame)).toContain('shellStore.beginDockMove');
+    expect(JSON.stringify(frame)).toContain('layoutStore.beginDockMove');
   });
 });
 

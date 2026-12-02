@@ -57,7 +57,7 @@ export const modulePanel: SchemaNode = moduleDockNode(
     float: 'float',
     min: 'min',
     aspect: 'aspect',
-    closeAction: { $invoke: 'shellStore.closeModulePanel', args: ['module:panel'] },
+    closeAction: { $invoke: 'layoutStore.closeModulePanel', args: ['module:panel'] },
   },
   'panel',
 );

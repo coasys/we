@@ -1,7 +1,7 @@
 /**
  * The panels an interface declares: its own become docks (and every instance of one), a module's are
  * opened while the interface asks for them, a template may open more instances, and the arrangement
- * on screen can be saved back as a template. Part of `ShellStore` — see `../ShellStore.ts`.
+ * on screen can be saved back as a template. Part of `LayoutStore` — see `../LayoutStore.ts`.
  */
 import { arrangedPanel, edgeOfSnap } from '@shared/kernels/dockLayout';
 import { isAppPanel } from '@shared/panelScope';
@@ -14,10 +14,10 @@ import { type ReactivityPort } from '@we/reactivity';
 import { hasGesture, type SchemaNode } from '@we/schema-shared';
 
 import type { PlatformPort } from '../../platform/port';
-import { type ShellStore, type TemplateSaver } from '../ShellStore';
-import { type ShellArrangement } from './arrangement';
-import { type ShellDocks } from './docks';
-import { type ShellViews } from './views';
+import type { LayoutStore, TemplateSaver } from '../LayoutStore';
+import type { ShellStore } from '../ShellStore';
+import { type LayoutArrangement } from './arrangement';
+import { type LayoutDocks } from './docks';
 
 /** Module ids already reported, so a memo re-running does not repeat itself every frame. */
 const ambiguousSupply = new Set<string>();
@@ -53,13 +53,13 @@ function warnAmbiguousSupply(moduleId: string, count: number): void {
   );
 }
 
-export function createShellTemplatePanels(deps: {
+export function createLayoutTemplatePanels(deps: {
   reactivity: ReactivityPort;
   /** The clock a panel's opening is stamped with. */
   platform: Pick<PlatformPort, 'now'>;
-  views: Pick<ShellViews, 'activeView' | 'setActiveView'>;
+  views: Pick<ShellStore, 'activeView' | 'closeView'>;
   arrangement: Pick<
-    ShellArrangement,
+    LayoutArrangement,
     | 'closedPanels'
     | 'declaredPanels'
     | 'dockIdFor'
@@ -70,15 +70,15 @@ export function createShellTemplatePanels(deps: {
     | 'writeInstances'
   >;
   docks: Pick<
-    ShellDocks,
+    LayoutDocks,
     'dockRegistryVersion' | 'dockRequests' | 'panelsHiddenByUser' | 'placementOf' | 'setPanelsHiddenByUser'
   > & {
-    members: Pick<ShellDocks['members'], 'revealDock'>;
+    members: Pick<LayoutDocks['members'], 'revealDock'>;
   };
 }) {
   const { reactivity } = deps;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
-  const { activeView, setActiveView } = deps.views;
+  const { activeView, closeView } = deps.views;
   const {
     closedPanels,
     declaredPanels,
@@ -313,7 +313,7 @@ export function createShellTemplatePanels(deps: {
   });
 
   const members: Pick<
-    ShellStore,
+    LayoutStore,
     | 'provideTemplateSaver'
     | 'saveArrangementAsTemplate'
     | 'openPanel'
@@ -410,7 +410,7 @@ export function createShellTemplatePanels(deps: {
         revealDock(id);
       } else {
         if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
-        if (activeView()) setActiveView('');
+        if (activeView()) closeView();
         raise(id);
       }
       return id;
@@ -471,4 +471,4 @@ export function createShellTemplatePanels(deps: {
   return { members };
 }
 
-export type ShellTemplatePanels = ReturnType<typeof createShellTemplatePanels>;
+export type LayoutTemplatePanels = ReturnType<typeof createLayoutTemplatePanels>;

@@ -6397,11 +6397,11 @@
         "holdReactionOrder"
       ],
       "homes": {
-        "panelInstances": "shellStore",
-        "openTemplatePanel": "shellStore",
-        "closeTemplatePanel": "shellStore",
-        "openPanel": "shellStore",
-        "closePanel": "shellStore",
+        "panelInstances": "layoutStore",
+        "openTemplatePanel": "layoutStore",
+        "closeTemplatePanel": "layoutStore",
+        "openPanel": "layoutStore",
+        "closePanel": "layoutStore",
         "scrollToId": "shellStore",
         "clocks": "clockStore",
         "play": "clockStore",
@@ -6459,11 +6459,11 @@
       },
       "actions": ["toggleLane", "setLaneCollapsed", "resetTemplateLayout"],
       "homes": {
-        "layoutDirty": "shellStore",
-        "collapsedLanes": "shellStore",
-        "toggleLane": "shellStore",
-        "setLaneCollapsed": "shellStore",
-        "resetTemplateLayout": "shellStore"
+        "layoutDirty": "layoutStore",
+        "collapsedLanes": "layoutStore",
+        "toggleLane": "layoutStore",
+        "setLaneCollapsed": "layoutStore",
+        "resetTemplateLayout": "layoutStore"
       },
       "ambient": ["toggleLane", "setLaneCollapsed", "resetTemplateLayout"],
       "needsArgs": ["toggleLane", "setLaneCollapsed"]
@@ -7256,6 +7256,169 @@
         "runningCount": "presence",
         "runningPasses": "presence"
       }
+    },
+    {
+      "name": "layoutStore",
+      "state": {
+        "dockGeometry": {
+          "type": "object"
+        },
+        "dockResizing": {
+          "type": "boolean"
+        },
+        "panelMaximised": {
+          "type": "boolean"
+        },
+        "dockPlacement": {
+          "type": "object"
+        },
+        "panelFrames": {
+          "type": "object"
+        },
+        "movingDock": {
+          "type": "string"
+        },
+        "activeSnap": {
+          "type": "object"
+        },
+        "snapTargets": {
+          "type": "array"
+        },
+        "insertSlots": {
+          "type": "array"
+        },
+        "activeInsert": {
+          "type": "string"
+        },
+        "dragGhost": {
+          "type": "object"
+        },
+        "layoutPinned": {
+          "type": "object"
+        },
+        "panelSupplied": {
+          "type": "object"
+        },
+        "customisingLayout": {
+          "type": "boolean"
+        },
+        "layoutNames": {
+          "type": "array"
+        },
+        "activeLayout": {
+          "type": "string"
+        },
+        "panelsHidden": {
+          "type": "boolean"
+        },
+        "hasPanels": {
+          "type": "boolean"
+        }
+      },
+      "actions": [
+        "beginDockResize",
+        "resizeDock",
+        "endDockResize",
+        "fitDock",
+        "beginDockMove",
+        "raiseDock",
+        "moveDock",
+        "beginTabDrag",
+        "moveTab",
+        "endTabDrag",
+        "endDockMove",
+        "resetDockToLayout",
+        "saveLayout",
+        "applyLayout",
+        "deleteLayout",
+        "snapDock",
+        "toggleMaximiseDock",
+        "toggleDockDisplace",
+        "toggleCollapseDock",
+        "toggleStowLane",
+        "closeModulePanel",
+        "togglePanelsHidden",
+        "returnHome",
+        "saveArrangementAsTemplate"
+      ],
+      "groups": {
+        "activeInsert": "host-layout",
+        "activeLayout": "host-layout",
+        "activeSnap": "host-layout",
+        "applyLayout": "host-layout",
+        "beginDockMove": "host-layout",
+        "beginDockResize": "host-layout",
+        "beginTabDrag": "host-layout",
+        "closeModulePanel": "host-layout",
+        "customisingLayout": "host-layout",
+        "deleteLayout": "host-layout",
+        "dockGeometry": "host-layout",
+        "dockPlacement": "host-layout",
+        "dockResizing": "host-layout",
+        "dragGhost": "host-layout",
+        "endDockMove": "host-layout",
+        "endDockResize": "host-layout",
+        "endTabDrag": "host-layout",
+        "fitDock": "host-layout",
+        "hasPanels": "host-layout",
+        "insertSlots": "host-layout",
+        "layoutNames": "host-layout",
+        "layoutPinned": "host-layout",
+        "moveDock": "host-layout",
+        "moveTab": "host-layout",
+        "movingDock": "host-layout",
+        "panelFrames": "host-layout",
+        "panelMaximised": "view-state",
+        "panelSupplied": "host-layout",
+        "panelsHidden": "host-layout",
+        "raiseDock": "host-layout",
+        "resetDockToLayout": "host-layout",
+        "resizeDock": "host-layout",
+        "returnHome": "host-layout",
+        "saveArrangementAsTemplate": "host-layout",
+        "saveLayout": "host-layout",
+        "snapDock": "host-layout",
+        "snapTargets": "host-layout",
+        "toggleCollapseDock": "host-layout",
+        "toggleDockDisplace": "host-layout",
+        "toggleMaximiseDock": "host-layout",
+        "togglePanelsHidden": "host-layout",
+        "toggleStowLane": "host-layout"
+      },
+      "ambient": [
+        "resizeDock",
+        "endDockResize",
+        "raiseDock",
+        "moveDock",
+        "moveTab",
+        "endTabDrag",
+        "endDockMove",
+        "closeModulePanel",
+        "togglePanelsHidden"
+      ],
+      "needsArgs": [
+        "beginDockResize",
+        "resizeDock",
+        "fitDock",
+        "beginDockMove",
+        "raiseDock",
+        "moveDock",
+        "beginTabDrag",
+        "moveTab",
+        "endTabDrag",
+        "endDockMove",
+        "resetDockToLayout",
+        "saveLayout",
+        "applyLayout",
+        "deleteLayout",
+        "snapDock",
+        "toggleMaximiseDock",
+        "toggleDockDisplace",
+        "toggleCollapseDock",
+        "toggleStowLane",
+        "closeModulePanel",
+        "returnHome"
+      ]
     },
     {
       "name": "modelAdminStore",
@@ -8209,60 +8372,6 @@
         },
         "spaceSettingsFocus": {
           "type": "string"
-        },
-        "dockGeometry": {
-          "type": "object"
-        },
-        "dockResizing": {
-          "type": "boolean"
-        },
-        "panelMaximised": {
-          "type": "boolean"
-        },
-        "dockPlacement": {
-          "type": "object"
-        },
-        "panelFrames": {
-          "type": "object"
-        },
-        "movingDock": {
-          "type": "string"
-        },
-        "activeSnap": {
-          "type": "object"
-        },
-        "snapTargets": {
-          "type": "array"
-        },
-        "insertSlots": {
-          "type": "array"
-        },
-        "activeInsert": {
-          "type": "string"
-        },
-        "dragGhost": {
-          "type": "object"
-        },
-        "layoutPinned": {
-          "type": "object"
-        },
-        "panelSupplied": {
-          "type": "object"
-        },
-        "customisingLayout": {
-          "type": "boolean"
-        },
-        "layoutNames": {
-          "type": "array"
-        },
-        "activeLayout": {
-          "type": "string"
-        },
-        "panelsHidden": {
-          "type": "boolean"
-        },
-        "hasPanels": {
-          "type": "boolean"
         }
       },
       "actions": [
@@ -8274,134 +8383,30 @@
         "confirmDestructive",
         "cancelDestructive",
         "confirmLeave",
-        "cancelLeave",
-        "beginDockResize",
-        "resizeDock",
-        "endDockResize",
-        "fitDock",
-        "beginDockMove",
-        "raiseDock",
-        "moveDock",
-        "beginTabDrag",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "resetDockToLayout",
-        "saveLayout",
-        "applyLayout",
-        "deleteLayout",
-        "snapDock",
-        "toggleMaximiseDock",
-        "toggleDockDisplace",
-        "toggleCollapseDock",
-        "toggleStowLane",
-        "closeModulePanel",
-        "togglePanelsHidden",
-        "returnHome",
-        "saveArrangementAsTemplate"
+        "cancelLeave"
       ],
       "groups": {
-        "activeInsert": "host-layout",
-        "activeLayout": "host-layout",
-        "activeSnap": "host-layout",
-        "applyLayout": "host-layout",
-        "beginDockMove": "host-layout",
-        "beginDockResize": "host-layout",
-        "beginTabDrag": "host-layout",
         "cancelDestructive": "host-layout",
         "cancelJoin": "host-layout",
         "cancelLeave": "host-layout",
         "chooseScreenSource": "host-layout",
-        "closeModulePanel": "host-layout",
         "confirmDestructive": "host-layout",
         "confirmJoin": "host-layout",
         "confirmLeave": "host-layout",
         "createSpaceOpen": "space-admin",
-        "customisingLayout": "host-layout",
-        "deleteLayout": "host-layout",
-        "dockGeometry": "host-layout",
-        "dockPlacement": "host-layout",
-        "dockResizing": "host-layout",
-        "dragGhost": "host-layout",
-        "endDockMove": "host-layout",
-        "endDockResize": "host-layout",
-        "endTabDrag": "host-layout",
-        "fitDock": "host-layout",
-        "hasPanels": "host-layout",
-        "insertSlots": "host-layout",
         "joinSpaceLink": "space-admin",
         "joinSpaceOpen": "space-admin",
-        "layoutNames": "host-layout",
-        "layoutPinned": "host-layout",
-        "moveDock": "host-layout",
-        "moveTab": "host-layout",
-        "movingDock": "host-layout",
-        "panelFrames": "host-layout",
-        "panelMaximised": "view-state",
-        "panelSupplied": "host-layout",
-        "panelsHidden": "host-layout",
         "pendingDestructive": "host-layout",
         "pendingJoin": "host-layout",
         "pendingLeave": "host-layout",
         "pendingScreenSources": "host-layout",
-        "raiseDock": "host-layout",
-        "resetDockToLayout": "host-layout",
-        "resizeDock": "host-layout",
-        "returnHome": "host-layout",
-        "saveArrangementAsTemplate": "host-layout",
-        "saveLayout": "host-layout",
         "setCreateSpaceOpen": "space-admin",
         "setJoinSpaceOpen": "space-admin",
-        "snapDock": "host-layout",
-        "snapTargets": "host-layout",
         "spaceSettingsFocus": "navigation",
-        "spaceSettingsTab": "navigation",
-        "toggleCollapseDock": "host-layout",
-        "toggleDockDisplace": "host-layout",
-        "toggleMaximiseDock": "host-layout",
-        "togglePanelsHidden": "host-layout",
-        "toggleStowLane": "host-layout"
+        "spaceSettingsTab": "navigation"
       },
-      "ambient": [
-        "setCreateSpaceOpen",
-        "setJoinSpaceOpen",
-        "cancelJoin",
-        "resizeDock",
-        "endDockResize",
-        "raiseDock",
-        "moveDock",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "closeModulePanel",
-        "togglePanelsHidden"
-      ],
-      "needsArgs": [
-        "setCreateSpaceOpen",
-        "setJoinSpaceOpen",
-        "chooseScreenSource",
-        "beginDockResize",
-        "resizeDock",
-        "fitDock",
-        "beginDockMove",
-        "raiseDock",
-        "moveDock",
-        "beginTabDrag",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "resetDockToLayout",
-        "saveLayout",
-        "applyLayout",
-        "deleteLayout",
-        "snapDock",
-        "toggleMaximiseDock",
-        "toggleDockDisplace",
-        "toggleCollapseDock",
-        "toggleStowLane",
-        "closeModulePanel",
-        "returnHome"
-      ]
+      "ambient": ["setCreateSpaceOpen", "setJoinSpaceOpen", "cancelJoin"],
+      "needsArgs": ["setCreateSpaceOpen", "setJoinSpaceOpen", "chooseScreenSource"]
     },
     {
       "name": "spaceStore",

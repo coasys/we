@@ -52,6 +52,7 @@ import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
+import { createLayoutStore } from './stores/LayoutStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
@@ -63,7 +64,7 @@ import { createRuntimeStore } from './stores/RuntimeStore';
 import { createSessionStore } from './stores/SessionStore';
 import { createShapeStore } from './stores/ShapeStore';
 import { spaceSettingsPageFor } from './stores/shell/views';
-import { createShellStore, type ShellHostState } from './stores/ShellStore';
+import { createShellStore } from './stores/ShellStore';
 import { createSpaceStore, type SpaceHostState } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
 import { createTemplateStore } from './stores/TemplateStore';
@@ -85,8 +86,6 @@ export interface StoreCompositionDeps {
   credential: Credential;
   /** How the host holds a live template document — see `shared/liveTemplate.ts`. */
   liveTemplates: LiveTemplates;
-  /** The app frame, lane frames and panel instances the shell store reads and publishes. */
-  shellHost: ShellHostState;
   /** The signal order and task workflow the space store writes. */
   spaceHost: SpaceHostState;
 }
@@ -151,9 +150,15 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         event.returnValue = true;
       }),
     );
-  const shellStore = createShellStore({ reactivity, platform, host: deps.shellHost, prompts });
+  const shellStore = createShellStore({ reactivity, platform, prompts });
+  /*
+    After the shell, whose views it reads: the panels and docks and how they are arranged, the frames
+    the app and its lanes declare, the outlets a template draws into, and the window they are laid out
+    against — this composition's own, so a second one in the page draws none of them.
+  */
+  const layoutStore = createLayoutStore({ reactivity, platform, shellStore });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
-  const chatStore = createChatStore({ reactivity, platform, shellStore });
+  const chatStore = createChatStore({ reactivity, platform, layoutStore });
   // Before the session: accounts are directories on disk, readable with no executor running. The
   // boot screen needs them while the session is still locked.
   const accountStore = createAccountStore({ reactivity, platform, prompts });
@@ -306,6 +311,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     routeStore,
     templateStore,
     shellStore,
+    layoutStore,
     workflowWatches,
     administration,
   });
@@ -398,6 +404,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       appStore,
       chatStore,
       editorStore,
+      layoutStore,
       recordStore,
       sessionStore,
       shapeStore,
@@ -431,6 +438,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     historyStore,
     identityStore,
     interpretationStore,
+    layoutStore,
     leaveGuards,
     modelAdminStore,
     operations,

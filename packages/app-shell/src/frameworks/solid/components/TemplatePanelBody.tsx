@@ -26,11 +26,12 @@ import { EDIT_SURFACE_ATTR } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { createMemo, createSignal, onCleanup } from 'solid-js';
 
-import { panelInstances } from '../stores/hostState';
+import { useStore } from '../stores/useStore';
 
 export function TemplatePanelBody(props: { panelId?: string; moduleId?: string; dock?: string; instance?: string }) {
+  const layoutStore = useStore('layoutStore');
   // The declaration is a plain array behind a change channel, so a signal is what makes reading it
-  // reactive — the same shape `ShellStore` uses to follow the same registry.
+  // reactive — the same shape `LayoutStore` uses to follow the same registry.
   const [version, setVersion] = createSignal(0);
   onCleanup(onTemplatePanelsChanged(() => setVersion((v) => v + 1)));
 
@@ -84,7 +85,7 @@ export function TemplatePanelBody(props: { panelId?: string; moduleId?: string; 
     every body, remounting each open chat onto its list mid-conversation. A memo per id fires only
     when *this* record is replaced; records are never edited in place, so identity is the check.
   */
-  const instance = createMemo(() => (props.instance ? panelInstances()[props.instance] : undefined));
+  const instance = createMemo(() => (props.instance ? layoutStore.panelInstancesById()[props.instance] : undefined));
 
   /*
     A memo rather than a `Show` with a callback: `RenderSchema` is called as a function here — as it

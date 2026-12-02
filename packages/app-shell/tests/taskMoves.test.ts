@@ -123,6 +123,11 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
           revealDock: () => {},
           toggleModulePanel: () => {},
         } as never,
+        layoutStore: {
+          dockGeometry: () => ({}),
+          revealDock: () => {},
+          toggleModulePanel: () => {},
+        },
         templateStore: {
           appTemplate: () => null,
           preloadSpaceTemplates: () => Promise.resolve(),

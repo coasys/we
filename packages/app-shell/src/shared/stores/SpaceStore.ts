@@ -480,7 +480,8 @@ export interface SpaceStoreDeps {
     Partial<Pick<ShapeStore, 'spaceShapes'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
-  shellStore: SpaceNavigationDeps['shellStore'] & SpaceModulesDeps['shellStore'];
+  shellStore: SpaceNavigationDeps['shellStore'];
+  layoutStore: SpaceModulesDeps['layoutStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
     SpaceModulesDeps['templateStore'];
@@ -598,7 +599,14 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const writes = createSpaceWrites(ctx);
 
   // What each space runs and shows, and this agent's own choices about each.
-  const modules = createSpaceModules({ ...ctx, templateStore, shellStore, spaces, onScreen, writes });
+  const modules = createSpaceModules({
+    ...ctx,
+    templateStore,
+    layoutStore: deps.layoutStore,
+    spaces,
+    onScreen,
+    writes,
+  });
   spaces.provideSectionSwitch((viewId, spaceId) => modules.members.setViewEnabled(viewId, true, spaceId));
 
   /*

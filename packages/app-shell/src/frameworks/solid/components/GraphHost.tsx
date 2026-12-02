@@ -239,7 +239,7 @@ function RecordCard(props: { node: GraphNode }) {
 
 export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   const datasetStore = useStore('datasetStore');
-  const shellStore = useStore('shellStore');
+  const layoutStore = useStore('layoutStore');
   const operations = useStore('operations');
   const sessionStore = useStore('sessionStore');
   const profileStore = useStore('profileStore');
@@ -486,7 +486,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
      * template cannot see and should not have to restate. Every graph in the app is mounted through
      * this component, so they all get it.
      */
-    obscured: () => shellStore.coveredInset(),
+    obscured: () => layoutStore.coveredInset(),
 
     ...dataHost,
 

@@ -10,16 +10,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EdgeLanes } from '../src/frameworks/solid/components/EdgeLanes';
 import { PanelHost } from '../src/frameworks/solid/components/PanelHost';
-import { declareAppEdges, shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { DOCK_FRAME_ATTR, dockFrame, dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
 import { provideChromeBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
-import { createShellStore } from '../src/shared/stores/ShellStore';
+import { shellAndLayout } from './support/shellPorts';
 
 // What each case registered as a host dock store, taken away when it ends.
 const hostStoreReleases: (() => void)[] = [];
@@ -48,21 +48,22 @@ afterEach(() => {
   for (const release of hostStoreReleases.splice(0).reverse()) release();
   release.forEach((done) => done());
   release = [];
-  declareAppEdges(undefined);
 });
 
 function mount() {
-  let store!: ShellStore;
+  let store!: ShellStore & LayoutStore;
   render(() => {
-    store = createShellStore({
-      reactivity: solidReactivity,
+    store = shellAndLayout(solidReactivity, {
       platform: createBrowserPlatform(),
-      host: shellHost,
       prompts: createHostPrompts(solidReactivity),
     });
-    release.push(provideChromeBag(buildTemplateBag({ shellStore: store } as never, { grants: CHROME_TIER }) as never));
+    release.push(
+      provideChromeBag(
+        buildTemplateBag({ shellStore: store, layoutStore: store } as never, { grants: CHROME_TIER }) as never,
+      ),
+    );
     return (
-      <StoreRegistryContext.Provider value={{ shellStore: store }}>
+      <StoreRegistryContext.Provider value={{ shellStore: store, layoutStore: store }}>
         <EdgeLanes />
         <PanelHost />
       </StoreRegistryContext.Provider>
@@ -136,7 +137,7 @@ describe('the lanes at the edges', () => {
     const { store } = mount();
     expect(store.panelFrames()[ID]).toBeUndefined();
 
-    declareAppEdges({ right: { frame: 'flush' } });
+    store.declareAppEdges({ right: { frame: 'flush' } });
     expect(store.panelFrames()[ID]).toBe('flush');
 
     // Over the content, a card is a window whatever the edge it is snapped to says.

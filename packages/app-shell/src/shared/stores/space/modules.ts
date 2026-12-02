@@ -35,7 +35,7 @@ import {
   type ViewSetting,
   viewSettings,
 } from '../../viewResolution';
-import type { ShellStore } from '../ShellStore';
+import type { LayoutStore } from '../LayoutStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { TemplateStore } from '../TemplateStore';
 import type { SpaceContext } from './context';
@@ -55,7 +55,7 @@ const sameLauncher = (a: LauncherRow, b: LauncherRow) =>
 
 export interface SpaceModulesDeps extends SpaceContext {
   templateStore: Pick<TemplateStore, 'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate'>;
-  shellStore: Pick<ShellStore, 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
+  layoutStore: Pick<LayoutStore, 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
   spaces: Pick<SpaceList, 'heldSpace' | 'spaceForUuid'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
   writes: Pick<SpaceWrites, 'reportSpaceSave'>;
@@ -67,7 +67,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     toasts,
     datasetStore,
     templateStore,
-    shellStore,
+    layoutStore,
     spaces,
     onScreen,
     writes,
@@ -604,12 +604,12 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
 
     The same predicate `gateOnSpace` wraps every module slot in — enabled here, *or* the module says
     it is holding on regardless (`holds`, which is how a call keeps its bar in a space that
-    never enabled calls). Only this store can answer it, and `ShellStore` is composed before this
+    never enabled calls). Only this store can answer it, and `LayoutStore` is composed before this
     one, so it is lent, and handed to the shell by the composition, rather than read.
 
     Without it, a dock's frame unmounted on a space switch and its *request* did not, so
     `contentInset` went on reserving room for a panel that was no longer there — with the close
-    button inside the frame that had gone. See `ShellStore.moduleGate`.
+    button inside the frame that had gone. See `LayoutStore.moduleGate`.
   */
   const activeHere = memo(() => new Set(activeModules()));
   const moduleGate = (moduleId: string): boolean => {
@@ -695,7 +695,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    */
   function dockConcealed(dockId: string | null): boolean {
     if (!dockId) return false;
-    const geometry = shellStore.dockGeometry()[dockId];
+    const geometry = layoutStore.dockGeometry()[dockId];
     if (!geometry?.edge || geometry.home) return false;
     return Boolean(geometry.hidden || geometry.collapsed || geometry.stowed);
   }
@@ -723,13 +723,13 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
         Only the shell knows where the panel is, so the shell answers.
       */
       if (dockConcealed(panel.dockId)) {
-        shellStore.revealDock(panel.dockId);
+        layoutStore.revealDock(panel.dockId);
         return;
       }
-      shellStore.toggleModulePanel(panel.dockId);
+      layoutStore.toggleModulePanel(panel.dockId);
       // A panel the press just opened comes to the front of wherever it opened. `revealDock` leaves a
       // panel that is still closed alone.
-      shellStore.revealDock(panel.dockId);
+      layoutStore.revealDock(panel.dockId);
       return;
     }
 

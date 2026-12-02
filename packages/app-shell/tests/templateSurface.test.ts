@@ -514,7 +514,7 @@ describe('a template cannot send a chat question or pick its scope', () => {
     const openPanel = vi.fn((_panel: string, _inputs?: unknown, _options?: unknown) => 'i1');
     const stores = {
       chatStore: { openChat },
-      shellStore: { openPanel },
+      layoutStore: { openPanel },
       datasetStore: { currentDataset: () => options.dataset },
     };
     const bag = buildTemplateBag(stores, { grants: options.grants, gesture: options.gesture }) as unknown as {

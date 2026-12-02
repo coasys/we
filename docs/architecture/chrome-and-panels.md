@@ -181,7 +181,7 @@ recently touched.** Every panel carries a monotonic `activatedAt` (beside the pl
 them, so a click pins nothing); `layerOrder` sorts it into a rank, which the shell store draws as a
 step on the `sticky` band, and a seat shows its most recently touched member. The kernel answers in
 geometry throughout — pixels as numbers, paint order as a rank — and the shell store formats them as
-CSS for the frames the templates draw (`stores/shell/dockStyle.ts`). A pointer landing on a frame, a drag, a resize and
+CSS for the frames the templates draw (`stores/layout/dockStyle.ts`). A pointer landing on a frame, a drag, a resize and
 maximising all touch. Chrome stays above every step — `chromeLayering.test.ts` pins the headroom.
 
 ### Floors, and folding
@@ -298,7 +298,7 @@ gone with it (`carryPastTheGrip`).
 
 **A lane can be a sidebar.** `resize: 'end'` (or `'start'`) on the outlet puts a drag handle on that
 edge alone; the width somebody leaves it at is kept per agent and per template
-(`shellStore.laneWidth`), clamped to the outlet's `minWidth` and `maxWidth`, and its `width` is where
+(`layoutStore.laneWidth`), clamped to the outlet's `minWidth` and `maxWidth`, and its `width` is where
 it starts. `layout.toggleLane(name)` folds a lane away and back — its sections stay mounted and
 hidden — and a space template may call it, since folding its own sidebar is its own view state. Both
 are part of a saved layout and undone by "Reset layout". Below `NARROW_VIEWPORT_PX` a kept width
@@ -311,7 +311,7 @@ fills a sidebar (a tree, a list) reaches the end of the lane and scrolls inside 
 running past it. Its wrapper is a column, so what the section draws can say `height: 100%`.
 
 **Grips are quiet.** A section's grip shows where the pointer or the keyboard is, so a page made of
-sections reads as a page; `shellStore.toggleCustomiseLayout` shows every grip at once, for a reader
+sections reads as a page; `layoutStore.toggleCustomiseLayout` shows every grip at once, for a reader
 asking what can be moved.
 
 The one rule that keeps all of this a model: **a lane holds sections; a section does not hold a

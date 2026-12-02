@@ -1197,7 +1197,7 @@ describe('the Coasys cartridge', () => {
         return (n.children ?? []).flatMap((c) => trail(c, evaluate, to));
       };
       const trailAt = (node: SchemaNode, path: string[], params: Record<string, string>, extra = {}) =>
-        trail(bar(node), at(path, params, { shellStore: { collapsedLanes: [] }, ...extra }));
+        trail(bar(node), at(path, params, { layoutStore: { collapsedLanes: [] }, ...extra }));
       const route = (path: string) => spaceRoutes.find((r) => r.path === path)! as SchemaNode;
       const dnaData = {
         local: { vocabRows: [{ id: 'like', name: 'Like' }] },
