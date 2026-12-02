@@ -7,11 +7,14 @@
  * place while values change, which is what keeps the control being typed into focused.
  */
 import { hostSourceBag } from '@shared/sources';
+import { drawRecordForm } from '@solid/components/RecordFormHost';
 import { componentRegistry } from '@solid/registries/componentRegistry';
 import { cleanup, render } from '@solidjs/testing-library';
+import { RecordFormHostContext } from '@we/components/solid';
 import { buildValidationContext, contextData, type SchemaNode, validateSchema } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { heldRecordForm, openRecordForm, recordFormLocals } from '@we/template-kit';
+import { createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(cleanup);
@@ -176,5 +179,90 @@ describe('the template-held record form', () => {
     await settle();
     expect(container.textContent).toContain('Refused by the space’s policy.');
     expect((container.querySelector('we-input') as unknown as { value: string }).value).toBe('Heron');
+  });
+});
+
+describe('the RecordForm component', () => {
+  function mountComponent(ops: Record<string, unknown> | undefined) {
+    const node: SchemaNode = {
+      type: 'Column',
+      $localState: { made: { type: 'string', initial: '' }, closed: { type: 'boolean', initial: false } },
+      children: [
+        {
+          type: 'RecordForm',
+          props: {
+            entity: 'Sighting',
+            onSaved: [{ $setLocal: 'made', value: { $: 'event' } }],
+            onCancel: [{ $setLocal: 'closed', value: true }],
+          },
+        },
+        { type: 'we-text', props: { 'data-test': 'made' }, children: [{ $: 'local.made' }] },
+      ],
+    };
+    const stores = {
+      $sources: hostSourceBag(),
+      entities: { declared, displays: {}, creatable: [] },
+      spaceSettings: { currentSpace: { root: 'root:1' } },
+      ...(ops ? { ops } : {}),
+    };
+    return render(() => (
+      <RecordFormHostContext.Provider value={drawRecordForm}>
+        <RenderSchema node={node} stores={stores as never} registry={componentRegistry as never} />
+      </RecordFormHostContext.Provider>
+    ));
+  }
+
+  it('draws the kind’s form in place, saves it through the template’s createRecord, and reports the id', async () => {
+    const createRecord = vi.fn(async (_args: unknown) => 'made:2');
+    const { container } = mountComponent({ core: { createRecord } });
+    container.querySelector('we-input')!.dispatchEvent(new CustomEvent('input', { detail: 'Egret', bubbles: true }));
+    const create = [...container.querySelectorAll('we-button')].find((b) => b.textContent?.includes('Create'))!;
+    await click(create);
+    await settle();
+    await settle();
+    expect(createRecord.mock.calls[0][0]).toEqual({
+      entity: 'Sighting',
+      fields: { name: 'Egret', count: 1 },
+      home: 'root:1',
+    });
+    expect(container.querySelector('[data-test="made"]')!.textContent).toBe('made:2');
+  });
+
+  it('keeps the kind it opened on, and what was typed, when the space’s list of kinds changes', async () => {
+    const createRecord = vi.fn(async (_args: unknown) => 'made:3');
+    const [kinds, setKinds] = createSignal([{ value: 'Sighting', via: 'form' }]);
+    const node: SchemaNode = { type: 'RecordForm', props: {} };
+    const stores = {
+      $sources: hostSourceBag(),
+      // As the bag holds a contract member: the store's accessor.
+      entities: { declared, displays: {}, creatable: kinds },
+      spaceSettings: { currentSpace: { root: 'root:1' } },
+      ops: { core: { createRecord } },
+    };
+    const { container } = render(() => (
+      <RecordFormHostContext.Provider value={drawRecordForm}>
+        <RenderSchema node={node} stores={stores as never} registry={componentRegistry as never} />
+      </RecordFormHostContext.Provider>
+    ));
+    await settle();
+    container.querySelector('we-input')!.dispatchEvent(new CustomEvent('input', { detail: 'Egret', bubbles: true }));
+    // Somebody else defines a kind that sorts first.
+    setKinds([
+      { value: 'Album', via: 'form' },
+      { value: 'Sighting', via: 'form' },
+    ]);
+    await settle();
+    expect((container.querySelector('we-input') as unknown as { value: string }).value).toBe('Egret');
+    const create = [...container.querySelectorAll('we-button')].find((b) => b.textContent?.includes('Create'))!;
+    await click(create);
+    await settle();
+    await settle();
+    expect(createRecord.mock.calls[0][0]).toMatchObject({ entity: 'Sighting', fields: { name: 'Egret' } });
+  });
+
+  it('says records cannot be made where the template’s bag holds no createRecord', () => {
+    const { container } = mountComponent(undefined);
+    expect(container.querySelector('we-input')).toBeNull();
+    expect(container.textContent).toContain("Records can't be made here.");
   });
 });

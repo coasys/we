@@ -3380,6 +3380,57 @@
       "source": "components"
     },
     {
+      "name": "RecordForm",
+      "props": [
+        {
+          "name": "entity",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "canvas",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "at",
+          "type": "{ x: number; y: number; }",
+          "optional": true
+        },
+        {
+          "name": "link",
+          "type": "RecordFormLink",
+          "optional": true
+        },
+        {
+          "name": "home",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "nested",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "modal",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "onSaved",
+          "type": "((id: string) => void)",
+          "optional": true
+        },
+        {
+          "name": "onCancel",
+          "type": "(() => void)",
+          "optional": true
+        }
+      ],
+      "source": "components"
+    },
+    {
       "name": "Row",
       "superclass": "DesignSystemElement",
       "props": [],

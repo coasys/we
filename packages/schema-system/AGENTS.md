@@ -190,10 +190,16 @@ Use dataset: 'datasetStore.rootDataset' for we-root entities (AgentSettings, Tem
 Use the default (no dataset) for space-scoped entities (Space, Signal, etc.). The same key $query
 takes, and it names the same accessors.
 
-record.* writes directly; recordStore is the form surface over the same job — it derives a form from
-the entity's own declaration, so a community's newest entity is creatable with no schema written for
-it. Reach for record.create when the template knows the fields, recordStore when a person is filling
-them in.
+record.* writes directly. When a PERSON fills the record in, place a RecordForm instead:
+{ "type": "RecordForm", "props": { "entity": "Sighting", "modal": true,
+  "onSaved": [{ "$setLocal": "adding", "value": false }], "onCancel": [{ "$setLocal": "adding", "value": false }] } }
+inside an $if on a boolean local the opening button sets. The host draws the form from the entity's own
+declaration — so a community's newest entity is creatable with no schema written for it — saves it
+through ops.core.createRecord as the template, shows a refusal in the form, and asks before typed work
+is lost. In onSaved, event is the new record's id. Reach for record.create when the template knows the
+fields itself, RecordForm when a person is filling them in. Only a form laid out some other way is
+held in the template: the records function catalog (recordForm, recordFormArgs, recordFormChanged)
+gives its rows and the operation's arguments, and error()/valid() with a key judge each row.
 
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
 posting. The refusal arrives at the handler's onError with the reason as result.message, and the person

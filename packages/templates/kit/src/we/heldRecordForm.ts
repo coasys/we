@@ -281,7 +281,7 @@ const genericRelation: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'row.relation.canCreate' },
+                condition: { $: 'row.relation.canCreate && local.recordMakesInline' },
                 then: {
                   type: 'we-button',
                   props: {
@@ -481,12 +481,12 @@ const relationRow: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "row.relation.inline == 'location'" },
+        condition: { $: "row.relation.inline == 'location' && local.recordMakesInline" },
         then: locationRelation,
         else: {
           type: '$if',
           props: {
-            condition: { $: "row.relation.inline == 'image'" },
+            condition: { $: "row.relation.inline == 'image' && local.recordMakesInline" },
             then: {
               type: 'Column',
               props: { width: '100%' },
@@ -776,6 +776,11 @@ export interface HeldRecordFormOptions {
   iconColor?: (entity: string) => string;
   /** A modal (the default), or the form drawn where it is placed. */
   modal?: boolean;
+  /**
+   * Whether a relation offers making its record here, in a small form, as well as picking one the
+   * space holds. On by default; off, a relation is picked or nothing.
+   */
+  nested?: boolean;
 }
 
 /**
@@ -892,6 +897,8 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
       type: 'object',
       initial: { $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })' },
     },
+    // Whether a relation may make its record here: fixed for the form's life.
+    recordMakesInline: { type: 'boolean', initial: opts.nested !== false },
     ...guard.localState,
   };
 

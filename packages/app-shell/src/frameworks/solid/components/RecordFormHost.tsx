@@ -1,0 +1,137 @@
+/**
+ * How WE draws a `RecordForm`: the kit's template-held form (`heldRecordForm`), drawn in a pass of its
+ * own over the bag of the template the node sits in.
+ *
+ * The same form a template can hold itself, so the component and the advanced path write the same
+ * rows and call the operation with the same arguments by construction: both are the `records`
+ * catalog over `entities.declared`. The draft is the pass's local state, so no store holds it, and it
+ * goes when the node does.
+ *
+ * Drawn with the enclosing template's bag rather than a host one, so the save runs under that
+ * template's grants: a template whose bag cannot make a record gets a form that says so instead of
+ * one that fails on Create. The two callbacks reach the component through a namespace added over the
+ * bag for this pass only, `recordFormHost`, which nothing else can name.
+ */
+import { componentRegistry } from '@solid/registries/componentRegistry';
+import type { RecordFormProps } from '@we/components/solid';
+import type { SchemaNode } from '@we/schema-shared';
+import { RenderSchema, useEnclosingBag } from '@we/schema-solid';
+import { heldRecordForm, recordFormLocals } from '@we/template-kit';
+import { createMemo, type JSX, Show, untrack } from 'solid-js';
+
+type Bag = {
+  ops?: { core?: { createRecord?: unknown; connectRecords?: unknown } };
+  /** A contract member reaches a bag as its store's accessor; a test's bag may hold the list itself. */
+  entities?: { creatable?: Kind[] | (() => Kind[] | undefined) };
+};
+
+/** One kind the space makes, and how. */
+type Kind = { value: string; via: string };
+
+/** The kinds the space makes, read through the accessor the bag holds. */
+const kindsIn = (held: Bag): Kind[] => {
+  const creatable = held.entities?.creatable;
+  const kinds = typeof creatable === 'function' ? creatable() : creatable;
+  return Array.isArray(kinds) ? kinds : [];
+};
+
+/** A pass's bag: whatever the template renders against, which is always an object. */
+const isBag = (value: unknown): value is Bag => !!value && typeof value === 'object';
+
+/** What the form is making, as it opens: the props, with a kind chosen where none was named. */
+function targetOf(props: RecordFormProps, firstKind: string | undefined): Record<string, unknown> | null {
+  const named = props.entity || (props.link ? '' : firstKind);
+  if (!named && !props.link) return null;
+  return {
+    entity: named ?? '',
+    ...(props.canvas ? { canvas: props.canvas } : {}),
+    ...(props.at ? { at: props.at } : {}),
+    ...(props.link ? { link: props.link } : {}),
+    ...(props.home ? { home: props.home } : {}),
+  };
+}
+
+export function drawRecordForm(props: RecordFormProps): JSX.Element {
+  const enclosing = useEnclosingBag();
+  const bag = createMemo((): Bag | null => {
+    const held = enclosing();
+    return isBag(held) ? held : null;
+  });
+
+  /** Whether this template may make what the form is for. Read from its own bag: absent is refused. */
+  const writable = () => {
+    const core = bag()?.ops?.core;
+    return typeof (props.link ? core?.connectRecords : core?.createRecord) === 'function';
+  };
+
+  /*
+    The target the form opens on, decided once per kind: a form re-opened on a different `entity` is
+    a different form, and anything else changing under it (the space's list of kinds arriving) must
+    not throw away what was typed.
+  */
+  /*
+    The kind a form that names none opens on: the first the space makes with a form, chosen once,
+    when the space's kinds first arrive. A kind defined or archived while somebody is typing reorders
+    that list, and must not move the form to another kind and empty it.
+  */
+  let firstKind: string | undefined;
+  const opening = createMemo(() => {
+    const held = bag();
+    if (!held) return 'null';
+    // Read only by a form that names no kind: one that does follows nothing about the space's kinds.
+    if (!props.entity && !props.link) firstKind ??= kindsIn(held).find((k) => k.via === 'form')?.value;
+    return JSON.stringify(targetOf(props, firstKind));
+  });
+
+  const node = (target: string): SchemaNode => {
+    const locals = recordFormLocals();
+    locals.recordForm = { type: 'object', initial: JSON.parse(target) as Record<string, unknown> };
+    return {
+      type: 'Column',
+      props: { width: '100%' },
+      $localState: locals,
+      children: [
+        heldRecordForm({
+          modal: untrack(() => props.modal === true),
+          nested: untrack(() => props.nested !== false),
+          entityPicker: untrack(() => !props.entity && !props.link),
+          onCreated: [{ $invoke: 'recordFormHost.saved', args: [{ $: 'result' }] }],
+          onCancel: [{ $invoke: 'recordFormHost.cancelled' }],
+        }),
+      ],
+    };
+  };
+
+  /** The template's bag with the form's two callbacks over it, for this pass only. */
+  const formBag = createMemo(() => {
+    const held = bag();
+    if (!held) return null;
+    return Object.create(held, {
+      recordFormHost: {
+        value: {
+          saved: (id: unknown) => props.onSaved?.(typeof id === 'string' ? id : ''),
+          cancelled: () => props.onCancel?.(),
+        },
+      },
+    }) as object;
+  });
+
+  return (
+    <Show
+      when={writable()}
+      fallback={
+        <we-text variant="footnote" color="text-muted">
+          Records can't be made here.
+        </we-text>
+      }
+    >
+      <Show when={opening() !== 'null' && opening()} keyed>
+        {(target) => (
+          <Show when={formBag()} keyed>
+            {(stores) => <RenderSchema node={node(target)} stores={stores as never} registry={componentRegistry} />}
+          </Show>
+        )}
+      </Show>
+    </Show>
+  );
+}

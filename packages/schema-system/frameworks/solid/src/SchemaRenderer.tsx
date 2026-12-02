@@ -741,6 +741,19 @@ const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeField
  */
 const PassScopeContext = createContext<{ current?: PassScope }>();
 
+/**
+ * The bag of the pass a component is drawn in: the stores the template around it renders against.
+ *
+ * For a host component that draws a node of its own as part of the template it sits in — a record
+ * form committing through the template's operations — so what it does runs under that template's
+ * grants and no others. Read when called, since a pass's scope exists only once its root has made
+ * its local state. Undefined outside any pass.
+ */
+export function useEnclosingBag(): () => unknown {
+  const holder = useContext(PassScopeContext);
+  return () => holder?.current?.stores;
+}
+
 /** Whether a `$ref` stands anywhere in the tree as drawn — expanding copies the tree, so only then. */
 function holdsRef(node: SchemaNode): boolean {
   if (node.type === REF_TYPE) return true;
