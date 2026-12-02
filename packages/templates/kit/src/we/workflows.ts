@@ -8,9 +8,17 @@
  *
  * Everything shown is computed by the host (the `workflows` contract: lanes, requirements in words,
  * the walk); this file arranges it and names the actions. Which workflow is shown is the page's own
- * state, `local.flow`, mirrored in the address so a link elsewhere can open one. The editor is WE's
- * own (`workflowStore`): it works on a draft the store holds, so nothing reaches the space until Save,
- * and every edit that cannot be made says why in a toast rather than half happening.
+ * state, `local.flow`, mirrored in the address so a link elsewhere can open one.
+ *
+ * ## The editor
+ *
+ * The workflow being written is the page's own too: one local, `workflowEdit`, opened with
+ * `workflowDraftOpen`, changed one command at a time with `workflowDraftApply` and drawn with
+ * `workflowDraftView` (the `requirements` function catalog). Nothing reaches the space until Save,
+ * which is WE's own (`workflowStore.saveWorkflow`). An edit that cannot be made leaves the draft as it
+ * was and says why (`refused`) rather than half happening, and a form submitting one stays open,
+ * holding what was typed, until one is made. While the draft differs from what was saved, leaving the
+ * page asks first.
  *
  * ## The task-state workflow
  *
@@ -23,7 +31,36 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
 import { WORKFLOW, WORKFLOW_HISTORY } from './workflowView.ts';
 
-const DRAFT = 'workflowStore.draft';
+/** The workflow being written, as the page holds it: `null` while nothing is. */
+const EDIT = 'local.workflowEdit';
+
+/** The workflow being written, drawn. */
+const DRAFT =
+  'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds })';
+
+/** Make one change to the workflow being written: `command` is an expression for a `WorkflowCommand`. */
+const apply = (command: string): SchemaProp => ({
+  $setLocal: 'workflowEdit',
+  value: { $: `workflowDraftApply({ edit: ${EDIT}, command: ${command} })` },
+});
+
+/**
+ * The same change, submitted by a form: the form closes once it is made, and stays open with what was
+ * typed when it is refused, saying why.
+ */
+const submitted = (command: string): Record<string, unknown>[] => [
+  apply(command) as Record<string, unknown>,
+  { $if: { condition: { $: `!${EDIT}.refused` }, then: [] } },
+];
+
+/** Why the last change to the workflow being written was not made, where one was refused. */
+const refusal: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${EDIT}.refused` },
+    then: { type: 'we-text', props: { variant: 'footnote', color: 'danger' }, children: [{ $: `${EDIT}.refused` }] },
+  },
+};
 
 /**
  * Where a page keeps which workflow it shows, by name — the page's own state, never the host's: an
@@ -56,11 +93,12 @@ const taskFlowShown = (f: FlowChoice) => `${f.read} == vocabulary.taskFlow`;
 const CAN_EDIT = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
 
 /**
- * The locals the page declares: which modal is open, and what it is about — and, for a page keeping
- * the workflow it shows itself ({@link LOCAL_FLOW}), which one.
+ * The locals the page declares: the workflow being written, which modal is open, and what it is about
+ * — and, for a page keeping the workflow it shows itself ({@link LOCAL_FLOW}), which one.
  */
 export const FLOWS_LOCALS = {
   flow: { type: 'string', initial: '' },
+  workflowEdit: { type: 'object', initial: null },
   newWorkflowOpen: { type: 'boolean', initial: false },
   addStepLane: { type: 'number', initial: -1 },
   addStepAfter: { type: 'string', initial: '' },
@@ -177,24 +215,15 @@ function stepCard(editing: boolean): SchemaNode {
               type: 'Row',
               props: { gap: '100', wrap: true },
               children: [
-                iconButton('arrow-left', 'Earlier', {
-                  $invoke: 'workflowStore.moveStep',
-                  args: [{ $: 'step.name' }, -1],
-                }),
-                iconButton('arrow-right', 'Later', {
-                  $invoke: 'workflowStore.moveStep',
-                  args: [{ $: 'step.name' }, 1],
-                }),
+                iconButton('arrow-left', 'Earlier', apply("{ op: 'moveStep', name: step.name, by: -1 }")),
+                iconButton('arrow-right', 'Later', apply("{ op: 'moveStep', name: step.name, by: 1 }")),
                 iconButton('plus', 'Add a step after this one', [
                   { $setLocal: 'addStepLane', value: { $: 'lane.index' } },
                   { $setLocal: 'addStepAfter', value: { $: 'step.name' } },
                 ]),
                 iconButton('git-branch', 'Branch from here', { $setLocal: 'branchFrom', value: { $: 'step.name' } }),
                 iconButton('pencil-simple', 'Edit this step', { $setLocal: 'editStep', value: { $: 'step.name' } }),
-                iconButton('trash', 'Remove this step', {
-                  $invoke: 'workflowStore.removeStep',
-                  args: [{ $: 'step.name' }],
-                }),
+                iconButton('trash', 'Remove this step', apply("{ op: 'removeStep', name: step.name }")),
               ],
             } satisfies SchemaNode,
           ]
@@ -222,7 +251,7 @@ const link: SchemaNode = {
 };
 
 /**
- * Every lane of a workflow, as lines on a map — `source` is the workflow shown or `workflowStore.draft`.
+ * Every lane of a workflow, as lines on a map — `source` is the workflow shown or the one being written.
  *
  * The main line across the top, and each branch under it, joined to the step it leaves by a line that
  * drops from that step's foot and turns into the branch's first. A branch that rejoins further along
@@ -359,10 +388,7 @@ function lanes(source: string, editing: boolean): SchemaNode {
                                 options: {
                                   $: `distinct([{ label: 'Ends here', value: '' }], ${source}.steps.map(s, { label: 'Rejoins at ' + s.label, value: s.name }))`,
                                 },
-                                onChange: {
-                                  $invoke: 'workflowStore.setBranchEnd',
-                                  args: [{ $: 'lane.index' }, { $: 'event.detail' }],
-                                },
+                                onChange: apply("{ op: 'setBranchEnd', lane: lane.index, rejoins: event.detail }"),
                               },
                             },
                           },
@@ -403,10 +429,11 @@ function exceptions(source: string, editing: boolean): SchemaNode {
               text({ $: '`${move.fromLabel} → ${move.toLabel}`' }, { variant: 'footnote' }),
               ...(editing
                 ? [
-                    iconButton('x', 'Remove this move', {
-                      $invoke: 'workflowStore.removeException',
-                      args: [{ $: 'move.from' }, { $: 'move.to' }],
-                    }),
+                    iconButton(
+                      'x',
+                      'Remove this move',
+                      apply("{ op: 'removeException', from: move.from, to: move.to }"),
+                    ),
                   ]
                 : []),
             ],
@@ -449,7 +476,7 @@ function exceptions(source: string, editing: boolean): SchemaNode {
                     variant: 'soft',
                     disabled: { $: '!local.excFrom || !local.excTo' },
                     onClick: [
-                      { $invoke: 'workflowStore.addException', args: [{ $: 'local.excFrom' }, { $: 'local.excTo' }] },
+                      apply("{ op: 'addException', from: local.excFrom, to: local.excTo }"),
                       { $setLocal: 'excFrom', value: '' },
                       { $setLocal: 'excTo', value: '' },
                     ],
@@ -813,13 +840,17 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
                 {
                   type: '$if',
                   props: {
-                    condition: { $: `${shown(f)}.editable` },
+                    // Only one that reads back as lanes is written as lanes.
+                    condition: { $: `${shown(f)}.editable && ${shown(f)}.fits` },
                     then: {
                       type: 'we-button',
                       props: {
                         size: 'sm',
                         variant: 'soft',
-                        onClick: { $invoke: 'workflowStore.editWorkflow', args: [{ $: f.read }] },
+                        onClick: {
+                          $setLocal: 'workflowEdit',
+                          value: { $: `workflowDraftOpen({ definition: workflowStore.definitions[${f.read}] })` },
+                        },
                       },
                       children: [text('Edit')],
                     },
@@ -1040,7 +1071,7 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
               props: {
                 label: 'Name',
                 value: { $: `${DRAFT}.label` },
-                onChange: { $invoke: 'workflowStore.setDraftLabel', args: [{ $: 'event.detail' }] },
+                onChange: apply("{ op: 'setLabel', label: event.detail }"),
               },
             },
             else: text({ $: `${DRAFT}.label` }, { variant: 'heading-sm' }),
@@ -1049,7 +1080,7 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
         { type: 'Row', props: { flex: '1' } },
         {
           type: 'we-button',
-          props: { variant: 'ghost', onClick: { $invoke: 'workflowStore.cancelDraft' } },
+          props: { variant: 'ghost', onClick: { $setLocal: 'workflowEdit', value: null } },
           children: [text('Cancel')],
         },
         {
@@ -1058,9 +1089,10 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
             variant: 'solid',
             disabled: { $: `count(${DRAFT}.problems) > 0 || !${DRAFT}.dirty` },
             onClick: {
-              $invoke: 'workflowStore.saveDraft',
+              $invoke: 'workflowStore.saveWorkflow',
+              args: [{ $: `workflowDefinition({ edit: ${EDIT} })` }, { $: `${DRAFT}.isNew` }],
               // The workflow saved is the one shown: a new one's name is made from its label.
-              onSuccess: [f.set({ $: 'result' })],
+              onSuccess: [{ $setLocal: 'workflowEdit', value: null }, f.set({ $: 'result' })],
             },
           },
           children: [text('Save')],
@@ -1072,7 +1104,7 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
       props: {
         label: 'What it is for',
         value: { $: `${DRAFT}.hint` },
-        onChange: { $invoke: 'workflowStore.setDraftHint', args: [{ $: 'event.detail' }] },
+        onChange: apply("{ op: 'setHint', hint: event.detail }"),
       },
     },
     {
@@ -1095,10 +1127,7 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
                 options: {
                   $: "[{ label: 'Any record', value: '' }, { label: 'Tasks', value: 'TaskBlock' }, { label: 'Notes and posts', value: 'CollectionBlock' }, { label: 'Events', value: 'EventBlock' }]",
                 },
-                onChange: {
-                  $invoke: 'workflowStore.setDraftEntities',
-                  args: [{ $: 'event.detail ? [event.detail] : []' }],
-                },
+                onChange: apply("{ op: 'setEntities', entities: event.detail ? [event.detail] : [] }"),
               },
             },
           ],
@@ -1114,13 +1143,14 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
                 options: {
                   $: "[{ label: 'On to the next', value: 'next' }, { label: 'On, or back one', value: 'next-and-back' }, { label: 'Anywhere', value: 'any' }]",
                 },
-                onChange: { $invoke: 'workflowStore.setRule', args: [{ $: 'event.detail' }] },
+                onChange: apply("{ op: 'setRule', rule: event.detail }"),
               },
             },
           ],
         },
       ],
     },
+    refusal,
     {
       type: '$each',
       props: { items: { $: `${DRAFT}.problems` }, as: 'problem' },
@@ -1154,6 +1184,8 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
 const draftEditor = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '500', width: '100%' },
+  // Whatever was written is lost with the page, so leaving it asks while there is anything to lose.
+  leaveGuard: { when: { $: `${DRAFT}.dirty` }, message: 'This workflow is not saved.' },
   children: [draftHeader(f), lanes(DRAFT, true), exceptions(DRAFT, true)],
 });
 
@@ -1216,12 +1248,10 @@ const newWorkflowModal: SchemaNode = formModal({
   disabled: { $: '!local.workflowLabel' },
   submitLabel: 'Start writing',
   submit: {
-    $invoke: 'workflowStore.newWorkflow',
-    args: [
-      { $: 'local.workflowPreset' },
-      { $: 'local.workflowLabel' },
-      { $: "local.workflowPreset == 'proposal' ? ['CollectionBlock'] : ['TaskBlock']" },
-    ],
+    $setLocal: 'workflowEdit',
+    value: {
+      $: "workflowDraftOpen({ preset: local.workflowPreset, label: local.workflowLabel, entities: local.workflowPreset == 'proposal' ? ['CollectionBlock'] : ['TaskBlock'] })",
+    },
   },
 });
 
@@ -1240,13 +1270,11 @@ const addStepModal: SchemaNode = formModal({
         onChange: { $setLocal: 'stepLabel', value: { $: 'event.detail' } },
       },
     },
+    refusal,
   ],
   disabled: { $: '!local.stepLabel' },
   submitLabel: 'Add',
-  submit: {
-    $invoke: 'workflowStore.addStep',
-    args: [{ $: 'local.addStepLane' }, { $: 'local.stepLabel' }, { $: 'local.addStepAfter' }],
-  },
+  submit: submitted("{ op: 'addStep', lane: local.addStepLane, label: local.stepLabel, after: local.addStepAfter }"),
 });
 
 const branchModal: SchemaNode = formModal({
@@ -1283,13 +1311,13 @@ const branchModal: SchemaNode = formModal({
         },
       ],
     },
+    refusal,
   ],
   disabled: { $: '!local.branchLabel' },
   submitLabel: 'Add branch',
-  submit: {
-    $invoke: 'workflowStore.addBranch',
-    args: [{ $: 'local.branchFrom' }, { $: 'local.branchLabel' }, { $: 'local.branchRejoins' }],
-  },
+  submit: submitted(
+    "{ op: 'addBranch', from: local.branchFrom, label: local.branchLabel, rejoins: local.branchRejoins }",
+  ),
 });
 
 /** The step being edited, read out of the draft's lanes. */
@@ -1332,34 +1360,26 @@ const editStepModal: SchemaNode = formModal({
       kind: { value: { $: 'local.stepKind' }, onChange: { $setLocal: 'stepKind', value: { $: 'event.detail' } } },
       evidence: {
         items: `${EDITING}.evidence ?? []`,
-        onRemove: { $invoke: 'workflowStore.removeEvidence', args: [{ $: 'local.editStep' }, { $: 'index' }] },
+        onRemove: apply("{ op: 'removeEvidence', name: local.editStep, index: index }"),
         onAdd: { $setLocal: 'evidenceStep', value: { $: 'local.editStep' } },
       },
     }),
+    refusal,
   ],
   disabled: { $: '!local.stepName' },
   submitLabel: 'Save step',
-  submit: {
-    $invoke: 'workflowStore.updateStep',
-    args: [
-      { $: 'local.editStep' },
-      {
-        label: { $: 'local.stepName' },
-        hint: { $: 'local.stepHint' },
-        approvals: { $: 'local.stepApprovals' },
-        kind: { $: 'local.stepKind' },
-      },
-    ],
-  },
+  submit: submitted(
+    "{ op: 'updateStep', name: local.editStep, label: local.stepName, hint: local.stepHint, approvals: local.stepApprovals, kind: local.stepKind }",
+  ),
 });
 
 const evidenceStepModal: SchemaNode = evidenceModal({
   open: { $: 'local.evidenceStep' },
   close: { $setLocal: 'evidenceStep', value: '' },
-  submit: ({ entity, via, min }) => ({
-    $invoke: 'workflowStore.addEvidence',
-    args: [{ $: 'local.evidenceStep' }, entity, via, min],
-  }),
+  submit: () =>
+    submitted(
+      "{ op: 'addEvidence', name: local.evidenceStep, entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin }",
+    ),
 });
 
 // ─── The list ──────────────────────────────────────────────────────────────────
@@ -1367,9 +1387,10 @@ const evidenceStepModal: SchemaNode = evidenceModal({
 const workflowButton = (f: FlowChoice): SchemaNode => ({
   type: 'we-button',
   props: {
-    variant: { $: `${f.read} == workflow.name && !${DRAFT} ? 'soft' : 'ghost'` },
+    variant: { $: `${f.read} == workflow.name && !${EDIT} ? 'soft' : 'ghost'` },
     width: '100%',
-    onClick: [{ $invoke: 'workflowStore.cancelDraft' }, f.set({ $: 'workflow.name' })],
+    // Choosing another workflow puts the one being written away, as Cancel does.
+    onClick: [{ $setLocal: 'workflowEdit', value: null }, f.set({ $: 'workflow.name' })],
   },
   children: [
     {
@@ -1501,7 +1522,7 @@ export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCA
                   {
                     type: '$if',
                     props: {
-                      condition: { $: DRAFT },
+                      condition: { $: EDIT },
                       then: draftEditor(f),
                       else: {
                         type: '$if',

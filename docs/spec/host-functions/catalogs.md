@@ -12,7 +12,7 @@ function is called by its own name, never through its catalog’s
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
-| [Requirements](#requirements) `requirements` | 0.1.0 | `requirementLabel` |
+| [Requirements and workflows](#requirements) `requirements` | 0.2.0 | `requirementLabel`, `workflowDraftOpen`, `workflowDraftApply`, `workflowDraftView`, `workflowDefinition` |
 | [Permissions](#permissions) `permissions` | 0.1.0 | `can` |
 | [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
 
@@ -188,7 +188,7 @@ Answers `{ asks, state }`. For example, `entryFor({ to: col.slug, states: vocabu
 
 ## requirements
 
-**Requirements, version 0.1.0.** What a step or a task state asks to be there first, in words.
+**Requirements and workflows, version 0.2.0.** What a step or a task state asks to be there first, in words, and a workflow being written: held by the template, changed one command at a time, drawn, and what saving it writes.
 
 ### requirementLabel
 
@@ -202,6 +202,53 @@ Answers `string`. For example, `requirementLabel({ entity: local.evidenceEntity,
 | `where` | `Record<string, string \| number \| boolean>` | yes | Conditions on the entity, as a saved requirement holds them: `entity` is then read as the entity name it is, never as one of the words above. |
 | `via` | `string` | yes | "responses" for something in response to the record, or empty for anywhere in the space. |
 | `min` | `number` | yes | How many. Defaults to 1. |
+
+### workflowDraftOpen
+
+A workflow being written, for a template to hold in one local and change with `workflowDraftApply`: `draft` is the workflow as lanes (a main line, branches that leave it and rejoin or end, a sequence rule, and moves nothing else covers), `saved` the definition it was opened from (null for a new one), `refused` empty. Nothing is written until the host saves what `workflowDefinition` answers. Null for a definition that does not read back as lanes, which cannot be edited as lanes, and for anything else.
+
+Answers `{ draft, saved, refused } \| null`. For example, `workflowDraftOpen({ preset: 'review', label: local.workflowLabel, entities: ['TaskBlock'] })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `definition` | `WorkflowDefinition` | yes | A saved workflow to edit, as stored: its name, entities, hint, states and transitions. |
+| `preset` | `string` | yes | Where a new workflow starts, when there is no `definition`: "proposal" (draft, discussion, vote, adopted or rejected, withdrawn), "review" (draft, review, published, with changes sent back) or "blank" (start and done). |
+| `label` | `string` | yes | What a person called the new workflow. Its name is the words capitalised and run together ("Design review" is DesignReview), or NewWorkflow for none. |
+| `entities` | `string[]` | yes | The kinds of record a new workflow may be started on; empty for any. Defaults to tasks. |
+
+### workflowDraftApply
+
+The edit with one change made, `refused` empty; or, where the change cannot be made — a step name already used or empty, a step or lane that is not there, a branch left hanging by removing the step it leaves from, the main line’s last step, branches where any step reaches any other, a move to itself or one already covered, a saved workflow’s name — the draft exactly as it was, with `refused` saying why in words for the person who tried. So a form that submits a change closes when `refused` is empty after it. A command it does not know leaves the edit as it was. Null when `edit` is not an edit.
+
+Answers `{ draft, saved, refused } \| null`. For example, `workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeStep', name: step.name } })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `edit` | `WorkflowEdit` | no | What `workflowDraftOpen` or an earlier apply answered. |
+| `command` | `WorkflowCommand` | no | One change, by `op`: setLabel { label } (a new workflow only), setHint { hint }, setEntities { entities }, setRule { rule: next \| next-and-back \| any }, addStep { lane, label, after? } (at the lane’s start without `after`), removeStep { name }, moveStep { name, by: -1 \| 1 }, renameStep { name, label }, setStepHint { name, hint }, updateStep { name, label?, hint?, approvals?, kind? } (as one change, renamed last), addBranch { from, label, rejoins? }, setBranchEnd { lane, rejoins? }, addException { from, to }, removeException { from, to }, addEvidence { name, entity, via?, min? } (`entity` a word such as comment, or an entity name) and removeEvidence { name, index }. |
+
+### workflowDraftView
+
+The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made. Null when `edit` is not an edit.
+
+Answers `{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, isNew, dirty, problems, refused } \| null`. For example, `workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `edit` | `WorkflowEdit` | no | The workflow being written. |
+| `workflows` | `{ name }[]` | yes | The space’s workflows (`workflows.list`), so a new one named like another is a problem. |
+| `capabilities` | `WorkflowCapabilities` | yes | What the backend can hold (`workflows.capabilities`), so a requirement it cannot is a problem. |
+| `labels` | `{ slug, name }[]` | yes | The space’s involvement kinds (`vocabulary.involvementKinds`), whose names an approval rule’s kind reads as. |
+
+### workflowDefinition
+
+What saving the draft writes: its states lane by lane, main line first, each with what entering it takes and its hint, and the moves its lanes, rule and exceptions make. Null when `edit` is not an edit.
+
+Answers `WorkflowDefinition \| null`. For example, `workflowDefinition({ edit: local.workflowEdit })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `edit` | `WorkflowEdit` | no | The workflow being written. |
 
 ## permissions
 

@@ -1146,7 +1146,7 @@ export const seedBundles: Bundle[] = [
               'workflows',
               'shell',
             ],
-            functions: ['reactions', 'involvements', 'permissions', 'records'],
+            functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
             modules: ['call', 'feed', 'transcribe', 'graph'],
           },
           panels: [
@@ -26296,6 +26296,7 @@ export const seedBundles: Bundle[] = [
             props: { width: '100%', height: '100%' },
             $localState: {
               flow: { type: 'string', initial: '' },
+              workflowEdit: { type: 'object', initial: null },
               newWorkflowOpen: { type: 'boolean', initial: false },
               addStepLane: { type: 'number', initial: -1 },
               addStepAfter: { type: 'string', initial: '' },
@@ -26519,11 +26520,11 @@ export const seedBundles: Bundle[] = [
                                         type: 'we-button',
                                         props: {
                                           variant: {
-                                            $: "navigation.params.flow == workflow.name && !workflowStore.draft ? 'soft' : 'ghost'",
+                                            $: "navigation.params.flow == workflow.name && !local.workflowEdit ? 'soft' : 'ghost'",
                                           },
                                           width: '100%',
                                           onClick: [
-                                            { $invoke: 'workflowStore.cancelDraft' },
+                                            { $setLocal: 'workflowEdit', value: null },
                                             {
                                               $invoke: 'navigation.setParam',
                                               args: ['flow', { $: 'workflow.name' }, { push: true }],
@@ -26627,11 +26628,11 @@ export const seedBundles: Bundle[] = [
                                                         type: 'we-button',
                                                         props: {
                                                           variant: {
-                                                            $: "navigation.params.flow == workflow.name && !workflowStore.draft ? 'soft' : 'ghost'",
+                                                            $: "navigation.params.flow == workflow.name && !local.workflowEdit ? 'soft' : 'ghost'",
                                                           },
                                                           width: '100%',
                                                           onClick: [
-                                                            { $invoke: 'workflowStore.cancelDraft' },
+                                                            { $setLocal: 'workflowEdit', value: null },
                                                             {
                                                               $invoke: 'navigation.setParam',
                                                               args: ['flow', { $: 'workflow.name' }, { push: true }],
@@ -26685,10 +26686,16 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$if',
                                     props: {
-                                      condition: { $: 'workflowStore.draft' },
+                                      condition: { $: 'local.workflowEdit' },
                                       then: {
                                         type: 'Column',
                                         props: { gap: '500', width: '100%' },
+                                        leaveGuard: {
+                                          when: {
+                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
+                                          },
+                                          message: 'This workflow is not saved.',
+                                        },
                                         children: [
                                           {
                                             type: 'Column',
@@ -26701,22 +26708,32 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'workflowStore.draft.isNew' },
+                                                      condition: {
+                                                        $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).isNew',
+                                                      },
                                                       then: {
                                                         type: 'we-input',
                                                         props: {
                                                           label: 'Name',
-                                                          value: { $: 'workflowStore.draft.label' },
+                                                          value: {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).label',
+                                                          },
                                                           onChange: {
-                                                            $invoke: 'workflowStore.setDraftLabel',
-                                                            args: [{ $: 'event.detail' }],
+                                                            $setLocal: 'workflowEdit',
+                                                            value: {
+                                                              $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setLabel', label: event.detail } })",
+                                                            },
                                                           },
                                                         },
                                                       },
                                                       else: {
                                                         type: 'we-text',
                                                         props: { variant: 'heading-sm' },
-                                                        children: [{ $: 'workflowStore.draft.label' }],
+                                                        children: [
+                                                          {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).label',
+                                                          },
+                                                        ],
                                                       },
                                                     },
                                                   },
@@ -26725,7 +26742,7 @@ export const seedBundles: Bundle[] = [
                                                     type: 'we-button',
                                                     props: {
                                                       variant: 'ghost',
-                                                      onClick: { $invoke: 'workflowStore.cancelDraft' },
+                                                      onClick: { $setLocal: 'workflowEdit', value: null },
                                                     },
                                                     children: [{ type: 'we-text', props: {}, children: ['Cancel'] }],
                                                   },
@@ -26734,11 +26751,18 @@ export const seedBundles: Bundle[] = [
                                                     props: {
                                                       variant: 'solid',
                                                       disabled: {
-                                                        $: 'count(workflowStore.draft.problems) > 0 || !workflowStore.draft.dirty',
+                                                        $: 'count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).problems) > 0 || !workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
                                                       },
                                                       onClick: {
-                                                        $invoke: 'workflowStore.saveDraft',
+                                                        $invoke: 'workflowStore.saveWorkflow',
+                                                        args: [
+                                                          { $: 'workflowDefinition({ edit: local.workflowEdit })' },
+                                                          {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).isNew',
+                                                          },
+                                                        ],
                                                         onSuccess: [
+                                                          { $setLocal: 'workflowEdit', value: null },
                                                           {
                                                             $invoke: 'navigation.setParam',
                                                             args: ['flow', { $: 'result' }, { push: true }],
@@ -26754,10 +26778,14 @@ export const seedBundles: Bundle[] = [
                                                 type: 'we-input',
                                                 props: {
                                                   label: 'What it is for',
-                                                  value: { $: 'workflowStore.draft.hint' },
+                                                  value: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).hint',
+                                                  },
                                                   onChange: {
-                                                    $invoke: 'workflowStore.setDraftHint',
-                                                    args: [{ $: 'event.detail' }],
+                                                    $setLocal: 'workflowEdit',
+                                                    value: {
+                                                      $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setHint', hint: event.detail } })",
+                                                    },
                                                   },
                                                 },
                                               },
@@ -26772,13 +26800,17 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-select',
                                                         props: {
-                                                          value: { $: "workflowStore.draft.entities[0] ?? ''" },
+                                                          value: {
+                                                            $: "workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).entities[0] ?? ''",
+                                                          },
                                                           options: {
                                                             $: "[{ label: 'Any record', value: '' }, { label: 'Tasks', value: 'TaskBlock' }, { label: 'Notes and posts', value: 'CollectionBlock' }, { label: 'Events', value: 'EventBlock' }]",
                                                           },
                                                           onChange: {
-                                                            $invoke: 'workflowStore.setDraftEntities',
-                                                            args: [{ $: 'event.detail ? [event.detail] : []' }],
+                                                            $setLocal: 'workflowEdit',
+                                                            value: {
+                                                              $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setEntities', entities: event.detail ? [event.detail] : [] } })",
+                                                            },
                                                           },
                                                         },
                                                       },
@@ -26791,13 +26823,17 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-select',
                                                         props: {
-                                                          value: { $: 'workflowStore.draft.rule' },
+                                                          value: {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).rule',
+                                                          },
                                                           options: {
                                                             $: "[{ label: 'On to the next', value: 'next' }, { label: 'On, or back one', value: 'next-and-back' }, { label: 'Anywhere', value: 'any' }]",
                                                           },
                                                           onChange: {
-                                                            $invoke: 'workflowStore.setRule',
-                                                            args: [{ $: 'event.detail' }],
+                                                            $setLocal: 'workflowEdit',
+                                                            value: {
+                                                              $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setRule', rule: event.detail } })",
+                                                            },
                                                           },
                                                         },
                                                       },
@@ -26806,8 +26842,24 @@ export const seedBundles: Bundle[] = [
                                                 ],
                                               },
                                               {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: 'local.workflowEdit.refused' },
+                                                  then: {
+                                                    type: 'we-text',
+                                                    props: { variant: 'footnote', color: 'danger' },
+                                                    children: [{ $: 'local.workflowEdit.refused' }],
+                                                  },
+                                                },
+                                              },
+                                              {
                                                 type: '$each',
-                                                props: { items: { $: 'workflowStore.draft.problems' }, as: 'problem' },
+                                                props: {
+                                                  items: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).problems',
+                                                  },
+                                                  as: 'problem',
+                                                },
                                                 children: [
                                                   {
                                                     type: 'we-text',
@@ -26858,7 +26910,12 @@ export const seedBundles: Bundle[] = [
                                             children: [
                                               {
                                                 type: '$each',
-                                                props: { items: { $: 'workflowStore.draft.lanes' }, as: 'lane' },
+                                                props: {
+                                                  items: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes',
+                                                  },
+                                                  as: 'lane',
+                                                },
                                                 children: [
                                                   {
                                                     type: 'Row',
@@ -27048,8 +27105,10 @@ export const seedBundles: Bundle[] = [
                                                                               square: true,
                                                                               label: 'Earlier',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveStep',
-                                                                                args: [{ $: 'step.name' }, -1],
+                                                                                $setLocal: 'workflowEdit',
+                                                                                value: {
+                                                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'moveStep', name: step.name, by: -1 } })",
+                                                                                },
                                                                               },
                                                                             },
                                                                             children: [
@@ -27076,8 +27135,10 @@ export const seedBundles: Bundle[] = [
                                                                               square: true,
                                                                               label: 'Later',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.moveStep',
-                                                                                args: [{ $: 'step.name' }, 1],
+                                                                                $setLocal: 'workflowEdit',
+                                                                                value: {
+                                                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'moveStep', name: step.name, by: 1 } })",
+                                                                                },
                                                                               },
                                                                             },
                                                                             children: [
@@ -27203,8 +27264,10 @@ export const seedBundles: Bundle[] = [
                                                                               square: true,
                                                                               label: 'Remove this step',
                                                                               onClick: {
-                                                                                $invoke: 'workflowStore.removeStep',
-                                                                                args: [{ $: 'step.name' }],
+                                                                                $setLocal: 'workflowEdit',
+                                                                                value: {
+                                                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeStep', name: step.name } })",
+                                                                                },
                                                                               },
                                                                             },
                                                                             children: [
@@ -27337,11 +27400,13 @@ export const seedBundles: Bundle[] = [
                                                                   size: 'sm',
                                                                   value: { $: 'lane.rejoins' },
                                                                   options: {
-                                                                    $: "distinct([{ label: 'Ends here', value: '' }], workflowStore.draft.steps.map(s, { label: 'Rejoins at ' + s.label, value: s.name }))",
+                                                                    $: "distinct([{ label: 'Ends here', value: '' }], workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: 'Rejoins at ' + s.label, value: s.name }))",
                                                                   },
                                                                   onChange: {
-                                                                    $invoke: 'workflowStore.setBranchEnd',
-                                                                    args: [{ $: 'lane.index' }, { $: 'event.detail' }],
+                                                                    $setLocal: 'workflowEdit',
+                                                                    value: {
+                                                                      $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setBranchEnd', lane: lane.index, rejoins: event.detail } })",
+                                                                    },
                                                                   },
                                                                 },
                                                               },
@@ -27362,7 +27427,9 @@ export const seedBundles: Bundle[] = [
                                               {
                                                 type: '$if',
                                                 props: {
-                                                  condition: { $: 'count(workflowStore.draft.exceptions) || true' },
+                                                  condition: {
+                                                    $: 'count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).exceptions) || true',
+                                                  },
                                                   then: {
                                                     type: 'we-text',
                                                     props: { variant: 'label', color: 'text-muted' },
@@ -27372,7 +27439,12 @@ export const seedBundles: Bundle[] = [
                                               },
                                               {
                                                 type: '$each',
-                                                props: { items: { $: 'workflowStore.draft.exceptions' }, as: 'move' },
+                                                props: {
+                                                  items: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).exceptions',
+                                                  },
+                                                  as: 'move',
+                                                },
                                                 children: [
                                                   {
                                                     type: 'Row',
@@ -27395,8 +27467,10 @@ export const seedBundles: Bundle[] = [
                                                               square: true,
                                                               label: 'Remove this move',
                                                               onClick: {
-                                                                $invoke: 'workflowStore.removeException',
-                                                                args: [{ $: 'move.from' }, { $: 'move.to' }],
+                                                                $setLocal: 'workflowEdit',
+                                                                value: {
+                                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeException', from: move.from, to: move.to } })",
+                                                                },
                                                               },
                                                             },
                                                             children: [
@@ -27421,7 +27495,7 @@ export const seedBundles: Bundle[] = [
                                                       placeholder: 'From',
                                                       value: { $: 'local.excFrom' },
                                                       options: {
-                                                        $: 'workflowStore.draft.steps.map(s, { label: s.label, value: s.name })',
+                                                        $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: s.label, value: s.name })',
                                                       },
                                                       onChange: { $setLocal: 'excFrom', value: { $: 'event.detail' } },
                                                     },
@@ -27435,7 +27509,7 @@ export const seedBundles: Bundle[] = [
                                                       placeholder: 'To',
                                                       value: { $: 'local.excTo' },
                                                       options: {
-                                                        $: 'workflowStore.draft.steps.map(s, { label: s.label, value: s.name })',
+                                                        $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: s.label, value: s.name })',
                                                       },
                                                       onChange: { $setLocal: 'excTo', value: { $: 'event.detail' } },
                                                     },
@@ -27448,8 +27522,10 @@ export const seedBundles: Bundle[] = [
                                                       disabled: { $: '!local.excFrom || !local.excTo' },
                                                       onClick: [
                                                         {
-                                                          $invoke: 'workflowStore.addException',
-                                                          args: [{ $: 'local.excFrom' }, { $: 'local.excTo' }],
+                                                          $setLocal: 'workflowEdit',
+                                                          value: {
+                                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addException', from: local.excFrom, to: local.excTo } })",
+                                                          },
                                                         },
                                                         { $setLocal: 'excFrom', value: '' },
                                                         { $setLocal: 'excTo', value: '' },
@@ -27553,7 +27629,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: '$if',
                                                                 props: {
                                                                   condition: {
-                                                                    $: 'workflows.details[navigation.params.flow].editable',
+                                                                    $: 'workflows.details[navigation.params.flow].editable && workflows.details[navigation.params.flow].fits',
                                                                   },
                                                                   then: {
                                                                     type: 'we-button',
@@ -27561,8 +27637,10 @@ export const seedBundles: Bundle[] = [
                                                                       size: 'sm',
                                                                       variant: 'soft',
                                                                       onClick: {
-                                                                        $invoke: 'workflowStore.editWorkflow',
-                                                                        args: [{ $: 'navigation.params.flow' }],
+                                                                        $setLocal: 'workflowEdit',
+                                                                        value: {
+                                                                          $: 'workflowDraftOpen({ definition: workflowStore.definitions[navigation.params.flow] })',
+                                                                        },
                                                                       },
                                                                     },
                                                                     children: [
@@ -28714,28 +28792,24 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       variant: 'solid',
                                       disabled: { $: '!local.workflowLabel' },
-                                      onClick: {
-                                        $invoke: 'workflowStore.newWorkflow',
-                                        args: [
-                                          { $: 'local.workflowPreset' },
-                                          { $: 'local.workflowLabel' },
-                                          {
-                                            $: "local.workflowPreset == 'proposal' ? ['CollectionBlock'] : ['TaskBlock']",
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftOpen({ preset: local.workflowPreset, label: local.workflowLabel, entities: local.workflowPreset == 'proposal' ? ['CollectionBlock'] : ['TaskBlock'] })",
                                           },
-                                        ],
-                                        onSuccess: [
-                                          {
-                                            $if: {
-                                              condition: { $: "navigation.params.new == '1'" },
-                                              then: [
-                                                { $invoke: 'navigation.setParam', args: ['new', null] },
-                                                { $setLocal: 'newWorkflowOpen', value: false },
-                                              ],
-                                              else: { $setLocal: 'newWorkflowOpen', value: false },
-                                            },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: "navigation.params.new == '1'" },
+                                            then: [
+                                              { $invoke: 'navigation.setParam', args: ['new', null] },
+                                              { $setLocal: 'newWorkflowOpen', value: false },
+                                            ],
+                                            else: { $setLocal: 'newWorkflowOpen', value: false },
                                           },
-                                        ],
-                                      },
+                                        },
+                                      ],
                                     },
                                     children: ['Start writing'],
                                   },
@@ -28769,6 +28843,17 @@ export const seedBundles: Bundle[] = [
                                 },
                               },
                               {
+                                type: '$if',
+                                props: {
+                                  condition: { $: 'local.workflowEdit.refused' },
+                                  then: {
+                                    type: 'we-text',
+                                    props: { variant: 'footnote', color: 'danger' },
+                                    children: [{ $: 'local.workflowEdit.refused' }],
+                                  },
+                                },
+                              },
+                              {
                                 type: 'Row',
                                 slot: 'footer',
                                 props: { ax: 'end', gap: '300' },
@@ -28783,15 +28868,20 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       variant: 'solid',
                                       disabled: { $: '!local.stepLabel' },
-                                      onClick: {
-                                        $invoke: 'workflowStore.addStep',
-                                        args: [
-                                          { $: 'local.addStepLane' },
-                                          { $: 'local.stepLabel' },
-                                          { $: 'local.addStepAfter' },
-                                        ],
-                                        onSuccess: [{ $setLocal: 'addStepLane', value: -1 }],
-                                      },
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addStep', lane: local.addStepLane, label: local.stepLabel, after: local.addStepAfter } })",
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: '!local.workflowEdit.refused' },
+                                            then: [{ $setLocal: 'addStepLane', value: -1 }],
+                                          },
+                                        },
+                                      ],
                                     },
                                     children: ['Add'],
                                   },
@@ -28839,12 +28929,23 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       value: { $: 'local.branchRejoins' },
                                       options: {
-                                        $: "distinct([{ label: 'It ends there', value: '' }], workflowStore.draft.steps.map(s, { label: 'It rejoins at ' + s.label, value: s.name }))",
+                                        $: "distinct([{ label: 'It ends there', value: '' }], workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: 'It rejoins at ' + s.label, value: s.name }))",
                                       },
                                       onChange: { $setLocal: 'branchRejoins', value: { $: 'event.detail' } },
                                     },
                                   },
                                 ],
+                              },
+                              {
+                                type: '$if',
+                                props: {
+                                  condition: { $: 'local.workflowEdit.refused' },
+                                  then: {
+                                    type: 'we-text',
+                                    props: { variant: 'footnote', color: 'danger' },
+                                    children: [{ $: 'local.workflowEdit.refused' }],
+                                  },
+                                },
                               },
                               {
                                 type: 'Row',
@@ -28861,15 +28962,20 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       variant: 'solid',
                                       disabled: { $: '!local.branchLabel' },
-                                      onClick: {
-                                        $invoke: 'workflowStore.addBranch',
-                                        args: [
-                                          { $: 'local.branchFrom' },
-                                          { $: 'local.branchLabel' },
-                                          { $: 'local.branchRejoins' },
-                                        ],
-                                        onSuccess: [{ $setLocal: 'branchFrom', value: '' }],
-                                      },
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addBranch', from: local.branchFrom, label: local.branchLabel, rejoins: local.branchRejoins } })",
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: '!local.workflowEdit.refused' },
+                                            then: [{ $setLocal: 'branchFrom', value: '' }],
+                                          },
+                                        },
+                                      ],
                                     },
                                     children: ['Add branch'],
                                   },
@@ -28889,22 +28995,26 @@ export const seedBundles: Bundle[] = [
                             $localState: {
                               stepName: {
                                 type: 'string',
-                                initial: { $: 'workflowStore.draft.steps.find(s, s.name == local.editStep).label' },
+                                initial: {
+                                  $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).label',
+                                },
                               },
                               stepHint: {
                                 type: 'string',
-                                initial: { $: 'workflowStore.draft.steps.find(s, s.name == local.editStep).hint' },
+                                initial: {
+                                  $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).hint',
+                                },
                               },
                               stepApprovals: {
                                 type: 'number',
                                 initial: {
-                                  $: 'workflowStore.draft.steps.find(s, s.name == local.editStep).approvals ?? 1',
+                                  $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).approvals ?? 1',
                                 },
                               },
                               stepKind: {
                                 type: 'string',
                                 initial: {
-                                  $: "workflowStore.draft.steps.find(s, s.name == local.editStep).approverKind ?? ''",
+                                  $: "workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).approverKind ?? ''",
                                 },
                               },
                             },
@@ -28983,7 +29093,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$each',
                                     props: {
                                       items: {
-                                        $: 'workflowStore.draft.steps.find(s, s.name == local.editStep).evidence ?? []',
+                                        $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).evidence ?? []',
                                       },
                                       as: 'requirement',
                                     },
@@ -29005,8 +29115,10 @@ export const seedBundles: Bundle[] = [
                                               square: true,
                                               label: 'Remove',
                                               onClick: {
-                                                $invoke: 'workflowStore.removeEvidence',
-                                                args: [{ $: 'local.editStep' }, { $: 'index' }],
+                                                $setLocal: 'workflowEdit',
+                                                value: {
+                                                  $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeEvidence', name: local.editStep, index: index } })",
+                                                },
                                               },
                                             },
                                             children: [{ type: 'we-icon', props: { name: 'x', size: 'sm' } }],
@@ -29019,7 +29131,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: '!count(workflowStore.draft.steps.find(s, s.name == local.editStep).evidence ?? [])',
+                                        $: '!count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).evidence ?? [])',
                                       },
                                       then: {
                                         type: 'we-text',
@@ -29040,6 +29152,17 @@ export const seedBundles: Bundle[] = [
                                 ],
                               },
                               {
+                                type: '$if',
+                                props: {
+                                  condition: { $: 'local.workflowEdit.refused' },
+                                  then: {
+                                    type: 'we-text',
+                                    props: { variant: 'footnote', color: 'danger' },
+                                    children: [{ $: 'local.workflowEdit.refused' }],
+                                  },
+                                },
+                              },
+                              {
                                 type: 'Row',
                                 slot: 'footer',
                                 props: { ax: 'end', gap: '300' },
@@ -29054,19 +29177,20 @@ export const seedBundles: Bundle[] = [
                                     props: {
                                       variant: 'solid',
                                       disabled: { $: '!local.stepName' },
-                                      onClick: {
-                                        $invoke: 'workflowStore.updateStep',
-                                        args: [
-                                          { $: 'local.editStep' },
-                                          {
-                                            label: { $: 'local.stepName' },
-                                            hint: { $: 'local.stepHint' },
-                                            approvals: { $: 'local.stepApprovals' },
-                                            kind: { $: 'local.stepKind' },
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'updateStep', name: local.editStep, label: local.stepName, hint: local.stepHint, approvals: local.stepApprovals, kind: local.stepKind } })",
                                           },
-                                        ],
-                                        onSuccess: [{ $setLocal: 'editStep', value: '' }],
-                                      },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: '!local.workflowEdit.refused' },
+                                            then: [{ $setLocal: 'editStep', value: '' }],
+                                          },
+                                        },
+                                      ],
                                     },
                                     children: ['Save step'],
                                   },
@@ -29157,16 +29281,20 @@ export const seedBundles: Bundle[] = [
                                     type: 'we-button',
                                     props: {
                                       variant: 'solid',
-                                      onClick: {
-                                        $invoke: 'workflowStore.addEvidence',
-                                        args: [
-                                          { $: 'local.evidenceStep' },
-                                          { $: 'local.evidenceEntity' },
-                                          { $: 'local.evidenceVia' },
-                                          { $: 'local.evidenceMin' },
-                                        ],
-                                        onSuccess: [{ $setLocal: 'evidenceStep', value: '' }],
-                                      },
+                                      onClick: [
+                                        {
+                                          $setLocal: 'workflowEdit',
+                                          value: {
+                                            $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addEvidence', name: local.evidenceStep, entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin } })",
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: '!local.workflowEdit.refused' },
+                                            then: [{ $setLocal: 'evidenceStep', value: '' }],
+                                          },
+                                        },
+                                      ],
                                     },
                                     children: ['Add'],
                                   },

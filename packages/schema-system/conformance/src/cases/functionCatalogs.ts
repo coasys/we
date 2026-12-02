@@ -12,6 +12,7 @@
  * A module's functions are not here: they are the module's, tested with it.
  */
 import { recordForm } from '../../../../app-shell/src/shared/kernels/recordForm.ts';
+import { workflowDraftApply, workflowDraftOpen } from '../../../../app-shell/src/shared/sources/workflowEdit.ts';
 import { CATALOG_OF_FUNCTION } from '../../../shared/src/index.ts';
 import { decodeValue, type EncodedValue, encodeValue } from '../encode';
 
@@ -372,6 +373,9 @@ const CASES: FunctionCatalogCase[] = [
   H('requirementLabel', { entity: 42 }),
   H('requirementLabel', U),
 
+  /* ---- workflowDraft*: a workflow being written, every command and every refusal ---- */
+  ...WORKFLOW_EDIT_CASES(),
+
   /* ---- records: a form for making a record, as data ---- */
   ...RECORD_FORM_CASES(),
 ];
@@ -585,6 +589,138 @@ function RECORD_FORM_CASES(): FunctionCatalogCase[] {
     H('placeEntry', U),
     // the inline image's field is the picture's, not the first file the target declares
     H('recordForm', { entity: 'Album', declared: twoFileFixture() }),
+  ];
+}
+
+/**
+ * The workflow editor's cases: opening from each preset and from a definition (one that reads as lanes
+ * and one that does not), every command applied and every way each is refused, the draft drawn, and
+ * what saving it writes. Each edit a case passes on is the one the functions answer, built from the same
+ * calls, so a case reads as the change it makes to a known draft.
+ */
+function WORKFLOW_EDIT_CASES(): FunctionCatalogCase[] {
+  type Edit = NonNullable<ReturnType<typeof workflowDraftOpen>>;
+  const then = (edit: Edit, command: Record<string, unknown>): Edit => workflowDraftApply({ edit, command })!;
+  // Start and done on the main line.
+  const blank = workflowDraftOpen({ preset: 'blank', label: 'Checks' })!;
+  // Draft, review and published, with changes branching from review and rejoining there.
+  const review = workflowDraftOpen({ preset: 'review', label: 'Design review' })!;
+  const definition = {
+    name: 'Review',
+    entities: ['TaskBlock'],
+    hint: 'Checked before it goes out.',
+    states: [{ name: 'draft' }, { name: 'published', requires: [{ kind: 'approvals', count: 2 }] }],
+    transitions: [{ from: 'draft', to: 'published' }],
+  };
+  const saved = workflowDraftOpen({ definition })!;
+  const anywhere = then(blank, { op: 'setRule', rule: 'any' });
+  const withComment = then(blank, { op: 'addEvidence', name: 'done', entity: 'comment', via: 'responses' });
+  const withException = then(then(blank, { op: 'addStep', lane: 0, label: 'Middle', after: 'start' }), {
+    op: 'addException',
+    from: 'start',
+    to: 'done',
+  });
+  const E = (edit: Edit) => encodeValue(edit);
+  const A = (edit: Edit, command: Record<string, unknown>) =>
+    H('workflowDraftApply', { edit: E(edit), command: encodeValue(command) });
+  return [
+    H('workflowDraftOpen', { preset: 'blank', label: 'Checks' }),
+    H('workflowDraftOpen', { preset: 'review', label: 'Design review', entities: ['CollectionBlock'] }),
+    H('workflowDraftOpen', { preset: 'proposal', label: '' }),
+    H('workflowDraftOpen', { definition: encodeValue(definition) }),
+    // Moves that are not lanes: published back to draft with no rule saying so.
+    H('workflowDraftOpen', {
+      definition: encodeValue({ ...definition, transitions: [{ from: 'published', to: 'draft' }] }),
+    }),
+    H('workflowDraftOpen', { preset: 'kanban' }),
+    H('workflowDraftOpen', { definition: 'Review' }),
+    H('workflowDraftOpen', U),
+
+    A(blank, { op: 'setLabel', label: 'Weekly checks' }),
+    A(blank, { op: 'setLabel', label: ' — ' }),
+    A(saved, { op: 'setLabel', label: 'Other' }),
+    A(blank, { op: 'setHint', hint: '  What we check every week.  ' }),
+    A(saved, { op: 'setHint', hint: '' }),
+    A(blank, { op: 'setEntities', entities: ['TaskBlock', '', 'TaskBlock', 'EventBlock'] }),
+    A(blank, { op: 'setEntities', entities: [] }),
+    A(blank, { op: 'setRule', rule: 'next-and-back' }),
+    A(review, { op: 'setRule', rule: 'any' }),
+    A(blank, { op: 'setRule', rule: 'sideways' }),
+    A(blank, { op: 'addStep', lane: 0, label: 'In review', after: 'start' }),
+    A(blank, { op: 'addStep', lane: 0, label: 'Proposed' }),
+    A(blank, { op: 'addStep', lane: 0, label: '!!' }),
+    A(blank, { op: 'addStep', lane: 0, label: 'Done' }),
+    A(blank, { op: 'addStep', lane: 3, label: 'Elsewhere' }),
+    A(blank, { op: 'addStep', lane: 0, label: 'Later', after: 'nowhere' }),
+    A(review, { op: 'removeStep', name: 'published' }),
+    A(review, { op: 'removeStep', name: 'review' }),
+    A(review, { op: 'removeStep', name: 'changes' }),
+    A(then(blank, { op: 'removeStep', name: 'done' }), { op: 'removeStep', name: 'start' }),
+    A(blank, { op: 'moveStep', name: 'done', by: -1 }),
+    A(blank, { op: 'moveStep', name: 'done', by: 1 }),
+    A(blank, { op: 'moveStep', name: 'nowhere', by: 1 }),
+    A(review, { op: 'renameStep', name: 'review', label: 'Checking' }),
+    A(review, { op: 'renameStep', name: 'review', label: 'Review' }),
+    A(review, { op: 'renameStep', name: 'review', label: 'Draft' }),
+    A(review, { op: 'renameStep', name: 'review', label: '' }),
+    A(blank, { op: 'setStepHint', name: 'done', hint: 'Finished.' }),
+    A(blank, { op: 'setStepHint', name: 'nowhere', hint: 'Finished.' }),
+    A(blank, {
+      op: 'updateStep',
+      name: 'done',
+      label: 'Finished',
+      hint: 'All checked.',
+      approvals: 2,
+      kind: 'reviewer',
+    }),
+    A(saved, { op: 'updateStep', name: 'published', approvals: 1 }),
+    A(blank, { op: 'updateStep', name: 'start', label: 'Done', hint: 'Begun.' }),
+    A(blank, { op: 'updateStep', name: 'nowhere', hint: 'Begun.' }),
+    A(blank, { op: 'addBranch', from: 'start', label: 'Parked' }),
+    A(blank, { op: 'addBranch', from: 'start', label: 'Parked', rejoins: 'done' }),
+    A(anywhere, { op: 'addBranch', from: 'start', label: 'Parked' }),
+    A(blank, { op: 'addBranch', from: 'nowhere', label: 'Parked' }),
+    A(blank, { op: 'addBranch', from: 'start', label: 'Done' }),
+    A(blank, { op: 'addBranch', from: 'start', label: 'Parked', rejoins: 'nowhere' }),
+    A(review, { op: 'setBranchEnd', lane: 1, rejoins: '' }),
+    A(review, { op: 'setBranchEnd', lane: 1, rejoins: 'draft' }),
+    A(review, { op: 'setBranchEnd', lane: 0, rejoins: 'draft' }),
+    A(review, { op: 'setBranchEnd', lane: 1, rejoins: 'nowhere' }),
+    A(review, { op: 'addException', from: 'draft', to: 'published' }),
+    A(review, { op: 'addException', from: 'draft', to: 'nowhere' }),
+    A(review, { op: 'addException', from: 'draft', to: 'draft' }),
+    A(review, { op: 'addException', from: 'draft', to: 'review' }),
+    A(withException, { op: 'removeException', from: 'start', to: 'done' }),
+    A(blank, { op: 'addEvidence', name: 'done', entity: 'comment', via: 'responses' }),
+    A(blank, { op: 'addEvidence', name: 'done', entity: 'Sighting', min: 3 }),
+    A(blank, { op: 'addEvidence', name: 'done', entity: '' }),
+    A(blank, { op: 'addEvidence', name: 'nowhere', entity: 'file' }),
+    A(withComment, { op: 'removeEvidence', name: 'done', index: 0 }),
+    A(withComment, { op: 'removeEvidence', name: 'nowhere', index: 0 }),
+    A(blank, { op: 'paint' }),
+    H('workflowDraftApply', { edit: E(blank), command: 'addStep' }),
+    H('workflowDraftApply', { edit: 'not an edit', command: { op: 'setHint', hint: 'x' } }),
+    H('workflowDraftApply', U),
+
+    H('workflowDraftView', {
+      edit: E(review),
+      workflows: [{ name: 'DesignReview' }],
+      capabilities: { requirements: ['evidence'], enforcement: 'peers', sealedEvidence: false, contention: 'stall' },
+    }),
+    H('workflowDraftView', { edit: E(saved) }),
+    H('workflowDraftView', {
+      edit: E(then(saved, { op: 'updateStep', name: 'published', kind: 'reviewer' })),
+      workflows: [{ name: 'Review' }],
+      labels: [{ slug: 'reviewer', name: 'Reviewers' }],
+    }),
+    H('workflowDraftView', { edit: E(then(blank, { op: 'addStep', lane: 0, label: 'Middle', after: 'nowhere' })) }),
+    H('workflowDraftView', { edit: 'not an edit' }),
+    H('workflowDraftView', U),
+
+    H('workflowDefinition', { edit: E(review) }),
+    H('workflowDefinition', { edit: E(withComment) }),
+    H('workflowDefinition', { edit: null }),
+    H('workflowDefinition', U),
   ];
 }
 

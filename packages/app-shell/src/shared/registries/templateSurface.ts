@@ -1567,10 +1567,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
-    `content`; templates read them as the `workflows` contract. Which workflow a page shows is the
-    page's own state. Writing a workflow — saving, deleting — changes the space's rules for everybody,
-    so it is `space-settings`, and the store refuses it from anybody who does not administer the space
-    anyway. Everything that edits the draft is ambient view-state: nothing leaves this screen until a save.
+    `content`; templates read them as the `workflows` contract. Which workflow a page shows, and the draft
+    of one being written, are the page's own state. Writing a workflow — saving, deleting — changes the
+    space's rules for everybody, so it is `space-settings`, and the store refuses it from anybody who does
+    not administer the space anyway.
   */
   workflowStore: {
     workflowsAvailable: state('content'),
@@ -1581,34 +1581,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     byRecord: state('content'),
     details: state('content'),
     history: state('content'),
-    draft: state('view-state'),
+    definitions: state('content'),
     active: state('content'),
     refreshWorkflows: WIRING,
     loadHistory: ambient('content'),
     start: action('content'),
     move: action('content'),
     withdraw: action('content'),
-    newWorkflow: ambient('view-state'),
-    editWorkflow: ambient('view-state'),
-    cancelDraft: ambient('view-state'),
-    saveDraft: action('space-settings'),
+    saveWorkflow: action('space-settings'),
     deleteWorkflow: destructive('space-settings'),
-    setDraftLabel: ambient('view-state'),
-    setDraftHint: ambient('view-state'),
-    setDraftEntities: ambient('view-state'),
-    addStep: ambient('view-state'),
-    removeStep: ambient('view-state'),
-    moveStep: ambient('view-state'),
-    renameStep: WIRING,
-    setStepHint: WIRING,
-    updateStep: ambient('view-state'),
-    addBranch: ambient('view-state'),
-    setBranchEnd: ambient('view-state'),
-    setRule: ambient('view-state'),
-    addException: ambient('view-state'),
-    removeException: ambient('view-state'),
-    addEvidence: ambient('view-state'),
-    removeEvidence: ambient('view-state'),
   },
 
   appStore: {

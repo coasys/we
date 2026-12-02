@@ -119,7 +119,11 @@ export interface EvidenceModalOptions {
   open: SchemaProp;
   close: SchemaProp;
   /** The action that adds the evidence requirement, given the form's three values as expressions. */
-  submit: (fields: { entity: SchemaProp; via: SchemaProp; min: SchemaProp }) => Record<string, unknown>;
+  submit: (fields: {
+    entity: SchemaProp;
+    via: SchemaProp;
+    min: SchemaProp;
+  }) => Record<string, unknown> | Record<string, unknown>[];
 }
 
 /**

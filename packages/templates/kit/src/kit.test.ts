@@ -1537,8 +1537,17 @@ describe('the flows page', () => {
       '"$invoke":"ops.core.setWorkflowArchived","args":[{"$":"{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: !workflows.details[navigation.params.flow].archived }"}]',
     );
     expect(address).not.toContain('spaceStore.setWorkflowArchived');
-    // The editor is WE's own, and is handed the workflow it edits.
-    expect(address).toContain('"$invoke":"workflowStore.editWorkflow","args":[{"$":"navigation.params.flow"}]');
+    // The workflow being written is the page's own, opened from the definition of the one shown.
+    expect(address).toContain(
+      '"$setLocal":"workflowEdit","value":{"$":"workflowDraftOpen({ definition: workflowStore.definitions[navigation.params.flow] })"}',
+    );
+    // Only saving is the host's, handed what the draft says.
+    expect(address).toContain(
+      '"$invoke":"workflowStore.saveWorkflow","args":[{"$":"workflowDefinition({ edit: local.workflowEdit })"}',
+    );
+    expect(address).not.toMatch(
+      /workflowStore\.(draft|newWorkflow|editWorkflow|cancelDraft|saveDraft|addStep|updateStep)/,
+    );
   });
 });
 
