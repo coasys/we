@@ -23,19 +23,19 @@
     "dist"
   ],
   "dependencies": {
-    "d3-force": "^3.0.0"
+    "d3-force": "^3.0.1"
   },
   "peerDependencies": {
     "@we/graph-protocol": "workspace:*"
   },
   "devDependencies": {
     "@types/d3-force": "^3.0.10",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@we/cli": "workspace:*",
     "@we/graph-protocol": "workspace:*",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "sideEffects": false
 }

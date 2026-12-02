@@ -34,11 +34,11 @@
     "@we/primitives": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@we/components": "workspace:*",
     "@we/schema-solid": "workspace:*",
     "solid-js": "^1.9.18",
     "@we/primitives": "workspace:*",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }

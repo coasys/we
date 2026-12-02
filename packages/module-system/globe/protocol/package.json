@@ -16,13 +16,13 @@
     }
   },
   "peerDependencies": {
-    "cesium": "^1.146.0"
+    "cesium": "^1.147.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@we/cli": "workspace:*",
-    "cesium": "^1.146.0",
-    "maplibre-gl": "^6.16.0",
+    "cesium": "^1.147.0",
+    "maplibre-gl": "^6.20.0",
     "tsup": "^9.0.0"
   },
   "sideEffects": false

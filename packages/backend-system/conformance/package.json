@@ -23,17 +23,17 @@
     "@we/entities": "workspace:*"
   },
   "peerDependencies": {
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "devDependencies": {
     "@types/jsonld": "^1.5.15",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@we/cli": "workspace:*",
     "@we/expressions": "workspace:*",
     "jsonld": "^8.3.3",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "sideEffects": false
 }
