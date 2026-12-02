@@ -1045,7 +1045,7 @@ function snapshot(instance: Instance): Bound {
   for (const [key, value] of Object.entries(instance)) if (typeof value !== 'function') out[key] = value;
   for (const key of RECORD_BASE_FIELDS) if (instance[key] !== undefined) out[key] = instance[key];
   // One spelling of when a record was last written, whatever the backend holds: epoch milliseconds,
-  // from a number or ISO text, and no value for anything else — so `sortBy` orders a mix of them as
+  // from a number, numeric text or ISO text, and no value for anything else — so `sortBy` orders a mix of them as
   // the times they are, and every host binds the same value.
   if ('updatedAt' in out) {
     const at = epochMillis(out.updatedAt);
@@ -1055,11 +1055,13 @@ function snapshot(instance: Instance): Bound {
   return out;
 }
 
-function epochMillis(value: unknown): number | undefined {
+/** `updatedAt` as a step binds it — see `snapshot`. */
+export function epochMillis(value: unknown): number | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   if (typeof value === 'string' && value) {
-    const parsed = Date.parse(value);
-    return Number.isNaN(parsed) ? undefined : parsed;
+    // Text that is wholly a number is that number of milliseconds; other text, the moment it names.
+    const parsed = Number.isNaN(Number(value)) ? Date.parse(value) : Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
 }

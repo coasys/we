@@ -270,7 +270,7 @@ describe('drawn before any read answers', () => {
     const drawing = connections.connect(
       handle,
       { source: one.id, sourceType: 'TaskBlock', target: two.id, targetType: 'TaskBlock' },
-      { key: await connections.keyFor(handle, { id: one.id, type: 'TaskBlock' }, { id: two.id, type: 'TaskBlock' }) },
+      await connections.titlesFor(handle, { id: one.id, type: 'TaskBlock' }, { id: two.id, type: 'TaskBlock' }),
     );
     expect(await until(() => lines().some((row) => row.target === two.id))).toBe(true);
     expect(reads.answered()).toBe(0);

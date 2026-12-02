@@ -11028,22 +11028,27 @@
     },
     {
       "name": "core.clearPlacements",
-      "description": "Take a card off a canvas: every placement it has there, so no duplicate puts it back.",
+      "description": "Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.",
       "params": {
-        "placements": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "nodes": {
           "type": "list",
           "required": true,
-          "description": "The placements’ ids."
+          "description": "The records the cards are."
         }
       },
       "returns": false,
       "effects": {
         "entities": {
-          "Placement": ["delete"]
+          "Placement": ["deleteRestorable"]
         },
         "categories": {},
         "bulk": true,
-        "destructive": true
+        "destructive": false
       }
     },
     {
@@ -11183,9 +11188,13 @@
           "type": "string",
           "description": "Its entity."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
-          "description": "The connection’s dedup key, from both ends’ titles and its label."
+          "description": "How the source is titled, for the connection’s key."
+        },
+        "targetTitle": {
+          "type": "string",
+          "description": "How the target is titled, for the connection’s key."
         },
         "kind": {
           "type": "string",
@@ -11836,7 +11845,7 @@
     },
     {
       "name": "core.placeCard",
-      "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.",
+      "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.",
       "params": {
         "canvas": {
           "type": "string",
@@ -11857,14 +11866,6 @@
           "required": true,
           "description": "Placement fields — x and y, a size, a colour, a rank …"
         },
-        "placement": {
-          "type": "string",
-          "description": "The placement the canvas draws for the card, where it has one."
-        },
-        "duplicates": {
-          "type": "list",
-          "description": "Placements of the card the drawn one outranks, to remove."
-        },
         "create": {
           "type": "boolean",
           "description": "Whether a card with no placement may be given one. False for a style, which needs a position."
@@ -11874,11 +11875,37 @@
       "effects": {
         "entities": {
           "CollectionBlock": ["add:children"],
-          "Placement": ["create", "delete", "edit"]
+          "Placement": ["create", "deleteDuplicate", "edit"]
         },
         "categories": {},
         "bulk": true,
-        "destructive": true
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.placeCards",
+      "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.",
+      "params": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "cards": {
+          "type": "list",
+          "required": true,
+          "description": "Each { node, nodeType, x, y }: the record, its entity, and where it now sits."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["add:children"],
+          "Placement": ["create", "deleteDuplicate", "edit"]
+        },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
       }
     },
     {
@@ -11910,10 +11937,15 @@
           "required": true,
           "description": "The Relationship."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
           "required": true,
-          "description": "The key as it should read."
+          "description": "How the source is titled."
+        },
+        "targetTitle": {
+          "type": "string",
+          "required": true,
+          "description": "How the target is titled."
         }
       },
       "returns": false,
@@ -12164,9 +12196,13 @@
           "required": true,
           "description": "Its entity."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
-          "description": "The connection’s key with the end moved."
+          "description": "How the source is titled once the end has moved."
+        },
+        "targetTitle": {
+          "type": "string",
+          "description": "How the target is titled once the end has moved."
         }
       },
       "returns": false,
@@ -12846,6 +12882,36 @@
         },
         "categories": {},
         "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.styleCards",
+      "description": "Write how cards look on a canvas — a colour, a shape, a size — on the placement the canvas draws for each. A card not on the canvas is refused: how it looks is saved with where it sits.",
+      "params": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "nodes": {
+          "type": "list",
+          "required": true,
+          "description": "The records the cards are."
+        },
+        "fields": {
+          "type": "object",
+          "required": true,
+          "description": "Placement fields: color, cardShape, width …"
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "Placement": ["edit"]
+        },
+        "categories": {},
+        "bulk": true,
         "destructive": false
       }
     },

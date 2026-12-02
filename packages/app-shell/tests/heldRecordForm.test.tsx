@@ -285,7 +285,7 @@ describe('the RecordForm component', () => {
     expect(container.textContent).toContain("Records can't be made here.");
   });
 
-  it('makes a connection on a link with no kind named, keyed by its two ends and the label typed', async () => {
+  it('makes a connection on a link with no kind named, with its two ends’ titles and the label typed', async () => {
     const connectRecords = vi.fn(async (_args: unknown) => 'link:1');
     const link = {
       source: 's:1',
@@ -308,7 +308,9 @@ describe('the RecordForm component', () => {
       sourceType: 'Sighting',
       target: 'p:1',
       targetType: 'Species',
-      key: 'Heron → Grey heron: is a',
+      // The operation keys it from these and the label: "Heron → Grey heron: is a".
+      sourceTitle: 'Heron',
+      targetTitle: 'Grey heron',
       fields: { label: 'is a' },
       home: 'root:1',
     });

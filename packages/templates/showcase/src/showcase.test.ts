@@ -739,8 +739,8 @@ describe('the workshop template’s call selection', () => {
       a spatial gesture, on the one surface where every other gesture writes silently.
     */
     expect(json).toContain('"$invoke":"ops.core.connectRecords"');
-    expect(json).toContain("key: trim(event.sourceLabel ?? '') + ' → ' + trim(event.targetLabel ?? '')");
-    expect(json).not.toContain('sourceTitle: event.sourceLabel');
+    expect(json).toContain('sourceTitle: event.sourceLabel, targetTitle: event.targetLabel');
+    expect(json).not.toContain('{ link: { source: event.sourceId');
     /*
       With the new line selected, which is the half that makes it discoverable.
 

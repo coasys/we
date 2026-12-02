@@ -4212,249 +4212,7 @@
     {
       "id": "core-connect-records-inline",
       "note": "core.connectRecords makes a record filled in inline for one of the connection’s relations, and points the connection at it",
-      "manifest": {
-        "version": "1",
-        "operations": {
-          "connectRecords": {
-            "description": "Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.",
-            "params": {
-              "source": {
-                "type": "string",
-                "required": true,
-                "description": "The record the connection runs from."
-              },
-              "sourceType": {
-                "type": "string",
-                "description": "Its entity."
-              },
-              "target": {
-                "type": "string",
-                "required": true,
-                "description": "The record it runs to."
-              },
-              "targetType": {
-                "type": "string",
-                "description": "Its entity."
-              },
-              "key": {
-                "type": "string",
-                "description": "The connection’s dedup key, from both ends’ titles and its label."
-              },
-              "kind": {
-                "type": "string",
-                "description": "The RelationshipType it is one of."
-              },
-              "fields": {
-                "type": "object",
-                "description": "Anything else it says — a label, a description."
-              },
-              "home": {
-                "type": "string",
-                "description": "A collection to make it inside."
-              },
-              "relations": {
-                "type": "list",
-                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
-              }
-            },
-            "steps": [
-              {
-                "create": {
-                  "as": "housed",
-                  "entity": "Relationship",
-                  "fields": {
-                    "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: key, relationshipTypeId: kind, source: source, target: target })"
-                  },
-                  "parent": {
-                    "id": {
-                      "$": "home"
-                    },
-                    "relation": "children",
-                    "entity": "CollectionBlock"
-                  }
-                },
-                "when": {
-                  "$": "home"
-                }
-              },
-              {
-                "create": {
-                  "as": "loose",
-                  "entity": "Relationship",
-                  "fields": {
-                    "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: key, relationshipTypeId: kind, source: source, target: target })"
-                  }
-                },
-                "when": {
-                  "$": "!home"
-                }
-              },
-              {
-                "forEach": {
-                  "in": {
-                    "$": "relations ?? []"
-                  },
-                  "as": "rel",
-                  "key": {
-                    "$": "rel.name"
-                  },
-                  "steps": [
-                    {
-                      "forEach": {
-                        "in": {
-                          "$": "rel.entries"
-                        },
-                        "as": "entry",
-                        "key": {
-                          "$": "entry.id ?? entry.key"
-                        },
-                        "steps": [
-                          {
-                            "create": {
-                              "as": "inl",
-                              "entity": {
-                                "$": "entry.entity"
-                              },
-                              "oneOf": [
-                                {
-                                  "category": "any"
-                                }
-                              ],
-                              "fields": {
-                                "$": "entry.fields ?? {}"
-                              }
-                            },
-                            "when": {
-                              "$": "!entry.id"
-                            }
-                          },
-                          {
-                            "link": {
-                              "entity": "Relationship",
-                              "id": {
-                                "$": "(housed ?? loose).id"
-                              },
-                              "relation": {
-                                "$": "rel.name"
-                              },
-                              "target": {
-                                "$": "entry.id ?? inl.id"
-                              }
-                            },
-                            "when": {
-                              "$": "rel.many"
-                            }
-                          },
-                          {
-                            "update": {
-                              "entity": "Relationship",
-                              "id": {
-                                "$": "(housed ?? loose).id"
-                              },
-                              "fields": {
-                                "$": "put({}, rel.name, entry.id ?? inl.id)"
-                              }
-                            },
-                            "when": {
-                              "$": "!rel.many"
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
-              }
-            ],
-            "returns": {
-              "$": "(housed ?? loose).id"
-            }
-          }
-        }
-      },
-      "calls": {},
-      "dataset": [
-        {
-          "entity": "TaskBlock",
-          "id": "urn:example:a",
-          "fields": {
-            "title": "A",
-            "status": "todo"
-          }
-        },
-        {
-          "entity": "TaskBlock",
-          "id": "urn:example:b",
-          "fields": {
-            "title": "B",
-            "status": "todo"
-          }
-        }
-      ],
-      "operation": "connectRecords",
-      "args": {
-        "source": "urn:example:a",
-        "sourceType": "TaskBlock",
-        "target": "urn:example:b",
-        "targetType": "TaskBlock",
-        "key": "a-b",
-        "fields": {
-          "label": "needs"
-        },
-        "relations": [
-          {
-            "name": "generatedBy",
-            "many": false,
-            "entries": [
-              {
-                "key": "new-1",
-                "entity": "ModelRun",
-                "fields": {
-                  "kind": "connect",
-                  "model": "a model"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "invoker": "did:example:invoker",
-      "invocationId": "00000000-0000-4000-8000-00000000009f",
-      "invokedAt": "2026-11-24T00:00:00.000Z",
-      "observe": [
-        {
-          "entity": "Relationship",
-          "fields": ["label", "connection"],
-          "relations": ["source", "target", "generatedBy"]
-        },
-        {
-          "entity": "ModelRun",
-          "fields": ["kind", "model"],
-          "relations": []
-        }
-      ],
-      "outcome": {
-        "result": "urn:uuid:6b67a0a9-ebf5-8713-9e4d-b588d6ac5aa7"
-      },
-      "records": {
-        "Relationship": [
-          {
-            "id": "urn:uuid:6b67a0a9-ebf5-8713-9e4d-b588d6ac5aa7",
-            "label": "needs",
-            "connection": "a-b",
-            "source": "urn:example:a",
-            "target": "urn:example:b",
-            "generatedBy": "urn:uuid:708f1d3e-b1c8-81e8-829d-24f384e5018e"
-          }
-        ],
-        "ModelRun": [
-          {
-            "id": "urn:uuid:708f1d3e-b1c8-81e8-829d-24f384e5018e",
-            "kind": "connect",
-            "model": "a model"
-          }
-        ]
-      }
+      "retired": "core.connectRecords takes the ends’ titles for its key, and no `key` (core manifest 4): core-connect-records-titled"
     },
     {
       "id": "core-create-post-reply",
@@ -9192,196 +8950,7 @@
     {
       "id": "core-place-card",
       "note": "core.placeCard edits the placement a canvas draws, removes the duplicate it outranks, and answers with what it held",
-      "manifest": {
-        "version": "1",
-        "operations": {
-          "placeCard": {
-            "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.",
-            "params": {
-              "canvas": {
-                "type": "string",
-                "required": true,
-                "description": "The canvas."
-              },
-              "node": {
-                "type": "string",
-                "required": true,
-                "description": "The record the card is."
-              },
-              "nodeType": {
-                "type": "string",
-                "description": "Its entity, for a placement made here."
-              },
-              "fields": {
-                "type": "object",
-                "required": true,
-                "description": "Placement fields — x and y, a size, a colour, a rank …"
-              },
-              "placement": {
-                "type": "string",
-                "description": "The placement the canvas draws for the card, where it has one."
-              },
-              "duplicates": {
-                "type": "list",
-                "description": "Placements of the card the drawn one outranks, to remove."
-              },
-              "create": {
-                "type": "boolean",
-                "description": "Whether a card with no placement may be given one. False for a style, which needs a position."
-              }
-            },
-            "errors": {
-              "notPlaced": "Drag this onto the canvas first — how a card looks is saved with where it sits."
-            },
-            "steps": [
-              {
-                "find": {
-                  "as": "current",
-                  "entity": "Placement",
-                  "where": {
-                    "id": {
-                      "$": "placement"
-                    }
-                  }
-                }
-              },
-              {
-                "check": {
-                  "condition": {
-                    "$": "count(current) > 0 || create != false"
-                  },
-                  "error": "notPlaced"
-                }
-              },
-              {
-                "forEach": {
-                  "in": {
-                    "$": "duplicates ?? []"
-                  },
-                  "as": "duplicate",
-                  "key": {
-                    "$": "duplicate"
-                  },
-                  "steps": [
-                    {
-                      "delete": {
-                        "entity": "Placement",
-                        "id": {
-                          "$": "duplicate"
-                        }
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "update": {
-                  "entity": "Placement",
-                  "id": {
-                    "$": "placement"
-                  },
-                  "fields": {
-                    "$": "fields"
-                  }
-                },
-                "when": {
-                  "$": "count(current) > 0"
-                }
-              },
-              {
-                "create": {
-                  "entity": "Placement",
-                  "fields": {
-                    "$": "merge(fields, { nodeType: nodeType, node: node })"
-                  },
-                  "parent": {
-                    "id": {
-                      "$": "canvas"
-                    },
-                    "relation": "children",
-                    "entity": "CollectionBlock"
-                  }
-                },
-                "when": {
-                  "$": "count(current) == 0"
-                }
-              }
-            ],
-            "returns": {
-              "from": {
-                "$": "count(current) > 0 ? pick(first(current), keys(fields)) : null"
-              },
-              "to": {
-                "$": "fields"
-              }
-            }
-          }
-        }
-      },
-      "calls": {},
-      "dataset": [
-        {
-          "entity": "Placement",
-          "id": "urn:example:drawn",
-          "fields": {
-            "nodeType": "TaskBlock",
-            "x": 10,
-            "y": 20
-          }
-        },
-        {
-          "entity": "Placement",
-          "id": "urn:example:stray",
-          "fields": {
-            "nodeType": "TaskBlock",
-            "x": 90,
-            "y": 90
-          }
-        }
-      ],
-      "operation": "placeCard",
-      "args": {
-        "canvas": "urn:example:canvas",
-        "node": "urn:example:card",
-        "fields": {
-          "x": 300,
-          "y": 400
-        },
-        "placement": "urn:example:drawn",
-        "duplicates": ["urn:example:stray"]
-      },
-      "invoker": "did:example:invoker",
-      "invocationId": "00000000-0000-4000-8000-000000000012",
-      "invokedAt": "2026-11-24T00:00:00.000Z",
-      "observe": [
-        {
-          "entity": "Placement",
-          "fields": ["nodeType", "x", "y"],
-          "relations": []
-        }
-      ],
-      "outcome": {
-        "result": {
-          "from": {
-            "x": 10,
-            "y": 20
-          },
-          "to": {
-            "x": 300,
-            "y": 400
-          }
-        }
-      },
-      "records": {
-        "Placement": [
-          {
-            "id": "urn:example:drawn",
-            "nodeType": "TaskBlock",
-            "x": 300,
-            "y": 400
-          }
-        ]
-      }
+      "retired": "core.placeCard finds the placement a canvas draws itself and takes no `placement` or `duplicates` (core manifest 4): core-place-card-drawn"
     },
     {
       "id": "core-create-task-state-taken",
@@ -13278,6 +12847,889 @@
             "x": 10,
             "y": 20,
             "color": "we:unset"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-place-card-drawn",
+      "note": "core.placeCard finds the placement the canvas draws for the card, deletes the other beside it as a checked duplicate, edits the one drawn, and answers with what it held",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "placeCard": {
+            "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.",
+            "params": {
+              "canvas": {
+                "type": "string",
+                "required": true,
+                "description": "The canvas."
+              },
+              "node": {
+                "type": "string",
+                "required": true,
+                "description": "The record the card is."
+              },
+              "nodeType": {
+                "type": "string",
+                "description": "Its entity, for a placement made here."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "Placement fields — x and y, a size, a colour, a rank …"
+              },
+              "create": {
+                "type": "boolean",
+                "description": "Whether a card with no placement may be given one. False for a style, which needs a position."
+              }
+            },
+            "errors": {
+              "notPlaced": "Drag this onto the canvas first — how a card looks is saved with where it sits."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "mine",
+                  "entity": "Placement",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "children",
+                    "anchorId": {
+                      "$": "canvas"
+                    }
+                  },
+                  "where": {
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "mine.filter(p, (p.tier ?? '') == '' && p.id != first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id)"
+                  },
+                  "as": "duplicate",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Placement",
+                        "id": {
+                          "$": "duplicate.id"
+                        },
+                        "duplicateOf": {
+                          "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+                        },
+                        "same": ["node"],
+                        "under": {
+                          "anchor": "CollectionBlock",
+                          "via": "children",
+                          "anchorId": {
+                            "$": "canvas"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')) || create != false"
+                  },
+                  "error": "notPlaced"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Placement",
+                  "id": {
+                    "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+                  },
+                  "fields": {
+                    "$": "fields"
+                  }
+                },
+                "when": {
+                  "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                }
+              },
+              {
+                "create": {
+                  "entity": "Placement",
+                  "fields": {
+                    "$": "merge(fields, { nodeType: nodeType, node: node })"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "canvas"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  },
+                  "inverse": true
+                },
+                "when": {
+                  "$": "!first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                }
+              }
+            ],
+            "returns": {
+              "from": {
+                "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')) ? pick(first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')), keys(fields)) : null"
+              },
+              "to": {
+                "$": "fields"
+              }
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Placement",
+          "id": "urn:example:one",
+          "fields": {
+            "nodeType": "TaskBlock",
+            "x": 10,
+            "y": 20,
+            "node": "urn:example:card"
+          }
+        },
+        {
+          "entity": "Placement",
+          "id": "urn:example:two",
+          "fields": {
+            "nodeType": "TaskBlock",
+            "x": 10,
+            "y": 20,
+            "node": "urn:example:card"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:canvas",
+          "fields": {
+            "kind": "canvas"
+          },
+          "relations": {
+            "children": ["urn:example:one", "urn:example:two"]
+          }
+        }
+      ],
+      "operation": "placeCard",
+      "args": {
+        "canvas": "urn:example:canvas",
+        "node": "urn:example:card",
+        "fields": {
+          "x": 300
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000dc",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "inverse": true,
+      "observe": [
+        {
+          "entity": "Placement",
+          "fields": ["nodeType", "x", "y"],
+          "relations": ["node"]
+        }
+      ],
+      "outcome": {
+        "result": {
+          "from": {
+            "x": 10
+          },
+          "to": {
+            "x": 300
+          }
+        },
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "set": {
+                    "entity": "Placement",
+                    "id": "urn:example:two",
+                    "expect": {
+                      "x": 300
+                    },
+                    "fields": {
+                      "x": 10
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "destroyed": false
+      },
+      "records": {
+        "Placement": [
+          {
+            "id": "urn:example:two",
+            "nodeType": "TaskBlock",
+            "x": 300,
+            "y": 20,
+            "node": "urn:example:card"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-place-card-new",
+      "note": "core.placeCard makes a placement under the canvas for a card with none, which an undo may delete again",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "placeCard": {
+            "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.",
+            "params": {
+              "canvas": {
+                "type": "string",
+                "required": true,
+                "description": "The canvas."
+              },
+              "node": {
+                "type": "string",
+                "required": true,
+                "description": "The record the card is."
+              },
+              "nodeType": {
+                "type": "string",
+                "description": "Its entity, for a placement made here."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "Placement fields — x and y, a size, a colour, a rank …"
+              },
+              "create": {
+                "type": "boolean",
+                "description": "Whether a card with no placement may be given one. False for a style, which needs a position."
+              }
+            },
+            "errors": {
+              "notPlaced": "Drag this onto the canvas first — how a card looks is saved with where it sits."
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "mine",
+                  "entity": "Placement",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "children",
+                    "anchorId": {
+                      "$": "canvas"
+                    }
+                  },
+                  "where": {
+                    "node": {
+                      "$": "node"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "mine.filter(p, (p.tier ?? '') == '' && p.id != first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id)"
+                  },
+                  "as": "duplicate",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Placement",
+                        "id": {
+                          "$": "duplicate.id"
+                        },
+                        "duplicateOf": {
+                          "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+                        },
+                        "same": ["node"],
+                        "under": {
+                          "anchor": "CollectionBlock",
+                          "via": "children",
+                          "anchorId": {
+                            "$": "canvas"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')) || create != false"
+                  },
+                  "error": "notPlaced"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Placement",
+                  "id": {
+                    "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')).id"
+                  },
+                  "fields": {
+                    "$": "fields"
+                  }
+                },
+                "when": {
+                  "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                }
+              },
+              {
+                "create": {
+                  "entity": "Placement",
+                  "fields": {
+                    "$": "merge(fields, { nodeType: nodeType, node: node })"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "canvas"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  },
+                  "inverse": true
+                },
+                "when": {
+                  "$": "!first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                }
+              }
+            ],
+            "returns": {
+              "from": {
+                "$": "first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')) ? pick(first(sortBy(sortBy(mine.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc')), keys(fields)) : null"
+              },
+              "to": {
+                "$": "fields"
+              }
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:canvas",
+          "fields": {
+            "kind": "canvas"
+          }
+        }
+      ],
+      "operation": "placeCard",
+      "args": {
+        "canvas": "urn:example:canvas",
+        "node": "urn:example:card",
+        "nodeType": "TaskBlock",
+        "fields": {
+          "x": 1,
+          "y": 2
+        }
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000dd",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "inverse": true,
+      "observe": [
+        {
+          "entity": "Placement",
+          "fields": ["nodeType", "x", "y"],
+          "relations": ["node"]
+        },
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["children"]
+        }
+      ],
+      "outcome": {
+        "result": {
+          "from": null,
+          "to": {
+            "x": 1,
+            "y": 2
+          }
+        },
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "remove": {
+                    "entity": "Placement",
+                    "id": "urn:uuid:ced3a95b-712c-835a-bc2f-aec0693c73c6",
+                    "expect": {
+                      "x": 1,
+                      "y": 2,
+                      "node": "urn:example:card",
+                      "nodeType": "TaskBlock"
+                    },
+                    "parent": {
+                      "id": "urn:example:canvas",
+                      "relation": "children",
+                      "entity": "CollectionBlock"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "destroyed": false
+      },
+      "records": {
+        "Placement": [
+          {
+            "id": "urn:uuid:ced3a95b-712c-835a-bc2f-aec0693c73c6",
+            "nodeType": "TaskBlock",
+            "x": 1,
+            "y": 2,
+            "node": "urn:example:card"
+          }
+        ],
+        "CollectionBlock": [
+          {
+            "id": "urn:example:canvas",
+            "kind": "canvas",
+            "children": ["urn:uuid:ced3a95b-712c-835a-bc2f-aec0693c73c6"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-clear-placements",
+      "note": "core.clearPlacements takes a card off a canvas, keeping how it looked so an undo puts it back unless it is back already",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "clearPlacements": {
+            "description": "Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.",
+            "params": {
+              "canvas": {
+                "type": "string",
+                "required": true,
+                "description": "The canvas."
+              },
+              "nodes": {
+                "type": "list",
+                "required": true,
+                "description": "The records the cards are."
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "all",
+                  "entity": "Placement",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "children",
+                    "anchorId": {
+                      "$": "canvas"
+                    }
+                  },
+                  "where": {
+                    "node": {
+                      "$": "nodes"
+                    }
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "all"
+                  },
+                  "as": "placement",
+                  "steps": [
+                    {
+                      "delete": {
+                        "entity": "Placement",
+                        "id": {
+                          "$": "placement.id"
+                        },
+                        "inverse": {
+                          "fields": [
+                            "node",
+                            "nodeType",
+                            "x",
+                            "y",
+                            "width",
+                            "height",
+                            "contentScale",
+                            "rotation",
+                            "z",
+                            "color",
+                            "cardShape",
+                            "rank"
+                          ],
+                          "parent": {
+                            "id": {
+                              "$": "canvas"
+                            },
+                            "relation": "children",
+                            "entity": "CollectionBlock"
+                          },
+                          "unless": {
+                            "node": {
+                              "$": "placement.node"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Placement",
+          "id": "urn:example:one",
+          "fields": {
+            "nodeType": "TaskBlock",
+            "x": 4,
+            "y": 5,
+            "node": "urn:example:card"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:canvas",
+          "fields": {
+            "kind": "canvas"
+          },
+          "relations": {
+            "children": ["urn:example:one"]
+          }
+        }
+      ],
+      "operation": "clearPlacements",
+      "args": {
+        "canvas": "urn:example:canvas",
+        "nodes": ["urn:example:card"]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000de",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "inverse": true,
+      "observe": [
+        {
+          "entity": "Placement",
+          "fields": ["x", "y"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null,
+        "inverse": {
+          "groups": [
+            {
+              "writes": [
+                {
+                  "make": {
+                    "entity": "Placement",
+                    "id": "urn:example:one",
+                    "fields": {
+                      "node": "urn:example:card",
+                      "nodeType": "TaskBlock",
+                      "x": 4,
+                      "y": 5,
+                      "width": 0,
+                      "height": 0,
+                      "contentScale": 0,
+                      "rotation": 0,
+                      "z": 0,
+                      "color": null,
+                      "cardShape": null,
+                      "rank": 0
+                    },
+                    "parent": {
+                      "id": "urn:example:canvas",
+                      "relation": "children",
+                      "entity": "CollectionBlock"
+                    },
+                    "unless": {
+                      "node": "urn:example:card"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "destroyed": false
+      },
+      "records": {
+        "Placement": []
+      }
+    },
+    {
+      "id": "core-connect-records-titled",
+      "note": "core.connectRecords keys the connection from the titles it is given and its label, and makes a record filled in inline for one of its relations",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "connectRecords": {
+            "description": "Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.",
+            "params": {
+              "source": {
+                "type": "string",
+                "required": true,
+                "description": "The record the connection runs from."
+              },
+              "sourceType": {
+                "type": "string",
+                "description": "Its entity."
+              },
+              "target": {
+                "type": "string",
+                "required": true,
+                "description": "The record it runs to."
+              },
+              "targetType": {
+                "type": "string",
+                "description": "Its entity."
+              },
+              "sourceTitle": {
+                "type": "string",
+                "description": "How the source is titled, for the connection’s key."
+              },
+              "targetTitle": {
+                "type": "string",
+                "description": "How the target is titled, for the connection’s key."
+              },
+              "kind": {
+                "type": "string",
+                "description": "The RelationshipType it is one of."
+              },
+              "fields": {
+                "type": "object",
+                "description": "Anything else it says — a label, a description."
+              },
+              "home": {
+                "type": "string",
+                "description": "A collection to make it inside."
+              },
+              "relations": {
+                "type": "list",
+                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+              }
+            },
+            "steps": [
+              {
+                "create": {
+                  "as": "housed",
+                  "entity": "Relationship",
+                  "fields": {
+                    "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: trim(sourceTitle ?? '') != '' && trim(targetTitle ?? '') != '' ? trim(sourceTitle ?? '') + ' → ' + trim(targetTitle ?? '') + (trim(fields.label ?? '') != '' ? ': ' + trim(fields.label) : '') : null, relationshipTypeId: kind, source: source, target: target })"
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "home"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  }
+                },
+                "when": {
+                  "$": "home"
+                }
+              },
+              {
+                "create": {
+                  "as": "loose",
+                  "entity": "Relationship",
+                  "fields": {
+                    "$": "merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: trim(sourceTitle ?? '') != '' && trim(targetTitle ?? '') != '' ? trim(sourceTitle ?? '') + ' → ' + trim(targetTitle ?? '') + (trim(fields.label ?? '') != '' ? ': ' + trim(fields.label) : '') : null, relationshipTypeId: kind, source: source, target: target })"
+                  }
+                },
+                "when": {
+                  "$": "!home"
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "relations ?? []"
+                  },
+                  "as": "rel",
+                  "key": {
+                    "$": "rel.name"
+                  },
+                  "steps": [
+                    {
+                      "forEach": {
+                        "in": {
+                          "$": "rel.entries"
+                        },
+                        "as": "entry",
+                        "key": {
+                          "$": "entry.id ?? entry.key"
+                        },
+                        "steps": [
+                          {
+                            "create": {
+                              "as": "inl",
+                              "entity": {
+                                "$": "entry.entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "fields": {
+                                "$": "entry.fields ?? {}"
+                              }
+                            },
+                            "when": {
+                              "$": "!entry.id"
+                            }
+                          },
+                          {
+                            "link": {
+                              "entity": "Relationship",
+                              "id": {
+                                "$": "(housed ?? loose).id"
+                              },
+                              "relation": {
+                                "$": "rel.name"
+                              },
+                              "target": {
+                                "$": "entry.id ?? inl.id"
+                              }
+                            },
+                            "when": {
+                              "$": "rel.many"
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": "Relationship",
+                              "id": {
+                                "$": "(housed ?? loose).id"
+                              },
+                              "fields": {
+                                "$": "put({}, rel.name, entry.id ?? inl.id)"
+                              }
+                            },
+                            "when": {
+                              "$": "!rel.many"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "returns": {
+              "$": "(housed ?? loose).id"
+            }
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "TaskBlock",
+          "id": "urn:example:a",
+          "fields": {
+            "title": "A",
+            "status": "todo"
+          }
+        },
+        {
+          "entity": "TaskBlock",
+          "id": "urn:example:b",
+          "fields": {
+            "title": "B",
+            "status": "todo"
+          }
+        }
+      ],
+      "operation": "connectRecords",
+      "args": {
+        "source": "urn:example:a",
+        "sourceType": "TaskBlock",
+        "target": "urn:example:b",
+        "targetType": "TaskBlock",
+        "sourceTitle": " A ",
+        "targetTitle": "B",
+        "fields": {
+          "label": "needs"
+        },
+        "relations": [
+          {
+            "name": "generatedBy",
+            "many": false,
+            "entries": [
+              {
+                "key": "new-1",
+                "entity": "ModelRun",
+                "fields": {
+                  "kind": "connect",
+                  "model": "a model"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000df",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Relationship",
+          "fields": ["connection", "label"],
+          "relations": ["source", "target", "generatedBy"]
+        },
+        {
+          "entity": "ModelRun",
+          "fields": ["kind", "model"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:40f641e4-3b4c-8a69-9c24-0a3f92d3e555"
+      },
+      "records": {
+        "Relationship": [
+          {
+            "id": "urn:uuid:40f641e4-3b4c-8a69-9c24-0a3f92d3e555",
+            "connection": "A → B: needs",
+            "label": "needs",
+            "source": "urn:example:a",
+            "target": "urn:example:b",
+            "generatedBy": "urn:uuid:86450be3-fc2b-882d-984e-96338f27d3b2"
+          }
+        ],
+        "ModelRun": [
+          {
+            "id": "urn:uuid:86450be3-fc2b-882d-984e-96338f27d3b2",
+            "kind": "connect",
+            "model": "a model"
           }
         ]
       }

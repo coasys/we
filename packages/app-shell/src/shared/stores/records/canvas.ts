@@ -37,7 +37,7 @@ import type { RecordConnections } from './connections';
 import { canvasChildren, entityNamed, type RecordContext, RELATIONSHIP } from './context';
 
 export interface RecordCanvasDeps extends RecordContext {
-  connections: Pick<RecordConnections, 'keyFor'>;
+  connections: Pick<RecordConnections, 'titlesFor'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
 }
@@ -198,7 +198,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
     if (!dataset || !canvas || !nodeId) return null;
 
     try {
-      const { drawn: already, duplicates } = await drawnPlacement(dataset.handle, canvas, nodeId);
+      const { drawn: already } = await drawnPlacement(dataset.handle, canvas, nodeId);
       const before = already ? spotOf(already) : null;
 
       if (expect !== undefined) {
@@ -206,10 +206,11 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         if (!matches) return null;
       }
 
-      // Edited where the canvas draws one, made where it has none, and its duplicates gone, together.
+      // Edited where the canvas draws one, made where it has none, and its duplicates gone, together:
+      // the operation finds the placement the canvas draws itself.
       const moved = await runOp<{ from: Record<string, unknown> | null }>(
         'core.placeCard',
-        { canvas, node: nodeId, nodeType, fields: { x, y }, placement: already?.id, duplicates },
+        { canvas, node: nodeId, nodeType, fields: { x, y } },
         dataset.handle,
       );
       return { from: moved.from ? spotOf(moved.from) : null, to: { x, y } };
@@ -370,12 +371,10 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         draws the write itself: the card goes from the preview to the prediction with no frame of the
         old look between them, on every placement of it.
       */
-      await runOp(
-        'core.placeCard',
-        { canvas, node: nodeId, fields: patch, placement: already.id, duplicates, create: false },
-        dataset.handle,
-        { replacesPreview: previewed([already.id, ...duplicates]), previews: canvasPreviews },
-      );
+      await runOp('core.placeCard', { canvas, node: nodeId, fields: patch, create: false }, dataset.handle, {
+        replacesPreview: previewed([already.id, ...duplicates]),
+        previews: canvasPreviews,
+      });
       return before;
     } catch (error) {
       // Nothing was written, so nothing previewed of it stays drawn as though it had been.
@@ -496,14 +495,14 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       const to = { id: event.nodeId, type: event.nodeType };
       if (moved) {
         // The end, its type and the key, as one write — `core.retargetConnection`.
-        const key = other.id
+        const titles = other.id
           ? event.end === 'source'
-            ? await connections.keyFor(dataset.handle, to, other, record.label)
-            : await connections.keyFor(dataset.handle, other, to, record.label)
-          : undefined;
+            ? await connections.titlesFor(dataset.handle, to, other)
+            : await connections.titlesFor(dataset.handle, other, to)
+          : {};
         await runOp(
           'core.retargetConnection',
-          { connection: event.recordId, end: event.end, node: event.nodeId, nodeType: event.nodeType, key },
+          { connection: event.recordId, end: event.end, node: event.nodeId, nodeType: event.nodeType, ...titles },
           dataset.handle,
         );
       } else {
@@ -704,7 +703,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
 
       // Every placement for this node, not the first: a duplicate should not survive the removal and
       // silently put the thing back on the canvas at the next refresh.
-      await runOp('core.clearPlacements', { placements: rows.map((row) => row.id) }, dataset.handle);
+      await runOp('core.clearPlacements', { canvas, nodes: [nodeId] }, dataset.handle);
       return drawn;
     } catch (error) {
       console.error('RecordStore: removing a record from a canvas failed', error);

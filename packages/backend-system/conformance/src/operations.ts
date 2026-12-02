@@ -147,6 +147,11 @@ export interface Observation {
 export interface OperationCase {
   id: string;
   note: string;
+  /**
+   * Why the case no longer holds — the operation it ran changed incompatibly. A retired case keeps its
+   * id, so nothing reuses it, and its vector carries only `id`, `note` and this.
+   */
+  retired?: string;
   operations: Record<string, OperationDefinition>;
   dataset: SeedRecord[];
   /** The bare name; it runs as `conformance.<name>`. */
@@ -249,6 +254,16 @@ export interface OperationVector {
   records: Record<string, ObservedRecord[]>;
 }
 
+/** A case retired from the file: its id kept, so nothing reuses it, and why. */
+export interface RetiredVector {
+  id: string;
+  note: string;
+  retired: string;
+}
+
+/** Whether a recorded case is a retired one, run by nobody. */
+export const isRetired = (vector: OperationVector | RetiredVector): vector is RetiredVector => 'retired' in vector;
+
 /** A vector before it has been run. */
 export type VectorInput = Omit<OperationVector, 'outcome' | 'records'>;
 
@@ -260,7 +275,7 @@ export interface OperationVectorFile {
   /** The access-control entities: no operation may write one. */
   protectedEntities: string[];
   policy: VectorPolicy;
-  cases: OperationVector[];
+  cases: (OperationVector | RetiredVector)[];
 }
 
 /** What a vector runs against, from its file. */
@@ -2258,6 +2273,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-connect-records-inline',
+    retired:
+      'core.connectRecords takes the ends’ titles for its key, and no `key` (core manifest 4): core-connect-records-titled',
     note: 'core.connectRecords makes a record filled in inline for one of the connection’s relations, and points the connection at it',
     operations: CORE_OPERATIONS,
     dataset: [
@@ -2779,6 +2796,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-place-card',
+    retired:
+      'core.placeCard finds the placement a canvas draws itself and takes no `placement` or `duplicates` (core manifest 4): core-place-card-drawn',
     note: 'core.placeCard edits the placement a canvas draws, removes the duplicate it outranks, and answers with what it held',
     operations: CORE_OPERATIONS,
     dataset: [
@@ -3206,6 +3225,106 @@ const CORE_CASES: OperationCase[] = [
     },
     observe: [{ entity: 'Placement', fields: ['x', 'y', 'color'], relations: [] }],
   },
+  {
+    id: 'core-place-card-drawn',
+    note: 'core.placeCard finds the placement the canvas draws for the card, deletes the other beside it as a checked duplicate, edits the one drawn, and answers with what it held',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'Placement',
+        id: 'urn:example:one',
+        fields: { nodeType: 'TaskBlock', x: 10, y: 20, node: 'urn:example:card' },
+      },
+      {
+        entity: 'Placement',
+        id: 'urn:example:two',
+        fields: { nodeType: 'TaskBlock', x: 10, y: 20, node: 'urn:example:card' },
+      },
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:canvas',
+        fields: { kind: 'canvas' },
+        relations: { children: ['urn:example:one', 'urn:example:two'] },
+      },
+    ],
+    operation: 'placeCard',
+    args: { canvas: 'urn:example:canvas', node: 'urn:example:card', fields: { x: 300 } },
+    invocationId: '00000000-0000-4000-8000-0000000000dc',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Placement', fields: ['nodeType', 'x', 'y'], relations: ['node'] }],
+  },
+  {
+    id: 'core-place-card-new',
+    note: 'core.placeCard makes a placement under the canvas for a card with none, which an undo may delete again',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'CollectionBlock', id: 'urn:example:canvas', fields: { kind: 'canvas' } }],
+    operation: 'placeCard',
+    args: { canvas: 'urn:example:canvas', node: 'urn:example:card', nodeType: 'TaskBlock', fields: { x: 1, y: 2 } },
+    invocationId: '00000000-0000-4000-8000-0000000000dd',
+    invokedAt: AT,
+    inverse: true,
+    observe: [
+      { entity: 'Placement', fields: ['nodeType', 'x', 'y'], relations: ['node'] },
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+    ],
+  },
+  {
+    id: 'core-clear-placements',
+    note: 'core.clearPlacements takes a card off a canvas, keeping how it looked so an undo puts it back unless it is back already',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'Placement',
+        id: 'urn:example:one',
+        fields: { nodeType: 'TaskBlock', x: 4, y: 5, node: 'urn:example:card' },
+      },
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:canvas',
+        fields: { kind: 'canvas' },
+        relations: { children: ['urn:example:one'] },
+      },
+    ],
+    operation: 'clearPlacements',
+    args: { canvas: 'urn:example:canvas', nodes: ['urn:example:card'] },
+    invocationId: '00000000-0000-4000-8000-0000000000de',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Placement', fields: ['x', 'y'], relations: [] }],
+  },
+  {
+    id: 'core-connect-records-titled',
+    note: 'core.connectRecords keys the connection from the titles it is given and its label, and makes a record filled in inline for one of its relations',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskBlock', id: 'urn:example:a', fields: { title: 'A', status: 'todo' } },
+      { entity: 'TaskBlock', id: 'urn:example:b', fields: { title: 'B', status: 'todo' } },
+    ],
+    operation: 'connectRecords',
+    args: {
+      source: 'urn:example:a',
+      sourceType: 'TaskBlock',
+      target: 'urn:example:b',
+      targetType: 'TaskBlock',
+      sourceTitle: ' A ',
+      targetTitle: 'B',
+      fields: { label: 'needs' },
+      relations: [
+        {
+          name: 'generatedBy',
+          many: false,
+          entries: [{ key: 'new-1', entity: 'ModelRun', fields: { kind: 'connect', model: 'a model' } }],
+        },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000df',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Relationship', fields: ['connection', 'label'], relations: ['source', 'target', 'generatedBy'] },
+      { entity: 'ModelRun', fields: ['kind', 'model'], relations: [] },
+    ],
+  },
 ];
 
 /** The suite's own operations a definition calls, by bare name, and their callees in turn. */
@@ -3221,6 +3340,8 @@ function suiteCallees(name: string, into: Record<string, OperationDefinition>): 
  * vector reads on its own.
  */
 function trimmed(c: OperationCase): OperationCase {
+  // A retired case runs nothing, and names no entity the file needs.
+  if (c.retired) return { ...c, operations: {}, dataset: [], observe: [] };
   // A replay runs no operation of the suite's.
   if (c.revert) return { ...c, operations: {} };
   if (c.operations !== OPERATIONS) return { ...c, operations: { [c.operation]: c.operations[c.operation] } };
@@ -3712,6 +3833,9 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
     }, timeout);
 
     const recorded = new Map(file.cases.map((vector) => [vector.id, vector]));
+    const live = new Map(
+      file.cases.filter((vector): vector is OperationVector => !isRetired(vector)).map((vector) => [vector.id, vector]),
+    );
 
     it('has a recorded vector for every case, and no vector without one', () => {
       expect([...recorded.keys()].sort()).toEqual(suite.cases.map((c) => c.id).sort());
@@ -3723,9 +3847,10 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
     });
 
     for (const c of suite.cases) {
+      if (c.retired) continue;
       const id: OperationConformanceCase = `operations.${c.id}`;
       const body = async () => {
-        const vector = recorded.get(c.id);
+        const vector = live.get(c.id);
         expect(vector, `no vector recorded for ${c.id}`).toBeDefined();
         // The case as written must still be the case as recorded, or the vector is stale.
         expect(vectorOf(c, { outcome: vector!.outcome, records: vector!.records })).toEqual(vector);
@@ -3739,7 +3864,7 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
         it(
           `${c.note}, compared in any order`,
           async () => {
-            const vector = recorded.get(c.id);
+            const vector = live.get(c.id);
             expect(vector, `no vector recorded for ${c.id}`).toBeDefined();
             expect(vectorOf(c, { outcome: vector!.outcome, records: vector!.records })).toEqual(vector);
             const produced = await runVector(subject, file, vector!);

@@ -72,11 +72,13 @@ async function seed(
   if (kind === 'preview') {
     /*
       One card placed twice on a canvas, as a peer's concurrent drop leaves it: a colour previewed on
-      both placements, then committed through `core.placeCard`, which writes the drawn one and takes
-      the duplicate away — what `recordStore.setCardStyle` does.
+      both placements, then committed through `core.placeCard`, which finds the drawn one, writes it
+      and takes the duplicate away.
     */
+    await model('CollectionBlock').create(dataset, { kind: 'canvas' }, { id: 'canvas' });
+    const onCanvas = { parent: { id: 'canvas', relation: 'children', entity: 'CollectionBlock' } };
     const place = (x: number) =>
-      model('Placement').create(dataset, { node: 'card', nodeType: 'TaskBlock', x, y: 0, color: 'blue' });
+      model('Placement').create(dataset, { node: 'card', nodeType: 'TaskBlock', x, y: 0, color: 'blue' }, onCanvas);
     const [first, second] = [await place(10), await place(20)];
     const key = (id: string) => `'colour ${id}'`;
     const preview = (id: string) => ({
@@ -108,8 +110,6 @@ async function seed(
                   canvas: 'canvas',
                   node: 'card',
                   fields: { color: 'red' },
-                  placement: first.id,
-                  duplicates: [second.id],
                   create: false,
                 },
                 { replacesPreview: [`colour ${first.id}`, `colour ${second.id}`] },

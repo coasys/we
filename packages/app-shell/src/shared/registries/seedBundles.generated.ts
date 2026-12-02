@@ -22659,7 +22659,7 @@ export const seedBundles: Bundle[] = [
                                     $invoke: 'ops.core.connectRecords',
                                     args: [
                                       {
-                                        $: "{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, key: trim(event.sourceLabel ?? '') + ' → ' + trim(event.targetLabel ?? '') }",
+                                        $: '{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel }',
                                       },
                                     ],
                                     onSuccess: [],
@@ -24456,7 +24456,7 @@ export const seedBundles: Bundle[] = [
                                                         $invoke: 'ops.core.connectRecords',
                                                         args: [
                                                           {
-                                                            $: "merge({ source: local.recordForm.link.source, sourceType: local.recordForm.link.sourceType, target: local.recordForm.link.target, targetType: local.recordForm.link.targetType, key: trim(local.recordForm.link.sourceTitle ?? '') + ' → ' + trim(local.recordForm.link.targetTitle ?? '') + (trim(local.recordValues.label ?? '') != '' ? ': ' + trim(local.recordValues.label) : ''), fields: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).fields }, local.recordForm.kind ? { kind: local.recordForm.kind } : {}, recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations ? { relations: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations } : {}, (local.recordForm.home ?? spaceSettings.currentSpace.root) ? { home: local.recordForm.home ?? spaceSettings.currentSpace.root } : {})",
+                                                            $: 'merge({ source: local.recordForm.link.source, sourceType: local.recordForm.link.sourceType, target: local.recordForm.link.target, targetType: local.recordForm.link.targetType, sourceTitle: local.recordForm.link.sourceTitle, targetTitle: local.recordForm.link.targetTitle, fields: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).fields }, local.recordForm.kind ? { kind: local.recordForm.kind } : {}, recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations ? { relations: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations } : {}, (local.recordForm.home ?? spaceSettings.currentSpace.root) ? { home: local.recordForm.home ?? spaceSettings.currentSpace.root } : {})',
                                                           },
                                                         ],
                                                         onSuccess: [

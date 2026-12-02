@@ -29,7 +29,7 @@ export interface RecordTreeDeps extends RecordContext {
   /** The space's own models, whose relations a tree may follow. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
   kinds: Pick<RecordKinds, 'entityClass'>;
-  connections: Pick<RecordConnections, 'connect' | 'keyFor'>;
+  connections: Pick<RecordConnections, 'connect' | 'titlesFor'>;
   canvas: Pick<RecordCanvas, 'history' | 'stylePlacement' | 'retargetOnCanvas'>;
 }
 
@@ -120,7 +120,7 @@ export function createRecordTree(deps: RecordTreeDeps): RecordTree {
     return connections.connect(
       handle,
       { source: parent.id, sourceType: parent.type, target: card.id, targetType: card.type },
-      { key: await connections.keyFor(handle, parent, card), kind: relationshipTypeId || undefined },
+      { ...(await connections.titlesFor(handle, parent, card)), kind: relationshipTypeId || undefined },
     );
   }
 
