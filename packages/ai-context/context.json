@@ -7251,11 +7251,13 @@
           "type": "array"
         }
       },
-      "actions": [],
+      "actions": ["exportInterpretationLog"],
       "groups": {
+        "exportInterpretationLog": "content",
         "runningCount": "presence",
         "runningPasses": "presence"
-      }
+      },
+      "needsArgs": ["exportInterpretationLog"]
     },
     {
       "name": "layoutStore",
@@ -8479,8 +8481,7 @@
         "setAgentModuleSetting",
         "setModuleInstalled",
         "copyShareLink",
-        "copyGuestLink",
-        "exportInterpretationLog"
+        "copyGuestLink"
       ],
       "groups": {
         "activeModules": "navigation",
@@ -8489,7 +8490,6 @@
         "copyShareLink": "navigation",
         "createSpace": "space-admin",
         "defaultSharing": "space-admin",
-        "exportInterpretationLog": "content",
         "firstScreenOpen": "content",
         "foreignSpacePrefill": "space-admin",
         "initializeAsWeSpace": "space-admin",
@@ -8522,8 +8522,7 @@
         "setAgentModuleSetting",
         "setModuleInstalled",
         "copyShareLink",
-        "copyGuestLink",
-        "exportInterpretationLog"
+        "copyGuestLink"
       ]
     },
     {

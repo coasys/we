@@ -29,7 +29,8 @@
  * that part, because it reads the space store's parts and `spaceStore` fronts its members
  * (`autoInterpret`, `setInterpretationTarget` …); this store lends what it holds — the runtime to
  * modules, and the model wizard's "let AI create these" to the shape store — and reads from it whether
- * a collection is interpreted as it grows.
+ * a collection is interpreted as it grows. And it writes everything interpretation did with a call
+ * to a file (`interpretation/callExports.ts`).
  */
 import type {
   BackendPorts,
@@ -55,6 +56,7 @@ import { watchPassRecord } from '../interpretation/activityView';
 import type { PlatformPort } from '../platform/port';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
 import { holdSubscription } from '../utils';
+import { type CallExportDeps, createCallExports } from './interpretation/callExports';
 import type { SpaceExtraction } from './interpretation/extraction';
 import type { ProfileStore } from './ProfileStore';
 
@@ -69,11 +71,13 @@ export interface InterpretationStoreDeps {
   };
   datasetStore: { currentDataset: Accessor<{ handle: DatasetProxy } | null> };
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
+  /** Where an export that could not be written says so. */
+  toasts: CallExportDeps['toasts'];
   /** The parts it is composed over that are built before it: what the space extracts. */
   parts: {
     extraction: {
       members: Pick<SpaceExtraction['members'], 'autoInterpret' | 'autoInterpretFor'>;
-    } & Pick<SpaceExtraction, 'moduleHostServices' | 'interpretationEnroller'>;
+    } & Pick<SpaceExtraction, 'moduleHostServices' | 'interpretationEnroller' | 'collectionInterpretationFor'>;
   };
   /** The clock elapsed time is counted on, and the timers that tick it. */
   platform: Pick<PlatformPort, 'now' | 'timers'>;
@@ -150,6 +154,13 @@ export interface InterpretationStore {
   capable: Accessor<boolean>;
   /** Forget every settled row, leaving anything still running. What a "clear" affordance calls. */
   dismissSettled: () => void;
+  /**
+   * Write everything interpretation did with a call to a Markdown file and download it: the settings it
+   * ran under, the transcript once, every pass (every member's) with its prompt and response verbatim,
+   * the records it wrote as they are stored now, and the suggestions still waiting on a decision.
+   * Made to be handed to a person or a model investigating why a call extracted what it did.
+   */
+  exportInterpretationLog: (callId: string) => Promise<void>;
 }
 
 /**
@@ -218,6 +229,7 @@ export function createInterpretationStore({
   sessionStore: session,
   datasetStore,
   profileStore,
+  toasts,
   parts,
   platform,
 }: InterpretationStoreDeps): InterpretationStoreWithLends {
@@ -532,8 +544,19 @@ export function createInterpretationStore({
   const runningPasses = memo(() => activity().filter((row) => row.running));
   const settledPasses = memo(() => activity().filter((row) => !row.running));
 
+  // A call's interpretation log, read for the dataset each export names.
+  const callExports = createCallExports({
+    toasts,
+    dataset: () => datasetStore.currentDataset(),
+    interpretation: () => session.backendPorts()?.interpretation,
+    profileStore,
+    exportMeta: extraction.collectionInterpretationFor,
+    now: () => platform.now(),
+  });
+
   const store: InterpretationStore = {
     activity,
+    exportInterpretationLog: callExports.exportInterpretationLog,
     capable,
     runningCount,
     hasActivity,

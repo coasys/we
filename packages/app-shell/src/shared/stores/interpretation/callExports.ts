@@ -122,7 +122,7 @@ export function createCallExports(deps: CallExportDeps) {
           // Started with the call's read but awaited only once there is a log to head, so a call with
           // no passes is answered without them; the fallback keeps an early return from leaving a rejection.
           const settings = deps.exportMeta(p, callId).catch((error) => {
-            console.error('SpaceStore: exportInterpretationLog could not read the settings', error);
+            console.error('InterpretationStore: exportInterpretationLog could not read the settings', error);
             return undefined;
           });
           const call = await CollectionBlock.findOne(p, {
@@ -187,7 +187,7 @@ export function createCallExports(deps: CallExportDeps) {
       });
       reportSave(outcome, 'Interpretation log exported.', 'No interpretation has run on this call yet.');
     } catch (error) {
-      console.error('SpaceStore: exportInterpretationLog failed', error);
+      console.error('InterpretationStore: exportInterpretationLog failed', error);
       toasts.error('Could not export the interpretation log.');
     }
   }

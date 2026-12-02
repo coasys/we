@@ -299,6 +299,7 @@ import { createAppearance } from '../src/shared/stores/appearance';
 import { createAppStore } from '../src/shared/stores/AppStore';
 import { createChatStore } from '../src/shared/stores/ChatStore';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
+import { createInterpretationStore, type InterpretationStore } from '../src/shared/stores/InterpretationStore';
 import { createLayoutStore } from '../src/shared/stores/LayoutStore';
 import { createModelAdminStore, type ModelAdminStore } from '../src/shared/stores/ModelAdminStore';
 import type { PolicyStore } from '../src/shared/stores/PolicyStore';
@@ -324,6 +325,7 @@ interface Stores {
   datasets: DatasetStore;
   spaces: SpaceStore;
   policy: PolicyStore;
+  interpretation: InterpretationStore;
   templates: { setSpaceTemplateOverride: (id: string, datasetId: string) => Promise<void> };
   records: RecordStore;
   shapes: ShapeStore;
@@ -505,7 +507,19 @@ function mountShell(): Stores {
     onCleanup(registerIdentityDomain(lends.identityDomain));
     for (const [name, steps] of Object.entries(lends.hostSteps)) onCleanup(testOperations.hostSteps(name, steps));
     startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
+    // Over the extraction part the space store built, as the composition builds it.
+    const { store: interpretationStore } = createInterpretationStore({
+      reactivity: solidReactivity,
+      toasts: toastService,
+      firstScreen,
+      sessionStore,
+      datasetStore,
+      profileStore,
+      parts: { extraction: parts.extraction },
+      platform,
+    });
     Object.assign(out, {
+      interpretation: interpretationStore,
       profiles: profileStore,
       runtime: runtimeStore,
       modelAdmin: modelAdminStore,
@@ -4959,7 +4973,7 @@ describe('what a collection interprets', () => {
       await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
 
       // Started in Here; held in the gather while the screen moves to Elsewhere.
-      const exporting = stores.spaces.exportInterpretationLog(call.id);
+      const exporting = stores.interpretation.exportInterpretationLog(call.id);
       await vi.waitFor(() => expect(proposalsAsked).toBe(true));
       await stores.spaces.navigateToSpace(b);
       await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(b));
@@ -5060,7 +5074,7 @@ describe('what a collection interprets', () => {
       await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
 
       holding = true;
-      const exporting = stores.spaces.exportInterpretationLog(call.id);
+      const exporting = stores.interpretation.exportInterpretationLog(call.id);
       // The settings read is still out — and the picker is already open, inside the click's window.
       await vi.waitFor(() => expect(metaRead).toBe(true));
       expect(pickerCalls).toHaveLength(1);
@@ -5109,7 +5123,7 @@ describe('what a collection interprets', () => {
         return findAll(handle, q as never);
       });
 
-      await stores.spaces.exportInterpretationLog(call.id);
+      await stores.interpretation.exportInterpretationLog(call.id);
       // The settings read is still out, and the answer is already given.
       expect(metaRead).toBe(true);
       expect(warned).toHaveBeenCalledWith('No interpretation has run on this call yet.');
@@ -5262,7 +5276,7 @@ describe('what a collection interprets', () => {
         if (q?.properties) throw new Error('settings unreadable');
         return findAll(handle, q as never);
       });
-      await stores.spaces.exportInterpretationLog(call.id);
+      await stores.interpretation.exportInterpretationLog(call.id);
     } finally {
       settingsReads?.mockRestore();
       delete (globalThis as { showSaveFilePicker?: unknown }).showSaveFilePicker;

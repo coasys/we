@@ -353,6 +353,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // store built.
   const { store: interpretationStore, lends: interpretationLends } = createInterpretationStore({
     reactivity,
+    toasts,
     firstScreen,
     sessionStore,
     datasetStore,

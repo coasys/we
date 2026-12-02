@@ -146,7 +146,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'members',
       'spaces',
       'spaceInvites',
-      'exportInterpretationLog',
     ] as const) {
       expect(store[member], member).toBeTypeOf('function');
     }

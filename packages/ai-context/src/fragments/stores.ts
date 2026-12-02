@@ -506,11 +506,15 @@ export const storeEntries: StoreEntry[] = [
       'openRecordRef',
       'copyShareLink',
       'copyGuestLink',
-      'exportInterpretationLog',
       'setModuleInstalled',
       'setModuleVisible',
       'launchModule',
     ],
+  },
+  {
+    name: 'interpretationStore',
+    state: {},
+    actions: ['exportInterpretationLog'],
   },
   {
     name: 'policyStore',
@@ -1579,8 +1583,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       copyGuestLink:
         "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
-      exportInterpretationLog:
-        "(callId: string): writes everything interpretation did with the call to a Markdown file and downloads it — the settings it ran under, the transcript once, every member's passes with their prompts and responses verbatim, the records written as they are stored now, and the suggestions still awaiting a decision. For handing to a person or a model investigating the interpretation. Read-only and client-side, like the transcribe module’s exportTranscript",
       setModuleInstalled:
         '(moduleId: string, installed: boolean): turns a module on or off for this agent in every space. Personal — writes AgentSettings.installedModules in the root dataset, so no other member sees it',
       launchModule:
@@ -2062,6 +2064,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     actions: {
       dismissSettled:
         '(): forgets every finished row, leaving anything still running. A running pass is not this agent’s to dismiss',
+      exportInterpretationLog:
+        "(callId: string): writes everything interpretation did with the call to a Markdown file and downloads it — the settings it ran under, the transcript once, every member's passes with their prompts and responses verbatim, the records written as they are stored now, and the suggestions still awaiting a decision. For handing to a person or a model investigating the interpretation. Read-only and client-side, like the transcribe module’s exportTranscript",
     },
   },
 };

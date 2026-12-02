@@ -1055,10 +1055,6 @@
     "spaceStore.setAgentMuted": {
       "wiring": true
     },
-    "spaceStore.exportInterpretationLog": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.ensureBoardFor": {
       "wiring": true
     },
@@ -2704,6 +2700,10 @@
     },
     "interpretationStore.dismissSettled": {
       "wiring": true
+    },
+    "interpretationStore.exportInterpretationLog": {
+      "group": "content",
+      "kind": "action"
     },
     "historyStore.of": {
       "group": "content",

@@ -663,7 +663,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     mutedDids: state('content'),
     mutedAgents: WIRING,
     setAgentMuted: WIRING,
-    exportInterpretationLog: action('content'),
     /*
       Extraction's hook, and host wiring rather than a template's business: a template that wants a
       board invokes `ops.core.openBoardFor` or `ops.core.makeSpaceBoard`, which somebody asked for.
@@ -1535,6 +1534,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runningPasses: state('presence'),
     settledPasses: WIRING,
     dismissSettled: WIRING,
+    // Writes a file from what this agent can already read: the call's panel offers it.
+    exportInterpretationLog: action('content'),
   },
 
   /*

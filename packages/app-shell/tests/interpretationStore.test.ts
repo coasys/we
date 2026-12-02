@@ -58,11 +58,13 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
           sessionStore: { backendPorts: () => backendPorts, me: () => ({ did: ME }) },
           datasetStore: { currentDataset: current },
           profileStore: { fetchProfile: async () => undefined, profileFor: () => undefined },
+          toasts: { error: () => 0 } as never,
           parts: {
             extraction: {
               members: { autoInterpret: () => false, autoInterpretFor: () => false },
               moduleHostServices: {},
               interpretationEnroller: () => Promise.resolve(),
+              collectionInterpretationFor: () => Promise.resolve(undefined as never),
             },
           },
         }));

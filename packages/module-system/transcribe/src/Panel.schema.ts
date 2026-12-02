@@ -2110,7 +2110,10 @@ const interpretationHistory: SchemaNode = {
                       size: 'sm',
                       square: true,
                       label: 'Export the interpretation log',
-                      onClick: { $invoke: 'spaceStore.exportInterpretationLog', args: [INTERPRETATION_SUBJECT] },
+                      onClick: {
+                        $invoke: 'interpretationStore.exportInterpretationLog',
+                        args: [INTERPRETATION_SUBJECT],
+                      },
                     },
                     children: [{ type: 'we-icon', props: { name: 'download' } }],
                   },

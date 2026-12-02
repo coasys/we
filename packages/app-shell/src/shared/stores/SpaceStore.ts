@@ -34,7 +34,6 @@ import type { SpaceAdministration } from './PolicyStore';
 import type { ProfileStore } from './ProfileStore';
 import type { ContentHomes } from './RecordStore';
 import type { ShapeStore } from './ShapeStore';
-import { createCallExports } from './space/callExports';
 import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
 import { createSpaceDetails, type SpaceDetailsDeps } from './space/details';
@@ -431,13 +430,6 @@ export interface SpaceStore {
   copyShareLink: (uuid: string) => Promise<void>;
   /** Copy a guest invite link — auto-creates account, auto-joins the space. No-op without a host. */
   copyGuestLink: (uuid: string) => Promise<void>;
-  /**
-   * Write everything interpretation did with a call to a Markdown file and download it: the settings it
-   * ran under, the transcript once, every pass (every member's) with its prompt and response verbatim,
-   * the records it wrote as they are stored now, and the suggestions still waiting on a decision.
-   * Made to be handed to a person or a model investigating why a call extracted what it did.
-   */
-  exportInterpretationLog: (callId: string) => Promise<void>;
   // Boot wiring (used by the boot controller, not by schemas)
   /**
    * Read the Space record of every space the agent holds, for the sidebar and the spaces list, from
@@ -712,16 +704,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ? modules.writeSpacePreference('setSpaceTemplateOverride', uuid, { template: id })
         : modules.writeSpacePreference('setSpaceThemeOverride', uuid, { theme: id }),
   };
-  // A call's transcript and its interpretation log, read for the dataset each export names.
-  const callExports = createCallExports({
-    toasts,
-    dataset: () => datasetStore.currentDataset(),
-    interpretation: () => session.backendPorts()?.interpretation,
-    profileStore,
-    exportMeta: extraction.collectionInterpretationFor,
-    now: () => platform.now(),
-  });
-
   const store: SpaceStore = {
     ...spaces.members,
     ...navigation.members,
@@ -735,7 +717,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...details.members,
     spaces: spaceRows,
     firstScreenOpen: () => firstScreen.open(),
-    exportInterpretationLog: callExports.exportInterpretationLog,
   };
   return {
     store,

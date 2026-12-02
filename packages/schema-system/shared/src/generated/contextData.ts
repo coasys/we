@@ -2932,8 +2932,9 @@ export const contextData: ContextData = {
     {
       name: 'interpretationStore',
       state: { runningCount: { type: 'number' }, runningPasses: { type: 'array' } },
-      actions: [],
-      groups: { runningCount: 'presence', runningPasses: 'presence' },
+      actions: ['exportInterpretationLog'],
+      groups: { exportInterpretationLog: 'content', runningCount: 'presence', runningPasses: 'presence' },
+      needsArgs: ['exportInterpretationLog'],
     },
     {
       name: 'layoutStore',
@@ -3841,7 +3842,6 @@ export const contextData: ContextData = {
         'setModuleInstalled',
         'copyShareLink',
         'copyGuestLink',
-        'exportInterpretationLog',
       ],
       groups: {
         activeModules: 'navigation',
@@ -3850,7 +3850,6 @@ export const contextData: ContextData = {
         copyShareLink: 'navigation',
         createSpace: 'space-admin',
         defaultSharing: 'space-admin',
-        exportInterpretationLog: 'content',
         firstScreenOpen: 'content',
         foreignSpacePrefill: 'space-admin',
         initializeAsWeSpace: 'space-admin',
@@ -3884,7 +3883,6 @@ export const contextData: ContextData = {
         'setModuleInstalled',
         'copyShareLink',
         'copyGuestLink',
-        'exportInterpretationLog',
       ],
     },
     {
