@@ -492,7 +492,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         revoked: true,
         status: 'Revoked',
       });
-      expect(deviceStore.validCount()).toBe(1);
       expect(identity.keyLog()[0].title).toBe('Revoked d2');
     });
 
@@ -526,7 +525,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         canUnlink: false,
         canRevoke: true,
       });
-      expect(deviceStore.validCount()).toBe(1);
       expect(identity.keyLog()[0].title).toBe('Unlinked d2');
     });
 

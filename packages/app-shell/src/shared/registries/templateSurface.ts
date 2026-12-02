@@ -328,7 +328,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostAccount: state('session'),
     isGuest: state('session'),
     identityCapabilities: state('session'),
-    isDevelopment: state('session'),
     devFeatures: state('session'),
     devTools: state('session'),
     setDevTools: action('session'),
@@ -377,7 +376,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canManageAccounts: state('session'),
     accounts: state('session'),
     activeAccount: state('session'),
-    hasOtherAccounts: WIRING,
     accountsLoaded: WIRING,
     isFirstRun: state('session'),
     busy: state('session'),
@@ -531,12 +529,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     orderedDatasets: WIRING,
     currentDataset: state('content'),
     currentDatasetUri: WIRING,
-    currentDatasetCid: state('content'),
     currentDatasetEntities: state('content'),
-    currentDatasetEntitiesLoaded: state('content'),
+    currentDatasetEntitiesLoaded: WIRING,
     // Read by the host, to decide what stands at a space's address — see `spaceStore.spaceGate`.
     isWeSpace: WIRING,
-    joinedSpaceCids: state('spaces'),
     datasetsLoaded: WIRING,
     // The person's own datasets among those held, worked out from the list: `spaces` as it is.
     systemDatasetUuids: state('spaces'),
@@ -548,7 +544,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Whether the person holds the marketplace: a fact about what they hold.
     marketplaceJoined: state('spaces'),
     switchDataset: WIRING,
-    reorderDatasets: action('agent'),
+    reorderDatasets: WIRING,
     removeDataset: WIRING,
 
     /*
@@ -648,9 +644,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     readMarkers: state('content'),
     // This person's own note of what they read, so it may run unasked: opening a thread is reading it.
     markRead: ambient('content'),
-    unreadNodeIds: state('content'),
-    myMentions: state('content'),
-    uploadFile: action('content'),
     // The space's vocabulary, which templates read as the `vocabulary` contract.
     taskStates: state('content'),
     offeredTaskStates: state('content'),
@@ -757,7 +750,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     routableViews: WIRING,
     enabledViewIds: WIRING,
     requiredModules: WIRING,
-    missingModules: state('navigation'),
 
     // ── space-admin ──
     spaceDefaultTemplateId: state('space-settings'),
@@ -966,13 +958,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     undoCanvas: action('content'),
     redoCanvas: action('content'),
-    canvasHistory: state('content'),
+    canvasHistory: WIRING,
     anchorOnCanvas: action('content'),
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
     arrangeOnTree: action('content'),
     setTypeColor: action('content'),
-    setSpaceTypeColor: action('content'),
     // The rest of a type's presentation in the space's key, written as the colour beside it is.
     setSpaceTypePresentation: WIRING,
     dropOnCanvas: action('content'),
@@ -1181,7 +1172,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setFollowTemplateUpdates: action('agent'),
     preloadSpaceTemplates: WIRING,
     loadSpaceTemplates: WIRING,
-    refreshSpaceTemplates: WIRING,
     clearSpaceTemplates: WIRING,
     // The host's own sequencing — whether a route guard may act yet — not something a template reads.
     spaceTemplatePending: WIRING,
@@ -1447,7 +1437,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     returnHome: action('chrome-only'),
     stackDock: WIRING,
     insertHome: WIRING,
-    saveArrangementAsTemplate: action('chrome-only'),
+    saveArrangementAsTemplate: WIRING,
     // Whether a panel has been dragged away from what the interface declared, and the way back.
     layoutPinned: state('chrome-only'),
     resetDockToLayout: action('chrome-only'),
@@ -1467,11 +1457,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setLaneWidth: WIRING,
     customisingLayout: state('chrome-only'),
     toggleCustomiseLayout: WIRING,
-    layoutNames: state('chrome-only'),
-    activeLayout: state('chrome-only'),
+    // The saved arrangements. Nothing places them yet — the template picker's section for them waits
+    // on its flag (`LAYOUTS_READY` in `@we/template-shell`) — so they stay out of every bag until a
+    // template draws them; turning the section on classifies these again.
+    layoutNames: WIRING,
+    activeLayout: WIRING,
     saveLayout: action('chrome-only'),
-    applyLayout: action('chrome-only'),
-    deleteLayout: action('chrome-only'),
+    applyLayout: WIRING,
+    deleteLayout: WIRING,
     /*
       Dismissing and restoring a panel the interface itself supplied. What the titlebar's close
       button calls, and reachable by the template that declared the panel — which is the only way
@@ -1513,7 +1506,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     peers: state('presence'),
     online: state('presence'),
     onlineHere: state('presence'),
-    calls: state('presence'),
     available: state('presence'),
     focusDepth: WIRING,
     setFocusDepth: WIRING,
@@ -1561,8 +1553,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runningCount: state('presence'),
     hasActivity: WIRING,
     runningPasses: state('presence'),
-    settledPasses: WIRING,
-    dismissSettled: WIRING,
     // Writes a file from what this agent can already read: the call's panel offers it.
     exportInterpretationLog: action('content'),
   },
@@ -1623,14 +1613,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     lastOutcome: state('keys'),
     error: state('keys'),
     refresh: WIRING,
-    open: action('keys'),
+    open: WIRING,
     makeIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
   },
   deviceStore: {
     devices: state('devices'),
     devicesLoaded: state('devices'),
-    validCount: WIRING,
     canManage: state('devices'),
     error: state('devices'),
     refresh: WIRING,
@@ -1680,7 +1669,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     host's docks read. The session's other members are the editor's own and in no bag.
   */
   editorStore: {
-    isReadOnly: state('editor'),
+    isReadOnly: WIRING,
     pickerOpen: state('editor'),
     pickerAction: state('editor'),
     pickerDefaultName: state('editor'),

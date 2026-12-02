@@ -67,14 +67,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(homes.root()).toBe('the-space-collection');
   });
 
-  it('stores a file and names it by its URL', async () => {
-    const { h, content } = await build();
-    const url = await content.members.uploadFile(new File(['hello'], 'hello.txt', { type: 'text/plain' }));
-    expect(typeof url).toBe('string');
-    expect(url).not.toBe('');
-    expect(h.toasts.said).toEqual([]);
-  });
-
   const state = (slug: string, name: string) => ({ slug, name, id: slug, semantic: 'open' }) as TaskStateView;
   const read = async (h: SpaceHarness, id: string) =>
     CollectionBlock.findOne((await h.datasets.get('ds-a')).handle, { where: { id } });

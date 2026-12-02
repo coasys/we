@@ -3127,8 +3127,14 @@ describe('how a space presents a type', () => {
     await vi.waitFor(() => expect(summary()).toBe('assignee'));
 
     // A colour set and cleared in the key does not take the presentation with it.
-    await stores.records.setSpaceTypeColor(spaceId, 'TaskBlock', 'accent');
-    await stores.records.setSpaceTypeColor(spaceId, 'TaskBlock', '');
+    const colour = (color: string) =>
+      runOperation(
+        'core.colorSpaceType',
+        { space: spaceId, nodeType: 'TaskBlock', color },
+        { dataset: stores.datasets.currentDataset()!.handle, invoker: 'did:test:james' },
+      );
+    await colour('accent');
+    await colour('');
     await stores.records.setSpaceTypePresentation(spaceId, 'EventBlock', null);
     await vi.waitFor(() => expect(summary()).toBe('assignee'));
 
@@ -5635,14 +5641,11 @@ describe('where a response was said', () => {
     return ref;
   }
 
-  it('a comment on a post in a channel is in the post’s thread, not the channel, and marks the channel unread', async () => {
+  it('a comment on a post in a channel is in the post’s thread, not the channel', async () => {
     registerCoreBlocks();
     const stores = mountShell();
     await ready(stores);
     const ref = await enter(stores, 'Forum');
-    const other = await enter(stores, 'Elsewhere');
-    await stores.spaces.navigateToSpace(ref.id);
-    await vi.waitFor(() => expect(rootOnScreen(stores)).toBeTruthy());
     const handle = ref.handle as never;
 
     // A channel in the space, and a post in the channel — written the way the app writes them.
@@ -5653,20 +5656,12 @@ describe('where a response was said', () => {
     );
     const post = await writeAs(stores, handle, 'the post', { container: channel.id });
 
-    // This member reads the channel, then somebody comments on the post.
-    await stores.spaces.markRead(channel.id);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    // Somebody comments on the post.
     const comment = await writeAs(stores, handle, 'a comment', { kind: 'reply', respondsTo: post });
 
     // In the post's thread, and a child of nothing: the channel holds the post alone.
     await vi.waitFor(async () => expect((await row(handle, post))?.thread ?? []).toEqual([comment]));
     expect((await row(handle, channel.id))?.children ?? []).toEqual([post]);
-
-    // The space's activity is read once per entry, so leave and come back to read it again.
-    await stores.spaces.navigateToSpace(other.id);
-    await stores.spaces.navigateToSpace(ref.id);
-    // Where it was said is derived — the post is in the channel — so the channel has something new.
-    await vi.waitFor(() => expect(stores.spaces.unreadNodeIds()).toContain(channel.id));
   }, 15000);
 
   it('the Feed draws a call about nothing and leaves out a call held about a post', async () => {

@@ -87,7 +87,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.canManageAccounts()).toBe(false);
       expect(store.accounts()).toEqual([]);
       expect(store.activeAccount()).toBeUndefined();
-      expect(store.hasOtherAccounts()).toBe(false);
     });
 
     it('mutations no-op rather than throwing, so a mis-gated boot screen cannot crash', async () => {
@@ -144,7 +143,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
       expect(store.accounts()).toHaveLength(2);
       expect(store.activeAccount()?.name).toBe('Main');
-      expect(store.hasOtherAccounts()).toBe(true);
     });
 
     it('does not outlive the app, so a wiped machine cannot draw a deleted account', () => {
@@ -259,16 +257,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
       await vi.waitFor(() => expect(store.accounts()).toHaveLength(2));
       expect(store.activeAccount()?.name).toBe('Main');
-      expect(store.hasOtherAccounts()).toBe(true);
-    });
-
-    it('does not claim other accounts exist when there is only one', async () => {
-      const { host } = stubHost([TWO[0]]);
-      accountHost = host;
-      const store = mount();
-
-      await vi.waitFor(() => expect(store.accounts()).toHaveLength(1));
-      expect(store.hasOtherAccounts()).toBe(false);
     });
   });
 

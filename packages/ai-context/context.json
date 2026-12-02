@@ -7032,16 +7032,7 @@
           "type": "object",
           "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
         },
-        "currentDatasetCid": {
-          "type": "string"
-        },
         "currentDatasetEntities": {
-          "type": "array"
-        },
-        "currentDatasetEntitiesLoaded": {
-          "type": "boolean"
-        },
-        "joinedSpaceCids": {
           "type": "array"
         },
         "systemDatasetUuids": {
@@ -7079,27 +7070,22 @@
           "type": "boolean"
         }
       },
-      "actions": ["reorderDatasets"],
+      "actions": [],
       "groups": {
         "currentDataset": "content",
-        "currentDatasetCid": "content",
         "currentDatasetEntities": "content",
-        "currentDatasetEntitiesLoaded": "content",
         "datasets": "spaces",
         "globalDataset": "navigation",
         "globalSpaceConfigured": "navigation",
         "globalSpaceId": "space-admin",
-        "joinedSpaceCids": "spaces",
         "marketplaceConfigured": "navigation",
         "marketplaceDataset": "library",
         "marketplaceId": "navigation",
         "marketplaceJoined": "spaces",
         "personalDataset": "agent",
-        "reorderDatasets": "agent",
         "rootDataset": "agent",
         "systemDatasetUuids": "spaces"
-      },
-      "needsArgs": ["reorderDatasets"]
+      }
     },
     {
       "name": "deviceStore",
@@ -7144,9 +7130,6 @@
     {
       "name": "editorStore",
       "state": {
-        "isReadOnly": {
-          "type": "boolean"
-        },
         "pickerOpen": {
           "type": "boolean"
         },
@@ -7169,7 +7152,6 @@
         "confirmPicker": "editor",
         "editApp": "editor",
         "forkApp": "editor",
-        "isReadOnly": "editor",
         "pickerAction": "editor",
         "pickerDefaultIcon": "editor",
         "pickerDefaultName": "editor",
@@ -7228,7 +7210,7 @@
           "type": "string"
         }
       },
-      "actions": ["open", "makeIdentity", "startWithoutIdentity"],
+      "actions": ["makeIdentity", "startWithoutIdentity"],
       "groups": {
         "busy": "keys",
         "canChange": "keys",
@@ -7242,12 +7224,10 @@
         "lastOutcome": "keys",
         "makeIdentity": "keys",
         "needsFirstRun": "keys",
-        "open": "keys",
         "startWithoutIdentity": "keys",
         "status": "keys",
         "statusLoaded": "keys"
-      },
-      "needsArgs": ["open"]
+      }
     },
     {
       "name": "interpretationStore",
@@ -7312,12 +7292,6 @@
         "customisingLayout": {
           "type": "boolean"
         },
-        "layoutNames": {
-          "type": "array"
-        },
-        "activeLayout": {
-          "type": "string"
-        },
         "panelsHidden": {
           "type": "boolean"
         },
@@ -7339,8 +7313,6 @@
         "endDockMove",
         "resetDockToLayout",
         "saveLayout",
-        "applyLayout",
-        "deleteLayout",
         "snapDock",
         "toggleMaximiseDock",
         "toggleDockDisplace",
@@ -7348,20 +7320,16 @@
         "toggleStowLane",
         "closeModulePanel",
         "togglePanelsHidden",
-        "returnHome",
-        "saveArrangementAsTemplate"
+        "returnHome"
       ],
       "groups": {
         "activeInsert": "chrome-only",
-        "activeLayout": "chrome-only",
         "activeSnap": "chrome-only",
-        "applyLayout": "chrome-only",
         "beginDockMove": "chrome-only",
         "beginDockResize": "chrome-only",
         "beginTabDrag": "chrome-only",
         "closeModulePanel": "chrome-only",
         "customisingLayout": "chrome-only",
-        "deleteLayout": "chrome-only",
         "dockGeometry": "chrome-only",
         "dockPlacement": "chrome-only",
         "dockResizing": "chrome-only",
@@ -7372,7 +7340,6 @@
         "fitDock": "chrome-only",
         "hasPanels": "chrome-only",
         "insertSlots": "chrome-only",
-        "layoutNames": "chrome-only",
         "layoutPinned": "chrome-only",
         "moveDock": "chrome-only",
         "moveTab": "chrome-only",
@@ -7385,7 +7352,6 @@
         "resetDockToLayout": "chrome-only",
         "resizeDock": "chrome-only",
         "returnHome": "chrome-only",
-        "saveArrangementAsTemplate": "chrome-only",
         "saveLayout": "chrome-only",
         "snapDock": "chrome-only",
         "snapTargets": "chrome-only",
@@ -7419,8 +7385,6 @@
         "endDockMove",
         "resetDockToLayout",
         "saveLayout",
-        "applyLayout",
-        "deleteLayout",
         "snapDock",
         "toggleMaximiseDock",
         "toggleDockDisplace",
@@ -7727,15 +7691,8 @@
     },
     {
       "name": "presenceStore",
-      "state": {
-        "calls": {
-          "type": "object"
-        }
-      },
-      "actions": [],
-      "groups": {
-        "calls": "presence"
-      }
+      "state": {},
+      "actions": []
     },
     {
       "name": "profileStore",
@@ -7760,11 +7717,7 @@
     },
     {
       "name": "recordStore",
-      "state": {
-        "canvasHistory": {
-          "type": "object"
-        }
-      },
+      "state": {},
       "actions": [
         "dropOnCanvas",
         "bringIn",
@@ -7778,14 +7731,12 @@
         "retargetOnCanvas",
         "arrangeOnTree",
         "setTypeColor",
-        "setSpaceTypeColor",
         "createCardOnCanvas"
       ],
       "groups": {
         "anchorOnCanvas": "content",
         "arrangeOnTree": "content",
         "bringIn": "content",
-        "canvasHistory": "content",
         "createCardOnCanvas": "content",
         "deleteRecords": "content",
         "dropOnCanvas": "content",
@@ -7793,7 +7744,6 @@
         "rekeyConnection": "content",
         "rerouteOnCanvas": "content",
         "retargetOnCanvas": "content",
-        "setSpaceTypeColor": "content",
         "setTypeColor": "content",
         "undoCanvas": "content",
         "updateRecordField": "content"
@@ -7812,7 +7762,6 @@
         "retargetOnCanvas",
         "arrangeOnTree",
         "setTypeColor",
-        "setSpaceTypeColor",
         "createCardOnCanvas"
       ]
     },
@@ -8096,9 +8045,6 @@
             "billing"
           ]
         },
-        "isDevelopment": {
-          "type": "boolean"
-        },
         "devFeatures": {
           "type": "boolean"
         },
@@ -8136,7 +8082,6 @@
         "host": "session",
         "hostAccount": "session",
         "identityCapabilities": "session",
-        "isDevelopment": "session",
         "isGuest": "session",
         "loginError": "session",
         "loginLoading": "session",
@@ -8444,9 +8389,6 @@
           "type": "object",
           "properties": ["name", "description", "avatar"]
         },
-        "missingModules": {
-          "type": "array"
-        },
         "activeModules": {
           "type": "array"
         },
@@ -8462,13 +8404,6 @@
         },
         "starterChoices": {
           "type": "array"
-        },
-        "unreadNodeIds": {
-          "type": "array"
-        },
-        "myMentions": {
-          "type": "array",
-          "properties": ["id", "author", "createdAt", "verdict"]
         },
         "spaceModuleSettings": {
           "type": "array"
@@ -8488,7 +8423,6 @@
         "shareSpace",
         "initializeAsWeSpace",
         "removeSpace",
-        "uploadFile",
         "setAgentModuleSetting",
         "setModuleInstalled",
         "copyShareLink",
@@ -8508,9 +8442,7 @@
         "joinError": "space-admin",
         "joinSlow": "space-admin",
         "joiningSpace": "space-admin",
-        "missingModules": "navigation",
         "moduleInstallSettings": "space-admin",
-        "myMentions": "content",
         "removeSpace": "space-admin",
         "setAgentModuleSetting": "space-settings",
         "setModuleInstalled": "agent",
@@ -8520,9 +8452,7 @@
         "spaceGate": "space-admin",
         "spaceInvites": "chrome-only",
         "spaceModuleSettings": "space-settings",
-        "starterChoices": "space-admin",
-        "unreadNodeIds": "content",
-        "uploadFile": "content"
+        "starterChoices": "space-admin"
       },
       "destructive": ["removeSpace"],
       "needsArgs": [
@@ -8530,7 +8460,6 @@
         "shareSpace",
         "initializeAsWeSpace",
         "removeSpace",
-        "uploadFile",
         "setAgentModuleSetting",
         "setModuleInstalled",
         "copyShareLink",

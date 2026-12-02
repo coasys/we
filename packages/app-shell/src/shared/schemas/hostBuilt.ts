@@ -23,6 +23,7 @@ import type { SchemaNode } from '@we/schema-shared';
 
 import { dockRegistry } from '../registries/dockRegistry';
 import { moduleDockNode } from '../registries/moduleRegistry';
+import { panelContent } from '../registries/panelContents';
 import { registerCoreSlots, slotRegistry } from '../registries/slotRegistry';
 
 if (!slotRegistry.get('core:bootScreen')) registerCoreSlots();
@@ -61,3 +62,10 @@ export const modulePanel: SchemaNode = moduleDockNode(
   },
   'panel',
 );
+
+/**
+ * What that panel's frame draws inside it, which the frame does not hold: a frame registers its
+ * content with the panel host, which draws it once wherever the panel is. Without it the gate that
+ * hands the panel to the interface's own composition went unmeasured.
+ */
+export const modulePanelContent: SchemaNode = panelContent('module:panel') ?? { type: 'Column' };

@@ -36,7 +36,7 @@
  * Asymmetric, and easy to conflate. This agent has exactly one location, so it publishes **the same
  * state** to each scoped space — including a focus that says it is somewhere else, which is what
  * peers in a call should see when you wander off. It **subscribes** to each of those spaces, and the
- * results are unioned; the accessors that mean "here" (`online`, `onlineHere`, `calls`) filter by
+ * results are unioned; the accessors that mean "here" (`online`, `onlineHere`) filter by
  * dataset themselves, so the union stays invisible to them. Our own dot needs no transport at all —
  * it is `routeStore.page`, read locally.
  *
@@ -59,7 +59,6 @@ import type {
 } from '@we/backend-shared';
 import {
   applyFocusDepth,
-  callRosters,
   createHeartbeatPresence,
   isPresenceFarewell,
   peersInDataset,
@@ -114,8 +113,6 @@ export interface PresenceStore {
   online: Accessor<PresentAgent[]>;
   /** Peers at this agent's exact route path. */
   onlineHere: Accessor<PresentAgent[]>;
-  /** Concurrent calls in this space, keyed by call id. */
-  calls: Accessor<Map<string, PresentAgent[]>>;
   /** True when a transport exists — false in a personal space, where presence is unavailable. */
   available: Accessor<boolean>;
 
@@ -447,7 +444,7 @@ export function createPresenceStore({
    * Every peer any live source can see, as one list.
    *
    * The union is what makes multiple sources invisible to everything downstream. The accessors that
-   * mean "here" already say so — `online` filters by `peersInDataset`, and `calls` derives from it —
+   * mean "here" already say so — `online` filters by `peersInDataset` —
    * so widening this does not leak another space's peers into the sidebar. And the call module's
    * roster filters on the call's own id, which is why it needs no notion of which space it is
    * reading: this is the single change that makes its roster survive navigating away.
@@ -488,8 +485,6 @@ export function createPresenceStore({
     if (!path) return [];
     return online().filter((p) => p.focus?.path === path);
   });
-
-  const calls = memo(() => callRosters(online()) as Map<string, PresentAgent[]>);
 
   /**
    * Publish an activity into the space it actually happens in.
@@ -552,7 +547,6 @@ export function createPresenceStore({
     peers,
     online,
     onlineHere,
-    calls,
     available,
     focusDepth,
     setFocusDepth,

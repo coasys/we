@@ -16,7 +16,6 @@ import type { EntityWriteCheck, FileData, IdentityDomain, MutedAgent, Space } fr
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView, SpaceGate } from '@we/schema-shared';
 
-import type { MentionRow } from '../containerActivity';
 import type { FirstScreen } from '../firstScreen';
 import type { HostSteps } from '../invokeOperation';
 import type { InvolvementTypeView } from '../involvements';
@@ -153,8 +152,6 @@ export interface SpaceStore {
   installedModules: Accessor<string[]>;
   /** Module ids the template on screen mounts components from — derived from the schema, not declared. */
   requiredModules: Accessor<string[]>;
-  /** Of those, the ones this agent has not installed. Empty in the ordinary case. */
-  missingModules: Accessor<string[]>;
   /** What actually renders here for this agent: registered ∩ installed ∩ enabled, less personal mutes. */
   activeModules: Accessor<string[]>;
   /** Every registered module and whether this agent wants it available anywhere — the global list. */
@@ -288,47 +285,6 @@ export interface SpaceStore {
    * dot, not an error.
    */
   markRead: (nodeId: string) => Promise<void>;
-  /**
-   * Which containers in this space hold something newer than this agent's marker for them.
-   *
-   * The read side of `ReadMarker`, which every template that lists channels, boards or topics was
-   * recomputing inline — a `$latestChild` projection, a `find()` over the markers and a comparison on two
-   * ISO strings, repeated in each one. Written once here it is a `$in` in the template, and the
-   * comparison rule (lexicographic order is chronological, and *no marker* means unread rather than
-   * read) lives in one place instead of being restated correctly-or-not per template.
-   *
-   * Ids of unread containers rather than counts: a count needs every child's timestamp, which is a
-   * second query per container, and no template has yet wanted the number rather than the dot.
-   */
-  unreadNodeIds: Accessor<string[]>;
-  /**
-   * Nodes in this space that name this agent — the read side of `WeNode.mentions`.
-   *
-   * Mentions have been *written* since the composer learned to parse them, and never read: the
-   * model's own docstring says the edge exists precisely so that "posts mentioning me" can be a
-   * query, and no query existed. This is that query.
-   *
-   * Asked from the agent's end through the backend's references — one lookup, and it finds a
-   * mention in a transcript line or a Feed message as well as in a post. Newest first, the fifty
-   * most recent. A backend without references falls back to filtering the space's containers, which
-   * misses lines.
-   */
-  /**
-   * `createdAt` is the backend's comparable timestamp, in epoch milliseconds. `author` is
-   * the device that signed. `verdict` is present only where the backend could not confirm that
-   * device spoke for its person — `cantCheck` or `flagged`, which a byline draws as a quiet mark
-   * (`agentByline({ verdict })`); a refused signature is never a row at all.
-   */
-  myMentions: Accessor<MentionRow[]>;
-  /**
-   * Put a file somewhere the space can reference, and return the URL that points at it.
-   *
-   * The generic form of what the profile and space-image paths do privately. Without it a template
-   * doing its own media UI — a camera-first photo template, a file drop zone — had no way to get a
-   * file into the space at all: the composer could, and nothing else, so any layout that was not the
-   * block composer simply could not accept an upload.
-   */
-  uploadFile: (file: File, name?: string) => Promise<string | null>;
   /**
    * What the space's record stores for a picture the person chose, sized for the field; for
    * `ops.core.setSpaceImage` to write. Stores nothing itself.

@@ -143,7 +143,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'autoInterpret',
       'taskStates',
       'involvementKinds',
-      'unreadNodeIds',
       'members',
       'spaces',
       'spaceInvites',

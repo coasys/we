@@ -1484,6 +1484,31 @@
     {
       "id": "validate.portable.host-only-error",
       "note": "a template that writes contracts declares itself portable, so a member only its first host has is an error",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.host-only-error-store-member"
+    },
+    {
+      "id": "validate.portable.ratchet-allows",
+      "note": "a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-allows-store-member"
+    },
+    {
+      "id": "validate.portable.ratchet-above-fails",
+      "note": "a use past the baseline is an error",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-above-fails-store-member"
+    },
+    {
+      "id": "validate.portable.ratchet-below-fails",
+      "note": "a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-below-fails-store-member"
+    },
+    {
+      "id": "validate.portable.ratchet-new-member-fails",
+      "note": "a member the baseline does not hold is an error, however few its uses",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-new-member-fails-store-member"
+    },
+    {
+      "id": "validate.portable.host-only-error-store-member",
+      "note": "a template that writes contracts declares itself portable, so a member only its first host has is an error",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -1500,7 +1525,7 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.myMentions.length"
+                "$": "spaceStore.spaceGate.length"
               }
             ]
           }
@@ -1510,12 +1535,12 @@
       "errors": [
         {
           "at": ["meta", "requires"],
-          "message": "Uses spaceStore.myMentions once, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts)."
+          "message": "Uses spaceStore.spaceGate once, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts)."
         }
       ]
     },
     {
-      "id": "validate.portable.ratchet-allows",
+      "id": "validate.portable.ratchet-allows-store-member",
       "note": "a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds",
       "document": {
         "schemaVersion": 1,
@@ -1533,20 +1558,20 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.myMentions.length"
+                "$": "spaceStore.spaceGate.length"
               }
             ]
           }
         ]
       },
       "baseline": {
-        "spaceStore.myMentions": 1
+        "spaceStore.spaceGate": 1
       },
       "valid": true,
       "errors": []
     },
     {
-      "id": "validate.portable.ratchet-above-fails",
+      "id": "validate.portable.ratchet-above-fails-store-member",
       "note": "a use past the baseline is an error",
       "document": {
         "schemaVersion": 1,
@@ -1564,7 +1589,7 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.myMentions.length"
+                "$": "spaceStore.spaceGate.length"
               }
             ]
           },
@@ -1572,25 +1597,25 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.myMentions"
+                "$": "spaceStore.spaceGate"
               }
             ]
           }
         ]
       },
       "baseline": {
-        "spaceStore.myMentions": 1
+        "spaceStore.spaceGate": 1
       },
       "valid": false,
       "errors": [
         {
           "at": ["meta", "requires"],
-          "message": "Uses spaceStore.myMentions 2 times, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts). Its recorded baseline allows once."
+          "message": "Uses spaceStore.spaceGate 2 times, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts). Its recorded baseline allows once."
         }
       ]
     },
     {
-      "id": "validate.portable.ratchet-below-fails",
+      "id": "validate.portable.ratchet-below-fails-store-member",
       "note": "a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back",
       "document": {
         "schemaVersion": 1,
@@ -1608,25 +1633,25 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.myMentions.length"
+                "$": "spaceStore.spaceGate.length"
               }
             ]
           }
         ]
       },
       "baseline": {
-        "spaceStore.myMentions": 2
+        "spaceStore.spaceGate": 2
       },
       "valid": false,
       "errors": [
         {
           "at": ["meta", "requires"],
-          "message": "Uses spaceStore.myMentions once, below the 2 its recorded baseline holds: lowered; run `pnpm validate:schemas --lower-baseline` and commit it."
+          "message": "Uses spaceStore.spaceGate once, below the 2 its recorded baseline holds: lowered; run `pnpm validate:schemas --lower-baseline` and commit it."
         }
       ]
     },
     {
-      "id": "validate.portable.ratchet-new-member-fails",
+      "id": "validate.portable.ratchet-new-member-fails-store-member",
       "note": "a member the baseline does not hold is an error, however few its uses",
       "document": {
         "schemaVersion": 1,
@@ -1644,7 +1669,7 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.myMentions.length"
+                "$": "spaceStore.spaceGate.length"
               }
             ]
           },
@@ -1659,7 +1684,7 @@
         ]
       },
       "baseline": {
-        "spaceStore.myMentions": 1
+        "spaceStore.spaceGate": 1
       },
       "valid": false,
       "errors": [

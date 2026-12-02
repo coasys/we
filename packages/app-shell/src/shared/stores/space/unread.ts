@@ -1,7 +1,6 @@
 /**
- * What is new to this agent in a space and who it has chosen not to hear: its read markers and the
- * containers holding something newer, the messages naming it, and the accounts it has muted. Part of
- * `SpaceStore` — see `../SpaceStore.ts`.
+ * What this agent has read in a space and who it has chosen not to hear: its read markers and the
+ * accounts it has muted. Part of `SpaceStore` — see `../SpaceStore.ts`.
  *
  * The markers and the mute list are this agent's own, kept in the root dataset beside its space
  * preferences and for the same reason: they are not any one space's, and a feed has to filter on the
@@ -12,19 +11,11 @@
  * which is small and everywhere. Opening a channel moves one marker, and the read that answers again
  * is that one space's markers rather than every space's. This agent's own marker and mute are drawn
  * from the moment the operation is invoked, by its prediction; one made on another device arrives
- * with the read. Which containers are unread is the unread kernel's (`kernels/unreadContainers.ts`).
+ * with the read.
  */
-import { CollectionBlock, MutedAgent, ReadMarker } from '@we/entities';
+import { MutedAgent, ReadMarker } from '@we/entities';
 
-import {
-  CONTAINER_ACTIVITY_QUERY,
-  type ContainerActivity,
-  type MentionRow,
-  mentionsOf,
-  mergeMentions,
-} from '../../containerActivity';
 import { followLive } from '../../followLive';
-import { unreadContainerIds } from '../../kernels/unreadContainers';
 import type { ProfileStore } from '../ProfileStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
@@ -38,19 +29,11 @@ export interface SpaceUnreadDeps extends SpaceContext {
 }
 
 export function createSpaceUnread(deps: SpaceUnreadDeps) {
-  const { reactivity, toasts, sessionStore: session, datasetStore, runCore } = deps;
+  const { reactivity, toasts, datasetStore, runCore } = deps;
   const { memo, effect, untrack } = reactivity;
 
   const [readMarkers, setReadMarkers] = reactivity.signal<ReadMarker[]>([]);
   const [mutedAgents, setMutedAgents] = reactivity.signal<MutedAgent[]>([]);
-  /**
-   * The space's containers, read once for both unread dots and mentions — see `containerActivity.ts`.
-   *
-   * Once per space: marking a container read changes the markers, not the containers, so the unread
-   * set is recomputed from these rows rather than by reading the space again.
-   */
-  const [activityRows, setActivityRows] = reactivity.signal<ContainerActivity[]>([]);
-  const [mentionRows, setMentionRows] = reactivity.signal<MentionRow[] | null>(null);
 
   // The space on screen's markers, followed in the root dataset, which holds every space's.
   effect(() => {
@@ -97,79 +80,6 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
       console.error('SpaceStore: could not write read marker', error);
     }
   }
-
-  effect(() => {
-    const ds = datasetStore.currentDataset();
-    setActivityRows([]);
-    if (!ds) return;
-
-    void (async () => {
-      try {
-        const rows = await CollectionBlock.findAll(ds.handle, CONTAINER_ACTIVITY_QUERY);
-        // A read that lands after a space switch belongs to the space that was left.
-        if (datasetStore.currentDataset() === ds) setActivityRows(rows);
-      } catch (error) {
-        console.error('SpaceStore: could not read container activity', error);
-      }
-    })();
-  });
-
-  /**
-   * Containers holding something newer than this agent's marker for them.
-   *
-   * One read for the whole space rather than a projection per row: the rail asked the same question
-   * for every channel, so a space with thirty channels opened thirty of them.
-   */
-  const unreadNodeIds = memo(() => unreadContainerIds({ containers: activityRows(), markers: readMarkers() }));
-
-  /*
-    Messages in this space naming this agent — posts and transcript lines alike, newest first.
-
-    Asked from the agent's end, through the backend's references (`we://mention` to this DID): one
-    lookup however many messages the space holds, and it finds a mention in a transcript line, which
-    the container read above never could. Read again on entering the space and whenever its
-    containers' activity changes — a new line in a running call is not one of those, and is found on
-    the next. A backend that cannot answer falls back to filtering the container read, which is what
-    this was.
-  */
-  /*
-    Every DID a mention of this agent can name: this device, the person's other devices (a mention
-    written before they were linked, or picked from a list keyed by device), and the person. One
-    lookup each, merged.
-  */
-  // `ownDids` hands back the same list while the DIDs are the same, so the mentions are not read again.
-  const myMentionDids = (): string[] => session.ownDids();
-  effect(() => {
-    const ds = datasetStore.currentDataset();
-    const dids = myMentionDids();
-    const references = session.backendPorts()?.references;
-    void activityRows();
-    setMentionRows(null);
-    if (!ds || !dids.length || !references) return;
-    void Promise.all(dids.map((did) => references.referrers(ds.handle, { relation: 'mentions' }, did, { limit: 50 })))
-      .then((answers) => {
-        if (datasetStore.currentDataset() !== ds) return;
-        setMentionRows(
-          mergeMentions(
-            answers.map((rows) =>
-              rows.map((row) => ({
-                id: row.id,
-                author: row.author,
-                createdAt: Date.parse(row.at) || 0,
-                ...(row.verdict ? { verdict: row.verdict } : {}),
-              })),
-            ),
-          ),
-        );
-      })
-      .catch((error: unknown) => console.warn('SpaceStore: could not read who mentions this agent', error));
-  });
-  const myMentions = memo(() => {
-    const found = mentionRows();
-    if (found) return found;
-    const dids = myMentionDids();
-    return dids.length ? mentionsOf(activityRows(), dids) : [];
-  });
 
   /**
    * Just the DIDs — what a feed filter wants, without every consumer mapping the records. A muted
@@ -227,14 +137,9 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
     }
   }
 
-  const members: Pick<
-    SpaceStore,
-    'readMarkers' | 'markRead' | 'unreadNodeIds' | 'myMentions' | 'mutedDids' | 'mutedAgents' | 'setAgentMuted'
-  > = {
+  const members: Pick<SpaceStore, 'readMarkers' | 'markRead' | 'mutedDids' | 'mutedAgents' | 'setAgentMuted'> = {
     readMarkers: readMarkerRows,
     markRead,
-    unreadNodeIds,
-    myMentions,
     mutedDids,
     mutedAgents,
     setAgentMuted,

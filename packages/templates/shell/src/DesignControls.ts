@@ -229,7 +229,9 @@ function nameDialog(opts: {
  * Not deleted, because the blocker is testing and a deleted section cannot be tested. It stays
  * referenced below, so TypeScript keeps it compiling and a rename cannot leave it behind — the
  * trade being that the schema audits walk the composed tree and so no longer see it. Nothing it
- * paints is on screen to be wrong, and flipping this puts it back under all of them.
+ * paints is on screen to be wrong, and flipping this puts it back under all of them. The layout
+ * store members it names are wiring while nothing places it, so flipping it also classifies those in
+ * `templateSurface.ts` again; the validator names each one it reaches.
  */
 const LAYOUTS_READY = false;
 

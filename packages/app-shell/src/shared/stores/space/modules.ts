@@ -523,8 +523,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * Modules the interface on screen mounts components from — the shell *and* its sections.
    *
    * The sections have to be walked separately now that they are not part of the shell's own schema.
-   * Missing them would break two things quietly: `missingModules` would stop reporting a real gap,
-   * and — worse — the guard in `setModuleInstalled` would stop refusing. Uninstalling the globe
+   * Missing them, the guard in `setModuleInstalled` would stop refusing. Uninstalling the globe
    * module while a space has the globe section enabled would then succeed, and that section would
    * render nothing with nothing to say why, which is exactly the failure the guard exists for.
    */
@@ -534,18 +533,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       for (const id of moduleRegistry.requiredBy(view.schema)) required.add(id);
     }
     return [...required];
-  });
-
-  /**
-   * Modules this template needs that the agent has not installed.
-   *
-   * The state that had no name before: a template mounting a component no installed module provides
-   * renders nothing where that component should be, with nothing to say why. Naming it is what makes
-   * a "you need this module" prompt possible.
-   */
-  const missingModules = memo<string[]>(() => {
-    const installed = installedSet();
-    return requiredModules().filter((id) => !installed.has(id));
   });
 
   /** Turn a module on or off for this agent everywhere. See `AgentSettings.installedModules`. */
@@ -860,7 +847,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'enabledModules'
     | 'installedModules'
     | 'requiredModules'
-    | 'missingModules'
     | 'activeModules'
     | 'moduleInstallSettings'
     | 'moduleLaunchers'
@@ -883,7 +869,6 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     enabledModules,
     installedModules,
     requiredModules,
-    missingModules,
     activeModules,
     moduleInstallSettings,
     moduleLaunchers,

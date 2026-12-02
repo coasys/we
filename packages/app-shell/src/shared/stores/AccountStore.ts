@@ -94,8 +94,6 @@ export interface AccountStore {
    * synchronous cache. See the cache notes at the top of this file.
    */
   activeAccount: Accessor<Account | undefined>;
-  /** True when there is somewhere else to switch to. */
-  hasOtherAccounts: Accessor<boolean>;
   /**
    * The host has answered, so the two "no accounts set up" states can be told apart: not asked yet,
    * and asked with nothing there. Without it the boot screen reads an empty list as a first run and
@@ -188,7 +186,6 @@ export function createAccountStore({
   // Derived from the list rather than stored, so a request cannot outlive the account it names —
   // a refresh that drops it (removed in another window, say) closes the dialog by itself.
   const pendingRemoval = memo(() => accounts().find((a) => a.id === pendingRemovalId()) ?? null);
-  const hasOtherAccounts = memo(() => accounts().length > 1);
 
   async function refresh(): Promise<void> {
     const accountHost = host();
@@ -366,7 +363,6 @@ export function createAccountStore({
     canManageAccounts,
     accounts,
     activeAccount,
-    hasOtherAccounts,
     accountsLoaded,
     isFirstRun,
     busy,

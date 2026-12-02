@@ -203,9 +203,8 @@ describe('what the space tier can reach', () => {
       'spaceSettings.currentSpace',
       'workflows.move',
       'identity.memberDids',
-      'spaceStore.unreadNodeIds',
-      'spaceStore.myMentions',
-      'spaceStore.uploadFile',
+      'spaceStore.firstScreenOpen',
+      'identity.markRead',
       'presence.onlineHere',
       'navigation.navigate',
       'navigation.setParam',
@@ -280,7 +279,7 @@ describe('destructive actions', () => {
       {
         spaceStore: {
           removeSpace: (id: string) => removed.push(id),
-          uploadFile: () => removed.push('read'),
+          copyShareLink: () => removed.push('read'),
         },
       },
       {
@@ -294,7 +293,7 @@ describe('destructive actions', () => {
 
     const spaceStore = bag.spaceStore as Record<string, (arg: string) => unknown>;
     spaceStore.removeSpace('space-1');
-    spaceStore.uploadFile('x');
+    spaceStore.copyShareLink('x');
 
     // The guard is consulted for the destructive one and nothing else, and refusing means the
     // method never runs — the template gets `REFUSED`, which `$invoke` treats as the nothing any
@@ -601,7 +600,7 @@ describe('contract namespaces', () => {
           return space;
         },
         setViewVisible: () => calls.push('setViewVisible'),
-        myMentions: () => [],
+        firstScreenOpen: () => true,
       },
       policyStore: { policy: () => 'rules' },
     };
@@ -621,7 +620,7 @@ describe('contract namespaces', () => {
     expect('currentSpace' in bag.spaceStore).toBe(false);
     expect('policy' in bag.policyStore).toBe(false);
     // What no contract holds stays under the store, so the name says it is WE's.
-    expect('myMentions' in bag.spaceStore).toBe(true);
+    expect('firstScreenOpen' in bag.spaceStore).toBe(true);
   });
 
   it('hand out the store’s own accessor, tagged, so a read stays reactive', () => {
@@ -657,7 +656,7 @@ describe('contract namespaces', () => {
       children: [
         { $: 'navigation.params.id' },
         { $: 'routeStore.params.id' },
-        { $: 'spaceStore.myMentions' },
+        { $: 'spaceStore.firstScreenOpen' },
         { type: 'we-button', props: { onClick: { $invoke: 'viewState.openPanel', args: ['x'] } } },
         // A row bound under a namespace's name reads its own fields; that is not a grant question.
         {
@@ -671,7 +670,7 @@ describe('contract namespaces', () => {
     expect(allowed.map((r) => r.path).sort()).toEqual([
       'navigation.params.id',
       'navigation.viewNav',
-      'spaceStore.myMentions',
+      'spaceStore.firstScreenOpen',
       'viewState.openPanel',
     ]);
     expect(blocked).toEqual([{ path: 'routeStore.params.id', via: 'store', group: null }]);

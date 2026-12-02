@@ -145,15 +145,12 @@ export interface InterpretationStore {
    * module that re-exports a host capability is a dependency wearing a store member's clothes.
    */
   runningPasses: Accessor<InterpretationActivityView[]>;
-  settledPasses: Accessor<InterpretationActivityView[]>;
   /**
    * Whether this node can interpret at all — as distinct from being able to and having no model
    * configured. False means no rebuild-free fix exists, so a UI should say so rather than offering
    * a control that cannot work.
    */
   capable: Accessor<boolean>;
-  /** Forget every settled row, leaving anything still running. What a "clear" affordance calls. */
-  dismissSettled: () => void;
   /**
    * Write everything interpretation did with a call to a Markdown file and download it: the settings it
    * ran under, the transcript once, every pass (every member's) with its prompt and response verbatim,
@@ -239,7 +236,6 @@ export function createInterpretationStore({
 
   const [rows, setRows] = signal<InterpretationActivity[]>([]);
   const [now, setNow] = signal(platform.now());
-  const [dismissed, setDismissed] = signal<string[]>([]);
   /*
     Whether this node can interpret at all, as opposed to having no model configured.
 
@@ -279,7 +275,6 @@ export function createInterpretationStore({
     relay?.dispose();
     relay = null;
     setRows([]);
-    setDismissed([]);
     // Back to optimistic, not to the previous space's answer: a personal space and a hosted one can
     // sit behind different executors, so the last node's capabilities say nothing about this one's.
     setCapable(true);
@@ -458,42 +453,38 @@ export function createInterpretationStore({
     const me = session.me();
     const myDids = me?.dids ?? (me?.did ? [me.did] : []);
     const at = now();
-    const hidden = new Set(dismissed());
+    return rows().map((row) => {
+      if (!startedAt.has(row.passId)) startedAt.set(row.passId, row.at);
+      const running = !isSettled(row.phase);
+      const mine = row.mine || (!!row.runner && myDids.includes(row.runner));
+      const profile = row.runner ? profileStore.profileFor(row.runner) : undefined;
+      // `displayName` rather than the concatenation this used to inline — the same rule as every
+      // byline, so one person is not "Anonymous" on their post and something else in this bar.
+      // 'Someone' survives as the fallback for a *missing* profile, which is a different fact
+      // from a profile that is present and unnamed, and reads better in the labels below.
+      const name = profile ? displayName(profile) : 'Someone';
+      const count = row.ids?.length ?? 0;
 
-    return rows()
-      .filter((row) => !hidden.has(row.passId))
-      .map((row) => {
-        if (!startedAt.has(row.passId)) startedAt.set(row.passId, row.at);
-        const running = !isSettled(row.phase);
-        const mine = row.mine || (!!row.runner && myDids.includes(row.runner));
-        const profile = row.runner ? profileStore.profileFor(row.runner) : undefined;
-        // `displayName` rather than the concatenation this used to inline — the same rule as every
-        // byline, so one person is not "Anonymous" on their post and something else in this bar.
-        // 'Someone' survives as the fallback for a *missing* profile, which is a different fact
-        // from a profile that is present and unnamed, and reads better in the labels below.
-        const name = profile ? displayName(profile) : 'Someone';
-        const count = row.ids?.length ?? 0;
-
-        return {
-          passId: row.passId,
-          runner: row.runner ?? '',
-          name,
-          avatar: profile?.avatar ?? '',
-          mine,
-          phase: row.phase,
-          running,
-          label: labelFor(row.phase, name, mine, count),
-          elapsed: running ? formatElapsed(at - (startedAt.get(row.passId) ?? row.at)) : '',
-          finishedAt: running ? '' : new Date(row.at).toISOString(),
-          detail: row.detail ?? '',
-          prompt: formatJson({ text: row.llm?.prompt ?? '' }),
-          response: formatJson({ text: row.llm?.response ?? '' }),
-          hasDetail: !!(row.llm?.prompt || row.llm?.response),
-          openable:
-            !!(row.llm?.prompt || row.llm?.response) &&
-            (!running || at - (startedAt.get(row.passId) ?? row.at) >= OPENABLE_AFTER_MS),
-        };
-      });
+      return {
+        passId: row.passId,
+        runner: row.runner ?? '',
+        name,
+        avatar: profile?.avatar ?? '',
+        mine,
+        phase: row.phase,
+        running,
+        label: labelFor(row.phase, name, mine, count),
+        elapsed: running ? formatElapsed(at - (startedAt.get(row.passId) ?? row.at)) : '',
+        finishedAt: running ? '' : new Date(row.at).toISOString(),
+        detail: row.detail ?? '',
+        prompt: formatJson({ text: row.llm?.prompt ?? '' }),
+        response: formatJson({ text: row.llm?.response ?? '' }),
+        hasDetail: !!(row.llm?.prompt || row.llm?.response),
+        openable:
+          !!(row.llm?.prompt || row.llm?.response) &&
+          (!running || at - (startedAt.get(row.passId) ?? row.at) >= OPENABLE_AFTER_MS),
+      };
+    });
   });
 
   /*
@@ -542,7 +533,6 @@ export function createInterpretationStore({
   const runningCount = memo(() => activity().filter((row) => row.running).length);
   const hasActivity = memo(() => activity().length > 0);
   const runningPasses = memo(() => activity().filter((row) => row.running));
-  const settledPasses = memo(() => activity().filter((row) => !row.running));
 
   // A call's interpretation log, read for the dataset each export names.
   const callExports = createCallExports({
@@ -561,16 +551,6 @@ export function createInterpretationStore({
     runningCount,
     hasActivity,
     runningPasses,
-    settledPasses,
-    // Only the settled ones, and only from this view: a running pass is not this agent's to
-    // dismiss, and the rows themselves belong to whoever is running them.
-    dismissSettled: () =>
-      setDismissed([
-        ...dismissed(),
-        ...activity()
-          .filter((row) => !row.running)
-          .map((row) => row.passId),
-      ]),
   };
 
   return { store, lends: { moduleHostServices, interpretationEnroller: extraction.interpretationEnroller } };

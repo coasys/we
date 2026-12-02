@@ -1194,7 +1194,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
 /**
  * Every state member a space template can read, as it reads it, once a host over `world` has booted
  * at `address` and settled: by the name the template writes (`navigation.viewNav`,
- * `spaceStore.myMentions`), each as plain JSON. What a template can learn there and nothing else — for
+ * `spaceStore.firstScreenOpen`), each as plain JSON. What a template can learn there and nothing else — for
  * a test asking whether something outside the space on screen shows through.
  */
 export async function spaceTierReads(world: ContractWorld, address: string): Promise<Record<string, string>> {
