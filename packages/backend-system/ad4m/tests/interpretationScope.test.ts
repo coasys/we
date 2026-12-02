@@ -101,6 +101,20 @@ describe('proposals, scoped to one conversation', () => {
     expect(p.queried).toEqual([]);
   });
 
+  it('lists a record whose id is a literal, like any other the executor returns', async () => {
+    // The executor lists a literal-id record under its scope too. Nothing here may drop it by shape:
+    // no IRI filter and no prefix test on what comes back.
+    const LITERAL = 'literal:string:x';
+    const p = perspectiveWith({ [`${CALL} ad4m://has_child`]: [LITERAL, 'we://task/mine'] });
+
+    const listed = await port.proposals(p.handle, { parent: { id: CALL, relation: 'children' } });
+
+    expect(listed.map((x) => x.id)).toEqual([LITERAL, 'we://task/mine']);
+    const literal = listed.find((x) => x.id === LITERAL)!;
+    expect(literal.kind).toBe('create');
+    expect(p.queried).toEqual([]);
+  });
+
   it('has no suggestions to show when the executor has none for the scope', async () => {
     const p = perspectiveWith({});
 
