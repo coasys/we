@@ -290,8 +290,13 @@ export function createTemplateLibrary(ctx: TemplateContext) {
         // template installed six months ago from a marketplace is not more trustworthy for having
         // aged, and a structurally broken one blanks the app just as thoroughly.
         const accepted = acceptTemplate(raw, { origin: 'your library', grants: libraryTier(raw) });
+        // Named by what the library lists it as, so a warning leads to the template to fix.
+        const identity = {
+          name: template.name || (raw as Partial<TemplateSchema>).meta?.name,
+          id: (raw as Partial<TemplateSchema>).id || template.id,
+        };
         if (!accepted.schema) {
-          console.warn(describeAcceptance(accepted, 'your library').join('\n'));
+          console.warn(describeAcceptance(accepted, 'your library', identity).join('\n'));
           refusedRecords.set(template.id, template);
           refused.push({
             id: template.id,
@@ -302,7 +307,7 @@ export function createTemplateLibrary(ctx: TemplateContext) {
           continue;
         }
         if (accepted.blocked.length || accepted.refusedElements.length)
-          console.warn(describeAcceptance(accepted, 'your library').join('\n'));
+          console.warn(describeAcceptance(accepted, 'your library', identity).join('\n'));
         const schema = accepted.schema;
         // Prefer the ID embedded in the schema (set during save) over deriving from name
         const requested = schema.id || template.name?.toLowerCase().replace(/\s+/g, '-') || template.id;
@@ -372,12 +377,13 @@ export function createTemplateLibrary(ctx: TemplateContext) {
       // skips the template rather than the space.
       const origin = `space "${dataset.name ?? dataset.id}"`;
       const accepted = acceptTemplate(raw, { origin, grants: SPACE_TIER });
+      const identity = { name: template.name || raw.meta?.name, id: raw.id || template.id };
       if (!accepted.schema) {
-        console.warn(describeAcceptance(accepted, origin).join('\n'));
+        console.warn(describeAcceptance(accepted, origin, identity).join('\n'));
         continue;
       }
       if (accepted.blocked.length || accepted.refusedElements.length)
-        console.warn(describeAcceptance(accepted, origin).join('\n'));
+        console.warn(describeAcceptance(accepted, origin, identity).join('\n'));
       const schema = accepted.schema;
       const templateId = schema.id || template.name?.toLowerCase().replace(/\s+/g, '-') || template.id;
 

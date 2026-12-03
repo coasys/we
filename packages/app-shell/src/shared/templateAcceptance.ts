@@ -49,6 +49,7 @@ import {
   type InspectOptions,
   inspectTemplateSurface,
   SPACE_TIER,
+  templateApiEquivalent,
 } from './registries/templateSurface';
 
 export interface TemplateAcceptance {
@@ -112,7 +113,7 @@ export function acceptTemplate(decoded: unknown, options: AcceptTemplateOptions)
       .map((error) => `${error.path}: ${error.message}`);
     return {
       schema: null,
-      refusals: [`Template from ${options.origin} is not a valid schema`, ...detail],
+      refusals: [`${templateLabel(options.origin, identityOf(decoded))} is not a valid schema`, ...detail],
       blocked: [],
       groups: [],
       refusedElements: [],
@@ -126,7 +127,7 @@ export function acceptTemplate(decoded: unknown, options: AcceptTemplateOptions)
     return {
       schema: null,
       refusals: [
-        `Template from ${options.origin} needs what this deployment does not have`,
+        `${templateLabel(options.origin, identityOf(decoded))} needs what this deployment does not have`,
         `${name ? `"${name}"` : 'It'} needs the ${modules} module${missing.length === 1 ? '' : 's'}, which this deployment does not have`,
       ],
       blocked: [],
@@ -193,16 +194,72 @@ export function describeCapabilities(groups: readonly CapabilityGroup[]): string
     .filter(Boolean);
 }
 
-/** One line per problem, for the console. Separated so a dialog can render the same facts its way. */
-export function describeAcceptance(acceptance: TemplateAcceptance, origin: string): string[] {
+/** Which template a message is about, so somebody reading it can find the one to fix. */
+export interface TemplateIdentity {
+  name?: string;
+  id?: string;
+}
+
+/** `Template "Coasys" (coasys) from your library` — as much of the name and id as is known. */
+function templateLabel(origin: string, template: TemplateIdentity = {}): string {
+  const name = template.name?.trim();
+  const id = template.id?.trim();
+  const who = name ? `"${name}"${id && id !== name ? ` (${id})` : ''}` : id ? `"${id}"` : '';
+  return `Template ${who ? `${who} ` : ''}from ${origin}`;
+}
+
+/** The name and id a decoded template gives itself, read without trusting its shape. */
+function identityOf(decoded: unknown): TemplateIdentity {
+  if (!decoded || typeof decoded !== 'object') return {};
+  const { id, meta } = decoded as { id?: unknown; meta?: { name?: unknown } };
+  return {
+    ...(typeof meta?.name === 'string' ? { name: meta.name } : {}),
+    ...(typeof id === 'string' ? { id } : {}),
+  };
+}
+
+/**
+ * One line per problem, for the console. Separated so a dialog can render the same facts its way.
+ *
+ * `template` names the template in each line; without it the name and id the schema gives itself are
+ * used. A blocked reference is worded by why: one with a group is a member the tier does not grant;
+ * one without is not on the template surface at all — a store path that is no longer part of the
+ * template API, named with what to write instead where something keeps its behaviour, or an
+ * operation the app does not have.
+ */
+export function describeAcceptance(
+  acceptance: TemplateAcceptance,
+  origin: string,
+  template?: TemplateIdentity,
+): string[] {
+  const label = templateLabel(origin, template ?? (acceptance.schema ? identityOf(acceptance.schema) : undefined));
   const lines = [...acceptance.refusals];
-  if (acceptance.blocked.length) {
-    const named = acceptance.blocked.map((reference) => reference.path).join(', ');
-    lines.push(`Template from ${origin} refers to ${named}, which it is not allowed to use here.`);
+  const paths = (references: SurfaceReference[]) => references.map((reference) => reference.path).join(', ');
+
+  const notGranted = acceptance.blocked.filter((reference) => reference.group !== null);
+  const unknownOps = acceptance.blocked.filter(
+    (reference) => reference.group === null && /^ops\./.test(reference.path),
+  );
+  const retired = acceptance.blocked.filter((reference) => reference.group === null && !/^ops\./.test(reference.path));
+
+  if (retired.length) {
+    const swaps = retired.flatMap((reference) => {
+      const instead = templateApiEquivalent(reference.path);
+      return instead ? [`${reference.path} → ${instead}`] : [];
+    });
+    lines.push(
+      `${label} refers to ${paths(retired)}, which ${retired.length === 1 ? 'is' : 'are'} no longer part of the template API.` +
+        (swaps.length ? ` Write instead: ${swaps.join('; ')}.` : ''),
+    );
   }
+  if (unknownOps.length)
+    lines.push(
+      `${label} invokes ${paths(unknownOps)}, which ${unknownOps.length === 1 ? 'is not an operation' : 'are not operations'} this app has.`,
+    );
+  if (notGranted.length) lines.push(`${label} refers to ${paths(notGranted)}, which it is not allowed to use here.`);
   if (acceptance.refusedElements.length) {
     const tags = acceptance.refusedElements.map((tag) => `<${tag}>`).join(', ');
-    lines.push(`Template from ${origin} contains ${tags}, which a template may not use. They will not render.`);
+    lines.push(`${label} contains ${tags}, which a template may not use. They will not render.`);
   }
   return lines;
 }

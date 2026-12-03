@@ -56,6 +56,7 @@ import type { PreviewLayer } from '@we/entities';
 import { memberAmbient, memberKind } from '@we/module-shared';
 import {
   claimGesture,
+  HOST_ONLY_EQUIVALENTS,
   isExpressionToken,
   markReactive,
   parseExpression,
@@ -1939,6 +1940,24 @@ export function contractHome(namespace: string, member: string): string | undefi
   const stores = CONTRACT_HOMES[namespace];
   if (!stores) return undefined;
   return Object.keys(stores).find((store) => stores[store].includes(member));
+}
+
+/**
+ * What a template writes now for a store path that is no longer part of its surface, or undefined
+ * when there is nothing that keeps the member's behaviour.
+ *
+ * A contract member named under its store (`spaceStore.currentSpace.name`) is the same member under
+ * its namespace (`spaceSettings.currentSpace.name`); a member with a neutral equivalent is that
+ * (`HOST_ONLY_EQUIVALENTS`). Anything below the member travels with it, as it does in the bag.
+ */
+export function templateApiEquivalent(path: string): string | undefined {
+  const [store, member, ...rest] = path.split('.');
+  if (!store || !member) return undefined;
+  const tail = rest.length ? `.${rest.join('.')}` : '';
+  const namespace = NAMESPACE_OF.get(store)?.get(member);
+  if (namespace) return `${namespace}.${member}${tail}`;
+  const equivalent = HOST_ONLY_EQUIVALENTS[`${store}.${member}`];
+  return equivalent ? `${equivalent}${tail}` : undefined;
 }
 
 /**
