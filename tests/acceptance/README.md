@@ -105,7 +105,7 @@ Linux with Xvfb, `dbus-run-session` and (for `vault: 'os'`) `gnome-keyring`. The
 
    ```sh
    cargo build --release -p ad4m -p identity-store --bin ad4m-executor --bin identity-store
-   cd tests/js && pnpm run prepare-test-local
+   (cd tests/js && pnpm run prepare-test-local)
    ```
 
    A fresh checkout needs more before both (Deno, a build of `core`, the Deno snapshot, the

@@ -65,7 +65,7 @@ describe.skipIf(process.platform !== 'linux')('the local world', () => {
         testsJs,
         identityStore: script(
           join(root, 'identity-store'),
-          'echo "identity-store listening on http://127.0.0.1:9 with key k"\nexec sleep 60',
+          'echo "identity-store listening on http://127.0.0.1:9 store-key k"\nexec sleep 60',
         ),
         executor: script(join(root, 'ad4m-executor'), `echo $$ > '${pidFile}'\nexec sleep 60`),
       } as Checkout,
@@ -101,6 +101,26 @@ describe.skipIf(process.platform !== 'linux')('the local world', () => {
     } finally {
       if (alive(pid)) process.kill(-pid, 'SIGKILL');
     }
+  });
+
+  it('reads the store key from the store’s listening line', async () => {
+    const world = await LocalWorld.start(checkout().checkout);
+    dirs.push(world.dir);
+    try {
+      expect(world.storeKey).toBe('k');
+    } finally {
+      await world.stop();
+    }
+  });
+
+  it('starts no process once the world stops', async () => {
+    const fixture = checkout();
+    const world = await LocalWorld.start(fixture.checkout);
+    dirs.push(world.dir);
+    await world.stop();
+    expect(() => world.spawn('late', 'sh', ['-c', 'sleep 60'], {})).toThrow('the world stopped before late started');
+    await expect(world.startExecutor({ name: 'late' })).rejects.toThrow('the world stopped before init of');
+    expect(existsSync(fixture.pidFile)).toBe(false);
   });
 
   it('has the scan read every folder its languages keep data in', async () => {

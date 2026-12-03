@@ -80,6 +80,13 @@ export class LocalWorld {
   storeUrl = '';
   storeKey = '';
   private readonly procs: Proc[] = [];
+  /** Set by `stop()`: no process starts after it, so none can outlive the world. */
+  private stopping = false;
+
+  /** Every process start calls this right before it creates the process and adds it to `procs`. */
+  private refuseIfStopped(what: string): void {
+    if (this.stopping) throw new Error(`the world stopped before ${what} started`);
+  }
   private readonly executors = new Map<string, ExecutorHandle>();
 
   private constructor(readonly checkout: Checkout) {
@@ -127,6 +134,7 @@ export class LocalWorld {
 
   private async startStore() {
     const port = await freePort();
+    this.refuseIfStopped('the identity store');
     const store = new Proc('identity-store', this.checkout.identityStore, ['serve'], {
       log: join(this.logs, 'identity-store.log'),
       env: {
@@ -140,7 +148,7 @@ export class LocalWorld {
     });
     this.procs.push(store);
     const ready = await store.waitFor((l) => l.startsWith('identity-store listening on '), 30_000, 'listening line');
-    // "identity-store listening on <url> with key <key>"
+    // "identity-store listening on <url> store-key <key>" (identity-store/src/main.rs)
     const parts = ready.split(/\s+/);
     this.storeUrl = parts[3];
     this.storeKey = parts[5];
@@ -169,6 +177,7 @@ export class LocalWorld {
   async initDataFolder(dataPath: string, operator?: string): Promise<void> {
     const args = ['init', '--data-path', dataPath, '--network-bootstrap-seed', this.seedPath];
     if (operator) args.push('--operator', operator);
+    this.refuseIfStopped(`init of ${dataPath}`);
     const init = new Proc(`init ${dataPath}`, this.checkout.executor, args, {
       cwd: this.checkout.testsJs,
       log: join(this.logs, 'init.log'),
@@ -188,6 +197,8 @@ export class LocalWorld {
     mkdirSync(dataPath, { recursive: true });
     await this.initDataFolder(dataPath, spec.operator);
     const port = await freePort();
+    // No await between this check and the push below, so a concurrent stop() sees the executor.
+    this.refuseIfStopped(`executor ${spec.name}`);
     const log = join(this.logs, `executor-${spec.name}.log`);
     const proc = new Proc(
       `executor ${spec.name}`,
@@ -238,6 +249,7 @@ export class LocalWorld {
 
   /** Starts a process that belongs to the world: it stops with the world. */
   spawn(label: string, command: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv }): Proc {
+    this.refuseIfStopped(label);
     const proc = new Proc(label, command, args, {
       ...options,
       log: join(this.logs, `${label.replace(/[^a-z0-9-]+/gi, '-')}.log`),
@@ -267,6 +279,7 @@ export class LocalWorld {
 
   /** Stops every process of the world, and fails if one is still running afterwards. */
   async stop(): Promise<void> {
+    this.stopping = true;
     await Promise.all(this.procs.map((p) => p.stop()));
     // A killed process is gone once the system has reaped it, a moment after the signal.
     const alive = () => this.procs.filter((p) => p.pid !== undefined && groupAlive(p.pid));
