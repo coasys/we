@@ -933,6 +933,18 @@
   outline: none;
 }
 
+// The keyboard's ring on a pressable card, round its box so that no silhouette's clip can cut it off.
+.we-graph__card:has(> .we-graph__card-shape:focus-visible) {
+  border-radius: var(--node-radius);
+  outline: calc(2px / var(--graph-zoom)) solid var(--we-ring-color);
+  outline-offset: calc(4px / var(--graph-zoom));
+}
+
+.we-graph__card-shape:focus-visible {
+  // The ring above is the one drawn.
+  outline-color: transparent;
+}
+
 .we-graph__node--hovered .we-graph__dot {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--we-role-accent) 35%, var(--we-role-page));
 }

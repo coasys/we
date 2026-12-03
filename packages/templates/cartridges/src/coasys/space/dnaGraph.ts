@@ -132,6 +132,8 @@ const graph: SchemaNode = {
     controls: ['zoom-in', 'zoom-out', 'fit'],
     behaviours: ['pan-zoom', 'select'],
     onNodeClick: NODE_CLICK,
+    // The cards are the page, so they are reached and pressed from the keyboard too.
+    pressableCards: true,
     showStatus: true,
   },
 };

@@ -31131,6 +31131,7 @@ export const seedBundles: Bundle[] = [
                                       },
                                     },
                                   ],
+                                  pressableCards: true,
                                   showStatus: true,
                                 },
                               },

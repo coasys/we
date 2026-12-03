@@ -1221,6 +1221,7 @@ export const contextData: ContextData = {
         { name: 'emptyIcon', type: 'string', optional: true },
         { name: 'emptyGradient', type: 'string', optional: true },
         { name: 'emptyAction', type: 'JSX.Element', optional: true },
+        { name: 'pressableCards', type: 'boolean', optional: true },
         { name: 'showControls', type: 'boolean', optional: true },
         { name: 'controls', type: 'string[]', optional: true },
         {
