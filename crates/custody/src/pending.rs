@@ -17,18 +17,23 @@
 //! again at the next start and unlock (`flows::master::retry_pushes`). Each entry is an identity and
 //! a device key id: no secret — every try seals the master key current then.
 //!
-//! And the **record high-water marks** (`<dir>/record-seen.json`, [`Vault::record_seen`]): for each
-//! identity the highest version of its private record this computer opened, so a store serving
-//! back an older version is refused. Public numbers, no secret.
+//! And each **signed key-log event not yet seen in a served log** (`<dir>/pending-publishes.json`,
+//! [`Vault::keep_publish`]), one per identity, so a publish whose answer was lost is sent again
+//! rather than signed over. Public data.
 //!
-//! That one is not a list that may empty: what it holds is what a missing one would undo (a
-//! rolled-back record taken as the first). So the file is never removed once written, an
-//! identity's entry in it never leaves (a reset mark is kept as a reset), and the folder notes it
-//! in `<dir>/custody-metadata.json` before it is first written. A noted file that is gone has been
-//! lost, not never written: reading it is an error, never an empty start. The metadata notes each
-//! identity too, before its entry in the file is first written, so an entry missing for a noted
-//! identity is the same loss, one entry at a time, while an identity never noted simply has none
-//! yet: its entry is made with its first read.
+//! And the **high-water marks**: for each identity the newest key-log head a use of its master key
+//! was served with (`<dir>/head-used.json`, [`Vault::head_used`]), and what this computer has
+//! accepted of its private record (`<dir>/record-seen.json`, [`Vault::record_seen`]), so an executor
+//! or a store serving back an older one is refused. Public numbers and hashes, no secret.
+//!
+//! Those two are not lists that may empty: what they hold is what a missing one would undo (a
+//! rolled-back record or log taken as the first). So each file is never removed once written, an
+//! identity's entry in it never leaves (a reset record mark is kept as a reset), and the folder
+//! notes the file in `<dir>/custody-metadata.json` before it is first written. A noted file that
+//! is gone has been lost, not never written: reading it is an error, never an empty start. The
+//! metadata notes each identity too, before its entry in a file is first written, so an entry
+//! missing for a noted identity is the same loss, one entry at a time, while an identity never
+//! noted simply has none yet: its entry is made with its first mark.
 //!
 //! The folder is shared by every desktop app and build on this computer, and two can run at once (a
 //! WE build and a white-labelled one each hold their own single-instance lock). So each read and
@@ -36,14 +41,17 @@
 //! across processes — the in-process mutex alone let two services each write back a list without
 //! the other's incept. Every list takes that one lock.
 //!
+//! [`Vault::keep_publish`]: ad4m_identity_client::Vault::keep_publish
+//! [`Vault::head_used`]: ad4m_identity_client::Vault::head_used
 //! [`Vault::record_seen`]: ad4m_identity_client::Vault::record_seen
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use ad4m_identity_client::{PendingPush, VaultError};
-use ad4m_identity_core::Event;
+use ad4m_identity_client::{Head, PendingPush, VaultError};
+use ad4m_identity_core::record::Seen;
+use ad4m_identity_core::{event_hash, Event};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -56,8 +64,14 @@ pub const PUSHES_FILE_NAME: &str = "pending-pushes.json";
 /// The record high-water marks' file inside the custody folder.
 pub const SEEN_FILE_NAME: &str = "record-seen.json";
 
+/// The file of the newest key-log head used per identity, inside the custody folder.
+pub const HEAD_USED_FILE_NAME: &str = "head-used.json";
+
+/// The file of signed events not yet seen in a served log, inside the custody folder.
+pub const PUBLISHES_FILE_NAME: &str = "pending-publishes.json";
+
 /// The file in the custody folder that notes which of the files that must not go missing
-/// (the record marks) have been written.
+/// (the high-water marks) have been written.
 pub const METADATA_FILE_NAME: &str = "custody-metadata.json";
 
 /// What [`METADATA_FILE_NAME`] holds.
@@ -78,13 +92,37 @@ struct Metadata {
 /// The format of [`METADATA_FILE_NAME`].
 const FORMAT: u32 = 1;
 
-/// The highest version of an identity's private record opened on this computer.
+/// What this computer has accepted of one identity's private record.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Seen {
+pub struct RecordMark {
     pub scid: String,
     /// `None` after [`PendingIncepts::record_seen_reset`]: the reset is kept, not the entry
     /// dropped, so a reset is never confused with marks lost.
-    pub version: Option<u64>,
+    pub seen: Option<Seen>,
+}
+
+/// The newest key-log head a use of one identity's master key was served with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeadMark {
+    pub scid: String,
+    pub head: Head,
+}
+
+/// An entry of a file that must not go missing: one per identity.
+pub trait Mark: Serialize + DeserializeOwned {
+    fn scid(&self) -> &str;
+}
+
+impl Mark for RecordMark {
+    fn scid(&self) -> &str {
+        &self.scid
+    }
+}
+
+impl Mark for HeadMark {
+    fn scid(&self) -> &str {
+        &self.scid
+    }
 }
 
 /// A file that must not go missing, as read, with the identities noted as having an entry in it
@@ -102,7 +140,9 @@ enum Noted<T> {
 pub struct Lists {
     incepts: Vec<Event>,
     pushes: Vec<PendingPush>,
-    seen: Vec<Seen>,
+    publishes: Vec<Event>,
+    seen: Vec<RecordMark>,
+    heads: Vec<HeadMark>,
 }
 
 /// What a lost file's error says after its name.
@@ -110,6 +150,13 @@ const LOST_FILE: &str = "was written in this custody folder and is gone";
 
 fn lost_file(file: &str) -> VaultError {
     unavailable(format!("{file} {LOST_FILE}; it is not started again empty"))
+}
+
+fn lost_mark(scid: &str, file: &str) -> VaultError {
+    unavailable(format!(
+        "the mark of {scid} in {file} was made in this custody folder and is gone; it is not \
+         started again empty"
+    ))
 }
 
 /// The lock every process holds while it reads or changes the file.
@@ -210,42 +257,76 @@ impl PendingIncepts {
         )
     }
 
-    /// Notes `version` of `scid`'s record as opened and answers the highest version opened before
-    /// it (`None` before the first). The mark only rises. One read-modify-write under the lock, so
-    /// two apps noting at once keep the higher.
-    ///
-    /// Marks this folder wrote and lost (the file gone, or unreadable, or the entry of an
-    /// identity the folder noted as marked gone from it) are an error, never `None`: an older
-    /// record that still verifies would be taken as the first.
-    pub fn record_seen(&self, scid: &str, version: u64) -> Result<Option<u64>, VaultError> {
-        self.change_noted(
-            SEEN_FILE_NAME,
-            false,
-            |m| &mut m.seen,
-            |seen: &mut Vec<Seen>, noted: &[String]| match seen.iter_mut().find(|s| s.scid == scid)
-            {
-                Some(mark) => {
-                    let before = mark.version;
-                    mark.version = Some(before.map_or(version, |before| before.max(version)));
-                    Ok(before)
-                }
-                None if noted.iter().any(|s| s == scid) => Err(unavailable(format!(
-                    "the record mark of {scid} was made in this custody folder and is gone; \
-                     only a reset starts it again"
-                ))),
-                None => {
-                    seen.push(Seen {
-                        scid: scid.to_string(),
-                        version: Some(version),
-                    });
-                    Ok(None)
-                }
+    /// Keeps `event` until a served log shows it, in the one slot of its identity.
+    pub fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
+        self.change(
+            PUBLISHES_FILE_NAME,
+            |m| &mut m.publishes,
+            |events: &mut Vec<Event>| {
+                events.retain(|e| e.scid != event.scid);
+                events.push(event.clone());
             },
         )
     }
 
-    /// Forgets the record versions of `scid` opened so far. Kept as a reset ([`Seen::version`]
-    /// `None`), so the next [`record_seen`](Self::record_seen) answers `None` on purpose.
+    /// The kept event of `scid`.
+    pub fn pending_publish(&self, scid: &str) -> Result<Option<Event>, VaultError> {
+        let kept = self.read_one(PUBLISHES_FILE_NAME, |m| m.publishes.clone())?;
+        Ok(kept.into_iter().find(|e| e.scid == scid))
+    }
+
+    /// Forgets the kept event of `scid` when it is the one at `done` (its seq and event hash);
+    /// another kept there stays, and none kept is no error.
+    pub fn publish_done(&self, scid: &str, done: &Head) -> Result<(), VaultError> {
+        self.change(
+            PUBLISHES_FILE_NAME,
+            |m| &mut m.publishes,
+            |events: &mut Vec<Event>| {
+                events.retain(|e| {
+                    e.scid != scid
+                        || e.seq != done.seq
+                        || event_hash(e).ok().as_ref() != Some(&done.hash)
+                })
+            },
+        )
+    }
+
+    /// The marks of `scid`'s record, the default before the first and after a reset.
+    ///
+    /// Marks this folder wrote and lost (the file gone, or unreadable, or the entry of an
+    /// identity the folder noted as marked gone from it) are an error, never the default: an
+    /// older record that still verifies would be taken as the first.
+    pub fn record_seen(&self, scid: &str) -> Result<Seen, VaultError> {
+        let mark = self.mark_of(SEEN_FILE_NAME, scid, |m| &m.seen)?;
+        Ok(mark.and_then(|m| m.seen).unwrap_or_default())
+    }
+
+    /// Raises the marks of `scid`'s record to those of `seen`: they only rise. One
+    /// read-modify-write under the lock, so two apps noting at once keep the higher. Lost marks
+    /// are an error, as [`record_seen`](Self::record_seen) has it.
+    pub fn mark_record_seen(&self, scid: &str, seen: &Seen) -> Result<(), VaultError> {
+        self.change_noted(
+            SEEN_FILE_NAME,
+            false,
+            |m| &mut m.seen,
+            |marks: &mut Vec<RecordMark>, noted: &[String]| {
+                match marks.iter_mut().find(|m| m.scid == scid) {
+                    Some(mark) => mark.seen.get_or_insert_with(Seen::default).raise(seen),
+                    None if noted.iter().any(|s| s == scid) => {
+                        return Err(lost_mark(scid, SEEN_FILE_NAME))
+                    }
+                    None => marks.push(RecordMark {
+                        scid: scid.to_string(),
+                        seen: Some(seen.clone()),
+                    }),
+                }
+                Ok(())
+            },
+        )
+    }
+
+    /// Forgets the marks of `scid`'s record. Kept as a reset ([`RecordMark::seen`] `None`), so
+    /// the next [`record_seen`](Self::record_seen) answers the default on purpose.
     ///
     /// Also the way back from marks lost (the file gone, or `scid`'s entry): the file is
     /// written again with this reset in it. Only `scid`'s: another identity's mark that went
@@ -255,17 +336,77 @@ impl PendingIncepts {
             SEEN_FILE_NAME,
             true,
             |m| &mut m.seen,
-            |seen: &mut Vec<Seen>, _: &[String]| {
-                match seen.iter_mut().find(|s| s.scid == scid) {
-                    Some(mark) => mark.version = None,
-                    None => seen.push(Seen {
+            |marks: &mut Vec<RecordMark>, _: &[String]| {
+                match marks.iter_mut().find(|m| m.scid == scid) {
+                    Some(mark) => mark.seen = None,
+                    None => marks.push(RecordMark {
                         scid: scid.to_string(),
-                        version: None,
+                        seen: None,
                     }),
                 }
                 Ok(())
             },
         )
+    }
+
+    /// The newest key-log head noted for `scid` (`None` before the first). A lost mark is an
+    /// error, as [`record_seen`](Self::record_seen) has it.
+    pub fn head_used(&self, scid: &str) -> Result<Option<Head>, VaultError> {
+        let mark = self.mark_of(HEAD_USED_FILE_NAME, scid, |m| &m.heads)?;
+        Ok(mark.map(|m| m.head))
+    }
+
+    /// Notes `head` for `scid`. The mark only rises: a head at or below its seq leaves it.
+    pub fn mark_head_used(&self, scid: &str, head: &Head) -> Result<(), VaultError> {
+        self.change_noted(
+            HEAD_USED_FILE_NAME,
+            false,
+            |m| &mut m.heads,
+            |marks: &mut Vec<HeadMark>, noted: &[String]| {
+                match marks.iter_mut().find(|m| m.scid == scid) {
+                    Some(mark) if mark.head.seq < head.seq => mark.head = head.clone(),
+                    Some(_) => {}
+                    None if noted.iter().any(|s| s == scid) => {
+                        return Err(lost_mark(scid, HEAD_USED_FILE_NAME))
+                    }
+                    None => marks.push(HeadMark {
+                        scid: scid.to_string(),
+                        head: head.clone(),
+                    }),
+                }
+                Ok(())
+            },
+        )
+    }
+
+    /// `scid`'s entry of a file that must not go missing, read without writing: an error when
+    /// the file, or the entry of a noted identity, is gone.
+    fn mark_of<M: Mark + Clone>(
+        &self,
+        file: &str,
+        scid: &str,
+        memory: impl FnOnce(&Lists) -> &Vec<M>,
+    ) -> Result<Option<M>, VaultError> {
+        match self {
+            PendingIncepts::File { dir, lock } => {
+                let _held = lock.lock().map_err(|_| unavailable("lock poisoned"))?;
+                let _shared = lock_folder(dir, false)?;
+                let (items, noted): (Vec<M>, Vec<String>) = match read_noted(dir, file)? {
+                    Noted::Read(items, noted) => (items, noted),
+                    Noted::Never => return Ok(None),
+                    Noted::Lost(_) => return Err(lost_file(file)),
+                };
+                match items.into_iter().find(|m| m.scid() == scid) {
+                    Some(mark) => Ok(Some(mark)),
+                    None if noted.iter().any(|s| s == scid) => Err(lost_mark(scid, file)),
+                    None => Ok(None),
+                }
+            }
+            PendingIncepts::Memory(lists) => {
+                let lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
+                Ok(memory(&lists).iter().find(|m| m.scid() == scid).cloned())
+            }
+        }
     }
 
     fn read_one<T: DeserializeOwned>(
@@ -306,16 +447,16 @@ impl PendingIncepts {
         }
     }
 
-    /// [`change`](Self::change) for the record marks, a file that must not go missing
+    /// [`change`](Self::change) for the high-water marks, files that must not go missing
     /// ([`read_noted`]): a lost one is an error (or, `recovering`, started again with nothing
     /// in it), and the file is kept even when the list empties. `edit` is given the identities
     /// the folder noted as marked, so it can tell a lost entry from one never made.
-    fn change_noted<R>(
+    fn change_noted<M: Mark, R>(
         &self,
         file: &str,
         recovering: bool,
-        memory: impl FnOnce(&mut Lists) -> &mut Vec<Seen>,
-        edit: impl FnOnce(&mut Vec<Seen>, &[String]) -> Result<R, VaultError>,
+        memory: impl FnOnce(&mut Lists) -> &mut Vec<M>,
+        edit: impl FnOnce(&mut Vec<M>, &[String]) -> Result<R, VaultError>,
     ) -> Result<R, VaultError> {
         match self {
             PendingIncepts::File { dir, lock } => {
@@ -328,14 +469,14 @@ impl PendingIncepts {
                     Noted::Lost(_) => return Err(lost_file(file)),
                 };
                 let answer = edit(&mut items, &noted)?;
-                let scids: Vec<String> = items.iter().map(|s| s.scid.clone()).collect();
+                let scids: Vec<String> = items.iter().map(|s| s.scid().to_string()).collect();
                 write_noted(dir, file, &scids, &items)?;
                 Ok(answer)
             }
             PendingIncepts::Memory(lists) => {
                 let mut lists = lists.lock().map_err(|_| unavailable("lock poisoned"))?;
                 let items = memory(&mut lists);
-                let noted: Vec<String> = items.iter().map(|s| s.scid.clone()).collect();
+                let noted: Vec<String> = items.iter().map(|s| s.scid().to_string()).collect();
                 edit(items, &noted)
             }
         }
@@ -574,27 +715,39 @@ mod tests {
         assert!(memory.list().unwrap().is_empty());
     }
 
+    /// Record marks of `version`, accepted at receipt `seq`, with master `m0`'s attestation `n`.
+    fn marks(version: u64, seq: u64, n: u64) -> Seen {
+        Seen {
+            version,
+            seq,
+            attestations: [("m0".to_string(), n)].into(),
+        }
+    }
+
     #[test]
-    fn the_record_high_water_mark_rises_only_and_survives_reopening() {
+    fn the_record_marks_rise_only_and_survive_reopening() {
         let dir = tempfile::tempdir().unwrap();
         let pending = PendingIncepts::file(dir.path());
-        assert_eq!(pending.record_seen("QmA", 1).unwrap(), None);
-        assert_eq!(pending.record_seen("QmA", 3).unwrap(), Some(1));
+        assert_eq!(pending.record_seen("QmA").unwrap(), Seen::default());
+        // Reading notes nothing.
+        assert!(!dir.path().join(SEEN_FILE_NAME).exists());
+        pending.mark_record_seen("QmA", &marks(3, 1, 2)).unwrap();
         drop(pending);
         let reopened = PendingIncepts::file(dir.path());
-        // Under the mark: answers the mark, which does not fall.
-        assert_eq!(reopened.record_seen("QmA", 2).unwrap(), Some(3));
-        assert_eq!(reopened.record_seen("QmA", 3).unwrap(), Some(3));
-        assert_eq!(reopened.record_seen("QmB", 1).unwrap(), None);
+        // Each mark rises by itself; none falls.
+        reopened.mark_record_seen("QmA", &marks(2, 4, 1)).unwrap();
+        assert_eq!(reopened.record_seen("QmA").unwrap(), marks(3, 4, 2));
+        assert_eq!(reopened.record_seen("QmB").unwrap(), Seen::default());
         reopened.record_seen_reset("QmA").unwrap();
-        assert_eq!(reopened.record_seen("QmA", 2).unwrap(), None);
+        assert_eq!(reopened.record_seen("QmA").unwrap(), Seen::default());
         // The other lists are apart.
         assert!(reopened.list().unwrap().is_empty());
         assert!(reopened.pushes().unwrap().is_empty());
 
         let memory = PendingIncepts::memory();
-        assert_eq!(memory.record_seen("QmA", 4).unwrap(), None);
-        assert_eq!(memory.record_seen("QmA", 2).unwrap(), Some(4));
+        memory.mark_record_seen("QmA", &marks(4, 1, 1)).unwrap();
+        memory.mark_record_seen("QmA", &marks(2, 1, 1)).unwrap();
+        assert_eq!(memory.record_seen("QmA").unwrap(), marks(4, 1, 1));
     }
 
     /// Lal's review of we#431: after version 20 was opened here, the marks' file disappears (a
@@ -605,33 +758,33 @@ mod tests {
     fn lost_record_marks_are_an_error_and_only_a_reset_forgets_one() {
         let dir = tempfile::tempdir().unwrap();
         let pending = PendingIncepts::file(dir.path());
-        assert_eq!(pending.record_seen("QmA", 20).unwrap(), None);
+        pending.mark_record_seen("QmA", &marks(20, 1, 1)).unwrap();
         std::fs::remove_file(dir.path().join(SEEN_FILE_NAME)).unwrap();
-        let rolled_back = pending.record_seen("QmA", 10);
+        let rolled_back = pending.record_seen("QmA");
         assert!(rolled_back.is_err(), "{rolled_back:?}");
+        assert!(pending.mark_record_seen("QmA", &marks(10, 1, 1)).is_err());
         // A new handle (the next start) the same.
-        assert!(PendingIncepts::file(dir.path())
-            .record_seen("QmA", 10)
-            .is_err());
+        assert!(PendingIncepts::file(dir.path()).record_seen("QmA").is_err());
         // And a file that cannot be read.
         std::fs::write(dir.path().join(SEEN_FILE_NAME), b"not json").unwrap();
-        assert!(pending.record_seen("QmA", 10).is_err());
+        assert!(pending.record_seen("QmA").is_err());
 
         // A reset is kept as a reset: what follows starts again, and the file stays.
         let dir = tempfile::tempdir().unwrap();
         let pending = PendingIncepts::file(dir.path());
-        assert_eq!(pending.record_seen("QmA", 20).unwrap(), None);
+        pending.mark_record_seen("QmA", &marks(20, 1, 1)).unwrap();
         pending.record_seen_reset("QmA").unwrap();
         assert!(dir.path().join(SEEN_FILE_NAME).exists());
-        assert_eq!(pending.record_seen("QmA", 10).unwrap(), None);
-        assert_eq!(pending.record_seen("QmA", 9).unwrap(), Some(10));
+        assert_eq!(pending.record_seen("QmA").unwrap(), Seen::default());
+        pending.mark_record_seen("QmA", &marks(10, 1, 1)).unwrap();
+        assert_eq!(pending.record_seen("QmA").unwrap(), marks(10, 1, 1));
         // A folder that never kept marks has none to lose.
         let fresh = tempfile::tempdir().unwrap();
         assert_eq!(
             PendingIncepts::file(fresh.path())
-                .record_seen("QmA", 3)
+                .record_seen("QmA")
                 .unwrap(),
-            None
+            Seen::default()
         );
     }
 
@@ -642,34 +795,91 @@ mod tests {
     fn a_reset_repairs_a_lost_marks_file_for_its_identity_only() {
         let dir = tempfile::tempdir().unwrap();
         let pending = PendingIncepts::file(dir.path());
-        pending.record_seen("QmA", 20).unwrap();
-        pending.record_seen("QmB", 7).unwrap();
+        pending.mark_record_seen("QmA", &marks(20, 1, 1)).unwrap();
+        pending.mark_record_seen("QmB", &marks(7, 1, 1)).unwrap();
         std::fs::remove_file(dir.path().join(SEEN_FILE_NAME)).unwrap();
-        assert!(pending.record_seen("QmA", 10).is_err());
+        assert!(pending.record_seen("QmA").is_err());
 
         pending.record_seen_reset("QmA").unwrap();
         assert!(dir.path().join(SEEN_FILE_NAME).exists());
-        assert_eq!(pending.record_seen("QmA", 10).unwrap(), None);
-        assert_eq!(pending.record_seen("QmA", 9).unwrap(), Some(10));
-        let other = pending.record_seen("QmB", 3);
+        assert_eq!(pending.record_seen("QmA").unwrap(), Seen::default());
+        let other = pending.record_seen("QmB");
         assert!(other.is_err(), "a lost mark taken as a first: {other:?}");
         pending.record_seen_reset("QmB").unwrap();
-        assert_eq!(pending.record_seen("QmB", 3).unwrap(), None);
+        assert_eq!(pending.record_seen("QmB").unwrap(), Seen::default());
         // An identity never marked has nothing to lose.
-        assert_eq!(pending.record_seen("QmC", 1).unwrap(), None);
+        assert_eq!(pending.record_seen("QmC").unwrap(), Seen::default());
 
         // One entry gone from a file that is there: the same.
         std::fs::write(
             dir.path().join(SEEN_FILE_NAME),
-            serde_json::to_vec(&[Seen {
+            serde_json::to_vec(&[RecordMark {
                 scid: "QmA".into(),
-                version: Some(10),
+                seen: Some(marks(10, 1, 1)),
             }])
             .unwrap(),
         )
         .unwrap();
-        assert!(pending.record_seen("QmB", 3).is_err());
+        assert!(pending.record_seen("QmB").is_err());
         pending.record_seen_reset("QmB").unwrap();
-        assert_eq!(pending.record_seen("QmB", 3).unwrap(), None);
+        assert_eq!(pending.record_seen("QmB").unwrap(), Seen::default());
+    }
+
+    #[test]
+    fn the_head_mark_rises_only_and_a_lost_one_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let head = |event: &Event, seq| Head {
+            seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let (a, b) = (incept(1), incept(2));
+        let pending = PendingIncepts::file(dir.path());
+        assert_eq!(pending.head_used("QmA").unwrap(), None);
+        pending.mark_head_used("QmA", &head(&a, 3)).unwrap();
+        drop(pending);
+
+        let reopened = PendingIncepts::file(dir.path());
+        // At or below its seq, whatever the hash, the mark stays.
+        reopened.mark_head_used("QmA", &head(&b, 3)).unwrap();
+        reopened.mark_head_used("QmA", &head(&b, 1)).unwrap();
+        assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&a, 3)));
+        reopened.mark_head_used("QmA", &head(&b, 4)).unwrap();
+        assert_eq!(reopened.head_used("QmA").unwrap(), Some(head(&b, 4)));
+        assert_eq!(reopened.head_used("QmB").unwrap(), None);
+
+        std::fs::remove_file(dir.path().join(HEAD_USED_FILE_NAME)).unwrap();
+        assert!(reopened.head_used("QmA").is_err());
+        assert!(reopened.mark_head_used("QmA", &head(&a, 1)).is_err());
+
+        let memory = PendingIncepts::memory();
+        memory.mark_head_used("QmA", &head(&a, 2)).unwrap();
+        memory.mark_head_used("QmA", &head(&b, 1)).unwrap();
+        assert_eq!(memory.head_used("QmA").unwrap(), Some(head(&a, 2)));
+    }
+
+    #[test]
+    fn a_kept_publish_survives_reopening_and_only_its_own_place_ends_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (incept(1), incept(2));
+        let place = |event: &Event| Head {
+            seq: event.seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let pending = PendingIncepts::file(dir.path());
+        pending.keep_publish(&a).unwrap();
+        pending.keep_publish(&b).unwrap();
+        drop(pending);
+
+        let reopened = PendingIncepts::file(dir.path());
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+        // A late answer for another event at this identity leaves the kept one.
+        reopened.publish_done(&a.scid, &place(&b)).unwrap();
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+        reopened.publish_done(&a.scid, &place(&a)).unwrap();
+        reopened.publish_done(&a.scid, &place(&a)).unwrap();
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), None);
+        assert_eq!(reopened.pending_publish(&b.scid).unwrap(), Some(b.clone()));
+        // Apart from the pending incepts.
+        assert!(reopened.list().unwrap().is_empty());
     }
 }

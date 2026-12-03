@@ -10,7 +10,6 @@
 import { markAction, markState, storeSurface } from '@we/module-shared';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_ICE_SERVERS } from './mesh';
 import { parseCallMessage } from './protocol';
 import { createCallStore, STAGE_CONTROLS_PX, STAGE_GAP_PX, STAGE_PADDING_PX } from './store';
 
@@ -407,7 +406,6 @@ describe('transport and device lifetime', () => {
     options: {
       unicast?: string;
       personal?: boolean;
-      settings?: Record<string, string>;
       /** What the machine has to capture with, for a test about choosing between them. */
       devices?: { deviceId: string; kind: 'audioinput' | 'videoinput'; label: string; groupId: string }[];
       /** Makes the session the host hands over for each call, as the AD4M host does; its arguments land in `backendArgs`. */
@@ -448,8 +446,6 @@ describe('transport and device lifetime', () => {
       dispose: () => (disposed += 1),
     };
 
-    /** The `RTCConfiguration` each peer connection was built with — where the ICE settings land. */
-    const configs: RTCConfiguration[] = [];
     /** Every fake connection the mesh built, so a test can drive one's state. */
     const connections: {
       connectionState: RTCPeerConnectionState;
@@ -507,7 +503,6 @@ describe('transport and device lifetime', () => {
       signal,
       state: markState,
       action: markAction,
-      settings: () => options.settings ?? {},
       effect: (fn: () => void) => {
         if (tracked) return tracked.effect(fn);
         effects.push(fn);
@@ -544,8 +539,7 @@ describe('transport and device lifetime', () => {
           },
         },
         peerConnection: {
-          create: (configuration?: RTCConfiguration) => {
-            configs.push(configuration ?? {});
+          create: () => {
             /*
               Enough of a connection for the mesh to set one up without complaining.
 
@@ -606,7 +600,6 @@ describe('transport and device lifetime', () => {
     return {
       store,
       mic,
-      configs,
       backendArgs,
       shown,
       signalling: published,
@@ -1055,52 +1048,6 @@ describe('transport and device lifetime', () => {
     await Promise.resolve();
     expect(store.fakePeerCount!(), 'the count outlived its call').toBe(0);
   });
-  describe('where a call looks for NAT traversal', () => {
-    /**
-     * The ceiling this removes is real and was invisible: with STUN alone, two peers behind
-     * symmetric NAT — ordinary on mobile carriers and corporate networks — cannot reach each other
-     * at all, and the failure is indistinguishable from a lost handshake.
-     *
-     * The module still ships no relay, because a module that requires infrastructure is a module
-     * that has stopped being local-first. What it had no business doing was making one unreachable.
-     */
-    it('uses the servers a deployment configured', async () => {
-      const { store, configs, joinedBy } = callable({
-        settings: { iceServers: 'turn:alice:s3cret@relay.example.org:3478' },
-      });
-
-      await store.startCall();
-      await Promise.resolve();
-      joinedBy('did:peer');
-
-      expect(configs[0]?.iceServers).toEqual([
-        { urls: 'turn:relay.example.org:3478', username: 'alice', credential: 's3cret' },
-      ]);
-    });
-
-    it('falls back to its own when the setting is empty or unreadable', async () => {
-      // Unreadable must degrade to the default and never to "no call can connect" — the value is
-      // read on the way into a call, so a typo in a settings box is otherwise a broken app.
-      for (const iceServers of ['', 'not a stun server at all']) {
-        const { store, configs, joinedBy } = callable({ settings: { iceServers } });
-        await store.startCall();
-        await Promise.resolve();
-        joinedBy('did:peer');
-        expect(configs[0]?.iceServers).toEqual(DEFAULT_ICE_SERVERS);
-      }
-    });
-
-    it('gathers candidates before anybody asks for them', async () => {
-      // ICE otherwise starts gathering at `setLocalDescription`, so the STUN round trip is spent
-      // inside the handshake rather than while the permission prompt is still on screen.
-      const { store, configs, joinedBy } = callable();
-      await store.startCall();
-      await Promise.resolve();
-      joinedBy('did:peer');
-      expect(configs[0]?.iceCandidatePoolSize).toBe(1);
-    });
-  });
-
   it('warms the signalling channel before the handshake needs it', async () => {
     /*
       The AD4M adapter measures the *first* broadcast on a freshly joined neighbourhood at eighteen
@@ -1298,12 +1245,11 @@ describe('transport and device lifetime', () => {
       return { session, reconnected, fire };
     }
 
-    async function inCallWith(peerId: string, settings?: Record<string, string>) {
+    async function inCallWith(peerId: string) {
       // One session per call, as the host builds them; `fire` reaches the first.
       const sessions: ReturnType<typeof fakeSession>[] = [];
       const harness = callable({
         backend: () => sessions[sessions.push(fakeSession()) - 1]!.session,
-        ...(settings ? { settings } : {}),
       });
       await harness.store.startCall();
       await Promise.resolve();
@@ -1314,15 +1260,10 @@ describe('transport and device lifetime', () => {
       return { ...harness, ...sessions[0]!, sessions, stateOf };
     }
 
-    it('hands the session the ICE servers the mesh would have used', async () => {
-      const { backendArgs } = await inCallWith('did:someone', {
-        iceServers: 'turn:alice:s3cret@relay.example.org:3478',
-      });
+    it('asks the session for the call’s space, leaving NAT traversal to the backend', async () => {
+      const { backendArgs } = await inCallWith('did:someone');
 
-      expect(backendArgs[0]?.[1]).toEqual({
-        iceServers: [{ urls: 'turn:relay.example.org:3478', username: 'alice', credential: 's3cret' }],
-        datasetUri: 'inmemory://ds',
-      });
+      expect(backendArgs[0]?.[1]).toEqual({ datasetUri: 'inmemory://ds' });
     });
 
     it('shows a repair the session attempts, and clears it once the pair connects', async () => {

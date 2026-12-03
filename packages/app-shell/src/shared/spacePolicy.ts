@@ -25,8 +25,8 @@ import type { EntityWrite, EntityWriteCheck } from '@we/entities';
 import {
   ADMIN_ROLE,
   administers,
-  type GrantRow,
   momentOf,
+  type RoleGrantRow,
   type RoleRow,
   rolesOf,
   rolesView,
@@ -136,7 +136,7 @@ export interface SpaceStanding {
   /** The person who made the space: its admin while nobody holds the role. */
   creator: string | null;
   /** The records the roles were read from, revoked grants included — for who held what when. */
-  history?: { roles: readonly RoleRow[]; grants: readonly GrantRow[] };
+  history?: { roles: readonly RoleRow[]; grants: readonly RoleGrantRow[] };
 }
 
 /** The standing as it was at `at`: the grants held then. Without a history, as it stands now. */

@@ -5166,16 +5166,7 @@ export const contextData: ContextData = {
       ],
       panels: [{ name: 'stage', title: 'Call', hostOwned: false }],
       launchers: [{ key: 'call', label: 'Start call' }],
-      settings: [
-        {
-          key: 'iceServers',
-          label: 'ICE servers',
-          description:
-            'Where calls look for NAT traversal, one per line — stun:host:port, or turn:user:password@host:port for a relay. Empty uses public STUN, which cannot connect every pair of networks. A JSON array of RTCIceServer objects is also accepted.',
-          type: 'string',
-          levels: ['deployment', 'space', 'agent'],
-        },
-      ],
+      settings: [],
       activities: {
         call: {
           id: 'string',
@@ -6974,6 +6965,23 @@ export const contextData: ContextData = {
         },
       },
       returns: false,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
+      name: 'core.setSpaceInterpretationTarget',
+      description:
+        'Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        entity: { type: 'string', required: true, description: 'The model.' },
+        on: { type: 'boolean', required: true, description: 'Whether the model is wanted.' },
+        fallback: {
+          type: 'list',
+          description:
+            'What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.',
+        },
+      },
+      returns: true,
       effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
     },
     {
