@@ -1720,11 +1720,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     visualDockEdge: WIRING,
     editorDockSize: WIRING,
     editorDockFloat: WIRING,
-    // The docks' close buttons, by the keys `registries/editorDocks.ts` names.
-    close: WIRING,
-    closeCodePanel: WIRING,
-    closeThemePanel: WIRING,
-    toggleVisualPanel: WIRING,
+    /*
+      The docks' close buttons, by the keys `registries/editorDocks.ts` names. Not wiring: the host
+      writes them into each panel's frame as an `$invoke`, which chrome's bag resolves, so taken out
+      of the bag the editor's panels drew a close that did nothing. `schemas/hostBuilt.ts` exports
+      the frames' close buttons, so the scan of what schemas name sees them.
+    */
+    close: ambient('editor'),
+    closeCodePanel: ambient('editor'),
+    closeThemePanel: ambient('editor'),
+    toggleVisualPanel: ambient('editor'),
   },
 
   /*

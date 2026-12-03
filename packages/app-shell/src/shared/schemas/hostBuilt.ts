@@ -21,7 +21,7 @@
  */
 import type { SchemaNode } from '@we/schema-shared';
 
-import { dockRegistry } from '../registries/dockRegistry';
+import { dockCloseButton, dockRegistry } from '../registries/dockRegistry';
 import { moduleDockNode } from '../registries/moduleRegistry';
 import { panelContent } from '../registries/panelContents';
 import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '../registries/sectionRoutes';
@@ -38,6 +38,16 @@ export const coreSlots: SchemaNode = {
     ...slotRegistry.nodes({ except: new Set(docks.map((dock) => `dock:${dock.id}`)) }),
     ...slotRegistry.promptNodes(),
   ],
+};
+
+/**
+ * Each registered dock's close button, as its frame draws it. The one part of a frame that differs
+ * per dock: a store member it invokes is named nowhere else, and a member no schema names is taken
+ * for host wiring and left out of the bag the frame is drawn with.
+ */
+export const dockCloseButtons: SchemaNode = {
+  type: 'Column',
+  children: docks.filter((dock) => dock.close || dock.closeAction).map((dock) => dockCloseButton(dock)),
 };
 
 /** What each dock holds: space settings, and the editor's panels with the design controls. */

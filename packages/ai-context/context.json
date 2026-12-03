@@ -7181,9 +7181,21 @@
           "type": "boolean"
         }
       },
-      "actions": ["editApp", "forkApp", "confirmPicker", "cancelPicker"],
+      "actions": [
+        "editApp",
+        "forkApp",
+        "confirmPicker",
+        "cancelPicker",
+        "close",
+        "closeCodePanel",
+        "closeThemePanel",
+        "toggleVisualPanel"
+      ],
       "groups": {
         "cancelPicker": "editor",
+        "close": "editor",
+        "closeCodePanel": "editor",
+        "closeThemePanel": "editor",
         "confirmPicker": "editor",
         "editApp": "editor",
         "forkApp": "editor",
@@ -7191,9 +7203,10 @@
         "pickerDefaultIcon": "editor",
         "pickerDefaultName": "editor",
         "pickerOpen": "editor",
-        "pickerShowDestination": "editor"
+        "pickerShowDestination": "editor",
+        "toggleVisualPanel": "editor"
       },
-      "ambient": ["cancelPicker"],
+      "ambient": ["cancelPicker", "close", "closeCodePanel", "closeThemePanel", "toggleVisualPanel"],
       "needsArgs": ["confirmPicker"]
     },
     {

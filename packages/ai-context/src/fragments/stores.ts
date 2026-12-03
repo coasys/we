@@ -1748,6 +1748,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(id?: string): opens an editing session on the app — the chrome around every space — made the agent's app first when an id is given. Starts in preview, as a template's session does. Asked of a built-in app (WE's own), it opens the fork picker instead, and the copy is what gets edited",
       forkApp:
         "(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited",
+      close: '(): closes the AI panel — its dock’s close button',
       closeCodePanel: '(): closes the code panel — its dock’s close button',
       closeThemePanel: '(): closes the theme panel — its dock’s close button',
       toggleVisualPanel: '(): opens or closes the visual properties panel',
