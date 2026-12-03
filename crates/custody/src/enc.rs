@@ -77,7 +77,10 @@ impl EncKey for CustodyEncKey {
         sealed: &str,
     ) -> Result<InboxPayload, EncOpenError<InboxError>> {
         let secret = self.secret().map_err(EncOpenError::Unavailable)?;
-        ad4m_identity_core::inbox::open(&secret, address, sealed).map_err(EncOpenError::Sealed)
+        // Every message the custody key opens is to a joined address, which binds no device
+        // string's `r`.
+        ad4m_identity_core::inbox::open(&secret, address, None, sealed)
+            .map_err(EncOpenError::Sealed)
     }
 
     fn unwrap_record_key(
@@ -210,7 +213,7 @@ mod tests {
             InboxBody::Master {
                 did: chain.state().did.clone(),
                 index: 0,
-                secret: bs58::encode([8u8; 32]).into_string(),
+                secret: bs58::encode([8u8; 32]).into_string().into(),
             },
             1_800_000_000,
             SignedBy {
@@ -221,7 +224,7 @@ mod tests {
             &master,
         )
         .unwrap();
-        let sealed = seal(&key.enc(), &address, &payload, &mut rand_core::OsRng).unwrap();
+        let sealed = seal(&key.enc(), &address, None, &payload, &mut rand_core::OsRng).unwrap();
         let opened = key.open(&address, &sealed).unwrap();
         assert!(matches!(opened.body, InboxBody::Master { index: 0, .. }));
 

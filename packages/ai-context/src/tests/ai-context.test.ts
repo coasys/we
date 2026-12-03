@@ -11,10 +11,10 @@ import { extractEntities } from '../extractors/entities.js';
 import { foreignElementsFromManifest } from '../extractors/foreignElements.js';
 import { extractTokens } from '../extractors/tokens.js';
 import { extractComponentProps } from '../extractors/typescript.js';
-import { architecture } from '../fragments/architecture.js';
+import { architecture, packageArchitecture } from '../fragments/architecture.js';
 import { contributionSurfaces } from '../fragments/contribution-surfaces.js';
 import { designSystemProps } from '../fragments/design-system-props.js';
-import { devPatterns } from '../fragments/dev-patterns.js';
+import * as devPatterns from '../fragments/dev-patterns.js';
 import { panels } from '../fragments/panels.js';
 import { patterns } from '../fragments/patterns.js';
 import { routing } from '../fragments/routing.js';
@@ -276,7 +276,7 @@ describe('contribution surfaces', () => {
 
   it('keeps the router and the guide agreeing about which surfaces exist', () => {
     /*
-      The router in CLAUDE.md is the compressed copy, and a surface added to one and not the other is
+      The router in docs/reference/contribution-surfaces.md is the compressed copy, and a surface added to one and not the other is
       how the two start describing different repositories. Section headings in the guide are the
       source; the router must mention each by name.
     */
@@ -364,9 +364,10 @@ describe('the colours the reference teaches', () => {
   */
   const fragmentSources = Object.entries({
     architecture,
+    packageArchitecture,
     contributionSurfaces,
     designSystemProps,
-    devPatterns,
+    ...devPatterns,
     panels,
     patterns,
     routing,

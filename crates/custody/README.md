@@ -199,6 +199,21 @@ key log, a different log under its identifier, an event it calls invalid) is sho
 when the person next makes an identity, with "Discard" to forget it. Discarding forgets the
 incept only; the master key stays where it rests.
 
+## Marks and kept publishes
+
+The same folder keeps what the identity client asks its vault to remember, none of it secret:
+
+- `pending-publishes.json`: a signed key-log event not yet seen in a served log, one per identity, so
+  a publish whose answer was lost is sent again rather than signed over.
+- `head-used.json`: the newest key-log head a use of the master key was served with. A log that is
+  older, or another branch, is refused before the master key signs or seals anything.
+- `record-seen.json`: what this computer has accepted of the private record, so an older one served
+  back is refused.
+
+The two mark files are noted in `custody-metadata.json` and never removed. One that is noted but gone
+is an error, not an empty start, since an empty start would accept the older log or record. No step in
+the app resets a lost mark (`src/pending.rs`).
+
 ## Devices and the master key
 
 The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`:

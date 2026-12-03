@@ -3365,7 +3365,8 @@ async fn ask_master_on<R: ExecutorRpc>(
         Ok(id) => Screen::Asked {
             key_id,
             fingerprint: crate::keylog::fingerprint(&status.device_key),
-            code: ad4m_identity_core::link::match_code(scid, &id, &status.device_key),
+            // A request answers no device string, so the code covers no `r`.
+            code: ad4m_identity_core::link::match_code(scid, &id, &status.device_key, None),
         },
         Err(e) => failed(&ClientError::Rpc(e)),
     }
@@ -3486,7 +3487,7 @@ async fn answer_on<R: ExecutorRpc>(
             }),
         );
     }
-    let code = ad4m_identity_core::link::match_code(scid, &request.id, &logged.sign);
+    let code = ad4m_identity_core::link::match_code(scid, &request.id, &logged.sign, None);
     let device = name_of(&request.by);
     let card = |error: Option<String>| Screen::Request {
         id: id.clone(),
@@ -5264,7 +5265,8 @@ mod tests {
                     let receipt = ad4m_identity_core::record::sign_receipt(
                         chain.id(),
                         &sealed,
-                        chain.head().seq,
+                        &chain.head(),
+                        CLOCK.now(),
                         &store_key(),
                     )
                     .unwrap();
@@ -5298,6 +5300,23 @@ mod tests {
                         }
                     }
                     *self.held.borrow_mut() = Some(event.scid.clone());
+                    // A canned log grows with what is published to it, as the store's would: the
+                    // client refuses a log that lacks an event it has had published.
+                    let canned = self.canned.borrow().get("identity.log").cloned();
+                    if let Some(log) = canned {
+                        let mut events: Vec<Event> = log["events"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|e| Event::from_json(e).unwrap())
+                            .collect();
+                        if events.last().is_some_and(|last| {
+                            last.scid == event.scid && last.seq + 1 == event.seq
+                        }) {
+                            events.push(event.clone());
+                            self.answer("identity.log", log_answer(&events));
+                        }
+                    }
                     Ok(json!({
                         "scid": event.scid, "seq": 0, "hash": "h", "time": 0,
                         "store": "did:key:zStore", "sig": "s",
@@ -6714,7 +6733,7 @@ mod tests {
             InboxBody::Master {
                 did: did_of(&scid),
                 index: 0,
-                secret: bs58::encode(master.to_bytes()).into_string(),
+                secret: bs58::encode(master.to_bytes()).into_string().into(),
             },
             CLOCK.now(),
             SignedBy {
@@ -6732,6 +6751,7 @@ mod tests {
         let sealed = seal(
             &ad4m_identity_core::Multikey::from(enc.as_str()),
             &address,
+            None,
             &payload,
             &mut rand_core::OsRng,
         )
@@ -8601,7 +8621,7 @@ mod tests {
         assert_eq!(*fingerprint, crate::keylog::fingerprint(key.as_str()));
         assert_eq!(
             *code,
-            ad4m_identity_core::link::match_code(LINKED_SCID, "r1", key.as_str())
+            ad4m_identity_core::link::match_code(LINKED_SCID, "r1", key.as_str(), None)
         );
         assert_eq!(
             executor.rpc().called("identity.postRequest"),
@@ -8698,7 +8718,7 @@ mod tests {
                 assert_eq!(*fingerprint, crate::keylog::fingerprint(key.as_str()));
                 assert_eq!(
                     *code,
-                    ad4m_identity_core::link::match_code(&scid, "r1", key.as_str())
+                    ad4m_identity_core::link::match_code(&scid, "r1", key.as_str(), None)
                 );
                 assert_eq!(device, "Device d2");
             } else {
@@ -8770,15 +8790,20 @@ mod tests {
         *executor.rpc().held.borrow_mut() = Some(scid.clone());
         let chain = ad4m_identity_core::fold(events).unwrap();
         let store = store_key();
-        let seq = chain.head().seq;
         executor.rpc().answer("identity.log", log_answer(events));
         // `d1`, the executor's device key in `log_with_d2`, signs the envelope.
         let d1 = KeySigner::new(&[2u8; 32], 0);
         let sealed =
             ad4m_identity_core::record::seal_record(&chain, 1, record, None, &d1, &mut Fixed(7))
                 .unwrap();
-        let receipt =
-            ad4m_identity_core::record::sign_receipt(&scid, &sealed, seq, &store).unwrap();
+        let receipt = ad4m_identity_core::record::sign_receipt(
+            &scid,
+            &sealed,
+            &chain.head(),
+            CLOCK.now(),
+            &store,
+        )
+        .unwrap();
         executor.rpc().answer(
             "identity.record",
             json!({ "record": sealed, "receipt": receipt }),
@@ -10542,7 +10567,8 @@ mod tests {
             let receipt = ad4m_identity_core::record::sign_receipt(
                 &scid,
                 &sealed,
-                chain.head().seq,
+                &chain.head(),
+                CLOCK.now(),
                 &store_key(),
             )
             .unwrap();
@@ -11319,7 +11345,8 @@ mod tests {
         let recovery = recovery_entry.then(|| {
             let key = ad4m_identity_core::x25519_multikey_of(&words::recovery_secret(&seed));
             let master = words::master_key(&seed, 0).unwrap();
-            ad4m_identity_core::record::attest_recovery_key(&chain, key, &master).unwrap()
+            let seen = ad4m_identity_core::record::Seen::default();
+            ad4m_identity_core::record::attest_recovery_key(&chain, key, &seen, &master).unwrap()
         });
         let d1_signer = KeySigner::new(&[2u8; 32], 0);
         let sealed = ad4m_identity_core::record::seal_record(
@@ -11334,7 +11361,8 @@ mod tests {
         let receipt = ad4m_identity_core::record::sign_receipt(
             &scid,
             &sealed,
-            chain.head().seq,
+            &chain.head(),
+            CLOCK.now(),
             &store_key(),
         )
         .unwrap();

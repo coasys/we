@@ -567,7 +567,7 @@ export const CAPABILITY_PROFILES: readonly CapabilityProfile[] = [
         group: 'identity',
         shape: 'string[]',
         description:
-          'Every DID that is the viewing person — whichever of their devices wrote a record, and the DID they are listed under among members and profiles. "Is this me" is `X in identity.ownDids`: a record’s author, a member, a holder. Never empty once somebody is signed in.',
+          'Every DID that is the viewing person — whichever of their devices wrote a record, and the DID they are listed under among members and profiles. "Is this me" is `X in identity.ownDids`: a record’s author, a member, a holder. This device’s DID comes first and the one the person is listed under last, so `last(identity.ownDids)` is the same on every one of their devices. Never empty once somebody is signed in.',
         events: ['self'],
       },
       {

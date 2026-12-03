@@ -6,8 +6,8 @@ system, and what it deliberately cannot do.
 Two other documents cover the rest. [`THEME_AUTHORING.md`](../../packages/design-system/2-themes/THEME_AUTHORING.md)
 is how to write a theme. The generated **theming reference** lists every setting with one line on
 what it does. It is built from the registries by `themingReference()` in
-`packages/design-system/2-themes/src/reference.ts`, and appears in `CLAUDE.md` and in the theme tools
-an agent edits with. This page holds no list the reference already holds, so the two cannot disagree.
+`packages/design-system/2-themes/src/reference.ts`, and appears in
+`packages/design-system/2-themes/AGENTS.md` and in the theme tools an agent edits with. This page holds no list the reference already holds, so the two cannot disagree.
 
 ## The model
 

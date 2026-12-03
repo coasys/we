@@ -341,6 +341,8 @@ export function startBoot({
     };
     trace('boot', 'unlocked', { sincePageStartMs: sincePageStartMs() });
     const me = timed('me', session.refreshMe());
+    // Before the list is read, so no change falls between the read and the subscription.
+    datasetStore.subscribeToChanges();
     const listed = await timed('datasets:list', datasetStore.readDatasets());
     const opening = listed
       ? spaceStore.prepareSpaceAt(guestBoot ? `/space/${guestBoot.spaceId}` : (pendingDeepLink ?? ''), listed)
@@ -351,7 +353,6 @@ export function startBoot({
       opening ? timed('space', opening) : undefined,
     ]);
     await timed('datasets:load', datasetStore.loadDatasets(known));
-    datasetStore.subscribeToChanges();
     session.markReady();
     trace('boot', 'ready', { sincePageStartMs: sincePageStartMs() });
 
