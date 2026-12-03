@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 
 import { createSpace } from '../steps/space.mjs';
+import { openCallNodes } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -171,6 +172,8 @@ vertical('V4 decide flow: two approvals', (v) => {
     await openSpacePath(alice.page, shared);
     await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
     const canvas = alice.page.locator('.we-graph');
+    // The Feed's canvas draws the call as one node, with what it found inside.
+    await openCallNodes(alice.page);
     if (STUB) await canvas.getByText(question.title).first().waitFor({ timeout: 60_000 });
     await canvas.getByText(`${FLOW.name} · ${GATED}`).first().waitFor({ timeout: 60_000 });
   });

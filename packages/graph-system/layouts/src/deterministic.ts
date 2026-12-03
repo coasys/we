@@ -449,12 +449,32 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         a parked card must not do, and a card below the fold is one zoom-out away. A reader who wants
         the whole batch in view zooms out and shows them again.
       */
+      const gap = Math.max(12, margin || 16);
+      /*
+        A cluster node that says how many it holds — `data.holds` — lists them in one column below
+        it. `laneOf` is the node with the room that column takes, open or not, and the tray keeps
+        every lane clear: so what a node holds can open under it, and two columns never mix.
+      */
+      const holdsOf = (node: LayoutInput['nodes'][number]) =>
+        (node.kind === 'cluster' && Number(node.data?.holds)) || 0;
+      const laneOf = (node: LayoutInput['nodes'][number], at: Point): Box => {
+        const own = sizeOf(node);
+        const holds = holdsOf(node);
+        if (!holds) return boxAround(at, own.width, own.height);
+        const lane = boxAround(at, Math.max(own.width, size.width), own.height);
+        return { ...lane, bottom: lane.bottom + holds * (size.height + gap / 2) };
+      };
+      /** The boxes nodes fill, and the same with the lanes of those that hold others. */
       const taken: Box[] = [];
+      const reserved: Box[] = [];
+      let held = 0;
       for (const node of input.nodes) {
+        held += holdsOf(node);
         const at = positions.get(node.id);
         if (!at) continue;
         const own = sizeOf(node);
         taken.push(boxAround(at, own.width, own.height));
+        reserved.push(laneOf(node, at));
       }
       /*
         A node opened out of another goes beside it: a card's fields in a column to its right, one
@@ -465,6 +485,8 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         so. Placed in the order the graph holds them, which is the order the expander returned, so a
         card's fields read top to bottom as its model declares them. A slot that would cover something
         is skipped for the next one along; only a node with nowhere near its parent goes to the tray.
+
+        What a node that says what it holds contains goes below it instead — see `laneOf`.
       */
       const openedFrom = new Map<string, { parent: string; left: boolean }>();
       for (const edge of input.edges) {
@@ -484,7 +506,7 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         }
         const own = sizeOf(node);
         const parentSize = sizeOf(parent);
-        const gap = Math.max(12, margin || 16);
+        const below = !from.left && holdsOf(parent) > 0;
         const key = `${from.parent}\u0000${from.left ? 'left' : 'right'}`;
         /*
           A column each side, from the card's top down: its properties to the left, what it contains to
@@ -495,9 +517,10 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
           edge, and at one gap they arrived bunched against it.
         */
         const reach = parentSize.width / 2 + gap * BESIDE_GAPS + own.width / 2;
+        const top = parentAt.y + (below ? parentSize.height / 2 + gap / 2 : -parentSize.height / 2);
         const slotAt = (index: number): Point => ({
-          x: parentAt.x + (from.left ? -reach : reach),
-          y: parentAt.y - parentSize.height / 2 + own.height / 2 + index * (own.height + gap / 2),
+          x: parentAt.x + (below ? 0 : from.left ? -reach : reach),
+          y: top + own.height / 2 + index * (own.height + gap / 2),
         });
         let index = nextSlot.get(key) ?? 0;
         let placed: Point | undefined;
@@ -511,6 +534,7 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         }
         positions.set(node.id, { ...placed, fixed: true });
         taken.push(boxAround(placed, own.width, own.height));
+        reserved.push(laneOf(node, placed));
         nextSlot.set(key, index);
         parked.add(node.id);
         unplaced += 1;
@@ -522,21 +546,21 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
       const viewColumns = Math.max(1, Math.floor((visible?.width ?? pitch.x * 5) / pitch.x));
       const columns = Math.max(viewColumns, Math.ceil(Math.sqrt(toPark.length)));
       // Every slot is either free or holds one box, so the search always ends within this many.
-      const limit = taken.length + toPark.length + columns;
+      const limit = reserved.length + held + toPark.length + columns;
       let cursor = 0;
       for (const node of toPark) {
-        const own = sizeOf(node);
         let at: Point = trayPosition(input, cursor, pitch, columns);
         for (; cursor < limit * 4; cursor++) {
           const candidate = trayPosition(input, cursor, pitch, columns);
-          if (!taken.some((box) => overlaps(box, boxAround(candidate, own.width, own.height)))) {
+          const lane = laneOf(node, candidate);
+          if (!reserved.some((box) => overlaps(box, lane))) {
             at = candidate;
             cursor += 1;
             break;
           }
         }
         positions.set(node.id, { ...at, fixed: true });
-        taken.push(boxAround(at, own.width, own.height));
+        reserved.push(laneOf(node, at));
         parked.add(node.id);
         unplaced += 1;
       }

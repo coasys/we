@@ -13924,6 +13924,10 @@
           "category": "expander"
         },
         {
+          "id": "canvas-group",
+          "category": "expander"
+        },
+        {
           "id": "collection",
           "category": "expander"
         },

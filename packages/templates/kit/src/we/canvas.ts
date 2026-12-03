@@ -298,6 +298,8 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
       looks — colour, shape, content size, as host controls reading the placement — and Delete, which a
       suggestion does not: discarding resolves a suggestion, deleting would leave its staged overlay
       behind. `{ exists: false }` because the seed writes `pending` only on the cards it applies to.
+      A node standing for a group of cards (`kind: 'cluster'`, see the seed's `group`) offers neither
+      content size nor Delete: it draws no content, and Delete would delete the record behind it.
     */
     nodeActions: [
       { id: 'accept', icon: 'check', title: 'Accept', when: { 'data.pending': true }, tone: 'positive' },
@@ -322,9 +324,15 @@ export function canvasEditing({ canvas, onReview, afterConnect = [], afterColour
         control: 'scale',
         title: 'Content size',
         value: { from: 'data.canvasContentScale' },
-        when: { 'data.pending': { exists: false } },
+        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
       },
-      { id: 'delete', icon: 'trash', title: 'Delete', when: { 'data.pending': { exists: false } }, tone: 'danger' },
+      {
+        id: 'delete',
+        icon: 'trash',
+        title: 'Delete',
+        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+        tone: 'danger',
+      },
     ],
     onNodeAction: [
       { $if: { condition: { $: "event.action == 'review'" }, then: onReview } },

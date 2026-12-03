@@ -15,6 +15,7 @@ import { signUp } from '@we/e2e/executor';
 import { mcpSession } from '@we/e2e/mcp';
 
 import { createSpace } from '../steps/space.mjs';
+import { openCallNodes } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, records, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -333,6 +334,8 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
       await openSpacePath(alice.page, shared);
       await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
       const canvas = alice.page.locator('.we-graph');
+      // The Feed's canvas draws the call as one node, with what it found inside.
+      await openCallNodes(alice.page);
       await canvas.getByText(task.title).first().waitFor({ timeout: SLOW });
       await canvas.getByText(`${FLOW.name} · ${SHIPPED}`).first().waitFor({ timeout: 60_000 });
       // Three 120 s reads of the flow, a 120 s wait for the ask to go, the page load and the canvas.

@@ -802,16 +802,9 @@ export class GraphEngine {
     const change = this.store.merge({ nodes, edges: fragment.edges }, { replaceData: true });
     this.expansion.attribute(SEED_OPENER, seedNodes, seedEdges);
 
-    const released = this.expansion.releaseFrom(SEED_OPENER, seedNodes, seedEdges);
-    if (released.edges.length) this.store.removeEdges(released.edges);
-    if (released.nodes.length) {
-      this.store.removeNodes(released.nodes);
-      for (const id of released.nodes) {
-        this.positions.delete(id);
-        this.selected.delete(id);
-        this.pinnedIds.delete(id);
-      }
-    }
+    const released = this.release(SEED_OPENER, seedNodes, seedEdges);
+    const reread = await this.rereadOpened();
+    if (this.disposed) return;
 
     // Only the arrivals are auto-expanded. Running the rules over the whole graph would re-open every
     // node the user had deliberately collapsed, on every refresh — the map would keep growing back.
@@ -836,7 +829,8 @@ export class GraphEngine {
       change.addedEdges.length ||
       change.removedEdges.length ||
       released.nodes.length ||
-      released.edges.length;
+      released.edges.length ||
+      reread;
     if (this.stillBy.size && !wasEmpty && !structural && this.layout?.derivesPositions !== false) {
       this.relayoutHeld = true;
       this.notify('graph');
@@ -851,6 +845,57 @@ export class GraphEngine {
     const derived = this.layout?.derivesPositions !== false;
     this.relayout({ fit: wasEmpty, travel: derived ? this.selfTravel : 0 });
     this.notify('graph');
+  }
+
+  /** Take off what only `opener` was holding and no longer returns, with all the graph held for it. */
+  private release(
+    opener: string,
+    keepNodes: ReadonlySet<string>,
+    keepEdges: ReadonlySet<string>,
+  ): { nodes: string[]; edges: string[] } {
+    const released = this.expansion.releaseFrom(opener, keepNodes, keepEdges);
+    if (released.edges.length) this.store.removeEdges(released.edges);
+    if (released.nodes.length) {
+      this.store.removeNodes(released.nodes);
+      for (const id of released.nodes) {
+        this.positions.delete(id);
+        this.selected.delete(id);
+        this.pinnedIds.delete(id);
+      }
+    }
+    return released;
+  }
+
+  /**
+   * Ask again for what is inside each open node whose expander answers from the seed's read — see
+   * `Expander.rereads`. Answers whether any card or line arrived or left.
+   */
+  private async rereadOpened(): Promise<boolean> {
+    let changed = false;
+    for (const id of this.expansion.expandedIds()) {
+      const node = this.store.node(id);
+      if (!node) continue;
+      const expanders = this.registry
+        .expandersFor(node.kind, node.type, this.spec.expansion?.expanders)
+        .filter((expander) => expander.rereads);
+      for (const expander of expanders) {
+        const request = { id, direction: 'out', limit: DEFAULT_EXPAND_LIMIT } as const;
+        const result = await expander.expand(request, this.context).catch((error: unknown) => {
+          this.warn(`expander "${expander.id}" failed on ${id}: ${describe(error)}`);
+          return undefined;
+        });
+        // Failed, or closed or replaced while it was being asked: what is open stays as it was.
+        if (!result || this.disposed || !this.expansion.isExpanded(id)) break;
+        const nodes = this.trimToBudget(result.nodes);
+        const change = this.store.merge({ nodes, edges: result.edges }, { replaceData: true });
+        const nodeIds = new Set(nodes.map((n) => n.id));
+        const edgeIds = new Set(result.edges.map((e) => e.id));
+        this.expansion.attribute(id, nodeIds, edgeIds);
+        const left = this.release(id, nodeIds, edgeIds);
+        changed ||= !!(change.addedNodes.length || change.addedEdges.length || left.nodes.length || left.edges.length);
+      }
+    }
+    return changed;
   }
 
   /**

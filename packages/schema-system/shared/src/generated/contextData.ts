@@ -7296,6 +7296,7 @@ export const contextData: ContextData = {
         { id: 'vocabulary', category: 'seed' },
         { id: 'dataset', category: 'seed' },
         { id: 'entity', category: 'expander' },
+        { id: 'canvas-group', category: 'expander' },
         { id: 'collection', category: 'expander' },
         { id: 'schema', category: 'expander' },
         { id: 'schema-instances', category: 'expander' },

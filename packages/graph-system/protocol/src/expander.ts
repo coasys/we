@@ -270,6 +270,11 @@ export interface Expander {
    */
   priority?: number;
   description?: string;
+  /**
+   * Answers from what a seed has just read, so a refresh asks it again for every node it has open:
+   * what is on screen inside one changes with the graph around it, and what it no longer returns goes.
+   */
+  rereads?: boolean;
   expand(request: ExpandRequest, context: ExpanderContext): Promise<ExpandResult>;
 }
 

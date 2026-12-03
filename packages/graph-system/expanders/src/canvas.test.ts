@@ -11,7 +11,8 @@ import type { EntityShape, ExpanderContext, ExpanderQuery } from '@we/graph-prot
 import { NODE_TYPE_KEY } from '@we/graph-protocol';
 import { describe, expect, it } from 'vitest';
 
-import { canvasSeed, PLACEMENT_UNSET } from './canvas';
+import { canvasPlugins, canvasSeed, PLACEMENT_UNSET } from './canvas';
+import { readRelations } from './relations';
 import { weighSignals } from './weighing';
 
 const SHAPES: EntityShape[] = [
@@ -2219,5 +2220,233 @@ describe('canvasSeed — a level of the relation pull is one read per relation',
     const forPositions = queries.filter((q) => q.entity === 'Position' && q.scope?.direction === 'in');
     expect(forPositions).toHaveLength(1);
     expect(forPositions[0].scope?.anchorId).toEqual(expect.arrayContaining(['t1', 't2']));
+  });
+});
+
+describe('a canvas that groups what each call found', () => {
+  const CALL_NODE = 'we-graph://entity/ds/CollectionBlock/call1';
+  const task = (id: string) => `we-graph://entity/ds/TaskBlock/${id}`;
+  const tables = (placements: Record<string, unknown>[] = []) => ({
+    Placement: placements,
+    CollectionBlock: [{ id: 'call1', kind: 'call', title: 'Weekly sync' }],
+    TaskBlock: [
+      { id: 'found1', title: 'Book the hall', extractedFrom: 'call1' },
+      { id: 'found2', title: 'Print the posters', extractedFrom: 'call1' },
+      { id: 'typed', title: 'Said in the feed', extractedFrom: 'space' },
+      { id: 'byHand', title: 'Made by hand' },
+    ],
+    Relationship: [
+      { id: 'r1', source: 'found1', target: 'found2' },
+      { id: 'r2', source: 'found2', target: 'byHand' },
+    ],
+  });
+  const options = {
+    canvas: 'b1',
+    contains: ['TaskBlock'],
+    origin: 'extractedFrom',
+    connections: 'Relationship',
+    group: { entity: 'CollectionBlock', where: { kind: 'call' } },
+  };
+
+  it('draws one closed node for a call, and leaves what no call found as it was', async () => {
+    const { context: ctx } = context(tables());
+    const { nodes, edges } = await canvasPlugins().seed.seed(options, ctx);
+
+    expect(nodes.map((n) => n.id).sort()).toEqual([CALL_NODE, task('byHand'), task('typed')]);
+    const call = nodes.find((n) => n.id === CALL_NODE)!;
+    expect(call).toMatchObject({ kind: 'cluster', type: 'origin', label: 'Weekly sync' });
+    // Its own origin, so a lens scoped to the call keeps it.
+    expect(call.data?.origin).toBe('call1');
+    expect(edges).toEqual([]);
+  });
+
+  it('says on the closed node what it holds, and how much of that is still suggested', async () => {
+    const { context: ctx } = context(tables());
+    const { nodes } = await canvasPlugins().seed.seed(
+      { ...options, pending: ['found2'], group: { ...options.group, icon: 'phone' } },
+      ctx,
+    );
+
+    expect(nodes.find((n) => n.id === CALL_NODE)?.data).toMatchObject({
+      holds: 2,
+      holding: 'TaskBlock TaskBlock',
+      suggested: 1,
+      icon: 'phone',
+    });
+  });
+
+  it('draws the lines of items nobody placed along the sides of the column they open into', async () => {
+    const { context: ctx } = context(tables([{ id: 'p2', node: 'found1', nodeType: 'TaskBlock', x: 40, y: 50 }]));
+    const { seed, expander } = canvasPlugins();
+    await seed.seed({ ...options, group: { ...options.group } }, ctx);
+    const opened = await expander.expand({ id: CALL_NODE, direction: 'out', limit: 25 }, ctx);
+    const lineTo = (type: string, target: string) => opened.edges.find((e) => e.type === type && e.target === target);
+
+    expect(lineTo('contains', task('found2'))?.data).toEqual({ sourceAnchor: 'w', targetAnchor: 'w' });
+    // One end stands where somebody put it, so the line is routed as any other.
+    expect(lineTo('contains', task('found1'))?.data).toBeUndefined();
+    expect(lineTo('relates', task('found2'))?.data?.sourceAnchor).toBeUndefined();
+
+    const { context: unplaced } = context(tables());
+    await seed.seed(options, unplaced);
+    const column = await expander.expand({ id: CALL_NODE, direction: 'out', limit: 25 }, unplaced);
+    expect(column.edges.find((e) => e.id === 'canvas-connection|r1')?.data).toMatchObject({
+      sourceAnchor: 'e',
+      targetAnchor: 'e',
+    });
+    // The other end is a card outside the column.
+    expect(column.edges.find((e) => e.id === 'canvas-connection|r2')?.data?.sourceAnchor).toBeUndefined();
+  });
+
+  it('keeps the place of an item its placement read as something else', async () => {
+    // AD4M can answer a suggestion's placement with the overlay written over it: none of its fields,
+    // and a class this dataset has no shape for.
+    const overlaid = {
+      'ad4m://InterpretationOverlay': [{ id: 'found1' }],
+      ...tables([{ id: 'p1', node: 'found1', nodeType: 'TaskBlock', x: 40, y: 50 }]),
+    };
+    const { context: ctx } = context(overlaid);
+    const { seed, expander } = canvasPlugins();
+    const { nodes } = await seed.seed(options, ctx);
+    const opened = await expander.expand({ id: CALL_NODE, direction: 'out', limit: 25 }, ctx);
+
+    expect(opened.nodes.find((n) => n.id === task('found1'))).toMatchObject({
+      label: 'Book the hall',
+      data: { x: 40, y: 50, origin: 'call1' },
+    });
+    expect(nodes.find((n) => n.id === CALL_NODE)?.data).toMatchObject({ holds: 2 });
+  });
+
+  it('ignores a read that was replaced and finished late', async () => {
+    const { seed, expander } = canvasPlugins();
+    await seed.seed(options, context(tables()).context);
+
+    const replaced = new AbortController();
+    replaced.abort();
+    const old = { ...tables(), TaskBlock: [{ id: 'old', title: 'Old', extractedFrom: 'call1' }] };
+    await seed.seed(options, context(old).context, replaced.signal);
+
+    const opened = await expander.expand({ id: CALL_NODE, direction: 'out', limit: 25 }, context(tables()).context);
+    expect(opened.nodes.map((n) => n.id).sort()).toEqual([task('found1'), task('found2')]);
+  });
+
+  it('says nothing about a read that failed because it was replaced', async () => {
+    const { context: ctx } = context(tables());
+    const warnings: string[] = [];
+    const replaced = new AbortController();
+    replaced.abort();
+    const aborting: ExpanderContext = {
+      ...ctx,
+      query: () => Promise.reject(new DOMException('Aborted', 'AbortError')),
+      warn: (message) => warnings.push(message),
+    };
+
+    await canvasPlugins().seed.seed(options, aborting, replaced.signal);
+    expect(warnings).toEqual([]);
+
+    // A read that fails while still wanted is said.
+    await canvasPlugins().seed.seed(options, aborting, new AbortController().signal);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('says nothing about a relation read stopped because it was replaced', async () => {
+    const { context: ctx } = context(tables());
+    const warnings: string[] = [];
+    const aborting: ExpanderContext = {
+      ...ctx,
+      query: () => Promise.reject(new DOMException('Aborted', 'AbortError')),
+      warn: (message) => warnings.push(message),
+    };
+    const request = {
+      context: aborting,
+      dataset: 'ds',
+      type: 'TaskBlock',
+      ids: ['found1'],
+      forward: [{ holder: 'TaskBlock', name: 'assignee', target: 'CollectionBlock' }],
+    };
+    const read = (signal: AbortSignal) =>
+      readRelations({ ...request, signal } as unknown as Parameters<typeof readRelations>[0]);
+
+    const replaced = new AbortController();
+    replaced.abort();
+    await read(replaced.signal);
+    expect(warnings).toEqual([]);
+
+    await read(new AbortController().signal);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('weighs what is inside as the reader asks now, and lists who answered on it', async () => {
+    const signals = [{ id: 's1', signalTypeId: 'vote', value: 1, author: 'did:ana' }];
+    const withVotes = {
+      ...tables(),
+      TaskBlock: [{ id: 'found1', title: 'Book the hall', extractedFrom: 'call1', signals }],
+    };
+    const weigh = { signalTypeId: 'vote' };
+    const { seed, expander } = canvasPlugins();
+    const { context: ctx } = context(withVotes);
+    const fetched = await seed.seed({ ...options, weigh }, ctx);
+    const first = seed.derive!(fetched, { ...options, weigh });
+    expect((first.summary as { voices: unknown[] }).voices).toHaveLength(1);
+
+    const weight = async () =>
+      (await expander.expand({ id: CALL_NODE, direction: 'out', limit: 25 }, ctx)).nodes[0].data?.weight;
+    expect(await weight()).toBe(1);
+
+    // A slider moved: no read, only `derive` again.
+    seed.derive!(fetched, { ...options, weigh, weights: 'did:ana=0' });
+    expect(await weight()).not.toBe(1);
+  });
+
+  it('opens into what the call found, and the lines that touch them', async () => {
+    const { context: ctx } = context(tables());
+    const { seed, expander } = canvasPlugins();
+    await seed.seed(options, ctx);
+
+    expect(expander.kinds).toEqual(['cluster']);
+    expect(expander.types).toEqual(['origin']);
+    const opened = await expander.expand({ id: CALL_NODE, direction: 'out', limit: 25 }, ctx);
+
+    expect(opened.nodes.map((n) => n.id).sort()).toEqual([task('found1'), task('found2')]);
+    expect(opened.edges.map((e) => [e.type, e.source, e.target])).toEqual(
+      expect.arrayContaining([
+        ['contains', CALL_NODE, task('found1')],
+        ['contains', CALL_NODE, task('found2')],
+        ['relates', task('found1'), task('found2')],
+        ['relates', task('found2'), task('byHand')],
+      ]),
+    );
+    expect(opened.edges).toHaveLength(4);
+  });
+
+  it('puts the call where its own placement says, and an item where its placement says once open', async () => {
+    const { context: ctx } = context(
+      tables([
+        { id: 'p1', node: 'call1', nodeType: 'CollectionBlock', x: 300, y: 200 },
+        { id: 'p2', node: 'found1', nodeType: 'TaskBlock', x: 40, y: 50 },
+      ]),
+    );
+    const { seed, expander } = canvasPlugins();
+    const { nodes } = await seed.seed(options, ctx);
+
+    expect(nodes.filter((n) => n.id === CALL_NODE)).toHaveLength(1);
+    expect(nodes.find((n) => n.id === CALL_NODE)?.data).toMatchObject({ x: 300, y: 200 });
+    expect(nodes.some((n) => n.id === task('found1'))).toBe(false);
+
+    const opened = await expander.expand({ id: CALL_NODE, direction: 'out', limit: 25 }, ctx);
+    expect(opened.nodes.find((n) => n.id === task('found1'))?.data).toMatchObject({
+      x: 40,
+      y: 50,
+      // A card of this canvas, so a drag of it is still written.
+      canvasMember: true,
+    });
+  });
+
+  it('groups nothing unless asked', async () => {
+    const { context: ctx } = context(tables());
+    const { nodes } = await canvasSeed().seed({ ...options, group: undefined }, ctx);
+
+    expect(nodes.map((n) => n.id)).toEqual(expect.arrayContaining([task('found1'), task('found2')]));
+    expect(nodes.some((n) => n.kind === 'cluster')).toBe(false);
   });
 });

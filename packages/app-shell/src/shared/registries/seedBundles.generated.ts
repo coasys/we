@@ -21612,6 +21612,7 @@ export const seedBundles: Bundle[] = [
                       newNoteOpen: { type: 'boolean', initial: false },
                       noteOpen: { type: 'boolean', initial: false },
                       vocabOpen: { type: 'array', initial: [] },
+                      callsOpen: { type: 'array', initial: [], persist: 'coasys.canvas.callsOpen' },
                       others: { type: 'string', initial: 'dim', persist: 'coasys.canvas.others' },
                       treeMode: { type: 'boolean', initial: false, syncParam: { name: 'tree', push: true } },
                       spine: { type: 'string', initial: '', syncParam: 'spine' },
@@ -22237,12 +22238,27 @@ export const seedBundles: Bundle[] = [
                                   hideWhere: {
                                     $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceStore.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflowStore.open) ? [{ 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }] : null) : null",
                                   },
+                                  group: {
+                                    entity: 'CollectionBlock',
+                                    where: { kind: 'call' },
+                                    untitled: 'Call',
+                                    icon: 'phone',
+                                  },
                                 },
                               },
                               layout: {
-                                $: "local.treeMode ? { type: 'forest', options: { spine: treeSpine({ value: local.spine }).selector, sortBy: (local.order == 'manual' ? 'canvasRank' : ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'weight' : 'createdAt')), sortDirection: (((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) || local.order == 'newest') ? 'desc' : 'asc'), card: (local.cardSize == 'sm' ? { width: 120, height: 90 } : (local.cardSize == 'lg' ? { width: 260, height: 195 } : { width: 180, height: 135 })), unattachedLabel: 'Unconnected' } } : { type: 'manual', options: { size: { width: 200, height: 140 }, kindSizes: { property: { width: 170, height: 44 } }, widthField: 'canvasWidth', heightField: 'canvasHeight' } }",
+                                $: "local.treeMode ? { type: 'forest', options: { spine: treeSpine({ value: local.spine }).selector, sortBy: (local.order == 'manual' ? 'canvasRank' : ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'weight' : 'createdAt')), sortDirection: (((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) || local.order == 'newest') ? 'desc' : 'asc'), card: (local.cardSize == 'sm' ? { width: 120, height: 90 } : (local.cardSize == 'lg' ? { width: 260, height: 195 } : { width: 180, height: 135 })), unattachedLabel: 'Unconnected' } } : { type: 'manual', options: { size: { width: 200, height: 140 }, margin: 48, kindSizes: { property: { width: 170, height: 44 } }, widthField: 'canvasWidth', heightField: 'canvasHeight' } }",
                               },
-                              expansion: { maxNodes: 3000 },
+                              expansion: { maxNodes: 3000, expanders: ['canvas-group'] },
+                              open: {
+                                $: "distinct(local.callsOpen, ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''] : [])",
+                              },
+                              onNodeOpen: {
+                                $setLocal: 'callsOpen',
+                                value: {
+                                  $: 'event.open ? distinct(local.callsOpen, [event.id]) : local.callsOpen.filter(k, k != event.id)',
+                                },
+                              },
                               reframeOn: { $: "local.treeMode ? local.cardSize : ''" },
                               backdrop: { pattern: 'dots', gap: 24 },
                               nodeStyle: [
@@ -22257,6 +22273,15 @@ export const seedBundles: Bundle[] = [
                                 },
                                 {
                                   $: "recordStore.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordStore.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordStore.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordStore.kinds, { value: k.value }).hue)) } })",
+                                },
+                                {
+                                  when: { kind: 'cluster' },
+                                  style: {
+                                    content: 'group',
+                                    color: 'surface-raised',
+                                    borderColor: 'accent',
+                                    borderWidth: 2,
+                                  },
                                 },
                                 {
                                   style: {
@@ -22322,7 +22347,7 @@ export const seedBundles: Bundle[] = [
                               },
                               resizable: { $: '!local.treeMode' },
                               empty: {
-                                $: "(find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: what it commits to appears here on its own.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'",
+                                $: "(find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: it appears here as one card holding what it commits to.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'",
                               },
                               emptyIcon: 'squares-four',
                               emptyGradient: 'accent',
@@ -22496,13 +22521,13 @@ export const seedBundles: Bundle[] = [
                                   control: 'scale',
                                   title: 'Content size',
                                   value: { from: 'data.canvasContentScale' },
-                                  when: { 'data.pending': { exists: false } },
+                                  when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
                                 },
                                 {
                                   id: 'delete',
                                   icon: 'trash',
                                   title: 'Delete',
-                                  when: { 'data.pending': { exists: false } },
+                                  when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
                                   tone: 'danger',
                                 },
                               ],
@@ -22611,20 +22636,28 @@ export const seedBundles: Bundle[] = [
                                 $invoke: 'navigation.navigate',
                                 args: [
                                   {
-                                    $: "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId",
+                                    $: "event.kind == 'cluster' ? ((navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (event.recordId) + '&call=' + (event.recordId)) + ((navigation.params.view == 'canvas') ? (contains(navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (event.recordId) + '&call=' + (event.recordId), '?') ? '&' : '?') + 'view=canvas' : '')) : navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId",
                                   },
                                 ],
                               },
                               onNodeClick: {
                                 $if: {
-                                  condition: {
-                                    $: "event.recordId && event.recordType && event.recordType != '$schema'",
+                                  condition: { $: "event.kind != 'cluster'" },
+                                  then: {
+                                    $if: {
+                                      condition: {
+                                        $: "event.recordId && event.recordType && event.recordType != '$schema'",
+                                      },
+                                      then: [
+                                        {
+                                          $invoke: 'navigation.setParam',
+                                          args: ['cardType', { $: 'event.recordType' }],
+                                        },
+                                        { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
+                                        { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
+                                      ],
+                                    },
                                   },
-                                  then: [
-                                    { $invoke: 'navigation.setParam', args: ['cardType', { $: 'event.recordType' }] },
-                                    { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
-                                    { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
-                                  ],
                                 },
                               },
                               focus: { $: 'navigation.params.card' },

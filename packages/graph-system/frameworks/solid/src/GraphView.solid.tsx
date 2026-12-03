@@ -743,7 +743,9 @@ export function GraphView(props: GraphViewProps) {
             x: event.position.x,
             y: event.position.y,
             ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
-            ...(engine.expansion.heldOnlyByOpening(event.node.id) && { opened: true }),
+            // Not for a card the seed says is the canvas's own, only drawn inside another until that is opened.
+            ...(engine.expansion.heldOnlyByOpening(event.node.id) &&
+              !engine.store.node(event.node.id)?.data?.canvasMember && { opened: true }),
             ...(carried.length ? { carried } : {}),
           });
           break;
@@ -1634,10 +1636,14 @@ export function GraphView(props: GraphViewProps) {
     );
   });
 
-  /** Every selected node that stands for a record — what a selection-wide action is reported with. */
+  /**
+   * Every selected node that stands for a record — what a selection-wide action is reported with. A
+   * cluster node is left out even at a record's address: Delete on one would delete the record it stands
+   * for, which is more than the node a reader selected.
+   */
   const selectedRecords = createMemo(() =>
     selectedRows().flatMap(({ entry }) => {
-      const at = parseAddress(entry.node.id);
+      const at = entry.node.kind === 'cluster' ? null : parseAddress(entry.node.id);
       return isRecordAddress(at) && at.id ? [{ recordId: at.id, recordType: at.type ?? '' }] : [];
     }),
   );
@@ -2403,14 +2409,18 @@ export function GraphView(props: GraphViewProps) {
    * The bar is for a selected card's actions, and is the right place while there are several. With
    * nothing in it but the caret — a map whose cards only open and close — it was a toolbar floating
    * over each card to hold one disclosure, and only once the card was selected. In the corner the
-   * caret is on every card that has something inside, where the eye already is.
+   * caret is on every card that has something inside, where the eye already is. A card standing for
+   * others keeps it there whatever else it offers: whether it is open is its own state, which has to
+   * be said without selecting it.
+   *
+   * Where cards can be carried, the bar holds the grip too, so a card keeps its caret beside it —
+   * except one standing for others, which is not something to carry.
    */
   const caretInCorner = (entry: NodeEntry): boolean =>
     // A card has a corner; a dot does not, and keeps its caret in the bar.
     entry.visual.shape === 'card' &&
     caretSays(entry).mode !== null &&
-    actionsFor(entry.node).length === 0 &&
-    !props.carry;
+    (entry.node.kind === 'cluster' || (actionsFor(entry.node).length === 0 && !props.carry));
 
   /*
     Which cards' content runs past the bottom of the card — the only ones the fade there is for.

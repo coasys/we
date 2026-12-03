@@ -491,6 +491,23 @@ describe('GraphView folding', () => {
     expect(host.querySelector('.we-graph__actions')).toBeNull();
   });
 
+  it('keeps the caret in the corner of a card standing for others, whatever controls it also has', async () => {
+    // Whether it is open is the one thing such a card has to show, selected or not.
+    const host = mount({
+      seeds: { ...literal, nodes: literal.nodes.map((node) => ({ ...node, kind: 'cluster' as const })) },
+      layout: { type: 'manual' },
+      nodeStyle: [{ style: { shape: 'card', width: 160, height: 60 } }],
+      nodeActions: [{ id: 'bin', icon: 'trash', title: 'Delete' }],
+      onNodeAction: () => undefined,
+      onNodeFold: () => undefined,
+      // A canvas whose cards can be carried off it: such a card cannot, so it has no grip to make room for.
+      carry: true,
+    });
+    await until(() => host.querySelector('.we-graph__corner-caret') !== null);
+
+    expect(host.querySelectorAll('.we-graph__corner-caret')).toHaveLength(1);
+  });
+
   // An opened card could no longer fold its connections from the caret: the opening answered first.
   it('closes what was opened and folds what can fold, from one caret', async () => {
     const folds: boolean[] = [];

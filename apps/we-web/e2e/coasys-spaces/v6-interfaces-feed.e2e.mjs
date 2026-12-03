@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
+import { CALL_NODE, openCallNodes } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, spacePerspective } from './dna.mjs';
 import { LINES } from './stub-llm.mjs';
@@ -70,6 +71,15 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
     await page.getByRole('button', { name: 'Canvas', exact: true }).click();
     // In the canvas's own element: the Interpretation panel lists the same titles.
     const canvas = page.locator('.we-graph');
+    // The Feed's canvas draws the call as one closed node, with what it found inside.
+    await canvas.locator(CALL_NODE).first().waitFor({ timeout: SLOW });
+    assert.equal(await canvas.locator(CALL_NODE).count(), 1, 'one node for the one call');
+    if (STUB) {
+      for (const title of titles) {
+        assert.equal(await canvas.getByText(title, { exact: true }).count(), 0, `"${title}" is not a loose card`);
+      }
+    }
+    await openCallNodes(page);
     for (const title of titles) await canvas.getByText(title).first().waitFor({ timeout: SLOW });
     if (STUB) {
       // The canvas draws records, not the conversation they came from.
@@ -83,6 +93,11 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
       true,
       'the page offers the canvas again',
     );
+    // The canvas mounts again, with the call still open.
+    await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+    for (const title of titles) await canvas.getByText(title).first().waitFor({ timeout: SLOW });
+    await page.getByRole('button', { name: 'Page', exact: true }).click();
+    await canvas.first().waitFor({ state: 'detached', timeout: 30_000 });
   });
 
   v.step(`Alice switches the space to the ${THEME} theme, for herself`, async () => {

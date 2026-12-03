@@ -12,6 +12,34 @@ function cssAttr(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+/** A call's node on the canvas: it stands for what was interpreted from the call, closed. */
+export const CALL_NODE = '.we-graph__node[data-type="origin"] .we-graph__card';
+
+/**
+ * Waits for a call's node, then opens each closed one by the caret in its corner, as a person does.
+ * What a call found is drawn only while its node is open. The view is fitted before each press and
+ * after the last: what opens may reach past the canvas, and a press on something outside it would
+ * scroll the canvas out from under the pointer. So would a pointer press on "Fit to view" while a
+ * parked call stage covers it, so that button is sent its click directly.
+ */
+export async function openCallNodes(page) {
+  const calls = page.locator('.we-graph__node[data-type="origin"]');
+  const fit = async () => {
+    await page.locator('.we-graph we-button[title="Fit to view"]').dispatchEvent('click');
+    // The camera travels to the fit.
+    await page.waitForTimeout(1_000);
+  };
+  await page.locator(CALL_NODE).first().waitFor({ timeout: SLOW });
+  for (let i = 0; i < (await calls.count()); i++) {
+    const open = calls.nth(i).getByRole('button', { name: 'Open', exact: true });
+    if (!(await open.count())) continue;
+    await fit();
+    await open.click();
+    await calls.nth(i).getByRole('button', { name: 'Close', exact: true }).waitFor({ timeout: 30_000 });
+  }
+  await fit();
+}
+
 /**
  * Opens a record into the inspector by pressing its card on the canvas. Found inside the canvas's own
  * element: the Interpretation panel lists the same title, earlier in the page. The canvas names no role
@@ -29,7 +57,8 @@ function cssAttr(value) {
  * `type` is the record's class, `data-type` on the node (`node.type`). The words in the header are
  * the kind, and `modelLabel` draws both `Task` and `TaskBlock` as "Task", so the header cannot tell
  * them apart. `carrying` is text only the wanted card has, when two cards of one class share a title.
- * `timeout` is the wait for the card; the suite's own test passes a short one.
+ * `timeout` is the wait for the card; the suite's own test passes a short one. A record a call found is
+ * inside that call's node, so the call nodes are opened when the card is not loose on the canvas.
  */
 export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW } = {}) {
   await page.getByRole('button', { name: 'Canvas', exact: true }).click();
@@ -40,6 +69,8 @@ export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW
   if (carrying) nodes = nodes.filter({ hasText: carrying });
   const card = nodes.first().locator('.we-graph__card');
   try {
+    await card.or(page.locator(CALL_NODE)).first().waitFor({ timeout });
+    if (!(await card.count())) await openCallNodes(page);
     await card.waitFor({ timeout });
   } catch (error) {
     const titles = await page

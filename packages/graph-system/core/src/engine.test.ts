@@ -268,6 +268,59 @@ function mutableSeed(initial: string[]): SeedSource & { rows: string[] } {
   return source;
 }
 
+describe('an open node whose expander answers from what the seed read', () => {
+  it('is asked again on a refresh, so what it shows keeps up', async () => {
+    const seed = mutableSeed(['seed-0']);
+    let held = [{ id: 'a', state: 'suggested' }];
+    const registry = new PluginRegistry({
+      seeds: [seed],
+      expanders: [
+        {
+          id: 'held',
+          kinds: ['entity'],
+          rereads: true,
+          async expand(request) {
+            return {
+              nodes: held.map((item) => ({
+                id: item.id,
+                kind: 'entity' as const,
+                type: 'Thing',
+                label: item.id,
+                data: { state: item.state },
+              })),
+              edges: held.map((item) => ({
+                id: `${request.id}->${item.id}`,
+                source: request.id,
+                target: item.id,
+                type: 'contains',
+              })),
+            };
+          },
+        },
+      ],
+      layouts,
+    });
+    const engine = engineWith({ seeds: { source: 'test' }, layout: { type: 'grid' } }, registry);
+    await engine.start();
+    await engine.expand('seed-0');
+
+    held = [
+      { id: 'a', state: 'kept' },
+      { id: 'b', state: 'suggested' },
+    ];
+    await engine.refresh();
+
+    expect(engine.store.node('a')?.data?.state).toBe('kept');
+    expect(engine.store.hasNode('b')).toBe(true);
+
+    held = [{ id: 'b', state: 'suggested' }];
+    await engine.refresh();
+
+    expect(engine.store.hasNode('a')).toBe(false);
+    expect(engine.expansion.isExpanded('seed-0')).toBe(true);
+  });
+});
+
 describe('refreshing keeps the graph the user is looking at', () => {
   it('adds a new row without disturbing what is already placed', async () => {
     const seed = mutableSeed(['seed-0', 'seed-1']);

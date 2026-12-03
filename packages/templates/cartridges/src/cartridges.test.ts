@@ -723,6 +723,23 @@ describe('the Coasys cartridge', () => {
       );
     });
 
+    // The inspector's delete would take the record with it, and a call's node only stands for what the
+    // call holds.
+    it("opens a card in the inspector, and not a call's node", () => {
+      const graph = findNode(canvasPane, (n) => n.type === 'GraphView')!;
+      const { onNodeClick } = graph.props as { onNodeClick: { $if: { condition: unknown } } };
+      const pressed = (kind: string) => at([], { view: 'canvas' }, { event: { kind } })(onNodeClick.$if.condition);
+      expect(pressed('entity')).toBe(true);
+      expect(pressed('cluster')).toBe(false);
+    });
+
+    // Page and Canvas swap the whole pane, and the calls somebody opened are theirs to find again.
+    it('keeps which calls are open across a switch of mode', () => {
+      expect((canvasPane.$localState as Record<string, { persist?: string }>).callsOpen.persist).toBe(
+        'coasys.canvas.callsOpen',
+      );
+    });
+
     /*
       Pressing a node of the map only opened the inspector, so the map stayed lit for whatever the tree
       had chosen and the tree lit nothing new. It moves the focus now, as the tree does, and the tree

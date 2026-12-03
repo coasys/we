@@ -418,6 +418,92 @@ describe('manual layout', () => {
   });
 });
 
+describe('manual layout — a node that says what it holds', () => {
+  const size = { width: 200, height: 140 };
+  const visible = { x: 0, y: 0, width: 1000, height: 600 };
+  const layout = () => manualLayout({ size, margin: 48 });
+  const holder = (id: string, holds: number): GraphNode => ({ ...node(id, { holds }), kind: 'cluster' });
+  const contains = (source: string, target: string): GraphEdge => ({
+    id: `${source}->${target}`,
+    source,
+    target,
+    type: 'contains',
+  });
+  const apart = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height;
+  const idsOf = (of: string, count: number) => Array.from({ length: count }, (_, i) => `${of}${i}`);
+
+  /** Two holders parked, then both opened — the order a canvas meets them in. */
+  function opened(first: number, second: number, others: GraphNode[] = []) {
+    const run = layout();
+    const closed = [holder('a', first), holder('b', second), ...others];
+    const before = run.init(input(closed, [], { visible }));
+    const inside = [...idsOf('a', first), ...idsOf('b', second)];
+    const after = run.init(
+      input(
+        [...closed, ...inside.map((id) => node(id))],
+        inside.map((id) => contains(id[0]!, id)),
+        { previous: before.positions, visible },
+      ),
+    );
+    return (id: string) => after.positions.get(id)!;
+  }
+
+  it('lists what it holds in one column directly below it', () => {
+    const at = opened(3, 2);
+
+    for (const id of idsOf('a', 3)) expect(at(id).x).toBe(at('a').x);
+    expect(at('a0').y).toBe(at('a').y + 140 + 24);
+    expect(at('a1').y).toBe(at('a0').y + 140 + 24);
+    for (const id of idsOf('b', 2)) expect(at(id).x).toBe(at('b').x);
+    expect(at('b').x).not.toBe(at('a').x);
+  });
+
+  it('reads no column into a record that merely has a field of that name', () => {
+    const record = node('a', { holds: 2 });
+    const at = layout().init(
+      input([record, node('a0'), node('a1')], [contains('a', 'a0'), contains('a', 'a1')], { visible }),
+    ).positions;
+
+    expect(at.get('a0')!.x).not.toBe(at.get('a1')!.x);
+  });
+
+  it('keeps the tray out of the room its column will take', () => {
+    // Enough loose cards to fill the rows under both holders.
+    const loose = idsOf('loose', 12);
+    const at = opened(
+      3,
+      3,
+      loose.map((id) => node(id)),
+    );
+
+    for (const id of idsOf('a', 3)) expect(at(id).x).toBe(at('a').x);
+    for (const other of loose) {
+      for (const id of [...idsOf('a', 3), ...idsOf('b', 3)]) expect(apart(at(other), at(id))).toBe(true);
+    }
+  });
+
+  it('is parked where its column is clear of a card somebody placed', () => {
+    const free = layout()
+      .init(input([holder('a', 2)], [], { visible }))
+      .positions.get('a')!;
+    // Two rows under where it would have gone: clear of the node, in the way of what it holds.
+    const placed = node('placed', { x: free.x, y: free.y + 2 * 164 });
+    const moved = layout()
+      .init(input([placed, holder('a', 2)], [], { visible }))
+      .positions.get('a')!;
+
+    expect(moved.x).not.toBe(free.x);
+  });
+
+  it('lists more than a column of fields would try', () => {
+    const at = opened(15, 1);
+
+    for (const id of idsOf('a', 15)) expect(at(id).x).toBe(at('a').x);
+    expect(at('a14').y).toBe(at('a').y + 15 * 164);
+  });
+});
+
 describe('pinning across deterministic layouts', () => {
   it('leaves a user-pinned node where it was put', () => {
     const previous = new Map([['a', { x: 999, y: 999, fixed: true }]]);
