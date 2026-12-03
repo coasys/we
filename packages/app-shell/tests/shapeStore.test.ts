@@ -191,6 +191,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.shapesLoaded()).toBe(true);
   });
 
+  it('stops naming the last space’s models the moment the space changes, before the new read starts', async () => {
+    const store = mount();
+    await flush();
+    expect(store.spaceShapes().map((s) => s.name)).toContain('Sighting');
+    gates.set('orchard', new Promise(() => {}));
+    models.set('orchard', []);
+
+    // Read straight after the switch, before anything has had a turn: a query run first asked the
+    // new space for the old space's models, and was told they were not available.
+    setDataset(space('orchard'));
+    expect(store.spaceShapes()).toEqual([]);
+    expect(store.shapesLoaded()).toBe(false);
+
+    await flush();
+    expect(store.spaceShapes()).toEqual([]);
+    expect(store.shapesLoaded()).toBe(false);
+  });
+
   it('closes a pristine new draft at once, and asks once something is written', async () => {
     const store = mount();
     await flush();

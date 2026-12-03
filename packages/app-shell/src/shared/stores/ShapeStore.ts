@@ -310,8 +310,29 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   // Every write skips a value the signal already holds, so a reader wakes only for a change.
   const signal = <T>(initial: T) => distinctSignal(reactivity, initial);
 
-  const [spaceShapes, setSpaceShapes] = signal<SpaceShapeView[]>([]);
-  const [shapesLoaded, setShapesLoaded] = signal(false);
+  const [loadedShapes, setLoadedShapes] = signal<SpaceShapeView[]>([]);
+  const [shapesDone, setShapesDone] = signal(false);
+  /*
+    The dataset the shapes above were read for. Every read of them goes through it: the list and
+    "loaded" belong to the space they were read in, and a switch makes them the old space's at once.
+    Without it they stayed the last space's until the new read began — and whichever ran first after
+    a switch, a query or the effect that starts that read, decided whether a template asked the new
+    space for the old space's models (four "Model … is not available in this dataset" toasts on
+    joining a space from a space with conversation classes). The dataset store keys its entities the
+    same way (`entitiesReadFor`).
+  */
+  const [shapesReadFor, setShapesReadFor] = signal<string | null>(null);
+  const NO_SHAPES: SpaceShapeView[] = [];
+  const readForCurrent = () => shapesReadFor() === (datasetStore.currentDataset()?.id ?? null);
+  const spaceShapes = memo<SpaceShapeView[]>(() => (readForCurrent() ? loadedShapes() : NO_SHAPES));
+  const shapesLoaded = memo(() => shapesDone() && readForCurrent());
+  /** Publish what a load found, for the dataset it was read in. */
+  const setSpaceShapes = (views: SpaceShapeView[], uuid: string | undefined) =>
+    batch(() => {
+      setLoadedShapes(views);
+      setShapesReadFor(uuid ?? null);
+    });
+  const setShapesLoaded = setShapesDone;
   const [shapeDraft, setShapeDraft] = signal<ShapeDraft | null>(null);
 
   /**
@@ -497,7 +518,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const current = () => loadIsLatest() && untrack(datasetStore.currentDataset)?.id === uuid;
     if (!ports || !dataset || !datasetStore.isWeSpace()) {
       batch(() => {
-        setSpaceShapes([]);
+        setSpaceShapes([], uuid);
         setShapesLoaded(true);
       });
       return;
@@ -538,10 +559,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
         totalMs: Math.round(platform.elapsed() - started),
         sincePageStartMs: Math.round(platform.elapsed()),
       });
-      if (current()) setSpaceShapes(views);
+      if (current()) setSpaceShapes(views, uuid);
     } catch (err) {
       console.error('ShapeStore: loading space shapes failed', err);
-      if (current()) setSpaceShapes([]);
+      if (current()) setSpaceShapes([], uuid);
     } finally {
       if (current()) setShapesLoaded(true);
     }
