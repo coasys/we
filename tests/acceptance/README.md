@@ -101,7 +101,8 @@ cli ─ runner ─┬─ local world: identity-store (temp database), executors,
 
 Linux with Xvfb, `dbus-run-session` and (for `vault: 'os'`) `gnome-keyring`. Then:
 
-1. An ad4m checkout at the commit WE pins (`node scripts/ad4m-pin.mjs --commit`), with:
+1. An ad4m checkout at the commit WE pins (`node scripts/ad4m-pin.mjs --commit`). In that
+   checkout's root:
 
    ```sh
    cargo build --release -p ad4m -p identity-store --bin ad4m-executor --bin identity-store
@@ -113,7 +114,7 @@ Linux with Xvfb, `dbus-run-session` and (for `vault: 'os'`) `gnome-keyring`. The
    steps in order.
 
 2. The Electron app, for the Coasys seed, starting that checkout's executor, and the custody
-   sidecar's harness build (`crates/custody/README.md`):
+   sidecar's harness build (`crates/custody/README.md`). Back in the WE repository root:
 
    ```sh
    export AD4M_REPO=<ad4m> WE_SEED=seeds/coasys.seed.json
