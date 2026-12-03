@@ -14,6 +14,7 @@ import {
   buildValidationContext,
   bundleThemes,
   evaluateExpression,
+  expandViewSlots,
   listFunctions,
   parseExpression,
   readBundle,
@@ -47,7 +48,7 @@ import {
   dnaCrumbs,
   OTHER_CLASSES,
 } from './coasys/space/dna.ts';
-import { callPath, groupPath, personPath, SELECTED_EXPR } from './coasys/space/paths.ts';
+import { callPath, groupPath, personPath, SELECTED_EXPR, VIEW_PARAM } from './coasys/space/paths.ts';
 import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
@@ -637,14 +638,14 @@ describe('the Coasys cartridge', () => {
       expect(at(['record'], { kind: 'task', id: 't1', view: 'canvas' })(condition)).toBe(false);
     });
 
-    it('is carried by every navigation the tree makes, so choosing another thing stays on the canvas', () => {
+    it('is kept by the host on every navigation inside the space, so choosing another thing stays on the canvas', () => {
+      // The space template names the mode, and the host carries it (`withKeptParams` in the app shell);
+      // the tree's links carry nothing themselves, so one written anywhere keeps the mode too.
+      expect(coasys.spaceTemplate.meta.keepParams).toEqual([VIEW_PARAM]);
       const evaluate = at([], { view: 'canvas' });
-      expect(evaluate({ $: callPath("'c9'") })).toBe(
-        '/space/s1/record/CollectionBlock?kind=call&id=c9&call=c9&view=canvas',
-      );
-      expect(evaluate({ $: personPath("'did:ada'") })).toBe('/space/s1/person?did=did:ada&view=canvas');
-      expect(evaluate({ $: groupPath('calls') })).toBe('/space/s1/calls?view=canvas');
-      expect(at([], {})({ $: groupPath('calls') })).toBe('/space/s1/calls');
+      expect(evaluate({ $: callPath("'c9'") })).toBe('/space/s1/record/CollectionBlock?kind=call&id=c9&call=c9');
+      expect(evaluate({ $: personPath("'did:ada'") })).toBe('/space/s1/person?did=did:ada');
+      expect(evaluate({ $: groupPath('calls') })).toBe('/space/s1/calls');
     });
 
     /*
@@ -1238,7 +1239,7 @@ describe('the Coasys cartridge', () => {
             { view: 'canvas', kind: 'call', id: 'c1' },
             { local: { focusCall: [{ title: 'Standup' }] } },
           ),
-        ).toEqual([{ label: 'Calls', to: '/space/s1/calls?view=canvas' }, { label: 'Standup' }]);
+        ).toEqual([{ label: 'Calls', to: '/space/s1/calls' }, { label: 'Standup' }]);
         expect(trailAt(canvasPane, [], { view: 'canvas' })).toEqual([{ label: 'Canvas' }]);
       });
     });
@@ -1535,7 +1536,11 @@ describe('the Coasys space chat: one mount for the channel on screen', () => {
     `when` holds.
   */
   const FEED = 'ad4m://obj/feed';
-  const chatRoute = spaceRoutes.find((route) => route.path === '/')!;
+  // Expanded as the host expands it, with no view installed: what the template draws itself.
+  const chatRoute = expandViewSlots(
+    spaceRoutes.find((route) => route.path === '/')!,
+    [],
+  );
 
   type CurrentSpace = { root: string } | null;
   const evaluate = (source: string, currentSpace: CurrentSpace) =>

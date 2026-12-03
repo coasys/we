@@ -65,7 +65,13 @@ import {
   VIEW_BOUNDARY_ATTR,
   VIEW_BOUNDARY_NAME_ATTR,
 } from '@we/schema-shared';
-import { applyThemeVars, clearThemeVars, setDisplayPreferences, setThemeLive } from '@we/schema-shared';
+import {
+  applyThemeVars,
+  clearThemeVars,
+  expandViewSlots,
+  setDisplayPreferences,
+  setThemeLive,
+} from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
 import { leavePrompt } from '@we/template-shell';
@@ -233,7 +239,8 @@ function mount(name: string, width: number, scale?: number): void {
       createComponent(BlockHostProvider, {
         person,
         get children() {
-          return RenderSchema({ node: scenario.node, stores: bag, registry } as never) as never;
+          // View slots expanded as the host expands them, with no view installed: what the template draws.
+          return RenderSchema({ node: expandViewSlots(scenario.node, []), stores: bag, registry } as never) as never;
         },
       }),
     host,

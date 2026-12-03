@@ -30,6 +30,12 @@ export type NavigateOptions = {
    * a different query is a different place. For going to what a page draws with nothing in its query.
    */
   fresh?: boolean;
+  /**
+   * `false` leaves behind the parameters the space keeps across navigation (`meta.keepParams`, a
+   * reader's view choices) — for a link that means to change how the space is looked at, such as one
+   * out of a canvas mode onto a record's own page. See `withKeptParams`.
+   */
+  keep?: boolean;
 } & Record<string, unknown>;
 
 /** `to` resolved from `here`, for a router whose template root is `root` segments deep. */
@@ -82,7 +88,7 @@ export function navigationTarget(
   here: string,
   root: number,
 ): { path: string; fresh: boolean; routerOptions: Record<string, unknown> | undefined } {
-  const { query, base, fresh, ...routerOptions } = options ?? {};
+  const { query, base, fresh, keep: _keep, ...routerOptions } = options ?? {};
   const resolved = resolveNavigation(to, here, root, base);
   const written = query && typeof query === 'object' ? queryString(query) : '';
   return {

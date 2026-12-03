@@ -198,7 +198,7 @@ export function createRouteStore({
     const remembered =
       !fresh && !path.includes('?') && rememberedSearch.has(path) ? `${path}${rememberedSearch.get(path)}` : path;
     // How the reader is looking at the space comes along, wherever in it they go.
-    const target = withKeptParams(remembered, here, untrack(params), keptParams);
+    const target = options?.keep === false ? remembered : withKeptParams(remembered, here, untrack(params), keptParams);
 
     router.go(target, routerOptions);
   }

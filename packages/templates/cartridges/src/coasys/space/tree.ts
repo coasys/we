@@ -29,7 +29,6 @@ import {
   ROW_ID,
   SELECTED_EXPR,
   showDna,
-  withView,
 } from './paths.ts';
 
 /**
@@ -571,14 +570,14 @@ const onSelect: SchemaProp = [
           .map((p) => `'group|${p}'`)
           .join(', ')}]`,
       },
-      then: { $invoke: 'navigation.navigate', args: [{ $: withView(`navigation.spacePath + '/' + ${ROW_ID}`) }] },
+      then: { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + '/' + ${ROW_ID}` }] },
     },
   },
   // The flows page shows every flow until one is chosen, so choosing the group closes the one open.
   {
     $if: {
       condition: { $: "event.detail.value == 'group|workflows'" },
-      then: { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
+      then: { $invoke: 'navigation.navigate', args: [{ $: FLOWS_PAGE }] },
     },
   },
   // Social DNA is the vocabulary map: over the canvas in Canvas mode, its own page in Page mode.
@@ -605,7 +604,7 @@ const onSelect: SchemaProp = [
       condition: { $: "startsWith(event.detail.value, 'workflow|')" },
       then: {
         $invoke: 'navigation.navigate',
-        args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { flow: ${ROW_ID} } }` }],
+        args: [{ $: FLOWS_PAGE }, { $: `{ query: { flow: ${ROW_ID} } }` }],
       },
     },
   },
@@ -620,7 +619,7 @@ const onSelect: SchemaProp = [
       condition: { $: "startsWith(event.detail.value, 'run|')" },
       then: {
         $invoke: 'navigation.navigate',
-        args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }` }],
+        args: [{ $: FLOWS_PAGE }, { $: `{ query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }` }],
       },
     },
   },

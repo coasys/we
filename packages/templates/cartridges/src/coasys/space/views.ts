@@ -4,7 +4,7 @@ import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, WORKFLOW, workflowsPage } fro
 import { viewBar } from './bar.ts';
 import { groupRoutes } from './groups.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
-import { CHANNEL, groupPath, IN_ROOT_EXPR, ROOT_KNOWN_EXPR } from './paths.ts';
+import { CHANNEL, CHANNEL_EXPR, groupPath, IN_ROOT_EXPR, ROOT_KNOWN_EXPR, SPACE_SUBJECT, viewSlot } from './paths.ts';
 import { personRoute } from './person.ts';
 import { dnaRoute } from './socialDna.ts';
 import { LATEST_CALLS } from './tree.ts';
@@ -240,22 +240,28 @@ const chatRoute: RouteSchema = {
       ],
       { $: `!(${ROOT_KNOWN_EXPR}) ? '' : (${IN_ROOT_EXPR}) ? 'chats-circle' : 'hash'` },
     ),
-    {
-      // One mount: which of the two this channel is, is decided once the root is known — see
-      // `ROOT_KNOWN_EXPR`.
-      type: '$if',
-      props: {
-        condition: { $: ROOT_KNOWN_EXPR },
-        then: {
-          type: '$if',
-          props: {
-            condition: { $: IN_ROOT_EXPR },
-            then: rootFeed,
-            else: subChannelChat,
+    viewSlot(
+      'channel',
+      'Channel',
+      { subject: 'record', entity: 'CollectionBlock', kind: 'channel' },
+      `{ type: 'record', entity: 'CollectionBlock', kind: 'channel', id: ${CHANNEL_EXPR} }`,
+      {
+        // One mount: which of the two this channel is, is decided once the root is known — see
+        // `ROOT_KNOWN_EXPR`.
+        type: '$if',
+        props: {
+          condition: { $: ROOT_KNOWN_EXPR },
+          then: {
+            type: '$if',
+            props: {
+              condition: { $: IN_ROOT_EXPR },
+              then: rootFeed,
+              else: subChannelChat,
+            },
           },
         },
       },
-    },
+    ),
   ],
 };
 
@@ -281,11 +287,11 @@ const workflowsRoute: RouteSchema = {
       ],
       'flow-arrow',
     ),
-    {
+    viewSlot('flows', 'Flows', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto' },
       children: [workflowsPage({ pt: '500', pb: '600' }, ADDRESS_FLOW)],
-    },
+    }),
   ],
 };
 

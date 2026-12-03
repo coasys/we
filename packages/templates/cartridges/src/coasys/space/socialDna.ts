@@ -25,7 +25,7 @@ import {
   POLICY_RULES,
 } from './dna.ts';
 import { detail, glyph, grid, tile } from './groups.ts';
-import { dnaPage, groupPath, inspect } from './paths.ts';
+import { dnaPage, groupPath, inspect, SPACE_SUBJECT, viewSlot } from './paths.ts';
 
 /**
  * Social DNA as a page — what the tree's Social DNA rows open in Page mode, as every other group row
@@ -296,7 +296,7 @@ export const dnaRoute: RouteSchema = {
   $queries: CLASS_QUERIES,
   children: [
     viewBar(dnaCrumbs(), 'dna', [editDna]),
-    {
+    viewSlot('dna', 'Social DNA', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500', gap: '600' },
       children: [
@@ -316,6 +316,6 @@ export const dnaRoute: RouteSchema = {
         classPage,
         policySection,
       ],
-    },
+    }),
   ],
 };
