@@ -96,7 +96,7 @@ describe('the AD4M identity port', () => {
           head,
           fork: null,
           storeBehind: { since: 1_700_000_000, seq: 0 },
-          store: { url: 'https://store.example', trusted: true },
+          store: null,
         } satisfies IdentityStatus,
         devices: [
           {

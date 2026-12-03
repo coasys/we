@@ -316,6 +316,10 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.executorOnServer": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.unsupportedCapabilities": {
       "group": "runtime-admin",
       "kind": "state"
@@ -2831,6 +2835,57 @@
       "kind": "action"
     },
     "deviceStore.revoke": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.canSwitch": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.servers": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.servingRole": {
+      "wiring": true
+    },
+    "deviceStore.servingProblem": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.sessionEnded": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.serverAddress": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.serverError": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.serverBusy": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.setServerAddress": {
+      "group": "devices",
+      "kind": "action",
+      "ambient": true
+    },
+    "deviceStore.refreshServers": {
+      "wiring": true
+    },
+    "deviceStore.addServer": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.serveFrom": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.removeServer": {
       "group": "devices",
       "kind": "action"
     },

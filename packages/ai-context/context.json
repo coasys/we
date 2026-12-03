@@ -7113,19 +7113,54 @@
         },
         "error": {
           "type": "string"
+        },
+        "canSwitch": {
+          "type": "boolean"
+        },
+        "servers": {
+          "type": "array",
+          "properties": ["id", "name", "subtitle", "icon", "current", "canRemove"]
+        },
+        "servingProblem": {
+          "type": "string"
+        },
+        "sessionEnded": {
+          "type": "object",
+          "properties": ["reason", "id", "name", "message"]
+        },
+        "serverAddress": {
+          "type": "string"
+        },
+        "serverError": {
+          "type": "string"
+        },
+        "serverBusy": {
+          "type": "boolean"
         }
       },
-      "actions": ["addDevice", "unlink", "revoke"],
+      "actions": ["addDevice", "unlink", "revoke", "setServerAddress", "addServer", "serveFrom", "removeServer"],
       "groups": {
         "addDevice": "devices",
+        "addServer": "devices",
         "canManage": "devices",
+        "canSwitch": "devices",
         "devices": "devices",
         "devicesLoaded": "devices",
         "error": "devices",
+        "removeServer": "devices",
         "revoke": "devices",
+        "serveFrom": "devices",
+        "serverAddress": "devices",
+        "serverBusy": "devices",
+        "serverError": "devices",
+        "servers": "devices",
+        "servingProblem": "devices",
+        "sessionEnded": "devices",
+        "setServerAddress": "devices",
         "unlink": "devices"
       },
-      "needsArgs": ["unlink", "revoke"]
+      "ambient": ["setServerAddress"],
+      "needsArgs": ["unlink", "revoke", "setServerAddress", "serveFrom", "removeServer"]
     },
     {
       "name": "editorStore",
@@ -7791,6 +7826,9 @@
         "canConfigureExecutor": {
           "type": "boolean"
         },
+        "executorOnServer": {
+          "type": "boolean"
+        },
         "unsupportedCapabilities": {
           "type": "array",
           "properties": ["name", "firstSeen"]
@@ -7912,6 +7950,7 @@
         "executorConfigFile": "runtime-admin",
         "executorConfigRows": "runtime-admin",
         "executorLogTail": "runtime-admin",
+        "executorOnServer": "runtime-admin",
         "executorRestartPending": "runtime-admin",
         "exportDatabase": "runtime-admin",
         "importDatabase": "runtime-admin",
