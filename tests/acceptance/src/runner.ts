@@ -105,11 +105,13 @@ async function runOne(scenario: Scenario, options: RunOptions): Promise<Scenario
           await run();
           step.passed = true;
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          // A failure's later lines are what the window showed: not kept for a step that shows a secret.
+          // A failure can quote the window, on its first line too, and a secret can be on screen before
+          // the ledger has it: nothing of the message is kept for a step that shows one.
           step.error = stepOptions.shows
-            ? `${message.split('\n')[0]} (the rest is not kept: the screen showed ${stepOptions.shows})`
-            : message;
+            ? `its message is not kept: the screen showed ${stepOptions.shows}`
+            : error instanceof Error
+              ? error.message
+              : String(error);
           throw new StepFailure(name, checks, step.error);
         } finally {
           step.ms = Date.now() - begun;
@@ -149,14 +151,20 @@ async function runOne(scenario: Scenario, options: RunOptions): Promise<Scenario
   // Everything the scenario touched: the world's logs and data folders, and the report artefacts.
   const scan = await secrets.scan([...(world ? world.scanPaths() : []), dir], allowances);
   // A report artefact that holds a secret is not kept: the scan says where it was, not what.
-  const withheld = [...new Set(scan.findings.map((f) => f.where).filter((where) => where.startsWith(dir + sep)))];
-  for (const file of withheld) rmSync(file, { force: true });
+  const found = scan.findings.map((f) => f.where).filter((where) => where.startsWith(dir + sep));
+  const withheld = withholdArtefacts(found, steps, dir);
   writeFileSync(join(dir, 'scan.json'), JSON.stringify({ secrets: secrets.labels(), withheld, ...scan }, null, 2));
   if (scan.findings.length && !failure) {
     const first = scan.findings[0];
     failure = `the secret "${first.label}" (${first.kind}) was found in ${first.where} at byte ${first.offset}${
       scan.findings.length > 1 ? `, and ${scan.findings.length - 1} more (scan.json)` : ''
     }`;
+  }
+  if (!failure && scan.unread.length) {
+    const [first] = scan.unread;
+    failure = `the scan could not read ${first.where} (${first.code})${
+      scan.unread.length > 1 ? `, and ${scan.unread.length - 1} more (scan.json)` : ''
+    }, so it proves nothing`;
   }
   if (!failure && scan.files === 0) failure = 'the scan read no file, so it proves nothing';
   if (world && !failure) rmSync(world.dir, { recursive: true, force: true });
@@ -226,6 +234,25 @@ async function keepScreen(
     writeFileSync(join(dir, `${base}.txt`), texts.join('\n\n'));
     step.text = `${base}.txt`;
   }
+}
+
+/**
+ * Removes each artefact the scan found a secret in, and answers what it removed. A step's screenshot
+ * shows what its text says and the scan cannot read pixels, so a step with one of them found loses
+ * both.
+ */
+function withholdArtefacts(found: string[], steps: StepResult[], dir: string): string[] {
+  const removed = new Set(found);
+  for (const step of steps) {
+    const kept = [step.screenshot, step.text].flatMap((name) => (name ? [join(dir, name)] : []));
+    if (!kept.some((file) => removed.has(file))) continue;
+    for (const file of kept) removed.add(file);
+    delete step.screenshot;
+    delete step.text;
+    step.withheld = 'the scan found a secret in the window text';
+  }
+  for (const file of removed) rmSync(file, { force: true });
+  return [...removed];
 }
 
 function writeReport(summary: RunSummary, out: string) {

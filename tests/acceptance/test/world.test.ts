@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { type AddressInfo, createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { assertPortFree } from '../src/drivers/desktop.ts';
 import { xwdToPng } from '../src/drivers/display.ts';
@@ -12,6 +14,7 @@ import { HarnessLink } from '../src/drivers/harnessLink.ts';
 import { resolveCheckout } from '../src/world/checkout.ts';
 import { languageAddress } from '../src/world/local.ts';
 import { Endpoints, hostName, isProduction, NAMES } from '../src/world/names.ts';
+import { rpc } from '../src/world/rpc.ts';
 
 describe('names and origins', () => {
   it('gives every service a .test name of its own', () => {
@@ -31,6 +34,9 @@ describe('names and origins', () => {
     expect(isProduction('https://store.coasys.org/v1/log')).toBe(true);
     expect(isProduction('https://coasys.id/o#offer')).toBe(true);
     expect(isProduction('https://eu.app.coasys.org')).toBe(true);
+    // The same host written fully qualified, with the root's dot.
+    expect(isProduction('https://store.coasys.org./v1/log')).toBe(true);
+    expect(isProduction('https://coasys.id./o')).toBe(true);
     expect(isProduction('http://127.0.0.1:4000')).toBe(false);
     expect(isProduction('https://notcoasys.id')).toBe(false);
     const endpoints = new Endpoints();
@@ -120,6 +126,44 @@ describe('the harness link', () => {
       await link.close();
     }
   });
+
+  it('refuses a greeting that is not an object, and goes on', async () => {
+    const link = await HarnessLink.listen();
+    try {
+      for (const [n, line] of ['null', '7', 'not json'].entries()) {
+        const socket = createConnection(link.port, '127.0.0.1');
+        socket.write(`${line}\n`);
+        await new Promise((r) => socket.once('close', r));
+        expect(link.refused).toBe(n + 1);
+      }
+    } finally {
+      await link.close();
+    }
+  });
+
+  it('closes a connection that never greets', async () => {
+    const link = await HarnessLink.listen(50);
+    try {
+      const silent = createConnection(link.port, '127.0.0.1');
+      await new Promise((r) => silent.once('close', r));
+      expect(link.refused).toBe(1);
+    } finally {
+      await link.close();
+    }
+  });
+
+  it('closes while a connection that has not greeted is open', async () => {
+    const link = await HarnessLink.listen();
+    const silent = createConnection(link.port, '127.0.0.1');
+    await new Promise((r) => silent.once('connect', r));
+    const gone = new Promise((r) => silent.once('close', r));
+    // Dialled after it, so the link has taken the silent one once this one is greeted.
+    const app = await dial(link, link.token);
+    await link.connected(5000);
+    await link.close();
+    await gone;
+    app.destroy();
+  });
 });
 
 describe('the checkout', () => {
@@ -180,5 +224,36 @@ describe('the Electron launcher port', () => {
     await expect(assertPortFree(port)).rejects.toThrow(`port ${port} is held`);
     await new Promise((r) => holder.close(r));
     await expect(assertPortFree(port)).resolves.toBeUndefined();
+  });
+});
+
+describe('a call to an executor', () => {
+  it('leaves no timer behind when the connection closes without an answer', async () => {
+    // A WebSocket server that takes the call and hangs up.
+    const server = createHttpServer();
+    server.on('upgrade', (request, socket) => {
+      const accept = createHash('sha1')
+        .update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest('base64');
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+      socket.once('data', () => socket.destroy());
+    });
+    server.listen(0, '127.0.0.1');
+    await new Promise((r) => server.once('listening', r));
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      await expect(rpc(url, '', 'agent.status')).rejects.toThrow('the connection closed');
+      const at = set.mock.calls.findIndex((call) => call[1] === 120_000);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(cleared).toHaveBeenCalledWith(set.mock.results[at].value);
+    } finally {
+      set.mockRestore();
+      cleared.mockRestore();
+      server.close();
+    }
   });
 });

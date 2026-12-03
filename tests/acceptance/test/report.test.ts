@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -81,7 +81,7 @@ describe('what the runner publishes', () => {
       }),
     );
     expect(result.outcome).toBe('failed');
-    expect(result.steps[0].error).toContain('the screen showed the 12 words');
+    expect(result.steps[0].error).toBe('its message is not kept: the screen showed the 12 words');
     for (const word of WORDS) expect(published).not.toMatch(new RegExp(`\\b${word}\\b`));
   });
 
@@ -149,6 +149,41 @@ describe('what the runner publishes', () => {
     const scan = JSON.parse(readFileSync(join(dir, 'scan.json'), 'utf8'));
     expect(scan.withheld).toEqual([join(dir, 'leak.txt')]);
     for (const file of readdirSync(dir)) expect(readFileSync(join(dir, file), 'utf8')).not.toContain(PASSPHRASE);
+  });
+
+  it('removes the screenshot with the window text that held a secret', async () => {
+    // A step that should have declared `shows` and did not.
+    screenText = `You typed ${PASSPHRASE}`;
+    const { out, result } = await runOne(
+      scenario('undeclared', async (ctx) => {
+        await ctx.launchDesktop({ name: 'a' });
+        ctx.worldBuilt();
+        ctx.secrets.add('passphrase', 'the custody passphrase', PASSPHRASE);
+        await ctx.step('types it', [], async () => {});
+      }),
+    );
+    expect(result.outcome).toBe('failed');
+    expect(result.steps[0].withheld).toBe('the scan found a secret in the window text');
+    expect(result.steps[0].screenshot).toBeUndefined();
+    expect(result.steps[0].text).toBeUndefined();
+    const dir = join(out, 'undeclared');
+    expect(readdirSync(dir).sort()).toEqual(['notes.txt', 'scan.json']);
+    const scan = JSON.parse(readFileSync(join(dir, 'scan.json'), 'utf8'));
+    expect(scan.withheld.sort()).toEqual([join(dir, '01-types-it.png'), join(dir, '01-types-it.txt')]);
+  });
+
+  // Root reads a file whatever its mode says.
+  it.skipIf(process.getuid?.() === 0)('fails a scenario when the scan could not read a file', async () => {
+    chmodSync(join(worldDir, 'app.log'), 0o000);
+    writeFileSync(join(worldDir, 'other.log'), 'started\n');
+    const { result } = await runOne(
+      scenario('unreadable', async (ctx) => {
+        ctx.worldBuilt();
+        await ctx.step('a step', [], async () => {});
+      }),
+    );
+    expect(result.outcome).toBe('failed');
+    expect(result.reason).toContain(`could not read ${join(worldDir, 'app.log')} (EACCES)`);
   });
 
   it("removes the world's folder after a passing scenario and keeps it after a failing one", async () => {

@@ -62,21 +62,25 @@ cli ─ runner ─┬─ local world: identity-store (temp database), executors,
 - **The secret ledger** (`src/secrets.ts`): every secret a scenario sees — the words, the
   passphrase, the account password, the offer link — goes into the ledger. After the scenario, the
   scanner looks for each in every form a file could hold it (as typed, base64, hex, JSON) in the
-  world's logs and data folders and the window text kept for each step. The 12 words are found as
+  world's logs and data folders, in the shared test language folders its executors write to, and in
+  the window text kept for each step. A file or folder it cannot read fails the scenario, as a
+  finding does. The 12 words are found as
   any run of four of them in the phrase's order with anything but letters between them (spaces,
   newlines, the numbers a screen puts beside them); a single word is not a finding. A finding fails
   the scenario. The scan reads bytes, not pixels, so it cannot read a screenshot: a step that ends on
-  or passes through a screen with a secret on it (the words, the offer link) declares `shows`, and
-  then keeps no screenshot and no window text, whether it passes or fails; the report says why.
-  `test/rules.test.ts` fails a step that reaches such a screen without `shows`.
+  or passes through a screen with a secret on it (the words, the two checked, the offer link)
+  declares `shows`, and then keeps no screenshot and no window text, whether it passes or fails; the
+  report says why. `test/rules.test.ts` fails a step that reaches such a screen without `shows`.
 - **The report** (`results/<time>/`, or `--out`): `summary.md` and `report.json`, and per scenario
   a screenshot and the window text after each step that does not declare `shows`, its notes and its
   scan.
   The report is what a run publishes, so every secret in the ledger is redacted from a failure
-  before the report, the console or an issue holds it. A step that shows a secret keeps only the
-  first line of its failure, not the window text after it. A kept file in which the scan finds a
-  secret is removed, and `scan.json` says where it was. The world's own folder (logs, data folders)
-  is removed when a scenario passes and kept, named in its notes, when it fails.
+  before the report, the console or an issue holds it. A step that shows a secret keeps nothing of
+  its failure's message, which can quote the screen. A kept file in which the scan finds a secret is
+  removed, with the same step's screenshot when it is the window text, and `scan.json` says what was
+  removed. The world's own folder (logs, data folders) is removed when a scenario passes and kept,
+  named in its notes, when it fails. What the world's processes print goes to its logs only, never
+  to the console.
 
 ## The scenarios
 
@@ -85,7 +89,7 @@ cli ─ runner ─┬─ local world: identity-store (temp database), executors,
 | Scenario                                                                                                                                | State                                                                                                                                                                                                                                                                                                |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `make-an-identity`                                                                                                                      | On. Desktop first run: an account, "Make my identity here", the 12 words, two checked (a wrong answer refused), a passphrase (a short one refused), the identity ready as d1; then Settings shows this computer as d1 and the key log's first event; only the identity window ran the identity flow. |
-| `make-an-identity-os-vault`                                                                                                             | On. The same first run with the session's Secret Service as the vault (`vault: 'os'`), and a check that the custody item rests there, not in a file.                                                                                                                                                 |
+| `make-an-identity-os-vault`                                                                                                             | On. The same first run with the session's Secret Service as the vault (`vault: 'os'`), and a check that the Secret Service holds the identity's item and no file does.                                                                                                                               |
 | `add-and-revoke-a-device`                                                                                                               | On. After the first run, a server started for the person (`--operator`) claims the offer link from Settings → Devices → Add a device; both show the same match code; the person confirms; the server is d2. Then the person revokes d2. A wrong passphrase is refused at each unlock.                |
 | `start-now-then-identity`, `link-a-second-desktop`, `link-a-phone`, `restore-with-words`, `replace-the-master-key`, `log-out-only-copy` | Pending, each with its reason.                                                                                                                                                                                                                                                                       |
 
@@ -137,14 +141,13 @@ cd - && AD4M_REPO=<ad4m> WE_HARNESS_APP=$AD4M_REPO/target/release/we \
 writing a scenario: it reads commands on standard input (`main return h.inventory()`, `text
 identity`, `shot screen.png`, `quit`).
 
-| Variable             | What it names                 | Default                                     |
-| -------------------- | ----------------------------- | ------------------------------------------- |
-| `AD4M_REPO`          | the ad4m checkout             | `../ad4m` beside this repository            |
-| `AD4M_TARGET_DIR`    | where its binaries are        | `$AD4M_REPO/target`                         |
-| `AD4M_EXECUTOR`      | the executor binary           | `$AD4M_TARGET_DIR/release/ad4m-executor`    |
-| `WE_ELECTRON_APP`    | the Electron app's folder     | `apps/we-electron`                          |
-| `WE_HARNESS_APP`     | the Tauri app's harness build | `apps/we-tauri/src-tauri/target/release/we` |
-| `ACCEPTANCE_VERBOSE` | print every process's output  | off                                         |
+| Variable          | What it names                 | Default                                     |
+| ----------------- | ----------------------------- | ------------------------------------------- |
+| `AD4M_REPO`       | the ad4m checkout             | `../ad4m` beside this repository            |
+| `AD4M_TARGET_DIR` | where its binaries are        | `$AD4M_REPO/target`                         |
+| `AD4M_EXECUTOR`   | the executor binary           | `$AD4M_TARGET_DIR/release/ad4m-executor`    |
+| `WE_ELECTRON_APP` | the Electron app's folder     | `apps/we-electron`                          |
+| `WE_HARNESS_APP`  | the Tauri app's harness build | `apps/we-tauri/src-tauri/target/release/we` |
 
 ## Rules for a scenario
 
@@ -154,7 +157,8 @@ identity`, `shot screen.png`, `quit`).
 - Record every secret the scenario sees in `ctx.secrets`, before it can reach a file.
 - A step that shows a secret on purpose says so (`{ shows: 'the 12 words' }`), and so does a step
   that ends on such a screen without meaning to (the first-run step, which opens on the words). A
-  screenshot is pixels, which the scan cannot read, so nothing else stops one from being published.
+  screenshot is pixels, which the scan cannot read: it removes one only when the same step's window
+  text holds a secret.
 - A wrong answer a scenario types on purpose is never part of a secret (not one of the 12 words).
 - No scenario runs on Windows or touches production.
 - A scenario does not rerun after a failure.

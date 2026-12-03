@@ -139,8 +139,9 @@ const scenario = (vault: Vault) =>
             const custody = join(app.home, '.local/share/coasys/custody');
             const sealed = files(custody).filter((f) => f.endsWith('.bin'));
             check(!sealed.length, `the custody item rests in a file: ${sealed.join(', ')}`);
-            const keyrings = files(join(app.home, '.local/share/keyrings')).filter((f) => f.endsWith('.keyring'));
-            check(keyrings.length > 0, 'the session’s keyring holds no collection');
+            // The attribute and name the custody service gives its item (`crates/custody/src/store.rs`).
+            const items = app.secretItems({ 'coasys-identity': `coasys.identity/${did.split(':').at(-1)}` });
+            check(items.length > 0, 'the session’s Secret Service holds no custody item for this identity');
           },
         );
       }

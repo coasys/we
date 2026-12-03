@@ -148,16 +148,16 @@ export class LocalWorld {
    */
   writeLanguageSettings(dataPath: string) {
     const seed = JSON.parse(readFileSync(this.seedPath, 'utf8'));
-    const shared = join(this.checkout.testsJs, 'tst-tmp');
+    const stores = this.languageStores();
     const set = (address: string, storage: string) => {
       const dir = join(dataPath, 'ad4m/languages', address);
       mkdirSync(dir, { recursive: true });
       mkdirSync(storage, { recursive: true });
       writeFileSync(join(dir, 'settings.json'), JSON.stringify({ storagePath: storage }));
     };
-    if (seed.languageLanguageBundle) set(languageAddress(seed.languageLanguageBundle), join(shared, 'languages'));
-    if (seed.neighbourhoodLanguage) set(seed.neighbourhoodLanguage, join(shared, 'neighbourhoods'));
-    if (seed.agentLanguage) set(seed.agentLanguage, join(shared, 'agent-profiles'));
+    if (seed.languageLanguageBundle) set(languageAddress(seed.languageLanguageBundle), stores.languages);
+    if (seed.neighbourhoodLanguage) set(seed.neighbourhoodLanguage, stores.neighbourhoods);
+    if (seed.agentLanguage) set(seed.agentLanguage, stores.agentProfiles);
   }
 
   /** `ad4m-executor init` on a new data folder, with this world's seed and language settings. */
@@ -168,6 +168,8 @@ export class LocalWorld {
       cwd: this.checkout.testsJs,
       log: join(this.logs, 'init.log'),
     });
+    // The world's from the start: a stop while `init` runs ends it too.
+    this.procs.push(init);
     const { code } = await init.done();
     await init.stop();
     if (code !== 0) throw new Error(`init of ${dataPath} failed: ${init.tail(20)}`);
@@ -239,9 +241,23 @@ export class LocalWorld {
     return proc;
   }
 
-  /** The folders a scan after a scenario reads: every log and data folder of the world. */
+  /**
+   * The folders a scan after a scenario reads: every log and data folder of the world, and the shared
+   * test language directories, where `writeLanguageSettings` has the languages keep their data. Those
+   * hold earlier runs' data too; the ledger's secrets are this run's own, so only they are found.
+   */
   scanPaths(): string[] {
-    return [this.dir];
+    return [this.dir, ...Object.values(this.languageStores())];
+  }
+
+  /** Where the test languages keep their data: in the ad4m checkout, shared by every world. */
+  private languageStores() {
+    const shared = join(this.checkout.testsJs, 'tst-tmp');
+    return {
+      languages: join(shared, 'languages'),
+      neighbourhoods: join(shared, 'neighbourhoods'),
+      agentProfiles: join(shared, 'agent-profiles'),
+    };
   }
 
   /** Stops every process of the world, and fails if one is still running afterwards. */

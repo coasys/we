@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -154,6 +154,26 @@ describe('the secret ledger and its scanner', () => {
     ledger.add('marker', 'm', 'marker-0000000');
     const scan = await ledger.scan([dir, dir, join(dir, 'gone')]);
     expect(scan.files).toBe(1);
+    expect(scan.unread).toEqual([]);
+  });
+
+  // Root reads a file whatever its mode says.
+  it.skipIf(process.getuid?.() === 0)('lists a file or a folder it could not read', async () => {
+    const dir = folder({ 'open.log': 'x', 'shut.log': 'x', 'shut/inside.log': 'x' });
+    const ledger = new SecretLedger();
+    ledger.add('marker', 'm', 'marker-0000000');
+    chmodSync(join(dir, 'shut.log'), 0o000);
+    chmodSync(join(dir, 'shut'), 0o000);
+    try {
+      const scan = await ledger.scan([dir]);
+      expect(scan.files).toBe(1);
+      expect(scan.unread.sort((a, b) => a.where.localeCompare(b.where))).toEqual([
+        { where: join(dir, 'shut'), code: 'EACCES' },
+        { where: join(dir, 'shut.log'), code: 'EACCES' },
+      ]);
+    } finally {
+      chmodSync(join(dir, 'shut'), 0o755);
+    }
   });
 
   it('redacts each form of a secret, and the 12 words only as whole words', () => {

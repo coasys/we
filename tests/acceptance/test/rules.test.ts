@@ -79,6 +79,8 @@ describe('what a scenario may do', () => {
  */
 const SECRET_SCREENS = new Map([
   ['Your 12 words', 'the 12 words'],
+  // Asks for two of the words, and a refused answer stays on screen.
+  ['Check two words', 'the 12 words'],
   ['Send this link to your device', 'the offer link'],
 ]);
 

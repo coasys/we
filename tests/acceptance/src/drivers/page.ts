@@ -99,8 +99,11 @@ const h = (() => {
     if (!el) throw new Error('no control "' + words + '" on screen; it shows:\n' + text().slice(0, 1500));
     if (disabled(el)) throw new Error('the control "' + words + '" is disabled');
     el.scrollIntoView({ block: 'center' });
+    // Read before the click: the click can replace or empty the control, and a control that says
+    // nothing would read as a press that did not happen, to be made again.
+    const said = controlText(el);
     el.click();
-    return controlText(el);
+    return said;
   }
 
   function labelOf(input) {

@@ -39,7 +39,8 @@ const PRODUCTION = Object.values(NAMES)
 export function isProduction(url: string): boolean {
   let host: string;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    // A trailing dot names the same host (the fully qualified form), so it is no way past this.
+    host = new URL(url).hostname.toLowerCase().replace(/\.+$/, '');
   } catch {
     return false;
   }

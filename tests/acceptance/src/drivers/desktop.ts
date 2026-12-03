@@ -17,12 +17,11 @@
  *   sealed under the passphrase the person types in the identity window either way: no OS prompt is
  *   shown, so there is nothing for the harness to answer.
  */
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 
-import { type AppBus, startAppBus, unmountUnder } from '../session.ts';
+import { type AppBus, secretServiceItems, startAppBus, startKeyring, unmountUnder } from '../session.ts';
 import type { LocalWorld } from '../world/local.ts';
 import { Proc } from '../world/proc.ts';
 import type { Display } from './display.ts';
@@ -140,7 +139,7 @@ export class DesktopApp {
 
     let keyring: Proc | null = null;
     try {
-      if (vault === 'os') keyring = await startKeyring(world, env);
+      if (vault === 'os') keyring = await startKeyring(world.spawn.bind(world), env);
     } catch (error) {
       await bus.proc.stop();
       unmountUnder(root);
@@ -275,6 +274,11 @@ export class DesktopApp {
     return calls.map((call) => ({ ...call, command: call.command.replaceAll('-', '_') }));
   }
 
+  /** The items in the app's own Secret Service that carry these attributes. No secret is read. */
+  secretItems(attributes: Record<string, string>): string[] {
+    return secretServiceItems(this.bus.address, attributes);
+  }
+
   /** Connections to the harness link refused for a wrong token. */
   get refusedLinks(): number {
     return this.link.refused;
@@ -382,49 +386,4 @@ async function noneLeftUnder(root: string): Promise<void> {
     }
   }
   throw new Error(`still running after the app stopped: ${left.join('; ')}`);
-}
-
-/** A Secret Service on the app's own D-Bus session, unlocked as a login would unlock it. */
-async function startKeyring(world: LocalWorld, env: NodeJS.ProcessEnv): Promise<Proc> {
-  if (!env.DBUS_SESSION_BUS_ADDRESS) {
-    throw new Error('vault "os" needs a D-Bus session: run the acceptance world under dbus-run-session');
-  }
-  const keyring = world.spawn(
-    'gnome-keyring',
-    'sh',
-    [
-      '-c',
-      'printf "%s" "$KEYRING_PASSWORD" | exec gnome-keyring-daemon --foreground --replace --unlock --components=secrets',
-    ],
-    {
-      env: { ...env, KEYRING_PASSWORD: 'acceptance-keyring' },
-    },
-  );
-  // Ready when the Secret Service owns its name on the bus: the daemon prints no line for that.
-  const deadline = Date.now() + 15_000;
-  while (!secretServiceOnBus(env)) {
-    if (keyring.exit) throw new Error(`the keyring exited before it served secrets; last lines:\n${keyring.tail(30)}`);
-    if (Date.now() > deadline) {
-      await keyring.stop();
-      throw new Error(`the keyring did not serve secrets within 15 s; last lines:\n${keyring.tail(30)}`);
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  return keyring;
-}
-
-function secretServiceOnBus(env: NodeJS.ProcessEnv): boolean {
-  const reply = spawnSync(
-    'dbus-send',
-    [
-      '--session',
-      '--print-reply',
-      '--dest=org.freedesktop.DBus',
-      '/org/freedesktop/DBus',
-      'org.freedesktop.DBus.NameHasOwner',
-      'string:org.freedesktop.secrets',
-    ],
-    { env, encoding: 'utf8' },
-  );
-  return reply.status === 0 && reply.stdout.includes('boolean true');
 }

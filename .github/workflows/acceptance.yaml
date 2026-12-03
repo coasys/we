@@ -47,7 +47,11 @@ jobs:
     env:
       CARGO_NET_RETRY: '10'
     steps:
+      # No credential left in the checkout: the job can write issues, and the steps after this one run
+      # downloaded build code. The notice step is given its token itself.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Two Rust builds of the executor's tree do not fit beside the runner's preinstalled toolchains.
       - name: Free disk space

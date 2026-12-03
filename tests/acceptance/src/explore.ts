@@ -28,16 +28,18 @@ async function main() {
   const host = process.argv.includes('--host') ? process.argv[process.argv.indexOf('--host') + 1] : 'electron';
   if (host !== 'electron' && host !== 'tauri') throw new Error('--host is one of electron, tauri');
   const world = await LocalWorld.start(resolveCheckout(host));
-  const display = await Display.start(join(world.dir, 'display'), world.logs);
-  console.log(`world ${world.dir} · display ${display.name} · store ${world.storeUrl}`);
+  let display: Display | undefined;
   try {
+    // Inside the `try`: a display that cannot start must still stop the world.
+    display = await Display.start(join(world.dir, 'display'), world.logs);
+    console.log(`world ${world.dir} · display ${display.name} · store ${world.storeUrl}`);
     const app = await DesktopApp.launch(world, display, { name: 'explore', vault });
     console.log('ready');
     await serve(app, display);
     await app.stop();
   } finally {
     await world.stop();
-    await display.stop();
+    await display?.stop();
   }
 }
 

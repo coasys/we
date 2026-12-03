@@ -6,7 +6,8 @@
  *
  * Each app a scenario launches gets a session bus of its own inside that (`startAppBus`), in the
  * app's own runtime folder: what one app's bus starts on demand (the portal, a Secret Service) is
- * gone with it, so the next app, or a keyring the driver starts, never meets it.
+ * gone with it, so the next app, or a keyring the driver starts, never meets it. A keyring the driver
+ * starts on it (`startKeyring`) is searched there too (`secretServiceItems`).
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -101,4 +102,73 @@ export async function startAppBus(
   );
   const address = (await proc.waitFor((line) => line.startsWith('unix:'), 10_000, 'bus address')).trim();
   return { address, proc };
+}
+
+/** A Secret Service on a bus of `env`'s, unlocked as a login would unlock it. */
+export async function startKeyring(spawnProc: SpawnProc, env: NodeJS.ProcessEnv): Promise<Proc> {
+  if (!env.DBUS_SESSION_BUS_ADDRESS) {
+    throw new Error('vault "os" needs a D-Bus session: run the acceptance world under dbus-run-session');
+  }
+  const keyring = spawnProc(
+    'gnome-keyring',
+    'sh',
+    [
+      '-c',
+      'printf "%s" "$KEYRING_PASSWORD" | exec gnome-keyring-daemon --foreground --replace --unlock --components=secrets',
+    ],
+    {
+      env: { ...env, KEYRING_PASSWORD: 'acceptance-keyring' },
+    },
+  );
+  // Ready when the Secret Service owns its name on the bus: the daemon prints no line for that.
+  const deadline = Date.now() + 15_000;
+  while (!secretServiceOnBus(env)) {
+    if (keyring.exit) throw new Error(`the keyring exited before it served secrets; last lines:\n${keyring.tail(30)}`);
+    if (Date.now() > deadline) {
+      await keyring.stop();
+      throw new Error(`the keyring did not serve secrets within 15 s; last lines:\n${keyring.tail(30)}`);
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return keyring;
+}
+
+function secretServiceOnBus(env: NodeJS.ProcessEnv): boolean {
+  const reply = spawnSync(
+    'dbus-send',
+    [
+      '--session',
+      '--print-reply',
+      '--dest=org.freedesktop.DBus',
+      '/org/freedesktop/DBus',
+      'org.freedesktop.DBus.NameHasOwner',
+      'string:org.freedesktop.secrets',
+    ],
+    { env, encoding: 'utf8' },
+  );
+  return reply.status === 0 && reply.stdout.includes('boolean true');
+}
+
+/**
+ * The object paths of the items in a bus's Secret Service that carry these attributes, locked or
+ * not. It searches only: it reads no secret and unlocks nothing. Neither a name nor a value may
+ * hold a comma, which is how `dbus-send` separates them.
+ */
+export function secretServiceItems(address: string, attributes: Record<string, string>): string[] {
+  const reply = spawnSync(
+    'dbus-send',
+    [
+      `--bus=${address}`,
+      '--print-reply',
+      '--dest=org.freedesktop.secrets',
+      '/org/freedesktop/secrets',
+      'org.freedesktop.Secret.Service.SearchItems',
+      `dict:string:string:${Object.entries(attributes).flat().join(',')}`,
+    ],
+    { encoding: 'utf8', timeout: 10_000 },
+  );
+  if (reply.status !== 0) {
+    throw new Error(`the Secret Service did not answer a search: ${reply.stderr?.trim() || reply.error?.message}`);
+  }
+  return [...reply.stdout.matchAll(/object path "([^"]+)"/g)].map((m) => m[1]);
 }

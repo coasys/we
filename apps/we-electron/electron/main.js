@@ -307,6 +307,9 @@ async function startExecutorOnce({ samePort }) {
       ad4mPort = await findFreePort(12000, 13000);
       ad4mToken = uuidv4();
     }
+    // Quit while it chose a port (the launcher's port is taken, say): `before-quit` has already
+    // stopped what ran, so anything started now would be started for nothing.
+    if (appQuitting) return;
 
     // Get AD4M data directory
     const ad4mDataPath = resolveAd4mDataPath();
@@ -455,7 +458,7 @@ async function startExecutorOnce({ samePort }) {
     }
 
     console.log('AD4M executor ready');
-    startCustodyFor(ad4mPort, ad4mToken);
+    if (!appQuitting) startCustodyFor(ad4mPort, ad4mToken);
   } catch (error) {
     console.error('Error starting executor:', error);
     throw error;
@@ -1255,6 +1258,8 @@ app.whenReady().then(async () => {
     try {
       await startExecutor();
     } catch (err) {
+      // The quit stopped it, and whatever asked for the quit has said why.
+      if (appQuitting) return;
       // No window exists yet, so this box is the only way to say the app failed. Before it, the
       // rejection went unhandled and the app ran on with no window until it was killed.
       const logLine = executorLog ? `\n\nLog file: ${executorLog.path}` : '';
@@ -1263,6 +1268,9 @@ app.whenReady().then(async () => {
       return;
     }
   }
+
+  // Quit while the executor started: no window for an app on its way out.
+  if (appQuitting) return;
 
   // Then create the window
   installApplicationMenu();

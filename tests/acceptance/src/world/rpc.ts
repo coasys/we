@@ -17,6 +17,8 @@ export async function rpc<T = unknown>(
     .replace(/\/$/, '');
   const url = `${base}/api/v1/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`;
   const socket = new WebSocket(url);
+  // Cleared however the call ends: left running, it holds the runner open after a closed connection.
+  let timer: NodeJS.Timeout | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
       socket.addEventListener('open', () => resolve(), { once: true });
@@ -24,7 +26,7 @@ export async function rpc<T = unknown>(
     });
     const id = `acceptance-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const answer = new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`${type}: no answer in 120 s`)), 120_000);
+      timer = setTimeout(() => reject(new Error(`${type}: no answer in 120 s`)), 120_000);
       socket.addEventListener('message', (event) => {
         let message: { id?: string; result?: T; error?: { code?: number; message?: string } };
         try {
@@ -33,7 +35,6 @@ export async function rpc<T = unknown>(
           return;
         }
         if (message.id !== id) return;
-        clearTimeout(timer);
         if (message.error) reject(new Error(`${type}: ${message.error.code ?? 500} ${message.error.message ?? ''}`));
         else resolve(message.result as T);
       });
@@ -42,6 +43,7 @@ export async function rpc<T = unknown>(
     socket.send(JSON.stringify({ id, type, params }));
     return await answer;
   } finally {
+    clearTimeout(timer);
     socket.close();
   }
 }

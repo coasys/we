@@ -14,6 +14,9 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type Server, type Socket } from 'node:net';
 import { createInterface } from 'node:readline';
 
+/** How long a connection has to send its greeting before it is closed. */
+const GREETING_MS = 10_000;
+
 interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -23,6 +26,8 @@ interface Pending {
 export class HarnessLink {
   readonly token = randomBytes(24).toString('hex');
   private socket: Socket | null = null;
+  /** Every open connection, greeted or not: `close` ends them all. */
+  private readonly open = new Set<Socket>();
   private readonly pending = new Map<number, Pending>();
   private nextId = 1;
   private waitingForApp: ((socket: Socket) => void)[] = [];
@@ -32,9 +37,10 @@ export class HarnessLink {
   private constructor(
     private readonly server: Server,
     readonly port: number,
+    private readonly greetingMs: number,
   ) {}
 
-  static async listen(): Promise<HarnessLink> {
+  static async listen(greetingMs = GREETING_MS): Promise<HarnessLink> {
     let link!: HarnessLink;
     const server = createServer((socket) => link.accept(socket));
     const port = await new Promise<number>((resolve, reject) => {
@@ -45,7 +51,7 @@ export class HarnessLink {
         else reject(new Error('the harness link has no port'));
       });
     });
-    link = new HarnessLink(server, port);
+    link = new HarnessLink(server, port, greetingMs);
     return link;
   }
 
@@ -57,21 +63,32 @@ export class HarnessLink {
   private accept(socket: Socket) {
     const lines = createInterface({ input: socket });
     let greeted = false;
+    const refuse = () => {
+      this.refused += 1;
+      socket.destroy();
+    };
+    this.open.add(socket);
+    const greeting = setTimeout(refuse, this.greetingMs);
     lines.on('line', (line) => {
-      let message: Record<string, unknown>;
+      let message: Record<string, unknown> | null;
       try {
         message = JSON.parse(line);
       } catch {
-        socket.destroy();
+        message = null;
+      }
+      // Anyone on this machine can connect: `null` parses, and reading it would end the runner.
+      if (typeof message !== 'object' || message === null) {
+        if (greeted) socket.destroy();
+        else refuse();
         return;
       }
       if (!greeted) {
         if (message.hello !== 'we' || message.token !== this.token || this.socket) {
-          this.refused += 1;
-          socket.destroy();
+          refuse();
           return;
         }
         greeted = true;
+        clearTimeout(greeting);
         this.socket = socket;
         for (const waiter of this.waitingForApp.splice(0)) waiter(socket);
         return;
@@ -84,6 +101,8 @@ export class HarnessLink {
       else pending.reject(new Error(String(message.error)));
     });
     socket.on('close', () => {
+      clearTimeout(greeting);
+      this.open.delete(socket);
       if (this.socket !== socket) return;
       this.socket = null;
       for (const [id, pending] of this.pending) {
@@ -126,7 +145,8 @@ export class HarnessLink {
   }
 
   async close(): Promise<void> {
-    this.socket?.destroy();
+    // The server closes only once every connection has ended.
+    for (const socket of this.open) socket.destroy();
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
   }
 }

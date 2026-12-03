@@ -127,6 +127,9 @@ pub fn main(config: Config) -> std::io::Result<()> {
     let store: Box<dyn crate::store::SecretStore> = match config.vault {
         Vault::System => system_store(config.custody_dir.clone()),
         Vault::Memory => {
+            // Only the harness build holds this line: the acceptance world looks for it in a binary
+            // to tell the two builds apart (`tests/acceptance/src/world/checkout.ts`).
+            #[cfg(feature = "harness")]
             log::info!("the harness build: custody items in memory");
             Box::new(crate::store::MemoryStore::new())
         }

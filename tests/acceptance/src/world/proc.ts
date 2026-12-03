@@ -1,10 +1,14 @@
 /**
  * A process of the world: started in its own process group, its output written line by line to a
- * log file, and stopped with every process it started.
+ * log file, and stopped with every process it started. Its output goes to the log only, never to the
+ * runner's own: what a process prints is scanned for secrets there, and a console cannot be.
  */
 import { type ChildProcess, spawn, type SpawnOptions } from 'node:child_process';
 import { createWriteStream, type WriteStream } from 'node:fs';
 import { createInterface } from 'node:readline';
+
+/** How long a stop waits for the output pipes to close before it ends the log anyway. */
+const DRAIN_MS = 5000;
 
 export interface ProcOptions {
   cwd?: string;
@@ -20,6 +24,8 @@ export class Proc {
   private readonly out: WriteStream;
   private exited: { code: number | null; signal: NodeJS.Signals | null } | null = null;
   private readonly exitPromise: Promise<void>;
+  /** It has ended and its output pipes have closed: every line it printed has been read. */
+  private readonly closed: Promise<void>;
 
   constructor(
     readonly label: string,
@@ -52,10 +58,7 @@ export class Proc {
         resolve();
       });
     });
-    if (process.env.ACCEPTANCE_VERBOSE) {
-      this.child.stdout?.on('data', (d) => process.stderr.write(`[${label}] ${d}`));
-      this.child.stderr?.on('data', (d) => process.stderr.write(`[${label}] ${d}`));
-    }
+    this.closed = new Promise((resolve) => this.child.on('close', () => resolve()));
   }
 
   get pid(): number | undefined {
@@ -70,7 +73,7 @@ export class Proc {
   private take(line: string) {
     this.lines.push(line);
     if (this.lines.length > 2000) this.lines.splice(0, 1000);
-    this.out.write(`${line}\n`);
+    if (!this.out.writableEnded) this.out.write(`${line}\n`);
     for (const waiter of [...this.waiters]) {
       if (waiter.match(line)) {
         this.waiters.splice(this.waiters.indexOf(waiter), 1);
@@ -120,7 +123,14 @@ export class Proc {
     }
     // A process of the group can outlive its leader (a WebKit web process): end the group.
     if (pid !== undefined) signalGroup(pid, 'SIGKILL');
-    await new Promise<void>((resolve) => this.out.end(resolve));
+    // Its last lines can still be in the pipes: the log ends once they have closed. A process outside
+    // the group can hold a pipe open, so the wait is bounded.
+    let drain: NodeJS.Timeout | undefined;
+    await Promise.race([this.closed, new Promise<void>((resolve) => (drain = setTimeout(resolve, DRAIN_MS)))]);
+    clearTimeout(drain);
+    this.child.stdout?.destroy();
+    this.child.stderr?.destroy();
+    await new Promise<void>((resolve) => this.out.end(() => resolve()));
   }
 }
 

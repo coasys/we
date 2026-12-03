@@ -15,6 +15,9 @@
  *   artefact: the runner withholds the screenshot and the text of a step that declares `shows`.
  *   Every other screen is kept and scanned.
  *
+ * A file or folder the scan cannot read is listed under `unread` and fails the scenario: a secret
+ * in it would not have been found. One that has gone since it was listed is not.
+ *
  * What the scan reads is bytes: logs, data folders and window text. It cannot read a screenshot,
  * which is pixels. A screenshot is kept only for a step that does not declare `shows`, so a step
  * that ends on a screen with a secret on it must declare `shows` (`test/rules.test.ts` checks this
@@ -52,8 +55,15 @@ export interface ScanResult {
   apart: ScanFinding[];
   /** Findings the allow list accepts, with the reason. */
   allowed: (ScanFinding & { because: string })[];
+  /** What the scan should have read and could not, with the error's code. */
+  unread: Unread[];
   files: number;
   bytes: number;
+}
+
+export interface Unread {
+  where: string;
+  code: string;
 }
 
 /** The shortest secret the ledger takes: a shorter one would match by chance. */
@@ -171,17 +181,18 @@ export class SecretLedger {
 
   /** Searches every file under each path for every recorded secret. */
   async scan(paths: string[], allow: Allowance[] = []): Promise<ScanResult> {
-    const result: ScanResult = { findings: [], apart: [], allowed: [], files: 0, bytes: 0 };
+    const result: ScanResult = { findings: [], apart: [], allowed: [], unread: [], files: 0, bytes: 0 };
     const seen = new Set<string>();
     for (const path of paths) {
-      for await (const file of walk(path)) {
+      for await (const file of walk(path, result.unread)) {
         if (seen.has(file)) continue;
         seen.add(file);
         let content: Buffer;
         try {
           content = await readFile(file);
-        } catch {
-          continue; // Gone between the listing and the read: a lock file, a socket.
+        } catch (error) {
+          noteUnread(result.unread, file, error);
+          continue;
         }
         result.files += 1;
         result.bytes += content.length;
@@ -216,23 +227,30 @@ function firstMatch(content: Buffer, forms: Buffer[]): number {
   return first;
 }
 
+/** Records a failed read, unless there is nothing there to read: a lock file gone since the listing. */
+function noteUnread(unread: Unread[], where: string, error: unknown) {
+  const code = (error as NodeJS.ErrnoException).code ?? String(error);
+  if (code !== 'ENOENT') unread.push({ where, code });
+}
+
 /** Every regular file under a path, or the path itself when it is a file. Symbolic links are not followed. */
-async function* walk(path: string): AsyncGenerator<string> {
-  let info;
+async function* walk(path: string, unread: Unread[]): AsyncGenerator<string> {
+  let entries;
   try {
-    info = await stat(path);
-  } catch {
+    const info = await stat(path);
+    if (info.isFile()) {
+      yield path;
+      return;
+    }
+    if (!info.isDirectory()) return;
+    entries = await readdir(path, { withFileTypes: true });
+  } catch (error) {
+    noteUnread(unread, path, error);
     return;
   }
-  if (info.isFile()) {
-    yield path;
-    return;
-  }
-  if (!info.isDirectory()) return;
-  const entries = await readdir(path, { withFileTypes: true });
   for (const entry of entries) {
     const child = join(path, entry.name);
-    if (entry.isDirectory()) yield* walk(child);
+    if (entry.isDirectory()) yield* walk(child, unread);
     else if (entry.isFile()) yield child;
   }
 }

@@ -121,6 +121,14 @@ export async function makeIdentity(
       await app.type('identity', `Type word ${a}`, wrong);
       await app.type('identity', `Type word ${b}`, words[b - 1]);
       await app.press('identity', 'Confirm');
+      // The title is the same before and after the answer: the refusal says the answer has been
+      // read and the screen drawn again, so the next words are typed into the new fields.
+      await app.waitFor(
+        'identity',
+        `return document.querySelector('.error')?.textContent || '';`,
+        30_000,
+        'the reason a wrong answer is refused',
+      );
       const again = await identityScreen(app, 'Check two words');
       const asked = [...again.matchAll(/^Word (\d+)$/gm)].map((m) => Number(m[1]));
       check(asked.join() === positions.join(), 'a wrong answer changed which words are asked for');
@@ -128,9 +136,11 @@ export async function makeIdentity(
       await app.type('identity', `Type word ${a}`, words[a - 1]);
       await app.type('identity', `Type word ${b}`, words[b - 1]);
       await app.press('identity', 'Confirm');
-      // The step ends once the right answers have left the screen, so its screenshot shows none.
       await identityScreen(app, 'Protect your master key with a passphrase');
     },
+    // The right answers are words of the phrase, typed in fields a screenshot would show, and a
+    // failure here can end on them.
+    { shows: 'the 12 words' },
   );
 
   await step(
