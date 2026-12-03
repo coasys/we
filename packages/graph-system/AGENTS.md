@@ -61,7 +61,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - relations: string[] — Only follow these.
   - exclude: string[] — Never follow these.
   - Example: `"expansion": { "expanders": ["entity"], "direction": "both", "defaultDepth": 1 }`
-- `canvas-group` — Opens a node the `canvas` seed's `group` made into its cards and the lines that touch them. Asked again on each refresh while the node is open, so what arrives or leaves shows. Name it in `expansion.expanders` and pass `onNodeOpen` for the node to have a caret.
+- `canvas-group` — Opens a node the `canvas` seed's `group` made into its cards and the lines that touch them. Name it in `expansion.expanders` and pass `onNodeOpen` for the node to have a caret. It sets `Expander.rereads`, so each refresh asks it again while the node is open and what arrives or leaves shows. An expander of your own that answers from what a seed has just read sets the same flag, and answers with everything the node holds.
   - Example: `"expansion": { "expanders": ["canvas-group"] }`
 - `collection` — Opens a container into its children through an untyped to-many relation — the drill-down the schema cannot describe. Recurses naturally into nested collections.
   - parents: string[] — Container types. Defaults to CollectionBlock.

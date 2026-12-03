@@ -175,7 +175,7 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'canvas-group',
       category: 'expander',
       description:
-        "Opens a node the `canvas` seed's `group` made into its cards and the lines that touch them. Asked again on each refresh while the node is open, so what arrives or leaves shows. Name it in `expansion.expanders` and pass `onNodeOpen` for the node to have a caret.",
+        "Opens a node the `canvas` seed's `group` made into its cards and the lines that touch them. Name it in `expansion.expanders` and pass `onNodeOpen` for the node to have a caret. It sets `Expander.rereads`, so each refresh asks it again while the node is open and what arrives or leaves shows. An expander of your own that answers from what a seed has just read sets the same flag, and answers with everything the node holds.",
       options: [],
       example: `"expansion": { "expanders": ["canvas-group"] }`,
     },

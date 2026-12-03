@@ -273,6 +273,7 @@ export interface Expander {
   /**
    * Answers from what a seed has just read, so a refresh asks it again for every node it has open:
    * what is on screen inside one changes with the graph around it, and what it no longer returns goes.
+   * Asked for one page, so it answers with everything the node holds.
    */
   rereads?: boolean;
   expand(request: ExpandRequest, context: ExpanderContext): Promise<ExpandResult>;

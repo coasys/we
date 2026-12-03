@@ -1282,8 +1282,24 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
       const opens = new Map<string, GraphFragment>();
       const group = options.group;
       if (group && declared(group.entity)) {
-        const originOfCard = (node: GraphNode) => String(node.data?.origin ?? '');
-        const origins = [...new Set(nodes.map(originOfCard).filter(Boolean))];
+        // Indexed by origin once, so what this costs does not grow with the number of groups.
+        const originOf = new Map<string, string>();
+        const cardsOf = new Map<string, GraphNode[]>();
+        const linesOf = new Map<string, GraphEdge[]>();
+        const add = <T>(into: Map<string, T[]>, key: string, item: T) =>
+          into.get(key)?.push(item) ?? into.set(key, [item]);
+        for (const node of nodes) {
+          const origin = String(node.data?.origin ?? '');
+          if (!origin) continue;
+          originOf.set(node.id, origin);
+          add(cardsOf, origin, node);
+        }
+        for (const edge of edges) {
+          for (const origin of new Set([originOf.get(edge.source), originOf.get(edge.target)])) {
+            if (origin) add(linesOf, origin, edge);
+          }
+        }
+        const origins = [...cardsOf.keys()];
         const records = origins.length
           ? await read(group.entity, { ...group.where, id: origins }, orNothing(cardFields()), scope, origins.length)
           : [];
@@ -1294,18 +1310,15 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
           const node = rowToNode(row, group.entity, dataset, shape, 'canvas');
           if (!node) continue;
           const record = row.id as string;
-          const cards = nodes.filter((card) => originOfCard(card) === record);
-          const ids = new Set(cards.map((card) => card.id));
+          const cards = cardsOf.get(record) ?? [];
           // The cards with nowhere of their own, which open into the column under the record.
           const column = new Set(cards.filter((card) => typeof card.data?.x !== 'number').map((card) => card.id));
-          const lines = edges
-            .filter((edge) => ids.has(edge.source) || ids.has(edge.target))
-            .map((edge) =>
-              column.has(edge.source) && column.has(edge.target)
-                ? // A route somebody drew wins.
-                  { ...edge, data: { sourceAnchor: 'e', targetAnchor: 'e', ...edge.data } }
-                : edge,
-            );
+          const lines = (linesOf.get(record) ?? []).map((edge) =>
+            column.has(edge.source) && column.has(edge.target)
+              ? // A route somebody drew wins.
+                { ...edge, data: { sourceAnchor: 'e', targetAnchor: 'e', ...edge.data } }
+              : edge,
+          );
           const held: GraphFragment = {
             nodes: cards.map((card) => ({ ...card, data: { ...card.data, canvasMember: true } })),
             edges: [
@@ -1320,7 +1333,7 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
             ],
           };
           opens.set(node.id, held);
-          for (const id of ids) gone.add(id);
+          for (const card of cards) gone.add(card.id);
           const title = row[labelProperty(shape) ?? 'title'];
           const name = (typeof title === 'string' && title) || group.untitled || node.label;
           closed.push({
@@ -1340,13 +1353,12 @@ export function canvasPlugins(): { seed: SeedSource; expander: Expander } {
           });
         }
         // The record's own card, where it had one, is the node that now stands for it.
-        for (const node of closed) gone.add(node.id);
+        const standing = new Set(closed.map((node) => node.id));
+        for (const id of standing) gone.add(id);
         drawn = {
           nodes: [...nodes.filter((node) => !gone.has(node.id)), ...closed],
           // A line to a card now inside is drawn when that card is; one to the record itself stays.
-          edges: edges.filter((edge) =>
-            [edge.source, edge.target].every((end) => !gone.has(end) || closed.some((node) => node.id === end)),
-          ),
+          edges: edges.filter((edge) => [edge.source, edge.target].every((end) => !gone.has(end) || standing.has(end))),
         };
       }
 

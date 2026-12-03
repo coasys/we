@@ -321,6 +321,163 @@ describe('an open node whose expander answers from what the seed read', () => {
   });
 });
 
+/** What an expander answers: these items inside the node it was asked about. */
+function inside(parent: string, items: string[]) {
+  return {
+    nodes: items.map((id) => ({ id, kind: 'entity' as const, type: 'Thing', label: id })),
+    edges: items.map((id) => ({ id: `${parent}->${id}`, source: parent, target: id, type: 'contains' })),
+  };
+}
+
+describe('what an open node holds when it is asked again', () => {
+  /** An expander answering from a list the test changes; `'down'` makes it fail. */
+  function listed(id: string, rereads: boolean, items: string[]) {
+    const expander = {
+      id,
+      kinds: ['entity'],
+      rereads,
+      items: items as string[] | 'down',
+      async expand(request: { id: string }) {
+        if (expander.items === 'down') throw new Error(`${id} is down`);
+        return inside(request.id, expander.items);
+      },
+    };
+    return expander;
+  }
+
+  async function openedWith(...expanders: Expander[]) {
+    const registry = new PluginRegistry({ seeds: [seedOf(1)], expanders, layouts });
+    const engine = engineWith({ seeds: { source: 'test' }, layout: { type: 'grid' } }, registry);
+    await engine.start();
+    await engine.expand('seed-0');
+    return engine;
+  }
+
+  const shown = (engine: GraphEngine) =>
+    [...engine.store.nodes()]
+      .map((node) => node.id)
+      .filter((id) => id !== 'seed-0')
+      .sort();
+
+  it('keeps what each of two rereading expanders holds', async () => {
+    const x = listed('x', true, ['x1', 'both']);
+    const y = listed('y', true, ['y1', 'both']);
+    const engine = await openedWith(x, y);
+
+    await engine.refresh();
+    expect(shown(engine)).toEqual(['both', 'x1', 'y1']);
+
+    x.items = ['x2'];
+    await engine.refresh();
+    expect(shown(engine)).toEqual(['both', 'x2', 'y1']);
+  });
+
+  it('keeps what an expander that is not asked again holds', async () => {
+    const x = listed('x', true, ['x1']);
+    const y = listed('y', false, ['y1', 'x1']);
+    const engine = await openedWith(x, y);
+
+    x.items = ['x2'];
+    y.items = ['y2'];
+    await engine.refresh();
+
+    expect(shown(engine)).toEqual(['x1', 'x2', 'y1']);
+    expect(engine.store.edge('seed-0->y1')).toBeDefined();
+  });
+
+  it('leaves what a failed expander held, and still asks the others', async () => {
+    const x = listed('x', true, ['x1']);
+    const y = listed('y', true, ['y1']);
+    const engine = await openedWith(x, y);
+
+    x.items = 'down';
+    y.items = ['y2'];
+    await engine.refresh();
+
+    expect(shown(engine)).toEqual(['x1', 'y2']);
+    expect(engine.getStatus().warnings.join(' ')).toContain('x is down');
+  });
+
+  /** An engine with one open node, whose expander answers only when the test says. */
+  async function slow() {
+    const asks: ((items: string[]) => void)[] = [];
+    const seed = seedOf(1);
+    const gate = { seed: Promise.resolve() };
+    const registry = new PluginRegistry({
+      seeds: [{ ...seed, seed: (...args) => gate.seed.then(() => seed.seed(...args)) }],
+      expanders: [
+        {
+          id: 'slow',
+          kinds: ['entity'],
+          rereads: true,
+          expand: (request) => new Promise((resolve) => asks.push((items) => resolve(inside(request.id, items)))),
+        },
+      ],
+      layouts,
+    });
+    const engine = engineWith({ seeds: { source: 'test' }, layout: { type: 'grid' } }, registry);
+    await engine.start();
+    const opening = engine.expand('seed-0');
+    asks[0]!(['first']);
+    await opening;
+    const asked = (count: number) => vi.waitFor(() => expect(asks).toHaveLength(count));
+    return { engine, asks, asked, gate };
+  }
+
+  it('drops a slow answer that finishes while a restart is still reading', async () => {
+    const { engine, asks, asked, gate } = await slow();
+    const older = engine.refresh();
+    await asked(2);
+    let read = () => {};
+    gate.seed = new Promise((resolve) => (read = resolve));
+    const newer = engine.start();
+
+    asks[1]!(['stale']);
+    await older;
+    expect(shown(engine)).toEqual(['first']);
+
+    read();
+    await asked(3);
+    asks[2]!(['newer']);
+    await newer;
+    expect(shown(engine)).toEqual(['newer']);
+  });
+
+  it.each([
+    ['a restart', (engine: GraphEngine) => engine.start()],
+    ['a rederive', (engine: GraphEngine) => engine.rederive()],
+  ])('drops a slow answer that finishes after %s', async (_name, again) => {
+    const { engine, asks, asked } = await slow();
+    const older = engine.refresh();
+    await asked(2);
+    const newer = again(engine);
+    await asked(3);
+    asks[2]!(['newer']);
+    await newer;
+
+    asks[1]!(['stale']);
+    await older;
+
+    expect(shown(engine)).toEqual(['newer']);
+  });
+
+  it('drops a slow answer for a node closed and opened again meanwhile', async () => {
+    const { engine, asks, asked } = await slow();
+    const refreshing = engine.refresh();
+    await asked(2);
+    engine.collapse('seed-0');
+    const reopening = engine.expand('seed-0');
+    asks[2]!(['reopened']);
+    await reopening;
+
+    asks[1]!(['stale']);
+    await refreshing;
+
+    expect(shown(engine)).toContain('reopened');
+    expect(shown(engine)).not.toContain('stale');
+  });
+});
+
 describe('refreshing keeps the graph the user is looking at', () => {
   it('adds a new row without disturbing what is already placed', async () => {
     const seed = mutableSeed(['seed-0', 'seed-1']);

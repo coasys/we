@@ -502,6 +502,104 @@ describe('manual layout — a node that says what it holds', () => {
     for (const id of idsOf('a', 15)) expect(at(id).x).toBe(at('a').x);
     expect(at('a14').y).toBe(at('a').y + 15 * 164);
   });
+
+  /** One layout over several runs, each given where the last one left things. */
+  function running(view = visible) {
+    const run = layout();
+    let previous: LayoutInput['previous'];
+    return (nodes: GraphNode[], inside: string[] = []) => {
+      previous = run.init(
+        input(
+          [...nodes, ...inside.map((id) => node(id))],
+          inside.map((id) => contains(id[0]!, id)),
+          { previous, visible: view },
+        ),
+      ).positions;
+      return previous;
+    };
+  }
+
+  /** Every item is in the column under its holder, and no two nodes cover each other. */
+  function expectColumns(positions: NonNullable<LayoutInput['previous']>, holds: Record<string, number>) {
+    for (const [of, count] of Object.entries(holds)) {
+      const at = positions.get(of)!;
+      idsOf(of, count).forEach((id, i) =>
+        expect(positions.get(id), id).toMatchObject({ x: at.x, y: at.y + (i + 1) * 164 }),
+      );
+    }
+    const all = [...positions];
+    all.forEach(([id, at], i) => {
+      for (const [other, there] of all.slice(i + 1)) expect(apart(at, there), `${id} / ${other}`).toBe(true);
+    });
+  }
+
+  it('parks again a node that grew into another column, after the first layout', () => {
+    const run = running({ x: 0, y: 0, width: 800, height: 600 });
+    const calls = (a: number) => ['a', 'b', 'c', 'd', 'e'].map((id) => holder(id, id === 'a' ? a : 1));
+    const first = run(calls(1));
+    expect(first.get('d')).toMatchObject({ x: 124, y: 470 });
+
+    const holds = { a: 5, b: 1, c: 1, d: 1, e: 1 };
+    const grown = run(
+      calls(5),
+      Object.entries(holds).flatMap(([of, count]) => idsOf(of, count)),
+    );
+
+    for (const id of ['b', 'c', 'd', 'e']) expect(grown.get(id)).toEqual(first.get(id));
+    expectColumns(grown, holds);
+  });
+
+  it('takes what is already open with a node it parks again', () => {
+    const run = running();
+    const holders = (a: number) => [holder('a', a), ...['b', 'c', 'd'].map((id) => holder(id, 1)), holder('e', 1)];
+    run(holders(1));
+    const before = run(holders(1), ['a0']);
+
+    const grown = run(holders(5), idsOf('a', 5));
+
+    expect(grown.get('a')).not.toEqual(before.get('a'));
+    expectColumns(grown, { a: 5 });
+  });
+
+  it('leaves a node that grew where it is while its column is still clear', () => {
+    const run = running();
+    const first = run([holder('a', 1)]);
+    run([holder('a', 1)], ['a0']);
+
+    const grown = run([holder('a', 3)], idsOf('a', 3));
+
+    expect(grown.get('a')).toEqual(first.get('a'));
+    expectColumns(grown, { a: 3 });
+  });
+
+  it('never parks again a node somebody placed, however much it grows', () => {
+    const run = running();
+    const placed: GraphNode = { ...holder('a', 1), data: { holds: 1, x: 100, y: 100 } };
+    const other: GraphNode = { ...holder('b', 1), data: { holds: 1, x: 100, y: 500 } };
+    run([placed, other]);
+
+    const grown = run([{ ...placed, data: { ...placed.data, holds: 5 } }, other]);
+
+    expect(grown.get('a')).toMatchObject({ x: 100, y: 100 });
+    expect(grown.get('b')).toMatchObject({ x: 100, y: 500 });
+  });
+
+  it('keeps an opened item out of the room another column will take', () => {
+    // `b` is closed, so nothing of its column is drawn yet: the room is all there is to go by.
+    const above: GraphNode = { ...holder('a', 3), data: { holds: 3, x: 100, y: 100 } };
+    const under: GraphNode = { ...holder('b', 1), data: { holds: 1, x: 100, y: 428 } };
+    const run = running();
+    run([above, under]);
+
+    const at = run([above, under], idsOf('a', 3));
+
+    // b's room runs from its top edge to the foot of its one item.
+    const room = { top: 428 - 70, bottom: 428 + 70 + 164 };
+    for (const id of idsOf('a', 3)) {
+      const { y } = at.get(id)!;
+      expect(y + 70 <= room.top || y - 70 >= room.bottom, id).toBe(true);
+    }
+  });
 });
 
 describe('pinning across deterministic layouts', () => {
