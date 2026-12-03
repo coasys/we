@@ -78,7 +78,6 @@ import { ReactionBadge } from './ReactionBadge';
 function BlockCard(props: { node: GraphNode }) {
   return (
     <>
-      <WorkflowBadges node={props.node} />
       <DocumentCard node={props.node} fallback={<span class="we-graph__card-text">{props.node.label}</span>} />
     </>
   );
@@ -185,6 +184,21 @@ const NO_COMPONENTS: RenderProps['registry'] = {};
 function RecordCard(props: { node: GraphNode }) {
   const recordStore = useStore('recordStore');
   const spaceStore = useStore('spaceStore');
+  const workflowStore = useStore('workflowStore');
+
+  // TEST-ONLY wiring (combined preview, not for merge): #653's flow rows fed from the workflow store.
+  const flowInput = createMemo(() => {
+    const id = parseAddress(props.node.id)?.id;
+    const chips = ((id && workflowStore.byRecord()[id]) || []).filter((chip) => chip.workflow !== TASK_WORKFLOW);
+    return {
+      runs: chips.map((chip) => ({ id: `${chip.workflow}|${id}`, flow: chip.workflow, state: chip.state ?? '' })),
+      flows: chips.map((chip) => ({
+        flow: chip.workflow,
+        name: chip.label,
+        states: chip.state ? [{ slug: chip.state, name: chip.stateLabel || chip.state, fill: '' }] : [],
+      })),
+    };
+  });
 
   // A state's colour is the community's where it chose one, else the fill its semantic implies — the
   // board's column headings and the workshop's key read the same table.
@@ -217,6 +231,7 @@ function RecordCard(props: { node: GraphNode }) {
           data: props.node.data,
           display: recordStore.displays()[props.node.type],
           states: states(),
+          ...flowInput(),
         }),
         { key: 'name' },
       ),
