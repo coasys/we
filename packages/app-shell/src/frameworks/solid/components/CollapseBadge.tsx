@@ -21,14 +21,14 @@ export function collapseBadgeText(data: Record<string, unknown> | undefined): { 
 }
 
 export function CollapseBadge(props: { node: GraphNode; act?: (action: string, value?: unknown) => void }) {
-  const said = () => collapseBadgeText(props.node.data as Record<string, unknown> | undefined);
+  const said = () => collapseBadgeText(props.node.data);
   return (
     <Show when={said()}>
       {(it) => (
         <we-button
           class="collapse-badge"
           size="xs"
-          variant="subtle"
+          variant="soft"
           label={it().title}
           title={it().title}
           onClick={(event: MouseEvent) => {
