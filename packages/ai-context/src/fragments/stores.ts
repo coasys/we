@@ -1030,6 +1030,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       startFork:
         "(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press",
       startFresh: "(): opens the host's dialog for naming a new, empty template. Needs a press",
+      startView:
+        "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceStore.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
       enterTemplateEditing:
         "(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead",
       enterThemeEditing:
@@ -1715,7 +1717,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   editorStore: {
     state: {
       pickerOpen: 'boolean — the fork/fresh naming dialog is showing',
-      pickerAction: "'fork' | 'fresh' — which the open picker is for",
+      pickerAction: "'fork' | 'fresh' | 'view' — which the open picker is for",
       pickerDefaultName: 'string — what the picker’s name field starts with',
       pickerDefaultIcon: 'string — what its icon field starts with',
       pickerShowDestination:

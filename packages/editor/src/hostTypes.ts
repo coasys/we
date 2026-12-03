@@ -17,7 +17,7 @@
  * written against these types and must not load Solid to read them.
  */
 import type { AgentPort, EntityManifestEntry, LanguageModelPort } from '@we/backend-shared';
-import type { DisplayPreferences, SchemaNode, TemplateSchema, ValidationContext } from '@we/schema-shared';
+import type { DisplayPreferences, SchemaNode, TemplateSchema, ValidationContext, ViewDraws } from '@we/schema-shared';
 
 /** A theme as the editor sees it. Structural, so a host is not required to use WE's own type. */
 export interface EditorTheme {
@@ -158,8 +158,10 @@ export interface EditorSession {
   isReadOnly: () => boolean;
   startFork: () => void;
   startFresh: () => void;
+  /** Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited there. */
+  startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
   pickerOpen: () => boolean;
-  pickerAction: () => 'fork' | 'fresh';
+  pickerAction: () => 'fork' | 'fresh' | 'view';
   pickerDefaultName: () => string;
   pickerDefaultIcon: () => string;
   pickerShowDestination: () => boolean;
@@ -578,6 +580,11 @@ export interface EditorSessionHost {
   models: () => EntityManifestEntry[];
   /** The space on screen, if any: a fork can be put there. */
   currentSpace: () => unknown;
+  /**
+   * Show a view in a view slot, for this reader — what a view made for a slot is drawn in as soon as
+   * it exists, so it is edited where it will be seen. Absent where the host has no slots.
+   */
+  showInSlot?: (slot: string, viewId: string) => void;
   /** The window's keys — undo, redo and the chord that opens the editor — and the clock and ids. */
   platform: {
     listen: (type: 'keydown', listener: (event: KeyboardEvent) => void, options?: { capture?: boolean }) => () => void;

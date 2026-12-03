@@ -1695,6 +1695,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     startFork: ambient('appearance'),
     startFresh: ambient('appearance'),
+    // A view for a slot, named and made where it is seen — the same act as starting a template.
+    startView: ambient('appearance'),
     confirmPicker: action('editor'),
     cancelPicker: ambient('editor'),
     enterTemplateEditing: action('appearance'),

@@ -7152,7 +7152,7 @@
           "type": "boolean"
         }
       },
-      "actions": ["editApp", "forkApp", "confirmPicker", "cancelPicker"],
+      "actions": ["editApp", "forkApp", "startView", "confirmPicker", "cancelPicker"],
       "groups": {
         "cancelPicker": "editor",
         "confirmPicker": "editor",
@@ -7162,9 +7162,10 @@
         "pickerDefaultIcon": "editor",
         "pickerDefaultName": "editor",
         "pickerOpen": "editor",
-        "pickerShowDestination": "editor"
+        "pickerShowDestination": "editor",
+        "startView": "appearance"
       },
-      "ambient": ["cancelPicker"],
+      "ambient": ["startView", "cancelPicker"],
       "needsArgs": ["confirmPicker"]
     },
     {
