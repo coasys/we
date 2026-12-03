@@ -94,7 +94,7 @@ jobs:
         id: build
         run: NODE_OPTIONS='--max-old-space-size=8192' pnpm build
 
-      # `pnpm build` regenerates the AI-context outputs (CLAUDE.md et al.) and the core
+      # `pnpm build` regenerates the AI-context outputs (the AGENTS.md files et al.) and the core
       # manifest. If a PR changed their inputs without committing the regenerated files,
       # fail here rather than drifting silently.
       #
@@ -387,10 +387,15 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update >/dev/null
-          sudo apt-get install -y --no-install-recommends gnome-keyring dbus-daemon >/dev/null
+          sudo apt-get install -y --no-install-recommends gnome-keyring dbus-daemon libglib2.0-bin >/dev/null
           export XDG_RUNTIME_DIR="$(mktemp -d)"
+          # The daemon forks and returns before it owns org.freedesktop.secrets, so a test that
+          # connected at once met a bus name without an owner (zbus NoReply, we#610). Wait for the
+          # name to have an owner, and fail with the daemon's own output when it never does.
           dbus-run-session -- sh -c 'K=$(mktemp -d);
-            printf secret | HOME=$K XDG_DATA_HOME=$K gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
+            printf secret | HOME=$K XDG_DATA_HOME=$K gnome-keyring-daemon --unlock --components=secrets >"$K/daemon.log" 2>&1 &&
+            gdbus wait --session --timeout 30 org.freedesktop.secrets ||
+              { echo "Secret Service never appeared"; cat "$K/daemon.log"; exit 1; };
             CUSTODY_SECRET_SERVICE=1 cargo test --locked --test secret_service --test secret_service_wipe'
 
       # The release build the Electron package ships, so a failure shows here rather than at a tag.

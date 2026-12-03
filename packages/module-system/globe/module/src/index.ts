@@ -65,8 +65,8 @@ export function createGlobeModule(cesiumGlobeComponent: unknown): ModuleDefiniti
        * with their own account sets it for themselves. No `space` level: a key is an account and a
        * quota, and a community setting would spend one member's for everybody.
        *
-       * `string` rather than `secret`, for `call.iceServers`' reason: a `secret` is agent-level only,
-       * which would take the deployment level away. These keys are client-side by design — each is
+       * `string` rather than `secret`: a `secret` is agent-level only, which would take the
+       * deployment level away. These keys are client-side by design — each is
        * sent from the browser to its provider on every request — so they are scoped by the
        * restrictions set on them in the provider's dashboard (allowed URLs), not by being hidden.
        */

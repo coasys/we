@@ -17,15 +17,17 @@
 //! discard forgets only the key it staged, never one another app sharing this folder staged since.
 //!
 //! Beside the master keys the vault keeps the incept of an identity `create` made here until its
-//! publish is confirmed, and the retry list of master-key pushes to other devices
-//! ([`PendingIncepts`]): public data, so in files rather than the secret store.
+//! publish is confirmed, the retry list of master-key pushes to other devices, each signed event
+//! until the key log shows it, and the marks of what it has accepted (the newest log head used and
+//! the private record) ([`PendingIncepts`]): public data, so in files rather than the secret store.
 
 use std::sync::Arc;
 
 use ad4m_identity_client::vault::KeySigner;
 use ad4m_identity_client::{
-    Forgot, MasterUse, PendingPush, Secret, StageToken, Stored, Unlocked, Vault, VaultError,
+    Forgot, Head, MasterUse, PendingPush, Secret, StageToken, Stored, Unlocked, Vault, VaultError,
 };
+use ad4m_identity_core::record::Seen;
 use ad4m_identity_core::Event;
 use zeroize::Zeroizing;
 
@@ -565,15 +567,49 @@ impl Vault for Unlocking<'_> {
         self.vault.pending.push_done(push)
     }
 
-    /// In the custody folder beside the pending lists ([`PendingIncepts::record_seen`]): a
-    /// version number per identity, no secret, so not in the secret store.
-    fn record_seen(&self, scid: &str, version: u64) -> Result<Option<u64>, VaultError> {
-        self.vault.pending.record_seen(scid, version)
+    /// In the custody folder beside the pending lists ([`PendingIncepts::record_seen`]): public
+    /// numbers per identity, no secret, so not in the secret store.
+    fn record_seen(&self, scid: &str) -> Result<Seen, VaultError> {
+        self.vault.pending.record_seen(scid)
+    }
+
+    fn mark_record_seen(&self, scid: &str, seen: &Seen) -> Result<(), VaultError> {
+        self.vault.pending.mark_record_seen(scid, seen)
     }
 
     fn record_seen_reset(&self, scid: &str) -> Result<(), VaultError> {
         log::info!("custody: reset a record's high-water mark");
         self.vault.pending.record_seen_reset(scid)
+    }
+
+    fn head_used(&self, scid: &str) -> Result<Option<Head>, VaultError> {
+        self.vault.pending.head_used(scid)
+    }
+
+    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<(), VaultError> {
+        self.vault.pending.mark_head_used(scid, head)
+    }
+
+    fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
+        log::info!("custody: keep a signed event until the log shows it");
+        self.vault.pending.keep_publish(event)
+    }
+
+    fn pending_publish(&self, scid: &str) -> Result<Option<Event>, VaultError> {
+        self.vault.pending.pending_publish(scid)
+    }
+
+    fn publish_done(&self, scid: &str, done: &Head) -> Result<(), VaultError> {
+        self.vault.pending.publish_done(scid, done)
+    }
+
+    fn mark_publish_refused(&self, scid: &str, refused: &Head) -> Result<(), VaultError> {
+        log::info!("custody: mark a kept event refused");
+        self.vault.pending.mark_publish_refused(scid, refused)
+    }
+
+    fn publish_refused(&self, scid: &str, place: &Head) -> Result<bool, VaultError> {
+        self.vault.pending.publish_refused(scid, place)
     }
 }
 

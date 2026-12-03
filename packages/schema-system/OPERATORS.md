@@ -1,7 +1,9 @@
 # Schema Operators Reference
 
 What a schema may write besides components, and how the pieces relate. The full authoring reference
-— with every function, store and pattern — is the generated `CLAUDE.md`; this page is the map.
+is generated: operators and functions in [AGENTS.md](./AGENTS.md), with
+[stores](../app-shell/src/shared/stores/AGENTS.md) and [patterns](../templates/AGENTS.md) beside the
+code they describe. This page is the map.
 
 ## Four layers, and which ones are tokens
 

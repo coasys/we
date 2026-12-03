@@ -49,7 +49,6 @@ export function createCallKernel({ port, current, byUri }: CallKernelDeps): Call
       // The backend's own session, which satisfies `CallSession` structurally — the one place the
       // contract's `unknown` is read as the module's shape. See `@we/module-shared`'s `call.ts`.
       return (await calls.createSession(dataset, callId, {
-        ...(request?.iceServers ? { iceServers: request.iceServers } : {}),
         ...(request?.topology ? { topology: request.topology } : {}),
       })) as CallSession;
     },
