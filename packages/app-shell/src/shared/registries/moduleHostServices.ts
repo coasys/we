@@ -132,7 +132,6 @@ export interface ModuleHostServices {
   /** `dataset` absent means the space on screen. */
   watchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
   unwatchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
-  reconcileCollection?: (collectionId: string) => Promise<number>;
   /**
    * What follows a pass, on the host's side: today, once a collection holds a task, give it a board
    * to be arranged on. A pass runs on exactly one node, so it is the right writer; creating the board
@@ -632,23 +631,16 @@ export function createModuleStoreDeps(
         if (!dataset) return;
         await services.unwatchCollection?.(collectionId, dataset);
       },
-      reconcileCollection: async (collectionId) => (await services.reconcileCollection?.(collectionId)) ?? 0,
-      // What follows a pass, in order: attach what it left unattached, then whatever host policy
-      // follows from the collection's new contents. Each half best-effort on its own — a board that
-      // could not be made is not a failed extraction.
+      // What follows a pass: whatever host policy follows from the collection's new contents.
+      // Best-effort — a board that could not be made is not a failed extraction.
       //
       // Coalesced per collection: a pass settling, a collection being adopted and an extraction
-      // finishing all ask at once when a call opens, and each reconcile is a link query, a
-      // `has_child` check and full reads of every extracted type. A call made while one runs is
-      // answered by one more run after it, never by the run already going, which may have read the
-      // collection from before the change the caller is reporting.
+      // finishing all ask at once when a call opens, and each run reads the collection to see
+      // whether it holds a task. A call made while one runs is answered by one more run after it,
+      // never by the run already going, which may have read the collection from before the change
+      // the caller is reporting.
       passSettled: (collectionId) =>
         settling(collectionId, async () => {
-          try {
-            await services.reconcileCollection?.(collectionId);
-          } catch (error) {
-            console.warn('moduleHostServices: could not reconcile a settled pass', error);
-          }
           try {
             await services.ensureBoardFor?.(collectionId);
           } catch (error) {

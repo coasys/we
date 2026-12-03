@@ -1665,8 +1665,8 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
       // being able to.
       if (result.proposed.length) await loadProposals(collection);
       /*
-        A pass that produced something is a pass the host may want to act on — attach what it left
-        loose, give the call a board once it holds a task. What exactly follows is the host's rule
+        A pass that produced something is a pass the host may want to act on — give the call a
+        board once it holds a task. What exactly follows is the host's rule
         and lives in one place; this only says that a pass settled here.
 
         Not awaited into the status: the pass is done and reported, and whatever follows failing is
