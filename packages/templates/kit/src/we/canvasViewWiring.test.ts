@@ -52,6 +52,16 @@ describe('the canvas view, wired', () => {
     expect((dot as { badge?: string }).badge).toBeUndefined();
   });
 
+  it('draws the content of a bigger card at its size factor, and an unsized one at 1', () => {
+    const rules = [{ style: { shape: 'card', width: 200, height: 140, content: 'record' } }, ...CANVAS_VIEW_STYLE];
+    const draw = (n: GraphNode) => nodeVisual(n, resolveStyle(n, rules as never) as never, {} as never);
+    expect(draw(node('a', { viewForm: 'card', viewWidth: 360, viewHeight: 270, viewScale: 2 }))).toMatchObject({
+      width: 360,
+      contentScale: 2,
+    });
+    expect(draw(node('b', { viewForm: 'card', viewWidth: 180, viewHeight: 135 }))).toMatchObject({ contentScale: 1 });
+  });
+
   it('folds a card on the badge’s press and unfolds it on the next', () => {
     const event = { recordId: 'call' };
     const once = run(TOGGLE_COLLAPSED, { event, local: { collapsed: ['other'] } });

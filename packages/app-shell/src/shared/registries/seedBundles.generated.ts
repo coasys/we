@@ -22637,6 +22637,7 @@ export const seedBundles: Bundle[] = [
                                   style: {
                                     width: { from: 'data.viewWidth' },
                                     height: { from: 'data.viewHeight' },
+                                    contentScale: { from: 'data.viewScale' },
                                     badge: 'collapse',
                                   },
                                 },

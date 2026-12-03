@@ -40,12 +40,31 @@ export interface ViewCard {
   signals?: number;
 }
 
+/**
+ * `scale` is the factor the card's box was grown by. The renderer draws the card's content — title,
+ * body, padding, icons — at that factor too, so a card twice the size reads as a card twice the size
+ * rather than as the same small text floating in a big box.
+ */
 export type CardShape =
-  { form: 'dot'; width: number; height: number } | { form: 'card'; width: number; height: number };
+  | { form: 'dot'; width: number; height: number; scale: 1 }
+  | { form: 'card'; width: number; height: number; scale: number };
 
 const BASE = { width: 180, height: 135 };
-const MAX_SCALE = 2;
 const DOT = 24;
+/**
+ * The sizes a card can take, as factors on `BASE`. Snapped rather than continuous: with every card a
+ * slightly different size, and its text with it, a canvas reads as noise. Four steps are few enough that
+ * the eye sorts them at a glance ("small, medium, large, huge") and many enough to show where weight is.
+ */
+export const SIZE_STEPS = [1, 1.25, 1.5, 2] as const;
+
+/** The largest step at or below the continuous scale a weight earns. */
+export function sizeStep(weight: number): number {
+  const continuous = 1 + Math.log2(1 + Math.max(0, weight)) / 4;
+  let step: number = SIZE_STEPS[0];
+  for (const s of SIZE_STEPS) if (s <= continuous + 1e-9) step = s;
+  return step;
+}
 
 /** Direct children per card id. */
 export function childCounts(cards: readonly ViewCard[]): Map<string, number> {
@@ -65,10 +84,10 @@ export function weightOf(card: ViewCard, children: number, config: CanvasViewCon
  * does not swallow the canvas.
  */
 export function cardShape(weight: number, config: CanvasViewConfig): CardShape {
-  if (config.dots && weight <= config.dotMaxWeight) return { form: 'dot', width: DOT, height: DOT };
-  if (!config.sizeByWeight) return { form: 'card', ...BASE };
-  const scale = Math.min(MAX_SCALE, 1 + Math.log2(1 + Math.max(0, weight)) / 4);
-  return { form: 'card', width: Math.round(BASE.width * scale), height: Math.round(BASE.height * scale) };
+  if (config.dots && weight <= config.dotMaxWeight) return { form: 'dot', width: DOT, height: DOT, scale: 1 };
+  if (!config.sizeByWeight) return { form: 'card', ...BASE, scale: 1 };
+  const scale = sizeStep(weight);
+  return { form: 'card', width: Math.round(BASE.width * scale), height: Math.round(BASE.height * scale), scale };
 }
 
 /**
@@ -205,6 +224,7 @@ export function applyView<N extends ViewNode, E extends ViewEdge>(
         viewForm: shape.form,
         viewWidth: shape.width,
         viewHeight: shape.height,
+        viewScale: shape.scale,
         childCount: counts.get(id) ?? 0,
         hiddenCount: shape.hidden,
         ...(config.collapse && collapsed.has(id) && (counts.get(id) ?? 0) > 0 ? { collapsed: true } : {}),
