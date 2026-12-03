@@ -22500,7 +22500,7 @@ export const seedBundles: Bundle[] = [
                                   triggerTitle: 'How the cards are drawn',
                                   triggerVariant: 'ghost',
                                   items: {
-                                    $: "[{ type: 'group', id: 'draw', label: 'Cards', items: [{ id: 'size', label: 'Size by what they hold', icon: 'arrows-out-simple', selected: local.sizeByWeight }, { id: 'dots', label: 'Empty cards as dots', icon: 'dot-outline', selected: local.dots }, { id: 'expand', label: 'Fold back as it started', icon: 'arrows-in', disabled: count(local.collapsed) == 0 }] }]",
+                                    $: "[{ type: 'group', id: 'draw', label: 'Cards', items: [{ id: 'size', label: 'Size by what they hold', icon: 'arrows-out-simple', selected: local.sizeByWeight }, { id: 'dots', label: 'Empty cards as dots', icon: 'dot-outline', selected: local.dots }, { id: 'expand', label: 'Expand everything', icon: 'arrows-out', disabled: count(local.collapsed) == 0 }] }]",
                                   },
                                   onSelect: [
                                     {
@@ -22609,7 +22609,7 @@ export const seedBundles: Bundle[] = [
                                     $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) ? [{ 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }] : null) : null",
                                   },
                                   view: {
-                                    $: '{ collapsed: local.collapsed, collapseRoots: true, focus: local.within, config: { sizeByWeight: local.sizeByWeight, dots: local.dots } }',
+                                    $: '{ collapsed: local.collapsed, focus: local.within, config: { sizeByWeight: local.sizeByWeight, dots: local.dots } }',
                                   },
                                 },
                               },

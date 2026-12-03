@@ -281,8 +281,8 @@ const EDITING = canvasEditing({
 });
 
 /**
- * How the cards are drawn — sized by what they hold, empty ones as dots — and a way back to the folds a
- * canvas starts with (each call one card), undoing every fold and unfold at once. Always in the bar on the content canvas: these are the reader's, not a lens's.
+ * How the cards are drawn — sized by what they hold, empty ones as dots — and a way back out of every
+ * fold at once. Always in the bar on the content canvas: these are the reader's, not a lens's.
  */
 const viewControl: SchemaNode = {
   type: 'DropdownMenu',
@@ -296,7 +296,7 @@ const viewControl: SchemaNode = {
         `[{ type: 'group', id: 'draw', label: 'Cards', items: [` +
         `{ id: 'size', label: 'Size by what they hold', icon: 'arrows-out-simple', selected: local.sizeByWeight }, ` +
         `{ id: 'dots', label: 'Empty cards as dots', icon: 'dot-outline', selected: local.dots }, ` +
-        `{ id: 'expand', label: 'Fold back as it started', icon: 'arrows-in', disabled: count(local.collapsed) == 0 }` +
+        `{ id: 'expand', label: 'Expand everything', icon: 'arrows-out', disabled: count(local.collapsed) == 0 }` +
         `] }]`,
     },
     onSelect: [

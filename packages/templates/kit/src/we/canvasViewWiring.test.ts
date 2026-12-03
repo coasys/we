@@ -32,12 +32,10 @@ const node = (id: string, data: Record<string, unknown>): GraphNode =>
   ({ id, kind: 'entity', type: 'Note', data }) as GraphNode;
 
 describe('the canvas view, wired', () => {
-  it('hands the seed the toggled list, calls collapsed by default, the focus and the device’s toggles', () => {
+  it('hands the seed the collapsed list, the focus and the device’s toggles', () => {
     const local = { collapsed: ['call'], within: 'x', sizeByWeight: true, dots: false };
     expect(run((CANVAS_VIEW_SEED as { $: string }).$, { local })).toEqual({
       collapsed: ['call'],
-      // A call starts as one card: its transcript and what was interpreted from it folded under it.
-      collapseRoots: true,
       focus: 'x',
       config: { sizeByWeight: true, dots: false },
     });

@@ -6,9 +6,8 @@
  *
  * ## Where the state lives
  *
- * - `collapsed` and `within` are **view state**, in the address: a link carries what was folded or
- *   unfolded (calls start folded, so a call listed there is open) and which card the reader had zoomed
- *   into, as the tree's mode and spine do.
+ * - `collapsed` and `within` are **view state**, in the address: a link carries what was folded away
+ *   and which card the reader had zoomed into, as the tree's mode and spine do.
  * - `sizeByWeight` and `dots` are **preferences**, on the device: how somebody likes a canvas drawn.
  *
  * ## The gestures
@@ -35,15 +34,9 @@ export const CANVAS_VIEW_LOCALS: Record<'collapsed' | 'within' | 'sizeByWeight' 
   dots: { type: 'boolean', initial: false, persist: 'canvas.view.dots' },
 };
 
-/**
- * What the canvas seed is handed as `view`.
- *
- * `collapseRoots`: a call is one card. What was transcribed and interpreted from it hangs under it by
- * `origin`, and that whole subgraph starts folded under the call's "+N". So `collapsed` in the address
- * names the cards somebody *toggled*: a call there is open, any other card there is shut.
- */
+/** What the canvas seed is handed as `view`. */
 export const CANVAS_VIEW_SEED: SchemaProp = {
-  $: '{ collapsed: local.collapsed, collapseRoots: true, focus: local.within, config: { sizeByWeight: local.sizeByWeight, dots: local.dots } }',
+  $: '{ collapsed: local.collapsed, focus: local.within, config: { sizeByWeight: local.sizeByWeight, dots: local.dots } }',
 };
 
 /**
