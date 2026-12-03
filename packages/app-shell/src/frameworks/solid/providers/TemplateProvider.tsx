@@ -76,7 +76,7 @@ import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
 import { appFrame, declareAppEdges, declareAppFrame, taskWorkflowLive } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
-import { buildRoutes } from '../utils/buildRoutes';
+import { buildRoutes, type HostRoute, recordRoute } from '../utils/buildRoutes';
 import { usePlatform } from './PlatformProvider';
 
 export default function TemplateProvider() {
@@ -1153,11 +1153,8 @@ export default function TemplateProvider() {
     here that says it draws the type, then the generic page — see `recordViews.ts` in the schema
     system. A memo, because both the template and the views available can change.
   */
-  const hostRoutes = createMemo(() => [
-    {
-      ...recordRouteBody(recordPage, recordViewCandidates(templateSchema, spaceStore.routableViews())),
-      path: RECORD_ROUTE_PATH,
-    },
+  const hostRoutes = createMemo((): HostRoute[] => [
+    recordRoute(recordRouteBody(recordPage, recordViewCandidates(templateSchema, spaceStore.routableViews()))),
   ]);
 
   /** Their first path segment — what the redirect compares a URL against. */

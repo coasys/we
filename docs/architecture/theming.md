@@ -144,6 +144,13 @@ scoped wrapper.
 
 A space's theme CSS is confined with `@scope` to the space's content. A node theme carries no CSS.
 
+A person's own theme reaches a space only when the space has none of its own: a pin of theirs for
+the space comes first, then the template on screen or the space's default, and their own theme last
+(`resolveSpaceTheme` in `app-shell/src/shared/themeResolution.ts`). So choosing a new theme of one's
+own from inside a themed space — or entering an app, which adopts the app's theme as one's own —
+changes the chrome and leaves the space as it was. The theme store says so in a toast, with **Use
+mine here**, which sets the space to follow the person's own theme.
+
 ## Modes — the person wins
 
 Five axes, each independent of the others:

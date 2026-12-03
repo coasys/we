@@ -140,6 +140,13 @@ A view for a kind wins over one for the whole entity. The kind is a field of the
 route cannot read before it has loaded the record, so a link to a kinded record carries it in the
 address: `?id=…&kind=call`.
 
+**The page is drawn afresh for each record.** Moving from one call to another changes only `id`, and
+a router keeps a route's component while only its parameters change — so a record view's
+`$localState`, and a module's part placed on it, would otherwise carry what they held for the last
+record, a half-typed reply included. The host keys the page on the entity and `id`
+(`pageIdentity` in `buildRoutes.tsx`); any other parameter, such as the canvas switch, leaves the
+page and its state alone.
+
 **The view says what it draws, never the model.** A model is data every reader of the space carries —
 bots, other apps — and a view named from it would only work for views the host already has. The
 direction is the polls module's (its card draws `Poll`; `Poll` names nothing), and a type nothing

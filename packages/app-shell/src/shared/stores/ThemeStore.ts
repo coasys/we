@@ -1221,10 +1221,34 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
     setFocusRequest({ role });
   }
 
-  function setDefaultTheme(themeId: string): Promise<boolean> {
+  async function setDefaultTheme(themeId: string): Promise<boolean> {
     storage.setItem(THEME_KEY, themeId);
-    setCurrentThemeId(themeId);
-    return datasetStore.updateAgentSettings({ defaultThemeId: themeId });
+    /*
+      Worn at once only outside a space, as the effect applying the agent's default is. In one, the
+      space's resolution says which theme applies, and the new default reaches it as an input:
+      worn here as well, it covered the space's theme, and the resolution, its own answer unchanged,
+      never put that back. Entering an app from inside a space did exactly this.
+    */
+    const inSpace = untrack(() => (appearance() ? datasetStore.currentDataset()?.id : undefined));
+    if (!inSpace) setCurrentThemeId(themeId);
+    const saved = await datasetStore.updateAgentSettings({ defaultThemeId: themeId });
+    if (saved && inSpace) explainDefaultHidden(themeId, inSpace);
+    return saved;
+  }
+
+  /*
+    A new default the space on screen does not show: it has a theme of its own, through its default,
+    the template on screen or this agent's pin. Nothing changing there reads as the choice not having
+    taken, so say why, and offer to follow the agent's own default in this space. Asked with the new
+    default as the resolution's input, since the settings it reads may not have caught up yet.
+  */
+  function explainDefaultHidden(themeId: string, datasetId: string): void {
+    if (untrack(() => datasetStore.currentDataset()?.id) !== datasetId) return;
+    const shown = untrack(() => resolveSpaceTheme({ ...resolutionInput(datasetId), agentTheme: themeId }));
+    if (!shown || shown === themeId) return;
+    const name = (id: string) => untrack(allThemes).find((t) => t.id === id)?.name ?? id;
+    const useMine = { label: 'Use mine here', run: () => void setSpaceThemeOverride(AGENT_DEFAULT, datasetId) };
+    toasts.info(`Your theme is now ${name(themeId)}. This space has its own, ${name(shown)}.`, 8000, useMine);
   }
 
   /**

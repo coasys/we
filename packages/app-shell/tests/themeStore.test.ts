@@ -30,6 +30,8 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
   let reactivity: ReactivityPort;
   let handles: Record<'root' | 'space' | 'market', unknown>;
   let told: string[];
+  // The way out a toast offers, by its label: what a person pressing it does.
+  let offered: { label: string; run: () => void }[];
   let settingsWrites: Record<string, unknown>[];
   let installedRefs: string[];
   let platform: TestPlatform;
@@ -69,7 +71,10 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
           reactivity,
           platform,
           toasts: {
-            info: (m) => told.push(m),
+            info: (m, _duration, action) => {
+              told.push(m);
+              if (action) offered.push(action);
+            },
             success: (m) => told.push(m),
             warning: (m) => told.push(`warning: ${m}`),
             error: (m) => told.push(`error: ${m}`),
@@ -107,6 +112,7 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
   beforeEach(async () => {
     reactivity = makePort();
     told = [];
+    offered = [];
     settingsWrites = [];
     installedRefs = [];
     platform = createTestPlatform();
@@ -308,6 +314,51 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
       await flush();
       await settingsArrive({ defaultThemeId: 'retro' });
       expect(store.currentThemeId()).toBe('retro');
+    });
+
+    /*
+      Entering an app makes its theme the agent's default from wherever they are, a space included.
+      Choosing a default there put it over the space's theme at once, and the space's resolution,
+      its own answer unchanged, never put the space's back until the next reload.
+    */
+    it('keeps the space’s theme when the agent chooses a new default while in it, and says so', async () => {
+      const { store } = await mount({ space: true, spaceTheme: 'retro' });
+      told.length = 0;
+      expect(await store.setDefaultTheme('cyberpunk')).toBe(true);
+      await flush();
+      expect(store.currentThemeId()).toBe('retro');
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatch(/^Your theme is now .+\. This space has its own, .+\.$/);
+      // The way to see it here as well: follow the agent's own default in this space.
+      expect(offered.map((a) => a.label)).toEqual(['Use mine here']);
+      offered[0]!.run();
+      await flush();
+      expect(store.currentThemeId()).toBe('cyberpunk');
+    });
+
+    it('says nothing of a new default outside a space, or in one that already follows it', async () => {
+      const outside = await mount();
+      told.length = 0;
+      await outside.store.setDefaultTheme('cyberpunk');
+      await flush();
+      expect(told).toEqual([]);
+
+      const { store, appearance } = await mount({ space: true, spaceTheme: 'retro' });
+      await appearance.setOverride('space', 'theme', AGENT_DEFAULT);
+      await flush();
+      told.length = 0;
+      await store.setDefaultTheme('dark');
+      await flush();
+      expect(told).toEqual([]);
+    });
+
+    it('wears a default chosen in a space that follows the agent’s own', async () => {
+      const { store, appearance } = await mount({ space: true, spaceTheme: 'retro' });
+      await appearance.setOverride('space', 'theme', AGENT_DEFAULT);
+      await flush();
+      expect(await store.setDefaultTheme('cyberpunk')).toBe(true);
+      await flush();
+      expect(store.currentThemeId()).toBe('cyberpunk');
     });
 
     it('lets a template on screen bring its theme, unless it is the space’s own pair', async () => {
