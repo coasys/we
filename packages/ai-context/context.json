@@ -8396,6 +8396,9 @@
           "type": "array",
           "properties": ["id", "name", "description", "icon", "installed", "surface", "switchable", "capabilities"]
         },
+        "enabledViewIds": {
+          "type": "array"
+        },
         "sharingOptions": {
           "type": "array"
         },
@@ -8435,6 +8438,7 @@
         "copyShareLink": "chrome-only",
         "createSpace": "space-admin",
         "defaultSharing": "space-admin",
+        "enabledViewIds": "navigation",
         "firstScreenOpen": "content",
         "foreignSpacePrefill": "space-admin",
         "initializeAsWeSpace": "space-admin",

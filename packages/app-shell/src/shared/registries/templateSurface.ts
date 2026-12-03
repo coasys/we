@@ -742,13 +742,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     /*
       The space's sections. What a template reads is the nav projection over them, `navigation.viewNav`
       — the lowest tier any shell needs, and deliberately so: a shell's whole job includes drawing its
-      nav strip. The sections themselves, every view that could render here and the ids each section's
-      route body is gated on are the host's route-building inputs, read by the host alone.
+      nav strip. The sections themselves and every view that could render here are the host's
+      route-building inputs, read by the host alone. The ids each section's route body is gated on are
+      not: the host writes the gate into the routes it builds (`expandViewRoutes`'s `activeIds`, and
+      the "no sections" page), and those are evaluated against the template's own bag. No template
+      names it, but every template with sections reads it there.
     */
     spaceViews: WIRING,
     viewNav: state('navigation'),
     routableViews: WIRING,
-    enabledViewIds: WIRING,
+    enabledViewIds: state('navigation'),
     requiredModules: WIRING,
 
     // ── space-admin ──

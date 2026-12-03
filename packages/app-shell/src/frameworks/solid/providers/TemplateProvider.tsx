@@ -10,6 +10,7 @@ import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
+import { ENABLED_SECTIONS, noSectionsNode, notHereNode } from '@shared/registries/sectionRoutes';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
   provideBuiltInBag,
@@ -988,105 +989,6 @@ export default function TemplateProvider() {
    * templates and for anything installed that predates views.
    */
   /**
-   * What a section's route renders when the space does not have that section.
-   *
-   * Two situations reach this, and only one of them lasts. If the space still has *other* sections,
-   * the effect below has already moved you and this is at most a frame — so it draws nothing, rather
-   * than flashing a message about a state that is over before it can be read. If the space has no
-   * sections at all there is nowhere to move to, and that is the case worth explaining: it is not
-   * that one page is missing, it is that nobody has put anything in this space yet.
-   *
-   * The button leads to where that is fixed. Offered to everyone rather than gated on
-   * `canAdministerSpace`, for the reason the About pencil is: the page it opens shows the space's
-   * configuration either way, and a control that vanishes for most members makes "where do I even
-   * look" depend on who is asking.
-   *
-   * Host-supplied rather than written inside `expandViewRoutes`, which has no business inventing UI
-   * text no template could restyle.
-   */
-  const noSectionsNode = {
-    type: '$if',
-    props: {
-      condition: { $: 'count(spaceStore.enabledViewIds)' },
-      // Other sections exist and the redirect is already on its way — say nothing.
-      else: {
-        type: 'Column',
-        props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: '400', p: '600', bg: 'page' },
-        children: [
-          { type: 'we-icon', props: { name: 'squares-four', size: 'xl', color: 'text-faint' } },
-          {
-            type: 'we-text',
-            props: { variant: 'heading-md', color: 'text', textAlign: 'center' },
-            children: ["This space doesn't have any sections"],
-          },
-          {
-            type: 'we-text',
-            props: { variant: 'body', color: 'text-muted', textAlign: 'center', maxWidth: 'var(--we-layout-xs)' },
-            children: [
-              'Sections are the pages a space is made of — posts, a calendar, a map. Turn some on to give this space something to show.',
-            ],
-          },
-          {
-            type: 'we-button',
-            props: {
-              variant: 'solid',
-              // The dataset id, never the route segment: for a shared space the segment is the
-              // neighbourhood CID, and the settings page keys off the dataset id.
-              onClick: {
-                $invoke: 'shell.openView',
-                args: ['settings', { $: "'/spaces/space?id=' + datasetStore.currentDataset.id" }],
-              },
-            },
-            children: [
-              { type: 'we-icon', props: { name: 'gear' } },
-              { type: 'we-text', children: ['Choose sections'] },
-            ],
-          },
-        ],
-      },
-    },
-  };
-
-  /**
-   * What an address deeper in a space draws when it names nothing the space has — a page of another
-   * template, or a mistyped one. It used to be the host's not-found, and before that a redirect to
-   * the first section, which threw away a link into the space's own template while that template
-   * was still arriving. It says what happened and offers the way in, rather than deciding for them.
-   */
-  const notHereNode = {
-    type: '$if',
-    props: {
-      condition: { $: 'count(navigation.viewNav)' },
-      then: {
-        type: 'Column',
-        props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: '400', p: '600', bg: 'page' },
-        children: [
-          { type: 'we-icon', props: { name: 'signpost', size: 'xl', color: 'text-faint' } },
-          {
-            type: 'we-text',
-            props: { variant: 'heading-md', color: 'text', textAlign: 'center' },
-            children: ["This page isn't part of this space"],
-          },
-          {
-            type: 'we-text',
-            props: { variant: 'body', color: 'text-muted', textAlign: 'center', maxWidth: 'var(--we-layout-xs)' },
-            children: ['The link may be to a page another template has, or one that has moved.'],
-          },
-          {
-            type: 'we-button',
-            props: {
-              variant: 'solid',
-              onClick: { $invoke: 'navigation.navigate', args: [{ $: 'first(navigation.viewNav).path' }] },
-            },
-            children: [{ $: '`Go to ${first(navigation.viewNav).label}`' }],
-          },
-        ],
-      },
-      else: noSectionsNode,
-    },
-  };
-
-  /**
    * What the space's content area shows while its own data is still arriving — a space joined a
    * moment ago, whose record names the template it shows. Drawing the agent's default instead, then
    * swapping, put a template on screen the space does not use, and a link into the space's own
@@ -1243,7 +1145,7 @@ export default function TemplateProvider() {
     if (hasViewsMarker(routes)) {
       return resolvePartsInRoutes(
         expandViewRoutes(routes, spaceStore.routableViews().map(grantedSection), {
-          activeIds: 'spaceStore.enabledViewIds',
+          activeIds: ENABLED_SECTIONS,
           notInSpace: noSectionsNode,
           notHere: notHereNode,
           extraRoutes: extras,

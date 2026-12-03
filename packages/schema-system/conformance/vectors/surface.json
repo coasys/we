@@ -1125,7 +1125,8 @@
       "wiring": true
     },
     "spaceStore.enabledViewIds": {
-      "wiring": true
+      "group": "navigation",
+      "kind": "state"
     },
     "spaceStore.requiredModules": {
       "wiring": true
