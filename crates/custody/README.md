@@ -218,6 +218,24 @@ key log, a different log under its identifier, an event it calls invalid) is sho
 when the person next makes an identity, with "Discard" to forget it. Discarding forgets the
 incept only; the master key stays where it rests.
 
+## Marks and kept publishes
+
+The same folder keeps what the identity client asks its vault to remember, none of it secret:
+
+- `pending-publishes.json`: a signed key-log event not yet seen in a served log, one per identity, so
+  a publish whose answer was lost is sent again rather than signed over. One whose publish the store
+  refused stays kept, written with `"refused": true`, and is not sent again, also after a restart.
+  Keeping an event again clears the mark, and forgetting the event removes it.
+- `head-used.json`: the newest key-log head a use of the master key was served with. A log that is
+  older, or another branch, is refused before the master key signs or seals anything.
+- `record-seen.json`: what this computer has accepted of the private record (its version, and the
+  counters of the recovery attestations and of each device's holder fact, `holderFacts`), so an older
+  one served back is refused.
+
+The two mark files are noted in `custody-metadata.json` and never removed. One that is noted but gone
+is an error, not an empty start, since an empty start would accept the older log or record. No step in
+the app resets a lost mark (`src/pending.rs`).
+
 ## Devices and the master key
 
 The steps the main window may open (`IdentityStep`) besides `create`, `unlink` and `revoke`:
@@ -283,6 +301,15 @@ compares the master index this computer keeps with the log's: a replaced key is 
 current one waiting in the inbox (`refresh_master`), or forgotten and the current one asked for
 from a holder (`send-master`). A log read behind never makes it forget a current key. The current
 master key sealed to each holder goes on the same retry list as a link's push (`pending-pushes.json`).
+
+**A device holds the master key by its own signed word only.** Its entry in the private record
+carries a holder fact: whether it keeps the key, which index, and a counter, signed by its device
+key. The executor signs it for the custody channel alone (`identity.signHolderFact`; a caller it
+does not admit gets none). The ad4m client asks for one with a create, a taken or promoted key, a
+rotation's keep and `remove-master`; this service asks too when a link or a rename first lists this
+computer. A new master key goes only to a device whose fact says it kept one, and `remove-master`
+counts another copy only by such a fact: `holdsMaster` in an entry, which any linked device can
+write, is what the Devices page shows and decides neither.
 
 **Each kept master key carries its index.** The index can be read without an unlock and cannot be
 changed separately from the key. A sealed item has it in its header, inside the AEAD's associated
@@ -353,7 +380,8 @@ nothing, and another identity's lost epoch stays lost. Any step that stops on a 
 happened and names both steps. Forgetting a record's high-water mark (`record_seen_reset`) is likewise explicit, and
 leaves a mark that it was reset rather than lost; it is also how a lost `record-seen.json` (or one
 identity's mark in it) is repaired, one identity at a time: another identity's mark that went with
-the file stays an error until it is reset too.
+the file stays an error until it is reset too. A `record-seen.json` of another layout (one written by
+an earlier development build) fails the same way, never as a reset: delete it, or reset each identity.
 
 The epoch is bumped, durably, **before** the key is written, under the same lock. A write that then
 fails may still have bumped it, so the epoch can change when the kept key did not. The client's
@@ -392,7 +420,8 @@ What did not happen yet is said on the last screen (`Linked.note`):
 - **The private record** (names, kinds, who keeps the master key) is written after each link,
   revoke, rename and answer; the client merges a write that raced another device's. A write that
   fails is said on the last screen and not retried: the device shows by its key id until it is
-  named, and `rename` writes its whole entry when the record lacks one.
+  named, and `rename` writes its whole entry when the record lacks one. A write the store's answer
+  does not prove is said as "Saved, but this device could not confirm it. Try again."
 
 On the device, a master key waiting in its inbox is taken by `publicState` without asking where the
 store unlocks itself (the macOS keychain): the key is then behind the OS unlock like any other, and

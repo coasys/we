@@ -363,7 +363,7 @@ export default [
   {
     // Design-system props over the style/styles escape hatch.
     //
-    // CLAUDE.md ("Using the Design System in TypeScript Components") says to use `styles`
+    // packages/app-shell/AGENTS.md ("Using the Design System in TypeScript Components") says to use `styles`
     // only for CSS with no DS equivalent — but that only held while people remembered it,
     // and the editor panels drifted a long way. This makes the common half mechanical:
     // if a CSS property has a DS prop of the same meaning, writing it through style/styles

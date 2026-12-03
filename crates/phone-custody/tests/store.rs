@@ -18,8 +18,9 @@ use ad4m_identity_client::flows::requests::{answer, ask_confirm_revoke, ask_for_
 use ad4m_identity_client::flows::rotate::rotate;
 use ad4m_identity_client::record;
 use ad4m_identity_client::{
-    ClientError, ExecutorRpc, HttpClient, HttpError, HttpRequest, HttpResponse, MemoryVault,
-    OsRandom, RpcError, SoftEncKey, StoreEndpoint, SystemClock, Vault, ViaExecutor, ViaStore,
+    ClientError, ExecutorRpc, HttpClient, HttpError, HttpRequest, HttpResponse, KeyCalls,
+    MemoryVault, OsRandom, RpcError, SoftEncKey, StoreEndpoint, SystemClock, Vault, ViaExecutor,
+    ViaStore,
 };
 use ad4m_identity_core::link::OfferKind;
 use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster, Place};
@@ -441,6 +442,7 @@ fn entry(name: &str, kind: DeviceKind) -> DeviceEntry {
         master_index: None,
         vault: None,
         operator: None,
+        holder_fact: None,
     }
 }
 
@@ -692,7 +694,7 @@ fn the_phone_answers_a_request_behind_the_prompt() {
     let laptop_sign = ad4m_identity_core::build::Signer::key(&SigningKey::from_bytes(&[1; 32]));
     assert_eq!(
         request.code,
-        ad4m_identity_core::link::match_code(&scid(&did), &id, &laptop_sign)
+        ad4m_identity_core::link::match_code(&scid(&did), &id, &laptop_sign, None)
     );
 
     phone.master.next(Finger::Invalidated);
@@ -733,6 +735,11 @@ impl ExecutorRpc for CutOffAfterPublish<'_> {
             std::future::pending::<()>().await;
         }
         answer
+    }
+
+    // The calls that carry a key are the computer's own: no rotation makes one.
+    fn keys(&self) -> &dyn KeyCalls {
+        self.inner
     }
 }
 
@@ -989,6 +996,20 @@ fn the_phone_adds_a_device_by_its_code() {
     // The link's thread is over: the app can drop the handle without polling `next` again.
     assert!(link.ended());
 
+    // The computer binds the identity only once its person accepts the claim.
+    let offer_id = ticket["offerId"].as_str().unwrap();
+    let status = || {
+        world
+            .on(desktop
+                .exec
+                .rpc()
+                .call("identity.joinStatus", json!({ "offerId": offer_id })))
+            .unwrap()
+    };
+    assert_eq!(status()["state"], json!("awaiting-accept"));
+    world.on(desktop.exec.accept_join(offer_id)).unwrap();
+    assert_eq!(status()["state"], json!("spent"));
+
     let taken = world
         .on(take_master(&desktop.exec, &desktop.vault, &OsRandom))
         .unwrap()
@@ -1155,8 +1176,8 @@ fn a_record_the_phone_cannot_read_is_an_error_not_a_list_without_names() {
         .iter_mut()
         .find(|s| s["scid"] == scid(&did))
         .expect("this identity's mark");
-    let version = mark["version"].as_u64().expect("a version read");
-    mark["version"] = json!(version + 5);
+    let version = mark["seen"]["version"].as_u64().expect("a version read");
+    mark["seen"]["version"] = json!(version + 5);
     std::fs::write(&path, serde_json::to_vec(&kept).unwrap()).unwrap();
 
     let restarted = open_identity(&phone.keys, &phone.http, &phone.master);

@@ -436,7 +436,7 @@ fn a_claim_carries_both_keys_and_a_co_signature_the_store_accepts() {
     );
     assert_eq!(
         prepared.match_code,
-        ad4m_identity_core::link::match_code(&offer.scid, &offer.offer_id, &public.sign)
+        ad4m_identity_core::link::match_code(&offer.scid, &offer.offer_id, &public.sign, None)
     );
     assert_eq!(prepared.did, ad4m_identity_core::did_of(&offer.scid));
     // The bare offer string works as well as the link.
@@ -562,4 +562,67 @@ fn an_offer_link_to_a_store_that_is_not_http_is_refused() {
         keys.prepare_claim("https://coasys.id/o#nonsense".into(), None),
         Err(PhoneKeyError::Invalid { .. })
     ));
+}
+
+// What a computer's holder puts in a phone's pre-join inbox opens only with the `r` of the
+// device string it scanned; without it, or with another, the message is not for this phone.
+#[test]
+fn the_enc_key_opens_a_pre_join_message_only_with_its_r() {
+    use ad4m_identity_client::vault::KeySigner;
+    use ad4m_identity_client::{EncKey, EncOpenError};
+    use ad4m_identity_core::build::{incept_human, Signer};
+    use ad4m_identity_core::inbox::{seal, sign_payload, InboxAddress, InboxBody};
+    use ad4m_identity_core::link::SignedBy;
+    use ad4m_identity_core::{event_hash, words, DeviceKey, KeyLife};
+
+    let sealer = TestSealer::new();
+    let seed = [8u8; 32];
+    let enc = ad4m_identity_core::x25519_multikey_of(&ad4m_identity_core::X25519Secret::from(seed));
+    let sealed_seed = sealer.seal(ENC_LABEL.into(), seed.to_vec()).unwrap();
+    let key = crate::ports::PhoneEncKey::new(sealer.clone(), sealed_seed, enc.clone());
+
+    let words_seed = words::seed(&words::from_entropy(&[7; 16]));
+    let master = KeySigner::new(&[3u8; 32], 0);
+    let (next, _) = words::next_commitment(&words_seed, 1).unwrap();
+    let device = DeviceKey {
+        id: "d1".into(),
+        sign: KeySigner::new(&[5u8; 32], 0).key(),
+        enc: enc.clone(),
+        life: KeyLife::Standing,
+    };
+    let incept = incept_human(
+        &words::master_key(&words_seed, 0).unwrap(),
+        next,
+        vec![device],
+    )
+    .unwrap();
+    let payload = sign_payload(
+        master.key(),
+        InboxBody::Master {
+            did: ad4m_identity_core::did_of(&incept.scid),
+            index: 0,
+            secret: b58(&[3u8; 32]).into(),
+        },
+        1_800_000_000,
+        SignedBy {
+            key_id: "m0".into(),
+            kel_seq: 0,
+            kel_hash: event_hash(&incept).unwrap(),
+        },
+        &master,
+    )
+    .unwrap();
+
+    let address = InboxAddress::Pre("device-address".into());
+    // `r` is 16 bytes in base58btc, as a device string carries it.
+    let r = b58(&[5u8; 16]);
+    let another = b58(&[6u8; 16]);
+    let held = seal(&enc, &address, Some(&r), &payload, &mut rand_core::OsRng).unwrap();
+    assert!(key.open(&address, Some(&r), &held).is_ok());
+    for wrong in [None, Some(another.as_str())] {
+        assert!(matches!(
+            key.open(&address, wrong, &held),
+            Err(EncOpenError::Sealed(_))
+        ));
+    }
 }

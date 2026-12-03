@@ -379,6 +379,7 @@ async function waitForRow(page, queries, load, { shown, timeout, pollMs = 250, l
 
 test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 * 3_600_000 }, async (t) => {
   let executor = null;
+  let account = null;
   let app = null;
   let browser = null;
   let status = 'failed';
@@ -399,7 +400,6 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
     browser = await h.launchBrowser();
     detail.settings = { messages: MESSAGES, runs: RUNS, workers: WORKERS };
 
-    let account;
     let shape;
     let spaceUrl;
     let perspective;
@@ -914,6 +914,8 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
           log(`could not write the executor log: ${error.message}`);
         }
         executor.admin.close?.();
+        // An SDK client that has read a value reconnects for ever once the executor has gone.
+        account?.client.close?.();
         await executor.stop().catch(() => {});
       }
     }

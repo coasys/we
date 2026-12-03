@@ -87,7 +87,8 @@ pub fn prepare(
     let key = claim.device_key.clone();
     let store = offer.store.trim_end_matches('/').to_string();
     let base = offer_url(&store, &offer.scid, &offer.offer_id);
-    let code = match_code(&offer.scid, &offer.offer_id, &key);
+    // No `r`: the phone scanned the holder's offer, so its id was fixed before this key.
+    let code = match_code(&offer.scid, &offer.offer_id, &key, None);
     let prepared = PreparedClaim {
         did: ad4m_identity_core::did_of(&offer.scid),
         store: store.clone(),

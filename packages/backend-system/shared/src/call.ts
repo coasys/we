@@ -13,6 +13,11 @@
  * So the port never reads "the current space". The host decides which dataset a call is in, and
  * refuses rather than guessing when it does not hold it.
  *
+ * ## NAT traversal is the backend's
+ *
+ * A session takes its STUN and TURN servers from the backend's own configuration, so a call never
+ * asks for any.
+ *
  * ## What it returns is the backend's
  *
  * `createSession` answers with the backend's own session object, which the call module checks
@@ -24,8 +29,6 @@ import type { DatasetHandle } from './dataSource';
 
 /** What a call asks of a session beyond its id. */
 export interface CallSessionOptions {
-  /** The ICE servers the call module chose for this call. */
-  iceServers?: RTCIceServer[];
   /**
    * The topology a running call is on, which wins over the space's policy — a joiner adopting the
    * call's, or everyone following a switch. Absent, the backend starts on what the policy says.

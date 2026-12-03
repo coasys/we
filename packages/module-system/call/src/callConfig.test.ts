@@ -68,6 +68,7 @@ const READ_CONFIG = {
   sfuPeers: ['did:key:z6MkPeer'],
   maxParticipantsPerNode: 20,
   preferredSfuDid: 'did:key:z6MkPreferred',
+  iceServers: [{ urls: ['turn:relay.example.org:3478'], username: 'alice', credential: 's3cret' }],
 };
 
 describe('call config — store integration', () => {

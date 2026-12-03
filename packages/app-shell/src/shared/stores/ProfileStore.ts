@@ -311,7 +311,12 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
     if (!did) return undefined;
     resolvePerson(did);
     const person = personOf(did);
-    if (person === did) return profileIndex.get(did);
+    if (person === did) {
+      // Asked for a person by their own DID: drawn through one of their devices, as a byline is, so
+      // a person who has published nothing yet reads as their device under every DID.
+      const through = didsOf(did).find((key) => key !== did);
+      return through ? profileFor(through) : profileIndex.get(did);
+    }
     // My own person is drawn from this device's profile: it is the one edited here, so it is
     // never behind what the person just saved.
     const me = session.me();
@@ -345,10 +350,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStore {
     const out: AgentProfileSummary[] = [];
     for (const did of dids) {
       if (!did) continue;
-      const person = personOf(did);
-      // A person is drawn through one of their devices, the same answer a byline gets.
-      const through = person === did ? (didsOf(person).find((key) => key !== person) ?? did) : did;
-      const answer = profileFor(through);
+      const answer = profileFor(did);
       if (!answer) continue;
       const { device: _signer, devices: _keys, ...profile } = answer;
       out.push({ ...profile, did });

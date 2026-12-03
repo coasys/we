@@ -484,7 +484,7 @@ impl PhoneIdentity {
         let key_id = status.key_id.ok_or(PhoneKeyError::NoIdentity)?;
         let id = block_on(requests::ask_for_master(&exec, None)).map_err(phone_error)?;
         Ok(AskedView {
-            code: match_code(&scid, &id, &status.device_key),
+            code: match_code(&scid, &id, &status.device_key, None),
             request_id: id,
             key_id,
             fingerprint: fingerprint(&status.device_key),
@@ -540,7 +540,7 @@ impl PhoneIdentity {
                     kind: request_kind(&r.body).to_string(),
                     device: device_name(&devices, &r.by),
                     fingerprint: fingerprint(&sign),
-                    code: match_code(&scid, &r.id, &sign),
+                    code: match_code(&scid, &r.id, &sign, None),
                     targets,
                     target_keys,
                     rotate,

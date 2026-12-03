@@ -992,6 +992,29 @@ fn failed(e: &ClientError) -> Screen {
                                  replaced. Try again in a moment."
             .into(),
         ClientError::OnlyCopy => ONLY_COPY.into(),
+        // Both are refused before the master key signs anything.
+        ClientError::ServedLog { .. } | ClientError::LogBehind { .. } => {
+            log::warn!("custody: the key log served is behind: {e}");
+            "This computer got an old copy of your key log. Nothing was signed. Try again in a \
+             moment."
+                .into()
+        }
+        ClientError::ForkedLog { .. } => {
+            log::warn!("custody: the key log served is another branch: {e}");
+            "Your key log doesn't match the one this computer saw before. Nothing was signed."
+                .into()
+        }
+        // The store may hold the write: its answer did not prove it.
+        ClientError::WriteReceipt(why) => {
+            log::warn!("custody: the record write was not confirmed: {why}");
+            "Saved, but this device could not confirm it. Try again.".into()
+        }
+        ClientError::Record(ad4m_identity_core::record::RecordError::StaleHolderFact {
+            ..
+        }) => {
+            log::warn!("custody: the device list served is behind: {e}");
+            "This computer got an old copy of your device list. Try again in a moment.".into()
+        }
         ClientError::RotatedNotRevoked { pending, .. } => format!(
             "Your master key was replaced (master #{}), but the devices are not revoked yet.",
             pending.index
@@ -2151,6 +2174,7 @@ async fn follow_link<R: ExecutorRpc>(
                     master_index: None,
                     vault: None,
                     operator: None,
+                    holder_fact: None,
                 };
                 let linked = match flow.confirm(&claim, entry, keep_master && app).await {
                     Ok(linked) => linked,
@@ -2158,14 +2182,13 @@ async fn follow_link<R: ExecutorRpc>(
                 };
                 let mut notes = Vec::new();
                 if let (false, Some(own)) = (own_listed, own_key) {
-                    let own_entry =
-                        this_computer(given_name(this_name), true, kept_index(vault, did));
-                    let change = Change::Device {
-                        key_id: own.to_string(),
-                        entry: own_entry,
-                    };
-                    if let Err(e) =
-                        record::write(executor, unlocking, did, &[change], &RANDOM).await
+                    let changes = list_own(
+                        own.to_string(),
+                        given_name(this_name),
+                        true,
+                        kept_index(vault, did),
+                    );
+                    if let Err(e) = record::write(executor, unlocking, did, &changes, &RANDOM).await
                     {
                         log::warn!("custody: this computer was not listed in the record: {e}");
                         notes.push(
@@ -2220,6 +2243,7 @@ fn this_computer(name: Option<String>, holds: bool, kept: Option<(u32, VaultId)>
         master_index: kept.filter(|_| holds).map(|(index, _)| index),
         vault: kept.filter(|_| holds).map(|(_, vault)| vault),
         operator: None,
+        holder_fact: None,
     }
 }
 
@@ -2233,6 +2257,25 @@ fn computer_name(os: &str) -> &'static str {
         "linux" => "Linux computer",
         _ => "Computer",
     }
+}
+
+/// The changes that list this computer ([`this_computer`]) under its key id `own`: its entry and,
+/// when its vault says which master it keeps, its own signed word of that. Only that word, never
+/// the entry, gets it a new master key after a rotation and counts it as another copy.
+fn list_own(
+    own: String,
+    name: Option<String>,
+    holds: bool,
+    kept: Option<(u32, VaultId)>,
+) -> Vec<Change> {
+    let mut changes = vec![Change::Device {
+        key_id: own,
+        entry: this_computer(name, holds, kept),
+    }];
+    if let (true, Some((index, _))) = (holds, kept) {
+        changes.push(Change::HolderFact { kept: Some(index) });
+    }
+    changes
 }
 
 /// The index the vault's master item for `did` carries, with this vault's id for `did`, when it
@@ -3553,7 +3596,7 @@ async fn repair_mark_on<R: ExecutorRpc>(
             Ok(Refreshed::Asked(id)) => Screen::Asked {
                 key_id: status.key_id.clone().unwrap_or_default(),
                 fingerprint: crate::keylog::fingerprint(&status.device_key),
-                code: ad4m_identity_core::link::match_code(scid, &id, &status.device_key),
+                code: ad4m_identity_core::link::match_code(scid, &id, &status.device_key, None),
             },
             Ok(Refreshed::Current | Refreshed::Unknown) => Screen::Failed {
                 message: NO_MASTER_WAITING.into(),
@@ -3617,7 +3660,8 @@ async fn ask_master_on<R: ExecutorRpc>(
         Ok(id) => Screen::Asked {
             key_id,
             fingerprint: crate::keylog::fingerprint(&status.device_key),
-            code: ad4m_identity_core::link::match_code(scid, &id, &status.device_key),
+            // A request answers no device string, so the code covers no `r`.
+            code: ad4m_identity_core::link::match_code(scid, &id, &status.device_key, None),
         },
         Err(e) => failed(&ClientError::Rpc(e)),
     }
@@ -3738,7 +3782,7 @@ async fn answer_on<R: ExecutorRpc>(
             }),
         );
     }
-    let code = ad4m_identity_core::link::match_code(scid, &request.id, &logged.sign);
+    let code = ad4m_identity_core::link::match_code(scid, &request.id, &logged.sign, None);
     let device = name_of(&request.by);
     let card = |error: Option<String>| Screen::Request {
         id: id.clone(),
@@ -3963,20 +4007,22 @@ async fn rename_on<R: ExecutorRpc>(
         };
         // A device the record does not list yet (this computer, which made the identity before
         // any record existed) is listed with the name; a rename alone would change nothing.
-        let change = if listed.is_some() {
-            Change::Rename {
+        let changes = if listed.is_some() {
+            vec![Change::Rename {
                 key_id: key_id.clone(),
                 name: name.clone(),
-            }
+            }]
         } else if own_key.as_deref() == Some(key_id.as_str()) {
             let holds = ad4m_identity_core::scid_of(&did)
                 .is_some_and(|scid| matches!(vault.holds(scid), Ok(true)));
-            Change::Device {
-                key_id: key_id.clone(),
-                entry: this_computer(Some(name.clone()), holds, kept_index(vault, &did)),
-            }
+            list_own(
+                key_id.clone(),
+                Some(name.clone()),
+                holds,
+                kept_index(vault, &did),
+            )
         } else {
-            Change::Device {
+            vec![Change::Device {
                 key_id: key_id.clone(),
                 entry: DeviceEntry {
                     name: name.clone(),
@@ -3988,11 +4034,12 @@ async fn rename_on<R: ExecutorRpc>(
                     master_index: None,
                     vault: None,
                     operator: None,
+                    holder_fact: None,
                 },
-            }
+            }]
         };
         let screen =
-            match record::write(executor, &vault.unlocking(None), &did, &[change], &RANDOM).await {
+            match record::write(executor, &vault.unlocking(None), &did, &changes, &RANDOM).await {
                 Ok(_) => Screen::Renamed {
                     key_id: key_id.clone(),
                     name,
@@ -4370,6 +4417,8 @@ async fn follow_bot<R: ExecutorRpc>(
                     master_index: None,
                     vault: None,
                     operator: None,
+                    // A bot holds no master key, so it signs no holder fact.
+                    holder_fact: None,
                 };
                 let linked = match flow.confirm(&claim, entry, false).await {
                     Ok(linked) => linked,
@@ -5524,7 +5573,7 @@ mod tests {
     use std::cell::{Cell, RefCell};
 
     use ad4m_identity_client::vault::KeySigner;
-    use ad4m_identity_client::{RpcError, Vault};
+    use ad4m_identity_client::{KeyCalls, RpcError, Vault};
     use ad4m_identity_core::build::{cosign, Signer};
     use ad4m_identity_core::{did_of, words, Event};
     use serde_json::{json, Value};
@@ -5551,6 +5600,10 @@ mod tests {
         /// A refusal every publish after the first `n` answers with, as a store that takes a
         /// rotation and refuses the revoke on top of it.
         refuse_after: RefCell<Option<(u32, u16, String)>>,
+        /// The events `refuse_after` refused with a `422`. The store refuses such an event each
+        /// time it is sent, so these stay refused when a test lifts `refuse_after`: the client
+        /// sends a kept event again before it builds on the log.
+        refused_events: RefCell<Vec<(Value, String)>>,
         /// The log served from the `n`th publish on, answered once that publish is taken.
         log_from: RefCell<Option<(u32, Value)>>,
         refuse_cosign: Cell<bool>,
@@ -5592,6 +5645,7 @@ mod tests {
                 refuse_publish: Cell::new(false),
                 refuse_for_good: RefCell::new(None),
                 refuse_after: RefCell::new(None),
+                refused_events: RefCell::new(Vec::new()),
                 log_from: RefCell::new(None),
                 refuse_cosign: Cell::new(false),
                 store: RefCell::new(json!({ "url": "https://store.example", "trusted": true })),
@@ -5614,6 +5668,15 @@ mod tests {
         /// `method` answers `value` from now on.
         fn answer(&self, method: &'static str, value: Value) {
             self.canned.borrow_mut().insert(method, value);
+        }
+
+        /// This executor's key id in the log and its signing seed: `d2` of `log_with_d2` when a canned
+        /// status says so ([`joined_executor`]), else `d1`.
+        fn own_device(&self) -> (&'static str, u8) {
+            match self.canned.borrow().get("identity.status") {
+                Some(status) if status["keyId"] == "d2" => ("d2", 4),
+                _ => ("d1", 2),
+            }
         }
 
         /// A `identity.recordPut` of the record of `events`' identity is kept, as the executor
@@ -5658,7 +5721,14 @@ mod tests {
     }
 
     #[async_trait::async_trait(?Send)]
+    impl KeyCalls for FakeExecutor {}
+
+    #[async_trait::async_trait(?Send)]
     impl ExecutorRpc for FakeExecutor {
+        fn keys(&self) -> &dyn KeyCalls {
+            self
+        }
+
         async fn call(&self, method: &str, p: Value) -> Result<Value, RpcError> {
             self.calls.set(self.calls.get() + 1);
             self.seen.borrow_mut().push((method.to_string(), p.clone()));
@@ -5675,6 +5745,17 @@ mod tests {
                     code: *code,
                     message: message.to_string(),
                 });
+            }
+            // The key index lists master #0 of `log_with_d2`'s words alone, so an owner a test
+            // cans is the answer for that key: any other, a rotation's next master among them, is
+            // in no log.
+            if method == "identity.keyOwner" {
+                let seed = words::seed(&words::from_entropy(&[41u8; 16]));
+                let m0 = Signer::key(&words::master_key(&seed, 0).unwrap());
+                let canned = self.canned.borrow().get(method).cloned();
+                return Ok(canned
+                    .filter(|_| p["key"] == json!(m0))
+                    .unwrap_or(Value::Null));
             }
             if let Some(value) = self.canned.borrow().get(method) {
                 return Ok(value.clone());
@@ -5723,23 +5804,38 @@ mod tests {
                         &events[0].scid,
                         &secret,
                     )
-                    .unwrap();
+                    // A key wrapped for another device: refused, as the executor refuses it.
+                    .map_err(|e| RpcError {
+                        code: 400,
+                        message: e.to_string(),
+                    })?;
                     Ok(json!({ "key": bs58::encode(*key).into_string() }))
                 }
                 "identity.recordPut" if self.keeps_record.borrow().is_some() => {
-                    let events = self.keeps_record.borrow().clone().unwrap();
+                    // At the log as it is now: the one served, when a test serves one, else the
+                    // one `keep_puts` was given.
+                    let events: Vec<Event> = match self.canned.borrow().get("identity.log") {
+                        Some(log) => log["events"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|e| Event::from_json(e).unwrap())
+                            .collect(),
+                        None => self.keeps_record.borrow().clone().unwrap(),
+                    };
                     let chain = ad4m_identity_core::fold(&events).unwrap();
                     let mut sealed: ad4m_identity_core::record::SealedRecord =
                         serde_json::from_value(p["record"].clone()).unwrap();
                     if sealed.sig.is_empty() {
-                        let d1 = KeySigner::new(&[2u8; 32], 0);
-                        ad4m_identity_core::record::sign_envelope(&chain, &mut sealed, &d1)
+                        let own = KeySigner::new(&[self.own_device().1; 32], 0);
+                        ad4m_identity_core::record::sign_envelope(&chain, &mut sealed, &own)
                             .unwrap();
                     }
                     let receipt = ad4m_identity_core::record::sign_receipt(
                         chain.id(),
                         &sealed,
-                        chain.head().seq,
+                        &chain.head(),
+                        CLOCK.now(),
                         &store_key(),
                     )
                     .unwrap();
@@ -5747,14 +5843,51 @@ mod tests {
                         "identity.record",
                         json!({ "record": sealed, "receipt": receipt }),
                     );
-                    Ok(json!({ "version": sealed.version }))
+                    // As the executor: the store's answer with the envelope's signature.
+                    Ok(json!({
+                        "version": sealed.version, "sig": sealed.sig, "receipt": receipt,
+                    }))
+                }
+                // As the executor: its device key about its own key id ([`Self::own_device`]).
+                // That key is the log's when puts are kept, else the one it co-signs with.
+                "identity.signHolderFact" if self.held.borrow().is_some() => {
+                    let scid = self.held.borrow().clone().unwrap();
+                    let kept = p["masterIndex"].as_u64().map(|n| u32::try_from(n).unwrap());
+                    let n = p["n"].as_u64().unwrap();
+                    let (key_id, seed) = self.own_device();
+                    let mut fact =
+                        ad4m_identity_core::record::HolderFact::unsigned(&scid, key_id, kept, n);
+                    let bytes = fact.signing_bytes().unwrap();
+                    let sig = if self.keeps_record.borrow().is_some() {
+                        Signer::sign(&KeySigner::new(&[seed; 32], 0), &bytes)
+                    } else {
+                        Signer::sign(&self.device, &bytes)
+                    };
+                    // A proof value: base58btc multibase.
+                    fact.sig = format!("z{}", bs58::encode(sig).into_string());
+                    Ok(serde_json::to_value(&fact).unwrap())
                 }
                 "identity.publish" => {
                     if let Some((code, message)) = self.refuse_for_good.borrow().clone() {
                         return Err(RpcError { code, message });
                     }
+                    let refused = self
+                        .refused_events
+                        .borrow()
+                        .iter()
+                        .find(|(event, _)| *event == p["events"][0])
+                        .map(|(_, message)| message.clone());
+                    if let Some(message) = refused {
+                        return Err(RpcError { code: 422, message });
+                    }
                     if let Some((n, code, message)) = self.refuse_after.borrow().clone() {
                         if self.publishes.get() >= n {
+                            if code == 422 {
+                                let event = p["events"][0].clone();
+                                self.refused_events
+                                    .borrow_mut()
+                                    .push((event, message.clone()));
+                            }
                             return Err(RpcError { code, message });
                         }
                     }
@@ -5773,6 +5906,23 @@ mod tests {
                         }
                     }
                     *self.held.borrow_mut() = Some(event.scid.clone());
+                    // A canned log grows with what is published to it, as the store's would: the
+                    // client refuses a log that lacks an event it has had published.
+                    let canned = self.canned.borrow().get("identity.log").cloned();
+                    if let Some(log) = canned {
+                        let mut events: Vec<Event> = log["events"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|e| Event::from_json(e).unwrap())
+                            .collect();
+                        if events.last().is_some_and(|last| {
+                            last.scid == event.scid && last.seq + 1 == event.seq
+                        }) {
+                            events.push(event.clone());
+                            self.answer("identity.log", log_answer(&events));
+                        }
+                    }
                     Ok(json!({
                         "scid": event.scid, "seq": 0, "hash": "h", "time": 0,
                         "store": "did:key:zStore", "sig": "s",
@@ -6736,7 +6886,14 @@ mod tests {
     struct OldExecutor;
 
     #[async_trait::async_trait(?Send)]
+    impl KeyCalls for OldExecutor {}
+
+    #[async_trait::async_trait(?Send)]
     impl ExecutorRpc for OldExecutor {
+        fn keys(&self) -> &dyn KeyCalls {
+            self
+        }
+
         async fn call(&self, _: &str, _: Value) -> Result<Value, RpcError> {
             Ok(json!({ "did": null, "deviceKey": "z6Mk", "deviceEnc": "z6LS" }))
         }
@@ -7264,7 +7421,7 @@ mod tests {
             InboxBody::Master {
                 did: did_of(&scid),
                 index: 0,
-                secret: bs58::encode(master.to_bytes()).into_string(),
+                secret: bs58::encode(master.to_bytes()).into_string().into(),
             },
             CLOCK.now(),
             SignedBy {
@@ -7282,6 +7439,7 @@ mod tests {
         let sealed = seal(
             &ad4m_identity_core::Multikey::from(enc.as_str()),
             &address,
+            None,
             &payload,
             &mut rand_core::OsRng,
         )
@@ -9151,7 +9309,7 @@ mod tests {
         assert_eq!(*fingerprint, crate::keylog::fingerprint(key.as_str()));
         assert_eq!(
             *code,
-            ad4m_identity_core::link::match_code(LINKED_SCID, "r1", key.as_str())
+            ad4m_identity_core::link::match_code(LINKED_SCID, "r1", key.as_str(), None)
         );
         assert_eq!(
             executor.rpc().called("identity.postRequest"),
@@ -9248,7 +9406,7 @@ mod tests {
                 assert_eq!(*fingerprint, crate::keylog::fingerprint(key.as_str()));
                 assert_eq!(
                     *code,
-                    ad4m_identity_core::link::match_code(&scid, "r1", key.as_str())
+                    ad4m_identity_core::link::match_code(&scid, "r1", key.as_str(), None)
                 );
                 assert_eq!(device, "Device d2");
             } else {
@@ -9320,15 +9478,20 @@ mod tests {
         *executor.rpc().held.borrow_mut() = Some(scid.clone());
         let chain = ad4m_identity_core::fold(events).unwrap();
         let store = store_key();
-        let seq = chain.head().seq;
         executor.rpc().answer("identity.log", log_answer(events));
         // `d1`, the executor's device key in `log_with_d2`, signs the envelope.
         let d1 = KeySigner::new(&[2u8; 32], 0);
         let sealed =
             ad4m_identity_core::record::seal_record(&chain, 1, record, None, &d1, &mut Fixed(7))
                 .unwrap();
-        let receipt =
-            ad4m_identity_core::record::sign_receipt(&scid, &sealed, seq, &store).unwrap();
+        let receipt = ad4m_identity_core::record::sign_receipt(
+            &scid,
+            &sealed,
+            &chain.head(),
+            CLOCK.now(),
+            &store,
+        )
+        .unwrap();
         executor.rpc().answer(
             "identity.record",
             json!({ "record": sealed, "receipt": receipt }),
@@ -9352,7 +9515,30 @@ mod tests {
             master_index: None,
             vault: None,
             operator: None,
+            holder_fact: None,
         }
+    }
+
+    /// `entry` with the holder fact device `key_id` (signing key `[seed; 32]`) wrote of `scid`: it
+    /// keeps master `index`.
+    fn by_own_word(
+        mut entry: DeviceEntry,
+        scid: &str,
+        key_id: &str,
+        seed: u8,
+        index: u32,
+    ) -> DeviceEntry {
+        let mut fact =
+            ad4m_identity_core::record::HolderFact::unsigned(scid, key_id, Some(index), 1);
+        let sig = Signer::sign(
+            &KeySigner::new(&[seed; 32], 0),
+            &fact.signing_bytes().unwrap(),
+        );
+        fact.sig = format!("z{}", bs58::encode(sig).into_string());
+        entry.holds_master = Holds::Yes;
+        entry.master_index = Some(index);
+        entry.holder_fact = Some(fact);
+        entry
     }
 
     /// A record that lies about `d3`: it calls it "Printer", a device without the master key.
@@ -10206,25 +10392,28 @@ mod tests {
     }
 
     /// A take whose `holdsMaster` mark is owed ([`Taken::record_pending`]) is completed by the
-    /// master just taken: the executor names this computer's key, the vault opens that master
-    /// for [`MasterUse::Record`], and the write goes on to the log (which this fake does not
-    /// serve, so it answers the executor's refusal). With no master kept, the unlock is what
-    /// refuses. A take whose mark landed is answered as it is, with no call made.
+    /// master just taken: the vault opens that master for [`MasterUse::Record`] and the record
+    /// then says this computer holds it, with its own signed holder fact. With no master kept, the
+    /// unlock is what refuses. A take whose mark landed is answered as it is, with no call made.
     #[tokio::test]
     async fn a_take_whose_record_mark_is_owed_is_completed_by_the_master() {
-        let did = did_of(LINKED_SCID);
+        let (events, _) = crate::keylog::tests::log_with_d2(true);
+        let scid = events[0].scid.clone();
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record.devices.insert("d1".into(), named("This computer"));
+        let (executor, did) = executor_with(&events, &record);
+        executor.rpc().keep_puts(&events);
         let owed = || Taken {
             did: did.clone(),
-            index: 1,
+            index: 0,
             record: Err(ClientError::RecoveryNeedsReattest),
             record_pending: true,
         };
 
-        let executor = linked_executor();
         let vault = memory_vault(crate::store::StoreKind::Keychain);
         let landed = Taken {
             did: did.clone(),
-            index: 1,
+            index: 0,
             record: Ok(7),
             record_pending: false,
         };
@@ -10243,18 +10432,37 @@ mod tests {
             completed.record
         );
         assert!(completed.record_pending);
-        assert_eq!(executor.rpc().called("identity.status").len(), 1);
+        assert!(executor.rpc().called("identity.recordPut").is_empty());
 
-        // The master kept: past the unlock, the write asks the executor for the log.
-        keep_master(&vault, LINKED_SCID, 1);
+        // The master kept, with the receipt a take leaves on this device's custody note (only a
+        // receipt for the kept index says this device holds it): the mark lands, with this
+        // computer's own word of the copy.
+        keep_master(&vault, &scid, 0);
+        let flow = vault.unlocking(None);
+        let receipt = ad4m_identity_client::CustodyNote::MarkOwed {
+            index: 0,
+            epoch: flow.custody_epoch(&scid).unwrap(),
+            token: ad4m_identity_client::NoteToken([5; 16]),
+            acquired: true,
+            restores: None,
+        };
+        assert!(flow
+            .swap_custody_note(&scid, "d1", None, Some(&receipt))
+            .unwrap());
         let completed = complete_take(&executor, &vault.unlocking(None), owed()).await;
-        assert!(
-            matches!(&completed.record, Err(ClientError::Rpc(e)) if e.code == 404),
-            "{:?}",
-            completed.record
+        assert!(matches!(completed.record, Ok(2)), "{:?}", completed.record);
+        assert!(!completed.record_pending);
+        let opened = record::read(&executor, &vault.unlocking(None), &did)
+            .await
+            .unwrap()
+            .unwrap();
+        let own = &opened.record.devices["d1"];
+        assert_eq!((own.holds_master, own.master_index), (Holds::Yes, Some(0)));
+        let chain = ad4m_identity_core::fold(&events).unwrap();
+        assert_eq!(
+            ad4m_identity_core::record::held_master(&chain, "d1", own),
+            Some(0)
         );
-        assert!(completed.record_pending);
-        assert_eq!(executor.rpc().called("identity.status").len(), 2);
     }
 
     /// The event each `identity.publish` carried.
@@ -11176,6 +11384,11 @@ mod tests {
             crate::pending::EPOCHS_FILE_NAME,
         ] {
             let dir = tempfile::tempdir().unwrap();
+            // The restore notes the log's head in the folder before it makes the epoch; noted
+            // already, so the write stopped below is the epoch's.
+            PendingIncepts::file(dir.path())
+                .mark_head_used(&scid, &ad4m_identity_core::fold(&events).unwrap().head())
+                .unwrap();
             let blocked = dir
                 .path()
                 .join(format!("{stopped}.{}.tmp", std::process::id()));
@@ -11209,6 +11422,92 @@ mod tests {
                 "{stopped}: {screens:?}"
             );
             assert_eq!(vault.master_index(&scid).unwrap(), Some(1));
+        }
+    }
+
+    /// The client's refusals that name no cause a person can read are said in plain words.
+    #[test]
+    fn a_stale_log_or_list_and_an_unconfirmed_write_are_said_in_plain_words() {
+        use ad4m_identity_core::record::RecordError;
+        let said = |e: ClientError| match failed(&e) {
+            Screen::Failed { message } => message,
+            screen => panic!("{screen:?}"),
+        };
+        let behind =
+            "This computer got an old copy of your key log. Nothing was signed. Try again \
+                      in a moment.";
+        assert_eq!(said(ClientError::ServedLog { served: 1, used: 2 }), behind);
+        assert_eq!(said(ClientError::LogBehind { index: 2 }), behind);
+        assert_eq!(
+            said(ClientError::ForkedLog { seq: 2 }),
+            "Your key log doesn't match the one this computer saw before. Nothing was signed."
+        );
+        assert_eq!(
+            said(ClientError::WriteReceipt(RecordError::NoEntry("d1".into()))),
+            "Saved, but this device could not confirm it. Try again."
+        );
+        assert_eq!(
+            said(ClientError::Record(RecordError::StaleHolderFact {
+                key_id: "d2".into(),
+                n: 1,
+                min: 2,
+            })),
+            "This computer got an old copy of your device list. Try again in a moment."
+        );
+    }
+
+    /// A rename that lists this computer for the first time says what it holds in its own signed
+    /// word: a rotation sends it the new master key, and another device counts its copy, by that
+    /// word alone.
+    #[tokio::test]
+    async fn naming_this_computer_for_the_first_time_records_its_own_word_of_the_master() {
+        for keeps in [true, false] {
+            let (events, _) = crate::keylog::tests::log_with_d2(true);
+            let scid = events[0].scid.clone();
+            let mut record = ad4m_identity_core::record::PrivateRecord::default();
+            record.devices.insert("d2".into(), named("Phone"));
+            let (executor, did) = executor_with(&events, &record);
+            executor.rpc().keep_puts(&events);
+            let vault = memory_vault(crate::store::StoreKind::Keychain);
+            if keeps {
+                keep_master(&vault, &scid, 0);
+            }
+            let (address, mut rx, mut reply, window, first) = opened();
+            let ((), screens) = tokio::join!(
+                rename_on(
+                    &executor,
+                    &vault,
+                    &address,
+                    &mut rx,
+                    &mut reply,
+                    "d1".into()
+                ),
+                async {
+                    let mut shown = vec![first.await.unwrap().unwrap()];
+                    shown.push(
+                        window
+                            .step(StepInput::Name {
+                                name: "Desk".into(),
+                            })
+                            .await,
+                    );
+                    shown
+                }
+            );
+
+            assert!(matches!(&screens[1], Screen::Renamed { .. }), "{screens:?}");
+            let opened = record::read(&executor, &vault.unlocking(None), &did)
+                .await
+                .unwrap()
+                .unwrap();
+            let chain = ad4m_identity_core::fold(&events).unwrap();
+            let own = &opened.record.devices["d1"];
+            assert_eq!(own.name, "Desk");
+            assert_eq!(own.holder_fact.is_some(), keeps);
+            assert_eq!(
+                ad4m_identity_core::record::held_master(&chain, "d1", own),
+                keeps.then_some(0)
+            );
         }
     }
 
@@ -11363,7 +11662,8 @@ mod tests {
             let receipt = ad4m_identity_core::record::sign_receipt(
                 &scid,
                 &sealed,
-                chain.head().seq,
+                &chain.head(),
+                CLOCK.now(),
                 &store_key(),
             )
             .unwrap();
@@ -11868,6 +12168,35 @@ mod tests {
         );
         assert!(vault.holds(&scid).unwrap());
 
+        // Another device listed as holding it, by no signed word of its own: still the only
+        // copy, since any linked device can write that entry.
+        let mut record = ad4m_identity_core::record::PrivateRecord::default();
+        record.devices.insert(
+            "d1".into(),
+            this_computer(None, true, Some((0, VaultId([1; 16])))),
+        );
+        let mut d2 = named("Phone");
+        d2.holds_master = Holds::Yes;
+        d2.master_index = Some(0);
+        record.devices.insert("d2".into(), d2);
+        let (listing, _) = executor_with(&events, &record);
+        listing.rpc().keep_puts(&events);
+        let (address, mut rx, mut reply, window, first) = opened();
+        let ((), screens) = tokio::join!(
+            remove_master_on(&listing, &vault, &address, &mut rx, &mut reply),
+            async {
+                let mut shown = vec![first.await.unwrap().unwrap()];
+                shown.push(window.step(StepInput::Remove).await);
+                shown
+            }
+        );
+        assert!(
+            matches!(&screens[1], Screen::Failed { message } if message == ONLY_COPY),
+            "{:?}",
+            screens[1]
+        );
+        assert!(vault.holds(&scid).unwrap());
+
         // A computer that keeps none has nothing to remove.
         let empty = memory_vault(crate::store::StoreKind::Keychain);
         let (address, mut rx, mut reply, window, first) = opened();
@@ -11894,9 +12223,7 @@ mod tests {
                 .devices
                 .insert("d1".into(), this_computer(None, true, Some((0, here))));
             // Another vault's copy: a holding names its vault, or it proves none.
-            let mut d2 = named("Phone");
-            d2.holds_master = Holds::Yes;
-            d2.master_index = Some(0);
+            let mut d2 = by_own_word(named("Phone"), &scid, "d2", 4, 0);
             d2.vault = Some(VaultId([2; 16]));
             record.devices.insert("d2".into(), d2);
             let (executor, did) = executor_with(&events, &record);
@@ -11939,6 +12266,9 @@ mod tests {
             assert_eq!(opened.version, 3);
             assert_eq!(opened.record.devices["d1"].holds_master, Holds::No);
             assert_eq!(opened.record.devices["d1"].master_index, None);
+            // And by this computer's own signed word.
+            let fact = opened.record.devices["d1"].holder_fact.as_ref().unwrap();
+            assert!(!fact.holds_master);
             assert!(!vault.holds(&scid).unwrap(), "staged {staged:?}");
             assert_eq!(vault.master_index(&scid).unwrap(), None);
             assert_eq!(
@@ -12135,6 +12465,7 @@ mod tests {
         let recovery = ad4m_identity_core::record::attest_recovery_key(
             &chain_0,
             ad4m_identity_core::encode_x25519_multikey(&[9u8; 32]),
+            &ad4m_identity_core::record::Seen::default(),
             &KeySigner::new(&master(0), 0),
         )
         .unwrap();
@@ -12150,7 +12481,8 @@ mod tests {
         let receipt = ad4m_identity_core::record::sign_receipt(
             &scid,
             &stale,
-            chain_0.head().seq,
+            &chain_0.head(),
+            CLOCK.now(),
             &store_key(),
         )
         .unwrap();
@@ -12309,9 +12641,9 @@ mod tests {
         let (events, _) = crate::keylog::tests::log_with_d2_enc(true, enc);
         let chain = ad4m_identity_core::fold(&events).unwrap();
         let mut record = ad4m_identity_core::record::PrivateRecord::default();
-        let mut d1 = named("Laptop");
-        d1.holds_master = Holds::Yes;
-        d1.master_index = Some(0);
+        let d1 = named("Laptop");
+        // By its own word, so a rotation sends it the new key.
+        let d1 = by_own_word(d1, &scid, "d1", 2, 0);
         record.devices.insert("d1".into(), d1);
         record.devices.insert(
             "d2".into(),
@@ -12321,7 +12653,8 @@ mod tests {
         let recovery = recovery_entry.then(|| {
             let key = ad4m_identity_core::x25519_multikey_of(&words::recovery_secret(&seed));
             let master = words::master_key(&seed, 0).unwrap();
-            ad4m_identity_core::record::attest_recovery_key(&chain, key, &master).unwrap()
+            let seen = ad4m_identity_core::record::Seen::default();
+            ad4m_identity_core::record::attest_recovery_key(&chain, key, &seen, &master).unwrap()
         });
         let d1_signer = KeySigner::new(&[2u8; 32], 0);
         let sealed = ad4m_identity_core::record::seal_record(
@@ -12336,7 +12669,8 @@ mod tests {
         let receipt = ad4m_identity_core::record::sign_receipt(
             &scid,
             &sealed,
-            chain.head().seq,
+            &chain.head(),
+            CLOCK.now(),
             &store_key(),
         )
         .unwrap();
@@ -12345,7 +12679,7 @@ mod tests {
             "identity.record",
             json!({ "record": sealed, "receipt": receipt }),
         );
-        fake.answer("identity.recordPut", json!({ "version": 2 }));
+        fake.keep_puts(&events);
         // The rotation the words make, which the log serves once it is published.
         let mut rotated = events.clone();
         let m1 = words::master_key(&seed, 1).unwrap();
@@ -12362,8 +12696,8 @@ mod tests {
     /// rotation and this computer keeps the new key. With no `"recovery"` entry in the record, ad4m's
     /// hand-over cannot open it, stops there and pushes to no one, and the screen says so — not that
     /// the device list catches up. The same record with this computer's own key listed opens, `d1` is
-    /// pushed the key, and the note is the usual one; so is a lost key with a `"recovery"` entry,
-    /// which the words open.
+    /// pushed the key and the list is written; so is a lost key with a `"recovery"` entry, which the
+    /// words open. A list write that fails for another reason is said to catch up.
     #[tokio::test]
     async fn replacing_the_master_key_with_a_lost_enc_key_says_no_other_device_was_sent_it() {
         let lost = || Some(ad4m_identity_core::encode_x25519_multikey(&[5u8; 32]));
@@ -12395,15 +12729,15 @@ mod tests {
             };
             let note = note.as_deref().unwrap_or_default();
             assert_eq!(note.contains(NOT_HANDED_OVER), stopped, "{case}: {note}");
-            assert_eq!(
-                note.contains("after its next change"),
-                !stopped,
-                "{case}: {note}"
-            );
+            assert!(!note.contains("after its next change"), "{case}: {note}");
+            let written = executor.rpc().rpc().called("identity.recordPut").len();
+            assert_eq!(written == 0, stopped, "{case}");
             // Stopped at the record, the hand-over pushed to no one; else `d1` was sent the key.
             let pushed = executor.rpc().rpc().called("identity.inboxPut").len();
             assert_eq!(pushed == 0, stopped, "{case}");
             assert_eq!(vault.master_index(&scid).unwrap(), Some(1), "{case}");
         }
+        let busy = handed_over(&[], &Err(ClientError::RecordBusy), false).unwrap();
+        assert!(busy.contains("after its next change"), "{busy}");
     }
 }

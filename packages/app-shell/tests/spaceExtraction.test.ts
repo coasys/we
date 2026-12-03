@@ -151,4 +151,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(stored.extractionTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
     expect(spaces.heldSpace(ds)?.extractionTargets).toEqual(['TaskBlock', 'Retired', 'EventBlock', 'NoteBlock']);
   });
+
+  it('keeps an earlier switch when a live row from before it lands after the save, we#608', async () => {
+    const { extraction, spaces, h } = await build({ extractionTargets: ['TaskBlock'] as never });
+    const ds = await h.datasets.get('ds-a');
+    await extraction.members.setInterpretationTarget('EventBlock', true);
+    // The live read of the record, started before that write, answers now with the list from before it.
+    spaces.members.updateSpaceInCache(ds, { extractionTargets: ['TaskBlock'] } as never);
+    await extraction.members.setInterpretationTarget('NoteBlock', true);
+    const [stored] = await Space.findAll(ds.handle, {});
+    expect(stored.extractionTargets).toEqual(['TaskBlock', 'EventBlock', 'NoteBlock']);
+    expect(spaces.heldSpace(ds)?.extractionTargets).toEqual(['TaskBlock', 'EventBlock', 'NoteBlock']);
+  });
 });
