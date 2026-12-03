@@ -155,7 +155,8 @@ export class Viewport {
 
   /**
    * Frame a set of world bounds, with a margin so nodes are not flush against the edge. With a `floor`, never
-   * zoomed out past it: content larger than that holds starts at the top left, to be panned through.
+   * zoomed out past it: an axis too long to show at that zoom starts at its beginning, to be panned through, and
+   * the other stays centred. A floor above this fit's own ceiling of 1 counts as 1.
    */
   fit(bounds: Bounds, margin = 60, floor?: number): void {
     // Framing a single node should not zoom to the maximum; 1 reads as "actual size".
@@ -202,7 +203,7 @@ export class Viewport {
     const spanX = Math.max(bounds.maxX - bounds.minX, 1);
     const spanY = Math.max(bounds.maxY - bounds.minY, 1);
     const wanted = Math.min((width - margin * 2) / spanX, (height - margin * 2) / spanY);
-    const zoom = clamp(wanted, floor ?? MIN_ZOOM, ceiling);
+    const zoom = clamp(wanted, Math.min(floor ?? MIN_ZOOM, ceiling), ceiling);
     const place = (size: number, min: number, span: number) =>
       floor !== undefined && span * zoom > size - margin * 2 ? margin - min * zoom : size / 2 - (min + span / 2) * zoom;
     this.state = {
