@@ -30,17 +30,20 @@
 //!
 //! And the **high-water marks**: for each identity the newest key-log head a use of its master key
 //! was served with (`<dir>/head-used.json`, [`Vault::head_used`]), and what this computer has
-//! accepted of its private record (`<dir>/record-seen.json`, [`Vault::record_seen`]), so an executor
-//! or a store serving back an older one is refused. Public numbers and hashes, no secret.
+//! accepted of its private record (`<dir>/record-seen.json`, [`Vault::record_seen`]: the version,
+//! the receipt's seq, and the counters of the recovery attestations and of the devices' holder
+//! facts, `holderFacts`), so an executor or a store serving back an older one is refused. Public
+//! numbers and hashes, no secret.
 //!
 //! The epochs and the marks are not lists that may empty: what they hold is what a missing one
 //! would undo (a forget at an epoch counted again from nothing, a rolled-back record or log taken
 //! as the first). So none of these files is ever removed once written, an identity's entry in one
 //! never leaves (a forgotten key's epoch stays, a reset record mark is kept as a reset), and the
-//! folder notes each file in `<dir>/custody-metadata.json` before it is first written. A noted
-//! file that is gone has been lost, not never written: reading it is an error, never an empty
-//! start. The metadata notes each identity too, before its entry in a file is first written, so an
-//! entry missing for a noted identity is the same loss, one entry at a time, while an identity
+//! folder notes each file in `<dir>/custody-metadata.json` once it is first written
+//! ([`write_noted`]: the file and its entries first, the note second). A noted file that is gone
+//! has been lost, not never written: reading it is an error, never an empty start. The metadata
+//! notes each identity too, once its entry in a file is first written, so an entry missing for a
+//! noted identity is the same loss, one entry at a time, while an identity
 //! never noted simply has none yet (a second identity first staged into a folder that counts
 //! another's epoch, an identity kept by a build before epochs were): its entry is made with its
 //! first stage, change or mark.
@@ -270,7 +273,7 @@ impl Exclusive<'_> {
     /// `scid`'s custody epoch: 0 while no entry was ever made for it here (no key of it kept or
     /// staged yet, or kept only by a build before epochs were). An entry this folder made and
     /// has lost is an error, never 0, as is a file of epochs that has gone: the folder notes each
-    /// identity before its entry is first written ([`Metadata::entries`]), so a missing entry is
+    /// identity once its entry is first written ([`Metadata::entries`]), so a missing entry is
     /// told apart from one never made.
     pub fn epoch(&self, scid: &str) -> Result<u64, VaultError> {
         Ok(self.epochs(false)?.find(scid)?.map_or(0, Epoch::value))
@@ -1027,12 +1030,14 @@ mod tests {
         assert!(memory.list().unwrap().is_empty());
     }
 
-    /// Record marks of `version`, accepted at receipt `seq`, with master `m0`'s attestation `n`.
+    /// Record marks of `version`, accepted at receipt `seq`, with master `m0`'s attestation `n`
+    /// and device `d1`'s holder fact `n`.
     fn marks(version: u64, seq: u64, n: u64) -> Seen {
         Seen {
             version,
             seq,
             attestations: [("m0".to_string(), n)].into(),
+            holder_facts: [("d1".to_string(), n)].into(),
         }
     }
 
