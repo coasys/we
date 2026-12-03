@@ -6,7 +6,15 @@
  * Run once under each reactivity port, against the in-memory backend.
  */
 import { describeRefusal } from '@we/backend-shared';
-import { CollectionBlock, getEntity, Role, RoleGrant, Space } from '@we/entities';
+import {
+  CollectionBlock,
+  getEntity,
+  registerEntityWriteCheck,
+  registerIdentityDomain,
+  Role,
+  RoleGrant,
+  Space,
+} from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,6 +70,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
         roles = createSpaceRoles({ ...h.ctx, spaces, onScreen: { currentSpace: onScreen } });
+        // Registered as the composition registers them (see `wireHost`).
+        reactivity.onCleanup(registerEntityWriteCheck(roles.writeCheck));
+        reactivity.onCleanup(registerIdentityDomain(spaces.identityDomain));
       })),
     );
     await spaces.members.loadSpaces();
@@ -257,6 +268,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
         roles = createSpaceRoles({ ...h.ctx, spaces, onScreen: { currentSpace: () => null } });
+        h.reactivity.onCleanup(registerEntityWriteCheck(roles.writeCheck));
+        h.reactivity.onCleanup(registerIdentityDomain(spaces.identityDomain));
       }),
     );
     expect(roles).toBeTruthy();

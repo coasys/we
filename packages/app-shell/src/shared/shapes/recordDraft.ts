@@ -521,3 +521,29 @@ export function entryLabel(draft: RecordDraft, nameProperty: string, fallback: s
     FileValue | undefined;
   return file?.name || fallback;
 }
+
+/** The property that holds a target's picture — a file whose name reads as one. */
+export function imagePropertyOf(schema: EntitySchema): string {
+  return (
+    Object.keys(schema.properties).find(
+      (name) =>
+        schema.properties[name].format === 'file' &&
+        /image|avatar|photo|picture|thumbnail|cover|poster|src/i.test(name),
+    ) ?? ''
+  );
+}
+
+/**
+ * Whether a relation's target is better made where the relation is than in a form of its own.
+ *
+ * A place is picked on a map, and a picture is chosen and cropped — neither is a list of fields.
+ * The generic nested form asked for a location as two number boxes and showed nothing of an image
+ * once it was chosen. So those two targets get the controls WE already has for them, inline: the
+ * location picker (with its name and address beneath, as the profile page has) and the image
+ * editor with its cropper and a preview.
+ */
+export function inlineEditorFor(target: string, schema: EntitySchema): RelationTargetAbilities['inline'] {
+  if (target === 'LocationBlock') return 'location';
+  const picture = imagePropertyOf(schema);
+  return picture && schema.properties[picture]?.required ? 'image' : '';
+}

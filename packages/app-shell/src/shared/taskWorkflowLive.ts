@@ -19,7 +19,10 @@ export function createTaskWorkflowLive(signal: ReactivityPort['signal']) {
   return {
     /** The workflow on screen, or `null`. Reactive: reading it makes the caller redraw when it changes. */
     view,
-    /** What `SpaceStore` calls when a snapshot arrives, the rules change, or the space does. */
+    /**
+     * What the task-state workflow (`stores/workflow/taskStateWorkflow.ts`) calls when a snapshot
+     * arrives, the rules change, or the space does.
+     */
     set: (next: TaskWorkflowView | null) => void setView(next),
   };
 }

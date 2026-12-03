@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { PANEL_LAYER_BASE } from '../src/shared/dockGeometry';
+import { PANEL_LAYER_BASE } from '../src/shared/kernels/dockLayout';
 import { dockStyleOf, dropSlotStyleOf } from '../src/shared/stores/shell/dockStyle';
 
 describe('dockStyleOf', () => {

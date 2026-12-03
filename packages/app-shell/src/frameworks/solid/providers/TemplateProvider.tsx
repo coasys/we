@@ -23,11 +23,8 @@ import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safe
 import { hostSourceBag } from '@shared/sources';
 import { readSpaceRoot } from '@shared/spaceLandmarks';
 import { landsOnRoot } from '@shared/templateLanding';
-import { copyText } from '@shared/utils';
 import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
-
-import { signalOrder } from '../../../shared/signalOrder';
 
 /** The part of a registered entity class a record write by name uses. */
 interface RecordModel {
@@ -74,7 +71,7 @@ import { PanelHost } from '../components/PanelHost';
 import { registerRecordGhost } from '../drag/recordGhost';
 import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
-import { appFrame, declareAppEdges, declareAppFrame, taskWorkflowLive } from '../stores/hostState';
+import { appFrame, declareAppEdges, declareAppFrame, signalOrder, taskWorkflowLive } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { buildRoutes } from '../utils/buildRoutes';
 import { usePlatform } from './PlatformProvider';
@@ -494,7 +491,7 @@ export default function TemplateProvider() {
     clipboard: {
       copy: async (text: unknown, what?: unknown) => {
         const named = typeof what === 'string' && what ? what : 'Text';
-        if (await copyText(typeof text === 'string' ? text : JSON.stringify(text ?? ''))) {
+        if (await platform.copyText(typeof text === 'string' ? text : JSON.stringify(text ?? ''))) {
           toastService.success(`${named} copied`);
         } else {
           toastService.error(`Could not copy the ${named.toLowerCase()}`);
@@ -773,8 +770,8 @@ export default function TemplateProvider() {
     page leaves with JavaScript still running — so only a page that hung or crashed leaves it
     behind for the next boot. See `safeMode.ts`.
   */
-  onCleanup(installSafeModeShortcut(window));
-  onCleanup(installRenderSettleOnExit(window));
+  onCleanup(installSafeModeShortcut(platform, templateStore.safeMode()));
+  onCleanup(installRenderSettleOnExit(platform));
   const chromeBag = buildTemplateBag(stores, { grants: CHROME_TIER, gesture: 'report' });
   /*
     The bags for a stranger's work — a space template, an installed app — with the host's own

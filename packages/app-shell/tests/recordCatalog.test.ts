@@ -1,7 +1,12 @@
 /**
- * The record store's kinds as plain rules: what can be made, what can be shown, which schema a name
- * means, and how a class nothing in WE describes is shown anyway.
+ * The record catalog: what can be made, what can be shown, which schema a name means, and how a class
+ * nothing in WE describes is shown anyway — its recorded vectors replayed against the kernel, so a change
+ * that alters an answer fails here until the vectors are recorded again
+ * (`pnpm --filter @we/app-shell record:kernels`) and the diff is reviewed as the behaviour change it is,
+ * and the rules it is built from asked directly.
  */
+import { readFileSync } from 'node:fs';
+
 import type { EntityManifestEntry, EntitySchema } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
@@ -9,13 +14,29 @@ import {
   coreCreatables,
   displayableKinds,
   foreignDisplays,
-  imagePropertyOf,
-  inlineEditorFor,
   kindSchemaOf,
+  recordCatalog,
+  type RecordCatalogInput,
   shapeCreatables,
-  titleFieldOf,
-} from '../src/shared/shapes/creatableKinds';
-import type { SpaceShapeView } from '../src/shared/shapes/spaceShapes';
+} from '../src/shared/kernels/recordCatalog';
+import { titleFieldOf } from '../src/shared/shapes/recordDisplay';
+import { imagePropertyOf, inlineEditorFor } from '../src/shared/shapes/recordDraft';
+import { CORE_CATALOG, type SpaceShapeView } from '../src/shared/shapes/spaceShapes';
+
+const vectors = JSON.parse(
+  readFileSync(new URL('../src/shared/kernels/vectors/recordCatalog.json', import.meta.url), 'utf8'),
+) as { name: string; input: RecordCatalogInput; output: unknown }[];
+
+describe('the recorded vectors', () => {
+  it('has no two cases of the same name', () => {
+    const names = vectors.map((v) => v.name);
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+  });
+
+  it.each(vectors.map((v) => [v.name, v] as const))('%s', (_name, vector) => {
+    expect(JSON.parse(JSON.stringify(recordCatalog(vector.input)))).toEqual(vector.output);
+  });
+});
 
 const schema = (properties: EntitySchema['properties']): EntitySchema =>
   ({ properties, relations: {} }) as EntitySchema;
@@ -32,7 +53,7 @@ const shape = (name: string, healthy = true): SpaceShapeView =>
 
 describe('what can be made', () => {
   it('lists the core blocks with a way to make them, sorted by label, each saying how', () => {
-    const core = coreCreatables();
+    const core = coreCreatables(CORE_CATALOG);
     expect(core.length).toBeGreaterThan(3);
     expect(core.map((row) => row.label)).toEqual([...core.map((row) => row.label)].sort((a, b) => a.localeCompare(b)));
     expect(core.every((row) => row.group === 'Built in' && (row.via === 'form' || row.via === 'composer'))).toBe(true);
@@ -48,7 +69,7 @@ describe('what can be made', () => {
 
 describe('what can be shown', () => {
   it('adds a connection and every core block to what can be made', () => {
-    const shown = displayableKinds(coreCreatables()).map((row) => row.value);
+    const shown = displayableKinds(CORE_CATALOG, coreCreatables(CORE_CATALOG)).map((row) => row.value);
     expect(shown).toContain('Relationship');
     expect(shown).toContain('CollectionBlock');
   });
@@ -63,7 +84,7 @@ describe('what can be shown', () => {
       description: '',
       via: 'form' as const,
     };
-    const shown = displayableKinds([own]);
+    const shown = displayableKinds(CORE_CATALOG, [own]);
     expect(shown.filter((row) => row.value === 'Relationship')).toEqual([own]);
   });
 });
@@ -71,9 +92,9 @@ describe('what can be shown', () => {
 describe('which schema a name means', () => {
   it('prefers the space’s own shape over a core entity of the same name', () => {
     const own = { ...shape('TaskBlock') };
-    expect(kindSchemaOf([own], 'TaskBlock')).toMatchObject({ authorable: true, label: 'TaskBlock' });
-    expect(kindSchemaOf([], 'TaskBlock')).toMatchObject({ authorable: false });
-    expect(kindSchemaOf([], 'Nothing')).toBeUndefined();
+    expect(kindSchemaOf(CORE_CATALOG, [own], 'TaskBlock')).toMatchObject({ authorable: true, label: 'TaskBlock' });
+    expect(kindSchemaOf(CORE_CATALOG, [], 'TaskBlock')).toMatchObject({ authorable: false });
+    expect(kindSchemaOf(CORE_CATALOG, [], 'Nothing')).toBeUndefined();
   });
 });
 

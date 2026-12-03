@@ -1,23 +1,28 @@
 /**
  * Safe mode's three doors, and that only a page which died mid-render opens the third.
  *
- * Each case decides afresh, as a new page would: the decision is taken once per page, so the test
- * forgets it between cases and sets up the address and storage the next "page" would find.
+ * Each case decides afresh, as a new page would: a page decides once, through its platform, so the
+ * test asks again after setting up the address and storage the next "page" would find. The platform
+ * is the browser's, over this window's address and storage.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createBrowserPlatform } from '../src/shared/platform/browser';
 import {
-  beginRender,
+  beginRender as beginRenderOn,
+  decideSafeMode,
   installRenderSettleOnExit,
   installSafeModeShortcut,
-  resetSafeModeForTests,
-  safeMode,
-  settleRender,
+  settleRender as settleRenderOn,
 } from '../src/shared/safeMode';
+
+const platform = createBrowserPlatform();
+const safeMode = () => decideSafeMode(platform);
+const beginRender = (templateId: string, settleAfter?: number) => beginRenderOn(platform, templateId, settleAfter);
+const settleRender = (templateId: string) => settleRenderOn(platform, templateId);
 
 /** What the next page load would find: an address, and whatever storage this one left. */
 function nextPage(path = '/space/abc/posts') {
-  resetSafeModeForTests();
   window.history.replaceState({}, '', path);
 }
 
@@ -74,7 +79,7 @@ describe('a render that never finished', () => {
   });
 
   it('does not, when the page was left with JavaScript still running', () => {
-    const uninstall = installRenderSettleOnExit(window);
+    const uninstall = installRenderSettleOnExit(platform);
     beginRender('strangers-template');
     window.dispatchEvent(new Event('pagehide'));
     uninstall();
@@ -121,7 +126,7 @@ describe('a render that never finished', () => {
 describe('the key', () => {
   it('is heard on the window before anything below it, and reloads into safe mode', () => {
     const pressed = vi.fn();
-    const uninstall = installSafeModeShortcut(window, pressed);
+    const uninstall = installSafeModeShortcut(platform, { on: false, reason: null, template: '' }, pressed);
     const field = document.createElement('input');
     document.body.append(field);
     // A component swallowing keys for itself — the case the capture phase exists for.

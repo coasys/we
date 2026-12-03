@@ -4,8 +4,8 @@
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
+import { toLanes } from '../src/shared/kernels/workflowLanes';
 import { definitionOf, presetDraft } from '../src/shared/workflowDraft';
-import { toLanes } from '../src/shared/workflowLanes';
 import {
   approvalsRule,
   editorView,

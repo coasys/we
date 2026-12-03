@@ -192,7 +192,22 @@ export interface ModuleHostServices {
   runOperation?: (name: string, args?: Record<string, unknown>, target?: DatasetTarget) => Promise<unknown>;
 }
 
+/*
+  What modules read: every slice still bound, merged, a later binding's entry over an earlier one's.
+
+  Held as the list of bindings as well as the merge, because more than one composition can be alive
+  in a process — a test harness, a host composing again — and they do not end in the order they
+  began. Withdrawing a slice takes out that binding alone and merges the rest again, so an older
+  composition ending leaves a newer one's services where they are, and a newer one ending hands its
+  keys back to the older one still bound, as `bindPredictions` does for predictions.
+*/
 const services: ModuleHostServices = {};
+const bindings: ModuleHostServices[] = [];
+
+function mergeBindings(): void {
+  for (const key of Object.keys(services)) delete services[key as keyof ModuleHostServices];
+  for (const slice of bindings) Object.assign(services, slice);
+}
 
 /**
  * A signal every late-bound accessor reads, so an effect over one is never born dead.
@@ -241,24 +256,29 @@ function tracked<T>(read: () => T): () => T {
  * Publish a slice of host services to registered modules.
  *
  * Merges rather than replaces, because the slices arrive from different stores at different times.
- * Returns the withdrawal, and withdraws only what is still ours — a provider that unmounts must take
- * back only the entries it still owns, or its cleanup would blank its replacement's.
+ * Returns the withdrawal, which takes back this slice and no other: a provider that unmounts must not
+ * blank its replacement's entries, and where a newer slice shadowed this one's, the newer one stays.
  */
 export function provideModuleHostServices(slice: ModuleHostServices): () => void {
-  Object.assign(services, slice);
-  // After the assignment, so an effect re-running here sees the slice rather than the frame before it.
+  bindings.push(slice);
+  mergeBindings();
+  // After the merge, so an effect re-running here sees the slice rather than the frame before it.
   bumpServicesRevision?.();
-  const mine = Object.entries(slice) as [keyof ModuleHostServices, unknown][];
+  let bound = true;
   return () => {
-    for (const [key, value] of mine) {
-      if (services[key] === value) delete services[key];
-    }
+    // Once: a second call must not take away another binding of the same slice.
+    if (!bound) return;
+    bound = false;
+    const at = bindings.lastIndexOf(slice);
+    if (at >= 0) bindings.splice(at, 1);
+    mergeBindings();
   };
 }
 
 /** Test seam: drop everything between cases so one test's bindings cannot leak into the next. */
 export function resetModuleHostServices(): void {
-  for (const key of Object.keys(services)) delete services[key as keyof ModuleHostServices];
+  bindings.length = 0;
+  mergeBindings();
   readServicesRevision = null;
   bumpServicesRevision = null;
   publishedMedia = null;

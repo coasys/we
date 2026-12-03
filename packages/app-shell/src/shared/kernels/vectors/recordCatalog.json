@@ -1,0 +1,1923 @@
+[
+  {
+    "name": "core only",
+    "input": {
+      "core": {
+        "entities": {
+          "TaskBlock": {
+            "blockable": true,
+            "extractable": true,
+            "interpretationHint": "A piece of work somebody said will be done.",
+            "description": "Something to do",
+            "authoring": {
+              "fields": ["title", "status"]
+            },
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "vocabulary": "taskState"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              }
+            },
+            "relations": {}
+          },
+          "TextBlock": {
+            "blockable": true,
+            "composed": true,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "DividerBlock": {
+            "blockable": true,
+            "properties": {},
+            "relations": {}
+          },
+          "Relationship": {
+            "extractable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string",
+                "identity": true
+              }
+            },
+            "relations": {}
+          },
+          "Space": {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        },
+        "icons": {
+          "TaskBlock": "check-square",
+          "TextBlock": "text-t"
+        }
+      }
+    },
+    "output": {
+      "displays": {
+        "TaskBlock": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "title": "title",
+          "summary": "status",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "status",
+              "label": "Status",
+              "kind": "text",
+              "role": "summary",
+              "options": ["todo", "doing", "done"],
+              "vocabulary": "taskState",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TextBlock": {
+          "entity": "TextBlock",
+          "label": "Text",
+          "icon": "text-t",
+          "title": "text",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Relationship": {
+          "entity": "Relationship",
+          "label": "Relationship",
+          "icon": "cube",
+          "title": "label",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "DividerBlock": {
+          "entity": "DividerBlock",
+          "label": "Divider",
+          "icon": "cube",
+          "title": "",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        }
+      },
+      "kinds": [
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        },
+        {
+          "label": "Relationship",
+          "value": "Relationship",
+          "icon": "cube",
+          "hue": "yellow",
+          "group": "Built in"
+        },
+        {
+          "label": "Divider",
+          "value": "DividerBlock",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "Built in"
+        }
+      ],
+      "creatable": [
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        }
+      ],
+      "declared": [
+        {
+          "name": "DividerBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": []
+        },
+        {
+          "name": "Relationship",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["label", "key"],
+          "nameProperty": "label"
+        },
+        {
+          "name": "Space",
+          "source": "core",
+          "plumbing": true,
+          "properties": ["name"],
+          "nameProperty": "name"
+        },
+        {
+          "name": "TaskBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["title", "status", "notes"],
+          "nameProperty": "title",
+          "interpretationHint": "A piece of work somebody said will be done."
+        },
+        {
+          "name": "TextBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["text"],
+          "nameProperty": "text"
+        }
+      ],
+      "interpretable": ["Relationship", "TaskBlock"]
+    }
+  },
+  {
+    "name": "a space model shadowing a core name, beside a module's model and a shape that did not stand",
+    "input": {
+      "core": {
+        "entities": {
+          "TaskBlock": {
+            "blockable": true,
+            "extractable": true,
+            "interpretationHint": "A piece of work somebody said will be done.",
+            "description": "Something to do",
+            "authoring": {
+              "fields": ["title", "status"]
+            },
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "vocabulary": "taskState"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              }
+            },
+            "relations": {}
+          },
+          "TextBlock": {
+            "blockable": true,
+            "composed": true,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "DividerBlock": {
+            "blockable": true,
+            "properties": {},
+            "relations": {}
+          },
+          "Relationship": {
+            "extractable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string",
+                "identity": true
+              }
+            },
+            "relations": {}
+          },
+          "Space": {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        },
+        "icons": {
+          "TaskBlock": "check-square",
+          "TextBlock": "text-t"
+        }
+      },
+      "modules": {
+        "PollBlock": {
+          "blockable": true,
+          "properties": {
+            "question": {
+              "type": "string"
+            }
+          },
+          "relations": {}
+        }
+      },
+      "shapes": [
+        {
+          "name": "Sighting",
+          "icon": "binoculars",
+          "description": "Something seen",
+          "problems": [],
+          "manifest": {
+            "version": "1",
+            "entities": {
+              "Sighting": {
+                "extractable": true,
+                "properties": {
+                  "place": {
+                    "type": "string"
+                  },
+                  "photo": {
+                    "type": "string",
+                    "format": "file"
+                  }
+                },
+                "relations": {}
+              }
+            }
+          }
+        },
+        {
+          "name": "TaskBlock",
+          "icon": "kanban",
+          "problems": [],
+          "manifest": {
+            "version": "1",
+            "entities": {
+              "TaskBlock": {
+                "properties": {
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "relations": {}
+              }
+            }
+          }
+        },
+        {
+          "name": "Broken",
+          "icon": "",
+          "problems": ["definition document missing or unreadable"],
+          "manifest": null
+        }
+      ],
+      "registered": ["PollBlock"]
+    },
+    "output": {
+      "displays": {
+        "Sighting": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "title": "place",
+          "summary": "",
+          "media": "photo",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "place",
+              "label": "Place",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "photo",
+              "label": "Photo",
+              "kind": "image",
+              "role": "media",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TaskBlock": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "kanban",
+          "title": "summary",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "summary",
+              "label": "Summary",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TextBlock": {
+          "entity": "TextBlock",
+          "label": "Text",
+          "icon": "text-t",
+          "title": "text",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Relationship": {
+          "entity": "Relationship",
+          "label": "Relationship",
+          "icon": "cube",
+          "title": "label",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "DividerBlock": {
+          "entity": "DividerBlock",
+          "label": "Divider",
+          "icon": "cube",
+          "title": "",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        }
+      },
+      "kinds": [
+        {
+          "label": "Sighting",
+          "value": "Sighting",
+          "icon": "binoculars",
+          "hue": "teal",
+          "group": "This space",
+          "description": "Something seen",
+          "via": "form"
+        },
+        {
+          "label": "TaskBlock",
+          "value": "TaskBlock",
+          "icon": "kanban",
+          "hue": "blue",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        },
+        {
+          "label": "Relationship",
+          "value": "Relationship",
+          "icon": "cube",
+          "hue": "yellow",
+          "group": "Built in"
+        },
+        {
+          "label": "Divider",
+          "value": "DividerBlock",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "Built in"
+        }
+      ],
+      "creatable": [
+        {
+          "label": "Sighting",
+          "value": "Sighting",
+          "icon": "binoculars",
+          "hue": "teal",
+          "group": "This space",
+          "description": "Something seen",
+          "via": "form"
+        },
+        {
+          "label": "TaskBlock",
+          "value": "TaskBlock",
+          "icon": "kanban",
+          "hue": "blue",
+          "group": "This space",
+          "description": "",
+          "via": "form"
+        },
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        }
+      ],
+      "declared": [
+        {
+          "name": "Sighting",
+          "source": "space",
+          "plumbing": false,
+          "properties": ["place", "photo"],
+          "nameProperty": "place"
+        },
+        {
+          "name": "TaskBlock",
+          "source": "space",
+          "plumbing": false,
+          "properties": ["summary"],
+          "nameProperty": "summary"
+        },
+        {
+          "name": "DividerBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": []
+        },
+        {
+          "name": "Relationship",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["label", "key"],
+          "nameProperty": "label"
+        },
+        {
+          "name": "Space",
+          "source": "core",
+          "plumbing": true,
+          "properties": ["name"],
+          "nameProperty": "name"
+        },
+        {
+          "name": "TextBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["text"],
+          "nameProperty": "text"
+        },
+        {
+          "name": "PollBlock",
+          "source": "module",
+          "plumbing": false,
+          "properties": ["question"],
+          "nameProperty": "question"
+        }
+      ],
+      "interpretable": ["Relationship", "TaskBlock", "Sighting"]
+    }
+  },
+  {
+    "name": "a foreign class with and without an interpretation hint, and WE plumbing the dataset holds",
+    "input": {
+      "core": {
+        "entities": {
+          "TaskBlock": {
+            "blockable": true,
+            "extractable": true,
+            "interpretationHint": "A piece of work somebody said will be done.",
+            "description": "Something to do",
+            "authoring": {
+              "fields": ["title", "status"]
+            },
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "vocabulary": "taskState"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              }
+            },
+            "relations": {}
+          },
+          "TextBlock": {
+            "blockable": true,
+            "composed": true,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "DividerBlock": {
+            "blockable": true,
+            "properties": {},
+            "relations": {}
+          },
+          "Relationship": {
+            "extractable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string",
+                "identity": true
+              }
+            },
+            "relations": {}
+          },
+          "Space": {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        },
+        "icons": {
+          "TaskBlock": "check-square",
+          "TextBlock": "text-t"
+        }
+      },
+      "declared": [
+        {
+          "name": "Recipe",
+          "targetClass": "https://example.org/Recipe",
+          "properties": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "link",
+              "type": "uri"
+            },
+            {
+              "name": "owner",
+              "type": "string",
+              "relatedEntity": "Person"
+            }
+          ],
+          "interpretationHint": "A dish somebody describes."
+        },
+        {
+          "name": "Channel",
+          "targetClass": "https://example.org/Channel",
+          "properties": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "link",
+              "type": "uri"
+            },
+            {
+              "name": "owner",
+              "type": "string",
+              "relatedEntity": "Person"
+            }
+          ]
+        },
+        {
+          "name": "Space",
+          "targetClass": "https://example.org/Space",
+          "properties": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "link",
+              "type": "uri"
+            },
+            {
+              "name": "owner",
+              "type": "string",
+              "relatedEntity": "Person"
+            }
+          ]
+        }
+      ]
+    },
+    "output": {
+      "displays": {
+        "TaskBlock": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "title": "title",
+          "summary": "status",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "status",
+              "label": "Status",
+              "kind": "text",
+              "role": "summary",
+              "options": ["todo", "doing", "done"],
+              "vocabulary": "taskState",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TextBlock": {
+          "entity": "TextBlock",
+          "label": "Text",
+          "icon": "text-t",
+          "title": "text",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Relationship": {
+          "entity": "Relationship",
+          "label": "Relationship",
+          "icon": "cube",
+          "title": "label",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "DividerBlock": {
+          "entity": "DividerBlock",
+          "label": "Divider",
+          "icon": "cube",
+          "title": "",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Recipe": {
+          "entity": "Recipe",
+          "label": "Recipe",
+          "icon": "cube",
+          "title": "title",
+          "summary": "link",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "link",
+              "label": "Link",
+              "kind": "text",
+              "role": "summary",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "Channel": {
+          "entity": "Channel",
+          "label": "Channel",
+          "icon": "cube",
+          "title": "title",
+          "summary": "link",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "link",
+              "label": "Link",
+              "kind": "text",
+              "role": "summary",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        }
+      },
+      "kinds": [
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        },
+        {
+          "label": "Relationship",
+          "value": "Relationship",
+          "icon": "cube",
+          "hue": "yellow",
+          "group": "Built in"
+        },
+        {
+          "label": "Divider",
+          "value": "DividerBlock",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "Built in"
+        }
+      ],
+      "creatable": [
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        }
+      ],
+      "declared": [
+        {
+          "name": "DividerBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": []
+        },
+        {
+          "name": "Relationship",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["label", "key"],
+          "nameProperty": "label"
+        },
+        {
+          "name": "Space",
+          "source": "core",
+          "plumbing": true,
+          "properties": ["name"],
+          "nameProperty": "name"
+        },
+        {
+          "name": "TaskBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["title", "status", "notes"],
+          "nameProperty": "title",
+          "interpretationHint": "A piece of work somebody said will be done."
+        },
+        {
+          "name": "TextBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["text"],
+          "nameProperty": "text"
+        },
+        {
+          "name": "Channel",
+          "source": "foreign",
+          "plumbing": false,
+          "properties": ["title", "link", "owner"],
+          "nameProperty": "title"
+        },
+        {
+          "name": "Recipe",
+          "source": "foreign",
+          "plumbing": false,
+          "properties": ["title", "link", "owner"],
+          "nameProperty": "title",
+          "interpretationHint": "A dish somebody describes."
+        }
+      ],
+      "interpretable": ["Relationship", "TaskBlock", "Recipe", "Channel"]
+    }
+  },
+  {
+    "name": "a shadowed foreign class",
+    "input": {
+      "core": {
+        "entities": {
+          "TaskBlock": {
+            "blockable": true,
+            "extractable": true,
+            "interpretationHint": "A piece of work somebody said will be done.",
+            "description": "Something to do",
+            "authoring": {
+              "fields": ["title", "status"]
+            },
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "vocabulary": "taskState"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              }
+            },
+            "relations": {}
+          },
+          "TextBlock": {
+            "blockable": true,
+            "composed": true,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "DividerBlock": {
+            "blockable": true,
+            "properties": {},
+            "relations": {}
+          },
+          "Relationship": {
+            "extractable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string",
+                "identity": true
+              }
+            },
+            "relations": {}
+          },
+          "Space": {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        },
+        "icons": {
+          "TaskBlock": "check-square",
+          "TextBlock": "text-t"
+        }
+      },
+      "shapes": [
+        {
+          "name": "Sighting",
+          "icon": "binoculars",
+          "description": "Something seen",
+          "problems": [],
+          "manifest": {
+            "version": "1",
+            "entities": {
+              "Sighting": {
+                "extractable": true,
+                "properties": {
+                  "place": {
+                    "type": "string"
+                  },
+                  "photo": {
+                    "type": "string",
+                    "format": "file"
+                  }
+                },
+                "relations": {}
+              }
+            }
+          }
+        }
+      ],
+      "declared": [
+        {
+          "name": "Recipe",
+          "targetClass": "https://example.org/Recipe",
+          "properties": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "link",
+              "type": "uri"
+            },
+            {
+              "name": "owner",
+              "type": "string",
+              "relatedEntity": "Person"
+            }
+          ],
+          "interpretationHint": "A dish."
+        },
+        {
+          "name": "TaskBlock",
+          "targetClass": "https://example.org/TaskBlock",
+          "properties": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "link",
+              "type": "uri"
+            },
+            {
+              "name": "owner",
+              "type": "string",
+              "relatedEntity": "Person"
+            }
+          ]
+        },
+        {
+          "name": "Sighting",
+          "targetClass": "https://example.org/Sighting",
+          "properties": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "link",
+              "type": "uri"
+            },
+            {
+              "name": "owner",
+              "type": "string",
+              "relatedEntity": "Person"
+            }
+          ]
+        }
+      ],
+      "registered": ["Recipe"]
+    },
+    "output": {
+      "displays": {
+        "Sighting": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "title": "place",
+          "summary": "",
+          "media": "photo",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "place",
+              "label": "Place",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "photo",
+              "label": "Photo",
+              "kind": "image",
+              "role": "media",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TaskBlock": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "title": "title",
+          "summary": "status",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "status",
+              "label": "Status",
+              "kind": "text",
+              "role": "summary",
+              "options": ["todo", "doing", "done"],
+              "vocabulary": "taskState",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TextBlock": {
+          "entity": "TextBlock",
+          "label": "Text",
+          "icon": "text-t",
+          "title": "text",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Relationship": {
+          "entity": "Relationship",
+          "label": "Relationship",
+          "icon": "cube",
+          "title": "label",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "DividerBlock": {
+          "entity": "DividerBlock",
+          "label": "Divider",
+          "icon": "cube",
+          "title": "",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Recipe": {
+          "entity": "Recipe",
+          "label": "Recipe",
+          "icon": "cube",
+          "title": "title",
+          "summary": "link",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "link",
+              "label": "Link",
+              "kind": "text",
+              "role": "summary",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        }
+      },
+      "kinds": [
+        {
+          "label": "Sighting",
+          "value": "Sighting",
+          "icon": "binoculars",
+          "hue": "teal",
+          "group": "This space",
+          "description": "Something seen",
+          "via": "form"
+        },
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        },
+        {
+          "label": "Relationship",
+          "value": "Relationship",
+          "icon": "cube",
+          "hue": "yellow",
+          "group": "Built in"
+        },
+        {
+          "label": "Divider",
+          "value": "DividerBlock",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "Built in"
+        }
+      ],
+      "creatable": [
+        {
+          "label": "Sighting",
+          "value": "Sighting",
+          "icon": "binoculars",
+          "hue": "teal",
+          "group": "This space",
+          "description": "Something seen",
+          "via": "form"
+        },
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        }
+      ],
+      "declared": [
+        {
+          "name": "Sighting",
+          "source": "space",
+          "plumbing": false,
+          "properties": ["place", "photo"],
+          "nameProperty": "place"
+        },
+        {
+          "name": "DividerBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": []
+        },
+        {
+          "name": "Relationship",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["label", "key"],
+          "nameProperty": "label"
+        },
+        {
+          "name": "Space",
+          "source": "core",
+          "plumbing": true,
+          "properties": ["name"],
+          "nameProperty": "name"
+        },
+        {
+          "name": "TaskBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["title", "status", "notes"],
+          "nameProperty": "title",
+          "interpretationHint": "A piece of work somebody said will be done."
+        },
+        {
+          "name": "TextBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["text"],
+          "nameProperty": "text"
+        }
+      ],
+      "interpretable": ["Relationship", "TaskBlock", "Sighting"]
+    }
+  },
+  {
+    "name": "presentation layered: the space's key over each model's own",
+    "input": {
+      "core": {
+        "entities": {
+          "TaskBlock": {
+            "blockable": true,
+            "extractable": true,
+            "interpretationHint": "A piece of work somebody said will be done.",
+            "description": "Something to do",
+            "authoring": {
+              "fields": ["title", "status"]
+            },
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "vocabulary": "taskState"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              }
+            },
+            "relations": {}
+          },
+          "TextBlock": {
+            "blockable": true,
+            "composed": true,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "DividerBlock": {
+            "blockable": true,
+            "properties": {},
+            "relations": {}
+          },
+          "Relationship": {
+            "extractable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string",
+                "identity": true
+              }
+            },
+            "relations": {}
+          },
+          "Space": {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        },
+        "icons": {
+          "TaskBlock": "check-square",
+          "TextBlock": "text-t"
+        }
+      },
+      "shapes": [
+        {
+          "name": "Sighting",
+          "icon": "binoculars",
+          "description": "Something seen",
+          "problems": [],
+          "manifest": {
+            "version": "1",
+            "entities": {
+              "Sighting": {
+                "extractable": true,
+                "properties": {
+                  "place": {
+                    "type": "string"
+                  },
+                  "photo": {
+                    "type": "string",
+                    "format": "file"
+                  }
+                },
+                "relations": {}
+              }
+            }
+          }
+        }
+      ],
+      "typeStyles": {
+        "TaskBlock": {
+          "display": {
+            "summary": "notes"
+          },
+          "controls": {
+            "title": "textarea"
+          }
+        },
+        "Sighting": {
+          "display": {
+            "title": "place",
+            "media": "photo"
+          },
+          "authoring": ["place"]
+        }
+      }
+    },
+    "output": {
+      "displays": {
+        "Sighting": {
+          "entity": "Sighting",
+          "label": "Sighting",
+          "icon": "binoculars",
+          "title": "place",
+          "summary": "",
+          "media": "photo",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "place",
+              "label": "Place",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TaskBlock": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "title": "title",
+          "summary": "notes",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "longText",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "status",
+              "label": "Status",
+              "kind": "text",
+              "role": "detail",
+              "options": ["todo", "doing", "done"],
+              "vocabulary": "taskState",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TextBlock": {
+          "entity": "TextBlock",
+          "label": "Text",
+          "icon": "text-t",
+          "title": "text",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Relationship": {
+          "entity": "Relationship",
+          "label": "Relationship",
+          "icon": "cube",
+          "title": "label",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "DividerBlock": {
+          "entity": "DividerBlock",
+          "label": "Divider",
+          "icon": "cube",
+          "title": "",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        }
+      },
+      "kinds": [
+        {
+          "label": "Sighting",
+          "value": "Sighting",
+          "icon": "binoculars",
+          "hue": "teal",
+          "group": "This space",
+          "description": "Something seen",
+          "via": "form"
+        },
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        },
+        {
+          "label": "Relationship",
+          "value": "Relationship",
+          "icon": "cube",
+          "hue": "yellow",
+          "group": "Built in"
+        },
+        {
+          "label": "Divider",
+          "value": "DividerBlock",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "Built in"
+        }
+      ],
+      "creatable": [
+        {
+          "label": "Sighting",
+          "value": "Sighting",
+          "icon": "binoculars",
+          "hue": "teal",
+          "group": "This space",
+          "description": "Something seen",
+          "via": "form"
+        },
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        }
+      ],
+      "declared": [
+        {
+          "name": "Sighting",
+          "source": "space",
+          "plumbing": false,
+          "properties": ["place", "photo"],
+          "nameProperty": "place"
+        },
+        {
+          "name": "DividerBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": []
+        },
+        {
+          "name": "Relationship",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["label", "key"],
+          "nameProperty": "label"
+        },
+        {
+          "name": "Space",
+          "source": "core",
+          "plumbing": true,
+          "properties": ["name"],
+          "nameProperty": "name"
+        },
+        {
+          "name": "TaskBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["title", "status", "notes"],
+          "nameProperty": "title",
+          "interpretationHint": "A piece of work somebody said will be done."
+        },
+        {
+          "name": "TextBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["text"],
+          "nameProperty": "text"
+        }
+      ],
+      "interpretable": ["Relationship", "TaskBlock", "Sighting"]
+    }
+  },
+  {
+    "name": "TaskBlock.status with the community's own states",
+    "input": {
+      "core": {
+        "entities": {
+          "TaskBlock": {
+            "blockable": true,
+            "extractable": true,
+            "interpretationHint": "A piece of work somebody said will be done.",
+            "description": "Something to do",
+            "authoring": {
+              "fields": ["title", "status"]
+            },
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "vocabulary": "taskState"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              }
+            },
+            "relations": {}
+          },
+          "TextBlock": {
+            "blockable": true,
+            "composed": true,
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          },
+          "DividerBlock": {
+            "blockable": true,
+            "properties": {},
+            "relations": {}
+          },
+          "Relationship": {
+            "extractable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string",
+                "identity": true
+              }
+            },
+            "relations": {}
+          },
+          "Space": {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "relations": {}
+          }
+        },
+        "icons": {
+          "TaskBlock": "check-square",
+          "TextBlock": "text-t"
+        }
+      },
+      "vocabularies": {
+        "taskState": ["backlog", "doing", "blocked", "shipped"]
+      }
+    },
+    "output": {
+      "displays": {
+        "TaskBlock": {
+          "entity": "TaskBlock",
+          "label": "Task",
+          "icon": "check-square",
+          "title": "title",
+          "summary": "status",
+          "media": "",
+          "mediaRelation": "",
+          "fields": [
+            {
+              "name": "title",
+              "label": "Title",
+              "kind": "text",
+              "role": "title",
+              "options": [],
+              "vocabulary": "",
+              "target": "",
+              "many": false
+            },
+            {
+              "name": "status",
+              "label": "Status",
+              "kind": "text",
+              "role": "summary",
+              "options": ["backlog", "doing", "blocked", "shipped"],
+              "vocabulary": "taskState",
+              "target": "",
+              "many": false
+            }
+          ]
+        },
+        "TextBlock": {
+          "entity": "TextBlock",
+          "label": "Text",
+          "icon": "text-t",
+          "title": "text",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "Relationship": {
+          "entity": "Relationship",
+          "label": "Relationship",
+          "icon": "cube",
+          "title": "label",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        },
+        "DividerBlock": {
+          "entity": "DividerBlock",
+          "label": "Divider",
+          "icon": "cube",
+          "title": "",
+          "summary": "",
+          "media": "",
+          "mediaRelation": "",
+          "fields": []
+        }
+      },
+      "kinds": [
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        },
+        {
+          "label": "Relationship",
+          "value": "Relationship",
+          "icon": "cube",
+          "hue": "yellow",
+          "group": "Built in"
+        },
+        {
+          "label": "Divider",
+          "value": "DividerBlock",
+          "icon": "cube",
+          "hue": "purple",
+          "group": "Built in"
+        }
+      ],
+      "creatable": [
+        {
+          "label": "Task",
+          "value": "TaskBlock",
+          "icon": "check-square",
+          "hue": "blue",
+          "group": "Built in",
+          "description": "Something to do",
+          "via": "form"
+        },
+        {
+          "label": "Text",
+          "value": "TextBlock",
+          "icon": "text-t",
+          "hue": "orange",
+          "group": "Built in",
+          "description": "",
+          "via": "composer"
+        }
+      ],
+      "declared": [
+        {
+          "name": "DividerBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": []
+        },
+        {
+          "name": "Relationship",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["label", "key"],
+          "nameProperty": "label"
+        },
+        {
+          "name": "Space",
+          "source": "core",
+          "plumbing": true,
+          "properties": ["name"],
+          "nameProperty": "name"
+        },
+        {
+          "name": "TaskBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["title", "status", "notes"],
+          "nameProperty": "title",
+          "interpretationHint": "A piece of work somebody said will be done."
+        },
+        {
+          "name": "TextBlock",
+          "source": "core",
+          "plumbing": false,
+          "properties": ["text"],
+          "nameProperty": "text"
+        }
+      ],
+      "interpretable": ["Relationship", "TaskBlock"]
+    }
+  }
+]

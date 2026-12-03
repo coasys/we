@@ -11,7 +11,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { signalOrder } from '../src/shared/signalOrder';
+import { createSignalOrder, type SignalOrder } from '../src/shared/signalOrder';
 
 /** Deferred releases, run when a test says so rather than whenever a microtask happens to land. */
 let deferred: (() => void)[] = [];
@@ -21,10 +21,11 @@ const run = () => {
   queued.forEach((work) => work());
 };
 
+let signalOrder: SignalOrder;
+
 beforeEach(() => {
-  signalOrder.reset();
   deferred = [];
-  signalOrder.scheduleWith((work) => deferred.push(work));
+  signalOrder = createSignalOrder((work) => deferred.push(work));
 });
 
 describe('a record keeps the order it was first drawn in', () => {
@@ -102,5 +103,17 @@ describe('an order lives as long as something is drawing it', () => {
     run();
     expect(signalOrder.held('post-1')).toBeUndefined();
     expect(signalOrder.held('post-2')).toEqual(['stars']);
+  });
+});
+
+describe('one composition’s orders are its own', () => {
+  it('neither holds nor forgets what another settled', () => {
+    const other = createSignalOrder((work) => deferred.push(work));
+    signalOrder.settle('post-1', ['like', 'stars']);
+    expect(other.held('post-1')).toBeUndefined();
+
+    other.settle('post-1', ['vote']);
+    signalOrder.reset();
+    expect(other.held('post-1')).toEqual(['vote']);
   });
 });

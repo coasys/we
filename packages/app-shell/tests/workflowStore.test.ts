@@ -14,6 +14,7 @@ import type { WorkflowDefinition } from '@we/backend-shared';
 import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { createWorkflowStore, type WorkflowStore } from '../src/shared/stores/WorkflowStore';
 import { reactivityPorts } from './support/engines';
 
@@ -90,7 +91,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const spaceStub = {
     taskStates: () => [],
     involvementTypes: () => [],
-    archivedWorkflows: () => [],
     canAdministerCurrentSpace: () => true,
   };
 
@@ -98,21 +98,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let store!: WorkflowStore;
     disposers.push(
       reactivity.root(() => {
+        const sessionStore = {
+          me: () => ({ id: 'did:test:me', did: 'did:test:me' }),
+          backendPorts: () => ({ workflows: workflowPort }),
+        } as never;
+        const datasetStore = {
+          isWeSpace: () => true,
+          currentDataset: () => ({ id: space().id, handle: space() }),
+          currentDatasetEntities: foreignModels,
+        } as never;
         store = createWorkflowStore({
           reactivity,
           firstScreen: { open: () => true },
           toasts: { error: () => {}, info: () => {} },
-          sessionStore: {
-            me: () => ({ id: 'did:test:me', did: 'did:test:me' }),
-            backendPorts: () => ({ workflows: workflowPort }),
-          } as never,
-          datasetStore: {
-            isWeSpace: () => true,
-            currentDataset: () => ({ id: space().id, handle: space() }),
-            currentDatasetEntities: foreignModels,
-          } as never,
+          sessionStore,
+          datasetStore,
           spaceStore: spaceStub,
           shapeStore: { spaceShapes: adoptedShapes } as never,
+          parts: {
+            watches: createWorkflowWatches({ reactivity, sessionStore, datasetStore }),
+            taskWorkflow: { archivedWorkflows: () => [] },
+          },
         });
       }),
     );

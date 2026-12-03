@@ -65,8 +65,9 @@ The conformance suite (`backend-system/conformance`, `workflows.*`) pins the beh
 ## Editing a workflow as lanes
 
 A wiring diagram scales badly for the workflows people write, so a workflow is edited as **lanes**
-(`app-shell/src/shared/workflowLanes.ts`): a main line, branches that leave it at a step and either
-rejoin at a later one or end, a **sequence rule** (`next`, `next-and-back`, `any`) and **exceptions**
+(`app-shell/src/shared/kernels/workflowLanes.ts`, a kernel with recorded vectors): a main line,
+branches that leave it at a step and either rejoin at a later one or end, a **sequence rule**
+(`next`, `next-and-back`, `any`) and **exceptions**
 for any move the rest does not cover.
 
 Nothing about lanes is stored. A definition is written lane by lane, main line first, so the lanes are
@@ -84,8 +85,14 @@ that asks for agreement.
 ## The store
 
 `workflowStore` (`app-shell/src/shared/stores/WorkflowStore.ts`) is a host store, because the
-board, a record's inspector and the Workflows page all call it. Its logic is in three framework-neutral
-files beside `workflowLanes.ts`: `workflowDraft.ts` (every edit to a workflow being written, and the presets) and
+board, a record's inspector and the Workflows page all call it. It is composed over two parts in
+`stores/workflow/`: `watches.ts`, one watch per workflow however many readers follow it, and
+`taskStateWorkflow.ts`, the space's task states compiled into a workflow, installed by whoever
+administers the space, watched for the board, and moved, agreed with or withdrawn from there. The space
+store builds that one, since it compiles the space's task states and `spaceStore` fronts it
+(`approveTaskMove`, `setTaskWorkflowRule`, `archivedWorkflows`). Its logic is in three framework-neutral
+files beside the lanes kernel (`kernels/workflowLanes.ts`): `workflowDraft.ts` (every edit to a workflow
+being written, and the presets) and
 `workflowViews.ts` (steps, requirements and a record's walk, in words). Saving, deleting and archiving are
 for whoever administers the space; anybody may start a workflow on a record, ask for a move and take back
 their own ask. Archived workflows are listed on the space (`Space.archivedWorkflows`).

@@ -15,7 +15,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NARROW_VIEWPORT_PX } from '../src/shared/dockGeometry';
+import { NARROW_VIEWPORT_PX } from '../src/shared/kernels/dockLayout';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { type ChatStore, createChatStore } from '../src/shared/stores/ChatStore';
 import { reactivityPorts } from './support/engines';
@@ -89,6 +89,13 @@ describe.each(reactivityPorts)('the chat store, under %s', (_name, makePort) => 
       // The question waits in the store, bound to the scope it was asked in — spent once.
       expect(store.takePending(nonce)).toEqual({ text: 'what is here?', datasetId: 'uuid-9' });
       expect(store.takePending(nonce)).toBeUndefined();
+    });
+
+    it('issues the nonce from the platform’s ids', () => {
+      platform = createTestPlatform({ randomId: () => 'issued-by-the-host' });
+      const store = withStore();
+      store.openChat({ datasetId: 'uuid-9', draft: 'what is here?' });
+      expect((openPanel.mock.calls[0][1] as Record<string, unknown>).nonce).toBe('issued-by-the-host');
     });
 
     it('answers nothing for a nonce nobody issued', () => {

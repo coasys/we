@@ -6,10 +6,13 @@
  * Several jobs over one surface. Each is a part of its own under `space/`, a factory over the
  * reactivity port; this file is the surface they are composed into — which the generated context and
  * the template surface read every `*Store` interface from — and the composition, built once by
- * `composeStores`.
+ * `composeStores`. Two parts it builds belong to stores composed after it — the task-state workflow
+ * (`workflow/taskStateWorkflow.ts`) and what the space extracts (`interpretation/extraction.ts`): each
+ * reads the parts here and this surface fronts it, so it is built here and returned in `parts` for the
+ * composition to hand on.
  */
 import type { AgentProfileSummary } from '@we/backend-shared';
-import type { FileData, InvolvementSemantic, MutedAgent, Space } from '@we/entities';
+import type { EntityWriteCheck, FileData, IdentityDomain, InvolvementSemantic, MutedAgent, Space } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { ResolvedView } from '@we/schema-shared';
 
@@ -17,9 +20,10 @@ import type { MentionRow } from '../containerActivity';
 import type { FirstScreen } from '../firstScreen';
 import type { InvolvementTypeView } from '../involvements';
 import type { SettingRow, SettingValue } from '../moduleSettings';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { ModuleSurface } from '../registries/moduleRegistry';
 import type { SharingPickerOption } from '../sharingOptions';
-import type { signalOrder } from '../signalOrder';
+import type { SignalOrder } from '../signalOrder';
 import type { SpaceAppearance } from '../spaceAppearance';
 import type { PolicyPreset, SpacePolicyView } from '../spacePolicy';
 import type { RoleView } from '../spaceRoles';
@@ -27,19 +31,20 @@ import type { LocationData } from '../spaceSync';
 import type { TaskWorkflowLive } from '../taskWorkflowLive';
 import type { Toasts } from '../toasts';
 import type { AppDataset } from './DatasetStore';
+import { createSpaceExtraction, type SpaceExtraction, type SpaceExtractionDeps } from './interpretation/extraction';
 import type { ProfileStore } from './ProfileStore';
+import type { ContentHomes } from './RecordStore';
 import { createCallExports } from './space/callExports';
-import { createSpaceContent, type SpaceContentDeps } from './space/content';
+import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
 import { createSpaceDetails, type SpaceDetailsDeps } from './space/details';
-import { createSpaceExtraction, type SpaceExtractionDeps } from './space/extraction';
 import { createSpaceInvolvements } from './space/involvements';
 import { createSpaceModules, type SpaceModulesDeps } from './space/modules';
 import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigation';
 import { createSpaceOnScreen } from './space/onScreen';
 import { createSpaceRoles } from './space/roles';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
-import { createSpaceTaskStates, type SpaceTaskStatesDeps } from './space/taskStates';
+import { createSpaceTaskStates } from './space/taskStates';
 import type {
   CreatePostOptions,
   LauncherRow,
@@ -50,6 +55,8 @@ import type {
 } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceWrites } from './space/writes';
+import { createTaskStateWorkflow, type TaskStateWorkflow } from './workflow/taskStateWorkflow';
+import type { WorkflowWatches } from './workflow/watches';
 
 export interface SpaceStore {
   // State
@@ -623,7 +630,7 @@ export interface SpaceStore {
  */
 export interface SpaceHostState {
   /** The order each record's reactions settled into, forgotten with the space. */
-  signalOrder: Pick<typeof signalOrder, 'reset'>;
+  signalOrder: Pick<SignalOrder, 'reset'>;
   /** The space's task workflow as the board draws it. */
   taskWorkflowLive: TaskWorkflowLive;
 }
@@ -639,7 +646,6 @@ export interface SpaceStoreDeps {
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: SpaceContext['operations'];
   profileStore: SpaceDetailsDeps['profileStore'] & Pick<ProfileStore, 'didsOf'>;
-  recordStore: SpaceTaskStatesDeps['recordStore'] & SpaceContentDeps['recordStore'];
   routeStore: SpaceListDeps['routeStore'] & SpaceNavigationDeps['routeStore'];
   shapeStore: SpaceListDeps['shapeStore'] & SpaceExtractionDeps['shapeStore'];
   shellStore: SpaceNavigationDeps['shellStore'] & SpaceModulesDeps['shellStore'];
@@ -647,29 +653,61 @@ export interface SpaceStoreDeps {
     SpaceNavigationDeps['templateStore'] &
     SpaceModulesDeps['templateStore'];
   host: SpaceHostState;
+  /** The composition's one watch per workflow, which the space's task-state workflow watches through. */
+  workflowWatches: Pick<WorkflowWatches, 'hold' | 'views'>;
 }
 
 /**
- * What the space store lends stores composed before it, which cannot read it: handed over by
- * `composeStores`, so every late binding between stores is written in that one file.
+ * What the space store lends stores composed before it, which cannot read it, and the registries
+ * below every store: handed over by the composition (`wireHost`), so every late binding is written
+ * in that one place.
  */
 export interface SpaceStoreLends {
   /** The spaces' records and this agent's overrides, for the template and theme stores. */
   appearance: SpaceAppearance;
   /** The modules this agent has installed, for the app store's switcher. */
   installedModules: Accessor<string[]>;
+  /** Which dataset is on screen, for the shell's instances bound to one. */
+  spaceGate: (datasetId: string) => boolean;
+  /** Which modules' chrome is live here, for the shell's docks. */
+  moduleGate: (moduleId: string) => boolean;
+  /** The vocabularies this community owns, for the record layer's pickers. */
+  vocabularies: (vocabulary: string) => string[] | undefined;
+  /** Where content made on a canvas, or with no other home, lives — for the record store. */
+  contentHomes: ContentHomes;
+  /** What each module's settings resolve to here, for the module registry. */
+  moduleSettings: (group: string) => Record<string, SettingValue>;
+  /** What the space lends modules: where the agent is, and a board's hook. */
+  moduleHostServices: ModuleHostServices;
+  /** Whether a write is allowed, asked by every backend before it writes. */
+  writeCheck: EntityWriteCheck;
+  /** How a dataset's identity domain is found, for the operations that derive ids within it. */
+  identityDomain: (dataset: unknown) => Promise<IdentityDomain>;
 }
 
-/** The space store, and what it lends. */
+/**
+ * Parts of stores composed after this one that the space store builds, because they read its parts
+ * and its members front them. The composition hands each to the store it belongs to.
+ */
+export interface SpaceStoreParts {
+  /** The space's task states as a workflow — the workflow store's part, see `workflow/taskStateWorkflow.ts`. */
+  taskWorkflow: TaskStateWorkflow;
+  /** What the space extracts — the interpretation store's part, see `interpretation/extraction.ts`. */
+  extraction: SpaceExtraction;
+}
+
+/** The space store, what it lends, and the parts it builds for the stores after it. */
 export interface SpaceStoreWithLends {
   store: SpaceStore;
   lends: SpaceStoreLends;
+  parts: SpaceStoreParts;
 }
 
 /*
   The parts, in the order they are built: the spaces held, how a setting on a space is written, where
-  the agent is, who stands where, what a space runs and shows, what it extracts, its task states, who
-  is on what, what is unread, what people make, and the space's own record. Each is handed what it
+  the agent is, who stands where, what a space runs and shows, what it extracts, its task states and
+  the workflow over them, who is on what, what is unread, what people make, and the space's own
+  record. Each is handed what it
   reads of the ones before. A part reaches a later one only through a function it calls after the
   store is built — never while it is being built, so no part reads one that does not exist yet,
   whichever port runs the effects.
@@ -683,7 +721,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     sessionStore: session,
     datasetStore,
     profileStore,
-    recordStore,
     routeStore,
     shapeStore,
     shellStore,
@@ -737,7 +774,11 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     modules,
   });
 
-  // What each space extracts, and the extraction runtime modules reach.
+  /*
+    What each space extracts, and the extraction runtime modules reach — the interpretation store's
+    part, built here because it reads the parts above and the members it fronts are `spaceStore`'s.
+    Returned, and handed to the interpretation store by the composition.
+  */
   const extraction = createSpaceExtraction({
     ...ctx,
     shapeStore,
@@ -747,14 +788,22 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     canAdministerCurrentSpace,
   });
 
-  // The states the space's work moves through, and the workflow that counts agreement between them.
-  const taskStates = createSpaceTaskStates({
+  // The states the space's work moves through.
+  const taskStates = createSpaceTaskStates({ ...ctx, onScreen });
+
+  /*
+    The workflow that counts agreement between them — the workflow store's part, built here because it
+    compiles this space's states, the boards below draw through it, and the members it fronts are
+    `spaceStore`'s. Returned, and handed to the workflow store by the composition.
+  */
+  const taskWorkflow = createTaskStateWorkflow({
     ...ctx,
-    recordStore,
-    onScreen,
+    currentSpace: onScreen.currentSpace,
+    taskStates: taskStates.taskStates,
     writes,
     canAdministerCurrentSpace,
     taskWorkflowLive: host.taskWorkflowLive,
+    watches: deps.workflowWatches,
   });
 
   // Who is on what in each space, and what each person gave.
@@ -769,9 +818,8 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   // What people make in each space: posts, boards and files, and where content with no other home lives.
   const content = createSpaceContent({
     ...ctx,
-    recordStore,
     navigation,
-    taskStates,
+    taskStates: { offeredTaskStates: taskStates.offeredTaskStates, boardWorkflow: taskWorkflow.boardWorkflow },
   });
   taskStates.provideSpaceBoard(content.members.addStateToSpaceBoard);
 
@@ -795,9 +843,9 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   );
 
   /*
-    The template and theme stores are composed before this one and cannot read it — they are lent the
-    spaces' records and this agent's overrides, which they resolve which template and theme apply
-    from (see `spaceAppearance.ts`). The overrides are this agent's own, written to the root dataset.
+    The template and theme stores are composed before this one and cannot read it — the appearance
+    part they share is lent the spaces' records and this agent's overrides, which it resolves which
+    template and theme apply from (see `appearance.ts`). The overrides are this agent's own, written to the root dataset.
     Returned, and handed over by `composeStores`.
   */
   const appearance: SpaceAppearance = {
@@ -816,6 +864,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     interpretation: () => session.backendPorts()?.interpretation,
     profileStore,
     exportMeta: extraction.collectionInterpretationFor,
+    now: () => platform.now(),
   });
 
   const store: SpaceStore = {
@@ -825,6 +874,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...extraction.members,
     ...roles.members,
     ...taskStates.members,
+    ...taskWorkflow.members,
     ...involvements.members,
     ...unread.members,
     ...content.members,
@@ -834,5 +884,23 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     exportCallTranscript: callExports.exportCallTranscript,
     exportInterpretationLog: callExports.exportInterpretationLog,
   };
-  return { store, lends: { appearance, installedModules: modules.installedModules } };
+  return {
+    store,
+    lends: {
+      appearance,
+      installedModules: modules.installedModules,
+      spaceGate: navigation.spaceGate,
+      moduleGate: modules.moduleGate,
+      vocabularies: taskStates.vocabularies,
+      contentHomes: content.contentHomes,
+      moduleSettings: modules.moduleSettings,
+      moduleHostServices: {
+        ...navigation.moduleHostServices,
+        ...content.moduleHostServices,
+      },
+      writeCheck: roles.writeCheck,
+      identityDomain: spaces.identityDomain,
+    },
+    parts: { taskWorkflow, extraction },
+  };
 }

@@ -20,7 +20,7 @@ import { brandMark } from './brandMark';
 
 /**
  * The collapsed width, matching `SHELL_SIDEBAR_WIDTH` in TemplateLayout — which is what the page
- * beside it is inset by, and what `dockGeometry`'s `SIDEBAR_PX` does arithmetic with. Three places
+ * beside it is inset by, and what the dock layout kernel's `SIDEBAR_PX` does arithmetic with. Three places
  * that have to agree; this is the one a reader of the sidebar will find.
  */
 const COLLAPSED_WIDTH = '80px';

@@ -2,7 +2,7 @@
  * The docks: what each registered panel asks for and where it is placed, every panel's resolved box,
  * the lanes at the window's edges, what the content gives up and what is covered, and the actions
  * that rearrange panels without a drag — snap, fold, put a lane away, reveal, full screen, put every
- * panel away. The arithmetic is `dockGeometry.ts`; this reads the registry, the window and the
+ * panel away. The arithmetic is `kernels/dockLayout.ts`; this reads the registry, the window and the
  * arrangement, and hands their values to it. Part of `ShellStore` — see `../ShellStore.ts`.
  */
 import { dockIsOffered } from '@shared/dockGating';
@@ -39,7 +39,7 @@ import {
   unlaned,
   type Viewport,
   withChromeCovered,
-} from '@shared/dockGeometry';
+} from '@shared/kernels/dockLayout';
 import {
   DOCK_CONTENT_ATTR,
   DOCK_FRAME_ATTR,
@@ -114,7 +114,7 @@ export function createShellDocks(deps: {
    * The window the docks are sized against, its keys, the frames a panel lands over, and the
    * document the chrome insets are published on and drawn boxes measured in.
    */
-  platform: Pick<PlatformPort, 'viewport' | 'listen' | 'frame' | 'document'>;
+  platform: Pick<PlatformPort, 'viewport' | 'listen' | 'frame' | 'document' | 'timers'>;
   host: Pick<ShellHostState, 'appFrame' | 'appEdgeFrames' | 'laneFrames'>;
   views: Pick<ShellViews, 'activeShellView' | 'setActiveShellView'>;
   arrangement: Pick<
@@ -133,6 +133,7 @@ export function createShellDocks(deps: {
 }) {
   const { reactivity, platform } = deps;
   const page = platform.document;
+  const { timers } = platform;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const { appFrame, appEdgeFrames, laneFrames } = deps.host;
   const { activeShellView, setActiveShellView } = deps.views;
@@ -183,15 +184,15 @@ export function createShellDocks(deps: {
    * reduced-motion setting still decides.
    */
   const [landedTab, setLandedTab] = distinctSignal(reactivity, '');
-  let landedTimer: ReturnType<typeof setTimeout> | undefined;
+  let landedTimer: unknown;
   let landedFlash = 0;
   const flashTab = (id: string) => {
-    if (landedTimer !== undefined) clearTimeout(landedTimer);
+    if (landedTimer !== undefined) timers.clearTimeout(landedTimer);
     const flash = ++landedFlash;
     const light = () => {
       if (flash !== landedFlash) return;
       setLandedTab(id);
-      landedTimer = setTimeout(() => {
+      landedTimer = timers.setTimeout(() => {
         landedTimer = undefined;
         if (untrack(landedTab) === id) setLandedTab('');
       }, 1800);
@@ -199,7 +200,7 @@ export function createShellDocks(deps: {
     platform.frame(() => platform.frame(light));
   };
   onCleanup(() => {
-    if (landedTimer !== undefined) clearTimeout(landedTimer);
+    if (landedTimer !== undefined) timers.clearTimeout(landedTimer);
   });
 
   /**
@@ -225,16 +226,16 @@ export function createShellDocks(deps: {
     reactivity,
     panelsAway() ? 'away' : 'shown',
   );
-  let awayTimer: ReturnType<typeof setTimeout> | undefined;
+  let awayTimer: unknown;
   let wasAway = untrack(panelsAway);
   effect(() => {
     const away = panelsAway();
     if (away === wasAway) return;
     wasAway = away;
-    if (awayTimer !== undefined) clearTimeout(awayTimer);
+    if (awayTimer !== undefined) timers.clearTimeout(awayTimer);
     if (away) {
       setAwayPhase('leaving');
-      awayTimer = setTimeout(() => {
+      awayTimer = timers.setTimeout(() => {
         awayTimer = undefined;
         if (untrack(awayPhase) === 'leaving') setAwayPhase('away');
       }, 340);
@@ -247,7 +248,7 @@ export function createShellDocks(deps: {
     platform.frame(() => platform.frame(show));
   });
   onCleanup(() => {
-    if (awayTimer !== undefined) clearTimeout(awayTimer);
+    if (awayTimer !== undefined) timers.clearTimeout(awayTimer);
   });
 
   /**
@@ -338,9 +339,9 @@ export function createShellDocks(deps: {
     faded: boolean;
     sizes: Record<string, { width?: number; height?: number }>;
   } | null>(null);
-  let laneMoveTimer: ReturnType<typeof setTimeout> | undefined;
+  let laneMoveTimer: unknown;
   onCleanup(() => {
-    if (laneMoveTimer !== undefined) clearTimeout(laneMoveTimer);
+    if (laneMoveTimer !== undefined) timers.clearTimeout(laneMoveTimer);
   });
   const beginLaneMove = (ids: readonly string[], closing: boolean) => {
     // The size each is drawn at now — held while it shrinks onto the strip. See `boxOnScreen`.
@@ -354,8 +355,8 @@ export function createShellDocks(deps: {
     );
     const move = { ids, closing, faded: true, sizes };
     setLaneMove(move);
-    if (laneMoveTimer !== undefined) clearTimeout(laneMoveTimer);
-    laneMoveTimer = setTimeout(
+    if (laneMoveTimer !== undefined) timers.clearTimeout(laneMoveTimer);
+    laneMoveTimer = timers.setTimeout(
       () => {
         laneMoveTimer = undefined;
         if (untrack(laneMove)?.ids === ids) setLaneMove(null);
@@ -1193,7 +1194,7 @@ export function createShellDocks(deps: {
       if (!request?.edge) return;
       const placement = placementOf(request);
       // A panel that was displacing keeps displacing when moved to another edge, and gives it up on
-      // a corner, where the idea has no meaning. See the rule in dockGeometry.
+      // a corner, where the idea has no meaning. See the rule in the dock layout kernel.
       const stays = placement.displace && edgeOfSnap(snap) !== null;
       // Parking one panel in a corner takes it off every lane, so its lane coordinates go with it —
       // `seat` above all, which would otherwise fuse this card into a stack it is not part of. A panel
@@ -1331,7 +1332,7 @@ export function createShellDocks(deps: {
       if (!request?.edge) return;
       const placement = placementOf(request);
       // Refused rather than hidden on a corner: the control stays in the menu wherever the panel is,
-      // and declines the one arrangement it cannot honour. See `displaces` in dockGeometry.
+      // and declines the one arrangement it cannot honour. See `displaces` in the dock layout kernel.
       if (!placement.displace && edgeOfSnap(placement.snap) === null) return;
       // A panel that stops taking room has no strip to be in, and coming back should not find one.
       const { stowed: _stowed, ...rest } = placement;

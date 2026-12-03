@@ -62,7 +62,7 @@ drawing its own sign-in screen relies on that, so `?safe` must keep working befo
 
 ## The safety prompts
 
-`core:consentPrompt`, `consentSecret`, `installPrompt`, `destructivePrompt`, `screenSource` and
+`core:consentPrompt`, `consentSecret`, `installPrompt`, `bundlePrompt`, `destructivePrompt`, `screenSource` and
 `removeAccount` ask a person a question whose answer protects them. Three things keep them the
 host's:
 
@@ -81,6 +81,14 @@ host's:
 
 The prompt layer knows a prompt is open by looking at its own DOM, so **a new safety prompt is one
 more id in `PROTECTED_SLOTS`** and gets all three.
+
+What each prompt is waiting on is held in one place too: the host's prompts
+(`app-shell/src/shared/stores/prompts.ts`), keyed by the same ids, built first in `composeStores` and
+handed to each store that raises one. The members a dialog reads stay where they were
+(`runtimeStore.pendingConsent`, `templateStore.pendingInstall`, `shellStore.pendingDestructive`, …),
+and the store raising a prompt still decides when it is raised and what answering does; none of them
+holds a prompt's state of its own. So the new id also gets its state there, and a test holds the two
+lists to each other.
 
 **A template does not ask first.** The host's delete prompt is in front of every destructive action
 a space template runs, so a template's own "are you sure?" in front of one is a second question about
@@ -104,9 +112,11 @@ somebody leaves it. Nothing is changed or deleted. There are four ways in:
 | A render that never finished | A template that hangs or crashes the page. Needs nobody to know anything. |
 | Help → Restart in Safe Mode  | The desktop app. It opens the `?safe` address.                            |
 
-- **Decided once, before anything runs.** `safeMode()` reads the address, the tab's memory and the
-  render record the first time it is asked, which is as `TemplateStore` is created. A
-  `history.replaceState` from a template later cannot undo it.
+- **Decided once, before anything runs.** `decideSafeMode(platform)` reads the address, the tab's
+  memory and the render record. `composeStores` asks it once, before the theme and template stores
+  are built, and hands both the same answer, so they cannot disagree. An answer to be in safe mode
+  is kept in the tab's session storage, so a reload stays in it. A `history.replaceState` from a
+  template later cannot undo it.
 - **The key** is heard on the window in the capture phase, before a focused field or a component
   stopping propagation can see it.
 - **The render record** is written by `commitTemplate` before a template renders. It is cleared once

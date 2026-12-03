@@ -1,8 +1,15 @@
 /**
  * What a space extracts: whether a new collection starts out interpreted as it grows and for which
  * models, each asked-about collection's own answer followed live, the space's standing watch on the
- * messages typed straight into it, and the extraction runtime modules reach. Part of `SpaceStore` —
- * see `../SpaceStore.ts`.
+ * messages typed straight into it, and the extraction runtime modules reach. Part of the
+ * interpretation store — see `../InterpretationStore.ts`.
+ *
+ * **Built inside the space store.** It reads the space store's parts (the spaces held, the space on
+ * screen and its own collection, how a setting on a space is written, who administers it), and the
+ * `spaceStore` members that front it (`autoInterpret`, `setInterpretationTarget` …) are where templates
+ * read them. So the space store builds it after those parts and returns it; the composition hands it
+ * to the interpretation store, built after, which lends the extraction runtime to modules and the
+ * model wizard's enrolment to the shape store, and reads whether a collection is interpreted from it.
  *
  * The space's defaults are columns on its record (`autoInterpret`, `extractionTargets`); a collection
  * holds a copy of its own, made when it was (see `collectionInterpretation` in `@we/entities`).
@@ -21,15 +28,14 @@ import {
 
 import { updatingSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
-import { provideModuleHostServices } from '../../registries/moduleHostServices';
 import { isSpaceSelf, spaceSelfWhere } from '../../spaceSync';
 import type { ShapeStore } from '../ShapeStore';
+import type { SpaceContext } from '../space/context';
+import type { SpaceNavigation } from '../space/navigation';
+import type { SpaceList } from '../space/spaces';
+import type { SpaceWrites } from '../space/writes';
 import type { SpaceStore } from '../SpaceStore';
-import type { SpaceContext } from './context';
-import { createInterpretationRuntime } from './interpretationRuntime';
-import type { SpaceNavigation } from './navigation';
-import type { SpaceList } from './spaces';
-import type { SpaceWrites } from './writes';
+import { createInterpretationRuntime } from './runtime';
 
 /** What a collection's extraction settings are read from — see `autoInterpretFor`. */
 const COLLECTION_SETTINGS_FIELDS = ['autoExtract', 'extractionTargets'] as const;
@@ -37,10 +43,7 @@ const COLLECTION_SETTINGS_FIELDS = ['autoExtract', 'extractionTargets'] as const
 export interface SpaceExtractionDeps extends SpaceContext {
   shapeStore: Pick<
     ShapeStore,
-    | 'interpretationCandidates'
-    | 'interpretationCandidatesLoaded'
-    | 'interpretationCandidatesFor'
-    | 'provideInterpretationEnroller'
+    'interpretationCandidates' | 'interpretationCandidatesLoaded' | 'interpretationCandidatesFor'
   >;
   spaces: Pick<SpaceList, 'heldSpace'>;
   navigation: { members: Pick<SpaceNavigation['members'], 'currentSpace' | 'root'> };
@@ -69,7 +72,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     targetDataset,
     canAdministerCurrentSpace,
   } = deps;
-  const { memo, effect, untrack, batch, onCleanup } = reactivity;
+  const { memo, effect, untrack, batch } = reactivity;
   const { heldSpace } = spaces;
   const { currentSpace, root: spaceRoot } = navigation.members;
   const { writeSpaceFields, writeSpaceSetting, publishSpaceFields, heldSaveFor, queueHeldWrite, endHeldSave } = writes;
@@ -384,7 +387,6 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     setAutoFor: setAutoInterpretFor,
     collectionAnswers: collectionInterpretationFor,
   });
-  onCleanup(provideModuleHostServices(interpretation.services));
 
   let looseWatchOn: { root: string; handle: unknown } | null = null;
   effect(() => {
@@ -423,10 +425,10 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
 
   /*
     Ticking "let AI create these" in the model wizard is this space saying yes — see
-    `ShapeStore.provideInterpretationEnroller`. Handed upward because ShapeStore is composed before
-    this one and cannot reach a `Space`.
+    `ShapeStore.provideInterpretationEnroller`. Lent, and handed over by the composition, because
+    ShapeStore is composed before this one and cannot reach a `Space`.
   */
-  onCleanup(shapeStore.provideInterpretationEnroller((entity) => setInterpretationTarget(entity, true)));
+  const interpretationEnroller = (entity: string) => setInterpretationTarget(entity, true);
 
   /**
    * Whether a new collection in a space starts out interpreted as it grows. A default: a conversation
@@ -515,7 +517,13 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     setInterpretationTarget,
   };
 
-  return { members, collectionInterpretationFor };
+  return {
+    members,
+    collectionInterpretationFor,
+    // The extraction runtime modules reach — lent by the interpretation store, registered by `wireHost`.
+    moduleHostServices: interpretation.services,
+    interpretationEnroller,
+  };
 }
 
 export type SpaceExtraction = ReturnType<typeof createSpaceExtraction>;

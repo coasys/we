@@ -28,7 +28,7 @@ import {
   thicknessOf,
   TITLE_BAR_PX,
   unlaned,
-} from '@shared/dockGeometry';
+} from '@shared/kernels/dockLayout';
 import { dockRegistry, dockTitle } from '@shared/registries/dockRegistry';
 import { HOME_SECTION_ATTR, homeLanes } from '@shared/registries/homeLanes';
 import { declaredPanelOf } from '@shared/registries/panelInstances';
@@ -46,7 +46,7 @@ import { dropSlotStyleOf } from './dockStyle';
 export function createShellDockDrag(deps: {
   reactivity: ReactivityPort;
   /** The window a drag is followed on once its grip is gone, and the document's drag marks. */
-  platform: Pick<PlatformPort, 'listen' | 'document'>;
+  platform: Pick<PlatformPort, 'listen' | 'document' | 'elapsed'>;
   arrangement: Pick<ShellArrangement, 'declarationFor' | 'placementKey' | 'placements' | 'raise' | 'writePlacement'>;
   docks: Pick<
     ShellDocks,
@@ -118,7 +118,7 @@ export function createShellDockDrag(deps: {
    * `toggleMaximiseDock`.
    */
   let clickUnfolded: { id: string; at: number } | null = null;
-  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const now = () => platform.elapsed();
   /** The outline following the cursor, for a drag that cannot carry the panel. See `previewDrop`. */
   const dragGhost = memo(() => {
     const carry = dragCarry();

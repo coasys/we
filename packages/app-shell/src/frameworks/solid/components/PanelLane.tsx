@@ -50,8 +50,8 @@
  * The grips are quiet by default, so a page made of sections reads as a page. Hovering or focusing a
  * section shows its own; `shellStore.customisingLayout` shows them all.
  */
-import { NARROW_VIEWPORT_PX } from '@shared/dockGeometry';
-import { type LaneSection } from '@shared/dockGeometry';
+import { NARROW_VIEWPORT_PX } from '@shared/kernels/dockLayout';
+import { type LaneSection } from '@shared/kernels/dockLayout';
 import { HOME_SECTION_ATTR, registerHomeLane } from '@shared/registries/homeLanes';
 import { Row } from '@we/components/solid';
 import { parseBorder, tokenVar } from '@we/design-utils';

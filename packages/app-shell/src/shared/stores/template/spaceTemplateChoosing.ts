@@ -19,28 +19,27 @@
  */
 import type { ReactivityPort } from '@we/reactivity';
 
+import { distinctSignal } from '../../distinctSignal';
+import type { PlatformTimers } from '../../platform/port';
+
 export const CHOOSING_GIVE_UP_MS = 10_000;
 
 export function createSpaceTemplateChoosing(deps: {
   reactivity: Pick<ReactivityPort, 'signal' | 'untrack'>;
+  /** The timer that gives up on choosing — the platform's. */
+  timers: PlatformTimers;
   currentId: () => string | null;
 }) {
-  const { signal, untrack } = deps.reactivity;
-  const [choosingFor, writeChoosingFor] = signal<string | null>(null);
-  /*
-    Compared first: `done` is called on every template put up, nearly always with nothing waiting,
-    and whether an equal write wakes the readers of `choosing` is not something the port promises.
-  */
-  const setChoosingFor = (id: string | null) => {
-    if (untrack(choosingFor) !== id) writeChoosingFor(id);
-  };
-  let giveUp: ReturnType<typeof setTimeout> | undefined;
+  const { untrack } = deps.reactivity;
+  // Distinct: `done` is called on every template put up, nearly always with nothing waiting.
+  const [choosingFor, setChoosingFor] = distinctSignal<string | null>(deps.reactivity, null);
+  let giveUp: unknown;
   return {
     /** Arrived in this space with nothing put up for it. */
     start(id: string) {
       setChoosingFor(id);
-      if (giveUp !== undefined) clearTimeout(giveUp);
-      giveUp = setTimeout(() => {
+      if (giveUp !== undefined) deps.timers.clearTimeout(giveUp);
+      giveUp = deps.timers.setTimeout(() => {
         if (untrack(choosingFor) === id) setChoosingFor(null);
       }, CHOOSING_GIVE_UP_MS);
     },

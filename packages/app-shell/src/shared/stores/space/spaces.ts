@@ -21,7 +21,6 @@ import {
   identityIdOf,
   LocationBlock,
   type PredictedWrite,
-  registerIdentityDomain,
   Space,
 } from '@we/entities';
 import { applyStarterRecords, linkSpaceRelations, type SpaceStarter, starterSettings } from '@we/schema-shared';
@@ -51,7 +50,6 @@ import {
   withSpaceAddress,
 } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
-import { copyText } from '../../utils';
 import type { AppDataset } from '../DatasetStore';
 import type { RouteStore } from '../RouteStore';
 import type { ShapeStore } from '../ShapeStore';
@@ -539,7 +537,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     written first, reaches every member, and never changes, where the dataset's shared id appears
     only once it is shared: vocabulary seeded before sharing would otherwise take other ids than the
     same slug made after. Noted as a space's record is made, so what is written right after it,
-    before the dataset is tracked, finds it; otherwise found from the record held or read.
+    before the dataset is tracked, finds it; otherwise found from the record held or read. Returned
+    as `identityDomain`, and registered by the composition (`wireHost`).
   */
   const domains = new Map<string, string>();
 
@@ -598,13 +597,12 @@ export function createSpaceList(deps: SpaceListDeps) {
       without the domain, which would name another record than every other member's "done".
     */
     for (const ms of DOMAIN_ARRIVAL_WAITS_MS) {
-      await new Promise((resolve) => setTimeout(resolve, ms));
+      await new Promise((resolve) => platform.timers.setTimeout(() => resolve(undefined), ms));
       const arrived = await spaceRecordId(ds);
       if (arrived) return arrived;
     }
     return { arriving: true };
   }
-  onCleanup(registerIdentityDomain(identityDomain));
 
   async function addSpaceToDataset(
     dataset: DatasetProxy,
@@ -1045,11 +1043,11 @@ export function createSpaceList(deps: SpaceListDeps) {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return null;
 
-    const deadline = Date.now() + JOIN_RECOVERY_WINDOW_MS;
+    const deadline = platform.now() + JOIN_RECOVERY_WINDOW_MS;
     let wait = JOIN_RECOVERY_FIRST_POLL_MS;
 
-    while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, wait));
+    while (platform.now() < deadline) {
+      await new Promise((resolve) => platform.timers.setTimeout(() => resolve(undefined), wait));
       wait = Math.min(Math.round(wait * 1.5), JOIN_RECOVERY_MAX_POLL_MS);
 
       const refs = await lifecycle.list().catch(() => null);
@@ -1065,7 +1063,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     setJoinError(null);
     setJoiningSpace(key);
     setJoinSlow(false);
-    const slowTimer = setTimeout(() => setJoinSlow(true), JOIN_SLOW_AFTER_MS);
+    const slowTimer = platform.timers.setTimeout(() => setJoinSlow(true), JOIN_SLOW_AFTER_MS);
 
     trace('space', 'join:start', { id });
     try {
@@ -1101,7 +1099,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       // clears an input, and a swallowed failure fired all of them as though the join had worked.
       throw error;
     } finally {
-      clearTimeout(slowTimer);
+      platform.timers.clearTimeout(slowTimer);
       setJoiningSpace('');
       setJoinSlow(false);
     }
@@ -1168,7 +1166,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     const ds = untrack(datasetStore.orderedDatasets).find((d) => d.id === uuid);
     const link = ds ? shareLinkFor(ds) : '';
     if (!link) return;
-    if (await copyText(link)) toasts.success('Link copied');
+    if (await platform.copyText(link)) toasts.success('Link copied');
     else toasts.error('Could not copy the link');
   }
 
@@ -1186,7 +1184,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       toasts.error('Guest links require a hosted node');
       return;
     }
-    if (await copyText(link)) toasts.success('Guest invite link copied');
+    if (await platform.copyText(link)) toasts.success('Guest invite link copied');
     else toasts.error('Could not copy the link');
   }
 
@@ -1269,6 +1267,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     listRow,
     onRemoved,
     provideSectionSwitch: sectionSwitch.provide,
+    identityDomain,
   };
 }
 

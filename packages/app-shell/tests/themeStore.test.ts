@@ -11,8 +11,15 @@ import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
-import { createThemeStore, type ThemeStore } from '../src/shared/stores/ThemeStore';
+import { createAppearance } from '../src/shared/stores/appearance';
+import {
+  createThemeParts,
+  createThemeStore,
+  type ThemeStore,
+  type ThemeStoreDeps,
+} from '../src/shared/stores/ThemeStore';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
 import { appearanceOf } from './support/spaceAppearance';
@@ -64,32 +71,50 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
     let store!: ThemeStore;
     disposers.push(
       reactivity.root(() => {
+        const toasts = {
+          info: (m: string) => told.push(m),
+          success: (m: string) => told.push(m),
+          warning: (m: string) => told.push(`warning: ${m}`),
+          error: (m: string) => told.push(`error: ${m}`),
+        };
+        const datasetStore = {
+          agentSettings: settings as never,
+          rootDataset: () => ({ id: 'root', name: 'root', handle: handles.root }) as never,
+          currentDataset: current as never,
+          marketplaceDataset: () => ({ id: 'market', name: 'market', handle: handles.market }) as never,
+          datasets: () => [{ id: 'space', name: 'Space', handle: handles.space }] as never,
+          async updateAgentSettings(updates) {
+            settingsWrites.push(updates as Record<string, unknown>);
+            setSettings(record({ ...(reactivity.untrack(settings) ?? {}), ...updates }));
+            return true;
+          },
+        } satisfies ThemeStoreDeps['datasetStore'];
+        const sessionStore = { me: () => ({ did: ME }) as never, devTools: () => false };
+        // The appearance part both stores share, lent this test's spaces as `wireHost` lends the space store's.
+        const shared = createAppearance({ reactivity, datasetStore });
+        shared.provideSpaceAppearance(appearance);
         store = createThemeStore({
           predictions: testPredictions,
           reactivity,
           platform,
-          toasts: {
-            info: (m) => told.push(m),
-            success: (m) => told.push(m),
-            warning: (m) => told.push(`warning: ${m}`),
-            error: (m) => told.push(`error: ${m}`),
-          },
-          sessionStore: { me: () => ({ did: ME }) as never, devTools: () => false },
-          datasetStore: {
-            agentSettings: settings as never,
-            rootDataset: () => ({ id: 'root', name: 'root', handle: handles.root }) as never,
-            currentDataset: current as never,
-            marketplaceDataset: () => ({ id: 'market', name: 'market', handle: handles.market }) as never,
-            datasets: () => [{ id: 'space', name: 'Space', handle: handles.space }] as never,
-            async updateAgentSettings(updates) {
-              settingsWrites.push(updates as Record<string, unknown>);
-              setSettings(record({ ...(reactivity.untrack(settings) ?? {}), ...updates }));
-              return true;
+          toasts,
+          datasetStore,
+          parts: createThemeParts({
+            reactivity,
+            platform,
+            toasts,
+            sessionStore,
+            datasetStore,
+            safe: decideSafeMode(platform),
+          }),
+          appearance: shared,
+          templateStore: {
+            get currentTemplate() {
+              return onScreen() as never;
             },
           },
+          appTheme: () => undefined,
         });
-        store.provideTemplates({ appTheme: () => undefined, onScreen });
-        store.provideSpaceAppearance(appearance);
       }),
     );
     const settingsArrive = async (fields: Record<string, unknown> = { defaultThemeId: '' }) => {

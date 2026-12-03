@@ -12,8 +12,11 @@ import { createPretendPeople } from '../../../shared/pretendPeople';
 import { createAppFrame } from '../../../shared/registries/appFrame';
 import { createLaneFrames } from '../../../shared/registries/homeLanes';
 import { createPanelInstances } from '../../../shared/registries/panelInstances';
-import { signalOrder } from '../../../shared/signalOrder';
+import { createSignalOrder } from '../../../shared/signalOrder';
 import { createTaskWorkflowLive } from '../../../shared/taskWorkflowLive';
+
+/** The order each record's reactions are drawn in, while something draws them. See `shared/signalOrder.ts`. */
+export const signalOrder = createSignalOrder();
 
 /** The space's task workflow as the board draws it. See `shared/taskWorkflowLive.ts`. */
 export const taskWorkflowLive = createTaskWorkflowLive(solidReactivity.signal);

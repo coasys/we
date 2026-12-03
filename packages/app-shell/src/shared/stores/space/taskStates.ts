@@ -1,7 +1,8 @@
 /**
  * The states a space's work moves through: its `TaskState` records, followed live, in the community's
- * own order; whether moving between them asks for agreement, and the workflow that counts it; and what
- * the record layer and extraction are told about them. Part of `SpaceStore` — see `../SpaceStore.ts`.
+ * own order, and what the record layer and extraction are told about them. Part of `SpaceStore` — see
+ * `../SpaceStore.ts`. Whether moving between them asks for agreement, and the workflow that counts it,
+ * is the workflow store's part over this list (`../workflow/taskStateWorkflow.ts`).
  *
  * A new space's starter writes the first ones, once, at the create press — so they are the
  * community's own from the start, and editing "To do" is an edit like any other. There are no
@@ -11,47 +12,24 @@
  * Held here rather than queried in a template, because every board, picker and key reads the same
  * ordered list, and the order is the community's (`Space.taskStates`).
  */
-import type { WorkflowView } from '@we/backend-shared';
-import { trace } from '@we/backend-shared';
-import { getEntityForDataset, Space, type TaskBlock, TaskState } from '@we/entities';
+import { Space, TaskState } from '@we/entities';
 
-import type { BoardWorkflow } from '../../boards';
 import { distinctSignal } from '../../distinctSignal';
 import { evidenceSubjectOf } from '../../evidenceSubjects';
 import { followLive } from '../../followLive';
 import { hostSlot } from '../../hostSlot';
-import {
-  approvalsOf,
-  compileTaskWorkflow,
-  createTaskWorkflowActions,
-  needsAgreement,
-  openMoveOf,
-  readTaskStateEvidence,
-  storeTaskStateEvidence,
-  TASK_WORKFLOW,
-  type TaskStateRule,
-  type TaskWorkflowRule,
-  workflowStateOf,
-} from '../../taskWorkflow';
-import type { TaskWorkflowLive } from '../../taskWorkflowLive';
-import { deriveSlug } from '../../utils';
-import { idListOf } from '../../viewResolution';
-import { evidenceLabel, refusalWords } from '../../workflowViews';
-import type { RecordStore } from '../RecordStore';
+import { orderTaskStates } from '../../kernels/vocabularyOrder';
+import { perSpace } from '../../perSpace';
+import { stableList } from '../../stableList';
+import { approvalsOf, storeTaskStateEvidence } from '../../taskWorkflow';
+import { evidenceLabel } from '../../workflowViews';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 import type { SpaceOnScreen } from './onScreen';
 import type { TaskStateView } from './types';
-import type { SpaceWrites } from './writes';
 
 export interface SpaceTaskStatesDeps extends SpaceContext {
-  recordStore: Pick<RecordStore, 'provideVocabularies'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'pushedOnScreen'>;
-  writes: Pick<SpaceWrites, 'writeSpaceFields' | 'writeSpaceSetting'>;
-  /** Whether this agent administers the space on screen — the roles' answer. */
-  canAdministerCurrentSpace: () => boolean;
-  /** The space's task workflow as the board draws it — the app's one, published here. */
-  taskWorkflowLive: TaskWorkflowLive;
 }
 
 function taskStateIds(rows: unknown): string[] {
@@ -73,20 +51,8 @@ const sameState = (a: TaskStateView, b: TaskStateView) =>
   JSON.stringify(a.evidence) === JSON.stringify(b.evidence);
 
 export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
-  const {
-    reactivity,
-    toasts,
-    sessionStore: session,
-    datasetStore,
-    recordStore,
-    onScreen,
-    writes,
-    runCore,
-    reportOperation,
-    canAdministerCurrentSpace,
-    taskWorkflowLive,
-  } = deps;
-  const { memo, effect, untrack, batch, onCleanup } = reactivity;
+  const { reactivity, sessionStore: session, datasetStore, onScreen, runCore, reportOperation } = deps;
+  const { memo, effect, untrack, batch } = reactivity;
   const { currentSpace, pushedOnScreen } = onScreen;
 
   /*
@@ -97,72 +63,50 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   const spaceBoard = hostSlot<(slug: string, name: string) => Promise<void>>();
   const addStateToSpaceBoard = (slug: string, name: string) =>
     spaceBoard.need('SpaceStore: the space board (provideSpaceBoard)')(slug, name);
-  const { writeSpaceFields, writeSpaceSetting } = writes;
 
-  const [ownTaskStates, setOwnTaskStates] = reactivity.signal<TaskStateView[]>([]);
+  const [ownTaskStates, setOwnTaskStates] = reactivity.signal<TaskState[]>([]);
   const [taskStatesLoaded, setTaskStatesLoaded] = distinctSignal(reactivity, false);
   const [taskStateOrder, setTaskStateOrder] = reactivity.signal<string[]>([]);
-  /** The workflow's runs as last watched, with the key they were watched under — see the publish below. */
-  const [taskWorkflowView, setTaskWorkflowView] = distinctSignal<{ key: string; view: WorkflowView } | null>(
-    reactivity,
-    null,
-  );
+
+  /*
+    The space's own states, for the space on screen. A failed read empties the list and answers it:
+    a space whose states cannot be read draws boards with no columns, rather than waiting forever.
+  */
+  const ownStates = perSpace(reactivity, {
+    store: 'SpaceStore',
+    what: 'task states',
+    space: () => {
+      const dataset = datasetStore.currentDataset();
+      const schemas = session.backendPorts()?.schemas;
+      return dataset?.handle && schemas && datasetStore.isWeSpace()
+        ? { id: dataset.id, handle: { dataset: dataset.handle, schemas } }
+        : undefined;
+    },
+    read: async ({ dataset, schemas }) => {
+      // Every space predates this entity, so none of them have its shape installed. `ensure` is the
+      // diff-first idempotent path — a read in the common case — and the same step `loadShapes`
+      // takes for exactly this reason.
+      await schemas.ensure(dataset, TaskState);
+      return TaskState.findAll(dataset);
+    },
+    apply: (records) => applyTaskStates(records),
+    empty: () => setOwnTaskStates([]),
+    loaded: setTaskStatesLoaded,
+    emptyOnFailure: true,
+  });
 
   /**
    * Read the space's own states. `quiet` for a re-read after somebody changed one: the list is
    * already on screen, and dropping back to "not loaded" would flash every surface gated on it.
    */
-  async function loadTaskStates(quiet = false): Promise<void> {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const uuid = datasetStore.currentDataset()?.id;
-    const ports = session.backendPorts()?.schemas;
-    if (!dataset || !ports || !datasetStore.isWeSpace()) {
-      batch(() => {
-        setOwnTaskStates([]);
-        setTaskStatesLoaded(true);
-      });
-      return;
-    }
-    if (!quiet) setTaskStatesLoaded(false);
-    try {
-      // Every space predates this entity, so none of them have its shape installed. `ensure` is the
-      // diff-first idempotent path — a read in the common case — and the same step `loadShapes`
-      // takes for exactly this reason.
-      await ports.ensure(dataset, TaskState);
-      const records = await TaskState.findAll(dataset);
-      if (datasetStore.currentDataset()?.id !== uuid) return; // navigated away while loading
-      applyTaskStates(records);
-    } catch (error) {
-      console.warn('SpaceStore: could not read task states', error);
-      if (datasetStore.currentDataset()?.id === uuid) setOwnTaskStates([]);
-    } finally {
-      if (datasetStore.currentDataset()?.id === uuid) setTaskStatesLoaded(true);
-    }
-  }
+  const loadTaskStates = (quiet = false) => ownStates.reload({ quiet });
 
-  /** The space's state records, as the store holds them — from a read, or from what a watch pushed. */
+  /**
+   * The space's state records, as the store holds them — from a read, or from what a watch pushed.
+   * Held as stored; the vocabulary kernel normalises and orders them (`taskStates` below).
+   */
   function applyTaskStates(rows: TaskState[]): void {
-    setOwnTaskStates(
-      rows.map((r: TaskState) => ({
-        id: r.id,
-        name: r.name || r.slug,
-        slug: r.slug || deriveSlug(r.name || ''),
-        semantic: r.semantic || 'open',
-        color: r.color || '',
-        icon: r.icon || '',
-        retired: Boolean(r.retired),
-        // A record written before these existed has neither: one approval, from anybody.
-        approvals: approvalsOf({ slug: '', approvals: r.approvals }),
-        approverKind: r.approverKind || '',
-        evidence: readTaskStateEvidence(r.evidence).map((g) => ({
-          entity: g.entity,
-          ...(g.where ? { where: g.where } : {}),
-          via: g.via && 'relation' in g.via ? g.via.relation : '',
-          min: g.min ?? 1,
-          label: evidenceLabel(g),
-        })),
-      })),
-    );
+    setOwnTaskStates([...rows]);
   }
 
   /*
@@ -174,15 +118,7 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     The watch starts after `ensure`, which installs the entity's shape on a space that predates it —
     a query against a shape the dataset does not hold has nothing to watch.
   */
-  effect(() => {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const weSpace = datasetStore.isWeSpace();
-    const ports = session.backendPorts()?.schemas;
-    if (!dataset || !weSpace || !ports) {
-      // Nothing to follow: the list is empty, and answered.
-      untrack(() => void loadTaskStates());
-      return;
-    }
+  ownStates.each(({ handle: { dataset, schemas: ports } }) => {
     setTaskStatesLoaded(false);
     followLive(
       reactivity,
@@ -266,271 +202,43 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
   });
 
   /**
-   * The row objects the list rendered last time, by slug, so a recompute hands back the same object
-   * for a state that has not changed. The renderer keys `$each` rows by reference: a fresh object per
-   * state per recompute remounted every row — the flash — and with it the sortable's own bookkeeping.
-   */
-  let renderedTaskStates = new Map<string, TaskStateView>();
-
-  /**
    * The states this space uses, as screens read them.
    *
    * "To do" renamed to "Backlog" is one state with one slug, and every task holding `todo` follows it.
    *
    * Ordered by the community's own arrangement where it has one, and otherwise by semantic — what is
-   * coming, what is happening, what is stuck, what is finished, what was dropped. That is the only
-   * ordering that means anything across communities, and a position number on each state would be a
-   * scalar two people editing at once break — see the note on `TaskState`.
+   * coming, what is happening, what is stuck, what is finished, what was dropped — then by slug and id,
+   * so every host draws the same order. That is the only ordering that means anything across
+   * communities, and a position number on each state would be a scalar two people editing at once
+   * break — see the note on `TaskState`. The rules, and the defaults a record without a field reads
+   * as, are the vocabulary kernel's (`kernels/vocabularyOrder.ts`).
+   *
+   * A state that has not changed keeps its object, matched by slug: the renderer keys `$each` rows by
+   * reference, and a fresh object per state per recompute remounted every row — the flash — and with
+   * it the sortable's own bookkeeping.
    */
-  const taskStates = memo<TaskStateView[]>(() => {
-    const states = [...ownTaskStates()];
-    /*
-      The community's own order where it has one, and what a state *counts as* where it has not.
-
-      Position hints over a membership, one more time: a state the order does not mention is not
-      dropped, it follows the ones it does — which is what lets a newly named state appear at all
-      without anybody having to arrange the columns first.
-    */
-    const chosen = taskStateOrder();
-    // Reading order for a state nobody has positioned: what is coming, what is happening, what is
-    // stuck, what is finished, what was dropped. An unrecognised value sorts first, with the
-    // outstanding work, which is where something nobody can read belongs.
-    const rank: Record<string, number> = { open: 0, active: 1, blocked: 2, done: 3, cancelled: 4 };
-    const at = (state: TaskStateView) => {
-      const i = chosen.indexOf(state.id);
-      return i === -1 ? Number.POSITIVE_INFINITY : i;
-    };
-    const sorted = states.sort((a, b) => {
-      if (at(a) !== at(b)) return at(a) < at(b) ? -1 : 1;
-      return (rank[a.semantic] ?? 0) - (rank[b.semantic] ?? 0);
-    });
-    const next = new Map<string, TaskStateView>();
-    const stable = sorted.map((state) => {
-      const previous = renderedTaskStates.get(state.slug);
-      const view = previous && sameState(previous, state) ? previous : state;
-      next.set(state.slug, view);
-      return view;
-    });
-    renderedTaskStates = next;
-    return stable;
-  });
+  const taskStates = stableList<TaskStateView>(
+    reactivity,
+    () =>
+      orderTaskStates({ states: ownTaskStates(), order: taskStateOrder() }).states.map((state) => ({
+        ...state,
+        evidence: state.evidence.map((requirement) => ({
+          ...requirement,
+          label: evidenceLabel({
+            kind: 'evidence',
+            entity: requirement.entity,
+            ...(requirement.where ? { where: requirement.where } : {}),
+            ...(requirement.via ? { via: { relation: requirement.via } } : {}),
+            min: requirement.min,
+          }),
+        })),
+      })),
+    (state) => state.slug,
+    sameState,
+  );
 
   /** The states a person should be offered — the same list, without the withdrawn ones. */
   const offeredTaskStates = memo<TaskStateView[]>(() => taskStates().filter((s) => !s.retired));
-
-  /*
-    The space's task states as a workflow — see `shared/taskWorkflow.ts` for when a space has one and
-    what it compiles to.
-
-    Every state, withdrawn ones included: work still sits in a withdrawn state, and a workflow that did
-    not know it could not move that work out of it.
-
-    The same list while the rules read the same, so a rename or a colour wakes nothing that follows
-    the workflow.
-  */
-  let heldRules: TaskStateRule[] = [];
-  const taskWorkflowRules = memo<TaskStateRule[]>(() => {
-    const rules = taskStates().map((s) => ({
-      slug: s.slug,
-      approvals: s.approvals,
-      approverKind: s.approverKind,
-      evidence: readTaskStateEvidence(storeTaskStateEvidence(s.evidence)),
-    }));
-    if (JSON.stringify(rules) !== JSON.stringify(heldRules)) heldRules = rules;
-    return heldRules;
-  });
-  const taskWorkflowRule = memo<TaskWorkflowRule>(() => {
-    const rule = currentSpace()?.taskWorkflowRule ?? '';
-    return rule === 'next' || rule === 'next-and-back' ? rule : '';
-  });
-  const taskWorkflowDefinition = memo(() => compileTaskWorkflow(taskWorkflowRules(), taskWorkflowRule()));
-  /** Why a task's move was refused, naming the rule — in the community's own words for its states. */
-  const explainTaskMove = (from: string, to: string, outcome: string): string | null => {
-    const names = new Map(taskStates().map((state) => [state.slug, state.name]));
-    return refusalWords(untrack(taskWorkflowDefinition), from, to, outcome, {
-      state: (slug) => names.get(slug) ?? slug,
-      kind: (slug) => slug,
-    });
-  };
-  const taskWorkflowEnabled = (): boolean =>
-    Boolean(taskWorkflowDefinition() && session.backendPorts()?.workflows && datasetStore.isWeSpace());
-
-  const taskWorkflow = createTaskWorkflowActions({
-    dataset: () => datasetStore.currentDataset()?.handle,
-    port: () => (taskWorkflowEnabled() ? session.backendPorts()?.workflows : undefined),
-    states: () => taskWorkflowRules(),
-    rule: () => taskWorkflowRule(),
-  });
-
-  /*
-    Keep the definition installed, and watch the runs.
-
-    Keyed on the space and the definition's text, so a recompute of the states that changes nothing
-    about agreement — a rename, a colour — neither reinstalls nor re-subscribes.
-
-    **Installed only by whoever administers the space.** The definition is shared: every member's
-    board derives from the one copy the space holds, so one person owns writing it — the same person
-    the space's other shared settings answer to. A member's device only watches. The port diffs
-    before writing, so an administrator opening a space whose definition is already current writes
-    nothing.
-  */
-  const taskWorkflowKey = memo(() => {
-    const definition = taskWorkflowDefinition();
-    const id = datasetStore.currentDataset()?.id;
-    return definition && id && taskWorkflowEnabled() ? `${id}\u0000${JSON.stringify(definition)}` : '';
-  });
-  effect(() => {
-    const key = taskWorkflowKey();
-    setTaskWorkflowView(null);
-    if (!key) return;
-    const port = session.backendPorts()?.workflows;
-    const dataset = datasetStore.currentDataset()?.handle;
-    const definition = untrack(taskWorkflowDefinition);
-    if (!port || !dataset || !definition) return;
-    let stop: (() => void) | undefined;
-    let cancelled = false;
-    onCleanup(() => {
-      cancelled = true;
-      stop?.();
-    });
-    void (async () => {
-      if (untrack(canAdministerCurrentSpace)) {
-        try {
-          await port.install(dataset, definition);
-        } catch (error) {
-          console.error('SpaceStore: could not install the task workflow', error);
-          toasts.error('Could not save which moves need agreement');
-        }
-      }
-      if (cancelled) return;
-      try {
-        const unsubscribe = await port.watch(dataset, TASK_WORKFLOW, (view) => {
-          if (!cancelled) setTaskWorkflowView({ key, view });
-        });
-        if (cancelled) unsubscribe();
-        else stop = unsubscribe;
-      } catch (error) {
-        console.warn('SpaceStore: could not watch the task workflow', error);
-      }
-    })();
-  });
-
-  /*
-    What the board draws from — the view and the rules, together, or nothing.
-
-    A view is published only under the key it was watched under, so a view of the last definition is
-    never drawn beside the rules of the next, whichever of these two effects hears the change first.
-  */
-  effect(() => {
-    const held = taskWorkflowView();
-    const key = taskWorkflowKey();
-    const rules = Object.fromEntries(
-      taskWorkflowRules().map((rule) => [
-        rule.slug,
-        { approvals: approvalsOf(rule), approverKind: rule.approverKind ?? '' },
-      ]),
-    );
-    taskWorkflowLive.set(key && held?.key === key ? { view: held.view, rules } : null);
-  });
-  onCleanup(() => taskWorkflowLive.set(null));
-
-  /** What a board asks of the workflow: whether there is one, and a move through it. */
-  const boardWorkflow: BoardWorkflow = {
-    enabled: () => taskWorkflow.enabled(),
-    needsAgreement: (slug) => needsAgreement(taskWorkflowRules().find((state) => state.slug === slug)),
-    stateOf: (taskId) => workflowStateOf(taskWorkflowLive.view(), taskId),
-    move: (taskId, from, to) => taskWorkflow.move(taskId, from, to),
-    entryFor: (to) => taskWorkflow.entryFor(to),
-    explain: (from, to, outcome) => explainTaskMove(from, to, outcome ?? ''),
-  };
-
-  /**
-   * Write `status` to follow a move that happened, for every surface that reads it rather than the run.
-   * Whoever's action made the move writes it, so it is written once and by somebody who saw it happen.
-   */
-  async function mirrorTaskStatus(taskId: string, slug: string): Promise<void> {
-    const p = datasetStore.currentDataset()?.handle;
-    // The registry answers untyped, but what it holds under 'TaskBlock' is the TaskBlock class.
-    const Task = p ? (getEntityForDataset('TaskBlock', p) as typeof TaskBlock | undefined) : undefined;
-    if (!p || !Task) return;
-    const task = await Task.findOne(p, { where: { id: taskId } });
-    if (!task || task.status === slug) return;
-    task.status = slug;
-    const started = performance.now();
-    await task.save();
-    trace('workflows', 'mirror', { taskId, slug, ms: Math.round(performance.now() - started) });
-  }
-
-  /**
-   * Agree with the move a task is waiting on — which is asking for the same move, so it is exactly
-   * what dragging the card there would do.
-   */
-  async function approveTaskMove(taskId: string): Promise<void> {
-    const view = taskWorkflowLive.view();
-    const move = openMoveOf(view, taskId);
-    const from = workflowStateOf(view, taskId);
-    if (!move || !from) return;
-    try {
-      const outcome = await taskWorkflow.move(taskId, from, move.to);
-      if (outcome === 'moved' || outcome === 'already-there') await mirrorTaskStatus(taskId, move.to);
-      else if (outcome === 'stalled') {
-        toasts.error('That card is stuck between two moves — one of them has to be withdrawn');
-      } else if (outcome === 'slow') {
-        // Not a failure: the vote is usually counted after the call gives up waiting, and the board
-        // moves the card when it is.
-        toasts.info('The node is still counting your approval — the card will move when it has');
-      } else if (outcome === 'unmet') {
-        toasts.error(explainTaskMove(from, move.to, outcome) ?? 'Not yet — what that column asks for is not there');
-      } else if (outcome === 'not-allowed') {
-        toasts.error(explainTaskMove(from, move.to, outcome) ?? 'That card cannot move there from where it is');
-      }
-    } catch (error) {
-      console.error('SpaceStore: could not agree with that move', error);
-      toasts.error('Could not agree with that move');
-    }
-  }
-
-  /** Take back this agent's vote on the move a task is waiting on. */
-  async function withdrawTaskMove(taskId: string): Promise<void> {
-    try {
-      await taskWorkflow.withdraw(taskId);
-    } catch (error) {
-      console.error('SpaceStore: could not withdraw that vote', error);
-      toasts.error('Could not withdraw that');
-    }
-  }
-
-  // The same list while the names read the same, so a push that changes something else wakes nothing.
-  let heldArchived: string[] = [];
-  const archivedWorkflows = memo<string[]>(() => {
-    const names = idListOf(currentSpace()?.archivedWorkflows);
-    if (names.join('\u0000') !== heldArchived.join('\u0000')) heldArchived = names;
-    return heldArchived;
-  });
-
-  /**
-   * Put a workflow away or bring it back — `core.setWorkflowArchived`, cached and republished the
-   * way every setting on the space is.
-   */
-  async function setWorkflowArchived(name: string, archived: boolean): Promise<void> {
-    const ds = datasetStore.currentDataset();
-    const space = currentSpace();
-    if (!ds || !space) return;
-    if (!canAdministerCurrentSpace()) throw new Error('Only whoever administers this space can archive its workflows');
-    if (!name || idListOf(space.archivedWorkflows).includes(name) === archived) return;
-    await writeSpaceSetting(ds, space, 'setWorkflowArchived', 'archivedWorkflows', { workflow: name, archived });
-  }
-
-  /** See the interface. Persisted on the space the way `setWorkflowArchived` is. */
-  async function setTaskWorkflowRule(rule: '' | 'next' | 'next-and-back'): Promise<void> {
-    const ds = datasetStore.currentDataset();
-    const space = currentSpace();
-    if (!ds || !space) return;
-    if (!canAdministerCurrentSpace()) throw new Error('Only whoever administers this space can change how tasks move');
-    const next = rule === 'next' || rule === 'next-and-back' ? rule : '';
-    if ((space.taskWorkflowRule ?? '') === next) return;
-    await writeSpaceFields(ds, space, { taskWorkflowRule: next });
-  }
 
   /*
     Hand the record layer the vocabularies this community owns.
@@ -546,13 +254,10 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     offer a state the community has stopped using, even though work already sitting in one keeps it.
 
     Lent rather than read: this lives on records in the space, and the record store is composed
-    before this one.
+    before this one. Returned, and handed over by the composition (`wireHost`).
   */
-  onCleanup(
-    recordStore.provideVocabularies((vocabulary) =>
-      vocabulary === 'taskState' ? offeredTaskStates().map((state) => state.slug) : undefined,
-    ),
-  );
+  const vocabularies = (vocabulary: string) =>
+    vocabulary === 'taskState' ? offeredTaskStates().map((state) => state.slug) : undefined;
 
   /**
    * Tell extraction which states this space actually uses.
@@ -766,12 +471,6 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     | 'reorderTaskStates'
     | 'addTaskStateEvidence'
     | 'removeTaskStateEvidence'
-    | 'taskWorkflowEnabled'
-    | 'archivedWorkflows'
-    | 'setWorkflowArchived'
-    | 'setTaskWorkflowRule'
-    | 'approveTaskMove'
-    | 'withdrawTaskMove'
   > = {
     taskStates,
     offeredTaskStates,
@@ -782,15 +481,9 @@ export function createSpaceTaskStates(deps: SpaceTaskStatesDeps) {
     reorderTaskStates,
     addTaskStateEvidence,
     removeTaskStateEvidence,
-    taskWorkflowEnabled,
-    archivedWorkflows,
-    setWorkflowArchived,
-    setTaskWorkflowRule,
-    approveTaskMove,
-    withdrawTaskMove,
   };
 
-  return { members, offeredTaskStates, boardWorkflow, provideSpaceBoard: spaceBoard.provide };
+  return { members, taskStates, offeredTaskStates, provideSpaceBoard: spaceBoard.provide, vocabularies };
 }
 
 export type SpaceTaskStates = ReturnType<typeof createSpaceTaskStates>;

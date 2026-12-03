@@ -8,7 +8,7 @@
  */
 import type { Requirement, WorkflowDefinition, WorkflowState } from '@we/backend-shared';
 
-import { toDefinition, toLanes, type WorkflowLanes, type WorkflowSequenceRule } from './workflowLanes';
+import { toDefinition, toLanes, type WorkflowLanes, type WorkflowSequenceRule } from './kernels/workflowLanes';
 
 export interface WorkflowDraft {
   name: string;

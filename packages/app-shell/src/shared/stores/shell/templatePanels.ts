@@ -3,14 +3,9 @@
  * opened while the interface asks for them, a template may open more instances, and the arrangement
  * on screen can be saved back as a template. Part of `ShellStore` — see `../ShellStore.ts`.
  */
-import { arrangedPanel, edgeOfSnap } from '@shared/dockGeometry';
+import { arrangedPanel, edgeOfSnap } from '@shared/kernels/dockLayout';
 import { isAppPanel } from '@shared/panelScope';
-import {
-  dockFrame,
-  dockRegistry,
-  registerHostDockStore,
-  unregisterHostDockStore,
-} from '@shared/registries/dockRegistry';
+import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
 import { moduleRegistry } from '@shared/registries/moduleRegistry';
 import { instanceDockId, instanceKeyOf, type PanelInstance } from '@shared/registries/panelInstances';
 import { slotRegistry } from '@shared/registries/slotRegistry';
@@ -18,6 +13,7 @@ import { TEMPLATE_DOCK_STORE_ID, templatePanelDockId, templatePanelScope } from 
 import { type ReactivityPort } from '@we/reactivity';
 import { hasGesture, type SchemaNode } from '@we/schema-shared';
 
+import type { PlatformPort } from '../../platform/port';
 import { type ShellStore, type TemplateSaver } from '../ShellStore';
 import { type ShellArrangement } from './arrangement';
 import { type ShellDocks } from './docks';
@@ -59,6 +55,8 @@ function warnAmbiguousSupply(moduleId: string, count: number): void {
 
 export function createShellTemplatePanels(deps: {
   reactivity: ReactivityPort;
+  /** The clock a panel's opening is stamped with. */
+  platform: Pick<PlatformPort, 'now'>;
   views: Pick<ShellViews, 'activeShellView' | 'setActiveShellView'>;
   arrangement: Pick<
     ShellArrangement,
@@ -111,6 +109,12 @@ export function createShellTemplatePanels(deps: {
     rebuild would drop and recreate every frame under the editor's cursor.
   */
   let registeredPanels: string[] = [];
+  /*
+    The keys this interface's panels read, registered under the template dock store's id. Made here
+    rather than by the composition because they are the interface's, not the store's: they change
+    with every declaration, beside the dock entries that name them.
+  */
+  let releaseKeys: (() => void) | null = null;
   effect(() => {
     const authored = declaredPanels().filter((panel) => panel.node && !panel.module);
 
@@ -234,7 +238,10 @@ export function createShellTemplatePanels(deps: {
     }
     registeredPanels = live;
 
-    registerHostDockStore(TEMPLATE_DOCK_STORE_ID, keys);
+    // The new keys before the old ones go, so a reader never finds the id empty in between.
+    const release = registerHostDockStore(TEMPLATE_DOCK_STORE_ID, keys);
+    releaseKeys?.();
+    releaseKeys = release;
   });
 
   onCleanup(() => {
@@ -242,7 +249,8 @@ export function createShellTemplatePanels(deps: {
       dockRegistry.remove(dockId);
       slotRegistry.remove(`dock:${dockId}`);
     }
-    unregisterHostDockStore(TEMPLATE_DOCK_STORE_ID);
+    releaseKeys?.();
+    releaseKeys = null;
   });
 
   /*
@@ -372,7 +380,7 @@ export function createShellTemplatePanels(deps: {
       const id = instanceDockId(panel, options.key ?? instanceKeyOf(inputs));
       // Strictly after every instance already open, however quickly they were opened.
       const openedNow = (here: Record<string, PanelInstance>) =>
-        Math.max(Date.now(), ...Object.values(here).map((instance) => instance.opened + 1));
+        Math.max(deps.platform.now(), ...Object.values(here).map((instance) => instance.opened + 1));
       writeInstances(options.scope ?? templatePanelScope(), (here) => ({
         ...here,
         [id]: {

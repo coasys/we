@@ -28,7 +28,8 @@
  */
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { NARROW_VIEWPORT_PX } from '../dockGeometry';
+import { distinctSignal } from '../distinctSignal';
+import { NARROW_VIEWPORT_PX } from '../kernels/dockLayout';
 import { APP_PANEL_SCOPE } from '../panelScope';
 import type { PlatformPort } from '../platform/port';
 
@@ -139,22 +140,14 @@ export function createChatStore({
 }: {
   reactivity: ReactivityPort;
   /** The window's width, which decides between a panel and the sheet. */
-  platform: Pick<PlatformPort, 'viewport' | 'listen'>;
+  platform: Pick<PlatformPort, 'viewport' | 'listen' | 'randomId'>;
   shellStore: ChatPanels;
 }): ChatStore {
   const { signal, effect, untrack, onCleanup } = reactivity;
 
-  const [isNarrow, writeNarrow] = signal(platform.viewport().width < NARROW_VIEWPORT_PX);
-  /*
-    Compared first: a resize fires for every pixel dragged, and only a crossing of the width is a
-    change. Whether an equal write wakes the readers is not the port's to say.
-  */
-  onCleanup(
-    platform.listen('resize', () => {
-      const narrow = platform.viewport().width < NARROW_VIEWPORT_PX;
-      if (untrack(isNarrow) !== narrow) writeNarrow(narrow);
-    }),
-  );
+  // Distinct: a resize fires for every pixel dragged, and only a crossing of the width is a change.
+  const [isNarrow, setNarrow] = distinctSignal(reactivity, platform.viewport().width < NARROW_VIEWPORT_PX);
+  onCleanup(platform.listen('resize', () => setNarrow(platform.viewport().width < NARROW_VIEWPORT_PX)));
 
   const [sheet, setSheet] = signal<ChatInputs | null>(null);
 
@@ -221,7 +214,7 @@ export function createChatStore({
         Unguessable, so a template reading the inputs cannot forge one for a question it made up.
       */
       if (typeof input.draft === 'string' && input.draft.trim()) {
-        const nonce = crypto.randomUUID();
+        const nonce = platform.randomId();
         pendingFor(agentDid()).set(nonce, { text: input.draft, datasetId: input.datasetId });
         inputs.nonce = nonce;
       }

@@ -1,5 +1,5 @@
 /**
- * The space store's extraction part: each asked-about collection's own answer, read live and deferring
+ * The interpretation store's extraction part, which the space store builds: each asked-about collection's own answer, read live and deferring
  * to the space's default where it has none; who may change the space's own; and the space's defaults,
  * narrowed to what could be extracted and written whole.
  *
@@ -9,7 +9,7 @@ import { CollectionBlock, Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createSpaceExtraction, type SpaceExtraction } from '../src/shared/stores/space/extraction';
+import { createSpaceExtraction, type SpaceExtraction } from '../src/shared/stores/interpretation/extraction';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { reactivityPorts } from './support/engines';

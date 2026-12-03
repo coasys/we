@@ -14,8 +14,8 @@ import { isPolicyRefusal, isRecordExists, SELF_PERSONS, validatePolicy } from '@
 import {
   type DatasetProxy,
   deriveIdentityId,
+  type EntityWriteCheck,
   Policy,
-  registerEntityWriteCheck,
   Role,
   RoleGrant,
   settledIdentityDomain,
@@ -27,6 +27,7 @@ import { datasetOfHandle } from '../../datasetIdentity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
 import { selfDids } from '../../personProfile';
+import { perSpace } from '../../perSpace';
 import {
   createPolicyCheck,
   type GovernedSpace,
@@ -130,8 +131,8 @@ export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceS
 }
 
 export function createSpaceRoles(deps: SpaceRolesDeps) {
-  const { reactivity, toasts, sessionStore: session, datasetStore, spaces, onScreen } = deps;
-  const { memo, effect, untrack, batch, onCleanup } = reactivity;
+  const { reactivity, platform, toasts, sessionStore: session, datasetStore, spaces, onScreen } = deps;
+  const { memo, effect, untrack, batch } = reactivity;
   const { mySpaces } = spaces.members;
   const { currentSpace } = onScreen;
 
@@ -215,30 +216,35 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     });
   });
 
-  async function reloadRoles(): Promise<void> {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const uuid = datasetStore.currentDataset()?.id;
-    if (!dataset || !datasetStore.isWeSpace()) {
-      batch(() => {
-        setRoleRows([]);
-        setGrantRows([]);
-        setRolesLoaded(true);
-      });
-      return;
-    }
-    try {
-      const [roles, grants] = await Promise.all([Role.findAll(dataset), RoleGrant.findAll(dataset)]);
-      if (datasetStore.currentDataset()?.id !== uuid) return;
-      batch(() => {
-        applyRoles(roles);
-        applyGrants(grants);
-        setRolesLoaded(true);
-      });
-    } catch (error) {
-      // Not loaded on a failed read: the write check then reads the roles itself, and refuses while it can't.
-      console.warn('SpaceStore: could not read the space’s roles', error);
-    }
-  }
+  /** The space on screen, when it is one of WE's — the one the roles and the policy are read from. */
+  const weSpaceOnScreen = () => {
+    const dataset = datasetStore.currentDataset();
+    return dataset?.handle && datasetStore.isWeSpace() ? { id: dataset.id, handle: dataset.handle } : undefined;
+  };
+
+  /*
+    The space's roles and grants, for the space on screen. Not loaded on a failed read: the write
+    check then reads the roles itself, and refuses while it can't. A re-read after a change leaves
+    them loaded meanwhile.
+  */
+  const rolesHere = perSpace(reactivity, {
+    store: 'SpaceStore',
+    what: 'the space’s roles',
+    space: weSpaceOnScreen,
+    read: (dataset) => Promise.all([Role.findAll(dataset), RoleGrant.findAll(dataset)]),
+    apply: ([roles, grants]) => {
+      applyRoles(roles);
+      applyGrants(grants);
+    },
+    empty: () => {
+      setRoleRows([]);
+      setGrantRows([]);
+    },
+    loaded: setRolesLoaded,
+    emptyOnFailure: false,
+    quiet: true,
+  });
+  const reloadRoles = () => rolesHere.reload();
 
   /** The space's role records, as the store holds them — from a read, or from what a watch pushed. */
   function applyRoles(roles: Role[]): void {
@@ -250,20 +256,13 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     setGrantRows(grantRowsOf(grants));
   }
 
-  effect(() => {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const weSpace = datasetStore.isWeSpace();
+  rolesHere.each(({ handle: dataset }) => {
     batch(() => {
       setRoleRows([]);
       setGrantRows([]);
       setRolesLoaded(false);
     });
     const schemas = session.backendPorts()?.schemas;
-    if (!dataset || !weSpace) {
-      // Nothing to follow: no roles, and answered.
-      void untrack(reloadRoles);
-      return;
-    }
     // A space made before roles existed has neither entity installed; `ensure` is the diff-first
     // install the kinds of involvement use.
     const installed = (async () => {
@@ -365,7 +364,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
       return;
     }
     // Marked rather than deleted: the policy's history is judged by who held what when. See `RoleGrant`.
-    const revokedAt = new Date().toISOString();
+    const revokedAt = new Date(platform.now()).toISOString();
     for (const grant of grantRows().filter((g) => g.role === slug && g.agent === person && !g.revokedAt)) {
       await RoleGrant.update(p, grant.id, { revokedAt });
     }
@@ -414,42 +413,29 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     );
   }
 
-  async function reloadPolicy(): Promise<void> {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const uuid = datasetStore.currentDataset()?.id;
-    if (!dataset || !datasetStore.isWeSpace()) {
-      batch(() => {
-        setPolicyRows([]);
-        setPolicyLoaded(true);
-      });
-      return;
-    }
-    // Loaded only with the versions in: while they cannot be read, the write check reads them itself.
-    try {
-      const versions = await readPolicyVersions(dataset);
-      if (datasetStore.currentDataset()?.id !== uuid) return;
-      batch(() => {
-        setPolicyRows(versions);
-        setPolicyLoaded(true);
-      });
-    } catch (error) {
-      console.warn('SpaceStore: could not read the space’s policy', error);
-    }
-  }
+  /*
+    The space's policy, for the space on screen. Loaded only with the versions in: while they cannot
+    be read, the write check reads them itself.
+  */
+  const policyHere = perSpace(reactivity, {
+    store: 'SpaceStore',
+    what: 'the space’s policy',
+    space: weSpaceOnScreen,
+    read: readPolicyVersions,
+    apply: setPolicyRows,
+    empty: () => setPolicyRows([]),
+    loaded: setPolicyLoaded,
+    emptyOnFailure: false,
+    quiet: true,
+  });
+  const reloadPolicy = () => policyHere.reload();
 
-  effect(() => {
-    const dataset = datasetStore.currentDataset()?.handle;
-    const weSpace = datasetStore.isWeSpace();
+  policyHere.each(({ handle: dataset }) => {
     batch(() => {
       setPolicyRows([]);
       setPolicyLoaded(false);
     });
     const schemas = session.backendPorts()?.schemas;
-    if (!dataset || !weSpace) {
-      // Nothing to follow: no versions, and answered.
-      void untrack(reloadPolicy);
-      return;
-    }
     followLive(
       reactivity,
       async (current) => {
@@ -569,11 +555,11 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
       return { ...currentStanding(), policy: currentPolicy() };
     }
     const cached = governedElsewhere.get(ds.id);
-    if (cached && Date.now() - cached.at < GOVERNED_TTL_MS) return cached.space;
+    if (cached && platform.now() - cached.at < GOVERNED_TTL_MS) return cached.space;
     const space = readGovernedSpace(ds);
     // Nothing is remembered about a dataset that is not a space yet: the first record a new space
     // is given is its own `Space`, and every write after it is the space's.
-    governedElsewhere.set(ds.id, { at: Date.now(), space });
+    governedElsewhere.set(ds.id, { at: platform.now(), space });
     // A space whose rules could not be read is read again on the next write, not held as unreadable.
     const forget = () => governedElsewhere.delete(ds.id);
     void space.then((found) => {
@@ -590,9 +576,12 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     personOf,
     space: governedSpace,
   });
-  // Taken away by this composition alone: a newer one's check, registered before this one ends,
-  // stays the one asked.
-  const unregisterWriteCheck = registerEntityWriteCheck(async (write) => {
+  /*
+    The check every backend asks before a write. Returned, and registered by the composition
+    (`wireHost`), which takes it away again when the composition ends — and only it: a newer
+    composition's check, registered before this one ends, stays the one asked.
+  */
+  const writeCheck: EntityWriteCheck = async (write) => {
     try {
       await policyCheck(write);
     } catch (error) {
@@ -601,8 +590,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
       if (isPolicyRefusal(error)) toasts.error(error.message);
       throw error;
     }
-  });
-  onCleanup(unregisterWriteCheck);
+  };
 
   async function setPolicyPreset(preset: PolicyPreset): Promise<void> {
     const chosen = POLICY_PRESETS[preset];
@@ -644,7 +632,7 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     setPolicyPreset,
   };
 
-  return { members };
+  return { members, writeCheck };
 }
 
 export type SpaceRoles = ReturnType<typeof createSpaceRoles>;

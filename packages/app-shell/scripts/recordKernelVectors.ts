@@ -9,10 +9,20 @@
  */
 import { writeFileSync } from 'node:fs';
 
+import type { WorkflowDefinition } from '@we/backend-shared';
+
 import { arrangeBoard, type BoardArrangementInput } from '../src/shared/kernels/boardArrangement';
 import { connectionKey } from '../src/shared/kernels/connectionKey';
 import * as dockLayout from '../src/shared/kernels/dockLayout';
+import { recordCatalog, type RecordCatalogInput } from '../src/shared/kernels/recordCatalog';
 import { isUnder, rowFor, type RowInput, seatInRow } from '../src/shared/kernels/treeRanks';
+import {
+  type InvolvementKindOrderInput,
+  orderInvolvementKinds,
+  orderTaskStates,
+  type TaskStateOrderInput,
+} from '../src/shared/kernels/vocabularyOrder';
+import { finalStates, toDefinition, toLanes, walkOf, type WorkflowLanes } from '../src/shared/kernels/workflowLanes';
 import { askScenario, dockLayoutScenarios } from './dockLayoutCases';
 
 const out = (name: string) => new URL(`../src/shared/kernels/vectors/${name}.json`, import.meta.url);
@@ -207,6 +217,375 @@ writeFileSync(
     2,
   )}\n`,
 );
+// ── Vocabulary order ──────────────────────────────────────────────────────────
+
+const todo = { id: 's-todo', slug: 'todo', name: 'To do', semantic: 'open' };
+const doing = { id: 's-doing', slug: 'doing', name: 'Doing', semantic: 'active' };
+const stuck = { id: 's-stuck', slug: 'stuck', name: 'Stuck', semantic: 'blocked' };
+const done = { id: 's-done', slug: 'done', name: 'Done', semantic: 'done' };
+const parked = { id: 's-parked', slug: 'parked', name: 'Parked', semantic: 'cancelled', retired: true };
+
+const taskStateCases: { name: string; input: TaskStateOrderInput }[] = [
+  {
+    name: 'orderTaskStates: no order, so by what each counts as',
+    input: { states: [parked, done, stuck, doing, todo] },
+  },
+  {
+    name: 'orderTaskStates: the community order, whole',
+    input: { states: [todo, doing, done, parked], order: ['s-done', 's-parked', 's-todo', 's-doing'] },
+  },
+  {
+    name: 'orderTaskStates: a partial order, the rest after it by what each counts as',
+    input: { states: [todo, doing, stuck, done], order: ['s-done', 's-gone', 's-doing'] },
+  },
+  {
+    name: 'orderTaskStates: states counting the same, by slug then id',
+    input: {
+      states: [
+        { id: 'b', slug: 'review', semantic: 'active' },
+        { id: 'a', slug: 'review', semantic: 'active' },
+        { id: 'c', slug: 'building', semantic: 'active' },
+        { id: 'd', slug: 'Zebra', semantic: 'active' },
+      ],
+    },
+  },
+  {
+    name: 'orderTaskStates: defaults for what a record does not hold',
+    input: {
+      states: [
+        { id: 'n1', name: 'In Review!' },
+        { id: 'n2', slug: 'odd', semantic: 'paused', approvals: 0, approverKind: 3, color: null },
+        { id: 'n3', slug: 'gate', name: 'Gate', semantic: 'done', approvals: 99.7, approverKind: 'reviewer' },
+        {
+          id: 'n4',
+          slug: 'proof',
+          semantic: 'done',
+          evidence: [
+            { entity: 'TextBlock', via: 'responses', min: 2.5 },
+            { entity: 'CollectionBlock', where: { kind: 'reply', bad: { nested: true } }, min: 0 },
+            { via: 'responses' },
+            null,
+          ],
+        },
+        { id: 'n5', slug: 'text-evidence', evidence: '[{"entity":"TextBlock"}]' },
+      ],
+    },
+  },
+  {
+    name: 'orderTaskStates: a retired state is listed and not offered',
+    input: { states: [todo, parked, done] },
+  },
+];
+
+const shepherd = { id: 'k-shepherd', slug: 'shepherd', name: 'Shepherd', semantic: 'reviewing' };
+const involvementCases: { name: string; input: InvolvementKindOrderInput }[] = [
+  {
+    name: 'orderInvolvementKinds: by what each means, then slug, then id',
+    input: {
+      kinds: [
+        { id: 'k-going', slug: 'going', name: 'Going', semantic: 'committed', reflexive: true },
+        shepherd,
+        { id: 'k-no', slug: 'not-going', name: 'Not going', semantic: 'declined', reflexive: true },
+        { id: 'k-rev-2', slug: 'reviewer', name: 'Reviewer', semantic: 'reviewing' },
+        { id: 'k-rev-1', slug: 'reviewer', name: 'Second reviewer', semantic: 'reviewing' },
+        { id: 'k-assignee', slug: 'assignee', name: 'Assignee', semantic: 'responsible' },
+        { id: 'k-maybe', slug: 'maybe', name: 'Maybe', semantic: 'interested', reflexive: true },
+      ],
+    },
+  },
+  {
+    name: 'orderInvolvementKinds: appliesTo as a list, as a comma string, and empty',
+    input: {
+      kinds: [
+        { id: 'k-1', slug: 'assignee', appliesTo: ['TaskBlock', ' EventBlock', ''] },
+        { id: 'k-2', slug: 'going', semantic: 'committed', appliesTo: 'EventBlock, CollectionBlock,' },
+        { id: 'k-3', slug: 'watcher', semantic: 'interested', appliesTo: [] },
+        { id: 'k-4', slug: 'helper', semantic: 'interested', appliesTo: '' },
+      ],
+    },
+  },
+  {
+    name: 'orderInvolvementKinds: a kind with no slug is left out, one whose name gives one is not',
+    input: {
+      kinds: [
+        { id: 'k-none', name: '' },
+        { id: 'k-symbols', name: '!!!' },
+        { id: 'k-named', name: 'Second Pair of Eyes', semantic: 'something else' },
+        shepherd,
+      ],
+    },
+  },
+  {
+    name: 'orderInvolvementKinds: a retired kind is listed and not offered',
+    input: { kinds: [shepherd, { id: 'k-old', slug: 'owner', semantic: 'responsible', retired: true }] },
+  },
+];
+
+writeFileSync(
+  out('vocabularyOrder'),
+  `${JSON.stringify(
+    [
+      ...taskStateCases.map((c) => ({
+        name: c.name,
+        fn: 'orderTaskStates',
+        input: c.input,
+        output: asJson(orderTaskStates(c.input)),
+      })),
+      ...involvementCases.map((c) => ({
+        name: c.name,
+        fn: 'orderInvolvementKinds',
+        input: c.input,
+        output: asJson(orderInvolvementKinds(c.input)),
+      })),
+    ],
+    null,
+    2,
+  )}\n`,
+);
+
+// ── Record catalog ────────────────────────────────────────────────────────────
+
+/*
+  A small core in place of WE's manifest, so each case reads on its own: a task with a form and a
+  status drawn from a community vocabulary, a text block made in the composer, a divider that can be
+  shown and not made, a connection, and the space itself.
+*/
+const catalogCore = {
+  entities: {
+    TaskBlock: {
+      blockable: true,
+      extractable: true,
+      interpretationHint: 'A piece of work somebody said will be done.',
+      description: 'Something to do',
+      authoring: { fields: ['title', 'status'] },
+      properties: {
+        title: { type: 'string', required: true },
+        status: { type: 'string', options: ['todo', 'doing', 'done'], vocabulary: 'taskState' },
+        notes: { type: 'string', control: 'textarea' },
+      },
+      relations: {},
+    },
+    TextBlock: { blockable: true, composed: true, properties: { text: { type: 'string' } }, relations: {} },
+    DividerBlock: { blockable: true, properties: {}, relations: {} },
+    Relationship: {
+      extractable: true,
+      properties: { label: { type: 'string' }, key: { type: 'string', identity: true } },
+      relations: {},
+    },
+    Space: { properties: { name: { type: 'string' } }, relations: {} },
+  },
+  icons: { TaskBlock: 'check-square', TextBlock: 'text-t' },
+} as unknown as RecordCatalogInput['core'];
+
+const sightingShape = {
+  name: 'Sighting',
+  icon: 'binoculars',
+  description: 'Something seen',
+  problems: [],
+  manifest: {
+    version: '1',
+    entities: {
+      Sighting: {
+        extractable: true,
+        properties: { place: { type: 'string' }, photo: { type: 'string', format: 'file' } },
+        relations: {},
+      },
+    },
+  },
+} as unknown as NonNullable<RecordCatalogInput['shapes']>[number];
+
+const foreignEntry = (name: string, interpretationHint?: string) =>
+  ({
+    name,
+    targetClass: `https://example.org/${name}`,
+    properties: [
+      { name: 'title', type: 'string' },
+      { name: 'link', type: 'uri' },
+      { name: 'owner', type: 'string', relatedEntity: 'Person' },
+    ],
+    ...(interpretationHint ? { interpretationHint } : {}),
+  }) as unknown as NonNullable<RecordCatalogInput['declared']>[number];
+
+const catalogCases: { name: string; input: RecordCatalogInput }[] = [
+  { name: 'core only', input: { core: catalogCore } },
+  {
+    name: "a space model shadowing a core name, beside a module's model and a shape that did not stand",
+    input: {
+      core: catalogCore,
+      modules: { PollBlock: { blockable: true, properties: { question: { type: 'string' } }, relations: {} } },
+      shapes: [
+        sightingShape,
+        {
+          name: 'TaskBlock',
+          icon: 'kanban',
+          problems: [],
+          manifest: {
+            version: '1',
+            entities: { TaskBlock: { properties: { summary: { type: 'string' } }, relations: {} } },
+          },
+        },
+        { name: 'Broken', icon: '', problems: ['definition document missing or unreadable'], manifest: null },
+      ] as RecordCatalogInput['shapes'],
+      registered: ['PollBlock'],
+    },
+  },
+  {
+    name: 'a foreign class with and without an interpretation hint, and WE plumbing the dataset holds',
+    input: {
+      core: catalogCore,
+      declared: [foreignEntry('Recipe', 'A dish somebody describes.'), foreignEntry('Channel'), foreignEntry('Space')],
+    },
+  },
+  {
+    name: 'a shadowed foreign class',
+    input: {
+      core: catalogCore,
+      shapes: [sightingShape],
+      declared: [foreignEntry('Recipe', 'A dish.'), foreignEntry('TaskBlock'), foreignEntry('Sighting')],
+      registered: ['Recipe'],
+    },
+  },
+  {
+    name: "presentation layered: the space's key over each model's own",
+    input: {
+      core: catalogCore,
+      shapes: [sightingShape],
+      typeStyles: {
+        TaskBlock: { display: { summary: 'notes' }, controls: { title: 'textarea' } },
+        Sighting: { display: { title: 'place', media: 'photo' }, authoring: ['place'] },
+      },
+    },
+  },
+  {
+    name: "TaskBlock.status with the community's own states",
+    input: { core: catalogCore, vocabularies: { taskState: ['backlog', 'doing', 'blocked', 'shipped'] } },
+  },
+];
+
+writeFileSync(
+  out('recordCatalog'),
+  `${JSON.stringify(
+    catalogCases.map((c) => ({ name: c.name, input: c.input, output: asJson(recordCatalog(c.input)) })),
+    null,
+    2,
+  )}\n`,
+);
+
+// ── Workflow lanes ────────────────────────────────────────────────────────────
+
+const workflowBase = { name: 'Review', entities: ['TaskBlock'], hint: 'How a change is reviewed.' };
+const step = (name: string) => ({ name });
+const move = (from: string, to: string, name?: string) => ({ from, to, ...(name ? { name } : {}) });
+
+/** A main line, a branch that rejoins, a branch that ends, and one move nothing else covers. */
+const branched: WorkflowLanes = {
+  rule: 'next',
+  lanes: [
+    { states: ['draft', 'review', 'approved', 'published'] },
+    { states: ['changes'], leaves: 'review', rejoins: 'review' },
+    { states: ['withdrawn'], leaves: 'draft' },
+  ],
+  exceptions: [move('published', 'draft', 'reopen')],
+};
+const definitions: { name: string; definition: WorkflowDefinition }[] = [
+  {
+    name: 'a straight line',
+    definition: {
+      ...workflowBase,
+      states: ['todo', 'doing', 'done'].map(step),
+      transitions: [move('todo', 'doing'), move('doing', 'done')],
+    },
+  },
+  {
+    name: 'a line with a way back',
+    definition: {
+      ...workflowBase,
+      states: ['todo', 'doing', 'done'].map(step),
+      transitions: [move('todo', 'doing'), move('doing', 'done'), move('doing', 'todo')],
+    },
+  },
+  {
+    name: 'every state to every other',
+    definition: {
+      ...workflowBase,
+      states: ['a', 'b', 'c'].map(step),
+      transitions: [move('a', 'b'), move('a', 'c'), move('b', 'a'), move('b', 'c'), move('c', 'a'), move('c', 'b')],
+    },
+  },
+  {
+    name: 'branches that rejoin and end, and an exception',
+    definition: toDefinition(workflowBase, branched, { approved: { hint: 'Two people agree.' } }),
+  },
+  {
+    name: 'a hand-written definition that does not read back as lanes',
+    definition: {
+      ...workflowBase,
+      states: ['b', 'a', 'c'].map(step),
+      transitions: [move('a', 'b'), move('b', 'c'), move('c', 'b')],
+    },
+  },
+  { name: 'no states at all', definition: { ...workflowBase, states: [], transitions: [] } },
+];
+
+const walkCases: { name: string; state: string | null }[] = [
+  { name: 'not started', state: null },
+  { name: 'on the main line', state: 'approved' },
+  { name: 'on a branch that rejoins', state: 'changes' },
+  { name: 'on a branch that ends', state: 'withdrawn' },
+  { name: 'in a state the definition no longer has', state: 'gone' },
+];
+const branchedDefinition = toDefinition(workflowBase, branched, {});
+
+writeFileSync(
+  out('workflowLanes'),
+  `${JSON.stringify(
+    [
+      {
+        name: 'toDefinition: branches that rejoin and end, and an exception',
+        fn: 'toDefinition',
+        input: { base: workflowBase, model: branched, states: { approved: { hint: 'Two people agree.' } } },
+        output: asJson(toDefinition(workflowBase, branched, { approved: { hint: 'Two people agree.' } })),
+      },
+      {
+        name: 'toDefinition: every state to every other, whatever the lanes say',
+        fn: 'toDefinition',
+        input: {
+          base: { name: 'Board', entities: ['TaskBlock'] },
+          model: { rule: 'any', lanes: [{ states: ['a', 'b', 'c'] }], exceptions: [move('a', 'b', 'duplicate')] },
+          states: {},
+        },
+        output: asJson(
+          toDefinition(
+            { name: 'Board', entities: ['TaskBlock'] },
+            { rule: 'any', lanes: [{ states: ['a', 'b', 'c'] }], exceptions: [move('a', 'b', 'duplicate')] },
+            {},
+          ),
+        ),
+      },
+      ...definitions.map((c) => ({
+        name: `toLanes: ${c.name}`,
+        fn: 'toLanes',
+        input: { definition: c.definition },
+        output: asJson(toLanes(c.definition)),
+      })),
+      ...definitions.map((c) => ({
+        name: `finalStates: ${c.name}`,
+        fn: 'finalStates',
+        input: { definition: c.definition },
+        output: finalStates(c.definition),
+      })),
+      ...walkCases.map((c) => ({
+        name: `walkOf: ${c.name}`,
+        fn: 'walkOf',
+        input: { definition: branchedDefinition, model: branched, state: c.state },
+        output: asJson(walkOf(branchedDefinition, branched, c.state)),
+      })),
+    ],
+    null,
+    2,
+  )}\n`,
+);
+
 // ── Dock layout ───────────────────────────────────────────────────────────────
 
 const kernel = dockLayout as unknown as Record<string, (...args: unknown[]) => unknown>;

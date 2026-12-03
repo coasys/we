@@ -5,7 +5,7 @@
  * view-state contract member answers is here; the geometry that draws it is `docks.ts`.
  * Part of `ShellStore` — see `../ShellStore.ts`.
  */
-import { type FloatPlacement, frontOf } from '@shared/dockGeometry';
+import { type FloatPlacement, frontOf } from '@shared/kernels/dockLayout';
 import { APP_PANEL_SCOPE } from '@shared/panelScope';
 import { dockRegistry } from '@shared/registries/dockRegistry';
 import { type PanelInstance } from '@shared/registries/panelInstances';
@@ -22,19 +22,13 @@ import { distinctSignal } from '../../distinctSignal';
 import type { PlatformPort } from '../../platform/port';
 import { type ShellHostState, type ShellStore } from '../ShellStore';
 import {
+  instancesOf,
   type LaneState,
-  loadActivation,
-  loadInstances,
-  loadLanes,
-  loadLayouts,
-  loadPlacements,
-  saveActivation,
+  placementWriter,
   type SavedLayout,
   type SavedLayouts,
-  saveInstances,
-  saveLanes,
-  saveLayouts,
-  savePlacements,
+  shellStorage,
+  withInstances,
 } from './storage';
 
 export function createShellArrangement(deps: {
@@ -44,7 +38,8 @@ export function createShellArrangement(deps: {
   host: Pick<ShellHostState, 'publishPanelInstances'>;
 }) {
   const { reactivity } = deps;
-  const { storage } = deps.platform;
+  const kept = shellStorage(deps.platform.storage);
+  const savePlacements = placementWriter(kept.placements);
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const { publishPanelInstances } = deps.host;
   /**
@@ -55,8 +50,8 @@ export function createShellArrangement(deps: {
    * clamped into the viewport on resolve, so one saved on a monitor cannot leave a panel off-screen
    * on a laptop.
    */
-  const [placements, setPlacements] = signal<Record<string, FloatPlacement>>(loadPlacements(storage));
-  const [activation, setActivation] = signal<Record<string, number>>(loadActivation(storage));
+  const [placements, setPlacements] = signal<Record<string, FloatPlacement>>(kept.placements.read());
+  const [activation, setActivation] = signal<Record<string, number>>(kept.activation.read());
   // Seeded from what was stored, so the first raise after a reload lands above everything that was
   // raised before it rather than restarting the count underneath.
   let activationClock = Math.max(0, ...Object.values(untrack(activation)));
@@ -77,11 +72,11 @@ export function createShellArrangement(deps: {
     {
       const prev = untrack(activation);
       const next = { ...prev, [key]: ++activationClock };
-      saveActivation(storage, next);
+      kept.activation.write(next);
       setActivation(next);
     }
   };
-  const [layouts, setLayouts] = signal<SavedLayouts>(loadLayouts(storage));
+  const [layouts, setLayouts] = signal<SavedLayouts>(kept.layouts.read());
   /**
    * The named layout the arrangement on screen is, or `''` once it has been changed since.
    *
@@ -96,7 +91,7 @@ export function createShellArrangement(deps: {
     {
       const prev = untrack(placements);
       const merged = { ...prev, [placementKey(id)]: next };
-      savePlacements(storage, merged);
+      savePlacements(merged);
       setPlacements(merged);
     }
   };
@@ -163,17 +158,17 @@ export function createShellArrangement(deps: {
     declarations do everywhere else.
   */
   /*
-    Whose instance records these are — injected by `SessionStore` once it knows, the way
+    Whose instance records these are — `SessionStore`'s, handed over by the composition, the way
     `spaceGate` is. Kept by DID so a logout without a reload never shows the next agent the
     last one's chats: a change of agent re-reads storage for the one now signed in.
   */
   const [didOf, setDidOf] = signal<(() => string | undefined) | undefined>(undefined);
   const agentDid = () => didOf()?.() ?? '';
   /**
-   * Which dataset is on screen, asked as "is this the one" — injected by `SpaceStore`, which
-   * is composed after the shell store, the same reason `moduleGate` is. An instance whose inputs bind it to
-   * a dataset (the space chats) shows only while its space is current: hidden elsewhere, not
-   * closed, so it is still there when you go back.
+   * Which dataset is on screen, asked as "is this the one" — `SpaceStore`'s answer, handed over by
+   * the composition because it is composed after the shell store, the same reason `moduleGate` is.
+   * An instance whose inputs bind it to a dataset (the space chats) shows only while its space is
+   * current: hidden elsewhere, not closed, so it is still there when you go back.
    */
   const [spaceGate, setSpaceGate] = signal<(datasetId: string) => boolean>(() => true);
   const visibleInstances = (all: Record<string, Record<string, PanelInstance>>) =>
@@ -185,7 +180,7 @@ export function createShellArrangement(deps: {
         ([, instance]) => typeof instance.inputs.datasetId !== 'string' || spaceGate()(instance.inputs.datasetId),
       ),
     );
-  const [allInstances, setAllInstances] = signal(loadInstances(storage, untrack(agentDid)));
+  const [allInstances, setAllInstances] = signal(instancesOf(kept.instances.read(), untrack(agentDid)));
   /*
     A change of agent re-reads storage for the one now signed in. Only the agent: the instances on
     screen are published by the effect below, whatever changed them, so this one no longer publishes
@@ -196,7 +191,7 @@ export function createShellArrangement(deps: {
     const did = agentDid();
     if (did === instancesFor) return;
     instancesFor = did;
-    untrack(() => setAllInstances(loadInstances(storage, did)));
+    untrack(() => setAllInstances(instancesOf(kept.instances.read(), did)));
   });
   // Following every announcement of a declaration, which is what says the interface on screen has
   // changed — the scope itself is a plain read, and the same declaration can arrive for another one.
@@ -214,14 +209,14 @@ export function createShellArrangement(deps: {
     const next = { ...all };
     if (Object.keys(here).length) next[scope] = here;
     else delete next[scope];
-    saveInstances(storage, agentDid(), next);
+    kept.instances.write(withInstances(kept.instances.read(), agentDid(), next));
     // Published as it is written, so a body drawn in the same breath reads its inputs.
     publishPanelInstances(visibleInstances(next));
     setAllInstances(next);
   };
 
   /** Home lanes' widths and folds, for every template — see `LaneState`. */
-  const [lanes, setLanes] = signal<Record<string, LaneState>>(loadLanes(storage));
+  const [lanes, setLanes] = signal<Record<string, LaneState>>(kept.lanes.read());
   const laneKey = (lane: string) => `${templatePanelScope()}::${lane}`;
   const writeLane = (lane: string, change: Partial<LaneState>) => {
     const prev = untrack(lanes);
@@ -233,7 +228,7 @@ export function createShellArrangement(deps: {
     const next = { ...prev };
     if (Object.keys(cleaned).length) next[key] = cleaned;
     else delete next[key];
-    saveLanes(storage, next);
+    kept.lanes.write(next);
     setLanes(next);
   };
   const [customisingLayout, setCustomisingLayout] = distinctSignal(reactivity, false);
@@ -355,7 +350,7 @@ export function createShellArrangement(deps: {
         if (!prev[key]) return;
         const next = { ...prev };
         delete next[key];
-        savePlacements(storage, next);
+        savePlacements(next);
         setPlacements(next);
       }
     },
@@ -379,7 +374,7 @@ export function createShellArrangement(deps: {
       if (placements()[key]) {
         const { [key]: _gone, ...rest } = placements();
         setPlacements(rest);
-        savePlacements(storage, rest);
+        savePlacements(rest);
       }
     },
 
@@ -420,7 +415,7 @@ export function createShellArrangement(deps: {
       {
         const prev = untrack(layouts);
         const next = { ...prev, [scope]: { ...(prev[scope] ?? {}), [label]: snapshot } };
-        saveLayouts(storage, next);
+        kept.layouts.write(next);
         setLayouts(next);
       }
       setActiveLayout(label);
@@ -438,13 +433,13 @@ export function createShellArrangement(deps: {
       {
         const prev = untrack(placements);
         const next = { ...without(prev), ...saved.placements };
-        savePlacements(storage, next);
+        savePlacements(next);
         setPlacements(next);
       }
       {
         const prev = untrack(activation);
         const next = { ...without(prev), ...saved.activation };
-        saveActivation(storage, next);
+        kept.activation.write(next);
         // The clock has to stay ahead of anything just restored, or the next raise lands underneath.
         activationClock = Math.max(activationClock, ...Object.values(next));
         setActivation(next);
@@ -453,7 +448,7 @@ export function createShellArrangement(deps: {
       {
         const prev = untrack(lanes);
         const next = { ...without(prev), ...(saved.lanes ?? {}) };
-        saveLanes(storage, next);
+        kept.lanes.write(next);
         setLanes(next);
       }
       setActiveLayout(name);
@@ -466,7 +461,7 @@ export function createShellArrangement(deps: {
         const prev = untrack(layouts);
         const { [name]: _gone, ...rest } = prev[scope] ?? {};
         const next = { ...prev, [scope]: rest };
-        saveLayouts(storage, next);
+        kept.layouts.write(next);
         setLayouts(next);
       }
       if (activeLayout() === name) setActiveLayout('');
@@ -492,7 +487,7 @@ export function createShellArrangement(deps: {
         const prev = untrack(placements);
         const next = Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(prefix)));
         if (Object.keys(next).length !== Object.keys(prev).length) {
-          savePlacements(storage, next);
+          savePlacements(next);
           setPlacements(next);
         }
       }
@@ -506,7 +501,7 @@ export function createShellArrangement(deps: {
         const prev = untrack(lanes);
         const next = Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(prefix)));
         if (Object.keys(next).length !== Object.keys(prev).length) {
-          saveLanes(storage, next);
+          kept.lanes.write(next);
           setLanes(next);
         }
       }

@@ -49,7 +49,7 @@ reaches every app that placed it. A surface that is the host asking somebody a q
 prompts) is never offered this — see `protected-pieces.md`.
 
 The geometry does not assume a sidebar. The app declares how much of each edge its chrome holds,
-`meta.frame: { left, right, top, bottom }`, and that is the frame (`AppFrame` in `dockGeometry.ts`,
+`meta.frame: { left, right, top, bottom }`, and that is the frame (`AppFrame` in `kernels/dockLayout.ts`,
 held by `shared/registries/appFrame.ts`) everything measures against: the content region, panel
 docking, floating clearance, the rail's band, and `--we-sidebar-width` / `--we-chrome-rail-width`.
 WE's app declares `{ left: 80, right: 56 }`, which is what `SIDEBAR_PX` and `CHROME_RAIL_PX` were. An
@@ -95,7 +95,7 @@ lane offers what it actually shows, and a drag's origin and a divider's starting
 A template's lane is offered only to a panel the interface declared for a lane, since a lane keeps
 nothing else.
 
-The geometry engine (`dockGeometry.ts`) answers how thick each lane at an edge is
+The geometry engine (`kernels/dockLayout.ts`) answers how thick each lane at an edge is
 (`displacingLanes`, which the content inset sums, so the two cannot disagree) and where a card on the
 free layer goes. It still divides a lane into boxes as well — the division the flex draws, from the
 same numbers (`laneBase`) — as the fallback where nothing is laid out: a test without a layout, a dock
@@ -153,9 +153,9 @@ Until `band` existed, `order` answered both questions and `displace` chose which
 panel could only ever stack inward, a floating one could only ever divide the edge, and the third
 picture was unreachable from either side. The arrangement a panel got was decided by a flag about
 whether it took room, which is a different question entirely. This is the same knot the six
-placements were, one level down: see the note at the top of `dockGeometry.ts`.
+placements were, one level down: see the note at the top of `kernels/dockLayout.ts`.
 
-Two consequences worth knowing, both in `dockGeometry.ts`:
+Two consequences worth knowing, both in `kernels/dockLayout.ts`:
 
 - **Lanes sum, lane-mates do not.** `contentInset` adds each lane's thickness and takes the _widest_
   panel within one, because two panels sharing a lane are one sidebar cut into pieces. Adding there
@@ -430,9 +430,9 @@ keep a card's heading.
 
 ## Where the code is
 
-- `packages/app-shell/src/shared/dockGeometry.ts` — every rule above, as pure functions over a
-  viewport and a list of panels. Tested without a browser; that is the point of it being pure.
-  `src/shared/kernels/dockLayout.ts` names the entry points a second host reproduces the layout
+- `packages/app-shell/src/shared/kernels/dockLayout.ts` — every rule above, as pure functions over
+  a viewport and a list of panels. Tested without a browser; that is the point of it being pure.
+  Its `DOCK_LAYOUT_ENTRY_POINTS` names the entry points a second host reproduces the layout
   with — where a panel is placed (`resolvePlacement`, `fitPlacement`, `arrangedPanel`), the seated
   layout (`seatLanes`, `resolveDocks`, `edgeLaneLayout`, the insets, `panelFramesOf`), a drag at
   one moment, each a whole answer (`dragSnapTargets`, `dragDropSlots`, `dragTarget`, which slot or
@@ -440,7 +440,7 @@ keep a card's heading.
   `stackDrop`, the seat-mates and the seat's size) and the gestures (`resizedBox`,
   `movedBoundary`, `liftedCard`) — against the scenarios recorded beside it
   (`vectors/dockLayout.json`). The rest of the file is how WE computes those answers, pinned by
-  `tests/dockGeometry.test.ts` rather than by the vectors, so it can change shape without them.
+  `tests/dockLayoutHelpers.test.ts` rather than by the vectors, so it can change shape without them.
 - `packages/app-shell/src/shared/stores/ShellStore.ts` — the store's interface, composed of its
   parts in `stores/shell/`, on the reactivity port: `arrangement.ts` (what the reader has done to the
   panels, and the declarations it is read against), `docks.ts` (each panel's box, the edge lanes, the

@@ -13,13 +13,17 @@ import PanelLane from '../src/frameworks/solid/components/PanelLane';
 import { shellHost } from '../src/frameworks/solid/stores/hostState';
 import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
 import { createBrowserPlatform } from '../src/shared/platform/browser';
-import { dockRegistry, registerHostDockStore, unregisterHostDockStore } from '../src/shared/registries/dockRegistry';
+import { dockRegistry, registerHostDockStore } from '../src/shared/registries/dockRegistry';
 import { slotRegistry } from '../src/shared/registries/slotRegistry';
 import { provideChromeBag, provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import type { ShellStore } from '../src/shared/stores/ShellStore';
 import { createShellStore } from '../src/shared/stores/ShellStore';
+
+// What each case registered as a host dock store, taken away when it ends.
+const hostStoreReleases: (() => void)[] = [];
 
 /** A host panel — settings, say — whose open state is its own, with a close the lane's header calls. */
 const [hostOpen, setHostOpen] = createSignal(false);
@@ -33,7 +37,9 @@ beforeEach(() => {
   localStorage.clear();
   window.history.replaceState({}, '', '/space/test');
   setHostOpen(false);
-  registerHostDockStore(HOST, { edge: () => (hostOpen() ? 'right' : null), close: () => setHostOpen(false) });
+  hostStoreReleases.push(
+    registerHostDockStore(HOST, { edge: () => (hostOpen() ? 'right' : null), close: () => setHostOpen(false) }),
+  );
   dockRegistry.register({ id: `${HOST}:panel`, moduleId: HOST, edge: 'edge', close: 'close', node: text('Settings') });
   release = [provideTemplateBag({} as never)];
 });
@@ -42,14 +48,19 @@ afterEach(() => {
   cleanup();
   setTemplatePanels(undefined);
   dockRegistry.remove(`${HOST}:panel`);
-  unregisterHostDockStore(HOST);
+  for (const release of hostStoreReleases.splice(0).reverse()) release();
   release.forEach((done) => done());
 });
 
 function mountLane(frame?: 'window' | 'flush' | 'none') {
   let store!: ShellStore;
   const { container } = render(() => {
-    store = createShellStore({ reactivity: solidReactivity, platform: createBrowserPlatform(), host: shellHost });
+    store = createShellStore({
+      reactivity: solidReactivity,
+      platform: createBrowserPlatform(),
+      host: shellHost,
+      prompts: createHostPrompts(solidReactivity),
+    });
     // Wrapped as the app wraps chrome's stores, so the frames read values rather than accessors.
     release.push(provideChromeBag(buildTemplateBag({ shellStore: store } as never, { grants: CHROME_TIER }) as never));
     return (

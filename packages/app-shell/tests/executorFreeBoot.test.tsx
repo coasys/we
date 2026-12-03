@@ -25,6 +25,8 @@ import {
   identityDomainOf,
   ModelRun,
   Policy,
+  registerEntityWriteCheck,
+  registerIdentityDomain,
   registerOperations,
   Space,
   SpaceLandmark,
@@ -35,7 +37,7 @@ import { type FeedFind, readFeedWindow } from '@we/module-feed';
 import { notesModule } from '@we/module-notes';
 import { pocketModule } from '@we/module-pocket';
 import { solidReactivity } from '@we/reactivity-solid';
-import { createEffect, createRoot } from 'solid-js';
+import { createEffect, createRoot, onCleanup } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { shellHost, spaceHost } from '../src/frameworks/solid/stores/hostState';
@@ -170,11 +172,22 @@ const app = vi.hoisted(() => ({
 vi.mock('../src/shared/stores/TemplateStore', async () => {
   const { createSignal, createEffect } = await import('solid-js');
   const { SpacePreference, AGENT_DEFAULT, FOLLOW_SPACE } = await import('@we/entities');
-  const { latestPerSpace } = await import('../src/shared/stores/latestPerSpace');
+  const { latestBy } = await import('../src/shared/latestBy');
   const [inUse, setInUse] = createSignal<AppInUse>({ id: 'we-app' });
   app.use = setInUse;
   return {
-    createTemplateStore: ({ datasetStore: datasets }: { datasetStore: DatasetStore }) => {
+    createTemplateStore: ({
+      datasetStore: datasets,
+      appearance,
+    }: {
+      datasetStore: DatasetStore;
+      appearance: {
+        spaces: () => { uuid?: string; url?: string; defaultTemplateId?: string }[];
+        lent: () => {
+          setOverride: (datasetId: string, which: 'template' | 'theme', id: string) => Promise<void>;
+        } | null;
+      };
+    }) => {
       /*
         A signal behind the property, so a template put up and one repainted both read — the
         real store is a Solid store for the same reason.
@@ -195,15 +208,11 @@ vi.mock('../src/shared/stores/TemplateStore', async () => {
         operation paints only through this path, so a double that could not follow would hide the
         publish-to-repaint contract from every test below.
       */
-      let appearance: {
-        spaces: () => { uuid?: string; url?: string; defaultTemplateId?: string }[];
-        setOverride: (datasetId: string, which: 'template' | 'theme', id: string) => Promise<void>;
-      } = { spaces: () => [], setOverride: async () => {} };
       let followed: { id: string; named: string | undefined } | null = null;
       // The real choose sequences overlapping follows, through the same per-space tracker, and
       // re-reads the record after the preference read — a stale choose must not paint an older
       // record over a newer follow's answer.
-      const chooseLatestFor = latestPerSpace();
+      const chooseLatestFor = latestBy<string>();
       const namedNow = (ds: { id: string; sharedId?: string | null }) =>
         appearance.spaces().find((s) => (ds.sharedId ? s.url === ds.sharedId : s.uuid === ds.id))?.defaultTemplateId;
       createEffect(() => {
@@ -231,17 +240,14 @@ vi.mock('../src/shared/stores/TemplateStore', async () => {
         })();
       });
 
-      return {
+      const store = {
         appTemplate: inUse,
-        provideSpaceAppearance: (lent: never) => {
-          appearance = lent;
-        },
         /*
           The real store's override, modelled: written through the space store's lent writer, and a
           named template painted at once while its space is on screen.
         */
         setSpaceTemplateOverride: async (id: string, datasetId: string) => {
-          await appearance.setOverride(datasetId, 'template', id);
+          await appearance.lent()?.setOverride(datasetId, 'template', id);
           const template = app.templates.list.find((t) => t.id === id);
           if (template && datasets.currentDataset()?.id === datasetId) setCurrent(template as never);
         },
@@ -253,11 +259,13 @@ vi.mock('../src/shared/stores/TemplateStore', async () => {
         defaultTemplateId: () => 'default',
         replaceTemplate: (t: never) => setCurrent(t),
       };
+      return { store, appTheme: () => undefined };
     },
   };
 });
 
 vi.mock('../src/shared/stores/ThemeStore', () => ({
+  createThemeParts: () => ({ library: { allThemes: () => [] }, choice: { setDefaultTheme: async () => true } }),
   createThemeStore: () => ({
     allThemes: () => [],
     defaultThemeId: () => 'default',
@@ -266,7 +274,6 @@ vi.mock('../src/shared/stores/ThemeStore', () => ({
     replaceTheme: () => {},
     restorePersonalTheme: () => {},
     clearSpaceTheme: () => {},
-    provideSpaceAppearance: () => {},
   }),
 }));
 
@@ -283,14 +290,17 @@ import { NO_STARTER } from '../src/shared/bundles/bundleStarter';
 import { startBoot } from '../src/shared/composeStores';
 import { createModuleStoreDeps, provideModuleHostServices } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { writeSpaceLandmark } from '../src/shared/spaceLandmarks';
 import { COMMUNITY_POLICY } from '../src/shared/spacePolicy';
 import { createAccountStore } from '../src/shared/stores/AccountStore';
+import { createAppearance } from '../src/shared/stores/appearance';
 import { createAppStore } from '../src/shared/stores/AppStore';
 import { createChatStore } from '../src/shared/stores/ChatStore';
 import { createDatasetStore, type DatasetStore } from '../src/shared/stores/DatasetStore';
 import { createProfileStore, type ProfileStore } from '../src/shared/stores/ProfileStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { createRouteStore } from '../src/shared/stores/RouteStore';
 import { createRuntimeStore, type RuntimeStore } from '../src/shared/stores/RuntimeStore';
@@ -299,7 +309,8 @@ import { createShapeStore, type ShapeStore } from '../src/shared/stores/ShapeSto
 import { createShellStore } from '../src/shared/stores/ShellStore';
 import { createSpaceStore, type SpaceStore } from '../src/shared/stores/SpaceStore';
 import { createTemplateStore } from '../src/shared/stores/TemplateStore';
-import { createThemeStore } from '../src/shared/stores/ThemeStore';
+import { createThemeParts, createThemeStore } from '../src/shared/stores/ThemeStore';
+import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { testOperations, testPredictions } from './support/operations';
 
 provideSeed({ name: 'test', modules: [] } as never);
@@ -327,21 +338,20 @@ function mountShell(): Stores {
     const platform = { ...createBrowserPlatform(), ...usePlatform() };
     const backend = useBackend();
     const routeStore = createRouteStore({ reactivity: solidReactivity, platform });
-    const shellStore = createShellStore({ reactivity: solidReactivity, platform, host: shellHost });
-    // Session hands the signed-in DID down to Chat as well as Shell, so the chat store is built where
-    // the composition builds it.
+    const prompts = createHostPrompts(solidReactivity);
+    const shellStore = createShellStore({ reactivity: solidReactivity, platform, host: shellHost, prompts });
+    // The signed-in DID is handed to Chat as well as Shell, so the chat store is built where the
+    // composition builds it.
     const chatStore = createChatStore({ reactivity: solidReactivity, platform, shellStore });
     // The mocked platform supplies no `accounts`, so this is built in its web-degraded form — which
     // is what the profile write-through has to tolerate.
-    const accountStore = createAccountStore({ reactivity: solidReactivity, platform });
+    const accountStore = createAccountStore({ reactivity: solidReactivity, platform, prompts });
     const sessionStore = createSessionStore({
       reactivity: solidReactivity,
       platform,
       backend,
       credential,
       firstScreen,
-      shellStore,
-      chatStore,
       accountStore,
     });
     // Setting up an account asks it whether there is an AI question, as the real order has it.
@@ -351,12 +361,14 @@ function mountShell(): Stores {
       platform,
       sessionStore,
       shellStore,
+      prompts,
     });
-    const datasetStore = createDatasetStore({
+    const { store: datasetStore, lends: datasetLends } = createDatasetStore({
       reactivity: solidReactivity,
       firstScreen,
       toasts: toastService,
       sessionStore,
+      platform,
     });
     // SpaceStore reads the interpretation candidates off ShapeStore and hands the wizard back an
     // enroller, and hands the record layer the vocabularies this community owns — a task's own
@@ -366,6 +378,7 @@ function mountShell(): Stores {
       toasts: toastService,
       sessionStore,
       datasetStore,
+      platform,
     });
     const recordStore = createRecordStore({
       operations: testOperations,
@@ -376,7 +389,7 @@ function mountShell(): Stores {
       shapeStore,
       platform,
     });
-    const profileStore = createProfileStore({
+    const { store: profileStore, lends: profileLends } = createProfileStore({
       reactivity: solidReactivity,
       firstScreen,
       credential,
@@ -386,26 +399,48 @@ function mountShell(): Stores {
       accountStore,
       platform,
     });
-    const themeStore = createThemeStore({
-      predictions: testPredictions,
+    // In the composition's order: the theme parts, the appearance part both stores read, the
+    // template store, then the rest of the theme store.
+    const safe = decideSafeMode(platform);
+    const themeParts = createThemeParts({
       reactivity: solidReactivity,
       platform,
       toasts: toastService,
       sessionStore,
       datasetStore,
+      safe,
     });
-    const templateStore = createTemplateStore({
+    const appearance = createAppearance({ reactivity: solidReactivity, datasetStore });
+    const { store: templateStore, appTheme } = createTemplateStore({
       reactivity: solidReactivity,
       platform,
       toasts: toastService,
       liveTemplates: solidLiveTemplates,
       sessionStore,
       datasetStore,
-      themeStore,
+      themes: { allThemes: themeParts.library.allThemes, setDefaultTheme: themeParts.choice.setDefaultTheme },
+      appearance,
       routeStore,
+      safe,
+      prompts,
+    });
+    createThemeStore({
+      predictions: testPredictions,
+      reactivity: solidReactivity,
+      platform,
+      toasts: toastService,
+      datasetStore,
+      parts: themeParts,
+      appearance,
+      templateStore,
+      appTheme,
     });
     const appStore = createAppStore({ reactivity: solidReactivity });
-    const { store: spaceStore, lends } = createSpaceStore({
+    const {
+      store: spaceStore,
+      lends,
+      parts,
+    } = createSpaceStore({
       operations: testOperations,
       reactivity: solidReactivity,
       platform,
@@ -415,20 +450,39 @@ function mountShell(): Stores {
       sessionStore,
       datasetStore,
       shapeStore,
-      recordStore,
       profileStore,
       routeStore,
       templateStore,
       shellStore,
+      workflowWatches: createWorkflowWatches({ reactivity: solidReactivity, sessionStore, datasetStore }),
     });
-    // Handed over as `composeStores` does.
-    templateStore.provideSpaceAppearance(lends.appearance);
-    themeStore.provideSpaceAppearance(lends.appearance);
-    appStore.provideInstalledModules(lends.installedModules);
+    /*
+      Handed over as `wireHost` does, for the stores built here: the editor, presence and
+      interpretation stores are not, so their dock store and module services are left out, and the
+      theme store is a fake, so its named themes are too.
+    */
+    const agentDid = () => sessionStore.me()?.did;
+    shellStore.provideAgentDid(agentDid);
+    chatStore.provideAgentDid(agentDid);
     shellStore.provideTemplateSaver({
       current: () => templateStore.currentTemplate,
       save: (schema) => templateStore.saveTemplateAs(schema, 'root'),
     });
+    appearance.provideSpaceAppearance(lends.appearance);
+    appStore.provideInstalledModules(lends.installedModules);
+    shellStore.provideSpaceGate(lends.spaceGate);
+    shellStore.provideModuleGate(lends.moduleGate);
+    onCleanup(recordStore.provideVocabularies(lends.vocabularies));
+    onCleanup(recordStore.provideContentHomes(lends.contentHomes));
+    onCleanup(shapeStore.provideInterpretationEnroller(parts.extraction.interpretationEnroller));
+    onCleanup(provideModuleHostServices(datasetLends.moduleHostServices));
+    onCleanup(provideModuleHostServices(profileLends.moduleHostServices));
+    onCleanup(provideModuleHostServices(lends.moduleHostServices));
+    // The extraction runtime, which the interpretation store lends: that store is not built here.
+    onCleanup(provideModuleHostServices(parts.extraction.moduleHostServices));
+    onCleanup(moduleRegistry.provideSettings(lends.moduleSettings));
+    onCleanup(registerEntityWriteCheck(lends.writeCheck));
+    onCleanup(registerIdentityDomain(lends.identityDomain));
     startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
     Object.assign(out, {
       profiles: profileStore,

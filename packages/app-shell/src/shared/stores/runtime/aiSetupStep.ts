@@ -8,6 +8,8 @@
  * it could answer, so it is not asked one: the step offers only what this connection can do, and
  * Skip, and is absent when Skip would be the only thing on it.
  */
+import { createPersisted } from '../../persisted';
+import type { PlatformStorage } from '../../platform/port';
 
 /** The ways to get AI the step can offer, in the order it offers them. */
 export type AiSetupOption = 'local' | 'server' | 'skip';
@@ -58,29 +60,21 @@ export type AiSetupAnswer = 'set-up' | 'skipped';
  */
 const answerKey = (node: string) => `we.aiSetup.answer:${node}`;
 
-type AnswerStore = Pick<Storage, 'getItem' | 'setItem'>;
+const answerOf = (stored: string | null): AiSetupAnswer | null =>
+  stored === 'set-up' || stored === 'skipped' ? stored : null;
 
-function storage(): AnswerStore | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
+const keptAnswer = (node: string, store: PlatformStorage) =>
+  createPersisted<AiSetupAnswer | null>(store, answerKey(node), answerOf, (answer) => answer);
 
 /** The node's answer to the step, or null when no account on it has given one. */
-export function readAiSetupAnswer(node: string, store: AnswerStore | null = storage()): AiSetupAnswer | null {
-  if (!node || !store) return null;
-  const value = store.getItem(answerKey(node));
-  return value === 'set-up' || value === 'skipped' ? value : null;
+export function readAiSetupAnswer(node: string, store: PlatformStorage): AiSetupAnswer | null {
+  return node ? keptAnswer(node, store).read() : null;
 }
 
-/** Keeps the node's answer, so the step does not come back for another account on it. */
-export function recordAiSetupAnswer(node: string, answer: AiSetupAnswer, store: AnswerStore | null = storage()): void {
-  if (!node || !store) return;
-  try {
-    store.setItem(answerKey(node), answer);
-  } catch {
-    // A full or refused store forgets the answer; the step is still asked only on a first run.
-  }
+/**
+ * Keeps the node's answer, so the step does not come back for another account on it. A full or
+ * refused store forgets the answer; the step is still asked only on a first run.
+ */
+export function recordAiSetupAnswer(node: string, answer: AiSetupAnswer, store: PlatformStorage): void {
+  if (node) keptAnswer(node, store).write(answer);
 }

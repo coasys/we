@@ -35,8 +35,8 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { type BringInItem } from '../bringIn';
 import { hostSlot } from '../hostSlot';
+import { type CreatableEntity } from '../kernels/recordCatalog';
 import type { PlatformPort } from '../platform/port';
-import { type CreatableEntity } from '../shapes/creatableKinds';
 import { type TypePresentation } from '../shapes/presentation';
 import { fieldEditValue, type RecordDisplay } from '../shapes/recordDisplay';
 import { type RecordDraft } from '../shapes/recordDraft';
@@ -61,6 +61,12 @@ export interface PendingLink {
   /** Display labels for the two ends, so the form can say what is being connected. */
   sourceLabel?: string;
   targetLabel?: string;
+}
+
+/** Where content lives in the space on screen — see `RecordStore.provideContentHomes`. */
+export interface ContentHomes {
+  forCanvas: (canvas: string) => string;
+  root: () => string;
 }
 
 export interface RecordStore {
@@ -128,7 +134,7 @@ export interface RecordStore {
    * collection, for the space's canvas; the canvas itself otherwise), and `root` where content with
    * no other home goes. Unset, a canvas holds its own cards and loose content has no parent.
    */
-  provideContentHomes: (homes: { forCanvas: (canvas: string) => string; root: () => string }) => () => void;
+  provideContentHomes: (homes: ContentHomes) => () => void;
   /** Validation errors from the last save attempt. */
   recordErrors: Accessor<string[]>;
   savingRecord: Accessor<boolean>;
@@ -528,7 +534,7 @@ export interface RecordStoreDeps {
   /** The space's own models, which it offers forms and displays for beside WE's. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
   /** How a picture filled into a form is scaled down and encoded before it is stored. */
-  platform: Pick<PlatformPort, 'images'>;
+  platform: Pick<PlatformPort, 'images' | 'randomId'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: RecordContext['operations'];
 }
@@ -546,7 +552,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   const connections = createRecordConnections({ ...context, kinds });
   const { rekeyConnection } = connections;
 
-  const contentHomes = hostSlot<{ forCanvas: (canvas: string) => string; root: () => string }>();
+  const contentHomes = hostSlot<ContentHomes>();
   /** Where content made on `canvas` lives — or, with no canvas, content with no other home. See `provideContentHomes`. */
   const contentHome = (canvas?: string): string | undefined =>
     canvas ? (contentHomes.get()?.forCanvas(canvas) ?? canvas) : contentHomes.get()?.root() || undefined;
@@ -560,6 +566,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     canvas: onCanvas,
     contentHome,
     images: deps.platform.images,
+    randomId: () => deps.platform.randomId(),
   });
   const drops = createRecordDrops({ ...context, kinds, canvas: onCanvas, contentHome });
 

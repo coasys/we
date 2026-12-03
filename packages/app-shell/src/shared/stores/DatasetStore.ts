@@ -26,7 +26,8 @@ import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { hostListeners } from '../hostSlot';
 import { reportModuleRefusal } from '../moduleSchemaRefusal';
-import { provideModuleHostServices } from '../registries/moduleHostServices';
+import type { PlatformPort } from '../platform/port';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
 import { moduleRegistry } from '../registries/moduleRegistry';
 import { getSeed } from '../seedRegistry';
 import { isSystemDataset, SYSTEM_DATASET_NAMES, SYSTEM_DATASETS } from '../systemDatasets';
@@ -182,10 +183,18 @@ export interface DatasetStoreDeps {
   firstScreen: Pick<FirstScreen, 'whenOpen'>;
   toasts: Pick<Toasts, 'error'>;
   sessionStore: Pick<SessionStore, 'bootState' | 'lifecycle' | 'backendPorts' | 'me' | 'ephemeralPort'>;
+  /** The clock a switch's trace is timed on. */
+  platform: Pick<PlatformPort, 'elapsed'>;
 }
 
-export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
-  const { reactivity, firstScreen, toasts } = deps;
+/** The dataset store, and what it lends: the services modules borrow of it, registered by the composition. */
+export interface DatasetStoreWithLends {
+  store: DatasetStore;
+  lends: { moduleHostServices: ModuleHostServices };
+}
+
+export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLends {
+  const { reactivity, firstScreen, toasts, platform } = deps;
   const { signal, memo, effect, untrack, batch, onCleanup } = reactivity;
   const session = deps.sessionStore;
 
@@ -254,85 +263,84 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
   */
   const removedListeners = hostListeners<(uuid: string) => void>('DatasetStore.onDatasetRemoved');
 
-  // Lend feature modules the neutral ports the host owns. Published rather than imported so a
-  // module never reaches into host stores — what it receives is `EphemeralPort` and dataset
-  // accessors, all of which any backend could satisfy. See moduleHostServices.ts.
-  onCleanup(
-    provideModuleHostServices({
-      dataset: () => currentDataset()?.handle ?? null,
-      // The *global* uri, never the local uuid — a uuid is local per-agent, so a call id derived
-      // from one would differ on every peer and each would join a call only they can see.
-      datasetUri: () => currentDataset()?.sharedUri ?? null,
-      // The same dataset, named the way a stored reference names it: the CID where there is one, so
-      // the reference means the same record to every agent who joined, and the local uuid otherwise.
-      datasetRefKey: () => {
-        const ds = currentDataset();
-        return ds ? datasetKey({ cid: ds.sharedUri, uuid: ds.id }) : '';
-      },
-      selfId: () => session.me()?.did ?? null,
-      selfIds: () => session.me()?.dids ?? [],
-      ephemeral: session.ephemeralPort,
-      // Calls, over the backend's call port — read on every call, like transcription below. The
-      // module asks without a dataset; the kernel chooses it: the call's own space when the module
-      // names one, which a participant following a switch may have navigated away from.
-      call: createCallKernel({
-        port: () => session.backendPorts()?.call,
-        current: () => currentDataset()?.handle ?? null,
-        byUri: (uri) => datasets().find((d) => d.sharedUri === uri)?.handle ?? null,
-      }),
-      // Read through `backendPorts()` on every call rather than captured: the backend connects after
-      // this store is constructed, and a backend that cannot transcribe simply never sets it.
-      transcription: {
-        models: async () => (await session.backendPorts()?.transcription?.models()) ?? [],
-        open: async (modelId, onText) => {
-          const port = session.backendPorts()?.transcription;
-          if (!port) throw new Error('transcription: this backend cannot transcribe');
-          return port.open(modelId, onText);
-        },
-        setup: async () => (await session.backendPorts()?.transcription?.setup?.()) ?? null,
-        connectFound: async () => {
-          const port = session.backendPorts()?.transcription;
-          if (!port?.connectFound) throw new Error('transcription: this backend cannot set transcription up');
-          return port.connectFound();
-        },
-      },
-      // The node's own language model, for a module that summarises, translates or tags. The port
-      // existed on the backend and was never handed to a module; this is the whole of handing it over.
-      languageModel: {
-        available: async () => (await session.backendPorts()?.languageModel?.available()) ?? false,
-        prompt: async (system, input) => {
-          const port = session.backendPorts()?.languageModel;
-          if (!port) throw new Error('languageModel: this backend has no language model');
-          return port.prompt(system, input);
-        },
-      },
-      // Same late read as transcription, but this one answers `available()` honestly — the wrapper is
-      // always published, so a module asking "can this node interpret?" has to be told about the
-      // backend behind it rather than about the wrapper's own existence.
-      interpretation: {
-        available: () => session.backendPorts()?.interpretation !== undefined,
-        interpret: async (dataset, turns, request, ctl) => {
-          const port = session.backendPorts()?.interpretation;
-          if (!port) throw new Error('interpretation: this backend cannot interpret');
-          return port.interpret(dataset, turns, request, ctl);
-        },
-        proposals: async (dataset) => (await session.backendPorts()?.interpretation?.proposals(dataset)) ?? [],
-        accept: async (dataset, id, property) =>
-          (await session.backendPorts()?.interpretation?.accept(dataset, id, property)) ?? false,
-        reject: async (dataset, id, property) =>
-          (await session.backendPorts()?.interpretation?.reject(dataset, id, property)) ?? false,
-        /*
-          Forwarded, like every member above — this wrapper lists them by hand, so a port method it
-          does not name never reaches a module. Leaving this one out made every Accept and Discard
-          decide alone, with no question asked, which is the failure the read exists to prevent.
-          Nothing tied, where the backend cannot say: the decision then stands alone, as it did
-          before the read existed.
-        */
-        connections: async (dataset, id) =>
-          (await session.backendPorts()?.interpretation?.connections?.(dataset, id)) ?? { ends: [], connections: [] },
-      },
+  // What feature modules borrow of the neutral ports the host owns. Published rather than imported
+  // so a module never reaches into host stores — what it receives is `EphemeralPort` and dataset
+  // accessors, all of which any backend could satisfy. Returned, and registered by the composition
+  // (`wireHost`). See moduleHostServices.ts.
+  const moduleHostServices: ModuleHostServices = {
+    dataset: () => currentDataset()?.handle ?? null,
+    // The *global* uri, never the local uuid — a uuid is local per-agent, so a call id derived
+    // from one would differ on every peer and each would join a call only they can see.
+    datasetUri: () => currentDataset()?.sharedUri ?? null,
+    // The same dataset, named the way a stored reference names it: the CID where there is one, so
+    // the reference means the same record to every agent who joined, and the local uuid otherwise.
+    datasetRefKey: () => {
+      const ds = currentDataset();
+      return ds ? datasetKey({ cid: ds.sharedUri, uuid: ds.id }) : '';
+    },
+    selfId: () => session.me()?.did ?? null,
+    selfIds: () => session.me()?.dids ?? [],
+    ephemeral: session.ephemeralPort,
+    // Calls, over the backend's call port — read on every call, like transcription below. The
+    // module asks without a dataset; the kernel chooses it: the call's own space when the module
+    // names one, which a participant following a switch may have navigated away from.
+    call: createCallKernel({
+      port: () => session.backendPorts()?.call,
+      current: () => currentDataset()?.handle ?? null,
+      byUri: (uri) => datasets().find((d) => d.sharedUri === uri)?.handle ?? null,
     }),
-  );
+    // Read through `backendPorts()` on every call rather than captured: the backend connects after
+    // this store is constructed, and a backend that cannot transcribe simply never sets it.
+    transcription: {
+      models: async () => (await session.backendPorts()?.transcription?.models()) ?? [],
+      open: async (modelId, onText) => {
+        const port = session.backendPorts()?.transcription;
+        if (!port) throw new Error('transcription: this backend cannot transcribe');
+        return port.open(modelId, onText);
+      },
+      setup: async () => (await session.backendPorts()?.transcription?.setup?.()) ?? null,
+      connectFound: async () => {
+        const port = session.backendPorts()?.transcription;
+        if (!port?.connectFound) throw new Error('transcription: this backend cannot set transcription up');
+        return port.connectFound();
+      },
+    },
+    // The node's own language model, for a module that summarises, translates or tags. The port
+    // existed on the backend and was never handed to a module; this is the whole of handing it over.
+    languageModel: {
+      available: async () => (await session.backendPorts()?.languageModel?.available()) ?? false,
+      prompt: async (system, input) => {
+        const port = session.backendPorts()?.languageModel;
+        if (!port) throw new Error('languageModel: this backend has no language model');
+        return port.prompt(system, input);
+      },
+    },
+    // Same late read as transcription, but this one answers `available()` honestly — the wrapper is
+    // always published, so a module asking "can this node interpret?" has to be told about the
+    // backend behind it rather than about the wrapper's own existence.
+    interpretation: {
+      available: () => session.backendPorts()?.interpretation !== undefined,
+      interpret: async (dataset, turns, request, ctl) => {
+        const port = session.backendPorts()?.interpretation;
+        if (!port) throw new Error('interpretation: this backend cannot interpret');
+        return port.interpret(dataset, turns, request, ctl);
+      },
+      proposals: async (dataset) => (await session.backendPorts()?.interpretation?.proposals(dataset)) ?? [],
+      accept: async (dataset, id, property) =>
+        (await session.backendPorts()?.interpretation?.accept(dataset, id, property)) ?? false,
+      reject: async (dataset, id, property) =>
+        (await session.backendPorts()?.interpretation?.reject(dataset, id, property)) ?? false,
+      /*
+        Forwarded, like every member above — this wrapper lists them by hand, so a port method it
+        does not name never reaches a module. Leaving this one out made every Accept and Discard
+        decide alone, with no question asked, which is the failure the read exists to prevent.
+        Nothing tied, where the backend cannot say: the decision then stands alone, as it did
+        before the read existed.
+      */
+      connections: async (dataset, id) =>
+        (await session.backendPorts()?.interpretation?.connections?.(dataset, id)) ?? { ends: [], connections: [] },
+    },
+  };
 
   // Converts null → undefined so that when JSON-serialised into an ORM WHERE clause,
   // personal datasets (no shared uri) produce {} rather than {"url":null}.
@@ -793,10 +801,10 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return;
     requestedDataset = uuid;
-    const started = performance.now();
+    const started = platform.elapsed();
     let step = started;
     const lap = () => {
-      const now = performance.now();
+      const now = platform.elapsed();
       const ms = Math.round(now - step);
       step = now;
       return ms;
@@ -893,8 +901,8 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
       });
       trace('dataset', 'switch:published', {
         dataset: uuid,
-        totalMs: Math.round(performance.now() - started),
-        sincePageStartMs: Math.round(performance.now()),
+        totalMs: Math.round(platform.elapsed() - started),
+        sincePageStartMs: Math.round(platform.elapsed()),
       });
 
       // Background: discover schemas foreign to the host (another app's entities synced into
@@ -976,5 +984,5 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStore {
     getDatasetOrder,
   };
 
-  return store;
+  return { store, lends: { moduleHostServices } };
 }

@@ -745,7 +745,7 @@ describe('what a store is handed, and what it publishes', () => {
 
   it('keeps secret settings out of deps.settings and reaches them through the kernel', () => {
     let seen: ModuleStoreDeps | undefined;
-    moduleRegistry.provideSettings(() => ({ token: 'shh', verbose: true }));
+    const release = moduleRegistry.provideSettings(() => ({ token: 'shh', verbose: true }));
     moduleRegistry.register(
       mod('sec', {
         manifest: { id: 'sec', name: 'Sec', requires: { kernels: ['secrets'] } },
@@ -768,13 +768,13 @@ describe('what a store is handed, and what it publishes', () => {
     expect(seen!.kernels.secrets?.get('verbose')).toBeUndefined();
     // The host's own read — for a component it lends the module — answers what the store got.
     expect(moduleRegistry.settingsOf('sec')).toEqual({ verbose: true });
-    moduleRegistry.provideSettings(() => ({}));
+    release();
   });
 
   it('answers nothing for the settings of a module nobody registered', () => {
-    moduleRegistry.provideSettings(() => ({ leaked: 'yes' }));
+    const release = moduleRegistry.provideSettings(() => ({ leaked: 'yes' }));
     expect(moduleRegistry.settingsOf('nobody')).toEqual({});
-    moduleRegistry.provideSettings(() => ({}));
+    release();
   });
 
   it('derives capabilities from the manifest and contributions', () => {

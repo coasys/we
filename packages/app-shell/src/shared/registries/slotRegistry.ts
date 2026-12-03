@@ -193,7 +193,8 @@ function resolveValue(value: unknown): unknown {
  *
  * They also render apart from the rest of the chrome, in a layer of their own that holds the top
  * layer while one is open and makes everything else inert — see `TemplateProvider`. A new safety
- * prompt is one more id here, and gets all of that by being listed.
+ * prompt is one more id here, and gets all of that by being listed — and one more beside it in the
+ * host's prompts (`stores/prompts.ts`), which hold what each is waiting on.
  */
 export const PROTECTED_SLOTS: ReadonlySet<string> = new Set([
   'core:consentPrompt',

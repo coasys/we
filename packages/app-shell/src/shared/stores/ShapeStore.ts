@@ -41,6 +41,8 @@ import type { BundleRecordType } from '@we/schema-shared';
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
 import { distinctSignal } from '../distinctSignal';
 import { hostSlot } from '../hostSlot';
+import { interpretationCandidatesOf } from '../kernels/recordCatalog';
+import type { PlatformPort } from '../platform/port';
 import {
   declaredHintsOf,
   type HintEditorState,
@@ -73,7 +75,7 @@ import {
   nameOptionsOf,
 } from '../shapes/shapeWizard';
 import {
-  interpretationCandidatesOf,
+  CORE_CATALOG,
   knownEntityNames as knownEntityNamesOf,
   type RelationshipTargetOption,
   relationshipTargetOptions,
@@ -310,10 +312,12 @@ export interface ShapeStoreDeps {
   toasts: Pick<Toasts, 'success' | 'error'>;
   sessionStore: Pick<SessionStore, 'backendPorts'>;
   datasetStore: ShapeDatasets;
+  /** The clock loads are traced on, and a new model's id. */
+  platform: Pick<PlatformPort, 'elapsed' | 'randomId'>;
 }
 
 export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
-  const { reactivity, toasts } = deps;
+  const { reactivity, toasts, platform } = deps;
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
   const session = deps.sessionStore;
   const datasetStore = deps.datasetStore;
@@ -405,7 +409,12 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // What could be interpreted in this space — see `interpretationCandidatesOf`.
   const candidatesRead = memo(() =>
-    interpretationCandidatesOf(spaceShapes(), datasetStore.currentDatasetEntities(), getRegisteredEntityNames()),
+    interpretationCandidatesOf(
+      CORE_CATALOG,
+      spaceShapes(),
+      datasetStore.currentDatasetEntities(),
+      getRegisteredEntityNames(),
+    ),
   );
   effect(() => {
     const { shadowed } = candidatesRead();
@@ -448,7 +457,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       foreign.map((m) => m.name),
     );
     return {
-      candidates: interpretationCandidatesOf(shapes, foreign, getRegisteredEntityNames()).candidates,
+      candidates: interpretationCandidatesOf(CORE_CATALOG, shapes, foreign, getRegisteredEntityNames()).candidates,
       installed: allForeign.map((m) => m.name),
     };
   }
@@ -499,9 +508,9 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     if (!ports || !dataset) return;
     const view = { name: shape.name, shapeId: shape.shapeId.replace('we://shapes/', '') };
     const manifest = shape.manifest;
-    const started = performance.now();
+    const started = platform.elapsed();
     const classes = ports.declareInDataset(dataset, manifest, { moduleId: `shape/${view.shapeId}` });
-    const declared = performance.now();
+    const declared = platform.elapsed();
     try {
       if (install) await ports.installModules(dataset, Object.values(classes));
     } catch (err) {
@@ -513,7 +522,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       name: view.name,
       classes: Object.keys(classes).length,
       declareMs: Math.round(declared - started),
-      ensureMs: Math.round(performance.now() - declared),
+      ensureMs: Math.round(platform.elapsed() - declared),
     });
   }
 
@@ -536,10 +545,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       return;
     }
     setShapesLoaded(false);
-    const started = performance.now();
+    const started = platform.elapsed();
     let step = started;
     const lap = () => {
-      const now = performance.now();
+      const now = platform.elapsed();
       const ms = Math.round(now - step);
       step = now;
       return ms;
@@ -568,8 +577,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
         space: uuid,
         models: adopted.size,
         adoptMs: lap(),
-        totalMs: Math.round(performance.now() - started),
-        sincePageStartMs: Math.round(performance.now()),
+        totalMs: Math.round(platform.elapsed() - started),
+        sincePageStartMs: Math.round(platform.elapsed()),
       });
       if (current()) setSpaceShapes(views);
     } catch (err) {
@@ -897,7 +906,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       setDraftErrors([]);
     });
     try {
-      const shapeUuid = existing?.shapeId.replace('we://shapes/', '') || crypto.randomUUID();
+      const shapeUuid = existing?.shapeId.replace('we://shapes/', '') || platform.randomId();
       const lowered = draftToManifest(draft, shapeUuid);
       if (!lowered.ok) {
         batch(() => {

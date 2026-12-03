@@ -18,7 +18,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate';
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { decideSafeMode } from '../src/shared/safeMode';
 import { provideSeed } from '../src/shared/seedRegistry';
+import { createAppearance } from '../src/shared/stores/appearance';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { createTemplateStore, type TemplateStore } from '../src/shared/stores/TemplateStore';
 import { appearanceOf } from './support/spaceAppearance';
 import { createVueReactivity } from './support/vueReactivity';
@@ -86,9 +89,12 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     let store!: TemplateStore;
     disposers.push(
       reactivity.root(() => {
-        store = createTemplateStore({
+        const appearance = createAppearance({ reactivity, datasetStore: { currentDataset: current as never } });
+        const platform = createTestPlatform();
+        ({ store } = createTemplateStore({
           reactivity,
-          platform: createTestPlatform(),
+          platform,
+          safe: decideSafeMode(platform),
           liveTemplates,
           toasts: {
             info: (m) => told.push(m),
@@ -111,9 +117,11 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
             },
           },
           routeStore: { navigate: (to: string) => void navigated.push(to), segments: () => [] },
-          themeStore: { allThemes: () => [], provideTemplates: () => {}, setDefaultTheme: async () => true },
-        });
-        store.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'space' }]));
+          themes: { allThemes: () => [], setDefaultTheme: async () => true },
+          appearance,
+          prompts: createHostPrompts(reactivity),
+        }));
+        appearance.provideSpaceAppearance(appearanceOf(reactivity, () => [{ uuid: 'space' }]));
       }),
     );
     await flush();

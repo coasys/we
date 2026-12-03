@@ -70,10 +70,12 @@ import {
 import type { DatasetProxy } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
+import type { PlatformPort } from '../platform/port';
 import { MAX_LEASES, presentAs, reconcileLeases, unionPeers, wantedUris } from '../presenceScope';
-import { provideModuleHostServices } from '../registries/moduleHostServices';
-import { createTabCoordinator } from '../tabCoordinator';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
+import { createTabCoordinator, type TabCoordinatorPlatform } from '../tabCoordinator';
 import type { ProfileStore } from './ProfileStore';
 import type { RouteStore } from './RouteStore';
 
@@ -93,6 +95,8 @@ export interface PresenceStoreDeps {
   };
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
   routeStore: Pick<RouteStore, 'page'>;
+  /** The other windows the tab coordinator talks to, and the clock a presence is stamped with. */
+  platform: TabCoordinatorPlatform & Pick<PlatformPort, 'now'>;
 }
 
 /**
@@ -126,6 +130,12 @@ export interface PresenceStore {
   clearActivity: (type: string, id?: string) => void;
 }
 
+/** The presence store, and what it lends: the services modules borrow of it, registered by the composition. */
+export interface PresenceStoreWithLends {
+  store: PresenceStore;
+  lends: { moduleHostServices: ModuleHostServices };
+}
+
 export function createPresenceStore({
   reactivity,
   firstScreen,
@@ -133,7 +143,8 @@ export function createPresenceStore({
   datasetStore,
   profileStore,
   routeStore,
-}: PresenceStoreDeps): PresenceStore {
+  platform,
+}: PresenceStoreDeps): PresenceStoreWithLends {
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
 
   /** What each live source last reported, keyed by the space's uri. Unioned by {@link rawPeers}. */
@@ -160,18 +171,15 @@ export function createPresenceStore({
   const setMyActivities = (change: (prev: MyActivities) => MyActivities) =>
     writeMyActivities(change(untrack(myActivities)));
   const activityKey = (type: string, id?: string) => `${type}:${id ?? ''}`;
-  const [focusDepth, writeFocusDepth] = signal<FocusDepth>('route');
-  const [availability, writeAvailability] = signal<'available' | 'busy' | 'away' | 'invisible'>('available');
   /*
-    Compared first. Each is published to every source when it changes, so setting what is already
-    set would send a beat about nothing; whether an equal write wakes the effects is not the port's to say.
+    Distinct: each is published to every source when it changes, so setting what is already set would
+    send a beat about nothing.
   */
-  const setFocusDepth = (depth: FocusDepth) => {
-    if (untrack(focusDepth) !== depth) writeFocusDepth(depth);
-  };
-  const setAvailabilitySignal = (value: 'available' | 'busy' | 'away' | 'invisible') => {
-    if (untrack(availability) !== value) writeAvailability(value);
-  };
+  const [focusDepth, setFocusDepth] = distinctSignal<FocusDepth>(reactivity, 'route');
+  const [availability, setAvailabilitySignal] = distinctSignal<'available' | 'busy' | 'away' | 'invisible'>(
+    reactivity,
+    'available',
+  );
 
   /** A running presence source for one space, with everything needed to shut it down again. */
   interface Lease {
@@ -205,7 +213,7 @@ export function createPresenceStore({
   const tabs = memo(() => {
     const did = myDid();
     if (!did) return null;
-    const coordinator = createTabCoordinator({ scope: did });
+    const coordinator = createTabCoordinator({ platform, scope: did });
     onCleanup(() => coordinator.dispose());
     return coordinator;
   });
@@ -347,7 +355,7 @@ export function createPresenceStore({
     untrack(() =>
       presence.start({
         agentId: did,
-        updatedAt: Date.now(),
+        updatedAt: platform.now(),
         availability: availability(),
         focus: myFocus(),
         activities: Object.values(myActivities())
@@ -483,9 +491,6 @@ export function createPresenceStore({
 
   const calls = memo(() => callRosters(online()) as Map<string, PresentAgent[]>);
 
-  // Lend feature modules the activity slice of presence. Narrowed deliberately: a module has a
-  // legitimate need to say "I am in this call" and to read who else is, but no business setting
-  // another agent's availability or driving the heartbeat. See moduleHostServices.ts.
   /**
    * Publish an activity into the space it actually happens in.
    *
@@ -531,15 +536,17 @@ export function createPresenceStore({
    */
   effect(() => tabs()?.setPinned(Object.keys(myActivities()).length > 0));
 
-  onCleanup(
-    provideModuleHostServices({
-      presence: {
-        peers: () => rawPeers(),
-        setActivity,
-        clearActivity,
-      },
-    }),
-  );
+  // What feature modules borrow of presence: the activity slice. Narrowed deliberately: a module has
+  // a legitimate need to say "I am in this call" and to read who else is, but no business setting
+  // another agent's availability or driving the heartbeat. Returned, and registered by the
+  // composition (`wireHost`). See moduleHostServices.ts.
+  const moduleHostServices: ModuleHostServices = {
+    presence: {
+      peers: () => rawPeers(),
+      setActivity,
+      clearActivity,
+    },
+  };
 
   const store: PresenceStore = {
     peers,
@@ -554,5 +561,5 @@ export function createPresenceStore({
     clearActivity,
   };
 
-  return store;
+  return { store, lends: { moduleHostServices } };
 }

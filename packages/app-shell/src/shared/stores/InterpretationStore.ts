@@ -21,6 +21,15 @@
  * `label` and `elapsed` are strings, computed in the store. A schema has no arithmetic and no date
  * formatting, so "0:42" and "Found 3 tasks" are unreachable from a template — the same reason
  * `runtimeStore.aiModels` carries `statusText` and `themeStore` builds its own view models.
+ *
+ * ## What the space extracts
+ *
+ * Composed over one part built before it, under `interpretation/`: what each space extracts and the
+ * extraction runtime that runs its passes (`extraction.ts`, over `runtime.ts`). The space store builds
+ * that part, because it reads the space store's parts and `spaceStore` fronts its members
+ * (`autoInterpret`, `setInterpretationTarget` …); this store lends what it holds — the runtime to
+ * modules, and the model wizard's "let AI create these" to the shape store — and reads from it whether
+ * a collection is interpreted as it grows.
  */
 import type {
   BackendPorts,
@@ -39,11 +48,14 @@ import {
 import type { DatasetProxy } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { watchPassRecord } from '../interpretation/activityView';
-import { provideModuleHostServices } from '../registries/moduleHostServices';
+import type { PlatformPort } from '../platform/port';
+import type { ModuleHostServices } from '../registries/moduleHostServices';
 import { formatJson } from '../sources/formatJson';
 import { holdSubscription } from '../utils';
+import type { SpaceExtraction } from './interpretation/extraction';
 import type { ProfileStore } from './ProfileStore';
 
 /** What the interpretation store reads of the stores it is built from. */
@@ -57,7 +69,14 @@ export interface InterpretationStoreDeps {
   };
   datasetStore: { currentDataset: Accessor<{ handle: DatasetProxy } | null> };
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
-  spaceStore: { autoInterpret: Accessor<boolean>; autoInterpretFor: (collectionId: string) => boolean };
+  /** The parts it is composed over that are built before it: what the space extracts. */
+  parts: {
+    extraction: {
+      members: Pick<SpaceExtraction['members'], 'autoInterpret' | 'autoInterpretFor'>;
+    } & Pick<SpaceExtraction, 'moduleHostServices' | 'interpretationEnroller'>;
+  };
+  /** The clock elapsed time is counted on, and the timers that tick it. */
+  platform: Pick<PlatformPort, 'now' | 'timers'>;
 }
 
 /** One pass, ready to render — every field a string or a boolean a schema can read directly. */
@@ -184,18 +203,30 @@ function labelFor(phase: InterpretationPhase, name: string, mine: boolean, count
 /** How long a burst of staged-suggestion changes is gathered before modules are told to re-read. */
 const PROPOSALS_COALESCE_MS = 250;
 
+/**
+ * The interpretation store, and what it lends, registered by the composition: the services modules
+ * borrow of it, and the shape store's way to enrol a model in what the space extracts.
+ */
+export interface InterpretationStoreWithLends {
+  store: InterpretationStore;
+  lends: { moduleHostServices: ModuleHostServices; interpretationEnroller: (entity: string) => Promise<void> };
+}
+
 export function createInterpretationStore({
   reactivity,
   firstScreen,
   sessionStore: session,
   datasetStore,
   profileStore,
-  spaceStore,
-}: InterpretationStoreDeps): InterpretationStore {
+  parts,
+  platform,
+}: InterpretationStoreDeps): InterpretationStoreWithLends {
+  const { extraction } = parts;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
+  const { timers } = platform;
 
   const [rows, setRows] = signal<InterpretationActivity[]>([]);
-  const [now, setNow] = signal(Date.now());
+  const [now, setNow] = signal(platform.now());
   const [dismissed, setDismissed] = signal<string[]>([]);
   /*
     Whether this node can interpret at all, as opposed to having no model configured.
@@ -204,12 +235,9 @@ export function createInterpretationStore({
     feature for the round trip it takes to answer, on every space change, including on every node
     that can interpret perfectly well.
   */
-  const [capable, writeCapable] = signal(true);
-  // Compared first: it is reset to true on every space change, nearly always from true, and modules
-  // read it inside derived values. Whether an equal write wakes them is not the port's to say.
-  const setCapable = (value: boolean) => {
-    if (untrack(capable) !== value) writeCapable(value);
-  };
+  // Distinct: it is reset to true on every space change, nearly always from true, and modules read
+  // it inside derived values.
+  const [capable, setCapable] = distinctSignal(reactivity, true);
   /*
     Bumped whenever the staged suggestions in this space may have changed, by anybody.
 
@@ -360,13 +388,13 @@ export function createInterpretationStore({
       Coalesced: a pass stages its suggestions in a burst, and accepting a whole record removes
       several links at once, so an event per link would be a re-read per link.
     */
-    let coalesce: ReturnType<typeof setTimeout> | undefined;
+    let coalesce: unknown;
     // Held rather than awaited: the watch takes a round trip to the backend to start, and a space
     // switch inside it would otherwise leave it running for the life of the app.
     const stopProposals = holdSubscription(
       ports.interpretation.onProposalsChanged?.(handle, () => {
-        clearTimeout(coalesce);
-        coalesce = setTimeout(() => bumpProposalsRevision(), PROPOSALS_COALESCE_MS);
+        timers.clearTimeout(coalesce);
+        coalesce = timers.setTimeout(() => bumpProposalsRevision(), PROPOSALS_COALESCE_MS);
       }),
       (error) => {
         // Settling still works without it; peers' screens just catch up on the next pass, as before.
@@ -378,7 +406,7 @@ export function createInterpretationStore({
       unwatch();
       stop();
       stopProposals();
-      clearTimeout(coalesce);
+      timers.clearTimeout(coalesce);
       local.dispose();
     });
   });
@@ -397,11 +425,11 @@ export function createInterpretationStore({
   */
   effect(() => {
     if (!rows().some((row) => !isSettled(row.phase))) return;
-    const timer = setInterval(() => {
-      setNow(Date.now());
+    const timer = timers.setInterval(() => {
+      setNow(platform.now());
       setRows(relay?.rows().sort(byActivityInterest) ?? []);
     }, 1_000);
-    onCleanup(() => clearInterval(timer));
+    onCleanup(() => timers.clearInterval(timer));
   });
 
   /**
@@ -467,36 +495,37 @@ export function createInterpretationStore({
   });
 
   /*
-    Published to modules as a plain accessor.
+    Published to modules as a plain accessor — returned, and registered by the composition
+    (`wireHost`).
 
     The view type and the module's summary type are structurally identical today and are still kept
     apart on purpose: a module contract naming an app-shell type would couple every module to the
     shell's internals, and `phase` — the one field they differ on — is a backend vocabulary a module
     has no business matching on. It reads `label` and `running` instead.
   */
-  onCleanup(
-    provideModuleHostServices({
-      interpretationAvailable: () => capable(),
-      interpretationActivity: () => activity(),
-      interpretationProposalsRevision: () => proposalsRevision(),
-      /*
-        Whether automatic extraction is on, published because a module has to be able to *react* to
-        it.
+  const moduleHostServices: ModuleHostServices = {
+    interpretationAvailable: () => capable(),
+    interpretationActivity: () => activity(),
+    interpretationProposalsRevision: () => proposalsRevision(),
+    /*
+      Whether automatic extraction is on, published because a module has to be able to *react* to
+      it.
 
-        Its only reader used to be a throw inside `datasetStore.watchCollection`, which meant switching
-        it on mid-call changed nothing — nothing re-ran the registration, so a call kept reporting that
-        auto-extraction was unavailable until everybody left and rejoined. Published here, a module's
-        watch effect depends on it and follows the toggle.
+      Its only reader used to be a throw inside `datasetStore.watchCollection`, which meant switching
+      it on mid-call changed nothing — nothing re-ran the registration, so a call kept reporting that
+      auto-extraction was unavailable until everybody left and rejoined. Published here, a module's
+      watch effect depends on it and follows the toggle.
 
-        Asked about a *collection*: each holds its own answer, copied from the space's default when
-        it was made, so participants can stop a standing pass on their conversation without the
-        community changing its mind about every future one. Called with no id, it answers with the
-        space's default, which is what a surface asking "does this space do this at all" wants.
-      */
-      autoInterpretEnabled: (collectionId?: string) =>
-        collectionId ? spaceStore.autoInterpretFor(collectionId) : spaceStore.autoInterpret(),
-    }),
-  );
+      Asked about a *collection*: each holds its own answer, copied from the space's default when
+      it was made, so participants can stop a standing pass on their conversation without the
+      community changing its mind about every future one. Called with no id, it answers with the
+      space's default, which is what a surface asking "does this space do this at all" wants.
+    */
+    autoInterpretEnabled: (collectionId?: string) =>
+      collectionId ? extraction.members.autoInterpretFor(collectionId) : extraction.members.autoInterpret(),
+    // The extraction runtime: what a pass asks for, where it files what it finds, and the standing watch.
+    ...extraction.moduleHostServices,
+  };
 
   const runningCount = memo(() => activity().filter((row) => row.running).length);
   const hasActivity = memo(() => activity().length > 0);
@@ -521,5 +550,5 @@ export function createInterpretationStore({
       ]),
   };
 
-  return store;
+  return { store, lends: { moduleHostServices, interpretationEnroller: extraction.interpretationEnroller } };
 }

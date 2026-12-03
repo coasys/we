@@ -6,25 +6,26 @@
  * (`entityClass`), so it is built first.
  */
 import type { LivePage as Page, LiveQuery } from '@we/backend-shared';
-import { getEntity, getEntityForDataset, Space, TypeStyle } from '@we/entities';
+import type { EntitySchema } from '@we/backend-shared';
+import { getEntity, getEntityForDataset, getRegisteredEntityNames, Space, TypeStyle } from '@we/entities';
 
 import { followLive } from '../../followLive';
 import { hostSlot } from '../../hostSlot';
 import {
-  coreCreatables,
   type CreatableEntity,
-  displayableKinds,
-  foreignDisplays,
-  inlineEditorFor,
+  type DisplayableKind,
   type KindSchema,
   kindSchemaOf,
-  shapeCreatables,
-  titleFieldOf,
-} from '../../shapes/creatableKinds';
-import { WE_PLUMBING_CLASSES } from '../../shapes/interpretationCandidates';
-import { presentationFields, presentationOf, type TypePresentation, withPresentation } from '../../shapes/presentation';
-import { displayFor, type RecordDisplay } from '../../shapes/recordDisplay';
-import { fieldsFor, type RelationTargetAbilities } from '../../shapes/recordDraft';
+  recordCatalog,
+  vocabulariesNamed,
+  WE_PLUMBING_CLASSES,
+} from '../../kernels/recordCatalog';
+import { moduleRegistry } from '../../registries/moduleRegistry';
+import { presentationFields, presentationOf, type TypePresentation } from '../../shapes/presentation';
+import { type RecordDisplay, titleFieldOf } from '../../shapes/recordDisplay';
+import { fieldsFor, inlineEditorFor, type RelationTargetAbilities } from '../../shapes/recordDraft';
+import { CORE_CATALOG } from '../../shapes/spaceShapes';
+import { stableList } from '../../stableList';
 import type { RecordStore } from '../RecordStore';
 import type { ShapeStore } from '../ShapeStore';
 import type { AnyEntity, RecordContext } from './context';
@@ -85,15 +86,7 @@ const spaceTypeStyles = (spaceId: string) => ({ id: spaceId, relation: 'typeStyl
 export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
   const { reactivity, toasts, datasetStore, shapeStore, runOp } = deps;
 
-  // A constant: the core manifest does not change while the app runs.
-  const coreEntities = coreCreatables();
-  const shapeEntities = reactivity.memo(() => shapeCreatables(shapeStore.spaceShapes()));
-
-  // This space's own first: a community that has modelled its vocabulary means those models, and
-  // WE's built-ins are the fallback rather than the headline.
-  const creatableEntities = reactivity.memo<CreatableEntity[]>(() => [...shapeEntities(), ...coreEntities]);
-
-  const schemaFor = (entity: string) => kindSchemaOf(shapeStore.spaceShapes(), entity);
+  const schemaFor = (entity: string) => kindSchemaOf(CORE_CATALOG, shapeStore.spaceShapes(), entity);
 
   function entityClass(entity: string, handle: unknown): AnyEntity {
     // The same reading of the registry's loose entries as `entityNamed`.
@@ -111,38 +104,72 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
     };
   }
 
-  const displayableEntities = reactivity.memo(() => displayableKinds(creatableEntities()));
-
   const vocabularies = hostSlot<(vocabulary: string) => string[] | undefined>();
 
   /** The space's layer of each type's presentation, by type — filled by `reloadSpacePresentation`. */
   const [spacePresentation, setSpacePresentation] = reactivity.signal<Record<string, TypePresentation>>({});
 
-  /*
-    One display per creatable model, from the same declarations the forms come from.
-
-    A map rather than a lookup action because a template reads it in a value position — a feed
-    indexes it by each row's type — and `$invoke` cannot return a value. Recomputed when the
-    space's shapes change, so a model defined a moment ago has a display a moment later.
-  */
-  const displays = reactivity.memo<Record<string, RecordDisplay>>(() => {
-    const out: Record<string, RecordDisplay> = {};
-    for (const entity of displayableEntities()) {
-      const found = schemaFor(entity.value);
-      if (!found) continue;
-      out[entity.value] = displayFor({
-        entity: entity.value,
-        label: entity.label,
-        icon: found.icon,
-        // The model's own presentation, with the space's laid over it.
-        schema: withPresentation(found.schema, spacePresentation()[entity.value]),
-        authorable: found.authorable,
-        vocabularyFor: (vocabulary) => vocabularies.get()?.(vocabulary),
-      });
+  /** The community's own list for each vocabulary a model here draws from, where it has one. */
+  function vocabularyLists(): Record<string, string[]> {
+    const lend = vocabularies.get();
+    const out: Record<string, string[]> = {};
+    if (!lend) return out;
+    for (const name of vocabulariesNamed(CORE_CATALOG, shapeStore.spaceShapes())) {
+      const list = lend(name);
+      if (list) out[name] = list;
     }
-    // Then a class the space already had, which no WE model says how to show — see `foreignDisplays`.
-    return { ...out, ...foreignDisplays(datasetStore.currentDatasetEntities(), out) };
-  });
+    return out;
+  }
+
+  /** What the registered modules declare — read when the catalog is, as the class registry is. */
+  function moduleEntities(): Record<string, EntitySchema> {
+    return Object.assign(
+      {},
+      ...moduleRegistry.all().map(({ definition }) => definition.contributes?.entities?.manifest.entities ?? {}),
+    ) as Record<string, EntitySchema>;
+  }
+
+  /*
+    The kinds there are, worked out by the record catalog kernel from the space's declarations — see
+    `kernels/recordCatalog.ts`. Recomputed when the space's shapes, its layer of their presentation,
+    its vocabularies or the dataset's classes change, so a model defined a moment ago has a form and a
+    display a moment later.
+  */
+  const catalog = reactivity.memo(() =>
+    recordCatalog({
+      core: CORE_CATALOG,
+      modules: moduleEntities(),
+      shapes: shapeStore.spaceShapes(),
+      typeStyles: spacePresentation(),
+      declared: datasetStore.currentDatasetEntities(),
+      vocabularies: vocabularyLists(),
+      registered: getRegisteredEntityNames(),
+    }),
+  );
+
+  // A row whose fields have not changed keeps its object, so a list a template draws keeps its rows.
+  const sameRow = <T extends object>(a: T, b: T) => {
+    const keys = Object.keys(a) as (keyof T)[];
+    return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+  };
+  const creatableEntities = stableList<CreatableEntity>(
+    reactivity,
+    () => catalog().creatable,
+    (row) => row.value,
+    sameRow,
+  );
+  const displayableEntities = stableList<DisplayableKind>(
+    reactivity,
+    () => catalog().kinds,
+    (row) => row.value,
+    sameRow,
+  );
+
+  /*
+    One display per kind that can be shown. A map rather than a lookup action because a template reads
+    it in a value position — a feed indexes it by each row's type — and `$invoke` cannot return a value.
+  */
+  const displays = reactivity.memo<Record<string, RecordDisplay>>(() => catalog().displays);
 
   function titleField(entity: string): string {
     const schema = schemaFor(entity)?.schema;

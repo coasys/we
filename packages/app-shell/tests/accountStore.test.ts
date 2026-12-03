@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { type AccountStore, createAccountStore } from '../src/shared/stores/AccountStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
 import { reactivityPorts } from './support/engines';
 
 let accountHost: AccountHost | undefined;
@@ -28,6 +29,7 @@ function mount(): AccountStore {
       store = createAccountStore({
         reactivity: port,
         platform: { ...platform, isDesktop: true, isDevelopment: true, accounts: accountHost } as never,
+        prompts: createHostPrompts(port),
       });
     }),
   );

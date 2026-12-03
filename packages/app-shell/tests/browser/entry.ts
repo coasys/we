@@ -17,13 +17,8 @@ import '@we/primitives';
 // renderer measured without it is measured without its padding, its placeholder and its field.
 import '@we/block-solid/styles';
 
-import { edgeOfSnap } from '@shared/dockGeometry';
-import {
-  dockFrame,
-  dockRegistry,
-  registerHostDockStore,
-  unregisterHostDockStore,
-} from '@shared/registries/dockRegistry';
+import { edgeOfSnap } from '@shared/kernels/dockLayout';
+import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
 import { provideChromeBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
@@ -75,6 +70,7 @@ import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
 
 import { createBrowserPlatform } from '../../src/shared/platform/browser';
+import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
 import { operationsHold, operationsInvoke, operationsLand, operationsProbe } from './operationsProbe';
 import { type Scenario, scenarios } from './scenarios';
@@ -1163,6 +1159,7 @@ function withShellStore(build: (shellStore: ShellStore) => JSX.Element): JSX.Ele
     reactivity: solidReactivity,
     platform: createBrowserPlatform(),
     host: shellHost,
+    prompts: createHostPrompts(solidReactivity),
   });
   return createComponent(StoreRegistryContext.Provider, {
     value: { shellStore },
@@ -1187,7 +1184,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     keys[`size:${panel.id}`] = () => 'md';
     keys[`float:${panel.id}`] = () => !panel.displace;
   }
-  registerHostDockStore('probe', keys);
+  const releaseKeys = registerHostDockStore('probe', keys);
   const entries = panels.map((panel) => {
     const entry = {
       id: `probe:${panel.id}`,
@@ -1225,7 +1222,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     window.history.replaceState({}, '', address);
     setTemplatePanels(undefined);
     for (const entry of entries) dockRegistry.remove(entry.id);
-    unregisterHostDockStore('probe');
+    releaseKeys();
     dockProbeShell = undefined;
   });
   const Chrome = (shellStore: ShellStore) => {

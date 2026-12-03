@@ -8,7 +8,7 @@
  * which is the *overlay-scoped* memory router mounted inside the overlay; this store is
  * app-level, because the controls that open an overlay render outside it.
  *
- * Written against the reactivity port. The geometry is `dockGeometry.ts`, pure; this store reads the
+ * Written against the reactivity port. The geometry is `kernels/dockLayout.ts`, pure; this store reads the
  * registry, the window and its own signals, and hands their values to it.
  */
 import type { DockEdge } from '@we/module-shared';
@@ -25,14 +25,13 @@ import type {
   LaneSection,
   ResizeSide,
   SnapPoint,
-} from '../dockGeometry';
+} from '../kernels/dockLayout';
 import type { PlatformPort } from '../platform/port';
 import type { PlatformAdapter, ScreenSource } from '../platform/types';
 import type { AppFrameState } from '../registries/appFrame';
-import { registerHostDockStore, unregisterHostDockStore } from '../registries/dockRegistry';
 import type { LaneFrames } from '../registries/homeLanes';
 import type { PanelInstance, PanelInstances } from '../registries/panelInstances';
-import { SHELL_DOCK_STORE_ID } from '../registries/shellDocks';
+import type { HostPrompts } from './prompts';
 import { createShellArrangement } from './shell/arrangement';
 import { createShellDockDrag } from './shell/dockDrag';
 import { createShellDocks } from './shell/docks';
@@ -67,8 +66,13 @@ export interface ShellStoreDeps {
    * picker, have none, and a missing `screenSources` reads as "no capability".
    */
   platform: Pick<PlatformAdapter, 'screenSources'> &
-    Pick<PlatformPort, 'storage' | 'location' | 'viewport' | 'listen' | 'frame' | 'document'>;
+    Pick<
+      PlatformPort,
+      'storage' | 'location' | 'viewport' | 'listen' | 'frame' | 'document' | 'timers' | 'now' | 'elapsed'
+    >;
   host: ShellHostState;
+  /** The host's safety prompts, where the screen picker's and the delete prompt's state is held. */
+  prompts: Pick<HostPrompts, 'cell'>;
 }
 
 /** A destructive action a template asked for, as the host's own dialog puts it. */
@@ -200,18 +204,19 @@ export interface ShellStore {
   /** Open or close the space-settings panel; the rail's gear toggles, the pencil opens. */
   /**
    * Tell the shell which modules are active here, so a dock's *request* is gated the way its frame
-   * is. Wiring: `SpaceStore` provides it, and nothing else should. See `moduleGate`.
+   * is. Wiring: the composition hands it `SpaceStore`'s answer, and nothing else should. See
+   * `moduleGate`.
    */
   provideModuleGate: (gate: (moduleId: string) => boolean) => void;
   /**
    * Tell the shell whether a dataset id is the space on screen, so a panel instance bound to
    * one (the space chats) shows only while its space is — hidden, not closed, elsewhere. Wiring:
-   * `SpaceStore` provides it, and nothing else should. See `moduleGate`.
+   * the composition hands it `SpaceStore`'s answer, and nothing else should. See `moduleGate`.
    */
   provideSpaceGate: (gate: (datasetId: string) => boolean) => void;
   /**
-   * Tell the shell whose instance records these are — the signed-in agent's DID. Wiring:
-   * `SessionStore` provides it, and nothing else should. Kept panel instances read and write
+   * Tell the shell whose instance records these are — the signed-in agent's DID. Wiring: the
+   * composition hands it `SessionStore`'s, and nothing else should. Kept panel instances read and write
    * under it, so a logout without a reload shows the next agent nothing of the last one's.
    */
   provideAgentDid: (did: () => string | undefined) => void;
@@ -679,11 +684,11 @@ export interface ShellStore {
 export function createShellStore(deps: ShellStoreDeps): ShellStore {
   const { reactivity, platform } = deps;
   const views = createShellViews({ reactivity, platform });
-  const prompts = createShellPrompts({ reactivity, platform });
+  const prompts = createShellPrompts({ reactivity, platform, prompts: deps.prompts });
   const arrangement = createShellArrangement({ reactivity, platform, host: deps.host });
   const docks = createShellDocks({ reactivity, platform, host: deps.host, views, arrangement });
   const drag = createShellDockDrag({ reactivity, platform, arrangement, docks });
-  const templatePanels = createShellTemplatePanels({ reactivity, views, arrangement, docks });
+  const templatePanels = createShellTemplatePanels({ reactivity, platform, views, arrangement, docks });
 
   const store: ShellStore = {
     ...views.members,
@@ -693,19 +698,6 @@ export function createShellStore(deps: ShellStoreDeps): ShellStore {
     ...drag.members,
     ...templatePanels.members,
   };
-
-  /*
-    This store publishes a dock of its own — the space-settings panel — so it has to be findable by
-    the same lookup a module's store is. See `hostDockStores`, and `EditorStore` doing the same.
-
-    Safe despite this being the store that *resolves* docks: `dockRequests` reads the accessor and
-    the accessor writes nothing, so the dependency runs one way. It matters that the registration is
-    here, after `store` exists and after the docks have subscribed to the registry — announcing into
-    a listener that has not been added yet would leave them with nothing to re-run for, which is the
-    failure the registry's own docblock describes.
-  */
-  registerHostDockStore(SHELL_DOCK_STORE_ID, store as unknown as Record<string, unknown>);
-  reactivity.onCleanup(() => unregisterHostDockStore(SHELL_DOCK_STORE_ID));
 
   return store;
 }

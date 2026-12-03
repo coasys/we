@@ -36,20 +36,12 @@
  */
 import type { InvolvementSemantic } from '@we/entities';
 
-/** What `InvolvementType.semantic` may hold, in the reading order a list uses. */
-export const INVOLVEMENT_SEMANTICS: readonly InvolvementSemantic[] = [
-  'responsible',
-  'reviewing',
-  'committed',
-  'interested',
-  'declined',
-];
-
 /**
  * A kind of part, as a screen reads it — one `InvolvementType` record.
  *
- * `appliesTo` is split into entity names here so an expression can ask `'TaskBlock' in
- * kind.appliesTo`; empty means every kind of record.
+ * `appliesTo` is a list of entity names so an expression can ask `'TaskBlock' in kind.appliesTo`;
+ * empty means every kind of record. The vocabulary kernel reads it, and orders the kinds
+ * (`kernels/vocabularyOrder.ts`).
  */
 export interface InvolvementTypeView {
   id: string;
@@ -62,31 +54,6 @@ export interface InvolvementTypeView {
   icon: string;
   color: string;
   retired: boolean;
-}
-
-/** `appliesTo` as stored — comma-separated entity names — read as a list. */
-export function parseAppliesTo(raw: unknown): string[] {
-  if (typeof raw !== 'string') return [];
-  return raw
-    .split(',')
-    .map((name) => name.trim())
-    .filter(Boolean);
-}
-
-const rank = (semantic: string) => {
-  const at = INVOLVEMENT_SEMANTICS.indexOf(semantic as InvolvementSemantic);
-  return at === -1 ? INVOLVEMENT_SEMANTICS.length : at;
-};
-
-/**
- * The kinds this space uses, as screens read them.
- *
- * Ordered by semantic — who is doing it, who is checking it, who is coming, who might, who will not —
- * which is the only order that means anything across communities. A slug names one record, since a
- * kind's id derives from its slug; a record without a slug names nothing an involvement could hold.
- */
-export function resolveInvolvementTypes(own: readonly InvolvementTypeView[]): InvolvementTypeView[] {
-  return own.filter((kind) => kind.slug).sort((a, b) => rank(a.semantic) - rank(b.semantic));
 }
 
 /** A to-one relation's id: the id itself, or the record when the read included it. */

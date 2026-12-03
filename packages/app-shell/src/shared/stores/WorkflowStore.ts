@@ -2,7 +2,11 @@
  * WorkflowStore — the space's workflows, as the Workflows route, a record's inspector and a card read and change
  * them.
  *
- * The store over three framework-neutral files: `shared/workflowLanes.ts` (a workflow as a main line,
+ * Composed over two parts built before it (`workflow/`): the composition's one watch per workflow
+ * (`watches.ts`), and the space's task states as a workflow (`taskStateWorkflow.ts`) — compiled,
+ * installed and moved on the board — which the space store builds, since it compiles the space's task
+ * states and its members are `spaceStore`'s. This file is the rest: the store over three
+ * framework-neutral files: `shared/kernels/workflowLanes.ts` (a workflow as a main line,
  * branches and a sequence rule), `shared/workflowDraft.ts` (every edit to a workflow being written) and
  * `shared/workflowViews.ts` (lanes, requirements and a record's walk, in words). Everything a schema shows
  * is computed there; this file decides only *when* — which workflow is open, what is being watched, and
@@ -13,6 +17,9 @@
  * - **The open workflow**: every record going through it, for the route's list of records.
  * - **Every startable workflow**: so a card or the inspector can say which workflows a record is going
  *   through, and where it stands in each (`recordWorkflows`). One watch per workflow; a space has a handful.
+ *
+ * Each through `workflow/watches.ts`, which the board's watch of the task-state workflow goes through too,
+ * so a workflow two of them follow is watched once.
  *
  * The task-state workflow is listed and shown, but it is the board's: it is written from the space's
  * task states and moved on the board, so it is never edited, started or moved from here
@@ -39,7 +46,9 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { distinctSignal } from '../distinctSignal';
 import { evidenceSubjectOf } from '../evidenceSubjects';
 import type { FirstScreen } from '../firstScreen';
+import { toLanes, type WorkflowSequenceRule } from '../kernels/workflowLanes';
 import { modelLabel } from '../shapes/recordDisplay';
+import { stableList } from '../stableList';
 import { TASK_WORKFLOW } from '../taskWorkflow';
 import type { Toasts } from '../toasts';
 import * as draftEdits from '../workflowDraft';
@@ -53,7 +62,6 @@ import {
   type WorkflowDraft,
   type WorkflowPreset,
 } from '../workflowDraft';
-import { toLanes, type WorkflowSequenceRule } from '../workflowLanes';
 import { subjectLabel, type SubjectName, subjectTitleOf } from '../workflowSubjects';
 import {
   approvalsRule,
@@ -70,6 +78,8 @@ import {
 import type { DatasetStore } from './DatasetStore';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
+import type { TaskStateWorkflow } from './workflow/taskStateWorkflow';
+import type { WorkflowWatches } from './workflow/watches';
 
 /** A workflow as a list shows it. */
 export interface WorkflowSummaryView {
@@ -275,7 +285,16 @@ export interface WorkflowSpace {
   taskStates: Accessor<{ slug: string; name: string }[]>;
   /** The space's involvement kinds, whose names an approval rule's kind reads as. */
   involvementTypes: Accessor<{ slug: string; name: string }[]>;
-  archivedWorkflows: Accessor<string[]>;
+}
+
+/**
+ * The parts the workflow store is composed over that are built before it: the composition's one watch
+ * per workflow, and the space's task-state workflow, which the space store builds (see
+ * `workflow/taskStateWorkflow.ts`) and whose archive list this reads.
+ */
+export interface WorkflowStoreParts {
+  watches: Pick<WorkflowWatches, 'follow' | 'views'>;
+  taskWorkflow: Pick<TaskStateWorkflow, 'archivedWorkflows'>;
 }
 
 export interface WorkflowStoreDeps {
@@ -288,15 +307,17 @@ export interface WorkflowStoreDeps {
   spaceStore: WorkflowSpace;
   /** The models the space adopted, which name a record. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  parts: WorkflowStoreParts;
 }
 
 export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   const { reactivity, firstScreen, toasts } = deps;
-  const { signal, memo, effect, untrack, batch, onCleanup } = reactivity;
+  const { signal, memo, effect, untrack, batch } = reactivity;
   const session = deps.sessionStore;
   const datasetStore = deps.datasetStore;
   const spaceStore = deps.spaceStore;
   const shapeStore = deps.shapeStore;
+  const { watches, taskWorkflow } = deps.parts;
 
   const port = () => (datasetStore.isWeSpace() ? (session.backendPorts()?.workflows ?? null) : null);
   const handle = () => datasetStore.currentDataset()?.handle;
@@ -378,11 +399,26 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     return read;
   };
 
-  // Declared before `workflows` for the same reason: what each watched workflow holds, by its name.
-  const [items, setItems] = signal<Record<string, WorkflowItem[]>>({});
+  // Declared before `workflows` for the same reason: which workflow the route has open, whose records it lists.
+  const [openName, setOpenName] = distinctSignal(reactivity, '');
+  /*
+    What each watched workflow holds, by its name, out of the composition's watches (below). The board
+    holds the task-state workflow's watch too, for the space's task states; its runs are this store's
+    only while the route has it open — it is listed, never started from here, so nothing else here
+    counts them.
+  */
+  const items = memo<Record<string, WorkflowItem[]>>(() => {
+    const held = watches.views();
+    const open = openName();
+    const out: Record<string, WorkflowItem[]> = {};
+    for (const [name, watched] of Object.entries(held)) {
+      if (name !== TASK_WORKFLOW || open === TASK_WORKFLOW) out[name] = watched.view.items;
+    }
+    return out;
+  });
 
   const workflows = memo<WorkflowSummaryView[]>(() => {
-    const archived = new Set(spaceStore.archivedWorkflows());
+    const archived = new Set(taskWorkflow.archivedWorkflows());
     const defs = definitions();
     const watched = items();
     return summaries()
@@ -414,14 +450,14 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     The names, as the same list while they read the same: the watches below follow it, and a list
     rebuilt on every move anybody makes would close and open every watch each time.
   */
-  let startableHeld: string[] = [];
-  const startableNames = memo(() => {
-    const names = workflows()
-      .filter((f) => !f.archived && !f.managedBy)
-      .map((f) => f.name);
-    if (names.join('\u0000') !== startableHeld.join('\u0000')) startableHeld = names;
-    return startableHeld;
-  });
+  const startableNames = stableList(
+    reactivity,
+    () =>
+      workflows()
+        .filter((f) => !f.archived && !f.managedBy)
+        .map((f) => f.name),
+    (name) => name,
+  );
 
   const startable = memo(() => {
     const defs = definitions();
@@ -434,36 +470,19 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
 
   // ─── Watching ────────────────────────────────────────────────────────────────
 
-  /** Watch these workflows, and only these, for as long as the space is on screen. */
-  function watchWorkflows(names: () => string[]) {
-    effect(() => {
-      const list = names();
-      const p = port();
-      const h = handle();
-      if (!p || !h || !list.length) return;
-      let cancelled = false;
-      const stops: (() => void)[] = [];
-      onCleanup(() => {
-        cancelled = true;
-        for (const stop of stops) stop();
-      });
-      for (const name of list) {
-        void definitionOfWorkflow(name).catch(() => {});
-        void p
-          .watch(h, name, (view) => {
-            if (!cancelled) setItems({ ...untrack(items), [name]: view.items });
-          })
-          .then(
-            (stop) => (cancelled ? stop() : stops.push(stop)),
-            (error: unknown) => console.warn('WorkflowStore: could not watch', name, error),
-          );
-      }
-    });
-  }
-
-  const [openName, setOpenName] = distinctSignal(reactivity, '');
-  watchWorkflows(startableNames);
-  watchWorkflows(() => (openName() && !startableNames().includes(openName()) ? [openName()] : []));
+  /*
+    Every startable workflow, and the open one, for as long as the space is on screen: one watch each,
+    shared with any other reader of the same workflow (`workflow/watches.ts`). A definition is read for
+    each as it is first watched.
+  */
+  watches.follow(startableNames);
+  watches.follow(() => (openName() ? [openName()] : []));
+  effect(() => {
+    if (!port() || !handle()) return;
+    for (const name of [...startableNames(), openName()]) {
+      if (name) void definitionOfWorkflow(name).catch(() => {});
+    }
+  });
 
   // ─── Subjects ────────────────────────────────────────────────────────────────
 
@@ -484,7 +503,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
    * The property that names a record of each of the space's models. A model the space adopted is named
    * as it declares (`namePropertyOf` reads `display.title` first), and wins over the foreign snapshot,
    * which carries no declaration and so only ever gives the guess — the same precedence as
-   * `kindSchemaOf` (`shared/shapes/creatableKinds.ts`).
+   * `kindSchemaOf` (`shared/kernels/recordCatalog.ts`).
    */
   const nameProperties = memo(() => {
     const out = new Map<string, string>();
@@ -890,7 +909,6 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         if (space !== seenSpace) {
           seenSpace = space;
           setDefinitions({});
-          setItems({});
           setOpenName('');
           setDraftState(null);
           setSubjects({});

@@ -25,8 +25,8 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string | nu
 
 export function createShellViews(deps: {
   reactivity: ReactivityPort;
-  /** The address the app opened at, and the document a row is scrolled to in. */
-  platform: Pick<PlatformPort, 'location' | 'document'>;
+  /** The address the app opened at, the document a row is scrolled to in, and the timer that looks again. */
+  platform: Pick<PlatformPort, 'location' | 'document' | 'timers'>;
 }) {
   const { reactivity, platform } = deps;
   const { untrack } = reactivity;
@@ -57,11 +57,11 @@ export function createShellViews(deps: {
    * the press, so the element is not there yet when it is asked for; it is looked for until it is, for
    * a few seconds, and then given up on — a record that never draws a row has nowhere to scroll to.
    */
-  let focusSearch: ReturnType<typeof setTimeout> | undefined;
+  let focusSearch: unknown;
   function scrollWhenDrawn(id: string, tries = 40): void {
-    clearTimeout(focusSearch);
+    platform.timers.clearTimeout(focusSearch);
     if (platform.document.reveal(id, { block: 'center' })) return;
-    if (tries > 0) focusSearch = setTimeout(() => scrollWhenDrawn(id, tries - 1), 100);
+    if (tries > 0) focusSearch = platform.timers.setTimeout(() => scrollWhenDrawn(id, tries - 1), 100);
   }
 
   const members: Pick<

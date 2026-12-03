@@ -2,9 +2,10 @@
  * The extraction runtime: what a pass over one conversation asks for, where it files what it finds,
  * how it is written down, and the standing watch that runs passes as a conversation grows.
  *
- * Owned by SpaceStore, because every answer it needs is the space's — what this space could extract
- * (ShapeStore, above it), what one collection extracts and whether it is interpreted as it grows (the
- * collections' own settings, which SpaceStore reads). It reads them directly; nothing is lent.
+ * Part of the interpretation store, made by the extraction part (`./extraction.ts`), because every
+ * answer it needs is about what the space extracts — what this space could extract (ShapeStore, above
+ * it), what one collection extracts and whether it is interpreted as it grows (the collections' own
+ * settings, which the extraction part reads). It is handed them directly; nothing is lent.
  */
 import type { DatasetHandle, InterpretationPort, ParentRef } from '@we/backend-shared';
 import { type DatasetProxy, getEntityForDataset, ModelRun } from '@we/entities';
@@ -197,7 +198,7 @@ export interface InterpretationRuntime {
   watchConversation: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
   /** Stop it. Safe when none was registered. */
   unwatchConversation: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
-  /** The extraction slice of the module host services — publish with `provideModuleHostServices`. */
+  /** The extraction slice of the module host services — lent by the interpretation store, registered by the composition. */
   services: ModuleHostServices;
 }
 

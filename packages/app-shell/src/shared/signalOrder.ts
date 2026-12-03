@@ -30,61 +30,63 @@
  *
  * That the tick is injectable is not a testing convenience — it is the only way to assert the
  * difference between those two cases without a renderer.
- */
-
-/** Everything settled, by record. */
-const settled = new Map<string, string[]>();
-
-/**
- * How many times each record has been asked about.
  *
- * A release compares this against what it was when the release was requested. Unchanged means
- * nobody wanted it in the meantime, which is what tells a record left behind from one whose row was
- * torn down and rebuilt around it.
+ * One per composition, made where the app makes its host state: two compositions in one process
+ * draw different records and forget them on different space changes, so neither holds the other's.
  */
-const touches = new Map<string, number>();
 
-let schedule: (run: () => void) => void = queueMicrotask;
+/** The orders held, and what is asked of them. */
+export type SignalOrder = ReturnType<typeof createSignalOrder>;
 
-const touch = (record: string) => touches.set(record, (touches.get(record) ?? 0) + 1);
-
-export const signalOrder = {
-  /** The order settled for this record, or undefined where none is. */
-  held: (record: string): string[] | undefined => {
-    touch(record);
-    return settled.get(record);
-  },
-
-  /** Note the order this record's reactions are being drawn in. */
-  settle: (record: string, ids: string[]): void => {
-    touch(record);
-    settled.set(record, ids);
-  },
+/** Deferred releases run through `schedule`: a microtask unless a test says otherwise. */
+export function createSignalOrder(schedule: (run: () => void) => void = queueMicrotask) {
+  /** Everything settled, by record. */
+  const settled = new Map<string, string[]>();
 
   /**
-   * Nothing is drawing this record any more — forget its order, unless that turns out to be untrue
-   * by the end of the tick.
+   * How many times each record has been asked about.
+   *
+   * A release compares this against what it was when the release was requested. Unchanged means
+   * nobody wanted it in the meantime, which is what tells a record left behind from one whose row was
+   * torn down and rebuilt around it.
    */
-  release: (record: string): void => {
-    const asked = touches.get(record) ?? 0;
-    schedule(() => {
-      if ((touches.get(record) ?? 0) !== asked) return;
-      settled.delete(record);
-      touches.delete(record);
-    });
-  },
+  const touches = new Map<string, number>();
 
-  /** Forget everything — the space being left, or a test starting. */
-  reset: (): void => {
-    settled.clear();
-    touches.clear();
-  },
+  const touch = (record: string) => touches.set(record, (touches.get(record) ?? 0) + 1);
 
-  /** How many records are holding an order. For tests. */
-  size: (): number => settled.size,
+  return {
+    /** The order settled for this record, or undefined where none is. */
+    held: (record: string): string[] | undefined => {
+      touch(record);
+      return settled.get(record);
+    },
 
-  /** Run deferred releases through this instead of a microtask. For tests. */
-  scheduleWith: (run: (work: () => void) => void): void => {
-    schedule = run;
-  },
-};
+    /** Note the order this record's reactions are being drawn in. */
+    settle: (record: string, ids: string[]): void => {
+      touch(record);
+      settled.set(record, ids);
+    },
+
+    /**
+     * Nothing is drawing this record any more — forget its order, unless that turns out to be untrue
+     * by the end of the tick.
+     */
+    release: (record: string): void => {
+      const asked = touches.get(record) ?? 0;
+      schedule(() => {
+        if ((touches.get(record) ?? 0) !== asked) return;
+        settled.delete(record);
+        touches.delete(record);
+      });
+    },
+
+    /** Forget everything — the space being left. */
+    reset: (): void => {
+      settled.clear();
+      touches.clear();
+    },
+
+    /** How many records are holding an order. For tests. */
+    size: (): number => settled.size,
+  };
+}

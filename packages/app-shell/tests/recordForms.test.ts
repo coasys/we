@@ -65,6 +65,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           canvas,
           contentHome: (c) => c,
           images: createTestPlatform().images,
+          randomId: () => crypto.randomUUID(),
         });
       }),
     );

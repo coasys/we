@@ -282,6 +282,22 @@ describe.each(hosts)('the editor store under %s', (_name, host) => {
     expect(store.canUndo()).toBe(false);
   });
 
+  it('numbers and dates its own chat, whatever another editor in the process has said', () => {
+    platform = createTestPlatform({ now: () => Date.UTC(2026, 0, 2) });
+    const first = mount();
+    first.store.onSchemaEdit('{ not json');
+    first.store.onSchemaEdit('{ not json either');
+    platform = createTestPlatform({ now: () => Date.UTC(2026, 5, 7) });
+    const second = mount();
+    second.store.onSchemaEdit('{ not json');
+
+    const [said] = second.store.messages().slice(-1);
+    // Counted from the start of its own chat, not from where the first editor's had got to.
+    expect(said.id).toBe(first.store.messages().at(-2)?.id);
+    expect(said.createdAt).toBe('2026-06-07T00:00:00.000Z');
+    expect(first.store.messages().at(-1)?.createdAt).toBe('2026-01-02T00:00:00.000Z');
+  });
+
   it('applies the code panel’s JSON and saves it, and says so when it does not parse', async () => {
     const { store, live, saved } = mount();
     store.onSchemaEdit('{ not json');

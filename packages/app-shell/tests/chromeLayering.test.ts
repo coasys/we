@@ -18,7 +18,7 @@ import { chromeRail, sidebar } from '@we/template-shell';
 import { zIndex } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
-import { PANEL_LAYER_BASE } from '../src/shared/dockGeometry';
+import { PANEL_LAYER_BASE } from '../src/shared/kernels/dockLayout';
 import { dockFrame } from '../src/shared/registries/dockRegistry';
 
 /** The `props` of the first node in a tree carrying every named prop. */

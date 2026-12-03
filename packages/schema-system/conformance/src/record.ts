@@ -29,7 +29,7 @@ import {
   walkExpr,
 } from '@we/expressions';
 
-import { resolvePlacement } from '../../../app-shell/src/shared/dockGeometry.ts';
+import { resolvePlacement } from '../../../app-shell/src/shared/kernels/dockLayout.ts';
 import { activePanels } from '../../../app-shell/src/shared/panelScope.ts';
 import { hostSourceBag } from '../../../app-shell/src/shared/sources/index.ts';
 import {

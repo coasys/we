@@ -15,6 +15,12 @@
  * main line first, so a lane is a run of states the order already holds together. A definition that
  * does not read back as lanes and compile to itself — another app's, or one hand-written — is shown
  * as it is and not offered for editing as lanes (`fits: false`).
+ *
+ * A kernel: data in, data out — no stores, no reactivity — so a second host reads lanes out of a stored
+ * definition, compiles them back and draws a record's walk the same way, against the recorded vectors
+ * beside this file (`vectors/workflowLanes.json`), or runs it as is. Its entry points are
+ * {@link toDefinition}, {@link toLanes}, {@link finalStates} and {@link walkOf}; how the steps are
+ * labelled and their requirements worded is `workflowViews.ts`, which reads these.
  */
 import type { WorkflowDefinition, WorkflowState, WorkflowTransition } from '@we/backend-shared';
 

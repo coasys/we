@@ -1,14 +1,14 @@
 /**
  * The dock kernel's answers as a web renderer draws them. Part of `ShellStore` — see `../ShellStore.ts`.
  *
- * The kernel (`dockGeometry.ts`) answers in geometry: pixels as numbers, a panel's paint order as a
+ * The kernel (`kernels/dockLayout.ts`) answers in geometry: pixels as numbers, a panel's paint order as a
  * rank. That is what a host drawing natively, on a canvas or in a terminal can use as it is. The
  * shell's frames are drawn by templates in a page, which bind `top`, `width` and `zIndex` as CSS, so
  * the store hands them this: each length as `<n>px`, each rank as a z-index above
  * `PANEL_LAYER_BASE`. Formatted once here, beside the store members that publish it, so the kernel
  * never learns what a stylesheet is and no template parses a number back out of a string.
  */
-import { type DockGeometry, type DropSlot, PANEL_LAYER_BASE } from '../../dockGeometry';
+import { type DockGeometry, type DropSlot, PANEL_LAYER_BASE } from '../../kernels/dockLayout';
 
 /** The fields of a box the kernel answers in pixels. */
 const LENGTHS = [

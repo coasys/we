@@ -168,7 +168,14 @@ const modules = new Map<string, RegisteredModule>();
  * has not wired it hands every module its declared defaults. Read at *call* time, not at
  * registration: a module store is built once at boot and the space it is in changes all day.
  */
-let readSettings: (group: string) => Record<string, SettingValue> = () => ({});
+type SettingsReader = (group: string) => Record<string, SettingValue>;
+/*
+  Every reader provided and not yet taken back, oldest first; the newest is the one asked. A stack
+  because more than one composition can be alive in a process and they do not end in the order they
+  began: one ending takes back its own reader and leaves a newer one's in place.
+*/
+const settingsReaders: SettingsReader[] = [];
+const readSettings: SettingsReader = (group) => settingsReaders[settingsReaders.length - 1]?.(group) ?? {};
 
 /**
  * Wrap a module's chrome so it only renders where the community has the module turned on.
@@ -671,12 +678,18 @@ export const moduleRegistry = {
   },
 
   /**
-   * Say what each module's settings resolve to. Returns a function that takes it back.
+   * Say what each module's settings resolve to. Returns a function that takes it back — this reader
+   * and no other, so a newer one provided meanwhile stays the one asked.
    */
-  provideSettings(reader: (group: string) => Record<string, SettingValue>): () => void {
-    readSettings = reader;
+  provideSettings(reader: SettingsReader): () => void {
+    settingsReaders.push(reader);
+    let provided = true;
     return () => {
-      if (readSettings === reader) readSettings = () => ({});
+      // Once: a second call must not take back another provision of the same reader.
+      if (!provided) return;
+      provided = false;
+      const at = settingsReaders.lastIndexOf(reader);
+      if (at >= 0) settingsReaders.splice(at, 1);
     };
   },
 

@@ -1989,12 +1989,6 @@
       "group": "library",
       "kind": "action"
     },
-    "themeStore.provideTemplates": {
-      "wiring": true
-    },
-    "themeStore.provideSpaceAppearance": {
-      "wiring": true
-    },
     "themeStore.themeOverrideOptions": {
       "group": "appearance",
       "kind": "state"
@@ -2344,9 +2338,6 @@
     "templateStore.toggleInstalled": {
       "group": "library",
       "kind": "action"
-    },
-    "templateStore.provideSpaceAppearance": {
-      "wiring": true
     },
     "templateStore.templateOverrideOptions": {
       "group": "appearance",
