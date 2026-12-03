@@ -5,6 +5,8 @@ import {
   cardShape,
   childCounts,
   DEFAULT_CANVAS_VIEW as D,
+  SIZE_STEPS,
+  sizeStep,
   toggleCollapsed,
   type ViewCard,
   visibleCards,
@@ -31,9 +33,25 @@ describe('canvas view', () => {
     expect(cardShape(1e9, D).width).toBe(360);
   });
 
+  it('snaps a card to one of four sizes, and its content scale with it', () => {
+    const scales = new Set([1, 2, 3, 5, 8, 20, 100, 1e6].map((w) => cardShape(w, D).scale));
+    for (const s of scales) expect(SIZE_STEPS).toContain(s);
+    expect(sizeStep(0)).toBe(1);
+    expect(sizeStep(1e9)).toBe(2);
+    // Monotone: more weight never draws a smaller card.
+    let last = 0;
+    for (let w = 0; w < 500; w++) {
+      expect(sizeStep(w)).toBeGreaterThanOrEqual(last);
+      last = sizeStep(w);
+    }
+    const big = cardShape(1e9, D);
+    expect(big).toEqual({ form: 'card', width: 360, height: 270, scale: 2 });
+    expect(cardShape(0, D).scale).toBe(1);
+  });
+
   it('honours toggles', () => {
     expect(cardShape(0, { ...D, dots: false }).form).toBe('card');
-    expect(cardShape(50, { ...D, sizeByWeight: false })).toEqual({ form: 'card', width: 180, height: 135 });
+    expect(cardShape(50, { ...D, sizeByWeight: false })).toEqual({ form: 'card', width: 180, height: 135, scale: 1 });
     expect(cardShape(0, { ...D, signalWeight: 1 }).form).toBe('dot');
   });
 
