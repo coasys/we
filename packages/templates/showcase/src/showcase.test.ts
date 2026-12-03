@@ -543,10 +543,10 @@ describe('the workshop template’s call selection', () => {
     */
     const calls = JSON.stringify(workshop.meta?.panels?.find((panel) => panel.id === 'calls'));
 
-    expect(calls).toContain('spaceStore.deleteCollection');
+    expect(calls).toContain('ops.core.deletePost');
     expect(calls).not.toContain('Delete this call?');
     // The row's own id, not a dialog's holding pen — there is no dialog in between any more.
-    expect(calls).toContain('"args":[{"$":"call.id"}]');
+    expect(calls).toContain('"args":[{"$":"{ post: call.id }"}]');
     /*
       Whether the deleted call was the one on screen is captured on the click, not asked afterwards:
       by the time the delete resolves the record is gone and the row with it, so an `onSuccess`
@@ -1279,13 +1279,12 @@ describe('the workshop’s key', () => {
     expect(key).toContain('recordStore.setSpaceTypeColor');
     expect(key).toContain('spaceSettings.currentSpace.id');
     expect(key).not.toContain('recordStore.setTypeColor');
-    expect(key).toContain('"$invoke":"spaceStore.updateTaskState"');
+    expect(key).toContain('"$invoke":"ops.core.updateTaskState"');
     expect(key).toContain('"$invoke":"shellStore.openSpaceSettings","args":["vocabulary"]');
     expect(key).toContain('spaceStore.offeredTaskStates');
-    // A state is addressed by slug, which is what lets one of the three virtual defaults be coloured
-    // at all: writing to it is the act that adopts it.
-    expect(key).toContain('"args":[{"$":"state.slug"},{"color":{"$":"event.detail"}}]');
-    expect(key).toContain('"args":[{"$":"state.slug"},{"color":""}]');
+    // A state is addressed by slug, which is what every task holding it stores.
+    expect(key).toContain('"args":[{"$":"{ slug: state.slug, color: event.detail }"}]');
+    expect(key).toContain('"args":[{"$":"{ slug: state.slug, color: \'\' }"}]');
     // Naming a state is Settings' business; the key only ever changes one that exists.
     expect(key).not.toContain('createTaskState');
     // The same picker the vocabulary uses, tokens first, on every row of the key: the three canvas
@@ -1555,7 +1554,7 @@ describe('the workshop’s canvas', () => {
   it('opens a note in the composer on a double-click, and only a note', () => {
     expect(canvas).toContain("'node-double-click'");
     expect(canvas).toContain(`"onNodeDoubleClick":{"$if":{"condition":{"$":"event.recordType == 'CollectionBlock'"}`);
-    expect(canvas).toContain('"$invoke":"spaceStore.updatePost","args":[{"$":"note.id"},{"$":"arg"}]');
+    expect(canvas).toContain('"post":{"$":"note.id"}');
     expect(canvas).toContain("local.inspectingType == 'CollectionBlock'");
   });
 
@@ -1681,7 +1680,8 @@ describe('the workshop’s people', () => {
 
   it('puts who is on each card on the kanban, with a filter', () => {
     const kanban = route('/kanban');
-    expect(kanban).toContain('"$invoke":"spaceStore.setInvolvement"');
+    expect(kanban).toContain('"$invoke":"ops.core.setOwnInvolvement"');
+    expect(kanban).toContain('"$invoke":"ops.core.setInvolvement"');
     expect(kanban).toContain('"syncParam":"who"');
     expect(kanban).toContain('Group by person');
     // Where a card came from is a mark and a hovercard line, never the author's name on its face.
@@ -1897,7 +1897,13 @@ describe('the workshop inspector’s people', () => {
 
   it('names everyone on the selected record by part, with the card’s own picker', () => {
     expect(inspector).toContain('involvementMenu({ node: row.id');
-    expect(inspector).toContain('"$invoke":"spaceStore.setInvolvement"');
+    expect(inspector).toContain('"$invoke":"ops.core.setOwnInvolvement"');
+    expect(inspector).toContain('"$invoke":"ops.core.setInvolvement"');
+    // A task's state is asked for through the task workflow, never written raw.
+    expect(inspector).toContain("field.vocabulary == 'taskState'");
+    expect(inspector).toContain(
+      '"$invoke":"workflowStore.moveRecord","args":["TaskStates",{"$":"navigation.params.card"},{"$":"{ to: event.detail }"}]',
+    );
     // Your own answer is withdrawn, never somebody else's.
     expect(inspector).toContain('"$invoke":"ops.core.respond","args":[{"node":{"$":"row.id"}}]');
     expect(inspector).toContain('!holder.reflexive || holder.did in identity.ownDids');

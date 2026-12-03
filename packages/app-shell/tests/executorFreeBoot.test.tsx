@@ -288,6 +288,7 @@ import { solidLiveTemplates } from '../src/frameworks/solid/stores/liveTemplate'
 import { agentDataKernel } from '../src/shared/agentData';
 import { NO_STARTER } from '../src/shared/bundles/bundleStarter';
 import { startBoot } from '../src/shared/composeStores';
+import { createFileTable } from '../src/shared/fileTable';
 import { createModuleStoreDeps, provideModuleHostServices } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
 import { decideSafeMode } from '../src/shared/safeMode';
@@ -387,7 +388,7 @@ function mountShell(): Stores {
       sessionStore,
       datasetStore,
       shapeStore,
-      platform,
+      files: createFileTable(platform),
     });
     const { store: profileStore, lends: profileLends } = createProfileStore({
       reactivity: solidReactivity,
@@ -483,6 +484,7 @@ function mountShell(): Stores {
     onCleanup(moduleRegistry.provideSettings(lends.moduleSettings));
     onCleanup(registerEntityWriteCheck(lends.writeCheck));
     onCleanup(registerIdentityDomain(lends.identityDomain));
+    for (const [name, steps] of Object.entries(lends.hostSteps)) onCleanup(testOperations.hostSteps(name, steps));
     startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
     Object.assign(out, {
       profiles: profileStore,
@@ -499,6 +501,25 @@ function mountShell(): Stores {
   render(() => <Shell />);
   return out;
 }
+
+/**
+ * A core operation invoked as Settings invokes one: in the space named by its dataset id, as the
+ * signed-in agent, a failure said once.
+ */
+const core = async (stores: Stores, name: string, args: Record<string, unknown>, uuid?: string) => {
+  const dataset = uuid
+    ? stores.datasets.datasets().find((d) => d.id === uuid)?.handle
+    : stores.datasets.currentDataset()?.handle;
+  const invoker = stores.session.me()?.did;
+  if (!dataset || !invoker) throw new Error('nothing to invoke in');
+  return testOperations.invoke(`core.${name}`, args, {
+    dataset,
+    invoker,
+    notify: (message) => toastService.error(message),
+  });
+};
+/** The space record of a dataset this agent holds, as a row of the spaces list names it. */
+const recordOf = (stores: Stores, uuid: string) => stores.spaces.mySpaces().find((s) => s.uuid === uuid)!.id;
 
 /** A post written as this agent, through `core.createPost`, as the composer writes one. */
 const composed = async (handle: unknown, blocks: ContentInput, kind: string) => ({
@@ -1864,7 +1885,7 @@ describe('dataset lifecycle through the real stores', () => {
     await vi.waitFor(() => expect(stores.spaces.currentSpace()?.uuid).toBe(uuid));
     const shownBefore = stores.spaces.currentSpace();
 
-    await stores.spaces.setThreadMode('flat', uuid);
+    await core(stores, 'setThreadMode', { space: recordOf(stores, uuid), mode: 'flat' }, uuid);
 
     const held = stores.spaces.mySpaces().find((s) => s.uuid === uuid);
     expect(held?.threadMode).toBe('flat');
@@ -1875,22 +1896,20 @@ describe('dataset lifecycle through the real stores', () => {
     expect(stored?.threadMode).toBe('flat');
   }, 10000);
 
-  it('says so, and changes nothing on screen, when a space setting cannot be stored', async () => {
+  it('says so, and draws nothing, when a space setting is refused', async () => {
     const stores = mountShell();
     await ready(stores);
     await stores.spaces.createSpace('Failing Space', '', 'personal', 'hidden');
     const uuid = (await lifecycle.list()).find((d) => d.name === 'Failing Space')!.id;
     await vi.waitFor(() => expect(stores.spaces.mySpaces().some((s) => s.uuid === uuid)).toBe(true));
     const refused = vi.spyOn(toastService, 'error');
-    const update = vi
-      .spyOn(getEntity('Space') as unknown as { update: (...a: unknown[]) => Promise<unknown> }, 'update')
-      .mockRejectedValueOnce(new Error('disk full'));
     try {
-      await expect(stores.spaces.setThreadMode('flat', uuid)).rejects.toThrow('disk full');
-      expect(refused).toHaveBeenCalledWith('Could not save this change for the space.');
-      expect(stores.spaces.mySpaces().find((s) => s.uuid === uuid)?.threadMode).not.toBe('flat');
+      await expect(
+        core(stores, 'setThreadMode', { space: recordOf(stores, uuid), mode: 'deep' }, uuid),
+      ).rejects.toMatchObject({ code: 'notAMode' });
+      expect(refused).toHaveBeenCalledWith('A conversation here is either flat or fractal.');
+      expect(stores.spaces.mySpaces().find((s) => s.uuid === uuid)?.threadMode).not.toBe('deep');
     } finally {
-      update.mockRestore();
       refused.mockRestore();
     }
   }, 10000);
@@ -3164,7 +3183,7 @@ describe('following a space from the rows its live queries push', () => {
     expect(orderReads()).toEqual([]);
 
     const reversed = [...slugs].reverse();
-    await stores.spaces.reorderTaskStates(reversed);
+    await core(stores, 'reorderTaskStates', { space: stores.spaces.currentSpace()!.id, slugs: reversed });
     await vi.waitFor(() => expect(stores.spaces.taskStates().map((s) => s.slug)).toEqual(reversed));
     expect(orderReads()).toEqual([]);
     spaceReads!.mockRestore();
@@ -4299,8 +4318,11 @@ describe('what a collection interprets', () => {
     expect(stores.spaces.canSetInterpretationFor(call.id)).toBe(true);
 
     const refused = vi.spyOn(toastService, 'error');
-    await stores.spaces.setAutoInterpretFor(root, false);
-    expect(refused).toHaveBeenCalled();
+    // Refused by the operation itself, for every caller, in its own words.
+    await expect(stores.spaces.setAutoInterpretFor(root, false)).rejects.toMatchObject({ code: 'notAdmin' });
+    expect(refused).toHaveBeenCalledWith(
+      'Only whoever administers this space can change how its own conversation is interpreted.',
+    );
     // Refused before anything was written.
     expect((await stored(handle, root)).autoExtract).toBe(true);
 
@@ -4312,10 +4334,10 @@ describe('what a collection interprets', () => {
 
   /*
     Two switches each add one class to the list the record holds when the write is made
-    (`setSpaceInterpretationTarget`). Nightly V5 turned Decision on, saw that write stored, then
-    turned Task on and read back a list that had Task and not Decision: the second write had taken
-    the list from a copy that was out of date (we#608). The operations are held here and the older
-    one is released last.
+    (`setSpaceInterpretation`). Nightly V5 turned Decision on, saw that write stored, then turned
+    Task on and read back a list that had Task and not Decision: the second write had taken the list
+    from a copy that was out of date (we#608). The operations are held here and the older one is
+    released last.
   */
   it('keeps every class two overlapping extraction switches turned on, even when the older write finishes last', async () => {
     const stores = mountShell();
@@ -4327,7 +4349,7 @@ describe('what a collection interprets', () => {
     const writes: { released: boolean; release: () => void }[] = [];
     const invoke = testOperations.invoke.bind(testOperations);
     const spy = vi.spyOn(testOperations, 'invoke').mockImplementation(async (...args: Parameters<typeof invoke>) => {
-      if (args[0] !== 'core.setSpaceInterpretationTarget') return invoke(...args);
+      if (args[0] !== 'core.setSpaceInterpretation') return invoke(...args);
       await new Promise<void>((resolve) => {
         const write = {
           released: false,
@@ -4341,9 +4363,11 @@ describe('what a collection interprets', () => {
       return invoke(...args);
     });
 
+    // Both pressed before either landed, and the newer one let through first.
+    const space = stores.spaces.currentSpace()!.id;
     const saving = Promise.all([
-      stores.spaces.setInterpretationTarget('Decision', true),
-      stores.spaces.setInterpretationTarget('Task', true),
+      core(stores, 'setSpaceInterpretation', { space, entity: 'Decision', on: true }),
+      core(stores, 'setSpaceInterpretation', { space, entity: 'Task', on: true }),
     ]).then(
       () => ({}),
       (error: unknown) => ({ error }),
@@ -4393,8 +4417,12 @@ describe('what a collection interprets', () => {
     await vi.waitFor(() => expect(looksFor(k, before.id, 'TaskBlock')).toBe(true));
 
     // The community changes its defaults.
-    await stores.spaces.setAutoInterpret(false);
-    await stores.spaces.setInterpretationTarget('TaskBlock', false);
+    await core(stores, 'setSpaceInterpretation', { space: stores.spaces.currentSpace()!.id, autoInterpret: false });
+    await core(stores, 'setSpaceInterpretation', {
+      space: stores.spaces.currentSpace()!.id,
+      entity: 'TaskBlock',
+      on: false,
+    });
     await vi.waitFor(() => expect(stores.spaces.currentSpace()?.autoInterpret).toBe(false));
 
     const after = await CollectionBlock.create(
@@ -4472,8 +4500,12 @@ describe('what a collection interprets', () => {
 
     // Elsewhere's answers differ on both counts — off for the space, events for the list.
     await enterSpace(stores, 'Elsewhere');
-    await stores.spaces.setAutoInterpret(false);
-    await stores.spaces.setInterpretationTarget('TaskBlock', false);
+    await core(stores, 'setSpaceInterpretation', { space: stores.spaces.currentSpace()!.id, autoInterpret: false });
+    await core(stores, 'setSpaceInterpretation', {
+      space: stores.spaces.currentSpace()!.id,
+      entity: 'TaskBlock',
+      on: false,
+    });
     provideModuleHostServices({
       datasetByUri: (uri) => stores.datasets.datasets().find((d) => d.id === uri || d.sharedUri === uri)?.handle,
     });
@@ -4525,7 +4557,7 @@ describe('what a collection interprets', () => {
     await ready(stores);
     await enterSpace(stores, 'Here');
     const a = stores.datasets.currentDataset()!.id;
-    await stores.spaces.setAutoInterpret(true);
+    await core(stores, 'setSpaceInterpretation', { space: stores.spaces.currentSpace()!.id, autoInterpret: true });
 
     await enterSpace(stores, 'Elsewhere');
     provideModuleHostServices({
@@ -4806,7 +4838,11 @@ describe('what a collection interprets', () => {
 
     // Elsewhere starts calls on events; the pass that follows must still ask for Here's tasks.
     await enterSpace(stores, 'Elsewhere');
-    await stores.spaces.setInterpretationTarget('TaskBlock', false);
+    await core(stores, 'setSpaceInterpretation', {
+      space: stores.spaces.currentSpace()!.id,
+      entity: 'TaskBlock',
+      on: false,
+    });
     const b = stores.datasets.currentDataset()!.id;
     await stores.spaces.navigateToSpace(a);
     await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
@@ -4893,8 +4929,12 @@ describe('what a collection interprets', () => {
 
       // Elsewhere answers every one of the exported fields differently.
       await enterSpace(stores, 'Moved to');
-      await stores.spaces.setAutoInterpret(false);
-      await stores.spaces.setInterpretationTarget('TaskBlock', false);
+      await core(stores, 'setSpaceInterpretation', { space: stores.spaces.currentSpace()!.id, autoInterpret: false });
+      await core(stores, 'setSpaceInterpretation', {
+        space: stores.spaces.currentSpace()!.id,
+        entity: 'TaskBlock',
+        on: false,
+      });
       const b = stores.datasets.currentDataset()!.id;
       await stores.spaces.navigateToSpace(a);
       await vi.waitFor(() => expect(stores.datasets.currentDataset()?.id).toBe(a));
@@ -5462,8 +5502,26 @@ describe('what a collection interprets', () => {
 
 // ── Responses, filed and deleted ──────────────────────────────────────────────
 
+/**
+ * A post written the way the composer writes one — `core.createPost`, as the person signed in — in the
+ * collection named, the space's own by default, or in response to a record.
+ */
+function writeAs(
+  stores: Stores,
+  handle: never,
+  text: string,
+  where: { kind?: string; container?: string; respondsTo?: string } = {},
+) {
+  const document = [{ _type: 'block', style: 'normal', children: [{ _type: 'span', text }] }] as ContentInput;
+  return writePost(handle, document, {
+    invoker: stores.session.me()!.did!,
+    kind: where.kind ?? 'post',
+    ...(where.respondsTo ? { respondsTo: where.respondsTo } : { container: where.container ?? stores.spaces.root() }),
+  });
+}
+
 describe('a post and what was said under it', () => {
-  it('a delete takes the replies, at any depth, and leaves a call about it', async () => {
+  it('taking back a post leaves the replies to it, and a call about it, where they are', async () => {
     registerCoreBlocks();
     const stores = mountShell();
     await ready(stores);
@@ -5473,20 +5531,11 @@ describe('a post and what was said under it', () => {
     await vi.waitFor(() => expect(stores.spaces.root()).not.toBe(''));
     const handle = ref.handle as never;
     const root = stores.spaces.root();
-    const doc = (text: string) => [{ _type: 'block', style: 'normal', children: [{ _type: 'span', text }] }];
 
     // A post, a reply, a reply to the reply — written the way the discussion writes them.
-    const post = (await stores.spaces.createPost(doc('the post')))!;
-    const reply = (await stores.spaces.createPost(doc('a reply'), {
-      kind: 'reply',
-      parentId: post,
-      relation: 'responses',
-    }))!;
-    const nested = (await stores.spaces.createPost(doc('and another'), {
-      kind: 'reply',
-      parentId: reply,
-      relation: 'responses',
-    }))!;
+    const post = await writeAs(stores, handle, 'the post');
+    const reply = await writeAs(stores, handle, 'a reply', { kind: 'reply', respondsTo: post });
+    const nested = await writeAs(stores, handle, 'and another', { kind: 'reply', respondsTo: reply });
     // And a call held about the post — a response too, threaded the same way.
     const call = await CollectionBlock.create(
       handle,
@@ -5511,14 +5560,19 @@ describe('a post and what was said under it', () => {
     expect(before).toContain(post);
     for (const id of [reply, nested, call.id]) expect(before).not.toContain(id);
 
-    await stores.spaces.deleteCollection(post);
+    const [block] = (await row(post))?.children ?? [];
+    await runOperation(
+      'core.deletePost',
+      { post, parts: [{ entity: 'TextBlock', id: block }] },
+      { dataset: handle, invoker: stores.session.me()!.did! },
+    );
 
     expect(await row(post)).toBeNull();
-    expect(await row(reply)).toBeNull();
-    expect(await row(nested)).toBeNull();
     // Nothing left pointing at the post from where it lived.
     expect((await row(root))?.children ?? []).not.toContain(post);
-    // The call is a conversation of its own, and outlives what it was about.
+    // What was said under it is its sayers': a reply is never taken with the post it answered.
+    expect(await row(reply)).not.toBeNull();
+    expect(await row(nested)).not.toBeNull();
     expect(await row(call.id)).not.toBeNull();
   }, 15000);
 });
@@ -5528,7 +5582,6 @@ describe('a post and what was said under it', () => {
   surfaces that ask "what was said in this room" derive the answer from the subject.
 */
 describe('where a response was said', () => {
-  const doc = (text: string) => [{ _type: 'block', style: 'normal', children: [{ _type: 'span', text }] }];
   const row = async (handle: never, id: string) =>
     (await CollectionBlock.findOne(handle, { where: { id } } as never)) as unknown as {
       thread?: string[];
@@ -5559,16 +5612,12 @@ describe('where a response was said', () => {
       { kind: 'channel', mode: 'feed' } as never,
       { parent: { id: stores.spaces.root(), relation: 'children', entity: 'CollectionBlock' } } as never,
     );
-    const post = (await stores.spaces.createPost(doc('the post'), { parentId: channel.id }))!;
+    const post = await writeAs(stores, handle, 'the post', { container: channel.id });
 
     // This member reads the channel, then somebody comments on the post.
     await stores.spaces.markRead(channel.id);
     await new Promise((resolve) => setTimeout(resolve, 10));
-    const comment = (await stores.spaces.createPost(doc('a comment'), {
-      kind: 'reply',
-      parentId: post,
-      relation: 'responses',
-    }))!;
+    const comment = await writeAs(stores, handle, 'a comment', { kind: 'reply', respondsTo: post });
 
     // In the post's thread, and a child of nothing: the channel holds the post alone.
     await vi.waitFor(async () => expect((await row(handle, post))?.thread ?? []).toEqual([comment]));
@@ -5596,7 +5645,7 @@ describe('where a response was said', () => {
       { parent: { id: root, relation: 'children', entity: 'CollectionBlock' } } as never,
     );
     // A call held about a post is a response to the post — in its thread, and a child of nothing.
-    const post = (await stores.spaces.createPost(doc('the post')))!;
+    const post = await writeAs(stores, handle, 'the post');
     const about = await CollectionBlock.create(
       handle,
       { kind: 'call', mode: 'feed', title: 'About the post' } as never,

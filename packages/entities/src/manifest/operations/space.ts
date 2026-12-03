@@ -1,5 +1,6 @@
 import type { OperationDefinition, OperationParam, OperationStep } from '@we/backend-shared';
 
+import { LEGACY_INTERPRETATION_TARGETS } from '../../utils/collectionInterpretation';
 import { InvolvementType } from '../InvolvementType';
 import { TaskState } from '../TaskState';
 
@@ -126,6 +127,49 @@ const settingWritten = (settings: string) => {
   return `count(keys(${group})) > 0 ? put(${settings}, group, ${group}) : pick(${settings}, without(keys(${settings}), group))`;
 };
 
+/*
+  What moving work into a state asks for — its approvals, whose approval counts, what must be there
+  first — decides whether a move needs agreement at all. So only whoever administers the space may
+  change it: under a policy where every member may edit anything, a member could otherwise lower a
+  state's approvals, move their task, and put them back. The host's write check holds that for every
+  write; it is checked here too, inside the operation, so the operation says why before anything is
+  tried, and a host running it with no such check holds the rule as well. Reading the grants is
+  allowed; an operation never writes them.
+
+  A grant names a person, and the invoker is the key they speak from, so this holds where a person is
+  one key.
+*/
+const ADMIN_ONLY = { notAdmin: 'Only whoever administers this space can change what moving work needs.' };
+
+/*
+  The same pair guards what is interpreted in the space's own conversation — the messages typed
+  outside any call, which are the whole community's. Interpreting them sends members' words to a
+  model, so whether that happens, there and by default, is whoever administers the space's to decide;
+  a call's own participants decide for their call.
+*/
+const ADMIN_ONLY_INTERPRETING = {
+  notAdmin: 'Only whoever administers this space can change how its own conversation is interpreted.',
+};
+
+/** The invoker's standing grants of `admin`, and the check refusing an invoker with none. */
+const adminOnly = (when?: string): OperationStep[] => [
+  {
+    find: { as: 'adminGrants', entity: 'RoleGrant', where: { role: 'admin', agent: { $: 'invoker' } } },
+    ...(when ? { when: { $: when } } : {}),
+  },
+  {
+    check: { condition: { $: 'adminGrants.exists(g, !g.revokedAt)' }, error: 'notAdmin' },
+    ...(when ? { when: { $: when } } : {}),
+  },
+];
+
+/** The states a board reads a new state's column against: see `createTaskState`. */
+const ORDERED = '((space ? spaces.find(s, s.id == space) : first(spaces)).taskStates ?? [])';
+const BOARD_STATES = `concat(${ORDERED}.map(id, known.find(s, s.id == id)), known.filter(s, !(s.id in ${ORDERED}))).filter(s, s && !s.retired && s.id != made.id).map(s, { slug: s.slug, name: s.name }).concat([{ slug: made.slug, name: made.name }])`;
+
+/** Whether an update of a state is given anything about what moving into it asks for. */
+const CHANGES_AGREEMENT = '(approvals ?? approverKind ?? evidence ?? null) != null';
+
 const spaceParam: OperationParam = { type: 'string', required: true, description: 'The space record’s id.' };
 const uuidParam: OperationParam = { type: 'string', required: true, description: 'The space’s dataset id.' };
 const fallbackParam: OperationParam = {
@@ -136,6 +180,12 @@ const fallbackParam: OperationParam = {
 
 /** The space's own record, read once, for a setting worked out from what it holds now. */
 const findSpace: OperationStep = { find: { as: 'record', entity: 'Space', where: { id: { $: 'space' } }, one: true } };
+
+/** Whether a space-interpretation change says whether new conversations are interpreted. */
+const GIVES_AUTO_INTERPRET = 'autoInterpret == true || autoInterpret == false';
+
+/** The models a new conversation looks for, with one turned on or off. */
+const SPACE_TARGETS = toggled('(record.extractionTargets ?? fallback ?? [])', 'entity', 'on == true');
 
 /** A stored list, or the fallback when the space has not decided (an empty list is a decision). */
 const decided = (field: string) => `record.${field} ?? fallback ?? []`;
@@ -158,8 +208,12 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
 
   createTaskState: {
     description:
-      'Name a state this community’s work moves through, refused when the space already has one by that name.',
+      'Name a state this community’s work moves through, refused when the space already has one by that name. The space’s own board, when it has one, gains a column for it.',
     params: {
+      space: {
+        type: 'string',
+        description: 'The space record’s id; absent, the one space the dataset holds.',
+      },
       name: { type: 'string', required: true, description: 'What the state is called.' },
       semantic: { type: 'string', description: `What it counts as, one of ${TASK_SEMANTICS}; open when not given.` },
       ...stateFields,
@@ -183,12 +237,42 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
           },
         },
       },
+      /*
+        The space's own board — the one whose job is to show all the work — gains a column for the
+        state in the same act, so it never lags the vocabulary. Boards people made are left alone:
+        theirs offer the column from Unplaced when work in the state turns up there. The states go
+        in the community's order (`Space.taskStates`), then any it has not placed, withdrawn ones
+        left out, and the new one last.
+      */
+      {
+        find: {
+          as: 'marks',
+          entity: 'SpaceLandmark',
+          where: { name: 'board' },
+          order: { createdAt: 'desc' },
+          limit: 1,
+        },
+      },
+      { find: { as: 'spaces', entity: 'Space' } },
+      { find: { as: 'known', entity: 'TaskState' } },
+      {
+        call: {
+          operation: 'core.addStateColumn',
+          args: {
+            board: { $: 'first(marks).node' },
+            slug: { $: 'made.slug' },
+            name: { $: 'made.name' },
+            states: { $: BOARD_STATES },
+          },
+        },
+        when: { $: 'count(marks) > 0' },
+      },
     ],
     returns: { $: 'made' },
   },
   updateTaskState: {
     description:
-      'Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.',
+      'Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.',
     params: {
       slug: { type: 'string', required: true, description: 'The state’s slug.' },
       name: { type: 'string', description: 'A new name; empty or absent keeps the old one.' },
@@ -204,9 +288,10 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       },
       evidence: { type: 'json', description: 'What must be there first, as the state stores it; empty clears it.' },
     },
-    errors: { unknownState: 'This space has no state by that slug.' },
+    errors: { unknownState: 'This space has no state by that slug.', ...ADMIN_ONLY },
     steps: [
       ...bySlug('TaskState', 'unknownState'),
+      ...adminOnly(CHANGES_AGREEMENT),
       editBySlug('TaskState', {
         icon: { $: 'icon' },
         color: { $: 'color' },
@@ -219,7 +304,8 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     ],
   },
   addTaskStateEvidence: {
-    description: 'Add one requirement to what a state asks to be there before work moves into it.',
+    description:
+      'Add one requirement to what a state asks to be there before work moves into it. Only whoever administers the space may.',
     params: {
       slug: { type: 'string', required: true, description: 'The state’s slug.' },
       requirement: {
@@ -228,9 +314,10 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
         description: 'One requirement as the state stores it: { entity, where?, via?, min? }.',
       },
     },
-    errors: { unknownState: 'This space has no state by that slug.' },
+    errors: { unknownState: 'This space has no state by that slug.', ...ADMIN_ONLY },
     steps: [
       ...bySlug('TaskState', 'unknownState'),
+      ...adminOnly(),
       ...onNamed((id) => [
         {
           update: {
@@ -243,14 +330,16 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     ],
   },
   removeTaskStateEvidence: {
-    description: 'Take one requirement, by its position, out of what a state asks to be there first.',
+    description:
+      'Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.',
     params: {
       slug: { type: 'string', required: true, description: 'The state’s slug.' },
       index: { type: 'number', required: true, description: 'Its position in the list, from 0.' },
     },
-    errors: { unknownState: 'This space has no state by that slug.' },
+    errors: { unknownState: 'This space has no state by that slug.', ...ADMIN_ONLY },
     steps: [
       ...bySlug('TaskState', 'unknownState'),
+      ...adminOnly(),
       ...onNamed((id) => {
         const kept = `concat(slice(${id}.evidence, 0, index), slice(${id}.evidence, index + 1))`;
         // None left is no requirement at all, stored as nothing rather than as an empty list.
@@ -344,6 +433,22 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       },
     ],
     returns: { $: 'made' },
+  },
+  /*
+    Retiring, never deleting, a kind of reaction. A reaction names its kind by record id, and every
+    template finds the kind by slug, so a deleted kind leaves every reaction given with it naming
+    nothing, counted by nothing; one made again with the same slug brings the id back but not what it
+    meant, so its old rows are read by a kind that may no longer mean what they were given as; and
+    sweeping up the reactions with it is one person removing everybody's, past undoing, and never
+    complete while a peer is offline. Retired, a kind stops being offered, still resolves by slug so
+    counts keep working, and brought back restores every reaction as it was, since none was removed.
+  */
+  setSignalTypeRetired: {
+    description:
+      'Withdraw a kind of reaction from use, or bring it back. Nothing anybody gave is touched: retired, it is no longer offered, and every reaction given with it still counts.',
+    params: retireParams('reaction'),
+    errors: { unknownType: 'This space has no reaction by that slug.' },
+    steps: [...bySlug('SignalType', 'unknownType'), editBySlug('SignalType', { retired: { $: 'retired' } })],
   },
   createRelationshipType: {
     description: 'Name a kind of connection between two records, refused when the space already has one by that name.',
@@ -533,17 +638,6 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     },
     ...spaceList('enabledModules', toggled(`(${decided('enabledModules')})`, 'module', 'on')),
   },
-  setSpaceInterpretationTarget: {
-    description:
-      'Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.',
-    params: {
-      space: spaceParam,
-      entity: { type: 'string', required: true, description: 'The model.' },
-      on: { type: 'boolean', required: true, description: 'Whether the model is wanted.' },
-      fallback: fallbackParam,
-    },
-    ...spaceList('extractionTargets', toggled(`(${decided('extractionTargets')})`, 'entity', 'on')),
-  },
   setViewEnabled: {
     description:
       'Add a section to the space, at the end, or take it out — for every member. Sections this host does not know stay where they are.',
@@ -638,7 +732,7 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
   },
   setCollectionInterpretation: {
     description:
-      'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.',
+      'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
     params: {
       collection: { type: 'string', required: true, description: 'The collection.' },
       autoExtract: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
@@ -646,8 +740,12 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       on: { type: 'boolean', description: 'Whether the model is wanted.' },
       fallback: { type: 'list', description: 'What the collection looks for while it holds no list of its own.' },
     },
+    errors: ADMIN_ONLY_INTERPRETING,
     steps: [
       { find: { as: 'record', entity: 'CollectionBlock', where: { id: { $: 'collection' } }, one: true } },
+      // The space's own collection is the whole community's: only whoever administers the space may change it.
+      { find: { as: 'owners', entity: 'Space' } },
+      ...adminOnly('owners.exists(o, o.root == collection)'),
       {
         update: { entity: 'CollectionBlock', id: { $: 'collection' }, fields: { autoExtract: { $: 'autoExtract' } } },
         when: { $: 'autoExtract == true || autoExtract == false' },
@@ -663,6 +761,126 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
         when: { $: 'entity' },
       },
     ],
+  },
+  setSpaceInterpretation: {
+    description:
+      'Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.',
+    params: {
+      space: spaceParam,
+      autoInterpret: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
+      entity: { type: 'string', description: 'A model to add or remove; absent leaves the list.' },
+      on: { type: 'boolean', description: 'Whether the model is wanted.' },
+      fallback: { type: 'list', description: 'What the space looks for while it holds no list of its own.' },
+    },
+    errors: ADMIN_ONLY_INTERPRETING,
+    // Each switch writes the whole list, worked out from the one before: two quick switches, one after the other.
+    serial: { $: "'interpretation ' + space" },
+    steps: [
+      findSpace,
+      ...adminOnly(GIVES_AUTO_INTERPRET),
+      {
+        update: { entity: 'Space', id: { $: 'space' }, fields: { autoInterpret: { $: 'autoInterpret' } } },
+        when: { $: GIVES_AUTO_INTERPRET },
+      },
+      {
+        update: { entity: 'Space', id: { $: 'space' }, fields: { extractionTargets: { $: SPACE_TARGETS } } },
+        when: { $: 'entity' },
+      },
+    ],
+    // What the space holds now, for the host to show where nothing follows the record live.
+    returns: {
+      $: `{ autoInterpret: ${GIVES_AUTO_INTERPRET} ? autoInterpret : record.autoInterpret, extractionTargets: entity ? ${SPACE_TARGETS} : record.extractionTargets }`,
+    },
+  },
+  setThreadMode: {
+    description:
+      'Say how deep conversations in the space may go: fractal, a reply to a reply to anything, or flat, one level. Nothing stored changes: threads already deeper stay drawn as they are.',
+    params: {
+      space: spaceParam,
+      mode: { type: 'string', required: true, description: 'fractal or flat.' },
+    },
+    errors: { notAMode: 'A conversation here is either flat or fractal.' },
+    steps: [
+      { check: { condition: { $: "mode in ['flat', 'fractal']" }, error: 'notAMode' } },
+      { update: { entity: 'Space', id: { $: 'space' }, fields: { threadMode: { $: 'mode' } } } },
+    ],
+  },
+  setTaskWorkflowRule: {
+    description:
+      'Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.',
+    params: {
+      space: spaceParam,
+      rule: { type: 'string', description: "'' for any move, 'next', or 'next-and-back'." },
+    },
+    errors: { ...ADMIN_ONLY, notARule: 'That is not a rule moves between states can follow.' },
+    steps: [
+      ...adminOnly(),
+      { check: { condition: { $: "(rule ?? '') in ['', 'next', 'next-and-back']" }, error: 'notARule' } },
+      // '' is the clear: any move.
+      { update: { entity: 'Space', id: { $: 'space' }, fields: { taskWorkflowRule: { $: "rule ?? ''" } } } },
+    ],
+  },
+  createSpace: {
+    description:
+      'Make a space’s own record in a new dataset, with its place, and the one collection everything top-level in it hangs off — so no space is ever without it.',
+    params: {
+      fields: {
+        type: 'object',
+        required: true,
+        description:
+          'The space’s record: { uuid, name, description?, discovery?, … }, with any settings it starts with.',
+      },
+      location: {
+        type: 'object',
+        description: '{ latitude, longitude, name?, city?, country?, countryCode? }, for where it is.',
+      },
+      input: {
+        type: 'boolean',
+        description:
+          'Whether the messages typed outside calls are interpreted as they grow; what the space starts new conversations with when not given.',
+      },
+    },
+    steps: [
+      { create: { as: 'made', entity: 'Space', fields: { $: 'fields' } } },
+      {
+        create: {
+          as: 'place',
+          entity: 'LocationBlock',
+          fields: {
+            latitude: { $: 'location.latitude' },
+            longitude: { $: 'location.longitude' },
+            name: { $: 'location.name' },
+            city: { $: 'location.city' },
+            country: { $: 'location.country' },
+            countryCode: { $: 'location.countryCode' },
+          },
+        },
+        when: { $: 'location' },
+      },
+      {
+        update: { entity: 'Space', id: { $: 'made.id' }, fields: { location: { $: 'place.id' } } },
+        when: { $: 'location' },
+      },
+      {
+        create: {
+          as: 'root',
+          entity: 'CollectionBlock',
+          /*
+            A feed: every member adds to it, so no one member's editor may reconcile it, and a
+            response to anything in it lives in it too. Interpreted as the space starts any new
+            conversation, unless told otherwise.
+          */
+          fields: {
+            kind: 'channel',
+            mode: 'feed',
+            autoExtract: { $: 'input ?? fields.autoInterpret ?? true' },
+            extractionTargets: { $: `fields.extractionTargets ?? ${listOf(LEGACY_INTERPRETATION_TARGETS)}` },
+          },
+        },
+      },
+      { update: { entity: 'Space', id: { $: 'made.id' }, fields: { root: { $: 'root.id' } } } },
+    ],
+    returns: { $: '{ space: made.id, root: root.id }' },
   },
   updateSpaceMeta: {
     description:
@@ -712,39 +930,6 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
         when: { $: 'location' },
       },
     ],
-  },
-  makeSpaceCollection: {
-    description:
-      'Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.',
-    params: {
-      space: spaceParam,
-      autoExtract: { type: 'boolean', description: 'Whether it is interpreted as it grows.' },
-      extractionTargets: { type: 'list', description: 'What it is interpreted for.' },
-    },
-    errors: { hasCollection: 'This space already has its collection.' },
-    steps: [
-      findSpace,
-      // Exactly one per space: a second would split the space's content between them.
-      { check: { condition: { $: '!record.root' }, error: 'hasCollection' } },
-      {
-        create: {
-          as: 'root',
-          entity: 'CollectionBlock',
-          /*
-            A feed: every member adds to it, so no one member's editor may reconcile it, and a
-            response to anything in it lives in it too.
-          */
-          fields: {
-            kind: 'channel',
-            mode: 'feed',
-            autoExtract: { $: 'autoExtract' },
-            extractionTargets: { $: 'extractionTargets' },
-          },
-        },
-      },
-      { update: { entity: 'Space', id: { $: 'space' }, fields: { root: { $: 'root.id' } } } },
-    ],
-    returns: { $: 'root.id' },
   },
 };
 

@@ -513,6 +513,46 @@ const OPERATIONS: Record<string, OperationDefinition> = {
     steps: [{ find: { as: 'tag', entity: 'Item', where: { kind: 'tag' }, one: true } }],
     returns: { $: 'tag.id' },
   },
+  placeAndMove: {
+    description: 'Places a record in a holder’s order, then moves it there from the holder it was in.',
+    params: {
+      from: { type: 'string' },
+      to: { type: 'string', required: true },
+      target: { type: 'string', required: true },
+      order: { type: 'list', required: true },
+    },
+    steps: [
+      { setRelation: { entity: 'Item', id: { $: 'to' }, relation: 'contents', targets: { $: 'order' }, keep: true } },
+      {
+        unlink: {
+          entity: 'Item',
+          id: { $: 'from' },
+          relation: 'contents',
+          target: { $: 'target' },
+          moveTo: { $: 'to' },
+        },
+      },
+    ],
+  },
+  moveInto: {
+    description: 'Moves a record from one holder to another, or puts it in one when it is in none.',
+    params: {
+      from: { type: 'string' },
+      to: { type: 'string' },
+      target: { type: 'string', required: true },
+    },
+    steps: [
+      {
+        unlink: {
+          entity: 'Item',
+          id: { $: 'from' },
+          relation: 'contents',
+          target: { $: 'target' },
+          moveTo: { $: 'to' },
+        },
+      },
+    ],
+  },
   unlinkStrictly: {
     description: 'Takes a record out of a holder, asserting it was in it.',
     params: { holder: { type: 'string', required: true }, target: { type: 'string', required: true } },
@@ -1055,6 +1095,111 @@ const CASES: OperationCase[] = [
     observe: [ITEMS, { entity: 'Status', fields: ['slug'], relations: [] }],
   },
   {
+    id: 'move-keeps-place',
+    note: 'an unlink with moveTo takes the record out of one holder and leaves it where an earlier step placed it in the other',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:x', fields: { kind: 'note', title: 'x' } },
+      { entity: 'Item', id: 'urn:example:p', fields: { kind: 'note', title: 'p' } },
+      { entity: 'Item', id: 'urn:example:q', fields: { kind: 'note', title: 'q' } },
+      {
+        entity: 'Item',
+        id: 'urn:example:left',
+        fields: { kind: 'column', title: 'left' },
+        relations: { contents: ['urn:example:x'] },
+      },
+      {
+        entity: 'Item',
+        id: 'urn:example:right',
+        fields: { kind: 'column', title: 'right' },
+        relations: { contents: ['urn:example:p', 'urn:example:q'] },
+      },
+    ],
+    operation: 'placeAndMove',
+    args: {
+      from: 'urn:example:left',
+      to: 'urn:example:right',
+      target: 'urn:example:x',
+      order: ['urn:example:p', 'urn:example:x'],
+    },
+    invocationId: '00000000-0000-4000-8000-000000000064',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'move-links-at-end',
+    note: 'an unlink with moveTo into a holder that does not hold the record yet puts it at the end',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:x', fields: { kind: 'note', title: 'x' } },
+      { entity: 'Item', id: 'urn:example:p', fields: { kind: 'note', title: 'p' } },
+      { entity: 'Item', id: 'urn:example:q', fields: { kind: 'note', title: 'q' } },
+      {
+        entity: 'Item',
+        id: 'urn:example:left',
+        fields: { kind: 'column', title: 'left' },
+        relations: { contents: ['urn:example:x'] },
+      },
+      {
+        entity: 'Item',
+        id: 'urn:example:right',
+        fields: { kind: 'column', title: 'right' },
+        relations: { contents: ['urn:example:p', 'urn:example:q'] },
+      },
+    ],
+    operation: 'moveInto',
+    args: { from: 'urn:example:left', to: 'urn:example:right', target: 'urn:example:x' },
+    invocationId: '00000000-0000-4000-8000-000000000065',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'move-from-nowhere',
+    note: 'an unlink with moveTo and no id only puts the record in the holder',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:x', fields: { kind: 'note', title: 'x' } },
+      { entity: 'Item', id: 'urn:example:p', fields: { kind: 'note', title: 'p' } },
+      { entity: 'Item', id: 'urn:example:q', fields: { kind: 'note', title: 'q' } },
+      {
+        entity: 'Item',
+        id: 'urn:example:left',
+        fields: { kind: 'column', title: 'left' },
+        relations: { contents: [] },
+      },
+      {
+        entity: 'Item',
+        id: 'urn:example:right',
+        fields: { kind: 'column', title: 'right' },
+        relations: { contents: ['urn:example:p'] },
+      },
+    ],
+    operation: 'moveInto',
+    args: { to: 'urn:example:right', target: 'urn:example:x' },
+    invocationId: '00000000-0000-4000-8000-000000000066',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'move-to-absent',
+    note: 'an unlink whose moveTo gives no value fails as malformed rather than putting the record nowhere',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:x', fields: { kind: 'note', title: 'x' } },
+      {
+        entity: 'Item',
+        id: 'urn:example:left',
+        fields: { kind: 'column', title: 'left' },
+        relations: { contents: ['urn:example:x'] },
+      },
+    ],
+    operation: 'moveInto',
+    args: { from: 'urn:example:left', target: 'urn:example:x' },
+    invocationId: '00000000-0000-4000-8000-000000000067',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
     id: 'delete-own-mine',
     note: 'a delete of the invoker’s own record deletes it',
     operations: OPERATIONS,
@@ -1379,6 +1524,180 @@ const CORE_CASES: OperationCase[] = [
     invokedAt: AT,
     observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
   },
+  /*
+    Coming off a record oneself is taking back what one gave: an own delete, which leaves anybody
+    else's involvement of the same kind where it is.
+  */
+  {
+    id: 'core-set-own-involvement-off',
+    note: 'core.setOwnInvolvement off removes the invoker’s own involvement of the kind, and leaves another person’s on the same record',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:mine',
+        fields: { agent: VECTOR_INVOKER, kind: 'assignee', node: 'urn:example:task' },
+      },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:anas',
+        fields: { agent: 'did:example:ana', kind: 'assignee', node: 'urn:example:task' },
+      },
+    ],
+    operation: 'setOwnInvolvement',
+    args: { node: 'urn:example:task', kind: 'assignee', on: false },
+    invocationId: '00000000-0000-4000-8000-000000000099',
+    invokedAt: AT,
+    observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
+  },
+  {
+    id: 'core-set-own-involvement-on',
+    note: 'core.setOwnInvolvement on puts the invoker on the record, and nobody else',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+    ],
+    operation: 'setOwnInvolvement',
+    args: { node: 'urn:example:task', kind: 'assignee', on: true },
+    invocationId: '00000000-0000-4000-8000-00000000009a',
+    invokedAt: AT,
+    observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
+  },
+  {
+    id: 'core-set-involvement-own-off',
+    note: 'core.setInvolvement taking the invoker off removes their own involvement through the own branch',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:mine',
+        fields: { agent: VECTOR_INVOKER, kind: 'assignee', node: 'urn:example:task' },
+      },
+    ],
+    operation: 'setInvolvement',
+    args: { node: 'urn:example:task', agent: VECTOR_INVOKER, kind: 'assignee', on: false },
+    invocationId: '00000000-0000-4000-8000-00000000009b',
+    invokedAt: AT,
+    observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
+  },
+  {
+    id: 'core-set-involvement-other-off',
+    note: 'core.setInvolvement taking somebody else off removes their involvement through the plain branch',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:anas',
+        fields: { agent: 'did:example:ana', kind: 'assignee', node: 'urn:example:task' },
+      },
+    ],
+    operation: 'setInvolvement',
+    args: { node: 'urn:example:task', agent: 'did:example:ana', kind: 'assignee', on: false },
+    invocationId: '00000000-0000-4000-8000-00000000009c',
+    invokedAt: AT,
+    observe: [{ entity: 'Involvement', fields: ['agent', 'kind'], relations: ['node'] }],
+  },
+  /*
+    A record made with its relations: the records filled in inline for them made inside the
+    operation, each entry where it stands among the existing ones, a to-one written as an edit, and
+    the new record placed on a canvas in the same write.
+  */
+  {
+    id: 'core-create-record-relations',
+    note: 'core.createRecord makes the inline entry of a to-many between the existing ones, in the order given, inside its home',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'CollectionBlock', id: 'urn:example:home', fields: { kind: 'folder' } },
+      { entity: 'TaskBlock', id: 'urn:example:a', fields: { title: 'A', status: 'todo' } },
+      { entity: 'TaskBlock', id: 'urn:example:c', fields: { title: 'C', status: 'todo' } },
+    ],
+    operation: 'createRecord',
+    args: {
+      entity: 'CollectionBlock',
+      fields: { kind: 'list', title: 'Reading' },
+      home: 'urn:example:home',
+      relations: [
+        {
+          name: 'arranges',
+          many: true,
+          entries: [
+            { id: 'urn:example:a' },
+            { key: 'new-1', entity: 'TaskBlock', fields: { title: 'B', status: 'todo' } },
+            { id: 'urn:example:c' },
+          ],
+        },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-00000000009d',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'title'], relations: ['arranges', 'children'] },
+      { entity: 'TaskBlock', fields: ['title'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-create-record-placed',
+    note: 'core.createRecord writes an inline to-one as an edit of the new record, and places it on the canvas at the point given',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'CollectionBlock', id: 'urn:example:canvas', fields: { kind: 'canvas' } }],
+    operation: 'createRecord',
+    args: {
+      entity: 'EventBlock',
+      fields: { title: 'Dawn walk', startDate: '2026-10-10' },
+      home: 'urn:example:canvas',
+      relations: [
+        {
+          name: 'location',
+          many: false,
+          entries: [{ key: 'new-1', entity: 'LocationBlock', fields: { name: 'Ham Wall' } }],
+        },
+      ],
+      canvas: 'urn:example:canvas',
+      at: { x: 120, y: 80 },
+    },
+    invocationId: '00000000-0000-4000-8000-00000000009e',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'EventBlock', fields: ['title'], relations: ['location'] },
+      { entity: 'LocationBlock', fields: ['name'], relations: [] },
+      { entity: 'Placement', fields: ['nodeType', 'x', 'y'], relations: ['node'] },
+    ],
+  },
+  {
+    id: 'core-connect-records-inline',
+    note: 'core.connectRecords makes a record filled in inline for one of the connection’s relations, and points the connection at it',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskBlock', id: 'urn:example:a', fields: { title: 'A', status: 'todo' } },
+      { entity: 'TaskBlock', id: 'urn:example:b', fields: { title: 'B', status: 'todo' } },
+    ],
+    operation: 'connectRecords',
+    args: {
+      source: 'urn:example:a',
+      sourceType: 'TaskBlock',
+      target: 'urn:example:b',
+      targetType: 'TaskBlock',
+      key: 'a-b',
+      fields: { label: 'needs' },
+      relations: [
+        {
+          name: 'generatedBy',
+          many: false,
+          entries: [{ key: 'new-1', entity: 'ModelRun', fields: { kind: 'connect', model: 'a model' } }],
+        },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-00000000009f',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Relationship', fields: ['label', 'connection'], relations: ['source', 'target', 'generatedBy'] },
+      { entity: 'ModelRun', fields: ['kind', 'model'], relations: [] },
+    ],
+  },
   {
     id: 'core-create-post-reply',
     note: 'core.createPost as a reply: in its subject’s responses and thread, a child of nothing, its block under it',
@@ -1397,6 +1716,280 @@ const CORE_CASES: OperationCase[] = [
     observe: [
       { entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: ['children', 'responses', 'thread'] },
       { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-create-post-in-container',
+    note: 'core.createPost in a collection: its child, after what is there, with its blocks under it in document order and a collection block’s own blocks under that',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:channel',
+        fields: { kind: 'channel', mode: 'feed' },
+        relations: { children: ['urn:example:earlier'] },
+      },
+      { entity: 'CollectionBlock', id: 'urn:example:earlier', fields: { kind: 'post' } },
+    ],
+    operation: 'createPost',
+    args: {
+      root: { kind: 'post', mode: 'document', textContent: 'first second' },
+      blocks: [
+        { key: '0', entity: 'TextBlock', fields: { text: 'first' } },
+        { key: '1', entity: 'CollectionBlock', fields: { kind: 'group' } },
+        {
+          key: '1.0',
+          entity: 'TextBlock',
+          fields: { text: 'second' },
+          parent: 'urn:uuid:98c3d4e2-26eb-8f0f-abb7-b6e1512d1b4e',
+        },
+      ],
+      container: 'urn:example:channel',
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000a8',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  /*
+    An edit of a post: what changed, what was added, the order, what the author took out — and
+    whether somebody else saved the root's document since it was loaded: changed, unchanged, and not
+    asked.
+  */
+  {
+    id: 'core-update-post',
+    note: 'core.updatePost edits a block’s changed field, makes the new block in its collection, orders the post’s blocks, and deletes the one its author took out',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document', textContent: 'one two' },
+        relations: { children: ['urn:example:one', 'urn:example:two'] },
+      },
+      { entity: 'TextBlock', id: 'urn:example:one', fields: { text: 'one' } },
+      { entity: 'TextBlock', id: 'urn:example:two', fields: { text: 'two' } },
+    ],
+    operation: 'updatePost',
+    args: {
+      post: 'urn:example:post',
+      root: { editorState: '[]', textContent: 'new one, edited' },
+      upserts: [
+        { id: 'urn:example:one', entity: 'TextBlock', fields: { text: 'one, edited' } },
+        { key: '0', entity: 'TextBlock', fields: { text: 'new' } },
+      ],
+      orders: [
+        {
+          id: 'urn:example:post',
+          children: ['urn:uuid:25b303d6-958f-876e-8287-42e2ba2bcab3', 'urn:example:one'],
+        },
+      ],
+      removes: [{ entity: 'TextBlock', id: 'urn:example:two' }],
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000a9',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-update-post-changed-meanwhile',
+    note: 'core.updatePost on a root whose document somebody else saved since the author loaded it still saves, and answers that it changed meanwhile',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document', editorState: '["theirs"]' },
+      },
+    ],
+    operation: 'updatePost',
+    args: {
+      post: 'urn:example:post',
+      root: { editorState: '["theirs","mine"]', textContent: 'theirs and mine' },
+      upserts: [],
+      loaded: { editorState: '["as loaded"]' },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000aa',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: [] }],
+  },
+  {
+    id: 'core-update-post-unchanged-meanwhile',
+    note: 'core.updatePost on a root whose document is the one the author loaded answers that it did not change meanwhile',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document', editorState: '["as loaded"]' },
+      },
+    ],
+    operation: 'updatePost',
+    args: {
+      post: 'urn:example:post',
+      root: { editorState: '["as loaded","mine"]', textContent: 'mine' },
+      upserts: [],
+      loaded: { editorState: '["as loaded"]' },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000b1',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: [] }],
+  },
+  {
+    id: 'core-update-post-not-asked',
+    note: 'core.updatePost not told what the author loaded answers that it did not change meanwhile',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'CollectionBlock', id: 'urn:example:post', fields: { kind: 'post', mode: 'document' } }],
+    operation: 'updatePost',
+    args: { post: 'urn:example:post', root: { editorState: '[]', textContent: 'mine' }, upserts: [] },
+    invocationId: '00000000-0000-4000-8000-0000000000ab',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: [] }],
+  },
+  {
+    id: 'core-update-post-not-mine-to-remove',
+    note: 'core.updatePost refuses to take out a block somebody else wrote, as notOwn, and saves nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document', textContent: 'theirs' },
+        relations: { children: ['urn:example:theirs'] },
+      },
+      { entity: 'TextBlock', id: 'urn:example:theirs', fields: { text: 'theirs' } },
+    ],
+    operation: 'updatePost',
+    args: {
+      post: 'urn:example:post',
+      root: { editorState: '[]', textContent: '' },
+      upserts: [],
+      removes: [{ entity: 'TextBlock', id: 'urn:example:theirs' }],
+    },
+    invoker: 'did:example:visitor',
+    invocationId: '00000000-0000-4000-8000-0000000000ac',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'textContent'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  /*
+    Taking back one's own post, and the three ways somebody else can have built on one. A refused
+    case is invoked by somebody other than whoever seeded the dataset, so everything in it is another
+    person's — and it is the check, not the own delete, that has to say no.
+  */
+  {
+    id: 'core-delete-post',
+    note: 'core.deletePost deletes the invoker’s post and its blocks, with their own reaction on it, and leaves another post',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { children: ['urn:example:line', 'urn:example:group'], signals: ['urn:example:liked'] },
+      },
+      { entity: 'TextBlock', id: 'urn:example:line', fields: { text: 'line' } },
+      { entity: 'CollectionBlock', id: 'urn:example:group', fields: { kind: 'group' } },
+      { entity: 'Signal', id: 'urn:example:liked', fields: { signalTypeId: 'urn:example:like', value: 1 } },
+      { entity: 'CollectionBlock', id: 'urn:example:other-post', fields: { kind: 'post' } },
+    ],
+    operation: 'deletePost',
+    args: {
+      post: 'urn:example:post',
+      parts: [
+        { entity: 'TextBlock', id: 'urn:example:line' },
+        { entity: 'CollectionBlock', id: 'urn:example:group' },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000ad',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-delete-post-replied',
+    note: 'core.deletePost refuses a post somebody else has replied to, as othersBuiltOnIt, and deletes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { responses: ['urn:example:reply'] },
+      },
+      { entity: 'CollectionBlock', id: 'urn:example:reply', fields: { kind: 'reply', mode: 'document' } },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [] },
+    invoker: 'did:example:visitor',
+    invocationId: '00000000-0000-4000-8000-0000000000ae',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind'], relations: ['responses'] }],
+  },
+  {
+    id: 'core-delete-post-involved',
+    note: 'core.deletePost refuses a post with somebody else on one of its blocks, as othersBuiltOnIt, and deletes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { children: ['urn:example:task'] },
+      },
+      { entity: 'TaskBlock', id: 'urn:example:task', fields: { title: 'Fix the gate', status: 'todo' } },
+      { entity: 'InvolvementType', id: 'urn:example:assignee', fields: { name: 'Assignee', slug: 'assignee' } },
+      {
+        entity: 'Involvement',
+        id: 'urn:example:on-it',
+        fields: { agent: 'did:example:ana', kind: 'assignee', node: 'urn:example:task' },
+      },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [{ entity: 'TaskBlock', id: 'urn:example:task' }] },
+    invoker: 'did:example:visitor',
+    invocationId: '00000000-0000-4000-8000-0000000000af',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TaskBlock', fields: ['title'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-delete-post-reacted',
+    note: 'core.deletePost refuses a post with somebody else’s reaction on one of its blocks, as othersBuiltOnIt, and deletes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:post',
+        fields: { kind: 'post', mode: 'document' },
+        relations: { children: ['urn:example:line'] },
+      },
+      {
+        entity: 'TextBlock',
+        id: 'urn:example:line',
+        fields: { text: 'line' },
+        relations: { signals: ['urn:example:liked'] },
+      },
+      { entity: 'Signal', id: 'urn:example:liked', fields: { signalTypeId: 'urn:example:like', value: 1 } },
+    ],
+    operation: 'deletePost',
+    args: { post: 'urn:example:post', parts: [{ entity: 'TextBlock', id: 'urn:example:line' }] },
+    invoker: 'did:example:visitor',
+    invocationId: '00000000-0000-4000-8000-0000000000b0',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TextBlock', fields: ['text'], relations: ['signals'] },
     ],
   },
   /*
@@ -1437,6 +2030,97 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'TaskBlock', fields: ['title', 'status'], relations: [] },
     ],
   },
+  /*
+    A task's state written where there is no board to arrange it on: once, and only when it moves.
+  */
+  {
+    id: 'core-set-task-state',
+    note: 'core.setTaskState writes the state a move through the workflow left a task in',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'TaskBlock', id: 'urn:example:a', fields: { title: 'A', status: 'todo' } }],
+    operation: 'setTaskState',
+    args: { task: 'urn:example:a', state: 'review' },
+    invocationId: '00000000-0000-4000-8000-0000000000a0',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskBlock', fields: ['title', 'status'], relations: [] }],
+  },
+  /*
+    What moving work into a state asks for is changed only by whoever administers the space, whatever
+    the space's policy lets members edit: a member could otherwise lower a state's approvals, move
+    their own task, and put them back. A rename asks no such thing.
+  */
+  {
+    id: 'core-update-task-state-not-admin',
+    note: 'core.updateTaskState changing a state’s approvals fails as notAdmin for an invoker who holds no admin grant, and changes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 1 },
+    invocationId: '00000000-0000-4000-8000-0000000000a1',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-revoked-admin',
+    note: 'core.updateTaskState changing what a state asks to be there fails as notAdmin for an invoker whose admin grant was revoked',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      {
+        entity: 'RoleGrant',
+        id: 'urn:example:grant',
+        fields: { role: 'admin', agent: VECTOR_INVOKER, revokedAt: '2026-01-01T00:00:00.000Z' },
+      },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approverKind: '' },
+    invocationId: '00000000-0000-4000-8000-0000000000a2',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approverKind'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-rename',
+    note: 'core.updateTaskState renaming a state needs no admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', name: 'In review', color: 'orange' },
+    invocationId: '00000000-0000-4000-8000-0000000000a3',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'slug', 'color'], relations: [] }],
+  },
+  {
+    id: 'core-update-task-state-admin',
+    note: 'core.updateTaskState changing a state’s approvals succeeds for an invoker holding a standing admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: VECTOR_INVOKER } },
+    ],
+    operation: 'updateTaskState',
+    args: { slug: 'review', approvals: 2 },
+    invocationId: '00000000-0000-4000-8000-0000000000a4',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'approvals'], relations: [] }],
+  },
+  {
+    id: 'core-add-task-state-evidence-not-admin',
+    note: 'core.addTaskStateEvidence fails as notAdmin for an invoker who holds no admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskState', id: 'urn:example:done', fields: { name: 'Done', slug: 'done', semantic: 'done' } },
+    ],
+    operation: 'addTaskStateEvidence',
+    args: { slug: 'done', requirement: { entity: 'CollectionBlock', via: 'responses' } },
+    invocationId: '00000000-0000-4000-8000-0000000000a5',
+    invokedAt: AT,
+    observe: [{ entity: 'TaskState', fields: ['name', 'evidence'], relations: [] }],
+  },
   {
     id: 'core-remove-board-column',
     note: 'core.removeBoardColumn hands the column’s cards to the board and deletes the column, never a card',
@@ -1463,6 +2147,45 @@ const CORE_CASES: OperationCase[] = [
     observe: [
       { entity: 'CollectionBlock', fields: ['kind', 'title'], relations: ['children', 'arranges'] },
       { entity: 'TaskBlock', fields: ['title'], relations: [] },
+    ],
+  },
+  /*
+    The space's own board is its board landmark. A space that has one answers it, so a second press —
+    or a second member a moment later — opens the board that is there rather than making another.
+  */
+  {
+    id: 'core-make-space-board',
+    note: 'core.makeSpaceBoard makes a board gathering from the space collection, with a column per state, and names it the space’s board landmark',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'Space', id: 'urn:example:space', fields: { name: 'Ours' } },
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'space', title: 'Ours' } },
+    ],
+    operation: 'makeSpaceBoard',
+    args: { space: 'urn:example:space', root: 'urn:example:root', states: ['todo', 'done'] },
+    invocationId: '00000000-0000-4000-8000-0000000000a6',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'title', 'slug'], relations: ['children', 'gathers'] },
+      { entity: 'SpaceLandmark', fields: ['name'], relations: ['node'] },
+    ],
+  },
+  {
+    id: 'core-make-space-board-existing',
+    note: 'core.makeSpaceBoard answers the board the space’s board landmark names, and makes nothing, when there is one',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'Space', id: 'urn:example:space', fields: { name: 'Ours' } },
+      { entity: 'CollectionBlock', id: 'urn:example:board', fields: { kind: 'board', title: 'Everything' } },
+      { entity: 'SpaceLandmark', id: 'urn:example:landmark', fields: { name: 'board', node: 'urn:example:board' } },
+    ],
+    operation: 'makeSpaceBoard',
+    args: { space: 'urn:example:space', states: ['todo', 'done'] },
+    invocationId: '00000000-0000-4000-8000-0000000000a7',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'title'], relations: ['children'] },
+      { entity: 'SpaceLandmark', fields: ['name'], relations: ['node'] },
     ],
   },
   {
@@ -1497,7 +2220,7 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'TaskState', id: 'urn:example:blocked', fields: { name: 'Blocked', slug: 'blocked', retired: true } },
     ],
     operation: 'createTaskState',
-    args: { name: ' BLOCKED ' },
+    args: { space: 'urn:example:space', name: ' BLOCKED ' },
     invocationId: '00000000-0000-4000-8000-000000000020',
     invokedAt: AT,
     observe: [{ entity: 'TaskState', fields: ['name', 'slug', 'retired'], relations: [] }],
@@ -1658,6 +2381,202 @@ const CORE_CASES: OperationCase[] = [
     invocationId: '00000000-0000-4000-8000-000000000098',
     invokedAt: AT,
     observe: [{ entity: 'Space', fields: ['name', 'avatar'], relations: [] }],
+  },
+  /*
+    Naming a state: the space's own board gains a column bound to it in the same act, and a space
+    with no board landmark gains nothing.
+  */
+  {
+    id: 'core-create-task-state-column',
+    note: 'core.createTaskState names the state and gives the board the space’s board landmark names a column bound to it',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { ...SPACE({}), relations: { taskStates: ['urn:example:doing', 'urn:example:todo'] } },
+      { entity: 'TaskState', id: 'urn:example:todo', fields: { name: 'To do', slug: 'todo', semantic: 'open' } },
+      { entity: 'TaskState', id: 'urn:example:doing', fields: { name: 'Doing', slug: 'doing', semantic: 'active' } },
+      {
+        entity: 'TaskState',
+        id: 'urn:example:old',
+        fields: { name: 'Old', slug: 'old', semantic: 'open', retired: true },
+      },
+      { entity: 'CollectionBlock', id: 'urn:example:board', fields: { kind: 'board', title: 'Everything' } },
+      { entity: 'SpaceLandmark', id: 'urn:example:landmark', fields: { name: 'board', node: 'urn:example:board' } },
+    ],
+    operation: 'createTaskState',
+    args: { space: 'urn:example:space', name: 'Blocked', semantic: 'blocked' },
+    invocationId: '00000000-0000-4000-8000-0000000000b2',
+    invokedAt: AT,
+    observe: [
+      { entity: 'TaskState', fields: ['name', 'slug', 'semantic'], relations: [] },
+      { entity: 'CollectionBlock', fields: ['kind', 'title', 'slug'], relations: ['children'] },
+    ],
+  },
+  {
+    id: 'core-create-task-state-no-board',
+    note: 'core.createTaskState in a space with no board landmark names the state and makes no column',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'createTaskState',
+    args: { space: 'urn:example:space', name: 'Blocked' },
+    invocationId: '00000000-0000-4000-8000-0000000000b3',
+    invokedAt: AT,
+    observe: [
+      { entity: 'TaskState', fields: ['name', 'slug', 'semantic'], relations: [] },
+      { entity: 'CollectionBlock', fields: ['kind', 'slug'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-set-signal-type-retired',
+    note: 'core.setSignalTypeRetired withdraws a reaction by its slug and leaves what people gave',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'SignalType', id: 'urn:example:like', fields: { name: 'Like', slug: 'like', mode: 'toggle' } },
+      { entity: 'Signal', id: 'urn:example:given', fields: { signalTypeId: 'urn:example:like', value: 1 } },
+    ],
+    operation: 'setSignalTypeRetired',
+    args: { slug: 'like', retired: true },
+    invocationId: '00000000-0000-4000-8000-0000000000b4',
+    invokedAt: AT,
+    observe: [
+      { entity: 'SignalType', fields: ['slug', 'retired'], relations: [] },
+      { entity: 'Signal', fields: ['signalTypeId', 'value'], relations: [] },
+    ],
+  },
+  /*
+    What a new conversation starts out interpreted for. A model in or out of the list is the
+    community's to change under its policy; whether conversations are interpreted at all sends members'
+    words to a model, and only whoever administers the space may change it — as for the space's own
+    collection, which is everybody's conversation outside calls. A call's own is its participants'.
+  */
+  {
+    id: 'core-set-space-interpretation',
+    note: 'core.setSpaceInterpretation turns one model on in what the space looks for, from the fallback when it holds no list, and answers with what it holds',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({ autoInterpret: true })],
+    operation: 'setSpaceInterpretation',
+    args: { space: 'urn:example:space', entity: 'DecisionBlock', on: true, fallback: ['TaskBlock', 'EventBlock'] },
+    invocationId: '00000000-0000-4000-8000-0000000000b5',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'autoInterpret', 'extractionTargets'], relations: [] }],
+  },
+  {
+    id: 'core-set-space-interpretation-not-admin',
+    note: 'core.setSpaceInterpretation switching interpretation off fails as notAdmin for an invoker who holds no admin grant, and changes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({ autoInterpret: true })],
+    operation: 'setSpaceInterpretation',
+    args: { space: 'urn:example:space', autoInterpret: false },
+    invocationId: '00000000-0000-4000-8000-0000000000b6',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'autoInterpret'], relations: [] }],
+  },
+  {
+    id: 'core-set-space-interpretation-admin',
+    note: 'core.setSpaceInterpretation switching interpretation off succeeds for an invoker holding a standing admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({ autoInterpret: true, extractionTargets: ['TaskBlock', 'EventBlock'] }),
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: VECTOR_INVOKER } },
+    ],
+    operation: 'setSpaceInterpretation',
+    args: { space: 'urn:example:space', autoInterpret: false, entity: 'EventBlock', on: false },
+    invocationId: '00000000-0000-4000-8000-0000000000b7',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'autoInterpret', 'extractionTargets'], relations: [] }],
+  },
+  {
+    id: 'core-set-collection-interpretation-root-not-admin',
+    note: 'core.setCollectionInterpretation on the space’s own collection fails as notAdmin for an invoker who holds no admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({ root: 'urn:example:root' }),
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'channel', autoExtract: true } },
+    ],
+    operation: 'setCollectionInterpretation',
+    args: { collection: 'urn:example:root', autoExtract: false },
+    invocationId: '00000000-0000-4000-8000-0000000000b8',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'autoExtract'], relations: [] }],
+  },
+  {
+    id: 'core-set-collection-interpretation-call',
+    note: 'core.setCollectionInterpretation on a call needs no admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({ root: 'urn:example:root' }),
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'channel', autoExtract: true } },
+      { entity: 'CollectionBlock', id: 'urn:example:call', fields: { kind: 'call', autoExtract: true } },
+    ],
+    operation: 'setCollectionInterpretation',
+    args: { collection: 'urn:example:call', autoExtract: false },
+    invocationId: '00000000-0000-4000-8000-0000000000b9',
+    invokedAt: AT,
+    observe: [{ entity: 'CollectionBlock', fields: ['kind', 'autoExtract'], relations: [] }],
+  },
+  {
+    id: 'core-set-thread-mode',
+    note: 'core.setThreadMode writes how deep the space’s conversations may go',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({ threadMode: 'fractal' })],
+    operation: 'setThreadMode',
+    args: { space: 'urn:example:space', mode: 'flat' },
+    invocationId: '00000000-0000-4000-8000-0000000000ba',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'threadMode'], relations: [] }],
+  },
+  {
+    id: 'core-set-thread-mode-not-a-mode',
+    note: 'core.setThreadMode given anything but flat or fractal fails as notAMode and writes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({ threadMode: 'fractal' })],
+    operation: 'setThreadMode',
+    args: { space: 'urn:example:space', mode: 'deep' },
+    invocationId: '00000000-0000-4000-8000-0000000000bb',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'threadMode'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule-not-admin',
+    note: 'core.setTaskWorkflowRule fails as notAdmin for an invoker who holds no admin grant, and changes nothing',
+    operations: CORE_OPERATIONS,
+    dataset: [SPACE({})],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next' },
+    invocationId: '00000000-0000-4000-8000-0000000000bc',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-set-task-workflow-rule',
+    note: 'core.setTaskWorkflowRule writes the rule moves between states follow, for an invoker holding a standing admin grant',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      SPACE({}),
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: VECTOR_INVOKER } },
+    ],
+    operation: 'setTaskWorkflowRule',
+    args: { space: 'urn:example:space', rule: 'next-and-back' },
+    invocationId: '00000000-0000-4000-8000-0000000000bd',
+    invokedAt: AT,
+    observe: [{ entity: 'Space', fields: ['name', 'taskWorkflowRule'], relations: [] }],
+  },
+  {
+    id: 'core-create-space',
+    note: 'core.createSpace makes the space’s record, its place and its own collection, interpreted as the space starts new conversations, and names it the root',
+    operations: CORE_OPERATIONS,
+    dataset: [],
+    operation: 'createSpace',
+    args: {
+      fields: { uuid: 'garden', name: 'Garden', discovery: 'hidden', autoInterpret: false },
+      location: { latitude: 51.5, longitude: -0.1, name: 'The allotment' },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000be',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Space', fields: ['uuid', 'name', 'discovery', 'autoInterpret'], relations: ['root', 'location'] },
+      { entity: 'LocationBlock', fields: ['name', 'latitude', 'longitude'], relations: [] },
+      { entity: 'CollectionBlock', fields: ['kind', 'mode', 'autoExtract', 'extractionTargets'], relations: [] },
+    ],
   },
 ];
 
@@ -2171,7 +3090,9 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
           },
           timeout,
         );
-        it.fails(`${c.note}, in order [known gap: ${orderGap}]`, body, timeout);
+        // An order that comes out right in some runs cannot run inverted: it would flake the other way.
+        if (intermittent) it.skip(`${c.note}, in order [order wrong in some runs: ${orderGap}]`, body, timeout);
+        else it.fails(`${c.note}, in order [known gap: ${orderGap}]`, body, timeout);
       } else if (gap) it.fails(`${c.note} [known gap: ${gap}]`, body, timeout);
       // As in the main suite: retried, and each retry runs the hooks again on a fresh subject.
       else if (intermittent) it(`${c.note} [intermittent: ${intermittent}]`, { timeout, retry: 4 }, body);

@@ -20,7 +20,6 @@ import { POLLS_MANIFEST } from '@we/module-polls';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createBoardActions } from '../src/shared/boards';
 import { createRecordCanvas } from '../src/shared/stores/records/canvas';
 import { createRecordConnections } from '../src/shared/stores/records/connections';
 import { canvasChildren, operationRunner } from '../src/shared/stores/records/context';
@@ -165,16 +164,12 @@ describe('drawn before any read answers', () => {
     const pool = await follow('TaskBlock', { order: { createdAt: 'asc' } });
     const reads = holdReads(['CollectionBlock', 'TaskBlock']);
 
-    const actions = createBoardActions({
-      operations: testOperations,
-      dataset: () => handle as never,
-      invoker: () => ME,
-      offeredStates: () => [],
-      notify: (message) => {
-        throw new Error(message);
-      },
-    });
-    const moved = actions.moveCardToColumn(todo.id, done.id, task.id);
+    // A drop where nothing asks for agreement: the move is the one write, with the arrangement.
+    const moved = testOperations.invoke(
+      'core.moveCard',
+      { to: done.id, from: todo.id, card: task.id },
+      { dataset: handle, invoker: ME },
+    );
     const arranged = (id: string) => (columns().find((row) => row.id === id)?.arranges ?? []) as string[];
     expect(await until(() => arranged(done.id).includes(task.id))).toBe(true);
     expect(arranged(todo.id)).not.toContain(task.id);

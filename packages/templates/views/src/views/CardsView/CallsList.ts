@@ -5,6 +5,7 @@ import {
   anchorScope,
   cardList,
   cardShell,
+  deletePost,
   emptyState,
   field,
   formModal,
@@ -802,16 +803,12 @@ export const callsList: SchemaNode = {
                                             size: 'sm',
                                             square: true,
                                             /*
-                                              No `confirmModal`: the host raises its own in front of
-                                              every destructive store action, from the tier boundary.
-                                              A call record is a CollectionBlock like a post, and the
-                                              recursive delete does not care which kind it holds.
-                                              See DestructivePrompt.schema.ts.
+                                              A call record is a CollectionBlock like a post, taken
+                                              back the same way: unasked when nobody else built on
+                                              it, and otherwise a moderator's delete, which the host
+                                              asks about. See DestructivePrompt.schema.ts.
                                             */
-                                            onClick: {
-                                              $invoke: 'spaceStore.deleteCollection',
-                                              args: [{ $: 'call.id' }],
-                                            },
+                                            onClick: deletePost({ post: 'call.id' }),
                                           },
                                           children: [{ type: 'we-icon', props: { name: 'trash' } }],
                                         },

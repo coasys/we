@@ -360,7 +360,7 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
           case 'link':
           case 'unlink':
           case 'setRelation': {
-            for (const key of ['id', 'target', 'targets'])
+            for (const key of ['id', 'target', 'targets', 'moveTo'])
               if (key in body) checkValue(body[key], scope, `${bp}.${key}`);
             // A relation an expression chooses is judged by the backend when the step runs.
             const named = typeof body.relation === 'string' ? body.relation : undefined;

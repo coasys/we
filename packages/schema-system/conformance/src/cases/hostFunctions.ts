@@ -215,6 +215,47 @@ const CASES: HostFunctionCase[] = [
   }),
   H('treeSpines', { kinds: [], shapes: [{ name: 'Broken', manifest: null }] }),
   H('treeSpines', U),
+
+  /* ---- can: whether the viewer may take an action, under the space's policy ---- */
+  H('can', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { id: 'p:1', author: 'did:me' },
+  }),
+  H('can', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { author: '' },
+  }),
+  H('can', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: ['admin'],
+    },
+    action: 'CollectionBlock.delete',
+    record: { author: '' },
+  }),
+  H('can', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
+  H('can', { action: 'CollectionBlock.delete', record: U }),
+  H('can', U),
 ];
 
 export const HOST_FUNCTION_CASES: HostFunctionCase[] = numbered(CASES);

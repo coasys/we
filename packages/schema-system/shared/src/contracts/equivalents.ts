@@ -6,22 +6,17 @@
  * `record.*`, or a declared operation (`ops.core.<name>`), which every host provides.
  *
  * **An equivalent does everything the member does.** The same writes, and the same work the host does
- * after them, at the same time. Most store actions with an operation of the same name are not
- * equivalents yet, because the action does more than the operation:
+ * after them, at the same time. The host's work around an operation — what only the host knows before
+ * it runs, what it does once it lands — is registered against the operation and runs whoever invokes
+ * it, so an action whose whole job that was is not a member at all: Settings, the vocabularies and a
+ * template's key invoke the space's settings and vocabulary operations directly. A store action with
+ * an operation of the same name that remains is not an equivalent yet, because the action does more
+ * than the operation:
  *
- * - it asks first — `moveCardToColumn` and `addTaskToColumn` ask the task workflow for agreement and
- *   write only once it is given, where `ops.core.moveCard` writes at once;
- * - it supplies what only the host knows — the modules and sections a space has before it decides
- *   (`setModuleEnabled`, `setViewEnabled`, `reorderViews`), a connection's derived key
+ * - it supplies what only the host knows about the call itself — a connection's derived key
  *   (`rekeyConnection`), a field's kind (`updateRecordField`);
- * - it does the host's follow-on work — the spaces list for a space not on screen
- *   (`updateSpaceMeta`, `setSpaceModuleSetting`), the listing in the discovery space
- *   (`updateSpaceMeta`), the space's own board gaining a column and interpretation learning the new
- *   state (`createTaskState`), reading again a vocabulary nothing follows live (the task-state and
- *   involvement-kind admin), the canvas's undo history (`deleteRecords`);
- * - or it is not destructive where its operation is — `setInvolvement`'s untick, `removeBoardColumn` —
- *   or takes what a template holds rather than what the operation takes (`createPost`, the composer's
- *   document), or reaches a board no anchor names (`openBoardFor`);
+ * - it does follow-on work that is not the operation's — the canvas's undo history (`deleteRecords`);
+ * - or it takes what a template holds rather than what the operation takes;
  * - or a read the operation's replacement answers later or in another order: the space's root
  *   collection, which the store seeds at first paint, and the task states and kinds of involvement,
  *   which the store orders and normalises and a `$query` does not.

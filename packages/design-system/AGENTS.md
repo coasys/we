@@ -148,8 +148,18 @@ DOM. See `_zone` for what happened when they did.
 Give every nested zone `noArm`, so picking something up speaks once about the container rather
 than once about every row inside it.
   Props: accepts: string = '', disabled: boolean = false, noArm: boolean = false, noSelf: boolean = false, hint: string = ''
-- we-file-upload (DesignSystemElement)
-  Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = ''
+- we-file-upload (DesignSystemElement) — A place to drop or browse for files.
+
+A picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`
+reports what the host answered: a `{ fileToken, name, type, size, preview? }` per file, a list when
+`multiple`, one or null otherwise. The bytes stay with the host, and an operation invoked with the
+token reads them. A file the host refuses (too large to store) is left out, and the refusal is said
+here, under the control it was picked in.
+
+Where no host answers — a page with the design system alone — and where `raw` is set, `change`
+reports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,
+such as an editor inserting an image it draws at once.
+  Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = '', raw: boolean = false, files: File[]
 - we-form-field (DesignSystemElement)
   Props: label: string = '', description: string = '', error: string = '', required: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-html (DesignSystemElement) — Renders a raw HTML string safely via DOMPurify sanitization.
@@ -405,7 +415,7 @@ The first phrase is drawn in full before anything types, so the line reads right
 - AudioDisplay
   Props: title: string | undefined, artist: string | undefined, audioUrl: string | undefined, duration: number | undefined, albumArt: string | undefined
 - BlockComposer (DesignSystemElement)
-  Props: editorState?: EditorStateInput, dataset?: unknown, onSave?: ((document: ContentDocument) => void), onReady?: ((api: { save: () => void; submit: () => void; focus: () => void; }) => void), onDirtyChange?: ((dirty: boolean) => void), mentions?: MentionCandidate[], collaborate?: string, autoFocus?: boolean, handles?: boolean, compact?: boolean, onSubmit?: ((line: { text: string; marks: StandoffMark[]; }) => void), placeholder?: string
+  Props: editorState?: EditorStateInput, dataset?: unknown, onSave?: ((document: ContentDocument) => void), kind?: string, container?: string, respondsTo?: string, post?: string, onSaved?: ((post: string) => void), onSaveFailed?: ((message: string) => void), onReady?: ((api: { save: () => void; submit: () => void; focus: () => void; }) => void), onDirtyChange?: ((dirty: boolean) => void), mentions?: MentionCandidate[], collaborate?: string, autoFocus?: boolean, handles?: boolean, compact?: boolean, onSubmit?: ((line: { text: string; marks: StandoffMark[]; }) => void), placeholder?: string
 - BlockRenderer (DesignSystemElement)
   Props: editorState?: EditorStateInput, dataset?: unknown, blockDrag?: BlockDragSource, rootClass?: string
 - CalloutDisplay

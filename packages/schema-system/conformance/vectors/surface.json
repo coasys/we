@@ -970,19 +970,6 @@
     "spaceStore.members": {
       "wiring": true
     },
-    "spaceStore.createPost": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.updatePost": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.deleteCollection": {
-      "group": "content",
-      "kind": "action",
-      "destructive": true
-    },
     "spaceStore.setAttending": {
       "group": "content",
       "kind": "action"
@@ -1064,10 +1051,6 @@
       "group": "content",
       "kind": "state"
     },
-    "spaceStore.setInvolvement": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.mutedDids": {
       "group": "content",
       "kind": "state"
@@ -1086,83 +1069,14 @@
       "group": "content",
       "kind": "action"
     },
-    "spaceStore.openBoardFor": {
-      "group": "content",
-      "kind": "action"
-    },
     "spaceStore.ensureBoardFor": {
       "wiring": true
-    },
-    "spaceStore.addStateToSpaceBoard": {
-      "wiring": true
-    },
-    "spaceStore.removeBoardColumn": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.moveCardToColumn": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.approveTaskMove": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.withdrawTaskMove": {
-      "group": "content",
-      "kind": "action"
     },
     "spaceStore.archivedWorkflows": {
       "wiring": true
     },
     "spaceStore.setWorkflowArchived": {
       "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.setTaskWorkflowRule": {
-      "group": "space-settings",
-      "kind": "action"
-    },
-    "spaceStore.addTaskStateEvidence": {
-      "wiring": true
-    },
-    "spaceStore.removeTaskStateEvidence": {
-      "wiring": true
-    },
-    "spaceStore.addTaskToColumn": {
-      "group": "content",
-      "kind": "action"
-    },
-    "spaceStore.setSignalTypeRetired": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.createTaskState": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.updateTaskState": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.setTaskStateRetired": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.reorderTaskStates": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.createInvolvementType": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.updateInvolvementType": {
-      "group": "signals",
-      "kind": "action"
-    },
-    "spaceStore.setInvolvementTypeRetired": {
-      "group": "signals",
       "kind": "action"
     },
     "spaceStore.createRole": {
@@ -1335,10 +1249,6 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "spaceStore.setInterpretationTarget": {
-      "group": "space-settings",
-      "kind": "action"
-    },
     "spaceStore.moduleInstallSettings": {
       "group": "space-admin",
       "kind": "state"
@@ -1364,33 +1274,8 @@
       "group": "space-settings",
       "kind": "action"
     },
-    "spaceStore.updateSpaceMeta": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 1
-    },
-    "spaceStore.setModuleEnabled": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 2
-    },
-    "spaceStore.setAutoInterpret": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 1
-    },
-    "spaceStore.setThreadMode": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 1
-    },
     "spaceStore.setAutoInterpretFor": {
       "wiring": true
-    },
-    "spaceStore.setSpaceModuleSetting": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 3
     },
     "spaceStore.setMyModuleSetting": {
       "group": "space-settings",
@@ -1402,14 +1287,10 @@
       "kind": "action"
     },
     "spaceStore.setViewEnabled": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 2
+      "wiring": true
     },
     "spaceStore.reorderViews": {
-      "group": "space-settings",
-      "kind": "action",
-      "arity": 1
+      "wiring": true
     },
     "spaceStore.installedModules": {
       "wiring": true
@@ -1688,6 +1569,9 @@
       "wiring": true
     },
     "recordStore.provideContentHomes": {
+      "wiring": true
+    },
+    "recordStore.canvasPreviews": {
       "wiring": true
     },
     "recordStore.recordDraft": {
@@ -3670,10 +3554,6 @@
       "group": "content",
       "chosen": ["any"]
     },
-    "core.createRecords": {
-      "group": "content",
-      "chosen": ["any"]
-    },
     "core.createRelationshipType": {
       "group": "space-settings",
       "chosen": []
@@ -3682,9 +3562,17 @@
       "group": "signals",
       "chosen": []
     },
+    "core.createSpace": {
+      "group": "space-settings",
+      "chosen": []
+    },
     "core.createTaskState": {
       "group": "space-settings",
       "chosen": []
+    },
+    "core.deletePost": {
+      "group": "content",
+      "chosen": ["blockable"]
     },
     "core.deleteRecords": {
       "group": "content",
@@ -3708,10 +3596,6 @@
       "group": "space-settings",
       "chosen": []
     },
-    "core.makeSpaceCollection": {
-      "group": "space-settings",
-      "chosen": []
-    },
     "core.markRead": {
       "group": "agent",
       "chosen": [],
@@ -3719,8 +3603,7 @@
     },
     "core.moveCard": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
     },
     "core.moveUnder": {
       "group": "content",
@@ -3815,6 +3698,14 @@
       "chosen": [],
       "destructive": true
     },
+    "core.setOwnInvolvement": {
+      "group": "content",
+      "chosen": []
+    },
+    "core.setSignalTypeRetired": {
+      "group": "signals",
+      "chosen": []
+    },
     "core.setSpaceDefaultTemplate": {
       "group": "space-settings",
       "chosen": []
@@ -3827,7 +3718,7 @@
       "group": "space-settings",
       "chosen": []
     },
-    "core.setSpaceInterpretationTarget": {
+    "core.setSpaceInterpretation": {
       "group": "space-settings",
       "chosen": []
     },
@@ -3845,7 +3736,19 @@
       "chosen": [],
       "destructive": true
     },
+    "core.setTaskState": {
+      "group": "content",
+      "chosen": []
+    },
     "core.setTaskStateRetired": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setTaskWorkflowRule": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setThreadMode": {
       "group": "space-settings",
       "chosen": []
     },
@@ -3869,6 +3772,10 @@
     "core.updateInvolvementType": {
       "group": "space-settings",
       "chosen": []
+    },
+    "core.updatePost": {
+      "group": "content",
+      "chosen": ["blockable"]
     },
     "core.updateSpaceMeta": {
       "group": "space-settings",

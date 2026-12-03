@@ -910,16 +910,14 @@ const kindRows: SchemaNode = {
 };
 
 /**
- * What a pick and a reset on a state row write.
- *
- * By slug, because that is how `updateTaskState` addresses a state: the three a space starts with
- * are *virtual* until somebody acts on one, and colouring "To do" is one of the acts that writes it
- * down. An empty colour clears the field rather than storing an empty one, which is what takes the
- * state back to the template's default without deleting anything.
+ * What a pick and a reset on a state row write: `core.updateTaskState`, by slug, which is how a state
+ * is named everywhere a task holds one. `color` is an expression for the colour; an empty one clears
+ * the field rather than storing an empty one, which takes the state back to the template's default
+ * without deleting anything.
  */
-const setStateColor = (color: SchemaProp): SchemaProp => ({
-  $invoke: 'spaceStore.updateTaskState',
-  args: [{ $: 'state.slug' }, { color }],
+const setStateColor = (color: string): SchemaProp => ({
+  $invoke: 'ops.core.updateTaskState',
+  args: [{ $: `{ slug: state.slug, color: ${color} }` }],
 });
 
 /**
@@ -941,12 +939,12 @@ const setStateColor = (color: SchemaProp): SchemaProp => ({
  * says so out loud.
  */
 const stateRow: SchemaNode = keyRow({
-  mark: picker({ $: stateFill('state') }, setStateColor({ $: 'event.detail' })),
+  mark: picker({ $: stateFill('state') }, setStateColor('event.detail')),
   icon: { $: stateIcon('state') },
   label: { $: 'state.name' },
   // A state nobody has coloured has nothing to reset: its fill is the template's, and the row would
   // otherwise offer to undo a choice that was never made. Same rule as a kind's.
-  trailing: resetButton({ $: 'state.color' }, setStateColor('')),
+  trailing: resetButton({ $: 'state.color' }, setStateColor("''")),
 });
 
 /**

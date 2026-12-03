@@ -26,6 +26,7 @@ import type { SpaceStarter } from '@we/schema-shared';
 import { datasetOfHandle } from '../../datasetIdentity';
 import { distinctSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
+import { oneAtATime } from '../../oneAtATime';
 import { selfDids } from '../../personProfile';
 import { perSpace } from '../../perSpace';
 import {
@@ -128,6 +129,27 @@ export async function writeStartingPolicy(dataset: DatasetProxy, starter: SpaceS
   const preset = starter?.policy;
   if (!preset) return;
   await Policy.create(dataset, { document: POLICY_PRESETS[preset].policy });
+}
+
+/**
+ * The one check every backend asks before a write, made of the rules a space keeps — its policy, and
+ * the agreement its task states ask for — asked in order. A refusal of a real write is said here, so
+ * a store that swallows its own errors still tells the person why nothing happened. A speculative
+ * write (`speculative`) is refused as any write is, and draws nothing, but is not said: the
+ * speculation a real run follows would say it a second time, and a preview's was never pressed.
+ */
+export function composeWriteCheck(
+  toasts: Pick<SpaceContext['toasts'], 'error'>,
+  rules: EntityWriteCheck[],
+): EntityWriteCheck {
+  return async (write) => {
+    try {
+      for (const rule of rules) await rule(write);
+    } catch (error) {
+      if (isPolicyRefusal(error) && !write.speculative) toasts.error(error.message);
+      throw error;
+    }
+  };
 }
 
 export function createSpaceRoles(deps: SpaceRolesDeps) {
@@ -577,21 +599,11 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     space: governedSpace,
   });
   /*
-    The check every backend asks before a write. Returned, and registered by the composition
-    (`wireHost`), which takes it away again when the composition ends — and only it: a newer
+    The check every backend asks before a write, as far as the space's policy goes. The space store
+    composes it with the task workflow's agreement rule (`composeWriteCheck`) into the one check the
+    composition registers (`wireHost`), which takes it away again when the composition ends — and only it: a newer
     composition's check, registered before this one ends, stays the one asked.
   */
-  const writeCheck: EntityWriteCheck = async (write) => {
-    try {
-      await policyCheck(write);
-    } catch (error) {
-      // Said here, once, for every write — a store that swallows its own errors still tells the person
-      // why nothing happened.
-      if (isPolicyRefusal(error)) toasts.error(error.message);
-      throw error;
-    }
-  };
-
   async function setPolicyPreset(preset: PolicyPreset): Promise<void> {
     const chosen = POLICY_PRESETS[preset];
     if (!chosen) return;
@@ -604,6 +616,16 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     await Policy.create(p, { document: chosen.policy });
     await reloadPolicy();
   }
+
+  /*
+    One change to a role at a time, per role, and one change of preset at a time: each reads what is
+    held before it writes — whether the space has the role yet, whether a person already holds it, the
+    preset in force — so two quick presses on one role must not both read before either wrote. Roles,
+    grants and the policy are never an operation's to write (they are what judges every write), so
+    they are queued here, by `oneAtATime`, the way an operation's `serial` key would queue it.
+  */
+  const queue = oneAtATime();
+  const byRole = (slug: string) => `role ${slug}`;
 
   const members: Pick<
     SpaceStore,
@@ -624,15 +646,15 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
     roles: roleViews,
     myRoles,
     rolesLoaded,
-    createRole,
-    updateRole,
-    grantRole,
-    revokeRole,
+    createRole: (config) => queue(byRole(deriveSlug(config?.name?.trim() ?? '')), () => createRole(config)),
+    updateRole: (slug, updates) => queue(byRole(slug), () => updateRole(slug, updates)),
+    grantRole: (slug, agent) => queue(byRole(slug), () => grantRole(slug, agent)),
+    revokeRole: (slug, agent) => queue(byRole(slug), () => revokeRole(slug, agent)),
     policy: currentPolicyView,
-    setPolicyPreset,
+    setPolicyPreset: (preset) => queue('policy', () => setPolicyPreset(preset)),
   };
 
-  return { members, writeCheck };
+  return { members, policyCheck };
 }
 
 export type SpaceRoles = ReturnType<typeof createSpaceRoles>;

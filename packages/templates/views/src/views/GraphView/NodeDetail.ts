@@ -1,5 +1,6 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
+import { deletePost } from '@we/template-kit';
 
 import { swatchRow } from './Palette';
 
@@ -289,15 +290,11 @@ const actions: SchemaNode = {
                     size: 'xs',
                     variant: 'ghost',
                     color: 'danger-text',
-                    // Recursive, and kind-agnostic: the one delete that serves every collection.
-                    onClick: {
-                      $invoke: 'spaceStore.deleteCollection',
-                      args: [{ $: 'local.selected.recordId' }],
-                      onSuccess: [
-                        { $setLocal: 'selected', value: null },
-                        { $setLocal: 'revision', value: { $: 'local.revision + 1' } },
-                      ],
-                    },
+                    // Your own taken back unasked; somebody else's work on it is a moderator's delete.
+                    onClick: deletePost({ post: 'local.selected.recordId' }, [
+                      { $setLocal: 'selected', value: null },
+                      { $setLocal: 'revision', value: { $: 'local.revision + 1' } },
+                    ]),
                   },
                   children: [{ type: 'we-icon', props: { name: 'trash' } }, 'Delete'],
                 },

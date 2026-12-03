@@ -170,7 +170,7 @@ spelling, with "action" where "invoke" is now, is refused by the validator.
 The method is called with exactly the "args" written, and with none when there are none — what the element
 emitted is never passed on by itself. To pass it, say so: { "$": "event" } is the whole value the handler
 received, and { "$": "event.detail" } (or any path into it) a part of it:
-{ "onChange": { "$invoke": "spaceStore.setViewEnabled", "args": ["cards", { "$": "event.detail" }] } }
+{ "onChange": { "$invoke": "spaceStore.setViewVisible", "args": ["cards", { "$": "event.detail" }] } }
 { "onArrange": { "$invoke": "modules.call.setArrangement", "args": [{ "$": "arg" }] } }
 The validator warns about an action that needs arguments called with none.
 Supports async lifecycle callbacks — fired after the store method's Promise resolves/rejects:
@@ -244,7 +244,7 @@ References — what a name starts from:
 A plain string in an expression is ALWAYS a literal: 'item.name' is five words, item.name is a read.
 A plain string in a PROP or in children is text too: "$item.name" renders those ten characters. A
 reference is always written { "$": "item.name" }; the validator rejects the old string spelling.
-A store's actions are unreachable — spaceStore.createPost reads as nothing; only $invoke calls.
+A store's actions are unreachable — spaceStore.markRead reads as nothing; only $invoke calls.
 
 Operators, in JavaScript's spelling and precedence:
   == !=                          strict equality

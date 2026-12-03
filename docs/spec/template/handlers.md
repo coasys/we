@@ -76,14 +76,46 @@ elsewhere: `record.create`, `record.update` and `record.delete`, which write one
 model, and `ops.<namespace>.<name>`, which runs a declared operation
 ([Operations](../operations/README.md)).
 
+**Previewing an operation.** An `ops.<namespace>.<name>` call takes an options object as its
+second argument. Besides `dataset`, it may carry:
+
+| Option            | Value                    | What it does                                                                                                                                                                  |
+| ----------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview`         | a key, text              | Runs the operation as a preview ([Operations: previewing](../operations/execution.md#previewing)): nothing is written, and the action answers with what it would, or nothing. |
+| `end`             | `true`, with `preview`   | Stops drawing the preview under the key.                                                                                                                                      |
+| `replacesPreview` | a key, or a list of keys | On a real call: the previews it replaces, taken away in the same change that draws the call's own writes.                                                                     |
+
+```json
+{
+  "$invoke": "ops.core.editRecord",
+  "args": [
+    { "entity": "Placement", "id": { "$": "p.id" }, "fields": { "color": { "$": "event.detail" } } },
+    { "preview": { "$": "'colour ' + p.id" } }
+  ]
+}
+```
+
+- A preview is drawn only in the reads of the surface whose template asked for it, and never in
+  chrome's, another template's or another panel's. So a template can draw unwritten state only
+  where it could draw anything anyway.
+- It needs no gesture and is never confirmed, even for an operation the host confirms: it writes
+  nothing. A refusal of it is not reported to the person.
+- It still needs the operation's group: an operation the bag does not hold is not there to call.
+- The key is the template's own, with no default, so two unrelated previews never share one. A later
+  preview under the same key replaces the earlier one.
+- A host that does not preview answers a preview with nothing and draws nothing.
+
 > **Why exactly `args`.** When an `$invoke` without `args` was handed whatever the element emitted,
 > every action's signature was coupled, unseen, to every element's event shape: a button's click
 > arrived as the first argument of any action with an optional one.
 
 ---
 
-Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts).
-Pinned by: [`invoke.test.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.test.ts);
+Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts);
+previews by `operationNamespaces` in
+[`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts).
+Pinned by: [`invoke.test.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.test.ts),
+[`invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts) (previews);
 render vectors `render.handler.invoke`, `render.handler.invoke-no-args`,
 `render.handler.invoke-event-detail`, `render.handler.on-success`, `render.handler.on-error`,
 `render.handler.sync-lifecycle`, `render.handler.missing-method`.

@@ -1,25 +1,28 @@
 /**
- * The space store's details part: the space's own record — its name and description, the template
- * and theme it opens with, how deep its conversations go, what a chosen picture is stored as — and
- * its members, read once the first screen is up.
+ * The space store's details part: the space's own record — the template and theme it opens with,
+ * what a chosen picture is stored as, the host's work around `core.updateSpaceMeta` — and its
+ * members, read once the first screen is up. The listing that work writes is
+ * `spaceSettingsOperations.test.ts`'s.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
 import type { AgentProfileSummary } from '@we/backend-shared';
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createSpaceDetails, type SpaceDetails } from '../src/shared/stores/space/details';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
-import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { reactivityPorts } from './support/engines';
+import { testPredictions } from './support/operations';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
+    testPredictions.clear();
+    vi.restoreAllMocks();
   });
 
   interface Built {
@@ -52,14 +55,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites({
-          ...ctx,
-          spaces,
-          onScreen: {
-            currentSpace: onScreen,
-            showOnScreen: (_ds, fields) => writeOnScreen({ ...reactivity.untrack(onScreen), ...fields } as Space),
-          },
-        });
         details = createSpaceDetails({
           ...ctx,
           profileStore: {
@@ -69,7 +64,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           } as never,
           spaces,
           onScreen: { currentSpace: onScreen },
-          writes,
         });
       }),
     );
@@ -120,15 +114,38 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(stored.avatar ?? '').toBe('');
   });
 
-  it('writes how deep conversations go, and the space’s name, onto its record', async () => {
+  it('shows a new name and place on the spaces list once core.updateSpaceMeta lands, whoever invoked it', async () => {
     const { h, spaces, details } = await build();
-    await details.members.setThreadMode('flat');
-    await details.members.setThreadMode('anything else');
-    await details.members.updateSpaceMeta({ name: 'The Big Allotment' });
+    for (const [name, steps] of Object.entries(details.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
     const ds = await h.datasets.get('ds-a');
-    const [stored] = await Space.findAll(ds.handle);
-    expect(stored.threadMode).toBe('fractal');
-    expect(stored.name).toBe('The Big Allotment');
-    expect(spaces.heldSpace(ds)?.name).toBe('The Big Allotment');
+    const space = spaces.heldSpace(ds)!;
+    await h.ctx.runCore('updateSpaceMeta', {
+      space: space.id,
+      name: 'The Big Allotment',
+      location: { latitude: 1, longitude: 2, city: 'Leeds' },
+    });
+    expect(spaces.heldSpace(ds)).toMatchObject({ name: 'The Big Allotment', location: { city: 'Leeds' } });
+    await h.ctx.runCore('updateSpaceMeta', { space: space.id, clearLocation: true });
+    expect(spaces.heldSpace(ds)?.location).toBeNull();
+  });
+
+  it('installs the place’s shape before a real core.updateSpaceMeta, and not for a preview of one', async () => {
+    const { h, spaces, details } = await build();
+    for (const [name, steps] of Object.entries(details.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
+    const ensure = vi.spyOn(h.ports.schemas, 'ensure');
+    const ds = await h.datasets.get('ds-a');
+    const args = { space: spaces.heldSpace(ds)!.id, location: { latitude: 1, longitude: 2, city: 'Leeds' } };
+    // A preview writes nothing, so it installs nothing; its args are still prepared.
+    await h.ctx.operations.invoke('core.updateSpaceMeta', args, {
+      dataset: ds.handle,
+      invoker: ME,
+      preview: { key: 'place' },
+      previews: h.ctx.operations.previewLayer(),
+    });
+    expect(ensure).not.toHaveBeenCalled();
+    await h.ctx.operations.invoke('core.updateSpaceMeta', args, { dataset: ds.handle, invoker: ME });
+    expect(ensure).toHaveBeenCalledTimes(1);
   });
 });

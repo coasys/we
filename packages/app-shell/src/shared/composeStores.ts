@@ -28,6 +28,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import type { BackendConnector } from './backend/types';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
+import { createFileTable } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
 import { createOperations } from './invokeOperation';
@@ -93,10 +94,14 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   /*
     Depends on nothing: this composition's declared-operation runner — its queues, its speculations
     and the predictions they draw — so nothing pending in one composition is drawn, or waited on, in
-    another. The entity stand-ins draw these predictions for as long as the composition lasts.
+    another. The entity stand-ins draw these predictions for as long as the composition lasts. The
+    files a person picked are held beside it, and every invocation's args are prepared from them, so
+    a file reaches an operation the same way whoever invoked it.
   */
   const predictions = createPredictions();
-  const operations = createOperations(predictions);
+  const files = createFileTable(platform);
+  reactivity.onCleanup(() => files.clear());
+  const operations = createOperations(predictions, { prepareArgs: files.prepareArgs, landed: files.releaseIn });
   reactivity.onCleanup(bindPredictions(predictions));
   reactivity.onCleanup(() => predictions.clear());
 
@@ -155,7 +160,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     shapeStore,
-    platform,
+    files,
     operations,
   });
   const { store: profileStore, lends: profileLends } = createProfileStore({
@@ -313,6 +318,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     spaceStore,
     platform,
     prompts,
+    files,
   });
 
   /*
@@ -340,6 +346,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       presence: presenceLends,
       interpretation: interpretationLends,
     },
+    operations,
   });
 
   return {
@@ -352,6 +359,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     deviceStore,
     editorStore,
     editTarget,
+    files,
     identityStore,
     interpretationStore,
     operations,

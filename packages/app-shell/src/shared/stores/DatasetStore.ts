@@ -326,6 +326,8 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
         return port.interpret(dataset, turns, request, ctl);
       },
       proposals: async (dataset) => (await session.backendPorts()?.interpretation?.proposals(dataset)) ?? [],
+      // Reached by a module only through the host's wrapper (`moduleHostServices`' `interpretation.accept`),
+      // which keeps a staged state that asks for agreement by asking for the move instead.
       accept: async (dataset, id, property) =>
         (await session.backendPorts()?.interpretation?.accept(dataset, id, property)) ?? false,
       reject: async (dataset, id, property) =>

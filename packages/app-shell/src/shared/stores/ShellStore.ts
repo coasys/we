@@ -15,7 +15,6 @@ import type { DockEdge } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { PanelFrame, TemplatePanel, TemplateSchema } from '@we/schema-shared';
 
-import type { DestructiveFacts } from '../destructiveWording';
 import type {
   ContentInset,
   CoveringEdgeLane,
@@ -78,7 +77,7 @@ export interface ShellStoreDeps {
 /** A destructive action a template asked for, as the host's own dialog puts it. */
 
 export interface PendingDestructive {
-  /** The store path — `spaceStore.deleteCollection`. Shown as the small print, so it is always true. */
+  /** The store path — `record.delete`, `ops.core.deleteRecords`. Shown as the small print, so it is always true. */
   path: string;
   title: string;
   body: string;
@@ -173,7 +172,7 @@ export interface ShellStore {
    * Ask, and resolve with the answer. Wiring — `TemplateProvider` passes this as the space bag's
    * `onDestructive`, and nothing else should call it.
    */
-  requestDestructive: (path: string, args: unknown[], facts?: Promise<DestructiveFacts>) => Promise<boolean>;
+  requestDestructive: (path: string, args: unknown[]) => Promise<boolean>;
   /**
    * Whether the space-settings panel is open.
    *

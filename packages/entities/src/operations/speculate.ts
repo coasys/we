@@ -18,7 +18,7 @@
  * prediction a round trip after the gesture, which is the delay drawing it exists to remove. Only a
  * read nothing on screen holds goes to the backend, and then the prediction waits for it.
  */
-import { checkEntityWrite, getEntityForDataset } from '../entityRegistry';
+import { checkEntityWrite as checkWrite, type EntityWrite, getEntityForDataset } from '../entityRegistry';
 import { CORE_MANIFEST } from '../manifest';
 import { withPredictedRows } from '../predictions/live';
 import { readShapeOf } from '../predictions/overlay';
@@ -89,10 +89,18 @@ export async function speculateOperation(
     invokedAt: string;
     /** The host's predictions: what it holds, and what it has already predicted, are read first. */
     predictions: Predictions;
+    /**
+     * A preview's run: nothing real follows it. The write check is told every write is speculative
+     * either way (`speculative: 'run'`, or `'preview'` here), so it says nothing to the person about a
+     * refusal — a real run's is said by the real run.
+     */
+    preview?: boolean;
   },
 ): Promise<Speculation> {
   const writes: PredictedWrite[] = [];
   const { dataset, invoker, predictions } = options;
+  const speculative: EntityWrite['speculative'] = options.preview ? 'preview' : 'run';
+  const checkEntityWrite = (write: EntityWrite) => checkWrite({ ...write, speculative });
 
   /** A record as a step holds it: its fields, and a save and delete that record what they would do. */
   const instance = (entity: string, row: Row, made: boolean): Row => {
@@ -180,6 +188,7 @@ export async function speculateOperation(
     transaction: (_ds, fn) => fn({}),
   };
 
-  const result = await runOperation(name, args, { ...options, view });
+  const { preview: _preview, ...run } = options;
+  const result = await runOperation(name, args, { ...run, view });
   return { result, writes };
 }

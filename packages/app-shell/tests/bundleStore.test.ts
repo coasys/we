@@ -9,6 +9,7 @@ import type { ReactivityPort, Setter } from '@we/reactivity';
 import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createFileTable, type FileTable } from '../src/shared/fileTable';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
 import { type BundleSpaceRow, type BundleStore, createBundleStore } from '../src/shared/stores/BundleStore';
@@ -49,6 +50,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let written: string[];
   let settingsWrites: unknown[];
   let platform: TestPlatform;
+  let files: FileTable;
   let setLoading: Setter<boolean>;
   let setLibrary: Setter<TemplateSchema[]>;
 
@@ -70,6 +72,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           reactivity,
           platform,
           prompts: createHostPrompts(reactivity),
+          files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
           sessionStore: { me: () => ({ id: DID, did: DID }), backendPorts: () => null },
           datasetStore: {
@@ -119,6 +122,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     written = [];
     settingsWrites = [];
     platform = createTestPlatform();
+    files = createFileTable(platform);
   });
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
@@ -137,8 +141,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('asks about an app read from a file, in words, and forgets it when cancelled', async () => {
     const store = mount();
-    // As a we-file-upload reports it: an event carrying a list of one.
-    await store.installFromFile({ detail: [fileOf(GARDEN)] });
+    // As a we-file-upload reports it: an event carrying a list of one token, the file held by the host.
+    const token = await files.hold(fileOf(GARDEN));
+    await store.installFromFile({ detail: [token] });
     expect(store.pendingInstall()).toMatchObject({
       name: 'Garden',
       version: '1.0.0',
@@ -150,6 +155,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.pendingInstall()?.adds[0]).toContain('Garden shell');
     store.cancelInstall();
     expect(store.pendingInstall()).toBeNull();
+    // Read here and never stored, so it is let go of as it is read.
+    expect(files.take(token)).toBeUndefined();
   });
 
   it('installs through the template library and the settings, then says so', async () => {

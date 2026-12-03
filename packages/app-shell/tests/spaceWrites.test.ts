@@ -1,7 +1,6 @@
 /**
- * How a setting on a space record is written: published onto the held record and the space on screen,
- * reported when it cannot be stored, and — for a save shown before it lands — held over the live read
- * until it does, then let go.
+ * How a change to a space's record is shown where nothing follows it live — on the held record and
+ * the space on screen — and how a failed one is said.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
@@ -11,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { createSpaceWrites, type SpaceWrites } from '../src/shared/stores/space/writes';
 import { reactivityPorts } from './support/engines';
-import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
@@ -48,68 +47,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     return { h, spaces, writes, shown };
   }
 
-  it('stores fields and shows them on the held record and the space on screen', async () => {
+  it('shows fields on the held record and on the space on screen when that is the space', async () => {
     const { h, spaces, writes, shown } = await build();
-    h.datasets.show('ds-a');
     const ds = await h.datasets.get('ds-a');
-    await writes.writeSpaceFields(ds, spaces.heldSpace(ds)!, { threadMode: 'flat' });
+    writes.publishSpaceFields(ds, { threadMode: 'flat' });
     expect(spaces.heldSpace(ds)?.threadMode).toBe('flat');
-    expect(shown).toEqual(['{"threadMode":"flat"}']);
-    const [stored] = await Space.findAll(ds.handle, {});
-    expect(stored.threadMode).toBe('flat');
-  });
-
-  it('says a write that could not be stored, and shows nothing', async () => {
-    const { h, spaces, writes, shown } = await build();
-    const ds = await h.datasets.get('ds-a');
-    const held = spaces.heldSpace(ds)!;
-    // A dataset the backend cannot write to: its handle names nothing it holds.
-    await expect(
-      writes.writeSpaceFields({ ...ds, handle: null as never }, held, { threadMode: 'flat' }),
-    ).rejects.toThrow();
-    expect(h.toasts.said).toEqual(['error: Could not save this change for the space.']);
+    // Not on screen: the row alone.
     expect(shown).toEqual([]);
+    h.datasets.show('ds-a');
+    writes.publishSpaceFields(ds, { threadMode: 'fractal' });
+    expect(shown).toEqual(['{"threadMode":"fractal"}']);
   });
 
-  it('holds an interpretation list being saved over the live read until the last save of it ends', async () => {
+  it('says a space write that could not be stored, once, whatever it was', async () => {
     const { h, writes } = await build();
-    const ds = await h.datasets.get('ds-a');
-    const first = writes.heldSaveFor(ds, 'extractionTargets');
-    first.value = ['Task'];
-    first.pending += 1;
-    const second = writes.heldSaveFor(ds, 'extractionTargets');
-    expect(second).toBe(first);
-    second.value = ['Task', 'Event'];
-    second.pending += 1;
-    expect(writes.pendingSaves(ds)).toEqual({ extractionTargets: ['Task', 'Event'] });
-    writes.endHeldSave(first);
-    expect(writes.pendingSaves(ds)).toEqual({ extractionTargets: ['Task', 'Event'] });
-    writes.endHeldSave(second);
-    expect(writes.pendingSaves(ds)).toEqual({});
-  });
-
-  it('runs a held save’s writes in the order they were asked, whether or not one fails', async () => {
-    const { h, writes } = await build();
-    const ds = await h.datasets.get('ds-a');
-    const save = writes.heldSaveFor(ds, 'extractionTargets');
-    const ran: string[] = [];
-    let release!: () => void;
-    const slow = writes.queueHeldWrite(
-      save,
-      () =>
-        new Promise<void>((_resolve, reject) => {
-          release = () => {
-            ran.push('first');
-            reject(new Error('refused'));
-          };
-        }),
-    );
-    const next = writes.queueHeldWrite(save, () => Promise.resolve(void ran.push('second')));
-    await flush();
-    expect(ran).toEqual([]);
-    release();
-    await expect(slow).rejects.toThrow('refused');
-    await next;
-    expect(ran).toEqual(['first', 'second']);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    writes.reportSpaceSave('enabledViews', new Error('disk full'));
+    expect(h.toasts.said).toEqual(['error: Could not save this change for the space.']);
   });
 });

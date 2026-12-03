@@ -30,13 +30,14 @@
  * A surface that offers both should offer the composer for that case and this for the rest — one
  * entry point, two bodies. Folding a document editor into a generated form would serve neither.
  */
+import type { PreviewLayer } from '@we/entities';
 import type { HistoryState } from '@we/history';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { type BringInItem } from '../bringIn';
+import type { FileTable } from '../fileTable';
 import { hostSlot } from '../hostSlot';
 import { type CreatableEntity } from '../kernels/recordCatalog';
-import type { PlatformPort } from '../platform/port';
 import { type TypePresentation } from '../shapes/presentation';
 import { fieldEditValue, type RecordDisplay } from '../shapes/recordDisplay';
 import { type RecordDraft } from '../shapes/recordDraft';
@@ -464,10 +465,16 @@ export interface RecordStore {
    *
    * The half of `setCardStyle` that costs nothing: a slider emits continuously as it is dragged and
    * a write per frame would be absurd, but waiting for the release to see the result means choosing
-   * a size blind. So the drag previews and the release writes, and because both are drawn as
-   * predictions over the same placements the card never jumps between them.
+   * a size blind. So the drag previews and the release writes, and because the write's prediction
+   * replaces the preview in one change the card never jumps between them. Drawn on the canvas alone
+   * (`canvasPreviews`): nothing else reads a look nobody has chosen yet.
    */
   previewCardStyle: (node: string | string[], field: string, value: unknown) => void;
+  /**
+   * The canvas surface's preview layer: what `previewCardStyle` draws into, and what a canvas's reads
+   * lay over theirs (`GraphHost`). Host wiring, never a template's.
+   */
+  canvasPreviews: PreviewLayer;
   /**
    * Set the colour every card of one type is drawn in, on one canvas.
    *
@@ -533,8 +540,8 @@ export interface RecordStoreDeps {
   datasetStore: RecordDatasets;
   /** The space's own models, which it offers forms and displays for beside WE's. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
-  /** How a picture filled into a form is scaled down and encoded before it is stored. */
-  platform: Pick<PlatformPort, 'images' | 'randomId'>;
+  /** The composition's held files: what a form's file fields hold, and what it lets go of. */
+  files: Pick<FileTable, 'hold' | 'release'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: RecordContext['operations'];
 }
@@ -563,10 +570,8 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     ...context,
     kinds,
     connections,
-    canvas: onCanvas,
     contentHome,
-    images: deps.platform.images,
-    randomId: () => deps.platform.randomId(),
+    files: deps.files,
   });
   const drops = createRecordDrops({ ...context, kinds, canvas: onCanvas, contentHome });
 
@@ -618,6 +623,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     undoCanvas: onCanvas.undoCanvas,
     redoCanvas: onCanvas.redoCanvas,
     previewCardStyle: onCanvas.previewCardStyle,
+    canvasPreviews: onCanvas.canvasPreviews,
     resizeOnCanvas: onCanvas.resizeOnCanvas,
     anchorOnCanvas: onCanvas.anchorOnCanvas,
     rerouteOnCanvas: onCanvas.rerouteOnCanvas,

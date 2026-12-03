@@ -7,7 +7,13 @@
  */
 import { createInMemoryBackendPorts, runInMemoryTransaction } from '@we/backend-inmemory';
 import type { LivePage, LiveQuery } from '@we/backend-shared';
-import { getEntity, Placement, registerEntityWriteCheck, registerTransactionRunner } from '@we/entities';
+import {
+  getEntity,
+  Placement,
+  registerEntityWriteCheck,
+  registerTransactionRunner,
+  withPredictions,
+} from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -101,31 +107,77 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect((await placements())[0].color).toBe('red');
   });
 
-  it('previews a colour on the placements on screen, writing nothing', async () => {
-    const canvas = build();
-    await canvas.placeOnCanvas(CANVAS, 'n1', 'TaskBlock', 10, 10);
-    const live = (Placement as unknown as { query: (d: unknown, q: object) => LiveQuery<LivePage<Row>> }).query(
-      handle,
-      {
-        parent: canvasChildren(CANVAS),
-      },
-    );
-    let shown: Row[] = [];
-    const stop = live.subscribe((s) => void (s.data && (shown = s.data.results)));
+  /** A live read of the canvas's placements, as `GraphHost` reads them: the canvas's previews over the predictions. */
+  function canvasRead(canvas: RecordCanvas, previewed = true) {
+    type Query = { query: (d: unknown, q: object) => LiveQuery<LivePage<Row>> };
+    const reads = (previewed
+      ? withPredictions(canvas.canvasPreviews, Placement, ['Placement'])
+      : Placement) as unknown as Query;
+    const live = reads.query(handle, { parent: canvasChildren(CANVAS) });
+    const seen: Row[][] = [];
+    const stop = live.subscribe((s) => void (s.data && seen.push(s.data.results)));
     disposers.push(() => {
       stop();
       live.dispose();
     });
-    await live.first;
+    return { live, seen, shown: () => seen[seen.length - 1] ?? [] };
+  }
+  const settle = async (until: () => boolean) => {
+    for (let i = 0; i < 50 && !until(); i++) await new Promise((r) => setTimeout(r, 0));
+  };
+
+  it('previews a colour on the canvas alone, writing nothing', async () => {
+    const canvas = build();
+    await canvas.placeOnCanvas(CANVAS, 'n1', 'TaskBlock', 10, 10);
+    const onCanvas = canvasRead(canvas);
+    const elsewhere = canvasRead(canvas, false);
+    await onCanvas.live.first;
+    await elsewhere.live.first;
     canvas.previewCardStyle('n1', 'color', 'blue');
     canvas.previewCardStyle('n1', 'rotation', 15);
     canvas.previewCardStyle('n1', 'color', 'green');
+    await settle(() => onCanvas.shown()[0]?.color === 'green' && onCanvas.shown()[0]?.rotation === 15);
     // Each field its own preview, and the newest of one field replacing the last.
-    expect(shown[0]).toMatchObject({ color: 'green', rotation: 15 });
+    expect(onCanvas.shown()[0]).toMatchObject({ color: 'green', rotation: 15 });
+    // Nothing else reads it: not the stand-ins, not the predictions, not the data.
+    expect(elsewhere.shown()[0].color).not.toBe('green');
+    expect(predicted().filter((write) => write.kind === 'edit')).toEqual([]);
     expect((await placements())[0].color).not.toBe('green');
     // Written, the colour is the data's, and its preview has nothing left to stand in for.
     await canvas.setCardStyle(CANVAS, 'n1', 'color', 'green');
     expect((await placements())[0].color).toBe('green');
+  });
+
+  it('goes from a previewed colour to the written one with no frame of the old colour, on a card placed twice', async () => {
+    const canvas = build();
+    await canvas.placeOnCanvas(CANVAS, 'n1', 'TaskBlock', 10, 10);
+    // A second placement of the same card, as a peer's concurrent drop leaves one.
+    await model('Placement').create(
+      handle,
+      { node: 'n1', nodeType: 'TaskBlock', x: 50, y: 50 },
+      { parent: canvasChildren(CANVAS) },
+    );
+    const onCanvas = canvasRead(canvas);
+    await onCanvas.live.first;
+    await settle(() => onCanvas.shown().length === 2);
+    expect(onCanvas.shown()).toHaveLength(2);
+    canvas.previewCardStyle('n1', 'color', 'red');
+    await settle(() => onCanvas.shown().every((row) => row.color === 'red'));
+    expect(onCanvas.shown().map((row) => row.color)).toEqual(['red', 'red']);
+    // The write lands when told, as one does after a round trip.
+    let land!: () => void;
+    const landed = new Promise<void>((resolve) => (land = resolve));
+    registerTransactionRunner((ds, fn) => landed.then(() => runInMemoryTransaction(ds, fn)));
+    disposers.push(() => registerTransactionRunner(runInMemoryTransaction));
+    const from = onCanvas.seen.length;
+    const writing = canvas.setCardStyle(CANVAS, 'n1', 'color', 'red');
+    await settle(() => predicted().length > 0);
+    land();
+    await writing;
+    await settle(() => onCanvas.shown().length === 1);
+    // Every frame after the commit shows red wherever the card is drawn: the preview, then the prediction, then the row.
+    for (const frame of onCanvas.seen.slice(from)) for (const row of frame) expect(row.color).toBe('red');
+    expect((await placements()).map((row) => row.color)).toEqual(['red']);
   });
 
   it('lets go of a look whose write failed, and says so', async () => {

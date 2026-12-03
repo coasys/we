@@ -4,8 +4,10 @@
  * An `Involvement` is one person's part in one record; an `InvolvementType` is the community's word
  * for a kind of part. The entities carry the reasoning for why this is a record at all and why it
  * sits beside `WeNode.participants` rather than replacing it — see `@we/entities`' manifest modules.
- * The writes are `core.setInvolvement` and `core.respond` (declared in `@we/entities`, where their
- * rules are written down), invoked straight from a template; the host draws them before they land and
+ * The writes are `core.setOwnInvolvement`, `core.setInvolvement` and `core.respond` (declared in
+ * `@we/entities`, where their rules are written down), invoked straight from a template — the first
+ * for the invoker's own part, unprompted, the second for anybody's, confirmed where it takes somebody
+ * else off, since that deletes what another member said; the host draws them before they land and
  * queues them by their `serial` key as it does every operation. This file is how a screen reads the
  * vocabulary. The rules the operations keep:
  *

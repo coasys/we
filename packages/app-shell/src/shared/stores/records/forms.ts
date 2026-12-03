@@ -14,11 +14,10 @@
  * written until the form saves, as one declared operation, inline records included.
  */
 import { namePropertyOf } from '@we/backend-shared';
-import { compressImageToFileData, dataURIToFileData, type ImageCodec, inlineRecordId } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
-import { fileAsDataURI } from '../../fileDataURI';
+import { type FileTable, type FileToken, isFileToken, type PickedFile, tokensIn } from '../../fileTable';
 import { imagePropertyOf } from '../../shapes/recordDraft';
 import {
   asEntityName,
@@ -39,7 +38,6 @@ import {
   writeFieldValue,
 } from '../../shapes/recordDraft';
 import type { PendingLink, RecordStore } from '../RecordStore';
-import type { RecordCanvas } from './canvas';
 import type { RecordConnections } from './connections';
 import { type RecordContext, RELATIONSHIP } from './context';
 import type { RecordKinds } from './kinds';
@@ -47,13 +45,13 @@ import type { RecordKinds } from './kinds';
 export interface RecordFormsDeps extends RecordContext {
   kinds: Pick<RecordKinds, 'creatableEntities' | 'schemaFor' | 'entityClass' | 'relationTarget'>;
   connections: Pick<RecordConnections, 'connect' | 'keyFor'>;
-  canvas: Pick<RecordCanvas, 'writePlacement'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
-  /** How a picture filled into a file field is scaled down and encoded before it is stored. */
-  images: ImageCodec;
-  /** A fresh id for each write, so its parts are one invocation — the platform's. */
-  randomId: () => string;
+  /**
+   * The composition's held files. A file field holds a token from it; the save's invocation reads the
+   * file, and lets it go once the save has landed. A draft thrown away lets go of what it held.
+   */
+  files: Pick<FileTable, 'hold' | 'release'>;
 }
 
 export type RecordForms = Pick<
@@ -88,10 +86,13 @@ export type RecordForms = Pick<
   | 'saveRecord'
 >;
 
+/** A picked file as a page holds one: a blob with a name. Read as a shape, so no DOM type is named. */
+function isPickedFile(value: unknown): value is PickedFile {
+  return typeof Blob !== 'undefined' && value instanceof Blob && typeof (value as { name?: unknown }).name === 'string';
+}
+
 export function createRecordForms(deps: RecordFormsDeps): RecordForms {
-  const { reactivity, toasts, datasetStore, sessionStore: session, kinds, connections, contentHome, images } = deps;
-  // Named apart from the canvas a form is aimed at, which the save reads as `canvas`.
-  const placing = deps.canvas;
+  const { reactivity, toasts, datasetStore, sessionStore: session, kinds, connections, contentHome, files } = deps;
   const { creatableEntities, schemaFor, entityClass, relationTarget } = kinds;
 
   const [recordDraft, setRecordDraft] = distinctSignal<RecordDraft | null>(reactivity, null);
@@ -133,6 +134,8 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   */
   function openRecordForm(entity?: unknown): void {
     const named = asEntityName(entity);
+    discard(reactivity.untrack(recordDraft));
+    discard(reactivity.untrack(relationDraft));
     reactivity.batch(() => {
       setRecordErrors([]);
       setRecordDraft(null);
@@ -166,6 +169,7 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
       toasts.error(`A ${found.label.toLowerCase()} is written in the composer, not a form.`);
       return;
     }
+    discard(reactivity.untrack(recordDraft));
     reactivity.batch(() => {
       setRecordErrors([]);
       setRecordDraft(
@@ -213,37 +217,51 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   /**
    * Write a control's value into whichever draft it belongs to.
    *
-   * A file control reports a `File` (or a list of one), which is read here into the payload the
-   * file-storage language takes — compressed first when it is a picture, as every other upload in
-   * WE is. Asynchronous, and written into the draft that is open when it finishes, so a form closed
-   * in the meantime is not written into. A file-backed model that also asks for a `name` has it
-   * filled from the file when nobody has typed one.
+   * A file control reports a token for the file it was handed (`fileTable.ts`), or a list of one.
+   * The token is what the draft holds and what the save sends: the operation's invocation reads the
+   * file, as it does for every caller, so nothing here reads or compresses one. A file field given
+   * another file lets go of the one it held. A `File` itself — from a page whose control nobody
+   * answered — is held here first, and written into the draft that is open when that finishes. A
+   * file-backed model that also asks for a `name` has it filled from the file when nobody has typed one.
    */
   function writeInto(draft: Accessor<RecordDraft | null>, name: string, value: unknown): void {
-    const file: unknown = Array.isArray(value) ? value[0] : value;
-    if (typeof File === 'undefined' || !(file instanceof File)) {
-      writeFieldValue(draft(), name, value === null || value === undefined ? '' : (value as RecordFieldValue));
-      countDraftEdit();
+    const picked: unknown = Array.isArray(value) ? value[0] : value;
+    if (isFileToken(picked)) {
+      writeFile(draft(), name, picked);
       return;
     }
-    const opened = draft();
-    void readFile(file)
-      .then((payload) => {
-        if (draft() !== opened) return;
-        writeFieldValue(opened, name, payload);
-        countDraftEdit();
-        const named = opened?.fields.find((field) => field.name === 'name' && field.control === 'text');
-        if (named && typeof named.value === 'string' && !named.value.trim()) named.value = file.name;
-      })
-      .catch((error) => {
-        console.error('RecordStore: reading a file failed', error);
-        toasts.error('Could not read that file.');
-      });
+    if (isPickedFile(picked)) {
+      const opened = draft();
+      void files
+        .hold(picked)
+        .then((token) => {
+          if (draft() === opened) writeFile(opened, name, token);
+          else files.release([token.fileToken]);
+        })
+        .catch((error: unknown) => {
+          console.error('RecordStore: holding a file failed', error);
+          toasts.error(error instanceof Error ? error.message : 'Could not read that file.');
+        });
+      return;
+    }
+    const before = draft()?.fields.find((field) => field.name === name)?.value;
+    if (isFileToken(before)) files.release([before.fileToken]);
+    writeFieldValue(draft(), name, value === null || value === undefined ? '' : (value as RecordFieldValue));
+    countDraftEdit();
   }
 
-  async function readFile(file: File): Promise<RecordFieldValue> {
-    if (file.type.startsWith('image/')) return compressImageToFileData(images, file, file.name);
-    return dataURIToFileData(await fileAsDataURI(file), file.name);
+  function writeFile(draft: RecordDraft | null, name: string, token: FileToken): void {
+    const before = draft?.fields.find((field) => field.name === name)?.value;
+    if (isFileToken(before) && before.fileToken !== token.fileToken) files.release([before.fileToken]);
+    writeFieldValue(draft, name, token);
+    countDraftEdit();
+    const named = draft?.fields.find((field) => field.name === 'name' && field.control === 'text');
+    if (named && typeof named.value === 'string' && !named.value.trim()) named.value = token.name;
+  }
+
+  /** Let go of every file a draft holds — in its fields and in the records filled in for its relations. */
+  function discard(draft: RecordDraft | null): void {
+    if (draft) files.release(tokensIn(draft.fields.map((field) => [field.value, field.entries.map((e) => e.fields)])));
   }
 
   function setRelationLocation(field: string, detail: unknown): void {
@@ -281,23 +299,27 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
     const found = relation ? schemaFor(relation.target) : undefined;
     const property = found ? imagePropertyOf(found.schema) : '';
     const picked: unknown = Array.isArray(file) ? file[0] : file;
-    if (!relation || !property || typeof File === 'undefined' || !(picked instanceof File)) return;
+    if (!relation || !property || !(isFileToken(picked) || isPickedFile(picked))) return;
     try {
-      const payload = (await readFile(picked)) as { data_base64: string; file_type: string; name: string };
+      // Held like any picked file, so the save's invocation reads it and the chip draws its preview.
+      const token = isFileToken(picked) ? picked : await files.hold(picked);
       const current = recordDraft();
-      if (!current) return;
+      if (!current) {
+        files.release([token.fileToken]);
+        return;
+      }
       setRecordDraft(
         withRelationEntry(current, field, {
           key: `new-${++entrySeq}`,
-          label: picked.name,
+          label: token.name,
           entity: relation.target,
-          fields: { [property]: payload },
-          preview: `data:${payload.file_type};base64,${payload.data_base64}`,
+          fields: { [property]: token },
+          ...(token.preview ? { preview: token.preview } : {}),
         }),
       );
     } catch (error) {
       console.error('RecordStore: reading an image failed', error);
-      toasts.error('Could not read that image.');
+      toasts.error(error instanceof Error ? error.message : 'Could not read that image.');
     }
   }
 
@@ -354,6 +376,7 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
   }
 
   function cancelRelationForm(): void {
+    discard(reactivity.untrack(relationDraft));
     reactivity.batch(() => {
       setRelationDraft(null);
       setRelationErrors([]);
@@ -387,36 +410,40 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
 
   function removeRelationEntry(field: string, key: string): void {
     const current = recordDraft();
-    if (current) setRecordDraft(withoutRelationEntry(current, field, key));
+    if (!current) return;
+    const entry = relationFieldOf(field)?.entries.find((candidate) => candidate.key === key);
+    if (entry) files.release(tokensIn(entry.fields));
+    setRecordDraft(withoutRelationEntry(current, field, key));
   }
 
   /**
-   * A saved record's relations as the create writes them, with the records filled in inline listed
-   * to be made in the same write: each relation as a list of ids (a to-one as one), an inline record
-   * named by the id the operation will give it (`inlineRecordId`), so the record can point at it
-   * before either exists.
+   * A saved record's relations as the create writes them. One holding only records that exist goes in
+   * with the fields, as ids (a to-one as one), as it always could. One with a record filled in inline
+   * goes as the operation's `relations`, every entry in its order, so the operation makes the inline
+   * ones and links each where it stands — nothing here has to know an id before it exists.
    */
-  async function relationFields(
-    draft: RecordDraft,
-    invocationId: string,
-  ): Promise<{ relations: Record<string, string[]>; inline: { key: string; entity: string; fields: unknown }[] }> {
-    const relations: Record<string, string[]> = {};
-    const inline: { key: string; entity: string; fields: unknown }[] = [];
+  function relationFields(draft: RecordDraft): {
+    ids: Record<string, string[]>;
+    relations: { name: string; many: boolean; entries: unknown[] }[];
+  } {
+    const ids: Record<string, string[]> = {};
+    const relations: { name: string; many: boolean; entries: unknown[] }[] = [];
     for (const field of draft.fields) {
       if (field.control !== 'relation' || !field.entries.length) continue;
-      const ids: string[] = [];
-      for (const [index, entry] of field.entries.entries()) {
-        if (entry.id) {
-          ids.push(entry.id);
-          continue;
-        }
-        const key = `${field.name}.${index}`;
-        inline.push({ key, entity: entry.entity, fields: entry.fields ?? {} });
-        ids.push(await inlineRecordId(invocationId, key));
+      const entries = field.many ? field.entries : field.entries.slice(0, 1);
+      if (entries.every((entry) => entry.id)) {
+        ids[field.name] = entries.map((entry) => entry.id!);
+        continue;
       }
-      if (ids.length) relations[field.name] = field.many ? ids : [ids[0]];
+      relations.push({
+        name: field.name,
+        many: field.many,
+        entries: entries.map((entry) =>
+          entry.id ? { id: entry.id } : { key: entry.key, entity: entry.entity, fields: entry.fields ?? {} },
+        ),
+      });
     }
-    return { relations, inline };
+    return { ids, relations };
   }
 
   /** Takes `unknown` for the reason `openRecordForm` does — a picker's event can arrive here. */
@@ -501,7 +528,10 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
     return recordDraftChanged(draft);
   });
 
+  /** Throws the draft away, and lets go of the files it held: nothing will save them now. */
   function cancelRecordForm(): void {
+    discard(reactivity.untrack(recordDraft));
+    discard(reactivity.untrack(relationDraft));
     reactivity.batch(() => {
       setRecordDraft(null);
       setRelationDraft(null);
@@ -563,12 +593,13 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
         record is `core.createRecord`, over whichever entity the form chose from any model the space
         has.
       */
-      const invocationId = deps.randomId();
-      const { relations, inline } = await relationFields(draft, invocationId);
+      const { ids, relations } = relationFields(draft);
+      // Placed only where somebody chose a point, in the same write — see `core.createRecord`.
+      const at = pendingPoint();
       const invoker = session.me()?.did;
       if (!invoker) throw new Error('Sign in to make this.');
       const run = (name: string, args: Record<string, unknown>) =>
-        deps.operations.invoke(name, args, { dataset: dataset.handle, invoker, invocationId });
+        deps.operations.invoke(name, args, { dataset: dataset.handle, invoker });
       const createdId = link
         ? await run('core.connectRecords', {
             source: link.sourceId,
@@ -582,30 +613,20 @@ export function createRecordForms(deps: RecordFormsDeps): RecordForms {
               fields.label,
             ),
             ...(relationshipKind() ? { kind: relationshipKind() } : {}),
-            fields: { ...fields, ...relations },
+            fields: { ...fields, ...ids },
             ...(home ? { home } : {}),
-            ...(inline.length ? { inline } : {}),
+            ...(relations.length ? { relations } : {}),
           })
         : await run('core.createRecord', {
             entity: draft.entity,
-            fields: { ...fields, ...relations },
+            fields: { ...fields, ...ids },
             ...(home ? { home } : {}),
-            ...(inline.length ? { inline } : {}),
+            ...(relations.length ? { relations } : {}),
+            // No undo entry, for `dropOnCanvas`'s reason: this is a record being *made*, and undoing
+            // it by unplacing would leave the new record behind rather than putting anything back.
+            ...(canvas && at ? { canvas, at } : {}),
           });
       const created = { id: typeof createdId === 'string' ? createdId : '' };
-
-      /*
-        Placed only where somebody chose a point, and after the record exists.
-
-        After, because a placement points at something and placing first would leave a coordinate for
-        nothing. Only-where-chosen, because a record with no placement is *unplaced* — the layout
-        parks it in a tray in view, which is a state a person can see and act on. Writing `(0, 0)`
-        instead dressed "nobody said" up as an answer, and put the card at the world origin.
-      */
-      const at = pendingPoint();
-      // No undo entry, for `dropOnCanvas`'s reason: this is a record being *made*, and undoing it by
-      // unplacing would leave the new record behind rather than putting anything back.
-      if (canvas && at && created?.id) await placing.writePlacement(canvas, created.id, draft.entity, at.x, at.y);
 
       reactivity.batch(() => {
         setLastCreatedId(created?.id ?? '');

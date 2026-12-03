@@ -80,7 +80,7 @@ and one that reads an unbound name is static `unboundName`.
 properties, its relations as the backend reads them, its `id`), never anything a backend uses to
 represent it. An expression reads values, never methods.
 
-**Ids from values.** Where a step takes "a value giving a record or its id" (`id`, `target`,
+**Ids from values.** Where a step takes "a value giving a record or its id" (`id`, `target`, `moveTo`,
 `parent.id`, `scope.anchorId`), the value is read as: a non-empty string is the id; an object with a
 non-empty string `id` is that id; anything else fails with static `malformed` (except where a rule
 below says what no value means). Where it takes a list of records or ids (`targets`, a to-many field),
@@ -147,8 +147,9 @@ the read widened. So the runner rewrites the evaluated where first:
 1. The entity is resolved, and `id` is evaluated to an id.
 2. If the record exists (made or read by this operation, or committed), it is deleted in the
    operation's transaction. If it does not, the step does nothing: the state asked for already holds.
-   With `own`, a record that exists, that this operation did not create, and whose `author` is not
-   `invoker` fails with precondition `notOwn` instead.
+   With `own`, a record that exists, that this operation did not create, and that is not the
+   invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is not
+   `invoker`; with a field's name, one whose value of that field is not `invoker`.
 3. Result: no value.
 
 ### `link` and `unlink`
@@ -166,6 +167,22 @@ the read widened. So the runner rewrites the evaluated where first:
 5. Otherwise the target is added (appended, on an ordered relation) or removed, in the operation's
    transaction.
 6. Result: no value.
+
+An `unlink` with `moveTo` runs as one move instead:
+
+1. The entity and `relation` are resolved as above; `target` and `moveTo` are evaluated to ids. A
+   `moveTo` that gives no value fails with static `malformed`: read as "nowhere" it would be a plain
+   `unlink`, which the effect summary did not count. `id` is evaluated, and MAY give no value.
+2. When `id` gives a record other than `moveTo`, the target is taken out of `id`'s relation as a
+   lenient or strict `unlink` would (steps 2 to 5 above). When `id` gives no value, or gives
+   `moveTo`, nothing is taken out, and `strict` asserts nothing.
+3. Then, if `moveTo`'s membership of the relation (as step 2 above defines it, so including what
+   earlier steps of the operation wrote) does not hold the target, the target is added to it
+   (appended, on an ordered relation). If it does, nothing changes: a place an earlier step gave it,
+   such as an ordered `setRelation` with `keep`, is kept.
+4. Both writes are in the operation's transaction, and each is judged by the write check as the
+   `unlink` and the `link` it amounts to would be.
+5. Result: no value.
 
 The backend judges the relation itself: a relation the record's entity does not declare, or a to-one
 relation, is refused by the backend.
@@ -435,7 +452,9 @@ before they land by running it twice with **one invocation**: first speculativel
 - **The speculative run** is the same runner over a view of the dataset that answers each `find`
   from what the host currently sees — the committed records, with the host's own pending predictions
   laid over them — and records each write instead of making it. It asks the [write check](#the-write-check)
-  as the real run will. What it recorded is the **prediction**.
+  as the real run will, telling it the write is speculative, so a check that reports a refusal to
+  the person reports the real run's and not the speculation's as well. What it recorded is the
+  **prediction**.
 - **The real run** is the invocation as this spec describes it, with the same `invocationId` and
   `invokedAt`.
 
@@ -471,6 +490,28 @@ to run an operation).
 Pinned by: [`backend-inmemory/tests/speculativeRun.test.ts`](../../../packages/backend-system/inmemory/tests/speculativeRun.test.ts),
 [`entities/tests/predictions.test.ts`](../../../packages/entities/tests/predictions.test.ts),
 [`app-shell/tests/invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts).
+
+### Previewing
+
+**Previewing.** A host MAY run an invocation's speculative run alone, to show the one surface that
+asked what it would write while somebody is still choosing — a colour under the pointer, a card
+mid-drag. A preview is never written, has no real run, and is drawn only for the caller that asked
+for it, never into what other surfaces or other speculative runs read. A later preview under the
+same key replaces it; a real invocation that names the key replaces it in the same change that
+draws its own prediction; the caller may end it; a backstop retires it. A preview casts nothing
+and writes nothing, so a host need not confirm one, and it does not report a refusal.
+
+> **Why only the caller's.** A prediction is drawn everywhere because the write is on its way; a
+> preview's writes are not, and drawn everywhere they would be state nobody wrote on every surface,
+> put there by whoever asked. And a real invocation speculated over its own preview would read the
+> previewed value: a write guarded on the value differing would predict nothing, and the surface
+> would show the old value until the real rows arrived.
+
+Implemented by: [`predictions/previews.ts`](../../../packages/entities/src/predictions/previews.ts)
+(one surface's preview layer), [`invokeOperation.ts`](../../../packages/app-shell/src/shared/invokeOperation.ts)
+(`preview`, `replacesPreview`).
+Pinned by: [`app-shell/tests/invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts),
+[`entities/tests/predictions.test.ts`](../../../packages/entities/tests/predictions.test.ts).
 
 ## The write check
 
@@ -539,7 +580,7 @@ way; the fault is in the definition or the call.
 | `ambiguous`       | A `find` with `one` matched more than one record.                                                                  |
 | `alreadyLinked`   | A strict `link`'s target is already a member.                                                                      |
 | `notLinked`       | A strict `unlink`'s target is not a member.                                                                        |
-| `notOwn`          | A `delete` with `own` named a record somebody other than the invoker made.                                         |
+| `notOwn`          | A `delete` with `own` named a record that is not the invoker's: made by somebody else, or about somebody else.     |
 | `recordExists`    | A `create`'s derived id is already held: most often a replay, or the same identity made again.                     |
 | `expectChanged`   | An `expect` find's answer changed before commit.                                                                   |
 | `refused`         | The write check refused a write.                                                                                   |
@@ -583,18 +624,20 @@ not what one run will. Record, per entity:
 | `update`                           | `edit`                                                                                                                          |
 | `delete`                           | `delete`; `deleteOwn` with `own`                                                                                                |
 | `link`                             | `add:<relation>`                                                                                                                |
-| `unlink`                           | `remove:<relation>`                                                                                                             |
+| `unlink`                           | `remove:<relation>`; `move:<relation>` with `moveTo`                                                                            |
 | `setRelation`                      | `add:<relation>` and `remove:<relation>`; `add:<relation>` alone with `keep`                                                    |
 | `find`, `check`, `forEach`, `call` | nothing themselves                                                                                                              |
 
 - A literal `entity` records under its name. A chosen entity records under each name in its `oneOf`,
   and under each category in `oneOf` in `categories`, as the category itself, never expanded into its
   members.
-- A `relation` given as an expression is recorded as `*` (`add:*`, `remove:*`).
+- A `relation` given as an expression is recorded as `*` (`add:*`, `remove:*`, `move:*`).
 - `bulk` is true when any write sits inside a `forEach`, directly or through a call made from one.
-- `destructive` is true when any `delete` or `remove:` verb is recorded (so every `unlink`, and every
-  `setRelation` without `keep`). `deleteOwn` is not destructive: the run cannot reach beyond the
-  invoker's own records with it, and taking back what one gave destroys nothing of anybody else's.
+- `destructive` is true when any `delete` or `remove:` verb is recorded (so every `unlink` without
+  `moveTo`, and every `setRelation` without `keep`). `deleteOwn` is not destructive: the run cannot
+  reach beyond the invoker's own records with it, and taking back what one gave destroys nothing of
+  anybody else's. `move:` is not destructive either: the run cannot end with the target held by
+  neither holder, so what it takes out of one it puts in the other, and destroys nothing.
 - Entity and category keys, and each list of verbs, are sorted by code point.
 
 An operation **writes** when `entities` or `categories` is non-empty. One that writes nothing (only

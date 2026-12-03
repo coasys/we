@@ -250,16 +250,18 @@ Edits one record's fields.
 
 ### `delete`
 
-| Key      | Required                    | Value                                    |
-| -------- | --------------------------- | ---------------------------------------- |
-| `entity` | yes                         | An entity.                               |
-| `oneOf`  | with an expression `entity` | See [Chosen entities](#chosen-entities). |
-| `id`     | yes                         | A value giving the record or its id.     |
-| `own`    | no                          | `true`: only a record the invoker made.  |
+| Key      | Required                    | Value                                                                                             |
+| -------- | --------------------------- | ------------------------------------------------------------------------------------------------- |
+| `entity` | yes                         | An entity.                                                                                        |
+| `oneOf`  | with an expression `entity` | See [Chosen entities](#chosen-entities).                                                          |
+| `id`     | yes                         | A value giving the record or its id.                                                              |
+| `own`    | no                          | `true`: only a record the invoker made. A field's name: only a record whose field is the invoker. |
 
-`own` is what taking back one's own contribution says (a reaction withdrawn, an answer replaced): the
-run refuses to delete a record somebody else made, and the [effect summary](execution.md#the-effect-summary)
-does not count the step as destructive.
+`own` is what taking back one's own part says (a reaction withdrawn, an answer replaced, oneself
+taken off a task): the run refuses to delete a record that is not the invoker's, and the
+[effect summary](execution.md#the-effect-summary) does not count the step as destructive. `true`
+asks who made the record. A field's name asks who the record is about, whoever made it: an
+involvement somebody else put the invoker on is still the invoker's to come off.
 
 ### `link` and `unlink`
 
@@ -276,6 +278,22 @@ Add one record to, or take one out of, a to-many relation.
 
 > **Why strict and lenient.** LD Patch's `AddNew` and `DeleteExisting`: a lenient write states the
 > end state and is idempotent; a strict one also asserts the state it started from.
+
+`unlink` takes one more key:
+
+| Key      | Required | Value                                                                                                                                                                                                                    |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `moveTo` | no       | A value giving a record of the same entity, or its id: the holder the target moves to, through the same relation, in the same step. With it, `id` may give no value, and the step then only puts the target in `moveTo`. |
+
+An `unlink` with `moveTo` is a **move**: the target leaves `id` and is held by `moveTo`, and the
+run cannot end with it held by neither ([Execution](execution.md#link-and-unlink)). So the [effect
+summary](execution.md#the-effect-summary) records it as a move and does not count it as destructive.
+`moveTo` on any other step is a key that step does not have, and is refused.
+
+> **Why one step, not an `unlink` and a `link`.** Two steps say nothing about each other: the
+> summary has to read the `unlink` as a removal, since nothing ties it to the `link` beside it, and
+> every drag from one column to another would be confirmed as destructive. One step that names both
+> holders lets the summary see what the run will check, as `own` does for a delete.
 
 ### `setRelation`
 
@@ -361,7 +379,7 @@ An implementation MUST refuse to register a manifest whose operations break any 
 SHOULD report each problem with a path to it (`operations.vote.steps.2.forEach.steps.0.create.fields.text`):
 
 1. The structure above: strict objects, required keys, the closed verb set, `levels` with
-   `transitive`.
+   `transitive`, `moveTo` on an `unlink` only.
 2. Every name an expression reads is bound where it reads it ([Names and
    scope](execution.md#names-and-scope)).
 3. No `as` reuses a name already visible where it is bound (a param, `invoker`, `invokedAt`, an

@@ -20,7 +20,7 @@ import { resolveRecordRef } from '../../recordNavigation';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { moduleRegistry } from '../../registries/moduleRegistry';
 import { landmarksByName, readSpaceLandmarks, readSpaceRoot, seedSpaceRoot } from '../../spaceLandmarks';
-import { isSpaceSelf, spaceSelfWhere, withFields } from '../../spaceSync';
+import { isSpaceSelf, spaceSelfWhere } from '../../spaceSync';
 import { canonicalSpaceId } from '../DatasetStore';
 import type { RouteStore } from '../RouteStore';
 import type { ShellStore } from '../ShellStore';
@@ -31,7 +31,6 @@ import { sharedIdOf } from './joining';
 import type { SpaceModules } from './modules';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
-import type { SpaceWrites } from './writes';
 
 export interface SpaceNavigationDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'currentPath' | 'params' | 'navigate' | 'setParam'>;
@@ -40,7 +39,6 @@ export interface SpaceNavigationDeps extends SpaceContext {
   spaces: Pick<SpaceList, 'holdSpace' | 'onRemoved'> & {
     members: Pick<SpaceList['members'], 'mySpaces' | 'orderedSidebarItems'>;
   };
-  writes: Pick<SpaceWrites, 'pendingSaves'>;
   /** The space on screen, which this part fills from the live read. */
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showPushed'>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
@@ -50,20 +48,8 @@ export interface SpaceNavigationDeps extends SpaceContext {
 }
 
 export function createSpaceNavigation(deps: SpaceNavigationDeps) {
-  const {
-    reactivity,
-    platform,
-    datasetStore,
-    routeStore,
-    templateStore,
-    shellStore,
-    spaces,
-    writes,
-    onScreen,
-    modules,
-  } = deps;
+  const { reactivity, platform, datasetStore, routeStore, templateStore, shellStore, spaces, onScreen, modules } = deps;
   const { memo, effect, untrack, batch } = reactivity;
-  const { pendingSaves } = writes;
 
   const { currentSpace, showPushed } = onScreen;
   const sections = {
@@ -86,14 +72,8 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       where: spaceSelfWhere(ds),
       include: { location: true, taskStates: true },
     });
-    const handleResult = (results: Space[]) => {
-      const row = results[0] ?? null;
-      // An interpretation list still being saved stays shown over the row the record last took,
-      // which is the older list until the write lands.
-      const pending = row ? pendingSaves(ds) : {};
-      const space = row && Object.keys(pending).length ? withFields(row, pending) : row;
-      showPushed(space);
-    };
+    // An operation's write to the record is drawn by this read from the moment it is invoked.
+    const handleResult = (results: Space[]) => showPushed(results[0] ?? null);
     followLive(reactivity, live, {
       store: 'SpaceStore',
       what: 'the space on screen',

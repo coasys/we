@@ -212,8 +212,44 @@ export class SpaceArriving extends Error {
 const isSpaceArriving = (error: unknown): boolean => (error as { name?: unknown } | null)?.name === 'SpaceArriving';
 
 /**
+ * What moving work into a task state asks for — its approvals, whose approval counts, what must be
+ * there first — and which moves between states the space allows, by the entity holding each.
+ *
+ * Whoever administers the space changes these, under every preset and through every write: under
+ * `open`, where a member may edit anything, a member could otherwise lower a state's approvals, move
+ * their task and put them back, with `core.editRecord` as well as with a raw write. So they are held
+ * here, in the one check every write passes, beside the policy rather than in it, since a policy only
+ * ever allows. A delete of a state takes all of what it asks for away at once, so it is held too.
+ */
+const AGREEMENT_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  TaskState: ['approvals', 'approverKind', 'evidence'],
+  Space: ['taskWorkflowRule'],
+};
+
+/** A field's value as the rule compares it: cleared, absent and empty are all nothing. */
+const asCompared = (value: unknown): string =>
+  value === undefined || value === null || value === '' ? '' : JSON.stringify(value);
+
+/**
+ * Whether a write changes what moving work into a state asks for: an edit giving one of those fields
+ * a value other than the one the record holds, or a delete of a state.
+ */
+async function changesAgreement(write: EntityWrite): Promise<boolean> {
+  const fields = AGREEMENT_FIELDS[write.entity];
+  if (!fields) return false;
+  if (write.kind === 'delete') return write.entity === 'TaskState';
+  if (write.kind !== 'edit') return false;
+  const given = fields.filter((field) => write.data && field in write.data);
+  if (!given.length) return false;
+  const record = (await write.record?.()) ?? null;
+  return given.some((field) => asCompared(write.data![field]) !== asCompared(record?.[field]));
+}
+
+/**
  * The write check the host registers: a write a space's rules do not allow rejects with a
- * {@link PolicyRefusal}, and a write to anything that is not a space is not judged.
+ * {@link PolicyRefusal}, and a write to anything that is not a space is not judged. A change to what
+ * moving work into a state asks for is refused to anybody who does not administer the space, whatever
+ * the rules allow (see {@link AGREEMENT_FIELDS}).
  *
  * The record is read only when the rule judging the write needs it — an author to compare, a field to
  * hold — so a member making a post costs no read.
@@ -241,8 +277,11 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
       if (write.kind === 'edit') request.after = record ? { ...record, ...write.data } : null;
     }
     if (write.kind === 'edit') request.changed = Object.keys(write.data ?? {});
-    const refusal = evaluate(space.policy, request, actorFacts(space, person));
+    const facts = actorFacts(space, person);
+    const refusal = evaluate(space.policy, request, facts);
     if (refusal) throw new PolicyRefusal(refusal);
+    if (!facts.roles.includes(ADMIN_ROLE) && (await changesAgreement(write)))
+      throw new PolicyRefusal({ reason: 'not-permitted', action });
   };
 }
 

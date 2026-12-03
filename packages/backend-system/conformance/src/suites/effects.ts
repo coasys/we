@@ -147,6 +147,13 @@ const SUITE_CASES: EffectCase[] = [
     operation: op([{ unlink: { entity: 'Item', id, relation: 'contents', target: { $: 'card' } } }]),
   },
   {
+    id: 'effects.unlink-move',
+    note: 'an unlink that moves the record to another holder is a move, and is not destructive',
+    operation: op([
+      { unlink: { entity: 'Item', id, relation: 'contents', target: { $: 'card' }, moveTo: { $: 'card' } } },
+    ]),
+  },
+  {
     id: 'effects.set-relation',
     note: 'a setRelation adds and removes, and is destructive',
     operation: op([{ setRelation: { entity: 'Item', id, relation: 'contents', targets: [] } }]),

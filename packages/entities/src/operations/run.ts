@@ -422,8 +422,12 @@ async function runStep(
       // Deleting what is not there is the state asked for, as the contract's own delete has it.
       const instance = await instanceOf(run, entity, id, step, { optional: true });
       // A record made earlier in this operation is the invoker's; one read is theirs when it says so.
-      if (instance && body.own && !run.created.has(id) && instance.author !== run.invoker)
-        throw preconditionError('notOwn', `${entity} ${id} was made by somebody else`, step);
+      if (instance && body.own && !run.created.has(id) && !isInvoker(run, ownerOf(instance, body.own)))
+        throw preconditionError(
+          'notOwn',
+          body.own === true ? `${entity} ${id} was made by somebody else` : `${entity} ${id} is about somebody else`,
+          step,
+        );
       if (instance) await instance.delete(run.batchId);
       run.instances.delete(id);
       return undefined;
@@ -431,6 +435,7 @@ async function runStep(
 
     case 'link':
     case 'unlink': {
+      if (verb === 'unlink' && body.moveTo !== undefined) return move(run, body, scope, step);
       const entity = chosenEntity(run, body, scope, step);
       const Model = statics(run, entity, step);
       const id = idOf(value('id'), `${step}.id`);
@@ -651,6 +656,47 @@ async function checkExpectations(run: Run): Promise<void> {
 
 // ── Writes ────────────────────────────────────────────────────────────────────
 
+/**
+ * An `unlink` with `moveTo`: the target leaves `id`'s relation and is held by `moveTo`'s, through the
+ * same relation of the same entity, in the one step — so the target is never out of the graph, and
+ * the step destroys nothing. `moveTo` is linked only when it does not hold the target already, so a
+ * place an earlier step of the operation gave it there (an ordered `setRelation`) is kept; otherwise
+ * it joins at the end. An `id` that is absent, the same as `moveTo`, or not holding the target has
+ * nothing to give up, and the step only makes sure `moveTo` holds it. A `moveTo` that comes out
+ * absent is refused rather than read as "nowhere": that would be a plain unlink, which the effect
+ * summary did not count.
+ */
+async function move(run: Run, body: Record<string, unknown>, scope: Map<string, unknown>, step: string) {
+  const entity = chosenEntity(run, body, scope, step);
+  const Model = statics(run, entity, step);
+  const relation = relationOf(body, scope, step);
+  const target = idOf(resolve(body.target, scope, `${step}.target`), `${step}.target`);
+  const to = idOf(resolve(body.moveTo, scope, `${step}.moveTo`), `${step}.moveTo`);
+  const given = resolve(body.id, scope, `${step}.id`);
+  const from = given === undefined || given === null ? undefined : idOf(given, `${step}.id`);
+  if (from !== undefined && from !== to) {
+    const members = await membershipOf(run, Model, from, relation, step);
+    const present = members.includes(target);
+    if (body.strict && !present)
+      throw preconditionError('notLinked', `${target} is not in ${entity}.${relation} of ${from}`, step);
+    if (present) {
+      await Model.removeRelation(run.dataset, from, relation, target, run.batchId);
+      setMembership(
+        run,
+        from,
+        relation,
+        members.filter((member) => member !== target),
+      );
+    }
+  }
+  const held = await membershipOf(run, Model, to, relation, step);
+  if (!held.includes(target)) {
+    await Model.addRelation(run.dataset, to, relation, target, run.batchId);
+    setMembership(run, to, relation, [...held, target]);
+  }
+  return undefined;
+}
+
 function chosenEntity(run: Run, body: Record<string, unknown>, scope: Map<string, unknown>, step: string): string {
   if (typeof body.entity === 'string') return writable(body.entity, step);
   const chosen = resolve(body.entity, scope, `${step}.entity`);
@@ -726,6 +772,19 @@ function statics(run: Run, entity: string, step: string): Statics {
 /** The class an entity is reached by: the view's, else the backend's. */
 function entityIn(run: Run, entity: string): unknown {
   return run.view ? run.view.entity(entity, run.dataset) : getEntityForDataset(entity, run.dataset);
+}
+
+/**
+ * Whether a value names the invoker: the one place the runner asks "is this me", for an `own` delete.
+ * A key is its own person here, so it is the invoker's key and nothing else.
+ */
+function isInvoker(run: Run, value: unknown): boolean {
+  return value === run.invoker;
+}
+
+/** Whom an `own` delete asks a record to be the invoker's: who made it, or who the field it names is about. */
+function ownerOf(instance: Instance, own: unknown): unknown {
+  return typeof own === 'string' ? instance[own] : instance.author;
 }
 
 /** The instance a write reaches a record through: the one a step held, else the committed record. */

@@ -1,7 +1,7 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
 import { buildStrangerBag } from '@shared/bundles/appTier';
+import { createComposerWrites } from '@shared/composerWrites';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
-import { collectionFacts } from '@shared/destructiveFacts';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
 import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
@@ -15,6 +15,7 @@ import {
   buildTemplateBag,
   type CapabilityGroup,
   CHROME_TIER,
+  dropPreviews,
   type OperationHost,
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
@@ -172,20 +173,29 @@ export default function TemplateProvider() {
   const operationHost: OperationHost = {
     run: async (name, params, options) => {
       const invoker = sessionStore.me()?.did;
+      // A preview with nobody signed in, or nowhere to run, previews nothing: nobody pressed anything.
+      if (!invoker && options?.preview) return undefined;
       if (!invoker) throw new Error('Sign in to do this.');
       // A space named by its dataset id answers only for a space this agent holds; anything else is
       // refused rather than run in the space on screen, which is not the one asked for.
       const named = options?.space ? datasetStore.datasets().find((d) => d.id === options.space) : undefined;
       if (options?.space && !named) throw new Error('That space is not one you are in.');
       const dataset = named?.handle ?? resolveDataset(options?.dataset) ?? datasetStore.currentDataset()?.handle;
+      if (!dataset && options?.preview) return undefined;
       if (!dataset) throw new Error('Open a space to do this.');
       return operations.invoke(name, params, {
         dataset,
         invoker,
         notify: (message) => toastService.error(message),
         ...(options?.admitChosen ? { admitChosen: options.admitChosen } : {}),
+        // The bag's own layer, and what the template asked of it — see `operationNamespaces`.
+        ...(options?.previews ? { previews: options.previews } : {}),
+        ...(options?.preview ? { preview: options.preview } : {}),
+        ...(options?.replacesPreview ? { replacesPreview: options.replacesPreview } : {}),
       });
     },
+    // One per bag: what a surface previews is drawn on that surface alone.
+    previewLayer: () => operations.previewLayer(),
   };
 
   /**
@@ -773,6 +783,7 @@ export default function TemplateProvider() {
   onCleanup(installSafeModeShortcut(platform, templateStore.safeMode()));
   onCleanup(installRenderSettleOnExit(platform));
   const chromeBag = buildTemplateBag(stores, { grants: CHROME_TIER, gesture: 'report' });
+  onCleanup(() => dropPreviews(chromeBag));
   /*
     The bags for a stranger's work — a space template, an installed app — with the host's own
     confirmation in front of every destructive action.
@@ -789,20 +800,13 @@ export default function TemplateProvider() {
   */
   /*
     The host's confirmation, in front of a destructive action from anything a stranger wrote — a space
-    template, an installed app, its sign-in screen. What a delete takes with it is counted by the host,
-    from the data, while it asks.
+    template, an installed app, its sign-in screen, in the host's own words.
   */
-  const confirmDestructive = (path: string, args: unknown[]) =>
-    shellStore.requestDestructive(
-      path,
-      args,
-      path === 'spaceStore.deleteCollection'
-        ? collectionFacts(datasetStore.currentDataset()?.handle, typeof args[0] === 'string' ? args[0] : '')
-        : undefined,
-    );
+  const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
   const strangerBag = (grants: readonly CapabilityGroup[]) => buildStrangerBag(stores, grants, confirmDestructive);
 
   const templateBag = strangerBag(SPACE_TIER);
+  onCleanup(() => dropPreviews(templateBag));
 
   /*
     The app around every space, drawn with the bag its source earns — see `bundles/appTier.ts`. WE's
@@ -812,7 +816,11 @@ export default function TemplateProvider() {
   */
   const appBag = createMemo(() => {
     const grants = templateStore.appGrants();
-    return grants ? strangerBag(grants) : chromeBag;
+    if (!grants) return chromeBag;
+    const bag = strangerBag(grants);
+    // The app is remounted with a new bag, and what the old one previewed goes with it.
+    onCleanup(() => dropPreviews(bag));
+    return bag;
   });
   /** The bag and grants a bundle's page is drawn with: those of the bundle it came in. */
   const pageTier = (page: TemplateSchema) => {
@@ -1579,6 +1587,17 @@ export default function TemplateProvider() {
         if (!profile) void profileStore.fetchProfile(did);
         return profile ? { name: profile.name || undefined, avatar: profile.avatar || undefined } : undefined;
       }}
+      // How a composer writes a post itself, planned there and run as every operation here is: the
+      // template only says where the post goes and what happens once it is saved.
+      writes={createComposerWrites({
+        operations,
+        invoker: () => sessionStore.me()?.did,
+        policy: () => spaceStore.policy(),
+        taskStates: () => spaceStore.taskStates(),
+        taskWorkflowEnabled: () => spaceStore.taskWorkflowEnabled(),
+        moveRecord: (workflow, record, move) => workflowStore.moveRecord(workflow, record, move),
+        toasts: toastService,
+      })}
     >
       <BlockDisplayOverrides overrides={moduleBlockDisplays()}>
         <VisualEditorProvider value={visualEditorCtx}>

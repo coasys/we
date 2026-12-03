@@ -1,6 +1,8 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { sectionLabel } from '@we/template-kit';
 
+import { onSpace } from './onSpace.ts';
+
 /**
  * Which sections a space has, and which of them this agent bothers to see.
  *
@@ -162,10 +164,7 @@ const sectionRow: SchemaNode = {
                 size: 'sm',
                 checked: { $: 'view.enabled' },
                 disabled: { $: '!space.canAdminister' },
-                onChange: {
-                  $invoke: 'spaceStore.setViewEnabled',
-                  args: [{ $: 'view.id' }, { $: 'event.detail' }, { $: 'space.id' }],
-                },
+                onChange: onSpace('setViewEnabled', 'view: view.id, on: event.detail'),
               },
             },
           ],
@@ -248,7 +247,7 @@ const sectionsCard: SchemaNode = {
         locked: { $: '!space.canAdminister' },
         // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
         // Solid reaches from `onReorder` by lowercasing.
-        onReorder: { $invoke: 'spaceStore.reorderViews', args: [{ $: 'arg.detail' }, { $: 'space.id' }] },
+        onReorder: onSpace('reorderViews', 'order: arg.detail'),
       },
       children: [
         {

@@ -1,5 +1,5 @@
 import type { StarterChoice } from '@shared/bundles/bundleStarter';
-import type { LocationData, SpaceSyncOptions } from '@shared/spaceSync';
+import type { SpaceSyncOptions } from '@shared/spaceSync';
 import type { ViewSetting } from '@shared/viewResolution';
 import type { LivePage as Page, LiveQuery } from '@we/backend-shared';
 import type { FileData, Space } from '@we/entities';
@@ -170,33 +170,6 @@ export interface TaskStateView {
     min: number;
     label: string;
   }[];
-}
-
-export interface SpaceMetaUpdate {
-  name?: string;
-  description?: string;
-  discovery?: 'listed' | 'hidden';
-  location?: LocationData | null;
-}
-
-/**
- * Where a composed artifact lands, for `createPost`.
- *
- * Flat scalars rather than a nested `anchor` object because these come from a template: a schema
- * writes `args` as JSON, and `parentId` reading `"$channel.id"` is a plain context substitution
- * where a nested object would need the author to know the resolver descends into it.
- */
-export interface CreatePostOptions {
-  /** Free label for what this is. Defaults to `'post'`. */
-  kind?: string;
-  /** Id of the node to attach to. Omit for a post, which sits in the space unattached. */
-  parentId?: string;
-  /**
-   * The relation it joins on that node. Defaults to `'children'` — containment, which is what a
-   * channel message wants. Pass `'responses'` for a reply, which hangs off a node rather than
-   * sitting inside it.
-   */
-  relation?: string;
 }
 
 // Space.avatar/coverImage are typed as string (resolved data URI on read) but accept FileData on write.

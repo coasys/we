@@ -1,7 +1,7 @@
 /**
- * The space store's involvements part: the kinds of involvement a space names, read per space; naming
- * and retiring one; joining a record's roster; and what is drawn ahead of the data forgotten with the
- * space.
+ * The space store's involvements part: the kinds of involvement a space names, read per space and
+ * read again once an operation names, changes or retires one (the part's host work around them);
+ * joining a record's roster; and what is drawn ahead of the data forgotten with the space.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
@@ -42,6 +42,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
       }),
     );
+    // As `wireHost` registers them.
+    for (const [name, steps] of Object.entries(involvements.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
     return { h, involvements, orderResets };
   }
 
@@ -52,10 +55,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     h.datasets.show('ds-a');
     await flush();
     expect(involvements.members.involvementTypesLoaded()).toBe(true);
-    await involvements.members.createInvolvementType({ name: 'Shepherd', semantic: 'responsible' });
-    await involvements.members.createInvolvementType({ name: 'Reviewer', semantic: 'reviewing' });
+    await h.ctx.runCore('createInvolvementType', { name: 'Shepherd', semantic: 'responsible' });
+    await h.ctx.runCore('createInvolvementType', { name: 'Reviewer', semantic: 'reviewing' });
     expect(involvements.members.involvementTypes().map((kind) => kind.slug)).toEqual(['shepherd', 'reviewer']);
-    await involvements.members.setInvolvementTypeRetired('reviewer', true);
+    await h.ctx.runCore('setInvolvementTypeRetired', { slug: 'reviewer', retired: true });
     expect(involvements.members.offeredInvolvementTypes().map((kind) => kind.slug)).toEqual(['shepherd']);
     h.datasets.show('ds-b');
     await flush();
@@ -88,18 +91,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect((await CollectionBlock.findOne(handle, { where: { id: event.id } }))?.participants ?? []).toEqual([]);
   });
 
-  it('puts somebody on a record under a kind, and takes them off', async () => {
-    const { h, involvements } = await build();
+  it('puts somebody on a record under a kind it names, and takes them off', async () => {
+    const { h } = await build();
     h.datasets.show('ds-a');
     await flush();
     const handle = (await h.datasets.get('ds-a')).handle;
-    await involvements.members.createInvolvementType({ name: 'Shepherd', semantic: 'responsible' });
+    await h.ctx.runCore('createInvolvementType', { name: 'Shepherd', semantic: 'responsible' });
     const task = await CollectionBlock.create(handle, { kind: 'post' });
     const rows = async () =>
       ((await Involvement.findAll(handle, {})) as Involvement[]).map((row) => [row.agent, row.kind]);
-    await involvements.members.setInvolvement(task.id, 'did:key:z6MkAnna', 'shepherd', true);
+    // As a template invokes it: the kind just named is one the operation finds.
+    const set = (on: boolean) =>
+      h.ctx.runCore('setInvolvement', { node: task.id, agent: 'did:key:z6MkAnna', kind: 'shepherd', on });
+    await set(true);
     expect(await rows()).toEqual([['did:key:z6MkAnna', 'shepherd']]);
-    await involvements.members.setInvolvement(task.id, 'did:key:z6MkAnna', 'shepherd', false);
+    await set(false);
     expect(await rows()).toEqual([]);
     expect(h.toasts.said).toEqual([]);
   });
@@ -108,30 +114,32 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const { h, involvements } = await build();
     h.datasets.show('ds-a');
     await flush();
-    await involvements.members.createInvolvementType({ name: 'Shepherd', semantic: 'responsible' });
-    await involvements.members.updateInvolvementType('shepherd', {
+    await h.ctx.runCore('createInvolvementType', { name: 'Shepherd', semantic: 'responsible' });
+    await h.ctx.runCore('updateInvolvementType', {
+      slug: 'shepherd',
       name: 'Steward',
       semantic: 'reviewing',
       appliesTo: 'TaskBlock, EventBlock',
     });
     expect(involvements.members.involvementTypes()).toMatchObject([
-      { slug: 'shepherd', name: 'Steward', semantic: 'reviewing' },
+      { slug: 'shepherd', name: 'Steward', semantic: 'reviewing', appliesTo: ['TaskBlock', 'EventBlock'] },
     ]);
-    await involvements.members.createInvolvementType({ name: 'Shepherd' });
-    expect(h.toasts.said).toHaveLength(1);
+    await expect(h.ctx.runCore('createInvolvementType', { name: 'Shepherd' })).rejects.toMatchObject({
+      code: 'slugTaken',
+    });
     expect(involvements.members.involvementTypes()).toHaveLength(1);
   });
 
-  it('retires a reaction type and brings it back, leaving it readable throughout', async () => {
-    const { h, involvements } = await build();
+  it('retires a reaction type by its slug and brings it back, leaving it readable throughout', async () => {
+    const { h } = await build();
     h.datasets.show('ds-a');
     await flush();
     const handle = (await h.datasets.get('ds-a')).handle;
     const like = await SignalType.create(handle, { slug: 'like', name: 'Like' });
     const retired = async () => (await SignalType.findOne(handle, { where: { id: like.id } }))?.retired;
-    await involvements.members.setSignalTypeRetired(like.id, true);
+    await h.ctx.runCore('setSignalTypeRetired', { slug: 'like', retired: true });
     expect(await retired()).toBe(true);
-    await involvements.members.setSignalTypeRetired(like.id, false);
+    await h.ctx.runCore('setSignalTypeRetired', { slug: 'like', retired: false });
     expect(await retired()).toBe(false);
   });
 

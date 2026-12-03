@@ -61,7 +61,7 @@ const CONTROLS: Record<string, ControlSpec> = {
   datetime: { tag: 'we-date-picker', event: 'onChange', props: { showTime: true, ...PLACEHOLDER } },
   color: { tag: 'we-color-picker', event: 'onChange' },
   icon: { tag: 'we-icon-picker', event: 'onChange' },
-  // A file is read into the draft when it is chosen, and uploaded only when the form saves.
+  // A chosen file is held by the host and the draft holds its token; the save's operation reads it.
   file: { tag: 'we-file-upload', event: 'onChange', valueProp: null, props: { accept: { $: 'field.accept' } } },
 };
 

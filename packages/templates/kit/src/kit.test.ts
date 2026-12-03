@@ -124,19 +124,19 @@ const portable: Record<string, SchemaNode> = {
     title: 'Delete?',
     body: 'Gone forever.',
     confirmLabel: 'Delete',
-    confirm: { $invoke: 'spaceStore.deleteCollection', args: [{ $: 'post.id' }] },
+    confirm: { $invoke: 'record.delete', args: ['CollectionBlock', { $: 'post.id' }] },
     busyLocal: 'deleting',
   }),
   composerModal: composerModal({
     openLocal: 'composeOpen',
     title: 'New post',
-    saveAction: { $invoke: 'spaceStore.createPost', args: [{ $: 'arg' }] },
+    writes: { kind: 'post', container: { $: 'spaceStore.root' } },
   }),
   'composerModal (unguarded)': composerModal({
     openLocal: 'composeOpen',
     title: 'New post',
     guardDraft: false,
-    saveAction: { $invoke: 'spaceStore.createPost', args: [{ $: 'arg' }] },
+    writes: { kind: 'post', container: { $: 'spaceStore.root' } },
   }),
   'formModal (guarded)': formModal({
     open: { $: 'local.formOpen' },
@@ -416,8 +416,7 @@ describe('the portable tier names no store and no agent machinery', () => {
         if ('$store' in n) offences.push(`$store: ${String(n.$store)}`);
         if (n.type === '$agent') offences.push('$agent node');
       });
-      // confirmModal's `confirm` is caller input — filter the one store path this test passed in.
-      expect(offences.filter((o) => !o.includes('spaceStore.deleteCollection'))).toEqual([]);
+      expect(offences).toEqual([]);
     });
   }
 });
@@ -708,12 +707,12 @@ describe('contracts call sites depend on', () => {
       if (condition === 'count(local.discussionEdit) && local.discussionEditing') gated = true;
     });
     expect(gated).toBe(true);
-    let saves: unknown;
+    // The composer writes the edit itself, of the reply the id names.
+    let edits: unknown;
     walk(section, (n) => {
-      if ((n as { $invoke?: string }).$invoke === 'spaceStore.updatePost') saves = (n as { args?: unknown }).args;
+      if (n.type === 'BlockComposer') edits ??= (n.props as { post?: unknown }).post;
     });
-    // The id first: `updatePost(postId, json)` takes the tree second.
-    expect(saves).toEqual([{ $: 'local.discussionEditing' }, { $: 'arg' }]);
+    expect(edits).toEqual({ $: 'local.discussionEditing' });
   });
 
   it('a reply draws its words flush, through the renderer rather than a wrapper', () => {
@@ -761,22 +760,15 @@ describe('contracts call sites depend on', () => {
     });
     expect(conditions).toContain("navigation.params.threads != 'flat'");
     /*
-      The record's own way in is the INLINE composer at the foot, which writes straight to
-      `createPost` rather than opening the modal — so this looks for the write, not for
-      `discussionReplyTo`. The modal is what a reply to a REPLY still uses, and flat is exactly the
+      The record's own way in is the INLINE composer at the foot, which writes the reply itself rather
+      than opening the modal — so this looks for that composer, not for `discussionReplyTo`. The modal is what a reply to a REPLY still uses, and flat is exactly the
       mode that withholds those.
     */
     let recordReply = false;
     walk(weDomain['discussionSection (flat)'], (n) => {
-      const props = (n.props ?? {}) as Record<string, unknown>;
-      for (const handler of Object.values(props)) {
-        for (const step of Array.isArray(handler) ? handler : [handler]) {
-          const call = step as { $invoke?: string; args?: unknown[] } | undefined;
-          if (call?.$invoke !== 'spaceStore.createPost') continue;
-          const parent = (call.args?.[1] as { parentId?: { $?: string } } | undefined)?.parentId?.$;
-          if (parent?.includes('row.id')) recordReply = true;
-        }
-      }
+      if (n.type !== 'BlockComposer') return;
+      const props = (n.props ?? {}) as { kind?: string; respondsTo?: { $?: string } };
+      if (props.kind === 'reply' && props.respondsTo?.$?.includes('row.id')) recordReply = true;
     });
     expect(recordReply).toBe(true);
   });
@@ -1313,7 +1305,7 @@ describe('handler arrays are never nested', () => {
     const node = composerModal({
       openLocal: 'editOpen',
       title: 'Edit',
-      saveAction: { $invoke: 'spaceStore.updatePost', args: ['x', { $: 'arg' }] },
+      writes: { post: 'x' },
       onClose: [{ $invoke: 'presence.clearActivity', args: ['edit', 'x'] }],
     });
     expect(nestedHandlerArrays(node)).toEqual([]);

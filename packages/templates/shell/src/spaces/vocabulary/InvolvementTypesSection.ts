@@ -129,7 +129,7 @@ const createModal: SchemaNode = formModal({
   discardWhen: { $: 'local.kindName' },
   submitLabel: 'Add kind',
   submit: {
-    $invoke: 'spaceStore.createInvolvementType',
+    $invoke: 'ops.core.createInvolvementType',
     args: [
       {
         name: { $: 'local.kindName' },
@@ -190,10 +190,10 @@ const editModal: SchemaNode = formModal({
   },
   submitLabel: 'Save',
   submit: {
-    $invoke: 'spaceStore.updateInvolvementType',
+    $invoke: 'ops.core.updateInvolvementType',
     args: [
-      { $: 'local.editInvolvementTypeSlug' },
       {
+        slug: { $: 'local.editInvolvementTypeSlug' },
         name: { $: 'local.editKindName' },
         semantic: { $: 'local.editKindSemantic' },
         appliesTo: { $: 'local.editKindAppliesTo' },
@@ -287,8 +287,8 @@ const kindRow: SchemaNode = {
             size: 'xs',
             variant: 'ghost',
             onClick: {
-              $invoke: 'spaceStore.setInvolvementTypeRetired',
-              args: [{ $: 'kind.slug' }, { $: '!kind.retired' }],
+              $invoke: 'ops.core.setInvolvementTypeRetired',
+              args: [{ $: '{ slug: kind.slug, retired: !kind.retired }' }],
             },
           },
           children: [

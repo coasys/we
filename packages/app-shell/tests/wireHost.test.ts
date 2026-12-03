@@ -140,6 +140,7 @@ describe('every hand-over, made by the composition', () => {
       moduleHostServices: {},
       writeCheck: () => {},
       identityDomain: () => Promise.resolve(null),
+      hostSteps: { 'core.updateSpaceMeta': {}, 'core.deletePost': {} },
     } satisfies SpaceStoreLends;
     const stores = {
       appStore: { provideInstalledModules: lend('app.installedModules') },
@@ -175,6 +176,7 @@ describe('every hand-over, made by the composition', () => {
           presence: none,
           interpretation: { ...none, interpretationEnroller: () => Promise.resolve() },
         },
+        operations: { hostSteps: slot('operations.hostSteps') },
       }),
     );
     expect(calls.sort()).toEqual(
@@ -189,10 +191,18 @@ describe('every hand-over, made by the composition', () => {
         'shell.spaceGate',
         'shell.templateSaver',
         'appearance',
+        'operations.hostSteps',
+        'operations.hostSteps',
       ].sort(),
     );
     expect(released).toEqual([]);
     dispose();
-    expect(released.sort()).toEqual(['record.contentHomes', 'record.vocabularies', 'shape.interpretationEnroller']);
+    expect(released.sort()).toEqual([
+      'operations.hostSteps',
+      'operations.hostSteps',
+      'record.contentHomes',
+      'record.vocabularies',
+      'shape.interpretationEnroller',
+    ]);
   });
 });

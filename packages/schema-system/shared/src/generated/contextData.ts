@@ -202,12 +202,16 @@ export const contextData: ContextData = {
     {
       tagName: 'we-file-upload',
       className: 'FileUpload',
+      description:
+        'A place to drop or browse for files.\n\nA picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`\nreports what the host answered: a `{ fileToken, name, type, size, preview? }` per file, a list when\n`multiple`, one or null otherwise. The bytes stay with the host, and an operation invoked with the\ntoken reads them. A file the host refuses (too large to store) is left out, and the refusal is said\nhere, under the control it was picked in.\n\nWhere no host answers — a page with the design system alone — and where `raw` is set, `change`\nreports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,\nsuch as an editor inserting an image it draws at once.',
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'accept', type: 'string', optional: false, default: "''" },
         { name: 'multiple', type: 'boolean', optional: false, default: 'false' },
         { name: 'disabled', type: 'boolean', optional: false, default: 'false' },
         { name: 'name', type: 'string', optional: false, default: "''" },
+        { name: 'raw', type: 'boolean', optional: false, default: 'false' },
+        { name: 'files', type: 'File[]', optional: false },
       ],
     },
     {
@@ -810,6 +814,12 @@ export const contextData: ContextData = {
         { name: 'editorState', type: 'EditorStateInput', optional: true },
         { name: 'dataset', type: 'unknown', optional: true },
         { name: 'onSave', type: '((document: ContentDocument) => void)', optional: true },
+        { name: 'kind', type: 'string', optional: true },
+        { name: 'container', type: 'string', optional: true },
+        { name: 'respondsTo', type: 'string', optional: true },
+        { name: 'post', type: 'string', optional: true },
+        { name: 'onSaved', type: '((post: string) => void)', optional: true },
+        { name: 'onSaveFailed', type: '((message: string) => void)', optional: true },
         {
           name: 'onReady',
           type: '((api: { save: () => void; submit: () => void; focus: () => void; }) => void)',
@@ -3783,40 +3793,13 @@ export const contextData: ContextData = {
         'joinSpace',
         'initializeAsWeSpace',
         'removeSpace',
-        'createPost',
-        'updatePost',
-        'openBoardFor',
-        'removeBoardColumn',
-        'moveCardToColumn',
-        'addTaskToColumn',
         'setAttending',
         'markRead',
         'uploadFile',
-        'deleteCollection',
-        'updateSpaceMeta',
-        'setModuleEnabled',
-        'setSpaceModuleSetting',
         'setAgentModuleSetting',
-        'setAutoInterpret',
-        'setThreadMode',
-        'setInterpretationTarget',
         'setModuleInstalled',
-        'setViewEnabled',
-        'reorderViews',
         'launchModule',
-        'setSignalTypeRetired',
-        'createTaskState',
-        'updateTaskState',
-        'setTaskWorkflowRule',
-        'approveTaskMove',
-        'withdrawTaskMove',
         'setWorkflowArchived',
-        'setTaskStateRetired',
-        'reorderTaskStates',
-        'setInvolvement',
-        'createInvolvementType',
-        'updateInvolvementType',
-        'setInvolvementTypeRetired',
         'createRole',
         'grantRole',
         'revokeRole',
@@ -3828,18 +3811,12 @@ export const contextData: ContextData = {
       ],
       groups: {
         activeModules: 'navigation',
-        addTaskToColumn: 'content',
         agentModuleSettings: 'space-settings',
-        approveTaskMove: 'content',
         copyGuestLink: 'navigation',
         copyShareLink: 'navigation',
-        createInvolvementType: 'signals',
-        createPost: 'content',
         createRole: 'space-settings',
         createSpace: 'space-admin',
-        createTaskState: 'signals',
         defaultSharing: 'space-admin',
-        deleteCollection: 'content',
         exportCallTranscript: 'content',
         exportInterpretationLog: 'content',
         firstScreenOpen: 'content',
@@ -3857,36 +3834,20 @@ export const contextData: ContextData = {
         missingModules: 'navigation',
         moduleInstallSettings: 'space-admin',
         moduleLaunchers: 'navigation',
-        moveCardToColumn: 'content',
         myMentions: 'content',
         offeredInvolvementTypes: 'content',
         offeredTaskStates: 'content',
-        openBoardFor: 'content',
         orderedSidebarItems: 'navigation',
         policy: 'content',
-        removeBoardColumn: 'content',
         removeSpace: 'space-admin',
-        reorderTaskStates: 'signals',
-        reorderViews: 'space-settings',
         revokeRole: 'space-settings',
         root: 'content',
         rootLoaded: 'content',
         routeSpaceUnjoined: 'navigation',
         setAgentModuleSetting: 'space-settings',
         setAttending: 'content',
-        setAutoInterpret: 'space-settings',
-        setInterpretationTarget: 'space-settings',
-        setInvolvement: 'content',
-        setInvolvementTypeRetired: 'signals',
-        setModuleEnabled: 'space-settings',
         setModuleInstalled: 'agent',
         setPolicyPreset: 'space-settings',
-        setSignalTypeRetired: 'signals',
-        setSpaceModuleSetting: 'space-settings',
-        setTaskStateRetired: 'signals',
-        setTaskWorkflowRule: 'space-settings',
-        setThreadMode: 'space-settings',
-        setViewEnabled: 'space-settings',
         setWorkflowArchived: 'space-settings',
         shareSpace: 'space-admin',
         sharingOptions: 'space-admin',
@@ -3896,53 +3857,22 @@ export const contextData: ContextData = {
         taskStates: 'content',
         taskWorkflowEnabled: 'content',
         unreadNodeIds: 'content',
-        updateInvolvementType: 'signals',
-        updatePost: 'content',
-        updateSpaceMeta: 'space-settings',
-        updateTaskState: 'signals',
         uploadFile: 'content',
-        withdrawTaskMove: 'content',
       },
-      destructive: ['removeSpace', 'deleteCollection'],
+      destructive: ['removeSpace'],
       needsArgs: [
         'createSpace',
         'shareSpace',
         'joinSpace',
         'initializeAsWeSpace',
         'removeSpace',
-        'createPost',
-        'updatePost',
-        'removeBoardColumn',
-        'moveCardToColumn',
-        'addTaskToColumn',
         'setAttending',
         'markRead',
         'uploadFile',
-        'deleteCollection',
-        'updateSpaceMeta',
-        'setModuleEnabled',
-        'setSpaceModuleSetting',
         'setAgentModuleSetting',
-        'setAutoInterpret',
-        'setThreadMode',
-        'setInterpretationTarget',
         'setModuleInstalled',
-        'setViewEnabled',
-        'reorderViews',
         'launchModule',
-        'setSignalTypeRetired',
-        'createTaskState',
-        'updateTaskState',
-        'setTaskWorkflowRule',
-        'approveTaskMove',
-        'withdrawTaskMove',
         'setWorkflowArchived',
-        'setTaskStateRetired',
-        'reorderTaskStates',
-        'setInvolvement',
-        'createInvolvementType',
-        'updateInvolvementType',
-        'setInvolvementTypeRetired',
         'createRole',
         'grantRole',
         'revokeRole',
@@ -4340,6 +4270,13 @@ export const contextData: ContextData = {
         'arrangedBoard({ board: first(local.board), columns: local.columns, records: local.pool, states: spaceStore.taskStates }).columns',
     },
     {
+      name: 'entryFor',
+      params: ['options'],
+      doc: 'Where a task made straight into a state starts — { asks, state }. A state that asks for agreement cannot be the one a task is born in, so asks is true and state is the first that asks for nothing; make the task there, then ask for the state with workflowStore.moveRecord. Otherwise asks is false and state is the one given. Options: to (the state’s slug), states (spaceStore.taskStates), enabled (spaceStore.taskWorkflowEnabled).',
+      example:
+        'entryFor({ to: col.slug, states: spaceStore.taskStates, enabled: spaceStore.taskWorkflowEnabled }).state',
+    },
+    {
       name: 'involvement',
       params: ['options'],
       doc: 'Who is on each record, from the Involvement rows — { byNode, answers, dids }. byNode[recordId] is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, person, kind, name, semantic, reflexive, icon, color, tone } (did is the key the involvement was written under, person who that key speaks for — look a face up by person), assignees first then reviewers and so on, and tone is the avatar ring the part wears ("warning" for reviewing, empty otherwise) — pass it as an AvatarStack avatar’s tone; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; dids is everyone not declined, as persons when profiles is given; pairs is every "did|kind" present, for a menu tick with `in`. answers[recordId] is the viewer’s own reflexive answer (going, maybe, …). Options: rows (an Involvement query), types (spaceStore.involvementTypes), me (identity.ownDids — an answer from any of the viewer’s devices is theirs, and they lead the top-level dids), nodes (record ids the top-level dids is limited to).',
@@ -4349,7 +4286,7 @@ export const contextData: ContextData = {
     {
       name: 'involvementMenu',
       params: ['options'],
-      doc: 'The entries of a "who is on this" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; "Assign to me" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: setInvolvement(record, arg.id, arg.kind, !arg.checked). Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (identity.memberDids), profiles (identity.profiles — each member is drawn from it), me (identity.ownDids — a member on two devices is one row, ticked whichever device took the part), said (a name somebody said — TaskBlock.assignee).',
+      doc: 'The entries of a "who is on this" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; "Assign to me" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: ops.core.setOwnInvolvement when arg.id is the viewer, ops.core.setInvolvement for anybody else, with on: !arg.checked. Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (identity.memberDids), profiles (identity.profiles — each member is drawn from it), me (identity.ownDids — a member on two devices is one row, ticked whichever device took the part), said (a name somebody said — TaskBlock.assignee).',
       example:
         "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })",
     },
@@ -5698,7 +5635,8 @@ export const contextData: ContextData = {
     },
     {
       name: 'core.addTaskStateEvidence',
-      description: 'Add one requirement to what a state asks to be there before work moves into it.',
+      description:
+        'Add one requirement to what a state asks to be there before work moves into it. Only whoever administers the space may.',
       params: {
         slug: { type: 'string', required: true, description: 'The state’s slug.' },
         requirement: {
@@ -5823,7 +5761,7 @@ export const contextData: ContextData = {
     {
       name: 'core.connectRecords',
       description:
-        'Connect two records with a Relationship — of a community-named kind where one is given — and answer with its id.',
+        'Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.',
       params: {
         source: { type: 'string', required: true, description: 'The record the connection runs from.' },
         sourceType: { type: 'string', description: 'Its entity.' },
@@ -5833,15 +5771,15 @@ export const contextData: ContextData = {
         kind: { type: 'string', description: 'The RelationshipType it is one of.' },
         fields: { type: 'object', description: 'Anything else it says — a label, a description.' },
         home: { type: 'string', description: 'A collection to make it inside.' },
-        inline: {
+        relations: {
           type: 'list',
           description:
-            'Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.',
+            'The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.',
         },
       },
       returns: true,
       effects: {
-        entities: { CollectionBlock: ['add:children'], Relationship: ['create'] },
+        entities: { CollectionBlock: ['add:children'], Relationship: ['add:*', 'create', 'edit'] },
         categories: { any: ['create'] },
         bulk: true,
         destructive: false,
@@ -5941,35 +5879,30 @@ export const contextData: ContextData = {
     {
       name: 'core.createRecord',
       description:
-        'Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named — and answer with its id.',
+        'Make one record of any type, with its relations and any records made inline for them, inside a collection where one is named, placed on a canvas where a point on one is given — and answer with its id.',
       params: {
-        inline: {
-          type: 'list',
-          description:
-            'Records made inline, each { key, entity, fields }, for the new record’s relations to point at — by the id `inlineRecordId` gives each key.',
-        },
         entity: { type: 'string', required: true, description: 'Its entity.' },
         fields: {
           type: 'object',
           required: true,
           description: 'Its fields, relations among them as ids: a to-many as a list of ids, a to-one as the one id.',
         },
+        relations: {
+          type: 'list',
+          description:
+            'The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.',
+        },
         home: { type: 'string', description: 'The collection it is made inside.' },
+        canvas: { type: 'string', description: 'The canvas it is placed on, with at.' },
+        at: { type: 'object', description: 'Where on the canvas, { x, y }. Without one it is unplaced, in the tray.' },
       },
       returns: true,
       effects: {
-        entities: { CollectionBlock: ['add:children'] },
-        categories: { any: ['create'] },
+        entities: { CollectionBlock: ['add:children'], Placement: ['create'] },
+        categories: { any: ['add:*', 'create', 'edit'] },
         bulk: true,
         destructive: false,
       },
-    },
-    {
-      name: 'core.createRecords',
-      description: 'Make several records of any type at once, each keyed so its id is known before it is written.',
-      params: { records: { type: 'list', required: true, description: 'Each { key, entity, fields }.' } },
-      returns: false,
-      effects: { entities: {}, categories: { any: ['create'] }, bulk: true, destructive: false },
     },
     {
       name: 'core.createRelationshipType',
@@ -6015,10 +5948,40 @@ export const contextData: ContextData = {
       effects: { entities: { SignalType: ['create'] }, categories: {}, bulk: false, destructive: false },
     },
     {
+      name: 'core.createSpace',
+      description:
+        'Make a space’s own record in a new dataset, with its place, and the one collection everything top-level in it hangs off — so no space is ever without it.',
+      params: {
+        fields: {
+          type: 'object',
+          required: true,
+          description:
+            'The space’s record: { uuid, name, description?, discovery?, … }, with any settings it starts with.',
+        },
+        location: {
+          type: 'object',
+          description: '{ latitude, longitude, name?, city?, country?, countryCode? }, for where it is.',
+        },
+        input: {
+          type: 'boolean',
+          description:
+            'Whether the messages typed outside calls are interpreted as they grow; what the space starts new conversations with when not given.',
+        },
+      },
+      returns: true,
+      effects: {
+        entities: { CollectionBlock: ['create'], LocationBlock: ['create'], Space: ['create', 'edit'] },
+        categories: {},
+        bulk: false,
+        destructive: false,
+      },
+    },
+    {
       name: 'core.createTaskState',
       description:
-        'Name a state this community’s work moves through, refused when the space already has one by that name.',
+        'Name a state this community’s work moves through, refused when the space already has one by that name. The space’s own board, when it has one, gains a column for it.',
       params: {
+        space: { type: 'string', description: 'The space record’s id; absent, the one space the dataset holds.' },
         name: { type: 'string', required: true, description: 'What the state is called.' },
         semantic: {
           type: 'string',
@@ -6029,7 +5992,31 @@ export const contextData: ContextData = {
         color: { type: 'string', description: 'A colour; empty clears it.' },
       },
       returns: true,
-      effects: { entities: { TaskState: ['create'] }, categories: {}, bulk: false, destructive: false },
+      effects: {
+        entities: { CollectionBlock: ['add:children', 'create'], TaskState: ['create'] },
+        categories: {},
+        bulk: false,
+        destructive: false,
+      },
+    },
+    {
+      name: 'core.deletePost',
+      description:
+        'Delete your own post, message or reply, and its blocks — refused when somebody else has replied to it, is on it, or reacted to it.',
+      params: {
+        post: { type: 'string', required: true, description: 'The post, message or reply.' },
+        parts: {
+          type: 'list',
+          description: 'Its blocks, each { entity, id }; absent or empty, the host reads them before it runs.',
+        },
+      },
+      returns: false,
+      effects: {
+        entities: { CollectionBlock: ['deleteOwn'] },
+        categories: { blockable: ['deleteOwn'] },
+        bulk: true,
+        destructive: false,
+      },
     },
     {
       name: 'core.deleteRecords',
@@ -6077,7 +6064,7 @@ export const contextData: ContextData = {
     {
       name: 'core.makeSpaceBoard',
       description:
-        'Make the space’s own board — gathering from the space collection, or from the space where it has none — and name it the space’s board landmark.',
+        'The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.',
       params: {
         space: { type: 'string', required: true, description: 'The Space record’s id.' },
         root: { type: 'string', description: 'The space collection’s id, where the space has one.' },
@@ -6089,23 +6076,6 @@ export const contextData: ContextData = {
         entities: { CollectionBlock: ['add:children', 'create'], Space: ['add:landmarks'], SpaceLandmark: ['create'] },
         categories: {},
         bulk: true,
-        destructive: false,
-      },
-    },
-    {
-      name: 'core.makeSpaceCollection',
-      description:
-        'Make the one collection everything top-level in a new space hangs off, and name it the space’s own. A space that has one keeps it.',
-      params: {
-        space: { type: 'string', required: true, description: 'The space record’s id.' },
-        autoExtract: { type: 'boolean', description: 'Whether it is interpreted as it grows.' },
-        extractionTargets: { type: 'list', description: 'What it is interpreted for.' },
-      },
-      returns: true,
-      effects: {
-        entities: { CollectionBlock: ['create'], Space: ['edit'] },
-        categories: {},
-        bulk: false,
         destructive: false,
       },
     },
@@ -6139,10 +6109,10 @@ export const contextData: ContextData = {
       },
       returns: false,
       effects: {
-        entities: { CollectionBlock: ['add:arranges', 'remove:arranges'], TaskBlock: ['edit'] },
+        entities: { CollectionBlock: ['add:arranges', 'move:arranges'], TaskBlock: ['edit'] },
         categories: {},
         bulk: false,
-        destructive: true,
+        destructive: false,
       },
     },
     {
@@ -6157,7 +6127,7 @@ export const contextData: ContextData = {
         to: { type: 'string', description: 'The holder it joins; absent to take it off and put it nowhere.' },
       },
       returns: false,
-      effects: { entities: {}, categories: { any: ['add:*', 'remove:*'] }, bulk: false, destructive: true },
+      effects: { entities: {}, categories: { any: ['move:*', 'remove:*'] }, bulk: false, destructive: true },
     },
     {
       name: 'core.openBoardFor',
@@ -6246,7 +6216,8 @@ export const contextData: ContextData = {
     },
     {
       name: 'core.removeTaskStateEvidence',
-      description: 'Take one requirement, by its position, out of what a state asks to be there first.',
+      description:
+        'Take one requirement, by its position, out of what a state asks to be there first. Only whoever administers the space may.',
       params: {
         slug: { type: 'string', required: true, description: 'The state’s slug.' },
         index: { type: 'number', required: true, description: 'Its position in the list, from 0.' },
@@ -6368,7 +6339,7 @@ export const contextData: ContextData = {
     {
       name: 'core.setCollectionInterpretation',
       description:
-        'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for.',
+        'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
       params: {
         collection: { type: 'string', required: true, description: 'The collection.' },
         autoExtract: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
@@ -6458,6 +6429,29 @@ export const contextData: ContextData = {
       },
     },
     {
+      name: 'core.setOwnInvolvement',
+      description:
+        'Put yourself on a record as one of the space’s kinds of involvement, or take yourself off. A kind that is an answer replaces your last one.',
+      params: {
+        node: { type: 'string', required: true, description: 'The record.' },
+        kind: { type: 'string', required: true, description: 'The InvolvementType’s slug.' },
+        on: { type: 'boolean', required: true, description: 'The state wanted, so pressing twice cannot undo itself.' },
+      },
+      returns: false,
+      effects: { entities: { Involvement: ['create', 'deleteOwn'] }, categories: {}, bulk: true, destructive: false },
+    },
+    {
+      name: 'core.setSignalTypeRetired',
+      description:
+        'Withdraw a kind of reaction from use, or bring it back. Nothing anybody gave is touched: retired, it is no longer offered, and every reaction given with it still counts.',
+      params: {
+        slug: { type: 'string', required: true, description: 'The reaction’s slug.' },
+        retired: { type: 'boolean', required: true, description: 'Withdrawn from use, or brought back.' },
+      },
+      returns: false,
+      effects: { entities: { SignalType: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
       name: 'core.setSpaceDefaultTemplate',
       description: 'Choose the template members see when they open the space.',
       params: {
@@ -6501,18 +6495,15 @@ export const contextData: ContextData = {
       effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
     },
     {
-      name: 'core.setSpaceInterpretationTarget',
+      name: 'core.setSpaceInterpretation',
       description:
-        'Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.',
+        'Change what a new conversation in the space starts out interpreted for: whether as it grows, and one model in or out of what it looks for. A conversation already under way keeps its own. Only whoever administers the space may change whether.',
       params: {
         space: { type: 'string', required: true, description: 'The space record’s id.' },
-        entity: { type: 'string', required: true, description: 'The model.' },
-        on: { type: 'boolean', required: true, description: 'Whether the model is wanted.' },
-        fallback: {
-          type: 'list',
-          description:
-            'What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.',
-        },
+        autoInterpret: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
+        entity: { type: 'string', description: 'A model to add or remove; absent leaves the list.' },
+        on: { type: 'boolean', description: 'Whether the model is wanted.' },
+        fallback: { type: 'list', description: 'What the space looks for while it holds no list of its own.' },
       },
       returns: true,
       effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
@@ -6564,6 +6555,17 @@ export const contextData: ContextData = {
       },
     },
     {
+      name: 'core.setTaskState',
+      description:
+        'Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.',
+      params: {
+        task: { type: 'string', required: true, description: 'The task.' },
+        state: { type: 'string', required: true, description: 'The state’s slug.' },
+      },
+      returns: false,
+      effects: { entities: { TaskBlock: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
       name: 'core.setTaskStateRetired',
       description: 'Withdraw a state from use, or bring it back, leaving the work in it as it is.',
       params: {
@@ -6572,6 +6574,28 @@ export const contextData: ContextData = {
       },
       returns: false,
       effects: { entities: { TaskState: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
+      name: 'core.setTaskWorkflowRule',
+      description:
+        'Say which moves between task states the space allows: any, only to the next state, or to the next and back. Only whoever administers the space may.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        rule: { type: 'string', description: "'' for any move, 'next', or 'next-and-back'." },
+      },
+      returns: false,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
+      name: 'core.setThreadMode',
+      description:
+        'Say how deep conversations in the space may go: fractal, a reply to a reply to anything, or flat, one level. Nothing stored changes: threads already deeper stay drawn as they are.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        mode: { type: 'string', required: true, description: 'fractal or flat.' },
+      },
+      returns: false,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
     },
     {
       name: 'core.setViewEnabled',
@@ -6659,6 +6683,46 @@ export const contextData: ContextData = {
       effects: { entities: { InvolvementType: ['edit'] }, categories: {}, bulk: false, destructive: false },
     },
     {
+      name: 'core.updatePost',
+      description:
+        'Save an edit of a composed document: its stored text, the blocks changed or added, their order, and the blocks its author took out.',
+      params: {
+        post: { type: 'string', required: true, description: 'The post, message or reply edited.' },
+        root: {
+          type: 'object',
+          required: true,
+          description: 'What the root stores about its blocks now: { editorState, textContent, mentions }.',
+        },
+        upserts: {
+          type: 'list',
+          required: true,
+          description:
+            'Each block changed or added, { id?, key?, entity, fields, parent?, from? }: an id for one that exists (only its changed fields, and `from`, the collection it leaves, when it moved), a key for one made here; parent is the collection it sits in, absent for the post itself.',
+        },
+        orders: {
+          type: 'list',
+          description:
+            'Each collection whose blocks the author reordered or added to, { id, children }: its blocks in the order wanted. Blocks it leaves out stay, after them.',
+        },
+        removes: {
+          type: 'list',
+          description: 'Each block the author loaded and took out, { entity, id }. Only their own.',
+        },
+        loaded: {
+          type: 'object',
+          description:
+            'The root as the author loaded it, { editorState }: its stored document, as the backend reads it.',
+        },
+      },
+      returns: true,
+      effects: {
+        entities: { CollectionBlock: ['add:children', 'edit', 'move:children'] },
+        categories: { blockable: ['create', 'deleteOwn', 'edit'] },
+        bulk: true,
+        destructive: false,
+      },
+    },
+    {
       name: 'core.updateSpaceMeta',
       description:
         'Change what a space is called and says about itself, whether it is listed, and where it is — a new place replaces the old, and none takes it away.',
@@ -6684,7 +6748,7 @@ export const contextData: ContextData = {
     {
       name: 'core.updateTaskState',
       description:
-        'Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores.',
+        'Change a state the community has — its name, glyph, colour, what it counts as, and what moving into it asks for. The slug stays: it is what every task stores. Only whoever administers the space may change what moving into it asks for.',
       params: {
         slug: { type: 'string', required: true, description: 'The state’s slug.' },
         name: { type: 'string', description: 'A new name; empty or absent keeps the old one.' },

@@ -8,6 +8,7 @@
  * `{ $: 'spaceStore.x' }`, the store bag (`Stores`) and the template surface list `spaceStore`, and
  * the AI context describes `spaceStore`. One name per store, whichever side reaches for it.
  */
+import type { FileTable } from '../fileTable';
 import type { Operations } from '../invokeOperation';
 import type { AccountStore } from './AccountStore';
 import type { AppStore } from './AppStore';
@@ -49,6 +50,13 @@ export interface StoreRegistry {
    * so no template can name it.
    */
   editTarget: EditTargetPort;
+  /**
+   * Not a store: the files this composition holds for the operations it invokes (`fileTable.ts`) —
+   * what a file control's pick is handed to, and what an invocation's tokens are read from. Reached
+   * by the host's binding that answers a file control, and by the stores that hold files; no
+   * template bag is built from this registry.
+   */
+  files: FileTable;
   identityStore: IdentityStore;
   interpretationStore: InterpretationStore;
   /**

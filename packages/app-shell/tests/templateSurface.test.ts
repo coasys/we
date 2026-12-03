@@ -190,8 +190,7 @@ describe('what the space tier can reach', () => {
   it('can still render and take part in a space', () => {
     for (const path of [
       'spaceSettings.currentSpace',
-      'spaceStore.createPost',
-      'spaceStore.moveCardToColumn',
+      'workflowStore.moveRecord',
       'identity.memberDids',
       'spaceStore.unreadNodeIds',
       'spaceStore.myMentions',
@@ -267,7 +266,7 @@ describe('destructive actions', () => {
     const removed: string[] = [];
     const asked: string[] = [];
     const bag = buildTemplateBag(
-      { spaceStore: { removeSpace: (id: string) => removed.push(id), createPost: () => removed.push('post') } },
+      { spaceStore: { removeSpace: (id: string) => removed.push(id), markRead: () => removed.push('read') } },
       {
         grants: CHROME_TIER,
         onDestructive: (path) => {
@@ -279,13 +278,13 @@ describe('destructive actions', () => {
 
     const spaceStore = bag.spaceStore as Record<string, (arg: string) => unknown>;
     spaceStore.removeSpace('space-1');
-    spaceStore.createPost('x');
+    spaceStore.markRead('x');
 
     // The guard is consulted for the destructive one and nothing else, and refusing means the
     // method never runs — the template gets `REFUSED`, which `$invoke` treats as the nothing any
     // action it cannot reach answers.
     expect(asked).toEqual(['spaceStore.removeSpace']);
-    expect(removed).toEqual(['post']);
+    expect(removed).toEqual(['read']);
   });
 });
 
@@ -306,14 +305,13 @@ describe('space-configuring actions are pinned to the space on screen', () => {
   const bag = buildTemplateBag(
     {
       spaceStore: {
-        updateSpaceMeta: record(),
-        setModuleEnabled: record(),
+        setMyModuleSetting: record(),
+        setModuleVisible: record(),
         setViewVisible: record(),
       },
     },
     { grants: SPACE_TIER },
   );
-  const spaceStore = bag.spaceStore as Record<string, (...args: unknown[]) => unknown>;
   const spaceSettings = bag.spaceSettings as Record<string, (...args: unknown[]) => unknown>;
 
   beforeEach(() => {
@@ -321,19 +319,22 @@ describe('space-configuring actions are pinned to the space on screen', () => {
   });
 
   it('drops a spaceUuid a template tries to name', () => {
-    spaceStore.updateSpaceMeta({ name: 'Renamed' }, 'someone-elses-space');
-    expect(calls).toEqual([[{ name: 'Renamed' }]]);
+    spaceSettings.setModuleVisible('call', false, 'someone-elses-space');
+    expect(calls).toEqual([['call', false]]);
   });
 
   it('keeps every argument the action legitimately takes', () => {
-    spaceStore.setModuleEnabled('call', true, 'someone-elses-space');
-    expect(calls).toEqual([['call', true]]);
+    spaceSettings.setMyModuleSetting('call', 'video', true, 'someone-elses-space');
+    expect(calls).toEqual([['call', 'video', true]]);
   });
 
   it('leaves an ordinary call untouched', () => {
     spaceSettings.setViewVisible('cards', false);
-    spaceStore.updateSpaceMeta({ name: 'Renamed' });
-    expect(calls).toEqual([['cards', false], [{ name: 'Renamed' }]]);
+    spaceSettings.setModuleVisible('call', true);
+    expect(calls).toEqual([
+      ['cards', false],
+      ['call', true],
+    ]);
   });
 
   /*
@@ -345,17 +346,17 @@ describe('space-configuring actions are pinned to the space on screen', () => {
   */
   it('lets a bag granted space-admin name the space it means', () => {
     const chrome = buildTemplateBag(
-      { spaceStore: { updateSpaceMeta: record(), setModuleEnabled: record() } },
+      { spaceStore: { setModuleVisible: record(), setMyModuleSetting: record() } },
       {
         grants: CHROME_TIER,
       },
-    ).spaceStore as Record<string, (...args: unknown[]) => unknown>;
+    ).spaceSettings as Record<string, (...args: unknown[]) => unknown>;
 
-    chrome.updateSpaceMeta({ name: 'Renamed' }, 'another-space');
-    chrome.setModuleEnabled('call', true, 'another-space');
+    chrome.setModuleVisible('call', false, 'another-space');
+    chrome.setMyModuleSetting('call', 'video', true, 'another-space');
     expect(calls).toEqual([
-      [{ name: 'Renamed' }, 'another-space'],
-      ['call', true, 'another-space'],
+      ['call', false, 'another-space'],
+      ['call', 'video', true, 'another-space'],
     ]);
   });
 });

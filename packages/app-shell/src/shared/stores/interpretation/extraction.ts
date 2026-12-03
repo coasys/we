@@ -6,7 +6,7 @@
  *
  * **Built inside the space store.** It reads the space store's parts (the spaces held, the space on
  * screen and its own collection, how a setting on a space is written, who administers it), and the
- * `spaceStore` members that front it (`autoInterpret`, `setInterpretationTarget` …) are where templates
+ * `spaceStore` members that front it (`autoInterpret`, `autoInterpretFor` …) are where templates
  * read them. So the space store builds it after those parts and returns it; the composition hands it
  * to the interpretation store, built after, which lends the extraction runtime to modules and the
  * model wizard's enrolment to the shape store, and reads whether a collection is interpreted from it.
@@ -17,7 +17,6 @@
 import {
   CollectionBlock,
   type DatasetProxy,
-  entityListOf,
   getEntityForDataset,
   LEGACY_INTERPRETATION_TARGETS,
   resolveCollectionAutoInterpret,
@@ -28,11 +27,11 @@ import {
 
 import { updatingSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
+import type { HostSteps } from '../../invokeOperation';
 import { isSpaceSelf, spaceSelfWhere } from '../../spaceSync';
 import type { ShapeStore } from '../ShapeStore';
 import type { SpaceContext } from '../space/context';
 import type { SpaceNavigation } from '../space/navigation';
-import type { SpaceList } from '../space/spaces';
 import type { SpaceWrites } from '../space/writes';
 import type { SpaceStore } from '../SpaceStore';
 import { createInterpretationRuntime } from './runtime';
@@ -45,12 +44,8 @@ export interface SpaceExtractionDeps extends SpaceContext {
     ShapeStore,
     'interpretationCandidates' | 'interpretationCandidatesLoaded' | 'interpretationCandidatesFor'
   >;
-  spaces: Pick<SpaceList, 'heldSpace'>;
   navigation: { members: Pick<SpaceNavigation['members'], 'currentSpace' | 'root'> };
-  writes: Pick<
-    SpaceWrites,
-    'writeSpaceFields' | 'writeSpaceSetting' | 'publishSpaceFields' | 'heldSaveFor' | 'queueHeldWrite' | 'endHeldSave'
-  >;
+  writes: Pick<SpaceWrites, 'publishSpaceFields'>;
   /**
    * Whether this agent administers the space on screen — the roles' answer, which decides who may
    * change what the space's own collection extracts. Asked when somebody changes it.
@@ -61,21 +56,19 @@ export interface SpaceExtractionDeps extends SpaceContext {
 export function createSpaceExtraction(deps: SpaceExtractionDeps) {
   const {
     reactivity,
-    toasts,
     sessionStore: session,
     datasetStore,
     shapeStore,
-    spaces,
     navigation,
     writes,
     runCore,
-    targetDataset,
+    reportOperation,
+    heldDataset,
     canAdministerCurrentSpace,
   } = deps;
   const { memo, effect, untrack, batch } = reactivity;
-  const { heldSpace } = spaces;
   const { currentSpace, root: spaceRoot } = navigation.members;
-  const { writeSpaceFields, writeSpaceSetting, publishSpaceFields, heldSaveFor, queueHeldWrite, endHeldSave } = writes;
+  const { publishSpaceFields } = writes;
 
   /*
     What a new collection here starts with — whether it is interpreted as it grows.
@@ -211,11 +204,12 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
   };
 
   /**
-   * Whether this agent may change what one collection extracts.
+   * Whether this agent may change what one collection extracts — for a screen deciding what to offer.
    *
    * A call's participants decide for their call, which is everybody who can see it. The space's own
    * collection is the community's — the messages typed outside any call — so it is whoever
-   * administers the space, exactly as its defaults are.
+   * administers the space, exactly as its defaults are. `core.setCollectionInterpretation` holds that
+   * rule itself, for every caller; this only answers it ahead of time.
    */
   const canSetInterpretationFor = (collectionId: string): boolean =>
     Boolean(collectionId) && (collectionId !== spaceRoot() || canAdministerCurrentSpace());
@@ -233,18 +227,14 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
   ): Promise<void> {
     const dataset = datasetStore.currentDataset();
     if (!dataset || !collectionId) return;
-    if (!canSetInterpretationFor(collectionId)) {
-      toasts.error(`Only someone who administers this space can change ${what} outside calls.`);
-      return;
-    }
     const before = collectionSettings()[collectionId];
     updateCollectionSettings((current) => ({ ...current, [collectionId]: { ...current[collectionId], ...shown } }));
     try {
       await runCore('setCollectionInterpretation', { collection: collectionId, ...args }, dataset.handle);
     } catch (error) {
       updateCollectionSettings((current) => ({ ...current, [collectionId]: before ?? {} }));
-      console.error(`SpaceStore: could not save ${what}`, error);
-      toasts.error(`Could not save ${what}.`);
+      // The operation's own words where it refused — only whoever administers the space may change its own conversation.
+      reportOperation(`save ${what}`, `Could not save ${what}.`, error);
       throw error;
     }
   }
@@ -426,95 +416,45 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
   /*
     Ticking "let AI create these" in the model wizard is this space saying yes — see
     `ShapeStore.provideInterpretationEnroller`. Lent, and handed over by the composition, because
-    ShapeStore is composed before this one and cannot reach a `Space`.
+    ShapeStore is composed before this one and cannot reach a `Space`. The same operation Settings
+    invokes, so it is drawn on the space at once and queued behind any switch already pressed.
   */
-  const interpretationEnroller = (entity: string) => setInterpretationTarget(entity, true);
+  const interpretationEnroller = async (entity: string): Promise<void> => {
+    const space = currentSpace();
+    const handle = datasetStore.currentDataset()?.handle;
+    if (!space || !handle) return;
+    await runCore('setSpaceInterpretation', { space: space.id, entity, on: true }, handle);
+  };
 
-  /**
-   * Whether a new collection in a space starts out interpreted as it grows. A default: a conversation
-   * already under way keeps its own answer.
-   *
-   * Takes the value rather than toggling, so a `we-switch` can pass `$event.detail` straight
-   * through — the same reason `setThemeScopeGlobal` does. Same failure handling as
-   * `setModuleEnabled`: a switch that reports success without persisting is worse than one that
-   * fails visibly, because the next member to open the page sees the old decision.
-   */
-  async function setAutoInterpret(enabled: boolean, spaceUuid?: string) {
-    const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space) return;
-    await writeSpaceFields(ds, space, { autoInterpret: enabled });
-  }
-
-  /**
-   * Add or remove one model from what this community's calls start out extracting.
-   *
-   * Writes the resolved list, exactly as `setModuleEnabled` does and for the same two reasons: the
-   * first toggle pins whatever was on by fallback — so a space that had never touched the setting
-   * keeps `TaskBlock` and `EventBlock` rather than being reduced to the one thing just ticked — and
-   * a model that becomes a candidate in a later release does not silently join a space that has
-   * already decided.
-   *
-   * Published before it is stored, and queued as a held save (`writes.heldSaveFor`). The stored list
-   * is worked out by the `setSpaceInterpretationTarget` operation from the record as it is when the
-   * write is made, never from this screen's copy: a live row from before an earlier write can replace
-   * that copy once the save has ended, and a switch that started from it stored a list without the
-   * model switched on before (we#608). The copy only paints the press. The queue keeps the writes in
-   * the order they were asked.
-   */
-  async function setInterpretationTarget(entity: string, on: boolean, spaceUuid?: string) {
-    const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space) return;
-    const save = heldSaveFor(ds, 'extractionTargets');
-    const isNewest = save.ops.begin();
-    const base = save.pending > 0 && save.value !== undefined ? save.value : space.extractionTargets;
-    const current = entityListOf(base) ?? LEGACY_INTERPRETATION_TARGETS;
-    const next = new Set(current);
-    if (on) next.add(entity);
-    else next.delete(entity);
-    const extractionTargets = [...next];
-    save.value = extractionTargets;
-    save.pending += 1;
-    try {
-      publishSpaceFields(ds, { extractionTargets });
-      await queueHeldWrite(save, async () => {
-        const stored = await writeSpaceSetting(
-          ds,
-          space,
-          'setSpaceInterpretationTarget',
-          'extractionTargets',
-          { entity, on, fallback: current },
-          isNewest,
-        );
-        save.confirmed = stored;
-      });
-    } catch (error) {
-      // Only the newest save takes the paint back — an earlier one failing leaves the later one's.
-      if (isNewest()) publishSpaceFields(ds, { extractionTargets: save.confirmed });
-      throw error;
-    } finally {
-      endHeldSave(save);
-    }
-  }
+  /*
+    The host's work around `core.setSpaceInterpretation`, for every caller. Before: what the space
+    looks for while it holds no list of its own — the models this build has always started a space
+    with — so the first switch writes that list whole with the one change, rather than reducing a
+    space that never touched the setting to the one model just ticked. After: what the space now
+    holds, on the spaces list's row (Settings configures spaces from the list) and the space on screen.
+  */
+  const hostSteps: Record<string, HostSteps> = {
+    'core.setSpaceInterpretation': {
+      prepare: (args) =>
+        args && args.entity !== undefined && args.fallback === undefined
+          ? { ...args, fallback: [...LEGACY_INTERPRETATION_TARGETS] }
+          : args,
+      landed: (_args, written, { dataset }) => {
+        const ds = heldDataset(dataset);
+        if (ds && written && typeof written === 'object') publishSpaceFields(ds, written);
+      },
+    },
+  };
 
   const members: Pick<
     SpaceStore,
-    | 'autoInterpret'
-    | 'interpretationTargets'
-    | 'autoInterpretFor'
-    | 'setAutoInterpretFor'
-    | 'canSetInterpretationFor'
-    | 'setAutoInterpret'
-    | 'setInterpretationTarget'
+    'autoInterpret' | 'interpretationTargets' | 'autoInterpretFor' | 'setAutoInterpretFor' | 'canSetInterpretationFor'
   > = {
     autoInterpret,
     interpretationTargets,
     autoInterpretFor,
     setAutoInterpretFor,
     canSetInterpretationFor,
-    setAutoInterpret,
-    setInterpretationTarget,
   };
 
   return {
@@ -523,6 +463,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     // The extraction runtime modules reach — lent by the interpretation store, registered by `wireHost`.
     moduleHostServices: interpretation.services,
     interpretationEnroller,
+    hostSteps,
   };
 }
 

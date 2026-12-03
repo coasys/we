@@ -52,6 +52,7 @@
  * @we/template-conformance record`); the conformance tests fail until the file agrees.
  */
 import { RENDERER_BINDING_NAMES } from '@we/backend-shared';
+import type { PreviewLayer } from '@we/entities';
 import { memberAmbient, memberKind } from '@we/module-shared';
 import {
   claimGesture,
@@ -62,6 +63,7 @@ import {
   REFUSED,
 } from '@we/schema-shared';
 
+import { withPredictedReads } from '../predictedBindings';
 import { admitsChosen, operationMemberSpec, operationSurfaceEntries } from './operationGroups';
 
 /**
@@ -227,8 +229,8 @@ interface MemberSpec {
    * Arguments this action may be given; anything beyond is dropped.
    *
    * There is one thing this is for. Every space-configuring action takes the space as a trailing
-   * optional argument — `updateSpaceMeta(updates, spaceUuid?)`,
-   * `setModuleEnabled(id, enabled, spaceUuid?)` — omitted meaning "the space on screen". That default is exactly right for a template and the
+   * optional argument — `setModuleVisible(id, visible, spaceUuid?)`,
+   * `setMyModuleSetting(group, key, value, spaceUuid?)` — omitted meaning "the space on screen". That default is exactly right for a template and the
    * argument is exactly wrong: it is the difference between "this community's template configures
    * this community" and "any space you visit can rename every other space you are in".
    *
@@ -598,9 +600,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     memberDids: state('identity'),
     // The host's own join of the two below; a template joins them itself.
     members: WIRING,
-    createPost: action('content'),
-    updatePost: action('content'),
-    deleteCollection: destructive('content'),
     setAttending: action('content'),
     readMarkers: state('content'),
     markRead: action('content'),
@@ -620,10 +619,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     offeredTaskStates: state('content'),
     taskStatesLoaded: WIRING,
     /*
-      Who is on what. Reading the kinds is `content` for the reason reading states is. Giving your own
-      answer is `ops.core.respond`; assigning somebody is this store action (the operation's untick is
-      destructive by its effects), content too, as any member may drag a card. The operations refuse
-      one member answering for another themselves.
+      Who is on what. Reading the kinds is `content` for the reason reading states is. The writes are
+      operations: your own part `ops.core.setOwnInvolvement` (or `ops.core.respond` for an answer),
+      somebody else's `ops.core.setInvolvement`, which the host confirms since it can take away a part
+      another member gave. The operations refuse one member answering for another themselves.
     */
     involvementTypes: state('content'),
     offeredInvolvementTypes: state('content'),
@@ -636,56 +635,27 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     rolesLoaded: WIRING,
     // What the space's policy allows — read by any template deciding what to offer, through `can()`.
     policy: state('content'),
-    setInvolvement: action('content'),
     mutedDids: state('content'),
     mutedAgents: WIRING,
     setAgentMuted: WIRING,
     exportCallTranscript: action('content'),
     exportInterpretationLog: action('content'),
-    // A board is a collection like a call, and arranging one is content work rather than
-    // administration: any member may open one and drag cards on it.
-    openBoardFor: action('content'),
     /*
-      Extraction's hook, and host wiring rather than a template's business: a template that wanted a
-      board would call `openBoardFor`, which asks. This one *decides* — it consults whether the
-      collection holds a task and creates the board and its columns without being asked — which is
-      right for a pass that just wrote work and wrong for a schema rendering a page.
+      Extraction's hook, and host wiring rather than a template's business: a template that wants a
+      board invokes `ops.core.openBoardFor` or `ops.core.makeSpaceBoard`, which somebody asked for.
+      This one *decides* — it consults whether the collection holds a task and creates the board and
+      its columns without being asked — which is right for a pass that just wrote work and wrong for a
+      schema rendering a page.
     */
     ensureBoardFor: WIRING,
-    // The other half of naming a state: the space's own board grows a column for it. Reached from
-    // `createTaskState`, never from a schema, which has `ops.core.addBoardColumn` for a board it can see.
-    addStateToSpaceBoard: WIRING,
-    removeBoardColumn: action('content'),
-    moveCardToColumn: action('content'),
-    approveTaskMove: action('content'),
-    withdrawTaskMove: action('content'),
     archivedWorkflows: WIRING,
     setWorkflowArchived: action('space-settings'),
-    setTaskWorkflowRule: action('space-settings'),
-    addTaskStateEvidence: WIRING,
-    removeTaskStateEvidence: WIRING,
-    addTaskToColumn: action('content'),
-
-    // ── signals ──
-    setSignalTypeRetired: action('signals'),
     /*
-      The vocabulary of states, the third of the same kind — a community naming what it means by
-      something, alongside its reactions and its connections.
-
-      Reading the states is `content`, not `signals`: a card showing which state a task is in is for
-      every member, and a board that could not read them would be unable to draw a column. Naming a
-      new one is the act that commits the community to a word, so it sits with the other two.
+      The vocabularies a community names — its states, its kinds of involvement, its reactions — and
+      the space's settings are written by their operations (`ops.core.createTaskState`,
+      `ops.core.updateSpaceMeta` …), whoever invokes them: the host's work around each is registered
+      against the operation, so nothing here fronts one.
     */
-    createTaskState: action('signals'),
-    // Changing one is the same act as naming one — and it is how a state gets a colour at all, which
-    // is why the workshop's key can reach it from a canvas rather than only from Settings.
-    updateTaskState: action('signals'),
-    setTaskStateRetired: action('signals'),
-    reorderTaskStates: action('signals'),
-    // The fourth vocabulary of the family, and the same act as naming a state.
-    createInvolvementType: action('signals'),
-    updateInvolvementType: action('signals'),
-    setInvolvementTypeRetired: action('signals'),
     /*
       Who holds which role is who may change the space, so naming roles and granting them are the
       space's own settings: the same tier as renaming it. They act on the space on screen and take no
@@ -770,7 +740,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     myModuleSettings: state('space-settings'),
     agentModuleSettings: state('space-settings'),
     interpretationTargets: state('space-settings'),
-    setInterpretationTarget: action('space-settings'),
     moduleInstallSettings: state('space-admin'),
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
@@ -782,33 +751,28 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       operation a space template holds is.
     */
     prepareSpaceImage: action('space-settings'),
-    updateSpaceMeta: hereOnly('space-settings', 1),
-    setModuleEnabled: hereOnly('space-settings', 2),
-    setAutoInterpret: hereOnly('space-settings', 1),
-    setThreadMode: hereOnly('space-settings', 1),
     setAutoInterpretFor: WIRING,
     /*
-      Writing one. `hereOnly` on the community setter for the reason every other community write has
-      it: the space id is the last parameter, so a template that could pass one could reconfigure a
-      space it is not rendering — and this one can switch a capability off for every member.
-
-      Three arguments before the id, since a setting is named by its group and its key and the third
-      is the value; omitting the value clears the level rather than writing a falsy one.
+      Writing this agent's own answer to a setting here. `hereOnly` for the reason every write naming
+      a space by a trailing id has it: a template that could pass one could reach a space it is not
+      rendering. Three arguments before the id — the group, the key and the value; omitting the value
+      clears the level rather than writing a falsy one. The community's answer is
+      `ops.core.setSpaceModuleSetting`.
     */
-    setSpaceModuleSetting: hereOnly('space-settings', 3),
     setMyModuleSetting: hereOnly('space-settings', 3),
     // Personal and global, so there is no space id to withhold in the first place.
     setAgentModuleSetting: action('space-settings'),
     /*
-      Which sections the space has, and in what order — the community's decision, so the same tier
-      and the same arity guard as `setModuleEnabled`.
+      Which sections a space has, and in what order, for host code naming the space by its dataset
+      id — a new space's, an app's install. A template invokes `ops.core.setViewEnabled` and
+      `ops.core.reorderViews`, which do the same, host work included.
 
       The settings *list* — every section with both layers' answers — travels on each `spaceList`
       row rather than being a member of its own, exactly as `modules` does: the page configures the
       space you clicked, which is usually not the one you are standing in.
     */
-    setViewEnabled: hereOnly('space-settings', 2),
-    reorderViews: hereOnly('space-settings', 1),
+    setViewEnabled: WIRING,
+    reorderViews: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
     installedModules: WIRING,
@@ -897,7 +861,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // ── 'content', not 'space-settings' ──
     // The neighbouring store defines what a "Sighting" *is*, which is the community shaping its own
     // container. Creating one is writing a record, which is the same act as posting — so it belongs
-    // in the tier every template can reach, beside `spaceStore.createPost`.
+    // in the tier every template can reach, beside `ops.core.createPost`.
     creatableEntities: state('content'),
     kinds: state('content'),
     plumbingClasses: state('content'),
@@ -906,6 +870,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // a property declaration. Wiring between two stores, never something a template names.
     provideVocabularies: WIRING,
     provideContentHomes: WIRING,
+    // What the canvas's own reads lay a previewed look over (`GraphHost`); never a template's to read.
+    canvasPreviews: WIRING,
     recordDraft: state('content'),
     recordDraftDirty: state('content'),
     recordErrors: state('content'),
@@ -1956,7 +1922,7 @@ type AnyFn = (...args: unknown[]) => unknown;
 const reported = new Set<string>();
 
 /** `method`, refused unless somebody is doing something. */
-function gated(path: string, method: AnyFn, gate: GestureGate): AnyFn {
+function gated(path: string, method: AnyFn, gate: GestureGate, refused?: (args: unknown[]) => void): AnyFn {
   if (!gate) return method;
   return (...args: unknown[]) => {
     if (claimGesture()) return method(...args);
@@ -1969,7 +1935,9 @@ function gated(path: string, method: AnyFn, gate: GestureGate): AnyFn {
             : ' It ran, because the gate is reporting rather than enforcing.'),
       );
     }
-    return gate === 'enforce' ? undefined : method(...args);
+    if (gate !== 'enforce') return method(...args);
+    refused?.(args);
+    return undefined;
   };
 }
 
@@ -1979,15 +1947,40 @@ function gated(path: string, method: AnyFn, gate: GestureGate): AnyFn {
  * `options.space` names another space by its dataset id, and reaches the runner only from a bag
  * holding `space-admin`; `options.admitChosen` is the bag's judgement of an entity an operation
  * chooses at call time, which the host hands the runner (`RunOperationOptions.admitChosen`).
+ *
+ * `preview` and `replacesPreview` are the template's, as it wrote them (`{ preview: key }`,
+ * `{ preview: key, end: true }`, `{ replacesPreview: key }`); `previews` is the bag's own layer, which
+ * the template never names — so what it previews is drawn on its own surface and nowhere else.
  */
 export interface OperationRunOptions {
   dataset?: string;
   space?: string;
   admitChosen?: (entity: string) => boolean;
+  preview?: { key: string; end?: true };
+  replacesPreview?: string | string[];
+  previews?: PreviewLayer;
 }
 
 export interface OperationHost {
   run(name: string, params?: Record<string, unknown>, options?: OperationRunOptions): Promise<unknown>;
+  /** A preview layer for one bag's surface. Absent, a host draws no previews and a preview does nothing. */
+  previewLayer?(): PreviewLayer;
+}
+
+/** The preview a template asked for in an operation's options, or undefined when it asked for none. */
+function previewAsked(given: Record<string, unknown>): { key: string; end?: true } | undefined {
+  const { preview, end } = given;
+  if (typeof preview !== 'string' || !preview) return undefined;
+  return end === true ? { key: preview, end: true } : { key: preview };
+}
+
+/** The previews a real call replaces, as the template named them: one key, or a list of them. */
+function previewsReplaced(given: Record<string, unknown>): string[] | undefined {
+  const { replacesPreview: named } = given;
+  const keys = (Array.isArray(named) ? named : [named]).filter(
+    (key): key is string => typeof key === 'string' && key !== '',
+  );
+  return keys.length ? keys : undefined;
 }
 
 /**
@@ -2005,6 +1998,7 @@ function operationNamespaces(
   host: OperationHost,
   granted: ReadonlySet<CapabilityGroup>,
   options: BuildBagOptions,
+  previews: PreviewLayer | undefined,
 ): Record<string, Record<string, AnyFn>> {
   const out: Record<string, Record<string, AnyFn>> = {};
   for (const [name, spec] of Object.entries(operationSurfaceEntries())) {
@@ -2019,24 +2013,82 @@ function operationNamespaces(
     */
     const admitChosen = (entity: string) => admitsChosen(granted, entity);
     const otherSpaces = granted.has('space-admin');
-    let method: AnyFn = (params?: unknown, given?: unknown) => {
-      const { dataset, space } = (given && typeof given === 'object' ? given : {}) as OperationRunOptions;
+    const run: AnyFn = (params?: unknown, given?: unknown) => {
+      const asked = (given && typeof given === 'object' ? given : {}) as Record<string, unknown>;
+      const { dataset, space } = asked as OperationRunOptions;
+      const preview = previewAsked(asked);
+      const replacesPreview = previewsReplaced(asked);
+      // A preview the host cannot draw is nothing to run.
+      if (preview && !previews) return Promise.resolve(undefined);
       return host.run(name, params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined, {
         ...(typeof dataset === 'string' ? { dataset } : {}),
         ...(otherSpaces && typeof space === 'string' ? { space } : {}),
         admitChosen,
+        ...(preview ? { preview } : {}),
+        ...(replacesPreview && !preview ? { replacesPreview } : {}),
+        ...(previews ? { previews } : {}),
       });
     };
+    /*
+      A call that does not run — the person said no to the host's question, or nobody asked for it —
+      replaces nothing either, so the previews it named stop being drawn now rather than at their
+      backstop: a preview that outlives the cancel reads as the thing having happened.
+    */
+    const notRun = (args: unknown[]) => {
+      const given = args[1];
+      const keys = given && typeof given === 'object' ? previewsReplaced(given as Record<string, unknown>) : undefined;
+      if (keys && previews) previews.end(keys);
+    };
+    let method = run;
     if (spec.destructive && options.onDestructive) {
       const guard = options.onDestructive;
-      const bound = method;
-      method = async (...args: unknown[]) => ((await guard(path, args)) ? bound(...args) : undefined);
+      method = async (...args: unknown[]) => {
+        if (await guard(path, args)) return run(...args);
+        notRun(args);
+        return undefined;
+      };
     }
+    const asked = spec.ambient ? method : gated(path, method, options.gesture, notRun);
+    /*
+      A preview writes nothing, so it is ambient — a colour under a pointer is nobody pressing — and
+      never confirmed, even of a destructive operation: there is nothing to confirm until it is
+      committed, and the commit is asked as any call is. It still needs the operation's group, since
+      an operation the bag does not hold is not here to call.
+    */
     const dot = name.indexOf('.');
     const namespace = name.slice(0, dot);
-    (out[namespace] ??= {})[name.slice(dot + 1)] = spec.ambient ? method : gated(path, method, options.gesture);
+    (out[namespace] ??= {})[name.slice(dot + 1)] = (params?: unknown, given?: unknown) =>
+      given && typeof given === 'object' && previewAsked(given as Record<string, unknown>)
+        ? run(params, given)
+        : asked(params, given);
   }
   return out;
+}
+
+/** Each bag's preview layer, for the host to drop when the surface it serves goes. */
+const layers = new WeakMap<object, PreviewLayer>();
+
+/** The renderer bindings a template reads records through, which a bag's previews are laid over. */
+const PREVIEWED_READS = new Set(['$getEntity', '$getEntityForDataset', '$getEntitiesForDataset']);
+
+/** One wrapper per lookup and layer, so a bag answers with the same function each time it is read. */
+const previewedLookups = new WeakMap<PreviewLayer, WeakMap<object, unknown>>();
+
+/** A binding lookup (`key` names which) whose classes' reads lay `previews` over what they read. */
+function previewed(key: string, lookup: unknown, previews: PreviewLayer): unknown {
+  if (typeof lookup !== 'function') return lookup;
+  const byLookup = previewedLookups.get(previews) ?? new WeakMap<object, unknown>();
+  previewedLookups.set(previews, byLookup);
+  if (!byLookup.has(lookup)) byLookup.set(lookup, (withPredictedReads({ [key]: lookup }, previews) as never)[key]);
+  return byLookup.get(lookup);
+}
+
+/**
+ * Stop drawing everything a bag previewed — the surface it served has gone. A bag that is never
+ * dropped keeps its previews until each one's backstop.
+ */
+export function dropPreviews(bag: object): void {
+  layers.get(bag)?.clear();
 }
 
 /**
@@ -2062,6 +2114,13 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
   const bag: Record<string, unknown> = {};
   // The contract namespaces, filled from whichever of their stores the host passed.
   const contracts: Record<string, Record<string, unknown>> = {};
+  /*
+    What this bag's surface previews (`ops.<ns>.<name>(params, { preview: key })`): drawn into a layer
+    of its own, which only this bag's data bindings lay over their reads. See `previews.ts` in
+    `@we/entities` for why never the composition's predictions.
+  */
+  const previews = (stores.ops as OperationHost | undefined)?.previewLayer?.();
+  if (previews) layers.set(bag, previews);
 
   for (const key of Object.keys(stores)) {
     /*
@@ -2094,7 +2153,7 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
       const host = stores[key] as OperationHost | undefined;
       Object.defineProperty(bag, key, {
         enumerable: true,
-        get: () => (host ? operationNamespaces(host, granted, options) : {}),
+        get: () => (host ? operationNamespaces(host, granted, options, previews) : {}),
       });
       continue;
     }
@@ -2110,7 +2169,14 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
     */
     if (ALWAYS_PRESENT.has(key)) {
       const descriptor = Object.getOwnPropertyDescriptor(stores, key);
-      if (descriptor) Object.defineProperty(bag, key, descriptor);
+      if (!descriptor) continue;
+      if (previews && PREVIEWED_READS.has(key)) {
+        // Read through the host's descriptor as before, with this bag's previews laid over each read.
+        const read = () => (descriptor.get ? descriptor.get.call(stores) : descriptor.value) as unknown;
+        Object.defineProperty(bag, key, { enumerable: true, get: () => previewed(key, read(), previews) });
+        continue;
+      }
+      Object.defineProperty(bag, key, descriptor);
       continue;
     }
 

@@ -278,7 +278,7 @@ describe('relations and files in a form', () => {
     };
     const draft = emptyRecordDraft({ entity: 'ImageBlock', label: 'Image', schema: image, authorable: false });
     expect(entryLabel(draft, '', 'Image')).toBe('Image');
-    writeFieldValue(draft, 'src', { data_base64: 'x', name: 'wren.jpg', file_type: 'image/jpeg' });
+    writeFieldValue(draft, 'src', { fileToken: 't1', name: 'wren.jpg', type: 'image/jpeg', size: 1 });
     expect(entryLabel(draft, '', 'Image')).toBe('wren.jpg');
   });
 });

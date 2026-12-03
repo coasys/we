@@ -20,6 +20,14 @@ does not know, rather than run it partly.
 > implementation that skipped what it did not understand would run a different operation from the
 > one written, and report success.
 
+| Version | What it added                                                                                                                                                                                |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0     | The format, its execution and the effect summary.                                                                                                                                            |
+| 1.1     | `moveTo` on `unlink` ([Format](format.md#link-and-unlink)): the target moves to another holder in the same step, and the effect summary records `move:<relation>`, which is not destructive. |
+
+An operation using `moveTo` needs a 1.1 runner; a 1.0 runner refuses it as a key the step does not
+have, which is what a 1.0 runner should do with it.
+
 ## Changing an operation
 
 The rules follow AT Protocol Lexicon's for evolving a schema: once an operation is published under a

@@ -1,11 +1,12 @@
 /**
  * The space store's task-states part: the space's states read live, one per slug, in the community's
- * order; naming, retiring and reordering them; and what the record layer is offered. The workflow over
+ * order; the host's work around the operations that name, change, retire and reorder them; and what
+ * the record layer is offered. The workflow over
  * them is `taskStateWorkflow.test.ts`'s.
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { Space, TaskState } from '@we/entities';
+import { RoleGrant, Space, TaskState } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -13,7 +14,7 @@ import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spac
 import { createSpaceTaskStates, type SpaceTaskStates } from '../src/shared/stores/space/taskStates';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
-import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
@@ -28,7 +29,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     spaces: SpaceList;
     states: SpaceTaskStates;
     setOnScreen: Setter<Space | null>;
-    boardColumns: string[];
+    /** Invoke a core operation in the space on screen, as Settings does. */
+    op: (name: string, args: Record<string, unknown>) => Promise<unknown>;
     vocabulary: () => ((name: string) => string[] | undefined) | null;
   }
 
@@ -41,7 +43,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await Space.create((await h.datasets.get(id)).handle, { uuid: id, name: `Space ${id}` });
     }
     const { reactivity } = h;
-    const boardColumns: string[] = [];
     let spaces!: SpaceList;
     let states!: SpaceTaskStates;
     let setOnScreen!: Setter<Space | null>;
@@ -59,14 +60,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           ...h.ctx,
           onScreen: { currentSpace: onScreen, pushedOnScreen: () => false },
         });
-        states.provideSpaceBoard((slug) => {
-          boardColumns.push(slug);
-          return Promise.resolve();
-        });
       }),
     );
+    // As `wireHost` registers them.
+    for (const [name, steps] of Object.entries(states.hostSteps))
+      disposers.push(h.ctx.operations.hostSteps(name, steps));
     await spaces.members.loadSpaces();
-    return { h, spaces, states, setOnScreen, boardColumns, vocabulary: () => states.vocabularies };
+    const op = (name: string, args: Record<string, unknown>) => h.ctx.runCore(name, args);
+    return { h, spaces, states, setOnScreen, op, vocabulary: () => states.vocabularies };
   }
 
   async function enter(built: Built, id: string) {
@@ -105,62 +106,90 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(built.states.members.taskStatesLoaded()).toBe(true);
   });
 
-  it('names a state, gives the space’s board its column, and refuses a name it has', async () => {
+  it('names a state in the space it is invoked in, reads the states again, and refuses a name it has', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    await built.states.members.createTaskState({ name: 'Doing', semantic: 'active' });
+    // No space named: the host reads the space's own record, as for an agent's create.
+    await built.op('createTaskState', { name: 'Doing', semantic: 'active' });
     expect(built.states.members.taskStates().map((s) => s.slug)).toEqual(['doing']);
-    expect(built.boardColumns).toEqual(['doing']);
-    await built.states.members.createTaskState({ name: 'Doing' });
-    expect(built.h.toasts.said.length).toBe(1);
-    expect(built.boardColumns).toEqual(['doing']);
+    await expect(built.op('createTaskState', { name: 'Doing' })).rejects.toMatchObject({ code: 'slugTaken' });
+    expect(built.states.members.taskStates()).toHaveLength(1);
   });
 
   it('offers the record layer the states in use, and not a retired one', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    await built.states.members.createTaskState({ name: 'To do', semantic: 'open' });
-    await built.states.members.createTaskState({ name: 'Parked', semantic: 'blocked' });
+    await built.op('createTaskState', { name: 'To do', semantic: 'open' });
+    await built.op('createTaskState', { name: 'Parked', semantic: 'blocked' });
     expect(built.vocabulary()?.('taskState')).toEqual(['to-do', 'parked']);
     expect(built.vocabulary()?.('somethingElse')).toBeUndefined();
-    await built.states.members.setTaskStateRetired('parked', true);
+    await built.op('setTaskStateRetired', { slug: 'parked', retired: true });
     expect(built.states.members.offeredTaskStates().map((s) => s.slug)).toEqual(['to-do']);
     expect(built.vocabulary()?.('taskState')).toEqual(['to-do']);
     expect(built.states.members.taskStates().map((s) => s.slug)).toEqual(['to-do', 'parked']);
   });
 
-  it('shows a new order at once and keeps what the backend stored', async () => {
+  it('reads the order the community set off the space’s record', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    await built.states.members.createTaskState({ name: 'To do', semantic: 'open' });
-    await built.states.members.createTaskState({ name: 'Done', semantic: 'done' });
-    const reordering = built.states.members.reorderTaskStates(['done', 'to-do']);
-    expect(built.states.members.taskStates().map((s) => s.slug)).toEqual(['done', 'to-do']);
-    await reordering;
+    await built.op('createTaskState', { name: 'To do', semantic: 'open' });
+    await built.op('createTaskState', { name: 'Done', semantic: 'done' });
+    const ds = await built.h.datasets.get('ds-a');
+    const space = built.spaces.heldSpace(ds)!;
+    await built.op('reorderTaskStates', { space: space.id, slugs: ['done', 'to-do'] });
+    // As the live read of the record brings it — drawn from the press on, in the composed store.
+    built.setOnScreen((await Space.findAll(ds.handle, { where: { uuid: 'ds-a' } }))[0]);
     await flush();
     expect(built.states.members.taskStates().map((s) => s.slug)).toEqual(['done', 'to-do']);
   });
 
+  // What moving into a state asks for is whoever administers the space's to change (`core.updateTaskState`).
+  const administer = async (built: Awaited<ReturnType<typeof build>>) =>
+    RoleGrant.create((await built.h.datasets.get('ds-a')).handle, { role: 'admin', agent: ME });
+
   it('changes a state it has — its name, what it counts as, the agreement it asks for — and keeps its slug', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    await built.states.members.createTaskState({ name: 'Review', semantic: 'active' });
-    await built.states.members.updateTaskState('review', { name: 'In review', semantic: 'blocked', approvals: 2 });
+    await administer(built);
+    await built.op('createTaskState', { name: 'Review', semantic: 'active' });
+    await built.op('updateTaskState', { slug: 'review', name: 'In review', semantic: 'blocked', approvals: 2 });
     expect(built.states.members.taskStates()).toMatchObject([
       { slug: 'review', name: 'In review', semantic: 'blocked', approvals: 2 },
     ]);
   });
 
+  it('lets a member rename a state, sending none of what it asks for when that is unchanged', async () => {
+    const built = await build();
+    await enter(built, 'ds-a');
+    await administer(built);
+    await built.op('createTaskState', { name: 'Review', semantic: 'active' });
+    await built.op('updateTaskState', { slug: 'review', approvals: 2 });
+    const handle = (await built.h.datasets.get('ds-a')).handle;
+    for (const grant of (await RoleGrant.findAll(handle)) as RoleGrant[]) await RoleGrant.delete(handle, grant.id);
+    // A form sends every field it shows; the approvals left as they were are not a change of them.
+    await built.op('updateTaskState', { slug: 'review', name: 'In review', approvals: 2, approverKind: '' });
+    expect(built.states.members.taskStates()).toMatchObject([{ slug: 'review', name: 'In review', approvals: 2 }]);
+    await expect(built.op('updateTaskState', { slug: 'review', approvals: 3 })).rejects.toMatchObject({
+      code: 'notAdmin',
+    });
+    expect(built.states.members.taskStates()).toMatchObject([{ approvals: 2 }]);
+  });
+
   it('adds what a state asks to be there first, and takes it away again by position', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    await built.states.members.createTaskState({ name: 'Done', semantic: 'done' });
-    await built.states.members.addTaskStateEvidence('done', { entity: 'comment', via: 'responses', min: 1 });
-    await built.states.members.addTaskStateEvidence('done', { entity: 'file', min: 2 });
+    await administer(built);
+    await built.op('createTaskState', { name: 'Done', semantic: 'done' });
+    // As the requirement form names them: by its keys, which the host stores as requirements.
+    await built.op('addTaskStateEvidence', {
+      slug: 'done',
+      requirement: { entity: 'comment', via: 'responses', min: 1 },
+    });
+    await built.op('addTaskStateEvidence', { slug: 'done', requirement: { entity: 'file', min: 2 } });
     const evidence = () => built.states.members.taskStates()[0].evidence;
     expect(evidence()).toHaveLength(2);
     expect(evidence()[0]).toMatchObject({ via: 'responses', min: 1 });
-    await built.states.members.removeTaskStateEvidence('done', 0);
+    await built.op('removeTaskStateEvidence', { slug: 'done', index: 0 });
     expect(evidence()).toHaveLength(1);
     expect(evidence()[0]).toMatchObject({ min: 2 });
   });
@@ -168,10 +197,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('brings a retired state back into use', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    await built.states.members.createTaskState({ name: 'Parked', semantic: 'blocked' });
-    await built.states.members.setTaskStateRetired('parked', true);
+    await built.op('createTaskState', { name: 'Parked', semantic: 'blocked' });
+    await built.op('setTaskStateRetired', { slug: 'parked', retired: true });
     expect(built.states.members.offeredTaskStates()).toEqual([]);
-    await built.states.members.setTaskStateRetired('parked', false);
+    await built.op('setTaskStateRetired', { slug: 'parked', retired: false });
     expect(built.states.members.offeredTaskStates().map((s) => s.slug)).toEqual(['parked']);
   });
 });

@@ -17,6 +17,7 @@
  * testing without mounting anything.
  */
 import type { EntityManifest, EntitySchema, PropertySchema } from '@we/backend-shared';
+import type { FileToken } from '@we/design-utils';
 
 /** Which control a field is edited with. Resolved once, here, so no consumer re-derives it. */
 export type RecordControl =
@@ -34,17 +35,11 @@ export type RecordControl =
   | 'relation';
 
 /**
- * A chosen file, as the file-storage language takes it — what a `format: 'file'` property is written
- * with on create. Held in the draft rather than uploaded when picked, so a form somebody abandons
- * leaves nothing behind in storage.
+ * A chosen file is held in the draft as its token (`fileTable.ts`) — the file stays with the host
+ * until the save's invocation reads it — rather than uploaded when picked, so a form somebody
+ * abandons leaves nothing behind in storage.
  */
-export interface FileValue {
-  data_base64: string;
-  name: string;
-  file_type: string;
-}
-
-export type RecordFieldValue = string | number | boolean | FileValue;
+export type RecordFieldValue = string | number | boolean | FileToken;
 
 /**
  * One record a relation field will point at when the form is saved.
@@ -518,7 +513,7 @@ export function entryLabel(draft: RecordDraft, nameProperty: string, fallback: s
   const named = draft.fields.find((f) => f.name === nameProperty)?.value;
   if (typeof named === 'string' && named.trim()) return named.trim();
   const file = draft.fields.find((f) => f.control === 'file' && typeof f.value === 'object')?.value as
-    FileValue | undefined;
+    FileToken | undefined;
   return file?.name || fallback;
 }
 

@@ -2642,6 +2642,540 @@
       }
     },
     {
+      "id": "move-keeps-place",
+      "note": "an unlink with moveTo takes the record out of one holder and leaves it where an earlier step placed it in the other",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "placeAndMove": {
+            "description": "Places a record in a holder’s order, then moves it there from the holder it was in.",
+            "params": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string",
+                "required": true
+              },
+              "target": {
+                "type": "string",
+                "required": true
+              },
+              "order": {
+                "type": "list",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "setRelation": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "to"
+                  },
+                  "relation": "contents",
+                  "targets": {
+                    "$": "order"
+                  },
+                  "keep": true
+                }
+              },
+              {
+                "unlink": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "from"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "target"
+                  },
+                  "moveTo": {
+                    "$": "to"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:x",
+          "fields": {
+            "kind": "note",
+            "title": "x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:p",
+          "fields": {
+            "kind": "note",
+            "title": "p"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:q",
+          "fields": {
+            "kind": "note",
+            "title": "q"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:left",
+          "fields": {
+            "kind": "column",
+            "title": "left"
+          },
+          "relations": {
+            "contents": ["urn:example:x"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:right",
+          "fields": {
+            "kind": "column",
+            "title": "right"
+          },
+          "relations": {
+            "contents": ["urn:example:p", "urn:example:q"]
+          }
+        }
+      ],
+      "operation": "placeAndMove",
+      "args": {
+        "from": "urn:example:left",
+        "to": "urn:example:right",
+        "target": "urn:example:x",
+        "order": ["urn:example:p", "urn:example:x"]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000064",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:left",
+            "kind": "column",
+            "title": "left"
+          },
+          {
+            "id": "urn:example:p",
+            "kind": "note",
+            "title": "p"
+          },
+          {
+            "id": "urn:example:q",
+            "kind": "note",
+            "title": "q"
+          },
+          {
+            "id": "urn:example:right",
+            "kind": "column",
+            "title": "right",
+            "contents": ["urn:example:p", "urn:example:x", "urn:example:q"]
+          },
+          {
+            "id": "urn:example:x",
+            "kind": "note",
+            "title": "x"
+          }
+        ]
+      }
+    },
+    {
+      "id": "move-links-at-end",
+      "note": "an unlink with moveTo into a holder that does not hold the record yet puts it at the end",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "moveInto": {
+            "description": "Moves a record from one holder to another, or puts it in one when it is in none.",
+            "params": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "unlink": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "from"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "target"
+                  },
+                  "moveTo": {
+                    "$": "to"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:x",
+          "fields": {
+            "kind": "note",
+            "title": "x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:p",
+          "fields": {
+            "kind": "note",
+            "title": "p"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:q",
+          "fields": {
+            "kind": "note",
+            "title": "q"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:left",
+          "fields": {
+            "kind": "column",
+            "title": "left"
+          },
+          "relations": {
+            "contents": ["urn:example:x"]
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:right",
+          "fields": {
+            "kind": "column",
+            "title": "right"
+          },
+          "relations": {
+            "contents": ["urn:example:p", "urn:example:q"]
+          }
+        }
+      ],
+      "operation": "moveInto",
+      "args": {
+        "from": "urn:example:left",
+        "to": "urn:example:right",
+        "target": "urn:example:x"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000065",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:left",
+            "kind": "column",
+            "title": "left"
+          },
+          {
+            "id": "urn:example:p",
+            "kind": "note",
+            "title": "p"
+          },
+          {
+            "id": "urn:example:q",
+            "kind": "note",
+            "title": "q"
+          },
+          {
+            "id": "urn:example:right",
+            "kind": "column",
+            "title": "right",
+            "contents": ["urn:example:p", "urn:example:q", "urn:example:x"]
+          },
+          {
+            "id": "urn:example:x",
+            "kind": "note",
+            "title": "x"
+          }
+        ]
+      }
+    },
+    {
+      "id": "move-from-nowhere",
+      "note": "an unlink with moveTo and no id only puts the record in the holder",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "moveInto": {
+            "description": "Moves a record from one holder to another, or puts it in one when it is in none.",
+            "params": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "unlink": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "from"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "target"
+                  },
+                  "moveTo": {
+                    "$": "to"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:x",
+          "fields": {
+            "kind": "note",
+            "title": "x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:p",
+          "fields": {
+            "kind": "note",
+            "title": "p"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:q",
+          "fields": {
+            "kind": "note",
+            "title": "q"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:left",
+          "fields": {
+            "kind": "column",
+            "title": "left"
+          },
+          "relations": {
+            "contents": []
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:right",
+          "fields": {
+            "kind": "column",
+            "title": "right"
+          },
+          "relations": {
+            "contents": ["urn:example:p"]
+          }
+        }
+      ],
+      "operation": "moveInto",
+      "args": {
+        "to": "urn:example:right",
+        "target": "urn:example:x"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000066",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:left",
+            "kind": "column",
+            "title": "left"
+          },
+          {
+            "id": "urn:example:p",
+            "kind": "note",
+            "title": "p"
+          },
+          {
+            "id": "urn:example:q",
+            "kind": "note",
+            "title": "q"
+          },
+          {
+            "id": "urn:example:right",
+            "kind": "column",
+            "title": "right",
+            "contents": ["urn:example:p", "urn:example:x"]
+          },
+          {
+            "id": "urn:example:x",
+            "kind": "note",
+            "title": "x"
+          }
+        ]
+      }
+    },
+    {
+      "id": "move-to-absent",
+      "note": "an unlink whose moveTo gives no value fails as malformed rather than putting the record nowhere",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "moveInto": {
+            "description": "Moves a record from one holder to another, or puts it in one when it is in none.",
+            "params": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "steps": [
+              {
+                "unlink": {
+                  "entity": "Item",
+                  "id": {
+                    "$": "from"
+                  },
+                  "relation": "contents",
+                  "target": {
+                    "$": "target"
+                  },
+                  "moveTo": {
+                    "$": "to"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Item",
+          "id": "urn:example:x",
+          "fields": {
+            "kind": "note",
+            "title": "x"
+          }
+        },
+        {
+          "entity": "Item",
+          "id": "urn:example:left",
+          "fields": {
+            "kind": "column",
+            "title": "left"
+          },
+          "relations": {
+            "contents": ["urn:example:x"]
+          }
+        }
+      ],
+      "operation": "moveInto",
+      "args": {
+        "from": "urn:example:left",
+        "target": "urn:example:x"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000067",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Item",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["contents"]
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "static",
+          "code": "malformed"
+        }
+      },
+      "records": {
+        "Item": [
+          {
+            "id": "urn:example:left",
+            "kind": "column",
+            "title": "left",
+            "contents": ["urn:example:x"]
+          },
+          {
+            "id": "urn:example:x",
+            "kind": "note",
+            "title": "x"
+          }
+        ]
+      }
+    },
+    {
       "id": "delete-own-mine",
       "note": "a delete of the invoker’s own record deletes it",
       "manifest": {

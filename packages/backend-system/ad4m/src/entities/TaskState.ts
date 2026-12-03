@@ -109,7 +109,7 @@ export class TaskState extends WeNode {
   semantic: TaskStateSemantic = 'open';
 
   /** Withdrawn from use without stranding the work in it — see `SignalType.retired`. */
-  @Property({ through: 'we://retired' })
+  @Property({ through: 'we://retired', datatype: 'xsd://boolean' })
   retired: boolean = false;
 
   /**
@@ -123,7 +123,7 @@ export class TaskState extends WeNode {
    * On the state rather than on a move between two states, because what a community means is
    * "nothing is Done until two of us say so" — whichever column it came from.
    */
-  @Property({ through: 'we://approvals' })
+  @Property({ through: 'we://approvals', datatype: 'xsd://decimal' })
   approvals: number = 1;
 
   /**
@@ -151,6 +151,6 @@ export class TaskState extends WeNode {
   @Property({ through: 'we://evidence' })
   evidence?: unknown;
 
-  @Property({ through: 'we://schema_version' })
+  @Property({ through: 'we://schema_version', datatype: 'xsd://decimal' })
   schemaVersion: number = 1;
 }

@@ -121,7 +121,7 @@ describe('rdf.json', () => {
       ...['version', 'entities', 'operations', 'description', 'params', 'errors', 'steps', 'returns', 'serial'],
       ...['find', 'create', 'update', 'delete', 'link', 'unlink', 'setRelation', 'forEach', 'check', 'call', 'when'],
       ...['as', 'entity', 'oneOf', 'fields', 'parent', 'identity', 'id', 'unset', 'own', 'relation', 'target'],
-      ...['strict', 'targets', 'keep', 'in', 'key', 'condition', 'error', 'operation', 'args'],
+      ...['strict', 'moveTo', 'targets', 'keep', 'in', 'key', 'condition', 'error', 'operation', 'args'],
       ...['where', 'order', 'limit', 'scope', 'one', 'expect', 'anchor', 'via', 'anchorId', 'levels', 'transitive'],
       '$',
     ];

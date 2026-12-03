@@ -1112,6 +1112,130 @@
           "group": "Model relations"
         }
       ]
+    },
+    {
+      "id": "can.52",
+      "note": "the can host source",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "id": "p:1",
+          "author": "did:me"
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "can.53",
+      "note": "the can host source",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "author": ""
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "can.54",
+      "note": "the can host source",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": ["admin"]
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "author": ""
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "can.55",
+      "note": "the can host source",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": false
+        },
+        "action": "CollectionBlock.delete"
+      },
+      "result": false
+    },
+    {
+      "id": "can.56",
+      "note": "the can host source",
+      "fn": "can",
+      "options": {
+        "action": "CollectionBlock.delete",
+        "record": {
+          "$undefined": true
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "can.57",
+      "note": "the can host source",
+      "fn": "can",
+      "options": {
+        "$undefined": true
+      },
+      "result": false
     }
   ]
 }

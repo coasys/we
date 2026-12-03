@@ -88,6 +88,11 @@ export interface SpaceContext {
   targetDataset: (spaceUuid?: string) => AppDataset | null;
   /** Whether a write is aimed at the space currently on screen — live UI switches only apply then. */
   isCurrent: (ds: AppDataset) => boolean;
+  /**
+   * The dataset an operation ran in, from the handle it was invoked with — for the host's work after
+   * it, which keeps the spaces list by dataset. Null for a dataset this agent does not hold.
+   */
+  heldDataset: (handle: unknown) => AppDataset | null;
 }
 
 export function createSpaceContext(deps: {
@@ -119,6 +124,7 @@ export function createSpaceContext(deps: {
       return datasetStore.datasets().find((d) => d.id === spaceUuid) ?? null;
     },
     isCurrent: (ds) => datasetStore.currentDataset()?.id === ds.id,
+    heldDataset: (handle) => (handle ? (datasetStore.datasets().find((d) => d.handle === handle) ?? null) : null),
   };
 }
 

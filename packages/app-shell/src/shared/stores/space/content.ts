@@ -1,103 +1,33 @@
 /**
- * What people make in a space: posts and replies, the boards that arrange its work, files, and where
- * content with no other home lives. Part of `SpaceStore` — see `../SpaceStore.ts`.
+ * What people make in a space: the boards that arrange its work, files, and where content with no
+ * other home lives. Part of `SpaceStore` — see `../SpaceStore.ts`.
  *
- * The writes themselves are the block layer's (`writePost`, `reconcileBlocks`) and the boards'
- * (`shared/boards.ts`); what is here is which dataset, as whom, and what is said when one fails.
+ * A post is written by the composer itself, through `core.createPost`, `core.updatePost` and
+ * `core.deletePost` (see `shared/composerWrites.ts`); what is here is the boards' host writes
+ * (`shared/boards.ts`), uploads, and the space's own collection as a home for content.
  */
-import type { ContentInput } from '@we/block-shared';
-import {
-  contentHash,
-  decodeEditorState,
-  deleteBlocks,
-  isContentDocument,
-  reconcileBlocks,
-  writePost,
-} from '@we/block-shared';
 import { CollectionBlock, compressImageToFileData, type DatasetProxy, dataURIToFileData } from '@we/entities';
 
 import { createBoardActions } from '../../boards';
 import { fileAsDataURI } from '../../fileDataURI';
+import type { HostSteps } from '../../invokeOperation';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { uploadOf } from '../../uploadOf';
 import type { ContentHomes } from '../RecordStore';
 import type { SpaceStore } from '../SpaceStore';
-import type { TaskStateWorkflow } from '../workflow/taskStateWorkflow';
 import type { SpaceContext } from './context';
 import type { SpaceNavigation } from './navigation';
 import type { SpaceTaskStates } from './taskStates';
-import type { CreatePostOptions } from './types';
 
 export interface SpaceContentDeps extends SpaceContext {
-  navigation: { members: Pick<SpaceNavigation['members'], 'root' | 'landmarks'> } & Pick<
-    SpaceNavigation,
-    'reloadSpaceStructure'
-  >;
-  /** The states a person is offered, and the workflow a board moves a task through. */
-  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'> & Pick<TaskStateWorkflow, 'boardWorkflow'>;
+  navigation: { members: Pick<SpaceNavigation['members'], 'root' | 'landmarks'> };
+  /** The states a person is offered — what a board the host makes is seeded from. */
+  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'>;
 }
 
 export function createSpaceContent(deps: SpaceContentDeps) {
   const { toasts, sessionStore: session, datasetStore, navigation, taskStates } = deps;
   const { root: spaceRoot, landmarks: spaceLandmarks } = navigation.members;
-  const { reloadSpaceStructure } = navigation;
-
-  async function createPost(json: unknown, options: CreatePostOptions = {}): Promise<string | undefined> {
-    const p = datasetStore.currentDataset()?.handle;
-    const me = session.me()?.did;
-    if (!p || !me) return;
-
-    // The anchor is what makes one action serve every composed artifact. A post has none — it sits
-    // in the space. A message names its channel through `children`; a reply names whatever it
-    // answers through `responses`. Both arrive from a schema as ids, which is all a template
-    // has, and both are `$each`/route values rather than anything the store could derive.
-    // With no anchor named, a post goes in the space collection — the space's top level — rather than
-    // nowhere. Read at the call, not destructured as a default, so a space entered after this store
-    // was built still gets its own.
-    const { kind = 'post', relation = 'children' } = options;
-    const parentId = options.parentId ?? (spaceRoot() || undefined);
-
-    // The action arrives from a schema as unknown; the composer produced it, so it is a content
-    // document. The writes, threading a reply included, are `core.createPost`'s, as an agent's are.
-    return writePost(p, json as ContentInput, {
-      invoker: me,
-      kind,
-      ...(parentId && (relation === 'responses' ? { respondsTo: parentId } : { container: parentId })),
-    });
-  }
-
-  async function updatePost(postId: string, json: unknown): Promise<void> {
-    const p = datasetStore.currentDataset()?.handle;
-    if (!p) return;
-    const existingRoot = await CollectionBlock.findOne(p, { where: { id: postId } });
-    if (!existingRoot) return;
-    const document = json as ContentInput;
-
-    // Somebody else may have saved this post while it was open here. A peer-to-peer store cannot
-    // refuse the second writer — a write that has not arrived is invisible — so what it can do is
-    // notice: the document carries a hash of the content as loaded, and the stored blob says what
-    // is there now. Their blocks survive the save either way (reconcileBlocks keeps what the author
-    // never loaded); a paragraph both agents edited resolves to whichever write is later, and that
-    // is the one thing worth saying out loud.
-    const loadedHash = isContentDocument(document) ? document.baseHash : undefined;
-    const storedHash = loadedHash ? contentHash(decodeEditorState(existingRoot.editorState) ?? []) : undefined;
-    const changedMeanwhile = !!loadedHash && !!storedHash && loadedHash !== storedHash;
-
-    await reconcileBlocks(p, existingRoot, document);
-
-    if (changedMeanwhile) {
-      toasts.warning(
-        'This post was changed by someone else while you were editing. Your version of anything you both changed was kept.',
-        8000,
-      );
-    }
-  }
-
-  async function deleteCollection(collectionId: string): Promise<void> {
-    const p = datasetStore.currentDataset()?.handle;
-    if (!p) return;
-    await deleteBlocks(p, collectionId);
-  }
 
   /**
    * The dataset a board write means: the one named, or the space on screen.
@@ -113,45 +43,16 @@ export function createSpaceContent(deps: SpaceContentDeps) {
   }
 
   /*
-    The board writes, from `shared/boards.ts`.
-
-    The board actions that need the host, and what they decide is the board design rather than anything about
-    this store: which list to store, what a drop means, and the invariant that a board's children are
-    columns. They live there because they are a subsystem rather than because this file is long — the
-    ordering itself is the backend's, so what is left in them is meaning, and meaning reads better
-    beside the rest of its own meaning.
-
-    The store stays their **surface**: a template names `spaceStore.moveCardToColumn`, and where the
-    implementation sits is not a template author's business. Only a few things reach outside the
-    module, and they arrive as arguments — which dataset, what the community's states are and whether
-    they ask for agreement, and how a failure reaches the person who caused it.
+    The board writes the host makes itself, from `shared/boards.ts`: a board for a container once
+    extraction leaves work in it, and a column on the space's own board for a state just named. A
+    template's board writes — opening the space's board, adding a task, moving and arranging cards,
+    removing a column — are its own operations and task moves.
   */
   const boards = createBoardActions({
     operations: deps.operations,
     dataset: datasetFor,
     invoker: () => session.me()?.did,
     offeredStates: () => taskStates.offeredTaskStates(),
-    notify: (message) => toasts.error(message),
-    landmarksChanged: () => void reloadSpaceStructure(),
-    workflow: taskStates.boardWorkflow,
-    /*
-      A staged suggestion for one property, dropped — see `BoardDeps.resolveSuggestion`. Checked
-      against the proposal list first rather than rejected blind, since a reject on a record with no
-      overlay is refused, and most moves are of cards nobody proposed. Best-effort throughout: the
-      move is the thing that matters, and a suggestion that survives is visible on the card.
-    */
-    resolveSuggestion: async (recordId, property) => {
-      const port = session.backendPorts()?.interpretation;
-      const dataset = datasetStore.currentDataset()?.handle;
-      if (!port || !dataset) return;
-      try {
-        const pending = await port.proposals(dataset);
-        if (!pending.some((proposal) => proposal.id === recordId && property in proposal.values)) return;
-        await port.reject(dataset, recordId, property);
-      } catch (error) {
-        console.warn('SpaceStore: could not settle a staged suggestion before a move', error);
-      }
-    },
   });
 
   /*
@@ -195,27 +96,65 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     }
   }
 
-  const members: Pick<
-    SpaceStore,
-    | 'createPost'
-    | 'updatePost'
-    | 'deleteCollection'
-    | 'uploadFile'
-    | 'openBoardFor'
-    | 'ensureBoardFor'
-    | 'addStateToSpaceBoard'
-    | 'removeBoardColumn'
-    | 'moveCardToColumn'
-    | 'addTaskToColumn'
-  > = {
-    createPost,
-    updatePost,
-    deleteCollection,
+  /*
+    Taking back a post deletes its blocks with it, and an operation cannot find them itself — a find
+    names one entity, and a post's blocks are of any. So they are named to it: a caller holding them
+    names them, and for one holding none (a thread, a list of calls, a node's detail) the host reads
+    them here, before the operation runs, so a post taken back from anywhere leaves none of its blocks
+    behind. A caller holds only the post's own children, so where one of them holds blocks of its
+    own — a collection inside the post — the host reads the whole of it instead. Read through the
+    dataset the operation runs in.
+  */
+  const hostSteps: Record<string, HostSteps> = {
+    'core.deletePost': {
+      prepare: async (args, { dataset }) => {
+        if (!args || typeof args.post !== 'string') return args;
+        const named = Array.isArray(args.parts) ? (args.parts as { entity?: unknown }[]) : [];
+        if (named.length && !named.some((part) => part?.entity === 'CollectionBlock')) return args;
+        return { ...args, parts: await postParts(dataset, args.post) };
+      },
+    },
+  };
+
+  const members: Pick<SpaceStore, 'uploadFile' | 'ensureBoardFor'> = {
     uploadFile,
     ...boards,
   };
 
-  return { members, moduleHostServices, contentHomes };
+  return { members, moduleHostServices, contentHomes, hostSteps };
 }
 
 export type SpaceContent = ReturnType<typeof createSpaceContent>;
+
+/**
+ * How many levels of a post's blocks are followed. `children` is a link set several people write, so a
+ * cycle in it is something two of them can make without either doing anything wrong; it ends here.
+ */
+const MAX_PART_DEPTH = 64;
+
+/**
+ * A post's blocks as `core.deletePost` takes them — `{ entity, id }` each — read from the post's
+ * children, and from the children of each collection among them, all the way down: a collection
+ * inside a post is the post's, and so is what it holds. One read per level, each block once. Replies
+ * are never children, so they are not followed.
+ */
+export async function postParts(dataset: DatasetProxy, post: string): Promise<{ entity: string; id: string }[]> {
+  const parts: { entity: string; id: string }[] = [];
+  const seen = new Set<string>([post]);
+  let level = [post];
+  for (let depth = 0; level.length && depth < MAX_PART_DEPTH; depth++) {
+    const rows = await CollectionBlock.findAll(dataset, { where: { id: level }, include: { children: true } });
+    const next: string[] = [];
+    for (const row of rows) {
+      for (const child of (row.children ?? []) as unknown[]) {
+        const { id, __subjectClass: entity } = (child ?? {}) as { id?: unknown; __subjectClass?: unknown };
+        if (typeof id !== 'string' || typeof entity !== 'string' || seen.has(id)) continue;
+        seen.add(id);
+        parts.push({ entity, id });
+        if (entity === 'CollectionBlock') next.push(id);
+      }
+    }
+    level = next;
+  }
+  return parts;
+}

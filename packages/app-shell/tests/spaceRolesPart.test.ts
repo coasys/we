@@ -19,7 +19,12 @@ import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ADMIN_ROLE, ADMIN_ROLE_RECORD, cannotRevoke } from '../src/shared/spaceRoles';
-import { createSpaceRoles, type SpaceRoles, writeAdminGrant } from '../src/shared/stores/space/roles';
+import {
+  composeWriteCheck,
+  createSpaceRoles,
+  type SpaceRoles,
+  writeAdminGrant,
+} from '../src/shared/stores/space/roles';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
@@ -71,7 +76,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         });
         roles = createSpaceRoles({ ...h.ctx, spaces, onScreen: { currentSpace: onScreen } });
         // Registered as the composition registers them (see `wireHost`).
-        reactivity.onCleanup(registerEntityWriteCheck(roles.writeCheck));
+        reactivity.onCleanup(registerEntityWriteCheck(composeWriteCheck(h.ctx.toasts, [roles.policyCheck])));
         reactivity.onCleanup(registerIdentityDomain(spaces.identityDomain));
       })),
     );
@@ -268,7 +273,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
         roles = createSpaceRoles({ ...h.ctx, spaces, onScreen: { currentSpace: () => null } });
-        h.reactivity.onCleanup(registerEntityWriteCheck(roles.writeCheck));
+        h.reactivity.onCleanup(registerEntityWriteCheck(composeWriteCheck(h.ctx.toasts, [roles.policyCheck])));
         h.reactivity.onCleanup(registerIdentityDomain(spaces.identityDomain));
       }),
     );

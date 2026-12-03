@@ -186,13 +186,16 @@ beside the canonical fields. Content is data, never evaluated.
 every save because reading a post is one file read rather than a hydration per block, and
 regenerable from the models (`loadBlocks`). Nothing is rewritten in place.
 
-**Save.** The composer's `onSave` hands `spaceStore.createPost` / `updatePost` a
-`ContentDocument` — `{ blocks, base }`, where `base` is the keys of the blocks that were loaded.
-`writePost` uploads file assets, plans each block's id, encodes the blob, the `textContent` search
-index and the mentions, and runs `core.createPost`, which writes the root, its blocks and the
-`we://mention` edges as one operation. `reconcileBlocks` updates blocks whose key survived, creates the
-rest, and computes removals against `base` rather than current state, so a block another agent
-added mid-edit is kept. It refuses any collection whose `mode` is not `document`.
+**Save.** The composer writes the post itself (`saveComposition`, with what the host lends it as
+`BlockHostProvider`'s `writes`): the template says only what it is and where it goes (`kind`,
+`container` / `respondsTo`, or `post` for an edit). A new post: `planPost` uploads file assets, plans
+each block's id, encodes the blob, the `textContent` search index and the mentions, and the composer
+runs `core.createPost`, which writes the root, its blocks and the `we://mention` edges as one
+operation. An edit: `preparePostEdit` reads the blocks stored now and the kernel `planPostEdit` works
+out what changed, what is new, the order and what the author took out — against `base`, the keys of
+the blocks that were loaded, so a block another agent added mid-edit is kept — and `core.updatePost`
+writes it as one. An edit of a block the person may not edit is left out, and they are told. It
+refuses any collection whose `mode` is not `document`.
 
 **The editor** (`block-solid/src/editor/`). One ProseMirror document per composition, the schema
 built from the block registry: text containers are textblocks, registered blocks are atoms with

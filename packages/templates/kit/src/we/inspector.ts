@@ -10,6 +10,7 @@ import {
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { discussionSection } from './discussion.ts';
+import { involvementToggle } from './involvementToggle.ts';
 import { linkedRecords } from './linkedRecords.ts';
 import { signalDisplay } from './signalDisplay.ts';
 import { newSignalTypeButton } from './signalTypeForm.ts';
@@ -49,7 +50,9 @@ export function kindIcon(kind: string): string {
  * buffered its edits would be a form whose state nobody else could see. `onChange` rather than
  * `onInput` on the typed controls, so a keystroke is not a write.
  *
- * A closed set of values — a task's status — is a select over the options the model declares.
+ * A closed set of values — a task's status — is a select over the options the model declares. A
+ * task's state is asked for through the task workflow (`workflowStore.moveRecord`) rather than
+ * written, since where it asks for agreement a raw write is refused.
  * Media, files, JSON and relations are not editable here; a picture is uploaded, not typed.
  *
  * `fields` is the list to draw, as an expression, so the inspector can call this twice over two
@@ -69,6 +72,21 @@ export function fieldEditor(entity: SchemaProp, id: SchemaProp, fields = 'local.
     args: [entity, id, { $: 'field.name' }, value],
   });
   const onChange = write({ $: 'event.detail' });
+  /*
+    A task's state is not a field to write: where the space's states ask for agreement, a task enters
+    one only by a move through the workflow, and a raw write of the field is refused. So the state's
+    select asks for the move, as dragging the card would — and where nothing asks, the move is the
+    write.
+  */
+  const source = (entity as { $?: unknown } | null)?.$;
+  const entityExpr = typeof entity === 'string' ? `'${entity}'` : typeof source === 'string' ? `(${source})` : "''";
+  const onSelect = {
+    $if: {
+      condition: { $: `field.vocabulary == 'taskState' && ${entityExpr} == 'TaskBlock'` },
+      then: { $invoke: 'workflowStore.moveRecord', args: ['TaskStates', id, { $: '{ to: event.detail }' }] },
+      else: onChange,
+    },
+  };
   const value = { $: 'row[field.name]' };
   const control = (node: SchemaNode): SchemaNode => ({
     type: 'we-form-field',
@@ -95,7 +113,7 @@ export function fieldEditor(entity: SchemaProp, id: SchemaProp, fields = 'local.
                   width: '100%',
                   options: { $: 'field.options.map(o, { label: o, value: o })' },
                   value,
-                  onChange,
+                  onChange: onSelect,
                 },
               }),
               else: {
@@ -494,8 +512,7 @@ const composedContent: SchemaNode = {
           title: 'Note',
           saveLabel: 'Save',
           editorState: { $: COMPOSED },
-          // `arg` second: `updatePost(postId, json)`.
-          saveAction: { $invoke: 'spaceStore.updatePost', args: [{ $: 'row.id' }, { $: 'arg' }] },
+          writes: { post: { $: 'row.id' } },
         }),
       ],
     },
@@ -913,10 +930,7 @@ const peopleSection: SchemaNode = {
                   items: {
                     $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })`,
                   },
-                  onSelect: {
-                    $invoke: 'spaceStore.setInvolvement',
-                    args: [{ $: 'row.id' }, { $: 'arg.id' }, { $: 'arg.kind' }, { $: '!arg.checked' }],
-                  },
+                  onSelect: involvementToggle('row.id', 'arg.id', 'arg.kind', '!arg.checked'),
                 },
               },
             },
@@ -1002,15 +1016,7 @@ const peopleSection: SchemaNode = {
                                                   $invoke: 'ops.core.respond',
                                                   args: [{ node: { $: 'row.id' } }],
                                                 },
-                                                else: {
-                                                  $invoke: 'spaceStore.setInvolvement',
-                                                  args: [
-                                                    { $: 'row.id' },
-                                                    { $: 'holder.did' },
-                                                    { $: 'holder.kind' },
-                                                    false,
-                                                  ],
-                                                },
+                                                else: involvementToggle('row.id', 'holder.did', 'holder.kind', 'false'),
                                               },
                                             },
                                           },

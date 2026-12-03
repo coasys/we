@@ -116,6 +116,18 @@ export const STATIC_CASES: StaticCase[] = [
     },
   },
   {
+    id: 'static.structure-move-to',
+    check: 1,
+    note: 'moveTo is an unlink’s alone: on a link or a setRelation it is a key the step does not have',
+    operations: {
+      t: op([
+        { unlink: { entity: 'Column', id: 'a', relation: 'cards', target: 'c', moveTo: 'b' } },
+        { link: { entity: 'Column', id: 'a', relation: 'cards', target: 'c', moveTo: 'b' } },
+        { setRelation: { entity: 'Column', id: 'a', relation: 'cards', targets: [], moveTo: 'b' } },
+      ]),
+    },
+  },
+  {
     id: 'static.structure-missing-required',
     check: 1,
     note: 'a create without fields, and an operation without a description',
@@ -130,6 +142,14 @@ export const STATIC_CASES: StaticCase[] = [
         { update: { entity: 'Board', id: { $: 'later.id' }, fields: { note: { $: 'me.did' } } } },
         { find: { as: 'later', entity: 'Board' } },
       ]),
+    },
+  },
+  {
+    id: 'static.unbound-move-to',
+    check: 2,
+    note: 'the holder an unlink moves its target to is read where the step is, like its id',
+    operations: {
+      t: op([{ unlink: { entity: 'Column', id: 'a', relation: 'cards', target: 'c', moveTo: { $: 'other.id' } } }]),
     },
   },
   {

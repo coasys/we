@@ -111,6 +111,23 @@
       "paths": ["operations.t.steps.0.find.scope"]
     },
     {
+      "id": "static.structure-move-to",
+      "check": 1,
+      "note": "moveTo is an unlink’s alone: on a link or a setRelation it is a key the step does not have",
+      "operations": {
+        "t": {
+          "description": "A case.",
+          "steps": [
+            { "unlink": { "entity": "Column", "id": "a", "relation": "cards", "target": "c", "moveTo": "b" } },
+            { "link": { "entity": "Column", "id": "a", "relation": "cards", "target": "c", "moveTo": "b" } },
+            { "setRelation": { "entity": "Column", "id": "a", "relation": "cards", "targets": [], "moveTo": "b" } }
+          ]
+        }
+      },
+      "refused": true,
+      "paths": ["operations.t.steps.1.link", "operations.t.steps.2.setRelation"]
+    },
+    {
       "id": "static.structure-missing-required",
       "check": 1,
       "note": "a create without fields, and an operation without a description",
@@ -136,6 +153,29 @@
       },
       "refused": true,
       "paths": ["operations.t.steps.0.update.fields.note", "operations.t.steps.0.update.id"]
+    },
+    {
+      "id": "static.unbound-move-to",
+      "check": 2,
+      "note": "the holder an unlink moves its target to is read where the step is, like its id",
+      "operations": {
+        "t": {
+          "description": "A case.",
+          "steps": [
+            {
+              "unlink": {
+                "entity": "Column",
+                "id": "a",
+                "relation": "cards",
+                "target": "c",
+                "moveTo": { "$": "other.id" }
+              }
+            }
+          ]
+        }
+      },
+      "refused": true,
+      "paths": ["operations.t.steps.0.unlink.moveTo"]
     },
     {
       "id": "static.unbound-loop-name",

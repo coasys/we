@@ -3806,13 +3806,28 @@ export const seedBundles: Bundle[] = [
                                                           },
                                                           value: { $: 'row[field.name]' },
                                                           onChange: {
-                                                            $invoke: 'recordStore.updateRecordField',
-                                                            args: [
-                                                              { $: 'navigation.params.cardType' },
-                                                              { $: 'navigation.params.card' },
-                                                              { $: 'field.name' },
-                                                              { $: 'event.detail' },
-                                                            ],
+                                                            $if: {
+                                                              condition: {
+                                                                $: "field.vocabulary == 'taskState' && (navigation.params.cardType) == 'TaskBlock'",
+                                                              },
+                                                              then: {
+                                                                $invoke: 'workflowStore.moveRecord',
+                                                                args: [
+                                                                  'TaskStates',
+                                                                  { $: 'navigation.params.card' },
+                                                                  { $: '{ to: event.detail }' },
+                                                                ],
+                                                              },
+                                                              else: {
+                                                                $invoke: 'recordStore.updateRecordField',
+                                                                args: [
+                                                                  { $: 'navigation.params.cardType' },
+                                                                  { $: 'navigation.params.card' },
+                                                                  { $: 'field.name' },
+                                                                  { $: 'event.detail' },
+                                                                ],
+                                                              },
+                                                            },
                                                           },
                                                         },
                                                       },
@@ -4114,19 +4129,15 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'savePost',
                                                                     value: { $: 'event.save' },
                                                                   },
-                                                                  onSave: [
-                                                                    { $setLocal: 'submitting', value: true },
-                                                                    {
-                                                                      $invoke: 'spaceStore.updatePost',
-                                                                      args: [{ $: 'row.id' }, { $: 'arg' }],
-                                                                      onSuccess: [
-                                                                        { $setLocal: 'noteOpen', value: false },
-                                                                      ],
-                                                                      onFinally: [
-                                                                        { $setLocal: 'submitting', value: false },
-                                                                      ],
-                                                                    },
+                                                                  post: { $: 'row.id' },
+                                                                  onSaved: [
+                                                                    { $setLocal: 'submitting', value: false },
+                                                                    { $setLocal: 'noteOpen', value: false },
                                                                   ],
+                                                                  onSaveFailed: {
+                                                                    $setLocal: 'submitting',
+                                                                    value: false,
+                                                                  },
                                                                 },
                                                               },
                                                             ],
@@ -4158,7 +4169,10 @@ export const seedBundles: Bundle[] = [
                                                                   variant: 'solid',
                                                                   loading: { $: 'local.submitting' },
                                                                   disabled: { $: 'local.submitting' },
-                                                                  onClick: { $callLocal: 'savePost' },
+                                                                  onClick: [
+                                                                    { $setLocal: 'submitting', value: true },
+                                                                    { $callLocal: 'savePost' },
+                                                                  ],
                                                                 },
                                                                 children: ['Save'],
                                                               },
@@ -4778,13 +4792,28 @@ export const seedBundles: Bundle[] = [
                                                                       },
                                                                       value: { $: 'row[field.name]' },
                                                                       onChange: {
-                                                                        $invoke: 'recordStore.updateRecordField',
-                                                                        args: [
-                                                                          { $: 'navigation.params.cardType' },
-                                                                          { $: 'navigation.params.card' },
-                                                                          { $: 'field.name' },
-                                                                          { $: 'event.detail' },
-                                                                        ],
+                                                                        $if: {
+                                                                          condition: {
+                                                                            $: "field.vocabulary == 'taskState' && (navigation.params.cardType) == 'TaskBlock'",
+                                                                          },
+                                                                          then: {
+                                                                            $invoke: 'workflowStore.moveRecord',
+                                                                            args: [
+                                                                              'TaskStates',
+                                                                              { $: 'navigation.params.card' },
+                                                                              { $: '{ to: event.detail }' },
+                                                                            ],
+                                                                          },
+                                                                          else: {
+                                                                            $invoke: 'recordStore.updateRecordField',
+                                                                            args: [
+                                                                              { $: 'navigation.params.cardType' },
+                                                                              { $: 'navigation.params.card' },
+                                                                              { $: 'field.name' },
+                                                                              { $: 'event.detail' },
+                                                                            ],
+                                                                          },
+                                                                        },
                                                                       },
                                                                     },
                                                                   },
@@ -5127,13 +5156,25 @@ export const seedBundles: Bundle[] = [
                                                         $: 'involvementMenu({ node: row.id, entity: navigation.params.cardType, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })',
                                                       },
                                                       onSelect: {
-                                                        $invoke: 'spaceStore.setInvolvement',
-                                                        args: [
-                                                          { $: 'row.id' },
-                                                          { $: 'arg.id' },
-                                                          { $: 'arg.kind' },
-                                                          { $: '!arg.checked' },
-                                                        ],
+                                                        $if: {
+                                                          condition: { $: 'arg.id in identity.ownDids' },
+                                                          then: {
+                                                            $invoke: 'ops.core.setOwnInvolvement',
+                                                            args: [
+                                                              {
+                                                                $: '{ node: row.id, kind: arg.kind, on: !arg.checked }',
+                                                              },
+                                                            ],
+                                                          },
+                                                          else: {
+                                                            $invoke: 'ops.core.setInvolvement',
+                                                            args: [
+                                                              {
+                                                                $: '{ node: row.id, agent: arg.id, kind: arg.kind, on: !arg.checked }',
+                                                              },
+                                                            ],
+                                                          },
+                                                        },
                                                       },
                                                     },
                                                   },
@@ -5272,14 +5313,29 @@ export const seedBundles: Bundle[] = [
                                                                                     args: [{ node: { $: 'row.id' } }],
                                                                                   },
                                                                                   else: {
-                                                                                    $invoke:
-                                                                                      'spaceStore.setInvolvement',
-                                                                                    args: [
-                                                                                      { $: 'row.id' },
-                                                                                      { $: 'holder.did' },
-                                                                                      { $: 'holder.kind' },
-                                                                                      false,
-                                                                                    ],
+                                                                                    $if: {
+                                                                                      condition: {
+                                                                                        $: 'holder.did in identity.ownDids',
+                                                                                      },
+                                                                                      then: {
+                                                                                        $invoke:
+                                                                                          'ops.core.setOwnInvolvement',
+                                                                                        args: [
+                                                                                          {
+                                                                                            $: '{ node: row.id, kind: holder.kind, on: false }',
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                      else: {
+                                                                                        $invoke:
+                                                                                          'ops.core.setInvolvement',
+                                                                                        args: [
+                                                                                          {
+                                                                                            $: '{ node: row.id, agent: holder.did, kind: holder.kind, on: false }',
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                    },
                                                                                   },
                                                                                 },
                                                                               },
@@ -5619,7 +5675,7 @@ export const seedBundles: Bundle[] = [
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
-                                                                                  { $: 'ask.to' },
+                                                                                  { to: { $: 'ask.to' } },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5670,7 +5726,7 @@ export const seedBundles: Bundle[] = [
                                                                                 args: [
                                                                                   { $: 'inWorkflow.workflow' },
                                                                                   { $: 'row.id' },
-                                                                                  { $: 'to.name' },
+                                                                                  { to: { $: 'to.name' } },
                                                                                 ],
                                                                               },
                                                                             },
@@ -7981,8 +8037,30 @@ export const seedBundles: Bundle[] = [
                                                                                         },
                                                                                         {
                                                                                           $invoke:
-                                                                                            'spaceStore.deleteCollection',
-                                                                                          args: [{ $: 'focused.id' }],
+                                                                                            'ops.core.deletePost',
+                                                                                          args: [
+                                                                                            {
+                                                                                              $: '{ post: focused.id, parts: (focused.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
+                                                                                            },
+                                                                                          ],
+                                                                                          onError: [
+                                                                                            {
+                                                                                              $if: {
+                                                                                                condition: {
+                                                                                                  $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                },
+                                                                                                then: {
+                                                                                                  $invoke:
+                                                                                                    'ops.core.deleteRecords',
+                                                                                                  args: [
+                                                                                                    {
+                                                                                                      $: "{ records: concat([{ entity: 'CollectionBlock', id: focused.id }], (focused.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })) }",
+                                                                                                    },
+                                                                                                  ],
+                                                                                                },
+                                                                                              },
+                                                                                            },
+                                                                                          ],
                                                                                         },
                                                                                       ],
                                                                                     },
@@ -10930,9 +11008,29 @@ export const seedBundles: Bundle[] = [
                                                                                                 },
                                                                                                 {
                                                                                                   $invoke:
-                                                                                                    'spaceStore.deleteCollection',
+                                                                                                    'ops.core.deletePost',
                                                                                                   args: [
-                                                                                                    { $: 'reply.id' },
+                                                                                                    {
+                                                                                                      $: '{ post: reply.id, parts: (reply.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
+                                                                                                    },
+                                                                                                  ],
+                                                                                                  onError: [
+                                                                                                    {
+                                                                                                      $if: {
+                                                                                                        condition: {
+                                                                                                          $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                        },
+                                                                                                        then: {
+                                                                                                          $invoke:
+                                                                                                            'ops.core.deleteRecords',
+                                                                                                          args: [
+                                                                                                            {
+                                                                                                              $: "{ records: concat([{ entity: 'CollectionBlock', id: reply.id }], (reply.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })) }",
+                                                                                                            },
+                                                                                                          ],
+                                                                                                        },
+                                                                                                      },
+                                                                                                    },
                                                                                                   ],
                                                                                                 },
                                                                                               ],
@@ -14231,12 +14329,32 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                       },
                                                                                                                                                       {
                                                                                                                                                         $invoke:
-                                                                                                                                                          'spaceStore.deleteCollection',
+                                                                                                                                                          'ops.core.deletePost',
                                                                                                                                                         args: [
                                                                                                                                                           {
-                                                                                                                                                            $: 'reply2.id',
+                                                                                                                                                            $: '{ post: reply2.id, parts: (reply2.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                           },
                                                                                                                                                         ],
+                                                                                                                                                        onError:
+                                                                                                                                                          [
+                                                                                                                                                            {
+                                                                                                                                                              $if: {
+                                                                                                                                                                condition:
+                                                                                                                                                                  {
+                                                                                                                                                                    $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                  },
+                                                                                                                                                                then: {
+                                                                                                                                                                  $invoke:
+                                                                                                                                                                    'ops.core.deleteRecords',
+                                                                                                                                                                  args: [
+                                                                                                                                                                    {
+                                                                                                                                                                      $: "{ records: concat([{ entity: 'CollectionBlock', id: reply2.id }], (reply2.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })) }",
+                                                                                                                                                                    },
+                                                                                                                                                                  ],
+                                                                                                                                                                },
+                                                                                                                                                              },
+                                                                                                                                                            },
+                                                                                                                                                          ],
                                                                                                                                                       },
                                                                                                                                                     ],
                                                                                                                                                 },
@@ -17701,12 +17819,32 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                 },
                                                                                                                                                                                                                 {
                                                                                                                                                                                                                   $invoke:
-                                                                                                                                                                                                                    'spaceStore.deleteCollection',
+                                                                                                                                                                                                                    'ops.core.deletePost',
                                                                                                                                                                                                                   args: [
                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                      $: 'reply3.id',
+                                                                                                                                                                                                                      $: '{ post: reply3.id, parts: (reply3.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                                                                                     },
                                                                                                                                                                                                                   ],
+                                                                                                                                                                                                                  onError:
+                                                                                                                                                                                                                    [
+                                                                                                                                                                                                                      {
+                                                                                                                                                                                                                        $if: {
+                                                                                                                                                                                                                          condition:
+                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                              $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                          then: {
+                                                                                                                                                                                                                            $invoke:
+                                                                                                                                                                                                                              'ops.core.deleteRecords',
+                                                                                                                                                                                                                            args: [
+                                                                                                                                                                                                                              {
+                                                                                                                                                                                                                                $: "{ records: concat([{ entity: 'CollectionBlock', id: reply3.id }], (reply3.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id })) }",
+                                                                                                                                                                                                                              },
+                                                                                                                                                                                                                            ],
+                                                                                                                                                                                                                          },
+                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                    ],
                                                                                                                                                                                                                 },
                                                                                                                                                                                                               ],
                                                                                                                                                                                                           },
@@ -20817,38 +20955,22 @@ export const seedBundles: Bundle[] = [
                                                                 $setLocal: 'discussionComposerSave',
                                                                 value: { $: 'event.save' },
                                                               },
-                                                              onSave: [
-                                                                { $setLocal: 'discussionComposerBusy', value: true },
+                                                              kind: 'reply',
+                                                              respondsTo: {
+                                                                $: 'local.discussionRoot ? local.discussionRoot : row.id',
+                                                              },
+                                                              onSaved: [
+                                                                { $setLocal: 'discussionComposerBusy', value: false },
                                                                 {
-                                                                  $invoke: 'spaceStore.createPost',
-                                                                  args: [
-                                                                    { $: 'arg' },
-                                                                    {
-                                                                      kind: 'reply',
-                                                                      parentId: {
-                                                                        $: 'local.discussionRoot ? local.discussionRoot : row.id',
-                                                                      },
-                                                                      relation: 'responses',
-                                                                    },
-                                                                  ],
-                                                                  onSuccess: [
-                                                                    {
-                                                                      $setLocal: 'discussionComposerKey',
-                                                                      value: { $: 'local.discussionComposerKey + 1' },
-                                                                    },
-                                                                    {
-                                                                      $setLocal: 'discussionComposerDirty',
-                                                                      value: false,
-                                                                    },
-                                                                  ],
-                                                                  onFinally: [
-                                                                    {
-                                                                      $setLocal: 'discussionComposerBusy',
-                                                                      value: false,
-                                                                    },
-                                                                  ],
+                                                                  $setLocal: 'discussionComposerKey',
+                                                                  value: { $: 'local.discussionComposerKey + 1' },
                                                                 },
+                                                                { $setLocal: 'discussionComposerDirty', value: false },
                                                               ],
+                                                              onSaveFailed: {
+                                                                $setLocal: 'discussionComposerBusy',
+                                                                value: false,
+                                                              },
                                                             },
                                                           },
                                                         ],
@@ -20869,7 +20991,10 @@ export const seedBundles: Bundle[] = [
                                                             $: '!local.discussionComposerDirty || local.discussionComposerBusy',
                                                           },
                                                           loading: { $: 'local.discussionComposerBusy' },
-                                                          onClick: { $callLocal: 'discussionComposerSave' },
+                                                          onClick: [
+                                                            { $setLocal: 'discussionComposerBusy', value: true },
+                                                            { $callLocal: 'discussionComposerSave' },
+                                                          ],
                                                         },
                                                         children: [
                                                           { type: 'we-icon', props: { name: 'paper-plane-tilt' } },
@@ -20938,22 +21063,15 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'savePost',
                                                                     value: { $: 'event.save' },
                                                                   },
-                                                                  onSave: [
-                                                                    { $setLocal: 'submitting', value: true },
-                                                                    {
-                                                                      $invoke: 'spaceStore.updatePost',
-                                                                      args: [
-                                                                        { $: 'local.discussionEditing' },
-                                                                        { $: 'arg' },
-                                                                      ],
-                                                                      onSuccess: [
-                                                                        { $setLocal: 'discussionEditing', value: '' },
-                                                                      ],
-                                                                      onFinally: [
-                                                                        { $setLocal: 'submitting', value: false },
-                                                                      ],
-                                                                    },
+                                                                  post: { $: 'local.discussionEditing' },
+                                                                  onSaved: [
+                                                                    { $setLocal: 'submitting', value: false },
+                                                                    { $setLocal: 'discussionEditing', value: '' },
                                                                   ],
+                                                                  onSaveFailed: {
+                                                                    $setLocal: 'submitting',
+                                                                    value: false,
+                                                                  },
                                                                 },
                                                               },
                                                             ],
@@ -20988,7 +21106,10 @@ export const seedBundles: Bundle[] = [
                                                                   variant: 'solid',
                                                                   loading: { $: 'local.submitting' },
                                                                   disabled: { $: 'local.submitting' },
-                                                                  onClick: { $callLocal: 'savePost' },
+                                                                  onClick: [
+                                                                    { $setLocal: 'submitting', value: true },
+                                                                    { $callLocal: 'savePost' },
+                                                                  ],
                                                                 },
                                                                 children: ['Save'],
                                                               },
@@ -21135,26 +21256,13 @@ export const seedBundles: Bundle[] = [
                                                                 $setLocal: 'savePost',
                                                                 value: { $: 'event.save' },
                                                               },
-                                                              onSave: [
-                                                                { $setLocal: 'submitting', value: true },
-                                                                {
-                                                                  $invoke: 'spaceStore.createPost',
-                                                                  args: [
-                                                                    { $: 'arg' },
-                                                                    {
-                                                                      kind: 'reply',
-                                                                      parentId: { $: 'local.discussionReplyTo' },
-                                                                      relation: 'responses',
-                                                                    },
-                                                                  ],
-                                                                  onSuccess: [
-                                                                    { $setLocal: 'discussionReplyTo', value: '' },
-                                                                  ],
-                                                                  onFinally: [
-                                                                    { $setLocal: 'submitting', value: false },
-                                                                  ],
-                                                                },
+                                                              kind: 'reply',
+                                                              respondsTo: { $: 'local.discussionReplyTo' },
+                                                              onSaved: [
+                                                                { $setLocal: 'submitting', value: false },
+                                                                { $setLocal: 'discussionReplyTo', value: '' },
                                                               ],
+                                                              onSaveFailed: { $setLocal: 'submitting', value: false },
                                                             },
                                                           },
                                                         ],
@@ -21186,7 +21294,10 @@ export const seedBundles: Bundle[] = [
                                                               variant: 'solid',
                                                               loading: { $: 'local.submitting' },
                                                               disabled: { $: 'local.submitting' },
-                                                              onClick: { $callLocal: 'savePost' },
+                                                              onClick: [
+                                                                { $setLocal: 'submitting', value: true },
+                                                                { $callLocal: 'savePost' },
+                                                              ],
                                                             },
                                                             children: ['Reply'],
                                                           },
@@ -27883,7 +27994,7 @@ export const seedBundles: Bundle[] = [
                                                                                     args: [
                                                                                       { $: 'workflowStore.open.name' },
                                                                                       { $: 'rec.record' },
-                                                                                      { $: 'move.to' },
+                                                                                      { to: { $: 'move.to' } },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -27935,7 +28046,7 @@ export const seedBundles: Bundle[] = [
                                                                                 args: [
                                                                                   { $: 'workflowStore.open.name' },
                                                                                   { $: 'rec.record' },
-                                                                                  { $: 'to.name' },
+                                                                                  { to: { $: 'to.name' } },
                                                                                 ],
                                                                               },
                                                                             },

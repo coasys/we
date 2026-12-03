@@ -23,6 +23,7 @@ import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 import { arrangedBoard } from './arrangedBoard';
 import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
 import { can } from './can';
+import { entryFor } from './entryFor';
 import { formatJson } from './formatJson';
 import { involvement } from './involvement';
 import { involvementMenu } from './involvementMenu';
@@ -101,6 +102,13 @@ export const hostSources: readonly HostSource[] = [
     fn: arrangedBoard,
   },
   {
+    name: 'entryFor',
+    params: ['options'],
+    doc: 'Where a task made straight into a state starts — { asks, state }. A state that asks for agreement cannot be the one a task is born in, so asks is true and state is the first that asks for nothing; make the task there, then ask for the state with workflowStore.moveRecord. Otherwise asks is false and state is the one given. Options: to (the state\u2019s slug), states (spaceStore.taskStates), enabled (spaceStore.taskWorkflowEnabled).',
+    example: 'entryFor({ to: col.slug, states: spaceStore.taskStates, enabled: spaceStore.taskWorkflowEnabled }).state',
+    fn: entryFor,
+  },
+  {
     name: 'involvement',
     params: ['options'],
     doc: 'Who is on each record, from the Involvement rows — { byNode, answers, dids }. byNode[recordId] is { people, dids, responsible, reviewing, committed, interested, declined, pairs }: people are { did, person, kind, name, semantic, reflexive, icon, color, tone } (did is the key the involvement was written under, person who that key speaks for — look a face up by person), assignees first then reviewers and so on, and tone is the avatar ring the part wears ("warning" for reviewing, empty otherwise) — pass it as an AvatarStack avatar\u2019s tone; the five lists are DIDs grouped by what each kind means, so a renamed or added kind still lands in the right one; dids is everyone not declined, as persons when profiles is given; pairs is every "did|kind" present, for a menu tick with `in`. answers[recordId] is the viewer\u2019s own reflexive answer (going, maybe, …). Options: rows (an Involvement query), types (spaceStore.involvementTypes), me (identity.ownDids — an answer from any of the viewer’s devices is theirs, and they lead the top-level dids), nodes (record ids the top-level dids is limited to).',
@@ -111,7 +119,7 @@ export const hostSources: readonly HostSource[] = [
   {
     name: 'involvementMenu',
     params: ['options'],
-    doc: 'The entries of a "who is on this" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; "Assign to me" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: setInvolvement(record, arg.id, arg.kind, !arg.checked). Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (identity.memberDids), profiles (identity.profiles — each member is drawn from it), me (identity.ownDids — a member on two devices is one row, ticked whichever device took the part), said (a name somebody said — TaskBlock.assignee).',
+    doc: 'The entries of a "who is on this" DropdownMenu for one record: the member a conversation named, when `said` matches exactly one and nobody is doing it yet; "Assign to me" while the viewer is not already on it, then a group per kind the entity is offered that anybody may give (the first open, the rest closed unless somebody holds them), each listing members with their faces — current holders ticked and first, then the viewer, then everyone by name. Every entry carries `kind`, and a toggle `checked`, so one handler serves all: ops.core.setOwnInvolvement when arg.id is the viewer, ops.core.setInvolvement for anybody else, with on: !arg.checked. Options: node, entity, rows (an Involvement query), types (spaceStore.offeredInvolvementTypes), members (identity.memberDids), profiles (identity.profiles — each member is drawn from it), me (identity.ownDids — a member on two devices is one row, ticked whichever device took the part), said (a name somebody said — TaskBlock.assignee).',
     example:
       "involvementMenu({ node: card.id, entity: 'TaskBlock', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids })",
     fn: involvementMenu,

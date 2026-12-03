@@ -41,6 +41,7 @@ import { installBundleWorkflows } from '../bundles/installWorkflows';
 import { judgeBundle, modulesNamedBy } from '../bundles/judgeBundle';
 import { setUpForApp } from '../bundles/setUpForApp';
 import { distinctSignal } from '../distinctSignal';
+import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
 import type { PlatformPort } from '../platform/port';
 import { moduleRegistry } from '../registries/moduleRegistry';
 import { seedBundlePieces } from '../registries/seedBundles';
@@ -158,10 +159,15 @@ interface SetUpSource {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const named = (names: string[]) => names.map((name) => `“${name}”`).join(', ');
 
-/** A `File`, however a control reports it — itself, a list of one, or an event carrying either. */
-function fileOf(input: unknown): File | null {
+/**
+ * The picked file, however a control reports it — the token the host holds it under, the file itself,
+ * a list of one, or an event carrying any of those. A token's file is taken from the composition's
+ * table: an app is read here, on this page, and never stored as a file.
+ */
+function fileOf(input: unknown, files: Pick<FileTable, 'take'>): PickedFile | null {
   const value = (input as { detail?: unknown } | null)?.detail ?? input;
   const first: unknown = Array.isArray(value) ? value[0] : value;
+  if (isFileToken(first)) return files.take(first) ?? null;
   return typeof File !== 'undefined' && first instanceof File ? first : null;
 }
 
@@ -206,6 +212,8 @@ export interface BundleStoreDeps {
   platform: Pick<PlatformPort, 'storage' | 'now'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
   prompts: Pick<HostPrompts, 'cell'>;
+  /** The composition's held files, where the file an app is installed from is taken from. */
+  files: Pick<FileTable, 'take'>;
 }
 
 /** An app read from a file and judged, waiting in the host's prompt for a person's answer. */
@@ -385,7 +393,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const settingUp = () => spaceChoices().filter((choice) => choice.chosen);
 
   async function installFromFile(input: unknown): Promise<void> {
-    const file = fileOf(input);
+    const file = fileOf(input, deps.files);
     if (!file) return;
     if (file.size > MAX_BUNDLE_BYTES) {
       toasts.error('That file is too large to be an app');

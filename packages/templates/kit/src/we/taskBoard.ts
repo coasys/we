@@ -49,6 +49,7 @@
 import { field, formModal, sectionLabel } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { involvementToggle } from './involvementToggle.ts';
 import { modelMark } from './modelMark.ts';
 import { peopleFilter } from './peopleFilter.ts';
 import { signalDisplay } from './signalDisplay.ts';
@@ -106,6 +107,86 @@ const CELL = `${VIEW}.contents[col.id]`;
  * bring anything in. An empty anchor is what the renderer reads as "do not narrow".
  */
 const ANCHOR = `(${BOARD}.gathers && ${BOARD}.gathers != spaceSettings.currentSpace.id) ? ${BOARD}.gathers : ''`;
+
+/**
+ * What `ops.core.makeSpaceBoard` takes to open the space's own board — its `board` landmark — making
+ * it if the space has none: a board gathering from the space collection, with a column for each state
+ * the community offers, in its order. Answers the board's id either way, so a button calling it opens
+ * what it asked for without knowing which happened. Call it from a press, never on mount: making a
+ * board writes records into a space everybody shares.
+ */
+export const SPACE_BOARD_ARGS =
+  "merge({ space: spaceSettings.currentSpace.id, title: 'Everything', states: distinct(spaceStore.offeredTaskStates.map(s, s.slug).filter(s, s)) }, spaceStore.root ? { root: spaceStore.root } : {})";
+
+/** The space's task states as a workflow — the name `workflowStore` asks for a task's move under. */
+const TASK_STATES = 'TaskStates';
+
+/**
+ * Where a task made in the column in scope starts — `{ asks, state }`: the column's state, or, where
+ * that state asks for agreement, the first that asks for nothing (see `entryFor`).
+ */
+const ENTRY = 'entryFor({ to: col.slug, states: spaceStore.taskStates, enabled: spaceStore.taskWorkflowEnabled })';
+
+/** The state the column with this id is bound to, or nothing for a lane — for a drop, which names only ids. */
+const slugOf = (column: string) => `find(local.columns, { id: ${column} }).slug`;
+
+/**
+ * The target column's whole order with a dropped card in it, where the reader put it.
+ *
+ * `we-sortable` reports the order of the cards the zone shows. A column showing all of itself hands
+ * over its whole order and this is that list. One showing part of itself — people hidden, or one
+ * person's row — would otherwise send every card the reader could not see to the bottom of the
+ * column, for everybody. So the card is seated in the column's whole order (`arrangedBoard`'s
+ * `contents[column].order`) straight after the card it was dropped under, or before the one it was
+ * dropped above when it lands first, and every card the reader could not see keeps its place. A drop
+ * that does not report the card puts it at the end.
+ *
+ * The whole order is read once and bound as `w` by mapping a list of one — the board is worked out
+ * in one call, and naming it three times would work it out three times.
+ */
+function dropOrder(to: string, card: string, shown: string): string {
+  const at = `indexOf(${shown}, ${card})`;
+  const seated =
+    `!(${card} in ${shown}) ? concat(w, [${card}]) : ${at} > 0 ? insertAfter(w, ${shown}[${at} - 1], ${card}) : ` +
+    `count(${shown}) > 1 ? insertAt(w, indexOf(w, ${shown}[1]), ${card}) : concat(w, [${card}])`;
+  return `first([${VIEW}.contents[${to}].order.filter(i, i != ${card})].map(w, ${seated}))`;
+}
+
+/**
+ * Move a card into a column — a drop, the move menu, or bringing existing work in. Each argument is an
+ * expression, read when the handler fires: `from` the column it leaves (`''` for none), `to` the one it
+ * joins, `card` the card, and `ids` the target's whole order with the card where it landed (omit to
+ * append).
+ *
+ * **A column bound to a state asks the task workflow** (`workflowStore.moveRecord`), the one way a
+ * task's state changes: where the state asks for agreement the drop asks, nothing moves, and the card
+ * says it is waiting; where it does not, the state and the card's place on the board are written
+ * together, on the drop. **A lane** says nothing about the state, so the card's place is all there is
+ * to write: `core.moveCard`, which takes the card out of the column it leaves as a move, so it is never
+ * asked about, and from Unplaced or a picker (`from` `''`) only places it.
+ */
+function moveIntoColumn(m: { from: string; to: string; card: string; ids?: string }): Record<string, unknown> {
+  const ids = m.ids ? `, ids: ${m.ids}` : '';
+  return {
+    $if: {
+      condition: { $: slugOf(m.to) },
+      then: {
+        $invoke: 'workflowStore.moveRecord',
+        args: [TASK_STATES, { $: m.card }, { $: `{ to: ${slugOf(m.to)}, column: ${m.to}, leave: ${m.from}${ids} }` }],
+      },
+      else: { $invoke: 'ops.core.moveCard', args: [{ $: `{ to: ${m.to}, from: ${m.from}, card: ${m.card}${ids} }` }] },
+    },
+  };
+}
+
+/** What a drop reports, as {@link moveIntoColumn} takes it. `from` is the zone left, or `''` for one that is no column. */
+const dropped = (from: string) =>
+  moveIntoColumn({
+    from,
+    to: 'arg.detail.to',
+    card: 'arg.detail.id',
+    ids: dropOrder('arg.detail.to', 'arg.detail.id', 'arg.detail.ids'),
+  });
 
 export interface TaskCardOptions {
   /** Controls shown at the end of the card's meta row — usually {@link moveTaskMenu}. */
@@ -601,10 +682,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
         $: `involvementMenu({ node: ${as}.id, entity: '${entity}', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: ${as}.assignee })`,
       },
       // A toggle reports the state it had before the press; "Assign to me" carries none, which reads as on.
-      onSelect: {
-        $invoke: 'spaceStore.setInvolvement',
-        args: [{ $: `${as}.id` }, { $: 'arg.id' }, { $: 'arg.kind' }, { $: '!arg.checked' }],
-      },
+      onSelect: involvementToggle(`${as}.id`, 'arg.id', 'arg.kind', '!arg.checked'),
     },
     children: [
       {
@@ -672,10 +750,7 @@ export function moveTaskMenu(from: string, as = 'card'): SchemaNode {
       triggerTitle: 'Move this card',
       size: 'xs',
       items: { $: `${VIEW}.choices.map(k, { id: k.id, label: \`Move to \${k.label}\` })` },
-      onSelect: {
-        $invoke: 'spaceStore.moveCardToColumn',
-        args: [{ $: from }, { $: 'arg.id' }, { $: `${as}.id` }, []],
-      },
+      onSelect: moveIntoColumn({ from, to: 'arg.id', card: `${as}.id` }),
     },
   };
 }
@@ -729,7 +804,7 @@ export interface TaskBoardOptions {
    * What the `+` on a column opens. Mounted inside each column with `col` in scope and a boolean
    * `local.addOpen` the button sets; close by setting it false. Defaults to a modal that names a new
    * task or brings in one that exists. A board of another record supplies its own — the showcase
-   * opens the composer and arranges what it wrote through `spaceStore.moveCardToColumn`.
+   * opens the composer and puts what it wrote at the end of the column with `ops.core.moveCard`.
    */
   addCardModal?: SchemaNode;
   /**
@@ -828,20 +903,36 @@ const addTaskModal: SchemaNode = formModal({
   submitLabel: 'Add',
   /*
     One or the other. Bringing in an existing card is a *move into this column* — the same action a
-    drag makes, so it writes the state the column names, exactly as dropping it there would.
-    Creating one goes through `addTaskToColumn`, which parents it to the board's anchor as well so
+    drag makes, so it moves the card into the state the column names, exactly as dropping it there
+    would. Creating one is `core.addTaskToColumn`, which parents it to the board's anchor as well so
     every other scoped surface finds it.
+
+    A column whose state asks for agreement cannot be the state a task is born in — that would be a
+    way round the question. So the task starts where `entryFor` says, unarranged, and asks for this
+    column's state as soon as it exists, with the column, so it joins it as it enters the state.
   */
   submit: {
     $if: {
       condition: { $: 'local.addExisting' },
-      then: {
-        $invoke: 'spaceStore.moveCardToColumn',
-        args: ['', { $: 'col.id' }, { $: 'local.addExisting' }, []],
-      },
+      then: moveIntoColumn({ from: "''", to: 'col.id', card: 'local.addExisting' }),
       else: {
-        $invoke: 'spaceStore.addTaskToColumn',
-        args: [{ $: 'col.id' }, { $: 'local.addTitle' }, { $: ANCHOR }],
+        $invoke: 'ops.core.addTaskToColumn',
+        args: [
+          {
+            $: `{ column: col.id, title: local.addTitle, status: ${ENTRY}.state, arrange: !${ENTRY}.asks, anchor: ${ANCHOR} }`,
+          },
+        ],
+        onSuccess: [
+          {
+            $if: {
+              condition: { $: `${ENTRY}.asks` },
+              then: {
+                $invoke: 'workflowStore.moveRecord',
+                args: [TASK_STATES, { $: 'result' }, { $: `{ to: col.slug, from: ${ENTRY}.state, column: col.id }` }],
+              },
+            },
+          },
+        ],
       },
     },
   },
@@ -977,7 +1068,11 @@ function waitingLine(waiting: string, as: string): SchemaNode {
                 props: {
                   size: 'xs',
                   variant: 'solid',
-                  onClick: { $invoke: 'spaceStore.approveTaskMove', args: [{ $: `${as}.id` }] },
+                  // Agreeing is asking for the same move, so it is exactly what dragging the card there would do.
+                  onClick: {
+                    $invoke: 'workflowStore.moveRecord',
+                    args: [TASK_STATES, { $: `${as}.id` }, { $: '{ to: wait.to }' }],
+                  },
                 },
                 children: ['Approve'],
               },
@@ -992,7 +1087,7 @@ function waitingLine(waiting: string, as: string): SchemaNode {
                 props: {
                   size: 'xs',
                   variant: 'ghost',
-                  onClick: { $invoke: 'spaceStore.withdrawTaskMove', args: [{ $: `${as}.id` }] },
+                  onClick: { $invoke: 'workflowStore.withdrawRecord', args: [TASK_STATES, { $: `${as}.id` }] },
                 },
                 children: ['Withdraw'],
               },
@@ -1038,7 +1133,7 @@ function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): S
     type: 'we-sortable',
     props: {
       // The zone is the column's **record id**, which is what makes a drop a two-line write: the
-      // event says which zone the card landed in, and the store resolves both ends from those ids.
+      // event says which zone the card landed in and which it left, and the move names both ends by them.
       zone: { $: 'col.id' },
       group,
       gap: 'var(--we-space-300)',
@@ -1059,21 +1154,12 @@ function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): S
         args: [{ $: `{ column: col.id, ids: arg.detail, order: ${VIEW}.contents[col.id].order }` }],
       },
       /*
-        `ids` is the target column's whole new order, with the card already at the index it was
-        dropped at — so a cross-column drop seats it where the pointer put it. Without it the store
-        can only append, which is what "move to that column" means from the menu and not what a drag
-        means.
+        `ids` is the order the target zone shows, with the card already at the index it was dropped
+        at — so a cross-column drop seats it where the pointer put it (`dropOrder`). Without it the
+        move can only append, which is what "move to that column" means from the menu and not what a
+        drag means.
       */
-      onMoved: {
-        $invoke: 'spaceStore.moveCardToColumn',
-        args: [
-          { $: 'arg.detail.from' },
-          { $: 'arg.detail.to' },
-          { $: 'arg.detail.id' },
-          { $: 'arg.detail.ids' },
-          { $: `${VIEW}.contents[arg.detail.to].order` },
-        ],
-      },
+      onMoved: dropped('arg.detail.from'),
     },
     // Two loops, one continuous run of items: the arranged cards in their order, then whatever the
     // column's state gathers that nobody has placed.
@@ -1189,10 +1275,11 @@ function columnHeading(opts: TaskBoardOptions): SchemaNode {
                 condition: { $: "arg.id == 'rename'" },
                 then: { $setLocal: 'renameOpen', value: true },
                 // Removing takes the column record and nothing else: the cards keep their
-                // state, so they reappear in another column bound to it or in Unplaced.
+                // state, so they reappear in another column bound to it or in Unplaced. It deletes
+                // a record the board points at, so the host asks first.
                 else: {
-                  $invoke: 'spaceStore.removeBoardColumn',
-                  args: [opts.boardId, { $: 'col.id' }],
+                  $invoke: 'ops.core.removeBoardColumn',
+                  args: [{ board: opts.boardId, column: { $: 'col.id' } }],
                 },
               },
             },
@@ -1361,16 +1448,7 @@ function unplacedColumn(opts: TaskBoardOptions): SchemaNode {
                 placement to undo. What matters is the target, which arranges the card and — being a
                 bound column — writes its state.
               */
-              onMoved: {
-                $invoke: 'spaceStore.moveCardToColumn',
-                args: [
-                  '',
-                  { $: 'arg.detail.to' },
-                  { $: 'arg.detail.id' },
-                  { $: 'arg.detail.ids' },
-                  { $: `${VIEW}.contents[arg.detail.to].order` },
-                ],
-              },
+              onMoved: dropped("''"),
             },
             children: [
               {

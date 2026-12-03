@@ -98,7 +98,7 @@ export class InvolvementType extends WeNode {
   semantic: InvolvementSemantic = 'responsible';
 
   /** Only the agent it is about may write it, and each agent holds at most one — see above. */
-  @Property({ through: 'we://reflexive' })
+  @Property({ through: 'we://reflexive', datatype: 'xsd://boolean' })
   reflexive: boolean = false;
 
   /** Entity names this kind is offered on, comma-separated; empty for all — see above. */
@@ -106,9 +106,9 @@ export class InvolvementType extends WeNode {
   appliesTo: string = '';
 
   /** Withdrawn from use without stranding anybody holding it — see `SignalType.retired`. */
-  @Property({ through: 'we://retired' })
+  @Property({ through: 'we://retired', datatype: 'xsd://boolean' })
   retired: boolean = false;
 
-  @Property({ through: 'we://schema_version' })
+  @Property({ through: 'we://schema_version', datatype: 'xsd://decimal' })
   schemaVersion: number = 1;
 }

@@ -569,11 +569,12 @@ export interface DeleteStep {
   oneOf?: OneOfEntry[];
   id: OperationValue;
   /**
-   * Only a record the invoker made: the run refuses (`notOwn`) to delete one somebody else made. So
-   * the step takes back the invoker's own contribution and nobody else's, and the effect summary does
-   * not count it as destructive.
+   * Only the invoker's own record: with `true`, one the invoker made; with a field's name, one that
+   * field says is about the invoker, whoever made it — an involvement somebody else put them on. The
+   * run refuses (`notOwn`) any other. So the step takes back the invoker's own part and nobody else's,
+   * and the effect summary does not count it as destructive.
    */
-  own?: boolean;
+  own?: boolean | string;
 }
 
 export interface LinkStep {
@@ -593,6 +594,17 @@ export interface LinkStep {
   target: OperationValue;
   /** Strict link fails with `alreadyLinked` when present; strict unlink with `notLinked` when absent. */
   strict?: boolean;
+}
+
+export interface UnlinkStep extends LinkStep {
+  /**
+   * A record of the same entity that holds the target through the same relation once the step has
+   * run: the target leaves `id` and is held by this one, in the one step, so it never leaves the
+   * graph and the effect summary counts a move (`move:<relation>`), not a removal. Linked at the end
+   * only when it does not hold the target already, so a place an earlier step gave it is kept. With
+   * it, `id` may come out absent, which only links.
+   */
+  moveTo?: OperationValue;
 }
 
 export interface SetRelationStep {
@@ -645,7 +657,7 @@ export type OperationStep = StepGuard &
     | { update: UpdateStep }
     | { delete: DeleteStep }
     | { link: LinkStep }
-    | { unlink: LinkStep }
+    | { unlink: UnlinkStep }
     | { setRelation: SetRelationStep }
     | { forEach: ForEachStep }
     | { check: CheckStep }
@@ -813,11 +825,12 @@ const operationStepSchema: z.ZodType<OperationStep> = z.lazy(() =>
         entity: z.union([z.string(), expressionToken]),
         oneOf,
         id: present,
-        own: z.boolean().optional(),
+        own: z.union([z.boolean(), z.string().min(1)]).optional(),
       }),
     }),
     z.strictObject({ ...guard, link: linkBody }),
-    z.strictObject({ ...guard, unlink: linkBody }),
+    // `moveTo` is the unlink's alone: a link or a setRelation carrying one is refused as an unknown key.
+    z.strictObject({ ...guard, unlink: linkBody.extend({ moveTo: value.optional() }) }),
     z.strictObject({
       ...guard,
       setRelation: z.strictObject({

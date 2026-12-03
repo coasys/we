@@ -241,6 +241,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   const operations = useStore('operations');
   const sessionStore = useStore('sessionStore');
   const profileStore = useStore('profileStore');
+  const recordStore = useStore('recordStore');
 
   /**
    * The neutral read surface, built the same way the template renderer builds its own.
@@ -249,25 +250,31 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
    * the backend's model statics onto `query`/`findAll` and pairs them with a capability profile, and
    * holds no cache of its own. The one genuinely shared thing it is handed, the ephemeral port, comes
    * from the session store either way.
+   *
+   * The composition's predictions over every read, and over those the canvas's own previews — a look
+   * under the pointer in a picker (`recordStore.previewCardStyle`) — which no other surface draws.
    */
   const bindings = createMemo(() =>
     withPredictedReads(
-      sessionStore.backendPorts()?.dataBindings({
-        currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-        /*
+      withPredictedReads(
+        sessionStore.backendPorts()?.dataBindings({
+          currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+          /*
           What the query adapter resolves a graph read's scope against: `graphEntries`, the graph's
           own list, rather than the dataset's foreign schemas alone. Core first, as the graph has
           always read it; the template renderer orders its own list foreign first, for reasons of its
           own (see TemplateProvider), and the two stay apart until one order is chosen for both.
         */
-        currentDatasetEntities: () => graphEntries(),
-        profiles: profileStore.profiles,
-        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
-        profileFor: profileStore.profileFor,
-        fetchProfile: profileStore.fetchProfile,
-        ephemeral: sessionStore.ephemeralPort,
-      }),
-      operations.predictions,
+          currentDatasetEntities: () => graphEntries(),
+          profiles: profileStore.profiles,
+          // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache.
+          profileFor: profileStore.profileFor,
+          fetchProfile: profileStore.fetchProfile,
+          ephemeral: sessionStore.ephemeralPort,
+        }),
+        operations.predictions,
+      ),
+      recordStore.canvasPreviews,
     ),
   );
 

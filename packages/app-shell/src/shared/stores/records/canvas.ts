@@ -6,14 +6,15 @@
  * names it, with its coordinate and its presentation beside it — facts about the pair, not the record,
  * so the same record on two canvases sits and looks differently on each. Every write here is a declared
  * operation over those rows (`core.placeCard` …), drawn before it lands as the host draws every one;
- * the undo stays here, and so does a preview, which is drawn the same way with nothing written.
+ * the undo stays here. A preview is an invocation too (`core.editRecord` with `preview`), drawn into
+ * this part's own preview layer, which the canvas's reads lay over theirs and nothing else reads.
  *
  * **Undo is this agent's own forward writes**, scoped to the canvas on screen (`@we/history`): a move,
  * a resize, a colour, a card taken off. Each entry replays as a new write guarded by what it expects to
  * find, so a peer's change in between is left alone.
  */
 import { type ContentInput, planPost } from '@we/block-shared';
-import { COMPOSE_CARD_POST, EdgeRoute, Placement } from '@we/entities';
+import { COMPOSE_CARD_POST, EdgeRoute, Placement, type PreviewLayer } from '@we/entities';
 import { PLACEMENT_UNSET, resolvePlacement } from '@we/graph-expanders';
 import { createHistory, type History } from '@we/history';
 
@@ -68,6 +69,11 @@ export interface RecordCanvas extends Pick<
   /** What this agent has done to the canvas on screen — for a part whose gestures are undoable too. */
   history: History;
   /**
+   * What a card's look is previewed in (`previewCardStyle`): the canvas surface's own preview layer,
+   * which the canvas's reads lay over theirs (`GraphHost`) and no other surface or speculation reads.
+   */
+  canvasPreviews: PreviewLayer;
+  /**
    * Write where one card sits — an upsert, guarded by `expect` on a replay — and answer with the move
    * it made, or null when it made none. Records no undo entry: the caller decides whether there is one.
    */
@@ -93,6 +99,9 @@ export interface RecordCanvas extends Pick<
 
 export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
   const { reactivity, toasts, datasetStore, sessionStore, runOp, connections, contentHome } = deps;
+
+  /** The canvas surface's previews — see `canvasPreviews`. */
+  const canvasPreviews = deps.operations.previewLayer();
 
   /**
    * The placement the canvas draws for a card, and the ones it outranks — as the canvas on screen
@@ -328,9 +337,15 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
   ): Promise<Record<string, unknown> | undefined> {
     const dataset = datasetStore.currentDataset();
     if (!dataset || !canvas || !nodeId || !Object.keys(patch).length) return undefined;
+    // A preview of these fields on any placement of the card, which the write takes the place of.
+    const previewed = (more: readonly string[]) =>
+      [...new Set([...placementsOf(dataset.handle, nodeId), ...more])].flatMap((row) =>
+        Object.keys(patch).map((field) => styleKey(row, field)),
+      );
     try {
       const { drawn: already, duplicates } = await drawnPlacement(dataset.handle, canvas, nodeId);
       if (!already) {
+        canvasPreviews.end(previewed([]));
         toasts.error('Drag this onto the canvas first — how a card looks is saved with where it sits.');
         return undefined;
       }
@@ -345,15 +360,26 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         overwriting it. Only a *replay* passes `expect` — a fresh gesture is somebody deciding now,
         and deciding now beats whatever was there.
       */
-      if (expect && !stillHolds(already, expect)) return undefined;
+      if (expect && !stillHolds(already, expect)) {
+        canvasPreviews.end(previewed([already.id, ...duplicates]));
+        return undefined;
+      }
 
+      /*
+        The write replaces whatever was previewed of these fields on the card, in the one change that
+        draws the write itself: the card goes from the preview to the prediction with no frame of the
+        old look between them, on every placement of it.
+      */
       await runOp(
         'core.placeCard',
         { canvas, node: nodeId, fields: patch, placement: already.id, duplicates, create: false },
         dataset.handle,
+        { replacesPreview: previewed([already.id, ...duplicates]), previews: canvasPreviews },
       );
       return before;
     } catch (error) {
+      // Nothing was written, so nothing previewed of it stays drawn as though it had been.
+      canvasPreviews.end(previewed([]));
       console.error('RecordStore: styling a card on a canvas failed', error);
       toasts.error('Could not save that.');
       return undefined;
@@ -570,35 +596,37 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
     return scalar;
   }
 
+  /** The placements of a card this host's reads hold — on any canvas, since a preview shows on every one. */
+  function placementsOf(handle: unknown, nodeId: string): string[] {
+    return [
+      ...new Set(deps.operations.predictions.heldRows('Placement', handle, { node: nodeId }).map((row) => row.id)),
+    ];
+  }
+
   /**
    * Draw a presentation field on cards as though it were written, writing nothing — a colour under
    * the pointer in a picker.
    *
-   * Drawn as a write is: a prediction over every placement of the card on screen, so the canvas
-   * shows it through the same reads a real write reaches. Marked landed at once, since there is no
-   * run to wait for, so it is drawn until the data moves past it — the colour picked, or anybody
-   * else's — and the backstop retires one nothing ever answers. One per card and field, so the next
-   * preview replaces the last.
+   * A preview of `core.editRecord` on each placement of the card the canvas holds, so every placement
+   * of it shows the look, through the same reads a real write reaches. Previews are drawn into this
+   * part's layer, which only the canvas's reads draw (`canvasPreviews`): a card elsewhere, a template's
+   * own read and the speculation of a real write all read the look as it is. One preview per placement
+   * and field, so the next preview of that field replaces the last; `setCardStyle` replaces them with
+   * its write, and the backstop retires one nothing ever does.
    */
   function previewCardStyle(node: string | string[], field: string, value: unknown): void {
     const scalar = styleValue(field, value);
     const dataset = datasetStore.currentDataset();
-    if (scalar === undefined || !dataset) return;
+    const invoker = sessionStore.me()?.did;
+    if (scalar === undefined || !dataset || !invoker) return;
     for (const nodeId of (Array.isArray(node) ? node : [node]).filter(Boolean)) {
-      const placements = deps.operations.predictions.heldRows('Placement', dataset.handle, { node: nodeId });
-      if (!placements.length) continue;
-      const id = `preview\u0000${nodeId}\u0000${field}`;
-      deps.operations.predictions.predict(
-        dataset.handle,
-        id,
-        placements.map((row) => ({
-          kind: 'edit' as const,
-          entity: 'Placement',
-          id: row.id,
-          fields: { [field]: scalar },
-        })),
-      );
-      deps.operations.predictions.landed(id);
+      for (const id of placementsOf(dataset.handle, nodeId)) {
+        void deps.operations.invoke(
+          'core.editRecord',
+          { entity: 'Placement', id, fields: { [field]: scalar } },
+          { dataset: dataset.handle, invoker, preview: { key: styleKey(id, field) }, previews: canvasPreviews },
+        );
+      }
     }
   }
 
@@ -822,7 +850,11 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
     setCardStyle,
     setTypeColor,
     history,
+    canvasPreviews,
     writePlacement,
     stylePlacement,
   };
 }
+
+/** The key one placement's preview of one presentation field is drawn under. */
+const styleKey = (placement: string, field: string) => `style ${placement} ${field}`;

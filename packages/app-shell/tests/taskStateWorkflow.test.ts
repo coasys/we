@@ -96,6 +96,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           ...h.ctx,
           currentSpace: onScreen,
           taskStates: states.taskStates,
+          taskStatesRead: states.taskStatesRead,
           writes,
           canAdministerCurrentSpace: () => admin.yes,
           taskWorkflowLive: live,
@@ -137,34 +138,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   }
 
-  it('lets only whoever administers the space change how tasks move', async () => {
+  it('lets only whoever administers the space put a workflow away', async () => {
     const built = await build();
     await enter(built, 'ds-a');
     built.admin.yes = false;
-    await expect(built.workflow.members.setTaskWorkflowRule('next')).rejects.toThrow(/administers/);
     await expect(built.workflow.members.setWorkflowArchived('review', true)).rejects.toThrow(/administers/);
     expect(built.workflow.members.taskWorkflowEnabled()).toBe(false);
   });
 
-  it('lets whoever administers the space set how tasks move and put a workflow away', async () => {
+  it('lets whoever administers the space put a workflow away, and bring it back', async () => {
     const built = await build();
     await enter(built, 'ds-a');
-    await built.workflow.members.setTaskWorkflowRule('next');
     await built.workflow.members.setWorkflowArchived('review', true);
     expect(built.workflow.members.archivedWorkflows()).toEqual(['review']);
     const handle = (await built.h.datasets.get('ds-a')).handle;
     const [stored] = (await Space.findAll(handle, {})) as Space[];
-    expect(stored.taskWorkflowRule).toBe('next');
+    expect(stored.archivedWorkflows).toEqual(['review']);
     await built.workflow.members.setWorkflowArchived('review', false);
     expect(built.workflow.members.archivedWorkflows()).toEqual([]);
-  });
-
-  it('agrees with or withdraws from nothing, quietly, when no move is waiting', async () => {
-    const built = await build();
-    await enter(built, 'ds-a');
-    await built.workflow.members.approveTaskMove('task-1');
-    await built.workflow.members.withdrawTaskMove('task-1');
-    expect(built.h.toasts.said).toEqual([]);
   });
 
   it('installs the task workflow and draws it on the board once its runs are watched', async () => {
