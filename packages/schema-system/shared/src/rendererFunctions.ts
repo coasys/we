@@ -17,11 +17,36 @@
 import { defineFunction } from '@we/expressions';
 
 import type { LocalMetaMap } from './propResolvers/local';
+import type { ValidationRule } from './types';
+import { validateField } from './validation';
 
 let defined = false;
 
 const meta = (context: Record<string, unknown>) => context.$localMeta as LocalMetaMap | undefined;
 const fieldName = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** A key into an object field: text or a number; anything else means the field itself is judged. */
+const isKey = (value: unknown): value is string | number =>
+  typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+
+/**
+ * The messages for one key of an object field, judged against the rules given.
+ *
+ * Why the rules are passed rather than declared. A form whose fields come from data (a record's
+ * declaration) holds its values in one object local, and the names of its keys are not known when
+ * the template is written, so they cannot each be a `$localState` field with `validate`. The rules
+ * travel with the row that draws the control instead, and the reader judges that one key by them,
+ * with the same `validateField` a declared field uses. A `match` rule compares with another key of
+ * the same object.
+ */
+function keyErrors(context: Record<string, unknown>, field: string, key: string | number, rules: unknown): string[] {
+  const list = Array.isArray(rules) ? (rules.filter((r) => r && typeof r === 'object') as ValidationRule[]) : [];
+  if (list.length === 0) return [];
+  const accessor = (context.$local as Record<string, () => unknown> | undefined)?.[field];
+  const held = accessor ? accessor() : undefined;
+  const object = held !== null && typeof held === 'object' ? (held as Record<string, unknown>) : {};
+  return validateField(object[key], list, (other) => object[other]);
+}
 
 export function defineRendererFunctions(): void {
   if (defined) return;
@@ -30,25 +55,30 @@ export function defineRendererFunctions(): void {
   defineFunction({
     name: 'error',
     category: 'form',
-    params: ['field'],
+    params: ['field', 'key?', 'rules?'],
     namesLocal: true,
-    doc: "A field's first validation message, once it has been touched; empty otherwise. The field is named as a string.",
-    example: "error('email')",
-    impl: ([field], env) => {
-      const entry = meta(env.context)?.[fieldName(field)];
-      return entry && entry.touched() ? (entry.errors()[0] ?? '') : '';
+    doc: "A field's first validation message, once it has been touched; empty otherwise. The field is named as a string. With `key`, one key of an object field is judged by the `rules` given (none: no message), still once the field is touched — for a form whose fields come from data and live in one object local.",
+    example: "error('recordValues', row.name, row.rules)",
+    impl: ([field, key, rules], env) => {
+      const name = fieldName(field);
+      const entry = meta(env.context)?.[name];
+      if (!entry || !entry.touched()) return '';
+      if (isKey(key)) return keyErrors(env.context, name, key, rules)[0] ?? '';
+      return entry.errors()[0] ?? '';
     },
   });
 
   defineFunction({
     name: 'valid',
     category: 'form',
-    params: ['field'],
+    params: ['field', 'key?', 'rules?'],
     namesLocal: true,
-    doc: 'Whether every validation rule on the field passes, touched or not. True for a field with no rules.',
-    example: "valid('email')",
-    impl: ([field], env) => {
-      const entry = meta(env.context)?.[fieldName(field)];
+    doc: 'Whether every validation rule on the field passes, touched or not. True for a field with no rules. With `key`, whether that key of an object field passes the `rules` given (none: true).',
+    example: "valid('recordValues', row.name, row.rules)",
+    impl: ([field, key, rules], env) => {
+      const name = fieldName(field);
+      if (isKey(key)) return keyErrors(env.context, name, key, rules).length === 0;
+      const entry = meta(env.context)?.[name];
       return entry ? entry.errors().length === 0 : true;
     },
   });

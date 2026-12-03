@@ -427,6 +427,88 @@ export const STATIC_CASES: StaticCase[] = [
     note: 'a serial reading a name a step binds, which is not a param',
     operations: { t: op([{ find: { as: 'found', entity: 'Board' } }], { serial: { $: 'found' } }) },
   },
+  {
+    id: 'static.inverse-leaf',
+    check: 16,
+    note: 'an undoable create and delete of an entity nothing points at and that holds nothing: nothing to refuse',
+    operations: {
+      t: op(
+        [
+          { create: { as: 'made', entity: 'Note', fields: { text: 'x' }, inverse: true } },
+          {
+            delete: {
+              entity: 'Note',
+              id: { $: 'id' },
+              inverse: { fields: ['text', 'version'], unless: { text: 'x' } },
+            },
+          },
+        ],
+        { params: { id: { type: 'string' } } },
+      ),
+    },
+  },
+  {
+    id: 'static.inverse-not-leaf',
+    check: 16,
+    note: 'an undoable create of an entity a relation points at, of a chosen entity, a delete of one that holds records, and a kept field it lacks',
+    operations: {
+      t: op(
+        [
+          { create: { entity: 'Card', fields: { text: 'x' }, inverse: true } },
+          { create: { entity: { $: 'kind' }, oneOf: ['Note'], fields: { $: '{ text: kind }' }, inverse: true } },
+          { delete: { entity: 'Board', id: { $: 'kind' }, inverse: { fields: ['title'] } } },
+          { delete: { entity: 'Note', id: { $: 'kind' }, inverse: { fields: ['nope'] } } },
+        ],
+        { params: kind },
+      ),
+    },
+  },
+  {
+    id: 'static.delete-forms',
+    check: 17,
+    note: 'a duplicate delete and a delete of a record holding nothing, each as the format has them: nothing to refuse',
+    operations: {
+      t: op(
+        [
+          {
+            delete: {
+              entity: 'Column',
+              id: { $: 'kind' },
+              duplicateOf: { $: 'kind' },
+              same: ['title'],
+              under: { anchor: 'Board', via: 'columns', anchorId: { $: 'kind' } },
+            },
+          },
+          { delete: { entity: 'Column', id: { $: 'kind' }, unanswered: ['cards'] } },
+        ],
+        { params: kind },
+      ),
+    },
+  },
+  {
+    id: 'static.delete-forms-broken',
+    check: 17,
+    note: 'two forms on one delete, a duplicate with no fields or parent, a field it lacks, and a record holding through a relation left unnamed',
+    operations: {
+      t: op(
+        [
+          { delete: { entity: 'Column', id: { $: 'kind' }, own: true, unanswered: ['cards'] } },
+          { delete: { entity: 'Column', id: { $: 'kind' }, duplicateOf: { $: 'kind' } } },
+          {
+            delete: {
+              entity: 'Column',
+              id: { $: 'kind' },
+              duplicateOf: { $: 'kind' },
+              same: ['nope'],
+              under: { anchor: 'Board', via: 'nope', anchorId: { $: 'kind' } },
+            },
+          },
+          { delete: { entity: 'Board', id: { $: 'kind' }, unanswered: ['lead'] } },
+        ],
+        { params: kind },
+      ),
+    },
+  },
 ];
 
 /** The paths a manifest's operations are refused at, by code point: structure first, then the rest. */

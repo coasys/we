@@ -131,6 +131,9 @@ the read widened. So the runner rewrites the evaluated where first:
    exists, the operation fails with precondition `recordExists`.
 6. Result: an object of the fields as evaluated in step 2, plus `id`.
 
+With `inverse`, an entity that is not a [leaf](format.md#leaves) among the manifests registered when
+the step runs fails with static `notLeaf`, before anything is written; so does a delete's.
+
 ### `update`
 
 1. The entity is resolved, and `id` is evaluated to an id.
@@ -150,7 +153,21 @@ the read widened. So the runner rewrites the evaluated where first:
    With `own`, a record that exists, that this operation did not create, and that is not the
    invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is not
    `invoker`; with a field's name, one whose value of that field is not `invoker`.
+
+   With `duplicateOf`, which is evaluated to an id, a record that exists is deleted only when that
+   id names a different record, both are found by a read of the entity under `under` (its `anchorId`
+   evaluated), and the two hold the same value in every `same` field (no value, `''` and `null`
+   alike); otherwise the operation fails with precondition `notDuplicate`.
+
+   With `unanswered`, a record that exists and holds any member in a relation the list names fails
+   with precondition `answered`.
+
 3. Result: no value.
+
+A record a step binds carries `updatedAt` as a number of milliseconds since the epoch: a number is
+kept, text that is wholly a number is read as that number, ISO text as the moment it names, and
+anything else is no value. So an expression ordering
+records by when they were written orders them the same on every backend, whatever each stores.
 
 ### `link` and `unlink`
 
@@ -618,15 +635,15 @@ Walk every step of the operation, through every `forEach` body and into every ca
 (each callee once per path), **ignoring `when`**: the summary says what the operation could write,
 not what one run will. Record, per entity:
 
-| Step                               | Verbs recorded                                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `create`                           | `create` on its entity; with a `parent`, `add:<parent.relation>` on `parent.entity`, or on `*` when the parent names no entity. |
-| `update`                           | `edit`                                                                                                                          |
-| `delete`                           | `delete`; `deleteOwn` with `own`                                                                                                |
-| `link`                             | `add:<relation>`                                                                                                                |
-| `unlink`                           | `remove:<relation>`; `move:<relation>` with `moveTo`                                                                            |
-| `setRelation`                      | `add:<relation>` and `remove:<relation>`; `add:<relation>` alone with `keep`                                                    |
-| `find`, `check`, `forEach`, `call` | nothing themselves                                                                                                              |
+| Step                               | Verbs recorded                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `create`                           | `create` on its entity; with a `parent`, `add:<parent.relation>` on `parent.entity`, or on `*` when the parent names no entity.       |
+| `update`                           | `edit`                                                                                                                                |
+| `delete`                           | `delete`; `deleteOwn` with `own`; `deleteRestorable` with `inverse`; `deleteDuplicate` with `duplicateOf`; `detach` with `unanswered` |
+| `link`                             | `add:<relation>`                                                                                                                      |
+| `unlink`                           | `remove:<relation>`; `move:<relation>` with `moveTo`                                                                                  |
+| `setRelation`                      | `add:<relation>` and `remove:<relation>`; `add:<relation>` alone with `keep`                                                          |
+| `find`, `check`, `forEach`, `call` | nothing themselves                                                                                                                    |
 
 - A literal `entity` records under its name. A chosen entity records under each name in its `oneOf`,
   and under each category in `oneOf` in `categories`, as the category itself, never expanded into its
@@ -636,7 +653,11 @@ not what one run will. Record, per entity:
 - `destructive` is true when any `delete` or `remove:` verb is recorded (so every `unlink` without
   `moveTo`, and every `setRelation` without `keep`). `deleteOwn` is not destructive: the run cannot
   reach beyond the invoker's own records with it, and taking back what one gave destroys nothing of
-  anybody else's. `move:` is not destructive either: the run cannot end with the target held by
+  anybody else's. `deleteRestorable` is not destructive: it removes only a [leaf](format.md#leaves),
+  which nothing points at, and the run keeps how to make it again. `deleteDuplicate` is not
+  destructive: the run deletes only a record another one, which stays, says again. `detach` is not
+  destructive: the run deletes only a record holding nothing at all, which nobody has answered or
+  reacted to. `move:` is not destructive either: the run cannot end with the target held by
   neither holder, so what it takes out of one it puts in the other, and destroys nothing.
 - Entity and category keys, and each list of verbs, are sorted by code point.
 
@@ -651,6 +672,105 @@ reads and checks) is not a write.
 > make a generic write (delete these records, edit this record) need settings permission to delete
 > a post, and give anyone who holds it every entity the category reaches. Judging the entity passed
 > gives each call exactly what the same write made on its own would need.
+
+## Inverses
+
+A caller MAY ask a run for its **inverse**: the writes that undo it, each guarded by what the run left.
+An implementation that offers undo MUST record it as this section says, and a host that replays one
+MUST check it as [Replaying an inverse](#replaying-an-inverse) says. Only a real run records one: it
+reads what is committed, which is what the undo's guards compare with.
+
+```json
+{
+  "groups": [
+    {
+      "writes": [
+        { "set": { "entity": "Item", "id": "a", "expect": { "title": "second" }, "fields": { "title": "start" } } },
+        {
+          "remove": {
+            "entity": "Card",
+            "id": "c",
+            "expect": { "title": "Fresh" },
+            "parent": { "id": "p", "relation": "children" }
+          }
+        },
+        {
+          "make": {
+            "entity": "Card",
+            "id": "old",
+            "fields": { "title": "Old" },
+            "parent": { "id": "p", "relation": "children" },
+            "unless": { "title": "Old" }
+          }
+        },
+        { "link": { "entity": "Item", "id": "from", "relation": "contents", "target": "x" } },
+        { "unlink": { "entity": "Item", "id": "to", "relation": "contents", "target": "x" } },
+        { "relate": { "entity": "Item", "id": "h", "relation": "cites", "expect": ["a"], "targets": ["c"] } }
+      ]
+    }
+  ]
+}
+```
+
+One run is one group. Its writes are the reverse of the order the run made them:
+
+| Forward write                                          | Recorded                                                                                                                                                         |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `update`                                               | `set`: `expect` the fields as written, `fields` what each held before. A record updated twice keeps the first before-value and the last written value per field. |
+| `create` with `inverse`                                | `remove`, with `expect` the fields as created and as any later `update` in the run left them, and the create's evaluated `parent`.                               |
+| `delete` with `inverse`                                | `make`, from the `fields` the step names, the `id` the record had, and its evaluated `parent` and `unless`.                                                      |
+| `delete` with `duplicateOf`                            | Nothing: the record that stays says what it did, and an undo must not bring a duplicate back.                                                                    |
+| `link` (one that added)                                | `unlink` of the same target.                                                                                                                                     |
+| `unlink` (one that removed)                            | `link` of the same target. An `unlink` with `moveTo` records both: the `unlink` from `moveTo` and the `link` back to `id`.                                       |
+| `setRelation`                                          | `relate`: `expect` the members written, `targets` the members before.                                                                                            |
+| `create` without `inverse`, `delete` without `inverse` | Nothing can undo the run: its inverse is `null`.                                                                                                                 |
+
+- **Values.** No value, `''` and `null` are recorded as `null`, which a write takes as "no value".
+  Every other value is recorded as the backend stored it, raw: a guard compares stored values with
+  recorded ones, and nothing is normalised on either side. A relation's members are recorded as ids.
+- **The field budget.** When a delete's kept fields are over 16 KB as JSON, the run records no
+  inverse (`null`). The delete still happens.
+- **Destroyed.** A run whose inverse is `null` because of a delete (without `inverse`, or over the
+  budget) says so, so a host forgets any older undo that may name the record it deleted. One that is
+  `null` because of a create destroyed nothing.
+
+The format's operations vectors pin it: the cases whose `inverse` is true record the run's inverse in
+their outcome ([Conformance](conformance.md)).
+
+### Replaying an inverse
+
+A host replays an inverse to undo a run, and the inverse a replay answers with to redo it. The replay
+is the host's own code, never an operation a template or a bundle can invoke or hand an inverse to:
+its deletes are judged by its guards, not confirmed. It MUST:
+
+1. Refuse the whole replay, writing nothing, when the caller pressing undo may not write an entity a
+   write names, or the entity is an access-control one.
+2. Take the groups last first, and each group's writes in order. Check every write's guard before
+   making any write, each against what is committed with the replay's earlier writes laid over it:
+   - `set`: the record exists, and every `expect` field equals the stored value (raw values; no value,
+     `''` and `null` equal; lists entry by entry).
+   - `remove`: the same, and the record holds nothing in any to-many relation, and no relation of
+     any registered entity whose `target` is the record's entity holds it: nothing has been put in it
+     or pointed at it since it was made.
+   - `make`: with `unless`, no record of the entity matching it (under `parent`, when given) exists:
+     it is back already.
+   - `link`: the target is not in the relation; `unlink`: it is. `relate`: the relation holds exactly
+     `expect`, in any order.
+3. If any guard fails, write nothing and answer **not applied**. Half an undo is worse than none.
+4. Otherwise make every write in one transaction, each through the backend's write check. A `make`
+   creates the record with an id derived from the replay's own invocation id and the write's position
+   in the replay (as a top-level step's would be, [Ids](#ids)), and the replay answers the id the
+   record had (the `make`'s `id`) beside the one it has now, so a host can rename it in older undos.
+5. Answer **applied**, with the inverse of what it wrote: a `set` with `expect` and `fields` swapped,
+   a `remove` for each `make` (the new id, `expect` the fields made, the same `parent`), a `make` for
+   each `remove` (with its `parent`), a `link` for each `unlink` and the reverse, and a `relate` with
+   `expect` and `targets` swapped, in the reverse order.
+
+A host SHOULD draw a replay before it lands as it draws an operation, from a speculative replay over
+what it holds.
+
+The format's operations vectors pin it: a case with `revert` replays that inverse and records whether
+it applied ([Conformance](conformance.md)).
 
 ### Permission and confirmation
 
@@ -677,6 +797,8 @@ anything written beside the operation:
 ---
 
 Implemented by: [`run.ts`](../../../packages/entities/src/operations/run.ts) (`runOperation`),
+[`inverse.ts`](../../../packages/entities/src/operations/inverse.ts) (what a run records, the leaf rule),
+[`revert.ts`](../../../packages/entities/src/operations/revert.ts) (`revertInverse`),
 [`ids.ts`](../../../packages/entities/src/operations/ids.ts) (`deriveRecordId`),
 [`errors.ts`](../../../packages/entities/src/operations/errors.ts),
 [`effects.ts`](../../../packages/entities/src/operations/effects.ts) (`effectSummary`),

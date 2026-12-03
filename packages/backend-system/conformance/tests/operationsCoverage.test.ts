@@ -13,7 +13,7 @@ import type { PreconditionErrorCode, StaticErrorCode } from '@we/entities';
 import { CORE_FUNCTIONS, type Expr, MACRO_NAMES, parseExpression, walkExpr } from '@we/expressions';
 import { describe, expect, it } from 'vitest';
 
-import { readOperationVectors } from '../src/operations';
+import { isRetired, type OperationVector, readOperationVectors } from '../src/operations';
 
 const TEMPLATE_VECTORS = new URL('../../../schema-system/conformance/vectors/', import.meta.url);
 const load = <T>(url: URL): T => JSON.parse(readFileSync(url, 'utf8')) as T;
@@ -28,6 +28,7 @@ const STATIC_CODES: Record<StaticErrorCode, true> = {
   unknownEntity: true,
   outsideOneOf: true,
   notGranted: true,
+  notLeaf: true,
   protectedEntity: true,
   forEachKey: true,
   notAList: true,
@@ -43,10 +44,12 @@ const PRECONDITION_CODES: Record<PreconditionErrorCode, true> = {
   expectChanged: true,
   refused: true,
   spaceNotReady: true,
+  notDuplicate: true,
+  answered: true,
 };
 const VERBS = ['find', 'create', 'update', 'delete', 'link', 'unlink', 'setRelation', 'forEach', 'check', 'call'];
 
-const vectors = readOperationVectors().cases;
+const vectors = readOperationVectors().cases.filter((vector) => !isRetired(vector)) as OperationVector[];
 
 describe('the operations vectors cover the spec', () => {
   it('run every verb', () => {

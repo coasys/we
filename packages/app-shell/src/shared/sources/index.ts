@@ -23,11 +23,13 @@ import { entryFor } from './entryFor';
 import { involvement } from './involvement';
 import { involvementMenu } from './involvementMenu';
 import { reactors } from './reactors';
+import { placedValues, placeEntry, recordForm, recordFormArgs, recordFormChanged } from './recordForm';
 import { requirementLabel } from './requirementLabel';
 import { signalTally } from './signalTally';
 import { signalTypesByUse } from './signalTypesByUse';
 import { treeSpine, treeSpines } from './treeSpines';
 import { voices, voicesParam } from './voices';
+import { workflowDefinition, workflowDraftApply, workflowDraftOpen, workflowDraftView } from './workflowEdit';
 
 type Implementation = (options: never, host?: FunctionHost) => unknown;
 
@@ -53,8 +55,18 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   entryFor,
   // requirements
   requirementLabel,
+  workflowDraftOpen,
+  workflowDraftApply,
+  workflowDraftView,
+  workflowDefinition,
   // permissions
   can,
+  // records
+  recordForm,
+  recordFormArgs,
+  recordFormChanged,
+  placedValues,
+  placeEntry,
 };
 
 /** The graph module's functions, as the host answers them. */

@@ -91,13 +91,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await store.start(workflow, record);
     return store;
   }
-  const spaceStub = {
-    taskStates: () => [],
-    involvementKinds: () => [],
-    canAdministerCurrentSpace: () => true,
-  };
-
-  function mount(): WorkflowStore {
+  function mount({ admin = true }: { admin?: boolean } = {}): WorkflowStore {
+    const spaceStub = {
+      taskStates: () => [],
+      involvementKinds: () => [],
+      canAdministerCurrentSpace: () => admin,
+    };
     let store!: WorkflowStore;
     disposers.push(
       reactivity.root(() => {
@@ -182,36 +181,32 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   });
 
-  describe('edits a form submits', () => {
-    // A form closes in its action's `onSuccess`, which only fires for a promise, so an edit that
-    // returned nothing left every one of the workflow editor's dialogs open after it had done its work.
-    it('resolves when the edit applies, so the form closes', async () => {
+  describe('saving a workflow the template wrote', () => {
+    const CHECKS: WorkflowDefinition = { ...REVIEW, name: 'Checks' };
+
+    it('writes it, holds its definition and lists it, answering its name', async () => {
       const store = mount();
-      await expect(store.newWorkflow('blank', 'Checks')).resolves.toBeUndefined();
-      expect(store.draft()?.label).toBe('Checks');
-      await expect(store.addStep(0, 'Review', 'start')).resolves.toBeUndefined();
+      await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+      await expect(store.saveWorkflow(CHECKS, true)).resolves.toBe('Checks');
+      expect(store.definitions().Checks).toEqual(CHECKS);
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('Checks'));
     });
 
-    it('rejects when the edit is refused, so the form stays open with what was typed', async () => {
+    it('refuses a new one named like another, and one a backend would refuse', async () => {
+      await workflowPort.install(dataset, CHECKS);
       const store = mount();
-      await store.newWorkflow('blank', 'Checks');
-      await store.addStep(0, 'Review', 'start');
-      await expect(store.addStep(0, 'Review', 'start')).rejects.toThrow();
+      await vi.waitFor(() => expect(store.list().map((f) => f.name)).toContain('Checks'));
+      await expect(store.saveWorkflow(CHECKS, true)).rejects.toThrow('There is already a workflow called "Checks".');
+      await expect(store.saveWorkflow({ ...CHECKS, name: 'not a name' }, true)).rejects.toThrow('not a workflow name');
+      // Saving an edit of it keeps its name.
+      await expect(store.saveWorkflow({ ...CHECKS, hint: 'Checked first.' }, false)).resolves.toBe('Checks');
     });
-  });
 
-  describe('a requirement the form adds', () => {
-    it('stores "a comment" as a reply post, said in words', async () => {
-      const store = mount();
-      await store.newWorkflow('blank', 'Checks');
-      await store.addEvidence('done', 'comment', 'responses');
-      const done = store
-        .draft()
-        ?.lanes.flatMap((lane) => lane.steps)
-        .find((step) => step.name === 'done');
-      expect(done?.requires).toContain('at least 1 comment in response to it');
-      // The key alone would read the same in words; what matters is the record it asks for.
-      expect(done?.evidence).toEqual([expect.objectContaining({ entity: 'CollectionBlock', via: 'responses' })]);
+    it('refuses anybody who does not administer the space', async () => {
+      const store = mount({ admin: false });
+      await vi.waitFor(() => expect(store.listLoaded()).toBe(true));
+      await expect(store.saveWorkflow(CHECKS, true)).rejects.toThrow('Only whoever administers this space');
+      expect(store.definitions().Checks).toBeUndefined();
     });
   });
 
@@ -388,7 +383,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   describe('another space', () => {
     // Forgetting the last space and reading the next were five sibling effects, right only in the
     // order Solid happened to run them; they are one now, forgetting first.
-    it('forgets the last space’s workflows, draft and history, and lists the new space’s', async () => {
+    it('forgets the last space’s workflows, definitions and history, and lists the new space’s', async () => {
       const other = { id: 'space-2' };
       await workflowPort.install(dataset, REVIEW);
       await workflowPort.install(other, { ...REVIEW, name: 'elsewhere', states: [{ name: 'only' }], transitions: [] });
@@ -397,12 +392,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.start('review', 'r1');
       await store.loadHistory('review', 'r1');
       await vi.waitFor(() => expect(store.details().review?.label).toBe('Review'));
-      await store.newWorkflow('blank', 'Checks');
 
       setSpace(other);
       expect(store.details()).toEqual({});
       expect(store.history()).toEqual({});
-      expect(store.draft()).toBeNull();
+      expect(store.definitions()).toEqual({});
       expect(store.listLoaded()).toBe(false);
       await vi.waitFor(() => expect(store.list().map((f) => f.name)).toEqual(['elsewhere']));
       await vi.waitFor(() => expect(store.list()[0]?.steps.map((step) => step.name)).toEqual(['only']));

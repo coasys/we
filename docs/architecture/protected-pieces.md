@@ -63,7 +63,7 @@ drawing its own sign-in screen relies on that, so `?safe` must keep working befo
 ## The safety prompts
 
 `core:consentPrompt`, `consentSecret`, `installPrompt`, `bundlePrompt`, `destructivePrompt`, `joinPrompt`,
-`screenSource` and `removeAccount` ask a person a question whose answer protects them. Three things
+`leavePrompt`, `screenSource` and `removeAccount` ask a person a question whose answer protects them. Three things
 keep them the host's:
 
 1. **Nothing can replace them.** The slot registry refuses `replace`, `remove` and re-`register` for
@@ -107,6 +107,13 @@ answers the template as a blocked action does. It is marked on the member (`join
 `templateSurface.ts`) and enforced where the bag is built, as the destructive prompt is, so no
 caller can leave it out. WE's own join dialog and the marketplace join through the chrome bag, on
 the press of WE's own button, and are not asked twice.
+
+**Leaving unsaved work asks too.** A node's `leaveGuard` marks work a navigation would lose (a
+form's draft lives in its node's locals, which die with the node). While one mounted guard says there
+is something to lose, the router holds every navigation, Back included, and raises the host's leave
+prompt (`core:leavePrompt`): the guard's own words, or the prompt's, with Stay the safe answer. The
+template declares when to ask and nothing else; whether the prompt is up, and answering it, are the
+host's, so a template cannot make its own question disappear. See `docs/spec/template/routing.md`.
 
 ## The way out
 

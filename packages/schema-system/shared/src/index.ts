@@ -11,6 +11,9 @@ export type {
   TemplateSchema,
   TemplateSource,
   RouteParamsBinding,
+  LeaveGuard,
+  HeldLeaveGuard,
+  LeaveGuardsBinding,
   ThemeOverrides,
   ThemeRole,
   RouteSchema,
@@ -231,6 +234,7 @@ export {
 } from './bundle';
 export {
   readTemplate,
+  sameTemplateContent,
   TEMPLATE_SCHEMA_VERSION,
   TEMPLATE_SCHEMA_VERSIONS,
   templateVersionProblem,

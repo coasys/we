@@ -44,7 +44,7 @@ import { chromeComponentRegistry, componentRegistry as registry } from '@solid/r
 import { Route, Router } from '@solidjs/router';
 import { manifestEntries, type RecordInstance } from '@we/backend-shared';
 import { BlockDisplayOverrides, BlockHostProvider, colorFor } from '@we/block-solid';
-import { toastService } from '@we/components/solid';
+import { RecordFormHostContext, toastService } from '@we/components/solid';
 import type { DatasetProxy } from '@we/entities';
 import { getEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -69,6 +69,7 @@ import { createCollabSession } from '../collab/collabSession';
 import { EdgeLanes } from '../components/EdgeLanes';
 import { moduleBlockDisplays } from '../components/moduleBlockDisplays';
 import { PanelHost } from '../components/PanelHost';
+import { drawRecordForm } from '../components/RecordFormHost';
 import { registerRecordGhost } from '../drag/recordGhost';
 import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
@@ -85,8 +86,11 @@ export default function TemplateProvider() {
   const datasetStore = useStore('datasetStore');
   const profileStore = useStore('profileStore');
   const editorStore = useStore('editorStore');
+  /** The editing session behind that stub — whether visual editing is on. */
+  const editorSession = useStore('editorSession');
   const appStore = useStore('appStore');
   const spaceStore = useStore('spaceStore');
+  const historyStore = useStore('historyStore');
   const shapeStore = useStore('shapeStore');
   const recordStore = useStore('recordStore');
   const themeStore = useStore('themeStore');
@@ -96,6 +100,8 @@ export default function TemplateProvider() {
   /** What the editor edits — the app is an edit surface only while it is the target. */
   const editTarget = useStore('editTarget');
   const routeStore = useStore('routeStore');
+  // The leave guards the templates hold, which the main router asks before it moves.
+  const leaveGuards = useStore('leaveGuards');
   const platform = usePlatform();
   const shellStore = useStore('shellStore');
   const chatStore = useStore('chatStore');
@@ -192,6 +198,16 @@ export default function TemplateProvider() {
         ...(options?.previews ? { previews: options.previews } : {}),
         ...(options?.preview ? { preview: options.preview } : {}),
         ...(options?.replacesPreview ? { replacesPreview: options.replacesPreview } : {}),
+        // What undoes the run, remembered under the key the template named for its owner.
+        ...(options?.history
+          ? {
+              recordUndo: historyStore.recorder(
+                options.history,
+                { dataset, invoker, ...(options.admitChosen ? { admitChosen: options.admitChosen } : {}) },
+                name,
+              ),
+            }
+          : {}),
       });
     },
     // One per bag: what a surface previews is drawn on that surface alone.
@@ -465,6 +481,7 @@ export default function TemplateProvider() {
     spaceStore,
     shapeStore,
     recordStore,
+    historyStore,
     themeStore,
     templateStore,
     routeStore,
@@ -523,6 +540,9 @@ export default function TemplateProvider() {
         return { path, root: templateRootDepth(path) };
       },
     },
+    // The renderer's binding behind a node's `leaveGuard`: it holds a guard while the node is
+    // mounted, and nothing more — whether to ask is `TemplateLayout`'s, through the whole registry.
+    $leaveGuards: { hold: leaveGuards.hold },
     // Template-facing vocabulary (templates read `$me.did`), as opposed to the renderer-facing
     // bindings below: the renderer never reads `$me` itself, it resolves like any `$store` path.
     $me: templateMe,
@@ -750,10 +770,15 @@ export default function TemplateProvider() {
   const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
   // And before a space a stranger's template asks to join: joining shares who the person is.
   const confirmJoin = (link: string) => shellStore.requestJoin(link);
-  const strangerBag = (grants: readonly CapabilityGroup[]) =>
-    buildStrangerBag(stores, grants, { destructive: confirmDestructive, join: confirmJoin });
+  const strangerBag = (grants: readonly CapabilityGroup[], owner?: () => string) =>
+    buildStrangerBag(stores, grants, { destructive: confirmDestructive, join: confirmJoin }, owner);
 
-  const templateBag = strangerBag(SPACE_TIER);
+  /*
+    Whose undo stacks each bag reaches: the template on screen for a space's, the app for an app's
+    and its pages'. One template's keys are never another's (`history` in `templateSurface.ts`).
+  */
+  const templateBag = strangerBag(SPACE_TIER, () => `template:${templateStore.currentSwitcherId()}`);
+  const appOwner = () => `app:${templateStore.appTemplateId()}`;
   onCleanup(() => dropPreviews(templateBag));
 
   /*
@@ -765,7 +790,7 @@ export default function TemplateProvider() {
   const appBag = createMemo(() => {
     const grants = templateStore.appGrants();
     if (!grants) return chromeBag;
-    const bag = strangerBag(grants);
+    const bag = strangerBag(grants, appOwner);
     // The app is remounted with a new bag, and what the old one previewed goes with it.
     onCleanup(() => dropPreviews(bag));
     return bag;
@@ -773,7 +798,7 @@ export default function TemplateProvider() {
   /** The bag and grants a bundle's page is drawn with: those of the bundle it came in. */
   const pageTier = (page: TemplateSchema) => {
     const grants = templateStore.grantsOf(page);
-    return grants ? { bag: strangerBag(grants), grants } : { bag: chromeBag, grants: CHROME_TIER };
+    return grants ? { bag: strangerBag(grants, appOwner), grants } : { bag: chromeBag, grants: CHROME_TIER };
   };
   // An installed app's own sign-in screen, at the fixed tier every such screen gets. See `AppSignInScreen`.
   onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
@@ -1477,7 +1502,7 @@ export default function TemplateProvider() {
   const [selectedNodeId, setSelectedNodeId] = createSignal<string | null>(null);
   const [selectedOwner, setSelectedOwner] = createSignal<OwnerRef | null>(null);
   const nodeRegistry = new Map<string, HTMLElement>();
-  const isVisualMode = () => editorStore.contentMode() === 'visual' && editorStore.isEditingTemplate();
+  const isVisualMode = () => editorSession.contentMode() === 'visual' && editorSession.isEditingTemplate();
 
   createEffect(() => {
     if (!isVisualMode()) {
@@ -1585,78 +1610,83 @@ export default function TemplateProvider() {
       })}
     >
       <BlockDisplayOverrides overrides={moduleBlockDisplays()}>
-        <VisualEditorProvider value={visualEditorCtx}>
-          {/* Everything but the safety prompts, made inert while one is open. A box-less wrapper, so
+        {/* Every `RecordForm` a template places is drawn by the host, over that template's bag. */}
+        <RecordFormHostContext.Provider value={drawRecordForm}>
+          <VisualEditorProvider value={visualEditorCtx}>
+            {/* Everything but the safety prompts, made inert while one is open. A box-less wrapper, so
            nothing below lays out any differently for being inside it. */}
-          <div ref={appLayer} style={{ display: 'contents' }}>
-            {/* The app — WE's own, at the chrome tier; or an installed one, at what it was granted. */}
-            <div
-              style={{ display: 'contents' }}
-              data-we-app-chrome=""
-              ref={(el) =>
-                createEffect(() =>
-                  appEditing() ? el.setAttribute(EDIT_SURFACE_ATTR, '') : el.removeAttribute(EDIT_SURFACE_ATTR),
-                )
-              }
-            >
-              <Show when={appBag()} keyed>
-                {(bag) => <RenderSchema node={appSchema} stores={bag} registry={chromeComponentRegistry} />}
-              </Show>
-            </div>
-            <RenderSchema node={shellSchema} stores={chromeBag} registry={chromeComponentRegistry} />
-            {/* The lanes pushing the content aside at the window's edges. */}
-            <EdgeLanes />
-            {/* Every panel, drawn once here, inside these providers, and moved to its place. */}
-            <PanelHost />
+            <div ref={appLayer} style={{ display: 'contents' }}>
+              {/* The app — WE's own, at the chrome tier; or an installed one, at what it was granted. */}
+              <div
+                style={{ display: 'contents' }}
+                data-we-app-chrome=""
+                ref={(el) =>
+                  createEffect(() =>
+                    appEditing() ? el.setAttribute(EDIT_SURFACE_ATTR, '') : el.removeAttribute(EDIT_SURFACE_ATTR),
+                  )
+                }
+              >
+                <Show when={appBag()} keyed>
+                  {(bag) => <RenderSchema node={appSchema} stores={bag} registry={chromeComponentRegistry} />}
+                </Show>
+              </div>
+              <RenderSchema node={shellSchema} stores={chromeBag} registry={chromeComponentRegistry} />
+              {/* The lanes pushing the content aside at the window's edges. */}
+              <EdgeLanes />
+              {/* Every panel, drawn once here, inside these providers, and moved to its place. */}
+              <PanelHost />
 
-            {/* Router — keyed on the template ID *and* the resolved section list, since both decide what
+              {/* Router — keyed on the template ID *and* the resolved section list, since both decide what
            `buildRoutes` produces. Adding, removing or reordering a section remounts the space's
            content, which is the same trade template switching already makes: both are rare,
            deliberate acts, and a router whose route table changed underneath it is worse. */}
-            <Show when={routeKey()} keyed>
-              {(key) => (
-                <Router root={key === SPACE_GATE ? GateLayout : Layout}>
-                  {key === SPACE_GATE ? (
-                    <Route path="*" component={() => null} />
-                  ) : key === LOADING_SPACE_DATA ? (
-                    <Route
-                      path="*"
-                      component={() => RenderSchema({ node: loadingSpaceDataNode, stores: templateBag, registry })}
-                    />
-                  ) : key === CHOOSING_SPACE_TEMPLATE ? (
-                    <Route
-                      path="*"
-                      component={() => RenderSchema({ node: choosingSpaceTemplateNode, stores: templateBag, registry })}
-                    />
-                  ) : (
-                    [
-                      buildRoutes(templateBag, routesWithViews()),
+              <Show when={routeKey()} keyed>
+                {(key) => (
+                  <Router root={key === SPACE_GATE ? GateLayout : Layout}>
+                    {key === SPACE_GATE ? (
+                      <Route path="*" component={() => null} />
+                    ) : key === LOADING_SPACE_DATA ? (
+                      <Route
+                        path="*"
+                        component={() => RenderSchema({ node: loadingSpaceDataNode, stores: templateBag, registry })}
+                      />
+                    ) : key === CHOOSING_SPACE_TEMPLATE ? (
                       <Route
                         path="*"
                         component={() =>
-                          routesWithViews().length
-                            ? RenderSchema({ node: notFoundNode, stores: templateBag, registry })
-                            : null
+                          RenderSchema({ node: choosingSpaceTemplateNode, stores: templateBag, registry })
                         }
-                      />,
-                    ]
-                  )}
-                </Router>
-              )}
-            </Show>
+                      />
+                    ) : (
+                      [
+                        buildRoutes(templateBag, routesWithViews()),
+                        <Route
+                          path="*"
+                          component={() =>
+                            routesWithViews().length
+                              ? RenderSchema({ node: notFoundNode, stores: templateBag, registry })
+                              : null
+                          }
+                        />,
+                      ]
+                    )}
+                  </Router>
+                )}
+              </Show>
 
-            {/* Persistent app iframes (e.g. Flux) — stable, never remounts. Rendered after the
+              {/* Persistent app iframes (e.g. Flux) — stable, never remounts. Rendered after the
            keyed Router (both are DOM order stacking, so this preserves the original
            on-top-of-template paint order) so switching templates doesn't reload embedded apps. */}
-            <PersistentAppFrames stores={stores} />
-          </div>
+              <PersistentAppFrames stores={stores} />
+            </div>
 
-          {/* The host's safety prompts — see `promptSchema`. Last, so a prompt mounting in the same
+            {/* The host's safety prompts — see `promptSchema`. Last, so a prompt mounting in the same
            frame as anything above it still enters the top layer after it. */}
-          <div ref={promptLayer} data-we-host-prompts style={{ display: 'contents' }}>
-            <RenderSchema node={promptSchema} stores={chromeBag} registry={chromeComponentRegistry} />
-          </div>
-        </VisualEditorProvider>
+            <div ref={promptLayer} data-we-host-prompts style={{ display: 'contents' }}>
+              <RenderSchema node={promptSchema} stores={chromeBag} registry={chromeComponentRegistry} />
+            </div>
+          </VisualEditorProvider>
+        </RecordFormHostContext.Provider>
       </BlockDisplayOverrides>
     </BlockHostProvider>
   );

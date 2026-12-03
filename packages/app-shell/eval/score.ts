@@ -64,8 +64,9 @@ export function scoreCase(
     A session now works on a compacted tree, so `result.schema` carries `$defs` and the `$ref`
     nodes standing for them — and a case's check walks the tree looking for what it asked for. Left
     compacted, a check would look straight at a reference and find nothing, and every case would
-    fail for a reason that has nothing to do with the model. `EditorStore.accept` expands before
-    storing for the same reason; this is the same step, so the thing judged is the thing kept.
+    fail for a reason that has nothing to do with the model. The editing session's `accept`
+    expands before storing for the same reason; this is the same step, so the thing judged is the
+    thing kept.
   */
   const final = stripNodeIds(expandDefinitions(structuredClone(result.schema)));
   const errors = validationErrors(final, context, start);

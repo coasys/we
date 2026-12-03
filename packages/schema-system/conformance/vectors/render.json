@@ -4952,6 +4952,211 @@
       ]
     },
     {
+      "id": "render.local.validation-keyed",
+      "note": "error() and valid() with a key judge one key of an object local by the rules passed, once the field is touched",
+      "template": {
+        "type": "Column",
+        "$localState": {
+          "values": {
+            "type": "object",
+            "initial": {
+              "name": "",
+              "count": 1
+            }
+          }
+        },
+        "children": [
+          {
+            "type": "input",
+            "props": {
+              "data-case": "name",
+              "onInput": {
+                "$setLocal": "values",
+                "value": {
+                  "$": "put(local.values, 'name', event.target.value)"
+                }
+              }
+            }
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "data-case": "save",
+              "onClick": [
+                {
+                  "$touch": "values"
+                },
+                {
+                  "$if": {
+                    "condition": {
+                      "$": "valid('values', 'name', [{ rule: 'required', message: 'Name is required.' }]) && valid('values', 'count', [{ rule: 'min', value: 0 }])"
+                    },
+                    "then": {
+                      "$invoke": "act.save",
+                      "args": [
+                        {
+                          "$": "local.values"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "children": ["save"]
+          },
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "'error:' + error('values', 'name', [{ rule: 'required', message: 'Name is required.' }]) + ' count:' + error('values', 'count', [{ rule: 'min', value: 0 }])"
+              }
+            ]
+          }
+        ]
+      },
+      "actions": {
+        "act.save": {
+          "returns": null
+        }
+      },
+      "steps": [
+        {
+          "op": "click",
+          "target": "save"
+        },
+        {
+          "op": "input",
+          "target": "name",
+          "value": "Ann"
+        },
+        {
+          "op": "click",
+          "target": "save"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "input",
+                  "props": {
+                    "data-case": "name"
+                  }
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "save"
+                  },
+                  "children": ["save"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["error: count:"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "input",
+                  "props": {
+                    "data-case": "name"
+                  }
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "save"
+                  },
+                  "children": ["save"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["error:Name is required. count:"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "input",
+                  "props": {
+                    "data-case": "name"
+                  }
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "save"
+                  },
+                  "children": ["save"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["error: count:"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "input",
+                  "props": {
+                    "data-case": "name"
+                  }
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "save"
+                  },
+                  "children": ["save"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["error: count:"]
+                }
+              ]
+            }
+          ],
+          "actions": [
+            {
+              "call": "act.save",
+              "args": [
+                {
+                  "count": 1,
+                  "name": "Ann"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "render.local.validation",
       "note": "error() shows a rule’s message once the field is touched; formValid() is every rule passing",
       "template": {
@@ -6748,8 +6953,8 @@
       ]
     },
     {
-      "id": "render.handler.reset-local-not-scope",
-      "note": "$resetLocal naming anything but $scope resets nothing (and a validator refuses it)",
+      "id": "render.handler.reset-local-field",
+      "note": "$resetLocal naming a field puts that field back to its initial and leaves the others",
       "template": {
         "type": "Column",
         "$localState": {
@@ -6888,12 +7093,207 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["a1 9"]
+                  "children": ["a0 9"]
                 }
               ]
             }
           ],
           "actions": []
+        }
+      ]
+    },
+    {
+      "id": "render.handler.reset-local-field-touched",
+      "note": "$resetLocal naming a field reaches it in an enclosing scope, clears its touched flag and drops its URL parameter",
+      "template": {
+        "type": "Column",
+        "$localState": {
+          "name": {
+            "type": "string",
+            "initial": "",
+            "syncParam": "name",
+            "validate": [
+              {
+                "rule": "minLength",
+                "value": 3,
+                "message": "Too short"
+              }
+            ]
+          },
+          "other": {
+            "type": "string",
+            "initial": "kept",
+            "syncParam": "other"
+          }
+        },
+        "children": [
+          {
+            "type": "Column",
+            "$localState": {
+              "inner": {
+                "type": "number",
+                "initial": 0
+              }
+            },
+            "children": [
+              {
+                "type": "we-button",
+                "props": {
+                  "data-case": "fill",
+                  "onClick": [
+                    {
+                      "$setLocal": "name",
+                      "value": "Ab"
+                    },
+                    {
+                      "$setLocal": "other",
+                      "value": "changed"
+                    },
+                    {
+                      "$touch": "name"
+                    }
+                  ]
+                },
+                "children": ["fill"]
+              },
+              {
+                "type": "we-button",
+                "props": {
+                  "data-case": "reset",
+                  "onClick": {
+                    "$resetLocal": "name"
+                  }
+                },
+                "children": ["reset"]
+              },
+              {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "'[' + error('name') + '] ' + touched('name') + ' ' + local.other"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "click",
+          "target": "fill"
+        },
+        {
+          "op": "click",
+          "target": "reset"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "data-case": "fill"
+                      },
+                      "children": ["fill"]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "data-case": "reset"
+                      },
+                      "children": ["reset"]
+                    },
+                    {
+                      "type": "we-text",
+                      "children": ["[] false kept"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "data-case": "fill"
+                      },
+                      "children": ["fill"]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "data-case": "reset"
+                      },
+                      "children": ["reset"]
+                    },
+                    {
+                      "type": "we-text",
+                      "children": ["[Too short] true changed"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "params": {
+            "name": "Ab",
+            "other": "changed"
+          }
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "data-case": "fill"
+                      },
+                      "children": ["fill"]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "data-case": "reset"
+                      },
+                      "children": ["reset"]
+                    },
+                    {
+                      "type": "we-text",
+                      "children": ["[] false changed"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "params": {
+            "other": "changed"
+          }
         }
       ]
     },
@@ -8252,6 +8652,201 @@
           ],
           "actions": [],
           "queries": 2
+        }
+      ]
+    },
+    {
+      "id": "render.routes.leave-guard",
+      "note": "a mounted node's leaveGuard is held while it is mounted and active while `when` is truthy, read in its own scope; leaving its route lets it go",
+      "template": {
+        "type": "Column",
+        "leaveGuard": {
+          "when": {
+            "$": "app.uploading"
+          }
+        },
+        "children": [
+          {
+            "type": "$routes"
+          }
+        ],
+        "routes": [
+          {
+            "path": "/",
+            "type": "Column",
+            "$localState": {
+              "draft": {
+                "type": "string",
+                "initial": ""
+              }
+            },
+            "leaveGuard": {
+              "when": {
+                "$": "local.draft != ''"
+              },
+              "message": "Your note is not saved."
+            },
+            "children": [
+              {
+                "type": "input",
+                "props": {
+                  "data-case": "draft",
+                  "onInput": {
+                    "$setLocal": "draft",
+                    "value": {
+                      "$": "event.target.value"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "path": "/elsewhere",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["elsewhere"]
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "app": {
+          "uploading": false
+        }
+      },
+      "steps": [
+        {
+          "op": "input",
+          "target": "draft",
+          "value": "half a thought"
+        },
+        {
+          "op": "data",
+          "store": "app",
+          "member": "uploading",
+          "value": true
+        },
+        {
+          "op": "navigate",
+          "to": "/elsewhere"
+        },
+        {
+          "op": "data",
+          "store": "app",
+          "member": "uploading",
+          "value": false
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "input",
+                      "props": {
+                        "data-case": "draft"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "input",
+                      "props": {
+                        "data-case": "draft"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": ["Your note is not saved."]
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "input",
+                      "props": {
+                        "data-case": "draft"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": [null, "Your note is not saved."]
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["elsewhere"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": [null]
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["elsewhere"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "actions": [],
+          "leaving": []
         }
       ]
     }

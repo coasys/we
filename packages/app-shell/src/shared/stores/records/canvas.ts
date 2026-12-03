@@ -1,28 +1,24 @@
 /**
- * The record store's canvas: where each card sits and how it looks, a connection's route on one canvas,
- * cards taken off and records deleted — each drawn before it lands, and each but the delete undoable.
+ * What is left of the record store's canvas: a card composed onto a canvas, a connection's route on
+ * one canvas and its ends, a kind's colour, records deleted, and the writes a tree drop makes.
  *
  * **Placement is membership.** A record is on a canvas because a `Placement` parented to the canvas
  * names it, with its coordinate and its presentation beside it — facts about the pair, not the record,
- * so the same record on two canvases sits and looks differently on each. Every write here is a declared
- * operation over those rows (`core.placeCard` …), drawn before it lands as the host draws every one;
- * the undo stays here. A preview is an invocation too (`core.editRecord` with `preview`), drawn into
- * this part's own preview layer, which the canvas's reads lay over theirs and nothing else reads.
+ * so the same record on two canvases sits and looks differently on each. A template moves, sizes,
+ * styles and takes off cards itself, through the canvas operations (`core.placeCards`,
+ * `core.styleCards`, `core.clearPlacements`), remembered under the canvas's key in the `history`
+ * contract. What stays here is what a template cannot do that way yet.
  *
- * **Undo is this agent's own forward writes**, scoped to the canvas on screen (`@we/history`): a move,
- * a resize, a colour, a card taken off. Each entry replays as a new write guarded by what it expects to
- * find, so a peer's change in between is left alone.
- */
+ * **The undo here is a tree drop's**, scoped to the canvas on screen (`@we/history`'s single stack):
+ * the tree part records into it until its drops are operations too. */
 import { type ContentInput, planPost } from '@we/block-shared';
 import { COMPOSE_CARD_POST, EdgeRoute, Placement, type PreviewLayer } from '@we/entities';
-import { PLACEMENT_UNSET, resolvePlacement } from '@we/graph-expanders';
+import { PLACEMENT_UNSET } from '@we/graph-expanders';
 import { createHistory, type History } from '@we/history';
 
 import {
-  cardStyleValue,
   colorValue,
   drawnAmong,
-  placementFieldsOf,
   type PlacementRow,
   sameSpot,
   type Spot,
@@ -37,33 +33,21 @@ import type { RecordConnections } from './connections';
 import { canvasChildren, entityNamed, type RecordContext, RELATIONSHIP } from './context';
 
 export interface RecordCanvasDeps extends RecordContext {
-  connections: Pick<RecordConnections, 'keyFor'>;
+  connections: Pick<RecordConnections, 'titlesFor'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
 }
 
-/** One card's presentation before and after a gesture — what an undo of it replays. */
-export type StyleChange = { nodeId: string; before: Record<string, unknown>; after: Record<string, unknown> };
-
-/** One card's move, with where it came from — `from` is null for a card that was not on the canvas. */
-type CardMove = { recordId: string; recordType: string; from: Spot | null; to: Spot };
-
 export interface RecordCanvas extends Pick<
   RecordStore,
   | 'createCardOnCanvas'
-  | 'placeOnCanvas'
-  | 'dragOnCanvas'
-  | 'removeFromCanvas'
   | 'deleteRecords'
   | 'canvasHistory'
   | 'undoCanvas'
   | 'redoCanvas'
-  | 'previewCardStyle'
-  | 'resizeOnCanvas'
   | 'anchorOnCanvas'
   | 'rerouteOnCanvas'
   | 'retargetOnCanvas'
-  | 'setCardStyle'
   | 'setTypeColor'
 > {
   /** What this agent has done to the canvas on screen — for a part whose gestures are undoable too. */
@@ -198,7 +182,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
     if (!dataset || !canvas || !nodeId) return null;
 
     try {
-      const { drawn: already, duplicates } = await drawnPlacement(dataset.handle, canvas, nodeId);
+      const { drawn: already } = await drawnPlacement(dataset.handle, canvas, nodeId);
       const before = already ? spotOf(already) : null;
 
       if (expect !== undefined) {
@@ -206,10 +190,11 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         if (!matches) return null;
       }
 
-      // Edited where the canvas draws one, made where it has none, and its duplicates gone, together.
+      // Edited where the canvas draws one, made where it has none, and its duplicates gone, together:
+      // the operation finds the placement the canvas draws itself.
       const moved = await runOp<{ from: Record<string, unknown> | null }>(
         'core.placeCard',
-        { canvas, node: nodeId, nodeType, fields: { x, y }, placement: already?.id, duplicates },
+        { canvas, node: nodeId, nodeType, fields: { x, y } },
         dataset.handle,
       );
       return { from: moved.from ? spotOf(moved.from) : null, to: { x, y } };
@@ -218,108 +203,6 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       toasts.error('Could not save that position.');
       return null;
     }
-  }
-
-  /** Replay a set of moves in one direction, skipping any card a peer has moved since. */
-  async function replayMoves(canvas: string, moves: CardMove[], direction: 'undo' | 'redo'): Promise<void> {
-    for (const move of moves) {
-      const [expect, at] = direction === 'undo' ? [move.to, move.from] : [move.from, move.to];
-      // A card that was not on the canvas before goes back to not being on it — the undo of
-      // "something was dropped here" is not a placement at the origin.
-      if (at) await writePlacement(canvas, move.recordId, move.recordType, at.x, at.y, expect);
-      else await clearPlacement(canvas, move.recordId, expect ?? undefined);
-    }
-  }
-
-  /**
-   * Record a gesture's moves as one undoable act.
-   *
-   * One entry however many cards moved: twelve dragged together have to come back on one press.
-   * Nothing is recorded for a gesture that moved nothing, so a drag the data refused does not leave
-   * an entry whose undo would do nothing either.
-   */
-  function rememberMoves(canvas: string, moves: CardMove[]): void {
-    if (!canvas || !moves.length) return;
-    history.push({
-      scope: canvas,
-      label: moves.length > 1 ? `move ${moves.length} cards` : 'move card',
-      undo: () => replayMoves(canvas, moves, 'undo'),
-      redo: () => replayMoves(canvas, moves, 'redo'),
-    });
-  }
-
-  /**
-   * Record a presentation gesture as one undoable act.
-   *
-   * Shared by every write that lands on a placement's *look* rather than its position — a colour, a
-   * shape, a content scale, a resize — so each of them is undoable by existing rather than by
-   * remembering to say so. `resizeOnCanvas` was the one that had not.
-   */
-  function rememberStyle(canvas: string, changes: StyleChange[], label: string): void {
-    if (!canvas || !changes.length) return;
-    history.push({
-      scope: canvas,
-      label,
-      undo: async () => {
-        for (const change of changes) await stylePlacement(canvas, change.nodeId, change.before, change.after);
-      },
-      redo: async () => {
-        for (const change of changes) await stylePlacement(canvas, change.nodeId, change.after, change.before);
-      },
-    });
-  }
-
-  async function placeOnCanvas(canvas: string, nodeId: string, nodeType: string, x: number, y: number): Promise<void> {
-    const moved = await writePlacement(canvas, nodeId, nodeType, x, y);
-    if (moved) rememberMoves(canvas, [{ recordId: nodeId, recordType: nodeType, ...moved }]);
-  }
-
-  /**
-   * One drag, written: every card that travelled, and whatever a fold was holding.
-   *
-   * Sequential rather than in parallel, and that is deliberate. Each placement is a read-then-write
-   * against the same canvas's children, so issuing them together would have every one of them read
-   * the state before any of the others wrote — which is exactly how a canvas ends up with two
-   * placements for one card. A drag holds a handful of cards, so the cost is a handful of round
-   * trips on a gesture that happens when somebody lets go of a mouse.
-   *
-   * A carried card whose write fails leaves the rest where they were dropped and that card where it
-   * was; `writePlacement` says so once per failure. Better than the alternative of unwinding the
-   * lot, which would move cards back out from under the reader's cursor.
-   *
-   * **One history entry for the whole gesture.** Twelve cards dragged as one have to come back as
-   * one press — a stack that recorded them separately would need twelve, which is not undo, it is
-   * counting.
-   */
-  async function dragOnCanvas(
-    canvas: string,
-    payload: {
-      recordId?: string;
-      recordType?: string;
-      x: number;
-      y: number;
-      opened?: boolean;
-      carried?: { recordId: string; recordType: string; x: number; y: number }[];
-    },
-  ): Promise<void> {
-    if (!payload?.recordId || !payload.recordType) return;
-    /*
-      A card only an opening put here — a note's blocks, opened out of it — is moved and not written.
-      A placement is the canvas's membership, so writing one made the card a member in its own right:
-      it stayed on the canvas when the note closed, cut off from it, and came back on every load.
-    */
-    if (payload.opened) return;
-    const cards = [
-      { recordId: payload.recordId, recordType: payload.recordType, x: payload.x, y: payload.y },
-      ...(payload.carried ?? []).filter((card) => card?.recordId && card.recordType),
-    ];
-
-    const moves: CardMove[] = [];
-    for (const card of cards) {
-      const moved = await writePlacement(canvas, card.recordId, card.recordType, card.x, card.y);
-      if (moved) moves.push({ recordId: card.recordId, recordType: card.recordType, ...moved });
-    }
-    rememberMoves(canvas, moves);
   }
 
   /**
@@ -370,12 +253,10 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         draws the write itself: the card goes from the preview to the prediction with no frame of the
         old look between them, on every placement of it.
       */
-      await runOp(
-        'core.placeCard',
-        { canvas, node: nodeId, fields: patch, placement: already.id, duplicates, create: false },
-        dataset.handle,
-        { replacesPreview: previewed([already.id, ...duplicates]), previews: canvasPreviews },
-      );
+      await runOp('core.placeCard', { canvas, node: nodeId, fields: patch, create: false }, dataset.handle, {
+        replacesPreview: previewed([already.id, ...duplicates]),
+        previews: canvasPreviews,
+      });
       return before;
     } catch (error) {
       // Nothing was written, so nothing previewed of it stays drawn as though it had been.
@@ -496,14 +377,14 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       const to = { id: event.nodeId, type: event.nodeType };
       if (moved) {
         // The end, its type and the key, as one write — `core.retargetConnection`.
-        const key = other.id
+        const titles = other.id
           ? event.end === 'source'
-            ? await connections.keyFor(dataset.handle, to, other, record.label)
-            : await connections.keyFor(dataset.handle, other, to, record.label)
-          : undefined;
+            ? await connections.titlesFor(dataset.handle, to, other)
+            : await connections.titlesFor(dataset.handle, other, to)
+          : {};
         await runOp(
           'core.retargetConnection',
-          { connection: event.recordId, end: event.end, node: event.nodeId, nodeType: event.nodeType, key },
+          { connection: event.recordId, end: event.end, node: event.nodeId, nodeType: event.nodeType, ...titles },
           dataset.handle,
         );
       } else {
@@ -571,89 +452,11 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
     }
   }
 
-  async function resizeOnCanvas(canvas: string, payload: unknown): Promise<void> {
-    const event = (payload ?? {}) as { recordId?: string; width?: number; height?: number; x?: number; y?: number };
-    if (!event.recordId || !event.width || !event.height) return;
-    // Position travels with the size. Resizing from one edge anchors the other, and a card drawn
-    // from its centre has to move that centre to hold an edge still — so writing only the size would
-    // slide the card sideways by half the change every time.
-    const after = {
-      width: Math.round(event.width),
-      height: Math.round(event.height),
-      ...(typeof event.x === 'number' ? { x: Math.round(event.x) } : {}),
-      ...(typeof event.y === 'number' ? { y: Math.round(event.y) } : {}),
-    };
-    const before = await stylePlacement(canvas, event.recordId, after);
-    // Undoable like every other placement write. It was not, which is the sort of gap that only
-    // shows up as "undo does not cover the thing I just did" — the four fields go back together.
-    if (before) rememberStyle(canvas, [{ nodeId: event.recordId, before, after }], 'resize card');
-  }
-
-  /** One presentation field as a placement holds it — see `cardStyleValue` — warning about one a card lacks. */
-  function styleValue(field: string, value: unknown): string | number | undefined {
-    const scalar = cardStyleValue(field, value);
-    if (scalar === undefined) console.warn(`RecordStore: "${field}" is not a card presentation property`);
-    return scalar;
-  }
-
   /** The placements of a card this host's reads hold — on any canvas, since a preview shows on every one. */
   function placementsOf(handle: unknown, nodeId: string): string[] {
     return [
       ...new Set(deps.operations.predictions.heldRows('Placement', handle, { node: nodeId }).map((row) => row.id)),
     ];
-  }
-
-  /**
-   * Draw a presentation field on cards as though it were written, writing nothing — a colour under
-   * the pointer in a picker.
-   *
-   * A preview of `core.editRecord` on each placement of the card the canvas holds, so every placement
-   * of it shows the look, through the same reads a real write reaches. Previews are drawn into this
-   * part's layer, which only the canvas's reads draw (`canvasPreviews`): a card elsewhere, a template's
-   * own read and the speculation of a real write all read the look as it is. One preview per placement
-   * and field, so the next preview of that field replaces the last; `setCardStyle` replaces them with
-   * its write, and the backstop retires one nothing ever does.
-   */
-  function previewCardStyle(node: string | string[], field: string, value: unknown): void {
-    const scalar = styleValue(field, value);
-    const dataset = datasetStore.currentDataset();
-    const invoker = sessionStore.me()?.did;
-    if (scalar === undefined || !dataset || !invoker) return;
-    for (const nodeId of (Array.isArray(node) ? node : [node]).filter(Boolean)) {
-      for (const id of placementsOf(dataset.handle, nodeId)) {
-        void deps.operations.invoke(
-          'core.editRecord',
-          { entity: 'Placement', id, fields: { [field]: scalar } },
-          { dataset: dataset.handle, invoker, preview: { key: styleKey(id, field) }, previews: canvasPreviews },
-        );
-      }
-    }
-  }
-
-  /**
-   * Set one presentation property on one card — or on a whole selection.
-   *
-   * A list rather than a second action named for the plural, the same choice `removeFromCanvas`
-   * makes: one card is not a special case of several, and a template holding a selection should not
-   * have to find a different action to hand it to.
-   *
-   * One history entry for the gesture, holding each card's own previous value — so undoing a colour
-   * applied to nine cards puts nine different colours back rather than one.
-   */
-  async function setCardStyle(canvas: string, node: string | string[], field: string, value: unknown): Promise<void> {
-    const scalar = styleValue(field, value);
-    if (scalar === undefined) return;
-    const nodeIds = (Array.isArray(node) ? node : [node]).filter(Boolean);
-    if (!nodeIds.length) return;
-
-    const after = { [field]: scalar };
-    const changed: StyleChange[] = [];
-    for (const nodeId of nodeIds) {
-      const before = await stylePlacement(canvas, nodeId, after);
-      // `undefined` is a write that did not happen — an unplaced card, or one the write failed for.
-      if (before) changed.push({ nodeId, before, after });
-    }
-    rememberStyle(canvas, changed, changed.length > 1 ? `restyle ${changed.length} cards` : 'restyle card');
   }
 
   async function setTypeColor(canvas: string, nodeType: string, color: unknown): Promise<void> {
@@ -677,102 +480,6 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       console.error('RecordStore: colouring a type on a canvas failed', error);
       toasts.error('Could not save that colour.');
     }
-  }
-
-  /**
-   * Take one card off a canvas, answering with everything it was wearing.
-   *
-   * The whole row rather than its coordinate, because the undo has to put the card back as it was —
-   * its size, colour, shape and stacking live on the placement too, and a restore that returned a
-   * card to the right spot stripped of its presentation is a worse outcome than not offering the
-   * undo at all.
-   *
-   * `expect` refuses where the card has moved since, the same guard `writePlacement` carries.
-   */
-  async function clearPlacement(canvas: string, nodeId: string, expect?: Spot): Promise<PlacementRow | null> {
-    const dataset = datasetStore.currentDataset();
-    if (!dataset || !canvas || !nodeId) return null;
-    try {
-      const existing = (await Placement.findAll(dataset.handle, {
-        parent: canvasChildren(canvas),
-      })) as unknown as PlacementRow[];
-      const rows = existing.filter((placement) => placement.node === nodeId);
-      if (!rows.length) return null;
-
-      const drawn = resolvePlacement(rows) ?? rows[0];
-      if (expect && !sameSpot(spotOf(drawn), expect)) return null;
-
-      // Every placement for this node, not the first: a duplicate should not survive the removal and
-      // silently put the thing back on the canvas at the next refresh.
-      await runOp('core.clearPlacements', { placements: rows.map((row) => row.id) }, dataset.handle);
-      return drawn;
-    } catch (error) {
-      console.error('RecordStore: removing a record from a canvas failed', error);
-      toasts.error('Could not remove that.');
-      return null;
-    }
-  }
-
-  /**
-   * Put a card back exactly as it came off — position, size, colour, shape, stacking — from the row
-   * `clearPlacement` answered with (`placementFieldsOf`). A fresh record, so it carries a new id:
-   * nothing points at a placement, so there is nothing for that to break — which is exactly why *this*
-   * is reversible where deleting a record is not.
-   */
-  async function restorePlacement(canvas: string, nodeId: string, row: PlacementRow): Promise<void> {
-    const dataset = datasetStore.currentDataset();
-    if (!dataset) return;
-    try {
-      /*
-        Not if somebody has already put it back.
-
-        The guard the other replays make, in the only shape this one can take: there is no stored
-        value to compare against, so the question is whether a placement exists at all. A peer who
-        dragged the card back on has a position of their own, and a second placement beside it would
-        be two rows disagreeing about where the card is.
-      */
-      if ((await drawnPlacement(dataset.handle, canvas, nodeId)).drawn) return;
-      await runOp('core.placeCard', { canvas, node: nodeId, fields: placementFieldsOf(row) }, dataset.handle);
-    } catch (error) {
-      console.error('RecordStore: putting a card back on a canvas failed', error);
-      toasts.error('Could not put that back.');
-    }
-  }
-
-  /**
-   * Take a card — or a whole selection — off a canvas, leaving the records themselves alone.
-   *
-   * One action for one and for many rather than a second named for the plural: the argument is the
-   * only thing that differs, a selection of one is not a special case, and a template that has a
-   * list in hand should not have to find a different action to pass it to.
-   *
-   * Reversible, and deliberately the thing the Delete key does. Tidying a canvas is what a
-   * rubber-band selection is nearly always for, and "remove these from here" is a decision about an
-   * arrangement that somebody can take back — where deleting the records is a decision about a
-   * community's content that nobody can.
-   */
-  async function removeFromCanvas(canvas: string, node: string | string[]): Promise<void> {
-    const nodeIds = (Array.isArray(node) ? node : [node]).filter(Boolean);
-    if (!canvas || !nodeIds.length) return;
-
-    const removed: { nodeId: string; row: PlacementRow }[] = [];
-    for (const nodeId of nodeIds) {
-      const row = await clearPlacement(canvas, nodeId);
-      if (row) removed.push({ nodeId, row });
-    }
-    if (!removed.length) return;
-
-    history.push({
-      scope: canvas,
-      label: removed.length > 1 ? `remove ${removed.length} cards` : 'remove card',
-      undo: async () => {
-        for (const { nodeId, row } of removed) await restorePlacement(canvas, nodeId, row);
-      },
-      redo: async () => {
-        // Where the undo put it back, so a card a peer has since moved is left where they put it.
-        for (const { nodeId, row } of removed) await clearPlacement(canvas, nodeId, spotOf(row));
-      },
-    });
   }
 
   /**
@@ -822,9 +529,6 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
 
   return {
     createCardOnCanvas,
-    placeOnCanvas,
-    dragOnCanvas,
-    removeFromCanvas,
     deleteRecords,
     canvasHistory: () => history.state(),
     /*
@@ -842,12 +546,9 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       history.scopeTo(canvas);
       await history.redo();
     },
-    previewCardStyle,
-    resizeOnCanvas,
     anchorOnCanvas,
     rerouteOnCanvas,
     retargetOnCanvas,
-    setCardStyle,
     setTypeColor,
     history,
     canvasPreviews,

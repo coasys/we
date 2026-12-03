@@ -37,6 +37,7 @@ import {
   FlipCard,
   Grid,
   ImageLightbox,
+  RecordForm,
   RerenderLog,
   Row,
   Search,
@@ -160,6 +161,8 @@ export const componentRegistry: ComponentRegistry = {
     the record page open here too.
   */
   ImageLightbox,
+  // A form for making any kind of record, drawn by the host over the template's own bag — see `RecordFormHost`.
+  RecordForm,
   Row,
   Search,
   Select,

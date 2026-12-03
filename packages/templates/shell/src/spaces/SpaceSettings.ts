@@ -84,7 +84,7 @@ export const spaceIdentity: SchemaNode = {
           props: { variant: 'footnote', color: 'text-faint' },
           children: [
             {
-              $: "space.isWeSpace ? space.kind == 'shared' ? 'Shared space' : 'Personal space' : space.loading ? 'Loading…' : `Joined dataset — not yet a ${appearance.brand.name} space`",
+              $: "space.kind != 'foreign' ? space.kind == 'shared' ? 'Shared space' : 'Personal space' : space.loading ? 'Loading…' : `Joined dataset — not yet a ${appearance.brand.name} space`",
             },
           ],
         },
@@ -453,10 +453,16 @@ const moduleStatus: SchemaNode = {
  * nothing a link could reach. Shown rather than hidden behind the copy button, because a link is
  * something people also read out, screenshot, or paste somewhere the clipboard cannot follow.
  */
+/**
+ * How the space is reached from outside, off the space's row: `spaceStore.spaceInvites`, which only
+ * WE's own chrome is granted, so an app drawing a list of spaces is never handed every space's link.
+ */
+const INVITE = 'spaceStore.spaceInvites[space.id]';
+
 const shareSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'space.shareLink' },
+    condition: { $: `${INVITE}.shareLink` },
     then: {
       type: 'Column',
       props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
@@ -492,7 +498,7 @@ const shareSection: SchemaNode = {
                 bg: 'surface',
                 r: '200',
               },
-              children: [{ $: 'space.shareLink' }],
+              children: [{ $: `${INVITE}.shareLink` }],
             },
             {
               type: 'we-button',
@@ -513,7 +519,7 @@ const shareSection: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'space.guestLink' },
+            condition: { $: `${INVITE}.guestLink` },
             then: {
               type: 'Column',
               props: { gap: '100', mt: '200' },
@@ -542,7 +548,7 @@ const shareSection: SchemaNode = {
                         bg: 'surface',
                         r: '200',
                       },
-                      children: [{ $: 'space.guestLink' }],
+                      children: [{ $: `${INVITE}.guestLink` }],
                     },
                     {
                       type: 'we-button',
@@ -568,7 +574,7 @@ const shareSection: SchemaNode = {
     else: {
       type: '$if',
       props: {
-        condition: { $: 'space.sharing' },
+        condition: { $: `${INVITE}.sharing` },
         then: {
           type: 'Column',
           props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
@@ -578,18 +584,18 @@ const shareSection: SchemaNode = {
               type: 'we-text',
               props: {
                 variant: 'footnote',
-                color: { $: "space.sharing == 'failed' ? 'danger-text' : 'text-faint'" },
+                color: { $: `${INVITE}.sharing == 'failed' ? 'danger-text' : 'text-faint'` },
               },
               children: [
                 {
-                  $: "space.sharing == 'failed' ? `Could not share this space: ${space.shareError}` : 'Sharing this space. Its link appears here when it is ready.'",
+                  $: `${INVITE}.sharing == 'failed' ? 'Could not share this space: ' + ${INVITE}.shareError : 'Sharing this space. Its link appears here when it is ready.'`,
                 },
               ],
             },
             {
               type: '$if',
               props: {
-                condition: { $: "space.sharing == 'failed'" },
+                condition: { $: `${INVITE}.sharing == 'failed'` },
                 then: {
                   type: 'we-button',
                   props: {
@@ -1392,7 +1398,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
     /*
       The wrapper exists for one reason: the open tab must outlive the row.
 
-      `$each` renders through a reference-keyed `<For>`, and `spaceStore.spaceList` once built a
+      `$each` renders through a reference-keyed `<For>`, and the list of spaces once built a
       fresh object per row whenever the space changed — so a write to the space rebuilt this whole
       subtree. With the tab declared inside the loop, flicking a view or an extraction target
       destroyed the `$localState` holding it and re-created it at `'about'`. The rows now change in
@@ -1413,7 +1419,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
       {
         type: '$each',
         props: {
-          items: expr`filter(spaceStore.spaceList, { id: ${id} })`,
+          items: expr`filter(shell.spaces, { id: ${id}, kind: ['personal', 'shared', 'foreign'] })`,
           as: 'space',
         },
         children: [
@@ -1425,7 +1431,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
               {
                 type: '$if',
                 props: {
-                  condition: { $: 'space.isWeSpace' },
+                  condition: { $: "space.kind != 'foreign'" },
                   then: {
                     type: 'Column',
                     props: { gap: '400', width: '100%', ...fills },

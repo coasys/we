@@ -326,6 +326,51 @@
         "destructive": false
       },
       "permission": { "group": "reactions", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.delete-restorable",
+      "note": "a delete keeping what makes the record again is deleteRestorable, and not destructive",
+      "operation": {
+        "description": "A case.",
+        "steps": [{ "delete": { "entity": "Reaction", "id": { "$": "id" }, "inverse": { "fields": ["value"] } } }]
+      },
+      "summary": {
+        "entities": { "Reaction": ["deleteRestorable"] },
+        "categories": {},
+        "bulk": false,
+        "destructive": false
+      },
+      "permission": { "group": "reactions", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.delete-duplicate",
+      "note": "a delete of a checked duplicate is deleteDuplicate, and not destructive",
+      "operation": {
+        "description": "A case.",
+        "steps": [
+          {
+            "delete": {
+              "entity": "Item",
+              "id": { "$": "id" },
+              "duplicateOf": { "$": "card" },
+              "same": ["kind"],
+              "under": { "anchor": "Item", "via": "contents", "anchorId": { "$": "card" } }
+            }
+          }
+        ]
+      },
+      "summary": { "entities": { "Item": ["deleteDuplicate"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.detach",
+      "note": "a delete of a record checked to hold nothing is detach, and not destructive",
+      "operation": {
+        "description": "A case.",
+        "steps": [{ "delete": { "entity": "Item", "id": { "$": "id" }, "unanswered": ["contents"] } }]
+      },
+      "summary": { "entities": { "Item": ["detach"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     }
   ]
 }

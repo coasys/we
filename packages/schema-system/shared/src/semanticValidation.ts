@@ -753,6 +753,8 @@ function walkNode(
     });
   }
 
+  if ('leaveGuard' in n) checkLeaveGuard(n.leaveGuard, path, ctx, updateLocalScope(n, state), errors);
+
   const type = n.type as string | undefined;
   if (!type || typeof type !== 'string') {
     /**
@@ -1035,6 +1037,34 @@ function walkNode(
 
   // Walk children
   walkChildren(n, path, ctx, childState, errors);
+}
+
+/**
+ * A node's `leaveGuard`: `when` is read like a prop of the node, in its scope — so it may read the
+ * node's own `$localState`, which is the usual case (a form's draft) — and `message` is text. The
+ * shape is the schema's; what is checked here is what the expression reads.
+ */
+function checkLeaveGuard(
+  guard: unknown,
+  path: string,
+  ctx: ValidationContext,
+  state: WalkState,
+  errors: ValidationError[],
+): void {
+  const at = path ? `${path}.leaveGuard` : 'leaveGuard';
+  if (typeof guard !== 'object' || guard === null || Array.isArray(guard) || !('when' in guard)) {
+    errors.push({
+      path: at,
+      message: 'leaveGuard is { "when": <expression>, "message"?: <text> }: "when" says when there is work to lose.',
+      severity: 'error',
+    });
+    return;
+  }
+  const { when, message } = guard as { when: unknown; message?: unknown };
+  checkTokenValue(when, `${at}.when`, ctx, state, errors);
+  if (message !== undefined && typeof message !== 'string') {
+    errors.push({ path: `${at}.message`, message: 'leaveGuard.message is text.', severity: 'error' });
+  }
 }
 
 function walkOperatorNode(
@@ -2206,14 +2236,9 @@ function checkTokenValue(
     }
   }
 
-  // $resetLocal resets the whole scope: "$scope" is the only value, and a field name is refused
-  // rather than read as one, since the handler would reset everything else beside it.
-  if ('$resetLocal' in obj && obj.$resetLocal !== '$scope') {
-    errors.push({
-      path: `${path}.$resetLocal`,
-      message: `$resetLocal resets the whole enclosing scope and takes only "$scope", not ${JSON.stringify(obj.$resetLocal)}. To reset one field, $setLocal it to its initial.`,
-      severity: 'error',
-    });
+  // $resetLocal resets the whole scope ("$scope") or the one field it names, held to the fields in scope.
+  if ('$resetLocal' in obj && typeof obj.$resetLocal === 'string') {
+    checkLocalRef(obj.$resetLocal, `${path}.$resetLocal`, 'resetLocal', state, errors);
   }
 
   // Recurse into nested token objects ($if, $concat, $map, $eq, $ne, etc.)

@@ -659,7 +659,7 @@ describe('the workshop template’s call selection', () => {
     */
     expect(json).toContain(`{ type: 'manual', options: { size: { width: 180, height: 135 }`);
     expect(json).toContain(
-      `"$invoke":"recordStore.placeOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event.recordId"},{"$":"event.recordType"},{"$":"event.x"},{"$":"event.y"}]`,
+      `"$invoke":"ops.core.placeCard","args":[{"$":"{ canvas: (${SPACE_CANVAS_EXPR}), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }"}`,
     );
     // The calendar reads its events through the same filter the board does.
     expect(json).toContain(
@@ -733,13 +733,14 @@ describe('the workshop template’s call selection', () => {
     /*
       And the drop writes the connection rather than asking about it.
 
-      `connectNodesNow`, not `connectNodes` — the substring is why this asserts the whole action
-      path. The knowledge map keeps the form, where the claim is what the map is for; here the
-      arrangement is the work and a modal per line is a mode change in the middle of a spatial
-      gesture, on the one surface where every other gesture writes silently.
+      `ops.core.connectRecords` on the gesture itself, keyed by the two ends' titles, rather than the
+      record form opened on a link. The knowledge map keeps the form, where the claim is what the map
+      is for; here the arrangement is the work and a modal per line is a mode change in the middle of
+      a spatial gesture, on the one surface where every other gesture writes silently.
     */
-    expect(json).toContain('"$invoke":"recordStore.connectNodesNow"');
-    expect(json).not.toContain('"$invoke":"recordStore.connectNodes"');
+    expect(json).toContain('"$invoke":"ops.core.connectRecords"');
+    expect(json).toContain('sourceTitle: event.sourceLabel, targetTitle: event.targetLabel');
+    expect(json).not.toContain('{ link: { source: event.sourceId');
     /*
       With the new line selected, which is the half that makes it discoverable.
 
@@ -748,13 +749,12 @@ describe('the workshop template’s call selection', () => {
     */
     expect(json).toContain('{"$setLocal":"inspecting","value":{"$":"result"}}');
     /*
-      The record form is still here, and still needed: `createOnCanvas` opens a draft, and a draft
-      whose non-nullness mounts a modal needs something to mount it. The modal is placed by the
-      default template's graph view, and this template supplies its own canvas — so without it the
-      double-click completed, the store opened a form, and the screen showed nothing.
+      The record form is still here, and still needed: the chooser opens it on a kind, and the form
+      is held in this route's own locals — so without it the double-click completed, the chooser
+      closed, and the screen showed nothing.
     */
-    expect(json).toContain('recordStore.recordDraft');
-    expect(json).toContain('recordStore.saveRecord');
+    expect(json).toContain('"condition":{"$":"local.recordForm"}');
+    expect(json).toContain('"$invoke":"ops.core.createRecord"');
   });
 
   it('gives a drawn line a way to be removed, since nothing asks before it exists', () => {
@@ -855,9 +855,9 @@ describe('the workshop template’s call selection', () => {
 
     expect(json).toContain('"arrow-u-up-left"');
     expect(json).toContain('"arrow-u-up-right"');
-    expect(json).toContain('!recordStore.canvasHistory.canUndo');
+    expect(json).toContain(`!(history.of['canvas:' + (${SPACE_CANVAS_EXPR})].canUndo ?? false)`);
     // Disabled rather than hidden, and each says what it would put back.
-    expect(json).toContain('recordStore.canvasHistory.undoLabel');
+    expect(json).toContain(`history.of['canvas:' + (${SPACE_CANVAS_EXPR})].undoLabel`);
   });
 
   it('offers a connection’s kind where the line is read, not only where it was drawn', () => {
@@ -1503,9 +1503,9 @@ describe('the workshop’s key', () => {
     expect(canvas).toContain('"id":"cardShape","control":"shape"');
     expect(canvas).toContain('"id":"contentScale","control":"scale"');
     expect(canvas).toContain(
-      `"$invoke":"recordStore.setCardStyle","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event.recordId"},{"$":"event.action"},{"$":"event.value"}]`,
+      `"$invoke":"ops.core.styleCards","args":[{"$":"{ canvas: (${SPACE_CANVAS_EXPR}), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }"}`,
     );
-    expect(canvas).toContain('"$invoke":"recordStore.previewCardStyle"');
+    expect(canvas).toContain("{ preview: 'style ' + event.recordId + ' ' + event.action }");
     // Not on a suggestion, which offers the decision and nothing else.
     expect(canvas).toContain('"value":{"from":"data.canvasColor"},"when":{"data.pending":{"exists":false}}');
     // Picking a colour turns the lenses off, so the pick is visible.
@@ -1527,9 +1527,8 @@ describe('the workshop’s canvas', () => {
   it('asks what goes here on a double-click, and offers a note or any model the space can make', () => {
     /*
       One gesture for every kind. A note goes through the composer, which is how a document is
-      authored; a record goes through the generic form, opened by `createOnCanvas` — which remembers
-      the canvas and the point — and then switched to the chosen model, since the first opens on
-      whichever is offered first. Nothing is written until the form is submitted.
+      authored; a record goes through the record form, opened on the chosen kind and aimed at the
+      canvas and the point. Nothing is written until the form is submitted.
     */
     expect(canvas).toContain("'canvas-double-click'");
     // Only with a call on screen: every choice writes against it, so without one the chooser offered
@@ -1545,12 +1544,12 @@ describe('the workshop’s canvas', () => {
     );
     // Back from the form or the composer reopens this chooser — and not for a drawn connection. In
     // the modal's top-left corner, not in the title's line.
-    expect(canvas).toContain('"condition":{"$":"!recordStore.pendingLink"}');
+    expect(canvas).toContain('"condition":{"$":"!local.recordForm.link"}');
     expect(canvas).toContain('"slot":"start-button"');
     // No model picker in the form: the kind was just chosen.
     expect(canvas).not.toContain('"label":"Entity"');
     // A pin rather than two number boxes, for anything with a latitude and a longitude.
-    expect(canvas).toContain('"$invoke":"recordStore.setRecordPlace"');
+    expect(canvas).toContain('placedValues({ form: local.recordModel');
     expect(canvas.split('{"$setLocal":"chooserOpen","value":true}').length - 1).toBeGreaterThanOrEqual(3);
     expect(canvas).toContain(
       `"condition":{"$":"kind.via == 'composer'"},"then":{"$setLocal":"newNoteOpen","value":true}`,
@@ -1558,9 +1557,8 @@ describe('the workshop’s canvas', () => {
     // A collection is called a note here; its description says it is a document of blocks.
     expect(canvas).toContain("(kind.via == 'composer' ? 'Note' : kind.label)");
     expect(canvas).toContain(
-      `"$invoke":"recordStore.createOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"local.newAt.x"},{"$":"local.newAt.y"}]`,
+      `{"$setLocal":"recordForm","merge":{"entity":{"$":"kind.value"},"canvas":{"$":"${SPACE_CANVAS_EXPR}"},"at":{"$":"local.newAt"}}}`,
     );
-    expect(canvas).toContain('"$invoke":"recordStore.setRecordEntity","args":[{"$":"kind.value"}]');
     expect(canvas).toContain('"$invoke":"recordStore.createCardOnCanvas"');
     expect(canvas).toContain('"at":{"$":"local.newAt"}');
   });
@@ -1597,7 +1595,7 @@ describe('the workshop’s canvas', () => {
     expect(inspector).toContain(
       '"$invoke":"recordStore.updateRecordField","args":[{"$":"navigation.params.cardType"},{"$":"navigation.params.card"},{"$":"field.name"},{"$":"event.detail"}]',
     );
-    expect(inspector).not.toContain('saveRecord');
+    expect(inspector).not.toContain('ops.core.createRecord');
     /*
       Typed controls commit on change, never on input — a keystroke is not a write to a record
       everybody else is reading.
@@ -2126,8 +2124,8 @@ describe('folding a card on the canvas', () => {
       values out of the payload would silently drop every carried card and unfolding in a corner
       would scatter them back.
     */
-    expect(canvas).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
-    expect(canvas).toContain('{"$":"event"}]');
+    expect(canvas).toContain('"$invoke":"ops.core.placeCards"');
+    expect(canvas).toContain('cards: event.cards.map(c, { node: c.recordId, nodeType: c.recordType, x: c.x, y: c.y })');
   });
 });
 
@@ -2265,7 +2263,7 @@ describe('the workshop’s tree', () => {
     */
     expect(canvas).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
     expect(canvas).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
-    expect(canvas).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
+    expect(canvas).toContain('"$invoke":"ops.core.placeCards"');
   });
 
   it('swaps the gesture rather than listing both', () => {

@@ -1,11 +1,11 @@
 /**
- * Turning a model into a display — the read-side counterpart of `recordDraft.ts`.
+ * Turning a model into a display — the read-side counterpart of the record form (`kernels/recordForm.ts`).
  *
  * ## Why this exists
  *
  * A content type in WE is a model and two components: one to show an instance, one to edit it. The
  * model is a declaration — a manifest, or a shape a community wrote — and can arrive from anyone.
- * The two components are Solid code, and are the only reason a content type cannot. `recordDraft`
+ * The two components are Solid code, and are the only reason a content type cannot. The record form
  * already replaced the *input* component for any declared model: a form exists for a model nobody
  * wrote a form for. This replaces the *display* one — a card exists for a model nobody wrote a card
  * for — which is what lets a content type be manifest + fragments all the way down, and cross the
@@ -24,7 +24,7 @@
 import { type EntitySchema, namePropertyOf, type PropertySchema } from '@we/backend-shared';
 import { WE_NODE_RELATIONS } from '@we/entities/manifest';
 
-import { humanise } from './recordDraft';
+import { humanise } from '../kernels/recordForm';
 
 /**
  * How a field is shown. Resolved once, here, so a template switches on one word rather than

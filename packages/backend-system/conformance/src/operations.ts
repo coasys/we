@@ -37,10 +37,12 @@ import {
   callsOf,
   type EntityWriteCheck,
   getEntityForDataset,
+  type Inverse,
   isOperationError,
   PROTECTED_ENTITIES,
   registerEntityWriteCheck,
   registerOperations,
+  revertInverse,
   runOperation,
   unregisterOperations,
 } from '@we/entities';
@@ -145,6 +147,11 @@ export interface Observation {
 export interface OperationCase {
   id: string;
   note: string;
+  /**
+   * Why the case no longer holds — the operation it ran changed incompatibly. A retired case keeps its
+   * id, so nothing reuses it, and its vector carries only `id`, `note` and this.
+   */
+  retired?: string;
   operations: Record<string, OperationDefinition>;
   dataset: SeedRecord[];
   /** The bare name; it runs as `conformance.<name>`. */
@@ -173,6 +180,17 @@ export interface OperationCase {
   version?: string;
   /** Entities the host refuses this caller when a step chooses them at call time. Absent: none. */
   deniedChosen?: string[];
+  /**
+   * Run asking for what undoes it (`inverse: true`), so the outcome carries the recorded inverse and
+   * whether the run deleted something it cannot put back.
+   */
+  inverse?: true;
+  /**
+   * Replay this inverse instead of running an operation (`revertInverse`), with `invocationId` as the
+   * replay's: the outcome says whether it applied and, when it did, what undoes it and the ids of the
+   * records it made again.
+   */
+  revert?: Inverse;
   observe: Observation[];
 }
 
@@ -225,10 +243,26 @@ export interface OperationVector {
   domain?: string | { arriving: true };
   version?: string;
   deniedChosen?: string[];
+  inverse?: true;
+  revert?: Inverse;
   observe: Observation[];
-  outcome: { result: unknown } | { error: { class: string; code: string } };
+  outcome:
+    | { result: unknown; inverse?: Inverse; destroyed?: boolean }
+    | { applied: true; inverse: Inverse; ids: Record<string, string> }
+    | { applied: false }
+    | { error: { class: string; code: string } };
   records: Record<string, ObservedRecord[]>;
 }
+
+/** A case retired from the file: its id kept, so nothing reuses it, and why. */
+export interface RetiredVector {
+  id: string;
+  note: string;
+  retired: string;
+}
+
+/** Whether a recorded case is a retired one, run by nobody. */
+export const isRetired = (vector: OperationVector | RetiredVector): vector is RetiredVector => 'retired' in vector;
 
 /** A vector before it has been run. */
 export type VectorInput = Omit<OperationVector, 'outcome' | 'records'>;
@@ -241,7 +275,7 @@ export interface OperationVectorFile {
   /** The access-control entities: no operation may write one. */
   protectedEntities: string[];
   policy: VectorPolicy;
-  cases: OperationVector[];
+  cases: (OperationVector | RetiredVector)[];
 }
 
 /** What a vector runs against, from its file. */
@@ -697,6 +731,107 @@ const OPERATIONS: Record<string, OperationDefinition> = {
       ...(['first', 'second', 'third', 'fourth'] as const).map((target) => ({
         link: { entity: 'Item', id: { $: 'holder' }, relation: 'cites', target: { $: target } },
       })),
+    ],
+  },
+  retitleTwice: {
+    description: 'Retitles an item and gives it a slug, then retitles it again.',
+    params: { id: { type: 'string', required: true } },
+    steps: [
+      { update: { entity: 'Item', id: { $: 'id' }, fields: { title: 'first', slug: 'moved' } } },
+      { update: { entity: 'Item', id: { $: 'id' }, fields: { title: 'second' } } },
+    ],
+  },
+  clearTitle: {
+    description: 'Clears an item’s title.',
+    params: { id: { type: 'string', required: true } },
+    steps: [{ update: { entity: 'Item', id: { $: 'id' }, unset: ['title'] } }],
+  },
+  makeCard: {
+    description: 'Makes a card an undo may delete again, and retitles it.',
+    params: { title: { type: 'string', required: true } },
+    steps: [
+      { create: { as: 'card', entity: 'Card', fields: { title: { $: 'title' } }, inverse: true } },
+      { update: { entity: 'Card', id: { $: 'card' }, fields: { status: 'new' } } },
+    ],
+    returns: { $: 'card.id' },
+  },
+  makeItemUndoably: {
+    description: 'Makes an item, asking that an undo may delete it again — which the rule refuses.',
+    steps: [{ create: { entity: 'Item', fields: { title: 'kept' }, inverse: true } }],
+  },
+  dropCard: {
+    description: 'Deletes a card, keeping what an undo needs to make it again, unless one of that title is back.',
+    params: { id: { type: 'string', required: true }, title: { type: 'string' } },
+    steps: [
+      {
+        delete: {
+          entity: 'Card',
+          id: { $: 'id' },
+          inverse: { fields: ['title', 'status'], unless: { title: { $: 'title' } } },
+        },
+      },
+    ],
+  },
+  dropCardForGood: {
+    description: 'Deletes a card with nothing kept.',
+    params: { id: { type: 'string', required: true } },
+    steps: [{ delete: { entity: 'Card', id: { $: 'id' } } }],
+  },
+  regroup: {
+    description: 'Puts one item in a holder’s contents, takes another out, and sets what it cites.',
+    params: {
+      holder: { type: 'string', required: true },
+      add: { type: 'string', required: true },
+      drop: { type: 'string', required: true },
+      cites: { type: 'list', required: true },
+    },
+    steps: [
+      { link: { entity: 'Item', id: { $: 'holder' }, relation: 'contents', target: { $: 'add' } } },
+      { unlink: { entity: 'Item', id: { $: 'holder' }, relation: 'contents', target: { $: 'drop' } } },
+      { setRelation: { entity: 'Item', id: { $: 'holder' }, relation: 'cites', targets: { $: 'cites' } } },
+    ],
+  },
+  healDuplicate: {
+    description: 'Deletes an item as a duplicate of another under the same holder, alike in kind and slug.',
+    params: {
+      holder: { type: 'string', required: true },
+      drop: { type: 'string', required: true },
+      keep: { type: 'string', required: true },
+    },
+    steps: [
+      {
+        delete: {
+          entity: 'Item',
+          id: { $: 'drop' },
+          duplicateOf: { $: 'keep' },
+          same: ['kind', 'slug'],
+          under: { anchor: 'Item', via: 'contents', anchorId: { $: 'holder' } },
+        },
+      },
+    ],
+  },
+  dropUnanswered: {
+    description: 'Deletes an item while it holds nothing in either of its relations.',
+    params: { id: { type: 'string', required: true } },
+    steps: [{ delete: { entity: 'Item', id: { $: 'id' }, unanswered: ['contents', 'cites'] } }],
+  },
+  moveAcross: {
+    description: 'Moves an item from one holder’s contents to another’s.',
+    params: {
+      from: { type: 'string', required: true },
+      to: { type: 'string', required: true },
+      item: { type: 'string', required: true },
+    },
+    steps: [
+      {
+        unlink: {
+          entity: 'Item',
+          id: { $: 'from' },
+          relation: 'contents',
+          target: { $: 'item' },
+          moveTo: { $: 'to' },
+        },
+      },
     ],
   },
 };
@@ -1403,6 +1538,475 @@ const CASES: OperationCase[] = [
     version: '2',
     observe: [ITEMS],
   },
+  /*
+    What undoes a run. Each case asks for its inverse, so the outcome carries the writes an undo makes,
+    each with what it expects to find, last first.
+  */
+  {
+    id: 'inverse-update',
+    note: 'an update records the fields as written and what each held before; a second edit keeps the first one’s before',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'start' } }],
+    operation: 'retitleTwice',
+    args: { id: 'urn:example:a' },
+    invocationId: '00000000-0000-4000-8000-0000000000c1',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-clear',
+    note: 'a field cleared is recorded as null written, and its value before as itself',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'start' } }],
+    operation: 'clearTitle',
+    args: { id: 'urn:example:a' },
+    invocationId: '00000000-0000-4000-8000-0000000000c2',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-create-leaf',
+    note: 'a create marked inverse records a remove expecting the record as the run left it, its later edit folded in',
+    operations: OPERATIONS,
+    dataset: [],
+    operation: 'makeCard',
+    args: { title: 'Fresh' },
+    invocationId: '00000000-0000-4000-8000-0000000000c3',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'inverse-create-plain',
+    note: 'a create not marked inverse makes the run one nothing undoes: the inverse is null, and nothing was destroyed',
+    operations: OPERATIONS,
+    dataset: [],
+    operation: 'note',
+    args: { title: 'hello' },
+    invocationId: '00000000-0000-4000-8000-0000000000c4',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-not-leaf',
+    note: 'inverse on a create of an entity something points at fails as notLeaf, and nothing lands',
+    operations: OPERATIONS,
+    dataset: [],
+    operation: 'makeItemUndoably',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000c5',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-delete-leaf',
+    note: 'a delete marked inverse records a make of the fields it names, and its unless evaluated',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Card', id: 'urn:example:card', fields: { title: 'Old', status: 'open' } }],
+    operation: 'dropCard',
+    args: { id: 'urn:example:card', title: 'Old' },
+    invocationId: '00000000-0000-4000-8000-0000000000c6',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'inverse-delete-budget',
+    note: 'a delete whose kept fields weigh over 16 KB records no inverse; the record is gone, and the run says so',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Card', id: 'urn:example:card', fields: { title: 'x'.repeat(17000), status: 'open' } }],
+    operation: 'dropCard',
+    args: { id: 'urn:example:card' },
+    invocationId: '00000000-0000-4000-8000-0000000000c7',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'inverse-delete-plain',
+    note: 'a delete not marked inverse records no inverse, and says it destroyed a record',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Card', id: 'urn:example:card', fields: { title: 'Old' } }],
+    operation: 'dropCardForGood',
+    args: { id: 'urn:example:card' },
+    invocationId: '00000000-0000-4000-8000-0000000000c8',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'inverse-relations',
+    note: 'a link records an unlink, an unlink a link, and a whole relation set its members before',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:a', fields: {} },
+      { entity: 'Item', id: 'urn:example:b', fields: {} },
+      { entity: 'Item', id: 'urn:example:c', fields: {} },
+      {
+        entity: 'Item',
+        id: 'urn:example:holder',
+        fields: {},
+        relations: { contents: ['urn:example:b'], cites: ['urn:example:c'] },
+      },
+    ],
+    operation: 'regroup',
+    args: { holder: 'urn:example:holder', add: 'urn:example:a', drop: 'urn:example:b', cites: ['urn:example:a'] },
+    invocationId: '00000000-0000-4000-8000-0000000000c9',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'inverse-move',
+    note: 'a move records the target taken back out of where it went, and put back where it was',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:item', fields: {} },
+      { entity: 'Item', id: 'urn:example:from', fields: {}, relations: { contents: ['urn:example:item'] } },
+      { entity: 'Item', id: 'urn:example:to', fields: {} },
+    ],
+    operation: 'moveAcross',
+    args: { from: 'urn:example:from', to: 'urn:example:to', item: 'urn:example:item' },
+    invocationId: '00000000-0000-4000-8000-0000000000ca',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'duplicate-healed',
+    note: 'a delete of a true duplicate — same entity, same parent, alike in the named fields — removes it',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:one', fields: { kind: 'tag', slug: 'garden' } },
+      { entity: 'Item', id: 'urn:example:two', fields: { kind: 'tag', slug: 'garden' } },
+      {
+        entity: 'Item',
+        id: 'urn:example:holder',
+        fields: {},
+        relations: { contents: ['urn:example:one', 'urn:example:two'] },
+      },
+    ],
+    operation: 'healDuplicate',
+    args: { holder: 'urn:example:holder', drop: 'urn:example:two', keep: 'urn:example:one' },
+    invocationId: '00000000-0000-4000-8000-0000000000cc',
+    invokedAt: AT,
+    inverse: true,
+    observe: [ITEMS],
+  },
+  {
+    id: 'duplicate-differs',
+    note: 'a delete of a record that differs from the one it names in a named field fails as notDuplicate; nothing lands',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:one', fields: { kind: 'tag', slug: 'garden' } },
+      { entity: 'Item', id: 'urn:example:two', fields: { kind: 'tag', slug: 'weeds' } },
+      {
+        entity: 'Item',
+        id: 'urn:example:holder',
+        fields: {},
+        relations: { contents: ['urn:example:one', 'urn:example:two'] },
+      },
+    ],
+    operation: 'healDuplicate',
+    args: { holder: 'urn:example:holder', drop: 'urn:example:two', keep: 'urn:example:one' },
+    invocationId: '00000000-0000-4000-8000-0000000000cd',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'duplicate-elsewhere',
+    note: 'a delete of a record not under the same parent as the one it names fails as notDuplicate',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:one', fields: { kind: 'tag', slug: 'garden' } },
+      { entity: 'Item', id: 'urn:example:two', fields: { kind: 'tag', slug: 'garden' } },
+      { entity: 'Item', id: 'urn:example:holder', fields: {}, relations: { contents: ['urn:example:one'] } },
+    ],
+    operation: 'healDuplicate',
+    args: { holder: 'urn:example:holder', drop: 'urn:example:two', keep: 'urn:example:one' },
+    invocationId: '00000000-0000-4000-8000-0000000000ce',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'unanswered-deleted',
+    note: 'a delete of a record holding nothing in the relations it names removes it',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'quiet' } }],
+    operation: 'dropUnanswered',
+    args: { id: 'urn:example:a' },
+    invocationId: '00000000-0000-4000-8000-0000000000cf',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'unanswered-answered',
+    note: 'a delete of a record holding something in a relation it names fails as answered; nothing lands',
+    operations: OPERATIONS,
+    dataset: [
+      { entity: 'Item', id: 'urn:example:b', fields: {} },
+      { entity: 'Item', id: 'urn:example:a', fields: { title: 'argued' }, relations: { cites: ['urn:example:b'] } },
+    ],
+    operation: 'dropUnanswered',
+    args: { id: 'urn:example:a' },
+    invocationId: '00000000-0000-4000-8000-0000000000d0',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  /*
+    Replaying an inverse: every guard checked before anything is written, and nothing written when one
+    does not hold.
+  */
+  {
+    id: 'revert-update',
+    note: 'a set whose record still holds what the run wrote puts back what it held before',
+    operations: {},
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'second' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d1',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              set: {
+                entity: 'Item',
+                id: 'urn:example:a',
+                expect: { title: 'second' },
+                fields: { title: 'start', slug: null },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-peer-change',
+    note: 'a set whose record a peer has changed since fails its guard, and the set beside it is not written either',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:a', fields: { title: 'second' } },
+      { entity: 'Item', id: 'urn:example:b', fields: { title: 'peer' } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d2',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              set: {
+                entity: 'Item',
+                id: 'urn:example:a',
+                expect: { title: 'second' },
+                fields: { title: 'start', slug: null },
+              },
+            },
+            { set: { entity: 'Item', id: 'urn:example:b', expect: { title: 'moved' }, fields: { title: 'back' } } },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-groups',
+    note: 'groups replay last first, each against what the later one left',
+    operations: {},
+    dataset: [{ entity: 'Item', id: 'urn:example:a', fields: { title: 'third' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d3',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              set: {
+                entity: 'Item',
+                id: 'urn:example:a',
+                expect: { title: 'second' },
+                fields: { title: 'start', slug: null },
+              },
+            },
+          ],
+        },
+        {
+          writes: [
+            { set: { entity: 'Item', id: 'urn:example:a', expect: { title: 'third' }, fields: { title: 'second' } } },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-remove',
+    note: 'a remove of a record still as the run made it deletes it, and its redo makes it again under its parent',
+    operations: {},
+    dataset: [{ entity: 'Card', id: 'urn:example:card', fields: { title: 'Fresh' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d4',
+    invokedAt: AT,
+    revert: {
+      groups: [{ writes: [{ remove: { entity: 'Card', id: 'urn:example:card', expect: { title: 'Fresh' } } }] }],
+    },
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'revert-remove-holding',
+    note: 'a remove of a record that has come to hold something since is not applied',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:b', fields: {} },
+      { entity: 'Item', id: 'urn:example:a', fields: { title: 'made' }, relations: { contents: ['urn:example:b'] } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d5',
+    invokedAt: AT,
+    revert: { groups: [{ writes: [{ remove: { entity: 'Item', id: 'urn:example:a', expect: { title: 'made' } } }] }] },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-remove-pointed-at',
+    note: 'a remove of a record something has come to point at since is not applied',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:a', fields: { title: 'made' } },
+      { entity: 'Item', id: 'urn:example:b', fields: {}, relations: { cites: ['urn:example:a'] } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d6',
+    invokedAt: AT,
+    revert: { groups: [{ writes: [{ remove: { entity: 'Item', id: 'urn:example:a', expect: { title: 'made' } } }] }] },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-make',
+    note: 'a make writes the record again under a new id, and answers the id it had and the one it has',
+    operations: {},
+    dataset: [],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d7',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              make: {
+                entity: 'Card',
+                id: 'urn:example:gone',
+                fields: { title: 'Old', status: 'open' },
+                unless: { title: 'Old' },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'revert-make-back',
+    note: 'a make whose unless matches a record is not applied: the record is back already',
+    operations: {},
+    dataset: [{ entity: 'Card', id: 'urn:example:again', fields: { title: 'Old' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d8',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              make: {
+                entity: 'Card',
+                id: 'urn:example:gone',
+                fields: { title: 'Old', status: 'open' },
+                unless: { title: 'Old' },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [{ entity: 'Card', fields: ['title', 'status'], relations: [] }],
+  },
+  {
+    id: 'revert-move',
+    note: 'the inverse of a move takes the target out of where it went and puts it back where it was',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:item', fields: {} },
+      { entity: 'Item', id: 'urn:example:from', fields: {} },
+      { entity: 'Item', id: 'urn:example:to', fields: {}, relations: { contents: ['urn:example:item'] } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000d9',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            { unlink: { entity: 'Item', id: 'urn:example:to', relation: 'contents', target: 'urn:example:item' } },
+            { link: { entity: 'Item', id: 'urn:example:from', relation: 'contents', target: 'urn:example:item' } },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
+  {
+    id: 'revert-relate-changed',
+    note: 'a relation set whose members have changed since is not applied, and the link before it is not written',
+    operations: {},
+    dataset: [
+      { entity: 'Item', id: 'urn:example:a', fields: {} },
+      { entity: 'Item', id: 'urn:example:c', fields: {} },
+      { entity: 'Item', id: 'urn:example:holder', fields: {}, relations: { cites: ['urn:example:c'] } },
+    ],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000da',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            { link: { entity: 'Item', id: 'urn:example:holder', relation: 'contents', target: 'urn:example:a' } },
+            {
+              relate: {
+                entity: 'Item',
+                id: 'urn:example:holder',
+                relation: 'cites',
+                expect: ['urn:example:a'],
+                targets: [],
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [ITEMS],
+  },
 ];
 
 /** A space record for the settings cases, named, with whatever settings the case starts from. */
@@ -1669,6 +2273,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-connect-records-inline',
+    retired:
+      'core.connectRecords takes the ends’ titles for its key, and no `key` (core manifest 4): core-connect-records-titled',
     note: 'core.connectRecords makes a record filled in inline for one of the connection’s relations, and points the connection at it',
     operations: CORE_OPERATIONS,
     dataset: [
@@ -2190,6 +2796,8 @@ const CORE_CASES: OperationCase[] = [
   },
   {
     id: 'core-place-card',
+    retired:
+      'core.placeCard finds the placement a canvas draws itself and takes no `placement` or `duplicates` (core manifest 4): core-place-card-drawn',
     note: 'core.placeCard edits the placement a canvas draws, removes the duplicate it outranks, and answers with what it held',
     operations: CORE_OPERATIONS,
     dataset: [
@@ -2578,6 +3186,145 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'CollectionBlock', fields: ['kind', 'mode', 'autoExtract', 'extractionTargets'], relations: [] },
     ],
   },
+  {
+    id: 'core-inverse-unset-sentinel',
+    note: 'a placement field holding the old stored sentinel is recorded as itself, raw, so its undo writes back what the row held',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'Placement', id: 'urn:example:placement', fields: { x: 10, y: 20, color: 'we:unset' } }],
+    operation: 'editRecord',
+    args: { entity: 'Placement', id: 'urn:example:placement', fields: { color: '#ff0000', x: 30 } },
+    invocationId: '00000000-0000-4000-8000-0000000000cb',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Placement', fields: ['x', 'y', 'color'], relations: [] }],
+  },
+  {
+    id: 'core-revert-unset-sentinel',
+    note: 'a set putting back the old stored sentinel compares and writes it raw, so the row reads as it did',
+    operations: {},
+    dataset: [{ entity: 'Placement', id: 'urn:example:placement', fields: { x: 30, y: 20, color: '#ff0000' } }],
+    operation: 'revert',
+    args: {},
+    invocationId: '00000000-0000-4000-8000-0000000000db',
+    invokedAt: AT,
+    revert: {
+      groups: [
+        {
+          writes: [
+            {
+              set: {
+                entity: 'Placement',
+                id: 'urn:example:placement',
+                expect: { color: '#ff0000', x: 30 },
+                fields: { color: 'we:unset', x: 10 },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    observe: [{ entity: 'Placement', fields: ['x', 'y', 'color'], relations: [] }],
+  },
+  {
+    id: 'core-place-card-drawn',
+    note: 'core.placeCard finds the placement the canvas draws for the card, deletes the other beside it as a checked duplicate, edits the one drawn, and answers with what it held',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'Placement',
+        id: 'urn:example:one',
+        fields: { nodeType: 'TaskBlock', x: 10, y: 20, node: 'urn:example:card' },
+      },
+      {
+        entity: 'Placement',
+        id: 'urn:example:two',
+        fields: { nodeType: 'TaskBlock', x: 10, y: 20, node: 'urn:example:card' },
+      },
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:canvas',
+        fields: { kind: 'canvas' },
+        relations: { children: ['urn:example:one', 'urn:example:two'] },
+      },
+    ],
+    operation: 'placeCard',
+    args: { canvas: 'urn:example:canvas', node: 'urn:example:card', fields: { x: 300 } },
+    invocationId: '00000000-0000-4000-8000-0000000000dc',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Placement', fields: ['nodeType', 'x', 'y'], relations: ['node'] }],
+  },
+  {
+    id: 'core-place-card-new',
+    note: 'core.placeCard makes a placement under the canvas for a card with none, which an undo may delete again',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'CollectionBlock', id: 'urn:example:canvas', fields: { kind: 'canvas' } }],
+    operation: 'placeCard',
+    args: { canvas: 'urn:example:canvas', node: 'urn:example:card', nodeType: 'TaskBlock', fields: { x: 1, y: 2 } },
+    invocationId: '00000000-0000-4000-8000-0000000000dd',
+    invokedAt: AT,
+    inverse: true,
+    observe: [
+      { entity: 'Placement', fields: ['nodeType', 'x', 'y'], relations: ['node'] },
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+    ],
+  },
+  {
+    id: 'core-clear-placements',
+    note: 'core.clearPlacements takes a card off a canvas, keeping how it looked so an undo puts it back unless it is back already',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      {
+        entity: 'Placement',
+        id: 'urn:example:one',
+        fields: { nodeType: 'TaskBlock', x: 4, y: 5, node: 'urn:example:card' },
+      },
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:canvas',
+        fields: { kind: 'canvas' },
+        relations: { children: ['urn:example:one'] },
+      },
+    ],
+    operation: 'clearPlacements',
+    args: { canvas: 'urn:example:canvas', nodes: ['urn:example:card'] },
+    invocationId: '00000000-0000-4000-8000-0000000000de',
+    invokedAt: AT,
+    inverse: true,
+    observe: [{ entity: 'Placement', fields: ['x', 'y'], relations: [] }],
+  },
+  {
+    id: 'core-connect-records-titled',
+    note: 'core.connectRecords keys the connection from the titles it is given and its label, and makes a record filled in inline for one of its relations',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TaskBlock', id: 'urn:example:a', fields: { title: 'A', status: 'todo' } },
+      { entity: 'TaskBlock', id: 'urn:example:b', fields: { title: 'B', status: 'todo' } },
+    ],
+    operation: 'connectRecords',
+    args: {
+      source: 'urn:example:a',
+      sourceType: 'TaskBlock',
+      target: 'urn:example:b',
+      targetType: 'TaskBlock',
+      sourceTitle: ' A ',
+      targetTitle: 'B',
+      fields: { label: 'needs' },
+      relations: [
+        {
+          name: 'generatedBy',
+          many: false,
+          entries: [{ key: 'new-1', entity: 'ModelRun', fields: { kind: 'connect', model: 'a model' } }],
+        },
+      ],
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000df',
+    invokedAt: AT,
+    observe: [
+      { entity: 'Relationship', fields: ['connection', 'label'], relations: ['source', 'target', 'generatedBy'] },
+      { entity: 'ModelRun', fields: ['kind', 'model'], relations: [] },
+    ],
+  },
 ];
 
 /** The suite's own operations a definition calls, by bare name, and their callees in turn. */
@@ -2593,6 +3340,10 @@ function suiteCallees(name: string, into: Record<string, OperationDefinition>): 
  * vector reads on its own.
  */
 function trimmed(c: OperationCase): OperationCase {
+  // A retired case runs nothing, and names no entity the file needs.
+  if (c.retired) return { ...c, operations: {}, dataset: [], observe: [] };
+  // A replay runs no operation of the suite's.
+  if (c.revert) return { ...c, operations: {} };
   if (c.operations !== OPERATIONS) return { ...c, operations: { [c.operation]: c.operations[c.operation] } };
   const operations: Record<string, OperationDefinition> = {};
   suiteCallees(c.operation, operations);
@@ -2880,6 +3631,23 @@ export async function runVector(
   const releaseWriteCheck = registerEntityWriteCheck(policyCheck(context.policy, agent));
   let outcome: OperationVector['outcome'];
   try {
+    if (vector.revert) {
+      const replay = await revertInverse(inbound(vector.revert), {
+        dataset: subject.dataset,
+        invoker,
+        invocationId: vector.invocationId,
+      });
+      // Why a replay did not apply is said in each implementation's own words, so only that it did not is compared.
+      outcome = swap(
+        replay.applied ? { applied: true, inverse: replay.inverse, ids: replay.ids } : { applied: false },
+        agent,
+        VECTOR_INVOKER,
+      );
+      return {
+        outcome,
+        records: swap(await observe(subject.dataset, vector.observe, context.entities), agent, VECTOR_INVOKER),
+      };
+    }
     const result = await runOperation(`${VECTOR_NAMESPACE}.${vector.operation}`, inbound(vector.args), {
       dataset: subject.dataset,
       invoker,
@@ -2889,8 +3657,16 @@ export async function runVector(
       domain: vector.domain ?? null,
       ...(vector.version ? { version: vector.version } : {}),
       ...(vector.deniedChosen ? { admitChosen: (entity: string) => !vector.deniedChosen!.includes(entity) } : {}),
+      ...(vector.inverse ? { inverse: true as const } : {}),
     });
-    outcome = { result: result === undefined ? null : swap(result, agent, VECTOR_INVOKER) };
+    if (vector.inverse) {
+      const run = result as { result: unknown; inverse: Inverse; destroyed: boolean };
+      outcome = swap(
+        { result: run.result === undefined ? null : run.result, inverse: run.inverse, destroyed: run.destroyed },
+        agent,
+        VECTOR_INVOKER,
+      );
+    } else outcome = { result: result === undefined ? null : swap(result, agent, VECTOR_INVOKER) };
   } catch (error) {
     if (!isOperationError(error)) throw error;
     outcome = { error: { class: error.class, code: error.code } };
@@ -2920,6 +3696,8 @@ export function vectorInput(c: OperationCase): VectorInput {
     ...(c.domain ? { domain: c.domain } : {}),
     ...(c.version ? { version: c.version } : {}),
     ...(c.deniedChosen ? { deniedChosen: c.deniedChosen } : {}),
+    ...(c.inverse ? { inverse: c.inverse } : {}),
+    ...(c.revert ? { revert: c.revert } : {}),
     observe: c.observe,
   };
 }
@@ -3055,6 +3833,9 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
     }, timeout);
 
     const recorded = new Map(file.cases.map((vector) => [vector.id, vector]));
+    const live = new Map(
+      file.cases.filter((vector): vector is OperationVector => !isRetired(vector)).map((vector) => [vector.id, vector]),
+    );
 
     it('has a recorded vector for every case, and no vector without one', () => {
       expect([...recorded.keys()].sort()).toEqual(suite.cases.map((c) => c.id).sort());
@@ -3066,9 +3847,10 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
     });
 
     for (const c of suite.cases) {
+      if (c.retired) continue;
       const id: OperationConformanceCase = `operations.${c.id}`;
       const body = async () => {
-        const vector = recorded.get(c.id);
+        const vector = live.get(c.id);
         expect(vector, `no vector recorded for ${c.id}`).toBeDefined();
         // The case as written must still be the case as recorded, or the vector is stale.
         expect(vectorOf(c, { outcome: vector!.outcome, records: vector!.records })).toEqual(vector);
@@ -3082,7 +3864,7 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
         it(
           `${c.note}, compared in any order`,
           async () => {
-            const vector = recorded.get(c.id);
+            const vector = live.get(c.id);
             expect(vector, `no vector recorded for ${c.id}`).toBeDefined();
             expect(vectorOf(c, { outcome: vector!.outcome, records: vector!.records })).toEqual(vector);
             const produced = await runVector(subject, file, vector!);

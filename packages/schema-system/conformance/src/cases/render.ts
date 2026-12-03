@@ -16,6 +16,8 @@
  * - `params` — the URL query parameters at mount, for `syncParam`.
  * - `storage` — device storage at mount, for `persist`.
  * - `identities` — the profiles the host can answer for `$agent`, by DID.
+ * - A template with a `leaveGuard` anywhere in it records, in each expect entry, the messages of the
+ *   guards that are active (`null` for one with none), in the order their nodes mounted (`leaving`).
  * - `spaceGate` — what the host knows of the space at `start` (whether its held datasets are known,
  *   whether one answers to the space's id, and the dataset on screen) and the node it draws as its
  *   gate. The host decides by `spaceGateFor`: the gate in place of the template, nothing, or the
@@ -951,6 +953,45 @@ export const RENDER_CASES: RenderCase[] = [
     { params: { view: 'list' }, storage: { 'we-local:cards.view': '"table"' } },
   ),
   C(
+    'render.local.validation-keyed',
+    'error() and valid() with a key judge one key of an object local by the rules passed, once the field is touched',
+    {
+      type: 'Column',
+      $localState: { values: { type: 'object', initial: { name: '', count: 1 } } },
+      children: [
+        {
+          type: 'input',
+          props: {
+            'data-case': 'name',
+            onInput: { $setLocal: 'values', value: { $: "put(local.values, 'name', event.target.value)" } },
+          },
+        },
+        button('save', [
+          { $touch: 'values' },
+          {
+            $if: {
+              condition: {
+                $: "valid('values', 'name', [{ rule: 'required', message: 'Name is required.' }]) && valid('values', 'count', [{ rule: 'min', value: 0 }])",
+              },
+              then: { $invoke: 'act.save', args: [{ $: 'local.values' }] },
+            },
+          },
+        ]),
+        text({
+          $: "'error:' + error('values', 'name', [{ rule: 'required', message: 'Name is required.' }]) + ' count:' + error('values', 'count', [{ rule: 'min', value: 0 }])",
+        }),
+      ],
+    },
+    {
+      actions: { 'act.save': { returns: null } },
+      steps: [
+        { op: 'click', target: 'save' },
+        { op: 'input', target: 'name', value: 'Ann' },
+        { op: 'click', target: 'save' },
+      ],
+    },
+  ),
+  C(
     'render.local.validation',
     'error() shows a rule’s message once the field is touched; formValid() is every rule passing',
     {
@@ -1248,8 +1289,8 @@ export const RENDER_CASES: RenderCase[] = [
     { data: { app: { rows: [{ id: 'a', name: 'Ann' }] } } },
   ),
   C(
-    'render.handler.reset-local-not-scope',
-    '$resetLocal naming anything but $scope resets nothing (and a validator refuses it)',
+    'render.handler.reset-local-field',
+    '$resetLocal naming a field puts that field back to its initial and leaves the others',
     {
       type: 'Column',
       $localState: { a: { type: 'string', initial: 'a0' }, b: { type: 'number', initial: 0 } },
@@ -1265,6 +1306,43 @@ export const RENDER_CASES: RenderCase[] = [
     {
       steps: [
         { op: 'click', target: 'change' },
+        { op: 'click', target: 'reset' },
+      ],
+    },
+  ),
+  C(
+    'render.handler.reset-local-field-touched',
+    '$resetLocal naming a field reaches it in an enclosing scope, clears its touched flag and drops its URL parameter',
+    {
+      type: 'Column',
+      $localState: {
+        name: {
+          type: 'string',
+          initial: '',
+          syncParam: 'name',
+          validate: [{ rule: 'minLength', value: 3, message: 'Too short' }],
+        },
+        other: { type: 'string', initial: 'kept', syncParam: 'other' },
+      },
+      children: [
+        {
+          type: 'Column',
+          $localState: { inner: { type: 'number', initial: 0 } },
+          children: [
+            button('fill', [
+              { $setLocal: 'name', value: 'Ab' },
+              { $setLocal: 'other', value: 'changed' },
+              { $touch: 'name' },
+            ]),
+            button('reset', { $resetLocal: 'name' }),
+            text({ $: "'[' + error('name') + '] ' + touched('name') + ' ' + local.other" }),
+          ],
+        },
+      ],
+    },
+    {
+      steps: [
+        { op: 'click', target: 'fill' },
         { op: 'click', target: 'reset' },
       ],
     },
@@ -1457,5 +1535,38 @@ export const RENDER_CASES: RenderCase[] = [
     'a WE space on screen draws the template, its queries asked — the counter the gate holds at nothing',
     SPACE_TEMPLATE,
     { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: true, onScreen: { weSpace: true }, node: GATE } },
+  ),
+  C(
+    'render.routes.leave-guard',
+    "a mounted node's leaveGuard is held while it is mounted and active while `when` is truthy, read in its own scope; leaving its route lets it go",
+    {
+      type: 'Column',
+      leaveGuard: { when: { $: 'app.uploading' } },
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/',
+          type: 'Column',
+          $localState: { draft: { type: 'string', initial: '' } },
+          leaveGuard: { when: { $: "local.draft != ''" }, message: 'Your note is not saved.' },
+          children: [
+            {
+              type: 'input',
+              props: { 'data-case': 'draft', onInput: { $setLocal: 'draft', value: { $: 'event.target.value' } } },
+            },
+          ],
+        },
+        { path: '/elsewhere', type: 'Column', children: [text('elsewhere')] },
+      ],
+    },
+    {
+      data: { app: { uploading: false } },
+      steps: [
+        { op: 'input', target: 'draft', value: 'half a thought' },
+        { op: 'data', store: 'app', member: 'uploading', value: true },
+        { op: 'navigate', to: '/elsewhere' },
+        { op: 'data', store: 'app', member: 'uploading', value: false },
+      ],
+    },
   ),
 ];

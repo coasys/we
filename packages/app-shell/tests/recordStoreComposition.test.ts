@@ -1,15 +1,13 @@
 /**
  * The record store composed whole, as `composeStores` builds it, under each reactivity port: no part
- * reads a later one while the store is being built, every part's members are on the one store, the
- * parts reach each other through it (a form's write is placed by the canvas part), and where content
- * with no other home lives is what the space store lends — until the lender takes it back.
+ * reads a later one while the store is being built, every part's members are on the one store, and
+ * where content made on a canvas lives is what the space store lends — until the lender takes it back.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import { type ContentBlock, registerCoreBlocks } from '@we/block-shared';
 import { getEntity } from '@we/entities';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { createFileTable } from '../src/shared/fileTable';
-import { createTestPlatform } from '../src/shared/platform/testPlatform';
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';
 import { testOperations } from './support/operations';
@@ -25,6 +23,9 @@ const model = (name: string) =>
     findAll(p: unknown, query?: Record<string, unknown>): Promise<Row[]>;
   };
 const childrenOf = (id: string) => ({ parent: { id, relation: 'children', entity: 'CollectionBlock' } });
+const paragraph = (text: string): ContentBlock => ({ _type: 'block', text });
+
+beforeAll(() => registerCoreBlocks());
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
@@ -61,33 +62,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             datasets: () => [],
           } as never,
           shapeStore: { spaceShapes: () => [], shapesLoaded: () => true },
-          files: createFileTable(createTestPlatform()),
         });
       }),
     );
     return store;
   }
 
-  async function make(store: RecordStore, title: string, canvas?: string): Promise<string> {
-    if (canvas) store.createOnCanvas(canvas, 40, 40);
-    else store.openRecordForm('TaskBlock');
-    store.setRecordEntity('TaskBlock');
-    store.setRecordField('title', title);
-    await store.saveRecord();
-    return store.lastCreatedId();
-  }
+  /** A card composed onto the canvas, as the canvas's note composer makes one. */
+  const compose = (store: RecordStore, text: string) =>
+    store.createCardOnCanvas([paragraph(text)], { canvas: CANVAS, at: { x: 40, y: 40 } });
 
-  const titlesIn = async (id: string) =>
-    (await model('TaskBlock').findAll(handle, childrenOf(id))).map((row) => row.title).sort();
+  const cardsIn = async (id: string) =>
+    (await model('CollectionBlock').findAll(handle, childrenOf(id))).filter((row) => row.kind === 'card');
 
   it('builds whole, with every part’s members on the one store', () => {
     const store = build();
     for (const member of [
       'creatable', // the catalog
       'rekeyConnection', // connections
-      'placeOnCanvas', // the canvas
+      'anchorOnCanvas', // the canvas
       'arrangeOnTree', // the tree
-      'saveRecord', // forms
       'dropOnCanvas', // drops
       'provideContentHomes',
       'provideVocabularies',
@@ -96,28 +90,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     }
   });
 
-  it('places what a form makes on a canvas through the canvas part', async () => {
+  it('makes a card on a canvas in the canvas itself while nothing lends a home', async () => {
     const store = build();
-    await make(store, 'On the canvas', CANVAS);
-    expect(await titlesIn(CANVAS)).toEqual(['On the canvas']);
+    await compose(store, 'On the canvas');
+    expect(await cardsIn(CANVAS)).toHaveLength(1);
     const placed = await model('Placement').findAll(handle, childrenOf(CANVAS));
     expect(placed.map((row) => [row.x, row.y])).toEqual([[40, 40]]);
   });
 
-  it('puts content with no other home where it is lent to, and stops once the lender takes it back', async () => {
+  it('puts a canvas’s content where it is lent to, and stops once the lender takes it back', async () => {
     const store = build();
     const takeBack = store.provideContentHomes({
       forCanvas: (canvas) => (canvas === CANVAS ? HOME : canvas),
       root: () => HOME,
     });
-    await make(store, 'Loose');
-    await make(store, 'Drawn on the space canvas', CANVAS);
-    expect(await titlesIn(HOME)).toEqual(['Drawn on the space canvas', 'Loose']);
-    expect(await titlesIn(CANVAS)).toEqual([]);
+    await compose(store, 'Drawn on the space canvas');
+    expect(await cardsIn(HOME)).toHaveLength(1);
+    expect(await cardsIn(CANVAS)).toHaveLength(0);
 
     takeBack();
-    await make(store, 'After');
-    expect(await titlesIn(HOME)).toEqual(['Drawn on the space canvas', 'Loose']);
-    expect(await model('TaskBlock').findAll(handle, { where: { title: 'After' } })).toHaveLength(1);
+    await compose(store, 'After');
+    expect(await cardsIn(HOME)).toHaveLength(1);
+    expect(await cardsIn(CANVAS)).toHaveLength(1);
   });
 });

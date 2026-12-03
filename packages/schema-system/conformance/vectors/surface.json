@@ -1080,8 +1080,12 @@
       "group": "space-settings",
       "kind": "action"
     },
-    "spaceStore.spaceList": {
+    "spaceStore.spaces": {
       "group": "navigation",
+      "kind": "state"
+    },
+    "spaceStore.spaceInvites": {
+      "group": "host-layout",
       "kind": "state"
     },
     "spaceStore.mySpaces": {
@@ -1090,10 +1094,6 @@
     },
     "spaceStore.personalSpaces": {
       "wiring": true
-    },
-    "spaceStore.orderedSidebarItems": {
-      "group": "navigation",
-      "kind": "state"
     },
     "spaceStore.routeSpaceUnjoined": {
       "wiring": true
@@ -1559,62 +1559,7 @@
     "recordStore.canvasPreviews": {
       "wiring": true
     },
-    "recordStore.recordDraft": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.recordDraftDirty": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.recordErrors": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.savingRecord": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.lastCreatedId": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.pendingLink": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.openRecordForm": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.connectNodes": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.connectNodesNow": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.createOnCanvas": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
     "recordStore.createCardOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.placeOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.dragOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.removeFromCanvas": {
       "group": "content",
       "kind": "action"
     },
@@ -1635,10 +1580,6 @@
       "group": "content",
       "kind": "state"
     },
-    "recordStore.resizeOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
     "recordStore.anchorOnCanvas": {
       "group": "content",
       "kind": "action"
@@ -1652,15 +1593,6 @@
       "kind": "action"
     },
     "recordStore.arrangeOnTree": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.previewCardStyle": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.setCardStyle": {
       "group": "content",
       "kind": "action"
     },
@@ -1688,92 +1620,6 @@
       "kind": "action"
     },
     "recordStore.rekeyConnection": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.setRecordEntity": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.setRecordField": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.setRecordPlace": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.relationDraft": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.relationErrors": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.openRelationForm": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.setRelationField": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.saveRelationForm": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.cancelRelationForm": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.pickRelation": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.removeRelationEntry": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.setRelationLocation": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.setRelationEntryField": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.addRelationImage": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.relationshipKind": {
-      "group": "content",
-      "kind": "state"
-    },
-    "recordStore.setRelationshipKind": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.cancelRecordForm": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.saveRecord": {
       "group": "content",
       "kind": "action"
     },
@@ -1819,7 +1665,7 @@
       "group": "library",
       "kind": "state"
     },
-    "themeStore.editingTheme": {
+    "themeStore.previewTheme": {
       "wiring": true
     },
     "themeStore.operationLoading": {
@@ -1928,10 +1774,6 @@
     "themeStore.clearSpaceTheme": {
       "wiring": true
     },
-    "themeStore.startEditing": {
-      "group": "appearance",
-      "kind": "action"
-    },
     "themeStore.themeFork": {
       "group": "appearance",
       "kind": "state"
@@ -1946,36 +1788,9 @@
       "kind": "action",
       "ambient": true
     },
-    "themeStore.focusedRole": {
-      "wiring": true
-    },
-    "themeStore.focusRole": {
-      "wiring": true
-    },
-    "themeStore.changeBasePreset": {
-      "wiring": true
-    },
-    "themeStore.updateEditingOverrides": {
-      "wiring": true
-    },
-    "themeStore.updateEditingCss": {
-      "wiring": true
-    },
-    "themeStore.updateEditingMeta": {
-      "wiring": true
-    },
-    "themeStore.cancelEditing": {
-      "wiring": true
-    },
-    "themeStore.createAndStartEditing": {
+    "themeStore.createTheme": {
       "group": "editor",
       "kind": "action"
-    },
-    "themeStore.saveEditingTheme": {
-      "wiring": true
-    },
-    "themeStore.saveEditingThemeAs": {
-      "wiring": true
     },
     "themeStore.deleteTheme": {
       "group": "library",
@@ -2005,12 +1820,6 @@
       "wiring": true
     },
     "themeStore.replaceTheme": {
-      "wiring": true
-    },
-    "themeStore.registerHistoryCallbacks": {
-      "wiring": true
-    },
-    "themeStore.applySnapshot": {
       "wiring": true
     },
     "themeStore.requestNamedThemes": {
@@ -2397,6 +2206,21 @@
       "kind": "action"
     },
     "shellStore.requestDestructive": {
+      "wiring": true
+    },
+    "shellStore.pendingLeave": {
+      "group": "host-layout",
+      "kind": "state"
+    },
+    "shellStore.confirmLeave": {
+      "group": "host-layout",
+      "kind": "action"
+    },
+    "shellStore.cancelLeave": {
+      "group": "host-layout",
+      "kind": "action"
+    },
+    "shellStore.requestLeave": {
       "wiring": true
     },
     "shellStore.spaceSettingsOpen": {
@@ -2831,6 +2655,30 @@
     "interpretationStore.dismissSettled": {
       "wiring": true
     },
+    "historyStore.of": {
+      "group": "content",
+      "kind": "state"
+    },
+    "historyStore.undo": {
+      "group": "content",
+      "kind": "action"
+    },
+    "historyStore.redo": {
+      "group": "content",
+      "kind": "action"
+    },
+    "historyStore.fullKey": {
+      "wiring": true
+    },
+    "historyStore.scope": {
+      "wiring": true
+    },
+    "historyStore.recorder": {
+      "wiring": true
+    },
+    "historyStore.clearAll": {
+      "wiring": true
+    },
     "clockStore.clocks": {
       "group": "view-state",
       "kind": "state"
@@ -3017,8 +2865,8 @@
       "group": "content",
       "kind": "state"
     },
-    "workflowStore.draft": {
-      "group": "view-state",
+    "workflowStore.definitions": {
+      "group": "content",
       "kind": "state"
     },
     "workflowStore.active": {
@@ -3045,22 +2893,7 @@
       "group": "content",
       "kind": "action"
     },
-    "workflowStore.newWorkflow": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.editWorkflow": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.cancelDraft": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.saveDraft": {
+    "workflowStore.saveWorkflow": {
       "group": "space-settings",
       "kind": "action"
     },
@@ -3068,82 +2901,6 @@
       "group": "space-settings",
       "kind": "action",
       "destructive": true
-    },
-    "workflowStore.setDraftLabel": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.setDraftHint": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.setDraftEntities": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.addStep": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.removeStep": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.moveStep": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.renameStep": {
-      "wiring": true
-    },
-    "workflowStore.setStepHint": {
-      "wiring": true
-    },
-    "workflowStore.updateStep": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.addBranch": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.setBranchEnd": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.setRule": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.addException": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.removeException": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.addEvidence": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
-    },
-    "workflowStore.removeEvidence": {
-      "group": "view-state",
-      "kind": "action",
-      "ambient": true
     },
     "appStore.apps": {
       "group": "navigation",
@@ -3170,33 +2927,6 @@
     "appStore.provideInstalledModules": {
       "wiring": true
     },
-    "editorStore.messages": {
-      "wiring": true
-    },
-    "editorStore.isOpen": {
-      "wiring": true
-    },
-    "editorStore.isStreaming": {
-      "wiring": true
-    },
-    "editorStore.streamingContent": {
-      "wiring": true
-    },
-    "editorStore.assistantAvailable": {
-      "wiring": true
-    },
-    "editorStore.assistantStatus": {
-      "wiring": true
-    },
-    "editorStore.refreshAssistant": {
-      "wiring": true
-    },
-    "editorStore.templateName": {
-      "wiring": true
-    },
-    "editorStore.templateIcon": {
-      "wiring": true
-    },
     "editorStore.isReadOnly": {
       "group": "editor",
       "kind": "state"
@@ -3221,78 +2951,6 @@
       "group": "editor",
       "kind": "state"
     },
-    "editorStore.sessions": {
-      "wiring": true
-    },
-    "editorStore.activeSessionId": {
-      "wiring": true
-    },
-    "editorStore.contentMode": {
-      "wiring": true
-    },
-    "editorStore.schemaJson": {
-      "wiring": true
-    },
-    "editorStore.canUndo": {
-      "wiring": true
-    },
-    "editorStore.canRedo": {
-      "wiring": true
-    },
-    "editorStore.isEditingTemplate": {
-      "wiring": true
-    },
-    "editorStore.editAction": {
-      "wiring": true
-    },
-    "editorStore.isEditingTheme": {
-      "wiring": true
-    },
-    "editorStore.codePanelOpen": {
-      "wiring": true
-    },
-    "editorStore.themePanelOpen": {
-      "wiring": true
-    },
-    "editorStore.visualPanelOpen": {
-      "wiring": true
-    },
-    "editorStore.aiDockEdge": {
-      "wiring": true
-    },
-    "editorStore.codeDockEdge": {
-      "wiring": true
-    },
-    "editorStore.themeDockEdge": {
-      "wiring": true
-    },
-    "editorStore.visualDockEdge": {
-      "wiring": true
-    },
-    "editorStore.editorDockSize": {
-      "wiring": true
-    },
-    "editorStore.editorDockFloat": {
-      "wiring": true
-    },
-    "editorStore.newChat": {
-      "wiring": true
-    },
-    "editorStore.switchSession": {
-      "wiring": true
-    },
-    "editorStore.deleteSession": {
-      "wiring": true
-    },
-    "editorStore.setContentMode": {
-      "wiring": true
-    },
-    "editorStore.undo": {
-      "wiring": true
-    },
-    "editorStore.redo": {
-      "wiring": true
-    },
     "editorStore.startFork": {
       "group": "appearance",
       "kind": "action",
@@ -3316,6 +2974,10 @@
       "group": "appearance",
       "kind": "action"
     },
+    "editorStore.enterThemeEditing": {
+      "group": "appearance",
+      "kind": "action"
+    },
     "editorStore.editApp": {
       "group": "editor",
       "kind": "action"
@@ -3324,62 +2986,34 @@
       "group": "editor",
       "kind": "action"
     },
-    "editorStore.exitTemplateEditing": {
+    "editorStore.aiDockEdge": {
       "wiring": true
     },
-    "editorStore.toggle": {
+    "editorStore.codeDockEdge": {
       "wiring": true
     },
-    "editorStore.open": {
+    "editorStore.themeDockEdge": {
+      "wiring": true
+    },
+    "editorStore.visualDockEdge": {
+      "wiring": true
+    },
+    "editorStore.editorDockSize": {
+      "wiring": true
+    },
+    "editorStore.editorDockFloat": {
       "wiring": true
     },
     "editorStore.close": {
       "wiring": true
     },
-    "editorStore.toggleCodePanel": {
-      "wiring": true
-    },
-    "editorStore.openCodePanel": {
-      "wiring": true
-    },
     "editorStore.closeCodePanel": {
-      "wiring": true
-    },
-    "editorStore.toggleThemePanel": {
-      "wiring": true
-    },
-    "editorStore.openThemePanel": {
       "wiring": true
     },
     "editorStore.closeThemePanel": {
       "wiring": true
     },
     "editorStore.toggleVisualPanel": {
-      "wiring": true
-    },
-    "editorStore.enterThemeEditing": {
-      "group": "appearance",
-      "kind": "action"
-    },
-    "editorStore.exitThemeEditing": {
-      "wiring": true
-    },
-    "editorStore.toggleThemeEditing": {
-      "wiring": true
-    },
-    "editorStore.sendMessage": {
-      "wiring": true
-    },
-    "editorStore.clearHistory": {
-      "wiring": true
-    },
-    "editorStore.onSchemaEdit": {
-      "wiring": true
-    },
-    "editorStore.pushSnapshot": {
-      "wiring": true
-    },
-    "editorStore.commitEdit": {
       "wiring": true
     },
     "chatStore.sheet": {
@@ -3527,6 +3161,9 @@
         "loadHistory"
       ]
     },
+    "history": {
+      "historyStore": ["of", "undo", "redo"]
+    },
     "shell": {
       "shellStore": [
         "activeView",
@@ -3538,7 +3175,7 @@
         "openCreateSpace",
         "openJoinSpace"
       ],
-      "spaceStore": ["moduleLaunchers", "launchModule"]
+      "spaceStore": ["spaces", "moduleLaunchers", "launchModule"]
     }
   },
   "operations": {
@@ -3564,8 +3201,7 @@
     },
     "core.clearPlacements": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
     },
     "core.colorCanvasType": {
       "group": "space-settings",
@@ -3627,8 +3263,7 @@
     },
     "core.detachConnection": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
     },
     "core.editRecord": {
       "group": "content",
@@ -3662,8 +3297,11 @@
     },
     "core.placeCard": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
+    },
+    "core.placeCards": {
+      "group": "content",
+      "chosen": []
     },
     "core.rankCards": {
       "group": "content",
@@ -3809,6 +3447,10 @@
     },
     "core.setWorkflowArchived": {
       "group": "space-settings",
+      "chosen": []
+    },
+    "core.styleCards": {
+      "group": "content",
       "chosen": []
     },
     "core.thread": {

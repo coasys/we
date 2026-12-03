@@ -3223,6 +3223,11 @@
           "optional": true
         },
         {
+          "name": "onImageHeld",
+          "type": "((token: FileToken) => void)",
+          "optional": true
+        },
+        {
           "name": "onImageRemove",
           "type": "(() => void)",
           "optional": true
@@ -3370,6 +3375,57 @@
           "name": "onClose",
           "type": "() => void",
           "optional": false
+        }
+      ],
+      "source": "components"
+    },
+    {
+      "name": "RecordForm",
+      "props": [
+        {
+          "name": "entity",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "canvas",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "at",
+          "type": "{ x: number; y: number; }",
+          "optional": true
+        },
+        {
+          "name": "link",
+          "type": "RecordFormLink",
+          "optional": true
+        },
+        {
+          "name": "home",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "nested",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "modal",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "onSaved",
+          "type": "((id: string) => void)",
+          "optional": true
+        },
+        {
+          "name": "onCancel",
+          "type": "(() => void)",
+          "optional": true
         }
       ],
       "source": "components"
@@ -3672,7 +3728,7 @@
         },
         {
           "name": "onNodeDragEnd",
-          "type": "((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void)",
+          "type": "((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; cards: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void)",
           "optional": true
         },
         {
@@ -6734,8 +6790,46 @@
       "needsArgs": ["start", "move", "withdraw", "loadHistory"]
     },
     {
+      "name": "history",
+      "state": {
+        "of": {
+          "type": "object"
+        }
+      },
+      "actions": ["undo", "redo"],
+      "homes": {
+        "of": "historyStore",
+        "undo": "historyStore",
+        "redo": "historyStore"
+      },
+      "needsArgs": ["undo", "redo"]
+    },
+    {
       "name": "shell",
       "state": {
+        "spaces": {
+          "type": "array",
+          "properties": [
+            "id",
+            "spaceId",
+            "recordId",
+            "name",
+            "description",
+            "avatar",
+            "kind",
+            "loading",
+            "canAdminister",
+            "modules",
+            "views",
+            "usesSections",
+            "discovery",
+            "location",
+            "defaultTemplateId",
+            "defaultThemeId",
+            "templateOverride",
+            "themeOverride"
+          ]
+        },
         "activeView": {
           "type": "string"
         },
@@ -6757,6 +6851,7 @@
         "launchModule"
       ],
       "homes": {
+        "spaces": "spaceStore",
         "activeView": "shellStore",
         "openView": "shellStore",
         "closeView": "shellStore",
@@ -7048,14 +7143,14 @@
         }
       },
       "actions": [
+        "editApp",
+        "forkApp",
+        "enterTemplateEditing",
+        "enterThemeEditing",
         "startFork",
         "startFresh",
         "confirmPicker",
-        "cancelPicker",
-        "enterTemplateEditing",
-        "editApp",
-        "forkApp",
-        "enterThemeEditing"
+        "cancelPicker"
       ],
       "groups": {
         "cancelPicker": "editor",
@@ -7075,6 +7170,11 @@
       },
       "ambient": ["startFork", "startFresh", "cancelPicker"],
       "needsArgs": ["confirmPicker"]
+    },
+    {
+      "name": "historyStore",
+      "state": {},
+      "actions": []
     },
     {
       "name": "identityStore",
@@ -7193,184 +7293,58 @@
     {
       "name": "recordStore",
       "state": {
-        "recordDraft": {
-          "type": "object"
-        },
-        "recordDraftDirty": {
-          "type": "boolean"
-        },
-        "recordErrors": {
-          "type": "array"
-        },
-        "savingRecord": {
-          "type": "boolean"
-        },
-        "lastCreatedId": {
-          "type": "string"
-        },
-        "pendingLink": {
-          "type": "object"
-        },
-        "relationDraft": {
-          "type": "object"
-        },
-        "relationErrors": {
-          "type": "array"
-        },
-        "relationshipKind": {
-          "type": "string"
-        },
         "canvasHistory": {
           "type": "object"
         }
       },
       "actions": [
-        "openRecordForm",
-        "connectNodes",
-        "connectNodesNow",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "saveRelationForm",
-        "cancelRelationForm",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
-        "cancelRecordForm",
-        "saveRecord",
-        "placeOnCanvas",
-        "dragOnCanvas",
         "dropOnCanvas",
         "bringIn",
         "updateRecordField",
         "rekeyConnection",
-        "removeFromCanvas",
         "deleteRecords",
         "undoCanvas",
         "redoCanvas",
-        "resizeOnCanvas",
         "anchorOnCanvas",
         "rerouteOnCanvas",
         "retargetOnCanvas",
         "arrangeOnTree",
-        "setCardStyle",
-        "previewCardStyle",
         "setTypeColor",
         "setSpaceTypeColor",
-        "createOnCanvas",
         "createCardOnCanvas"
       ],
       "groups": {
-        "addRelationImage": "content",
         "anchorOnCanvas": "content",
         "arrangeOnTree": "content",
         "bringIn": "content",
-        "cancelRecordForm": "content",
-        "cancelRelationForm": "content",
         "canvasHistory": "content",
-        "connectNodes": "content",
-        "connectNodesNow": "content",
         "createCardOnCanvas": "content",
-        "createOnCanvas": "content",
         "deleteRecords": "content",
-        "dragOnCanvas": "content",
         "dropOnCanvas": "content",
-        "lastCreatedId": "content",
-        "openRecordForm": "content",
-        "openRelationForm": "content",
-        "pendingLink": "content",
-        "pickRelation": "content",
-        "placeOnCanvas": "content",
-        "previewCardStyle": "content",
-        "recordDraft": "content",
-        "recordDraftDirty": "content",
-        "recordErrors": "content",
         "redoCanvas": "content",
         "rekeyConnection": "content",
-        "relationDraft": "content",
-        "relationErrors": "content",
-        "relationshipKind": "content",
-        "removeFromCanvas": "content",
-        "removeRelationEntry": "content",
         "rerouteOnCanvas": "content",
-        "resizeOnCanvas": "content",
         "retargetOnCanvas": "content",
-        "saveRecord": "content",
-        "saveRelationForm": "content",
-        "savingRecord": "content",
-        "setCardStyle": "content",
-        "setRecordEntity": "content",
-        "setRecordField": "content",
-        "setRecordPlace": "content",
-        "setRelationEntryField": "content",
-        "setRelationField": "content",
-        "setRelationLocation": "content",
-        "setRelationshipKind": "content",
         "setSpaceTypeColor": "content",
         "setTypeColor": "content",
         "undoCanvas": "content",
         "updateRecordField": "content"
       },
-      "ambient": [
-        "openRecordForm",
-        "connectNodes",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "saveRelationForm",
-        "cancelRelationForm",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
-        "cancelRecordForm",
-        "previewCardStyle",
-        "createOnCanvas"
-      ],
       "destructive": ["deleteRecords"],
       "needsArgs": [
-        "connectNodes",
-        "connectNodesNow",
-        "setRecordEntity",
-        "setRecordField",
-        "setRecordPlace",
-        "openRelationForm",
-        "setRelationField",
-        "pickRelation",
-        "removeRelationEntry",
-        "setRelationLocation",
-        "setRelationEntryField",
-        "addRelationImage",
-        "setRelationshipKind",
-        "placeOnCanvas",
-        "dragOnCanvas",
         "dropOnCanvas",
         "bringIn",
         "updateRecordField",
         "rekeyConnection",
-        "removeFromCanvas",
         "deleteRecords",
         "undoCanvas",
         "redoCanvas",
-        "resizeOnCanvas",
         "anchorOnCanvas",
         "rerouteOnCanvas",
         "retargetOnCanvas",
         "arrangeOnTree",
-        "setCardStyle",
-        "previewCardStyle",
         "setTypeColor",
         "setSpaceTypeColor",
-        "createOnCanvas",
         "createCardOnCanvas"
       ]
     },
@@ -8197,6 +8171,9 @@
         "pendingDestructive": {
           "type": "object"
         },
+        "pendingLeave": {
+          "type": "object"
+        },
         "spaceSettingsTab": {
           "type": "string"
         },
@@ -8266,6 +8243,8 @@
         "cancelJoin",
         "confirmDestructive",
         "cancelDestructive",
+        "confirmLeave",
+        "cancelLeave",
         "beginDockResize",
         "resizeDock",
         "endDockResize",
@@ -8301,10 +8280,12 @@
         "beginTabDrag": "host-layout",
         "cancelDestructive": "host-layout",
         "cancelJoin": "host-layout",
+        "cancelLeave": "host-layout",
         "chooseScreenSource": "host-layout",
         "closeModulePanel": "host-layout",
         "confirmDestructive": "host-layout",
         "confirmJoin": "host-layout",
+        "confirmLeave": "host-layout",
         "createSpaceOpen": "space-admin",
         "customisingLayout": "host-layout",
         "deleteLayout": "host-layout",
@@ -8331,6 +8312,7 @@
         "panelsHidden": "host-layout",
         "pendingDestructive": "host-layout",
         "pendingJoin": "host-layout",
+        "pendingLeave": "host-layout",
         "pendingScreenSources": "host-layout",
         "raiseDock": "host-layout",
         "resetDockToLayout": "host-layout",
@@ -8394,27 +8376,8 @@
     {
       "name": "spaceStore",
       "state": {
-        "spaceList": {
-          "type": "array",
-          "properties": [
-            "id",
-            "name",
-            "description",
-            "avatar",
-            "kind",
-            "isWeSpace",
-            "loading",
-            "canAdminister",
-            "modules",
-            "shareLink",
-            "guestLink",
-            "sharing",
-            "shareError",
-            "defaultTemplateId",
-            "defaultThemeId",
-            "templateOverride",
-            "themeOverride"
-          ]
+        "spaceInvites": {
+          "type": "object"
         },
         "spaceGate": {
           "type": "string"
@@ -8428,10 +8391,6 @@
         "joinError": {
           "type": "object",
           "properties": ["spaceId", "message"]
-        },
-        "orderedSidebarItems": {
-          "type": "array",
-          "properties": ["uuid", "name", "avatar", "spaceId"]
         },
         "foreignSpacePrefill": {
           "type": "object",
@@ -8512,7 +8471,6 @@
         "missingModules": "navigation",
         "moduleInstallSettings": "space-admin",
         "myMentions": "content",
-        "orderedSidebarItems": "navigation",
         "removeSpace": "space-admin",
         "revokeRole": "space-settings",
         "setAgentModuleSetting": "space-settings",
@@ -8521,7 +8479,7 @@
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
         "spaceGate": "space-admin",
-        "spaceList": "navigation",
+        "spaceInvites": "host-layout",
         "spaceModuleSettings": "space-settings",
         "starterChoices": "space-admin",
         "unreadNodeIds": "content",
@@ -8703,8 +8661,7 @@
         "setThemeInstalled",
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
-        "startEditing",
-        "createAndStartEditing",
+        "createTheme",
         "startThemeFork",
         "cancelThemeFork",
         "deleteTheme",
@@ -8715,7 +8672,7 @@
       "groups": {
         "automaticThemes": "appearance",
         "cancelThemeFork": "appearance",
-        "createAndStartEditing": "editor",
+        "createTheme": "editor",
         "currentTheme": "view-state",
         "currentThemeSides": "appearance",
         "deleteMarketplaceTheme": "library",
@@ -8732,7 +8689,6 @@
         "setThemeScopeGlobal": "agent",
         "setUseTemplateTheme": "agent",
         "spaceThemeHiddenBy": "space-settings",
-        "startEditing": "appearance",
         "startThemeFork": "appearance",
         "systemThemeOptions": "agent",
         "systemThemes": "agent",
@@ -8752,7 +8708,7 @@
         "setThemeInstalled",
         "setThemeScopeGlobal",
         "setUseTemplateTheme",
-        "createAndStartEditing",
+        "createTheme",
         "deleteTheme",
         "installFromMarketplace",
         "installToSpace",
@@ -8762,7 +8718,7 @@
     {
       "name": "workflowStore",
       "state": {
-        "draft": {
+        "definitions": {
           "type": "object"
         },
         "active": {
@@ -8782,89 +8738,15 @@
           ]
         }
       },
-      "actions": [
-        "newWorkflow",
-        "editWorkflow",
-        "cancelDraft",
-        "saveDraft",
-        "deleteWorkflow",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "addEvidence",
-        "removeEvidence"
-      ],
+      "actions": ["saveWorkflow", "deleteWorkflow"],
       "groups": {
         "active": "content",
-        "addBranch": "view-state",
-        "addEvidence": "view-state",
-        "addException": "view-state",
-        "addStep": "view-state",
-        "cancelDraft": "view-state",
+        "definitions": "content",
         "deleteWorkflow": "space-settings",
-        "draft": "view-state",
-        "editWorkflow": "view-state",
-        "moveStep": "view-state",
-        "newWorkflow": "view-state",
-        "removeEvidence": "view-state",
-        "removeException": "view-state",
-        "removeStep": "view-state",
-        "saveDraft": "space-settings",
-        "setBranchEnd": "view-state",
-        "setDraftEntities": "view-state",
-        "setDraftHint": "view-state",
-        "setDraftLabel": "view-state",
-        "setRule": "view-state",
-        "updateStep": "view-state"
+        "saveWorkflow": "space-settings"
       },
-      "ambient": [
-        "newWorkflow",
-        "editWorkflow",
-        "cancelDraft",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "addEvidence",
-        "removeEvidence"
-      ],
       "destructive": ["deleteWorkflow"],
-      "needsArgs": [
-        "newWorkflow",
-        "editWorkflow",
-        "deleteWorkflow",
-        "setDraftLabel",
-        "setDraftHint",
-        "setDraftEntities",
-        "addStep",
-        "removeStep",
-        "moveStep",
-        "updateStep",
-        "addBranch",
-        "setBranchEnd",
-        "setRule",
-        "addException",
-        "removeException",
-        "addEvidence",
-        "removeEvidence"
-      ]
+      "needsArgs": ["saveWorkflow", "deleteWorkflow"]
     },
     {
       "name": "record",
@@ -11127,22 +11009,27 @@
     },
     {
       "name": "core.clearPlacements",
-      "description": "Take a card off a canvas: every placement it has there, so no duplicate puts it back.",
+      "description": "Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.",
       "params": {
-        "placements": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "nodes": {
           "type": "list",
           "required": true,
-          "description": "The placements’ ids."
+          "description": "The records the cards are."
         }
       },
       "returns": false,
       "effects": {
         "entities": {
-          "Placement": ["delete"]
+          "Placement": ["deleteRestorable"]
         },
         "categories": {},
         "bulk": true,
-        "destructive": true
+        "destructive": false
       }
     },
     {
@@ -11282,9 +11169,13 @@
           "type": "string",
           "description": "Its entity."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
-          "description": "The connection’s dedup key, from both ends’ titles and its label."
+          "description": "How the source is titled, for the connection’s key."
+        },
+        "targetTitle": {
+          "type": "string",
+          "description": "How the target is titled, for the connection’s key."
         },
         "kind": {
           "type": "string",
@@ -11699,7 +11590,7 @@
     },
     {
       "name": "core.detachConnection",
-      "description": "Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.",
+      "description": "Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.",
       "params": {
         "connection": {
           "type": "string",
@@ -11710,11 +11601,11 @@
       "returns": false,
       "effects": {
         "entities": {
-          "Relationship": ["delete"]
+          "Relationship": ["detach"]
         },
         "categories": {},
         "bulk": false,
-        "destructive": true
+        "destructive": false
       }
     },
     {
@@ -11935,7 +11826,7 @@
     },
     {
       "name": "core.placeCard",
-      "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.",
+      "description": "Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.",
       "params": {
         "canvas": {
           "type": "string",
@@ -11956,14 +11847,6 @@
           "required": true,
           "description": "Placement fields — x and y, a size, a colour, a rank …"
         },
-        "placement": {
-          "type": "string",
-          "description": "The placement the canvas draws for the card, where it has one."
-        },
-        "duplicates": {
-          "type": "list",
-          "description": "Placements of the card the drawn one outranks, to remove."
-        },
         "create": {
           "type": "boolean",
           "description": "Whether a card with no placement may be given one. False for a style, which needs a position."
@@ -11973,11 +11856,37 @@
       "effects": {
         "entities": {
           "CollectionBlock": ["add:children"],
-          "Placement": ["create", "delete", "edit"]
+          "Placement": ["create", "deleteDuplicate", "edit"]
         },
         "categories": {},
         "bulk": true,
-        "destructive": true
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.placeCards",
+      "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.",
+      "params": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "cards": {
+          "type": "list",
+          "required": true,
+          "description": "Each { node, nodeType, x, y }: the record, its entity, and where it now sits."
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "CollectionBlock": ["add:children"],
+          "Placement": ["create", "deleteDuplicate", "edit"]
+        },
+        "categories": {},
+        "bulk": true,
+        "destructive": false
       }
     },
     {
@@ -12009,10 +11918,15 @@
           "required": true,
           "description": "The Relationship."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
           "required": true,
-          "description": "The key as it should read."
+          "description": "How the source is titled."
+        },
+        "targetTitle": {
+          "type": "string",
+          "required": true,
+          "description": "How the target is titled."
         }
       },
       "returns": false,
@@ -12263,9 +12177,13 @@
           "required": true,
           "description": "Its entity."
         },
-        "key": {
+        "sourceTitle": {
           "type": "string",
-          "description": "The connection’s key with the end moved."
+          "description": "How the source is titled once the end has moved."
+        },
+        "targetTitle": {
+          "type": "string",
+          "description": "How the target is titled once the end has moved."
         }
       },
       "returns": false,
@@ -12945,6 +12863,36 @@
         },
         "categories": {},
         "bulk": false,
+        "destructive": false
+      }
+    },
+    {
+      "name": "core.styleCards",
+      "description": "Write how cards look on a canvas — a colour, a shape, a size — on the placement the canvas draws for each. A card not on the canvas is refused: how it looks is saved with where it sits.",
+      "params": {
+        "canvas": {
+          "type": "string",
+          "required": true,
+          "description": "The canvas."
+        },
+        "nodes": {
+          "type": "list",
+          "required": true,
+          "description": "The records the cards are."
+        },
+        "fields": {
+          "type": "object",
+          "required": true,
+          "description": "Placement fields: color, cardShape, width …"
+        }
+      },
+      "returns": false,
+      "effects": {
+        "entities": {
+          "Placement": ["edit"]
+        },
+        "categories": {},
+        "bulk": true,
         "destructive": false
       }
     },

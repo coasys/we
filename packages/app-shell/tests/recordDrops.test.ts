@@ -84,12 +84,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
-  it('places a record of this space where it landed, and takes it off again on undo', async () => {
-    const { drops, canvas } = build();
+  it('places a record of this space where it landed', async () => {
+    const { drops } = build();
     await drops.dropOnCanvas(CANVAS, { entity: 'TaskBlock', id: 't1', x: 40, y: 50 });
     expect((await placements()).map((row) => [row.node, row.x, row.y])).toEqual([['t1', 40, 50]]);
-    await canvas.undoCanvas(CANVAS);
-    expect(await placements()).toEqual([]);
   });
 
   it('refuses a thing that is not a record here', async () => {

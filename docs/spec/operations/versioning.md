@@ -20,12 +20,13 @@ does not know, rather than run it partly.
 > implementation that skipped what it did not understand would run a different operation from the
 > one written, and report success.
 
-| Version | What it added                                                                                                                                                                                |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.0     | The format, its execution and the effect summary.                                                                                                                                            |
-| 1.1     | `moveTo` on `unlink` ([Format](format.md#link-and-unlink)): the target moves to another holder in the same step, and the effect summary records `move:<relation>`, which is not destructive. |
+| Version | What it added                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0     | The format, its execution and the effect summary.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 1.1     | `moveTo` on `unlink` ([Format](format.md#link-and-unlink)): the target moves to another holder in the same step, and the effect summary records `move:<relation>`, which is not destructive.                                                                                                                                                                                                                                                       |
+| 1.2     | `inverse` on `create` and `delete` ([Format](format.md#leaves)), allowed on a leaf; a run's recorded inverse ([Execution](execution.md#inverses)); `updatedAt` bound as epoch milliseconds; `duplicateOf`, `same` and `under` on `delete` (summary verb `deleteDuplicate`) and `unanswered` (summary verb `detach`), each checked when the step runs; the summary verb `deleteRestorable`; none of the three destructive; static checks 16 and 17. |
 
-An operation using `moveTo` needs a 1.1 runner; a 1.0 runner refuses it as a key the step does not
+An operation using `inverse`, `duplicateOf` or `unanswered` needs a 1.2 runner, and one using `moveTo` a 1.1 runner; a 1.0 runner refuses it as a key the step does not
 have, which is what a 1.0 runner should do with it.
 
 ## Changing an operation

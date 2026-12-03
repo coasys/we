@@ -22,16 +22,19 @@
  * already unlocked, and again after login().
  */
 import { trace } from '@we/backend-shared';
+import { createEditorSession } from '@we/editor/session';
 import { bindPredictions, createPredictions } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 
 import type { BackendConnector } from './backend/types';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
+import { editorSessionHost } from './editorSessionHost';
 import { createFileTable } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
 import { createOperations } from './invokeOperation';
+import { createLeaveGuards } from './leaveGuards';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
@@ -46,6 +49,7 @@ import { createDatasetStore } from './stores/DatasetStore';
 import { createDeviceStore } from './stores/DeviceStore';
 import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
+import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createPresenceStore } from './stores/PresenceStore';
@@ -121,6 +125,24 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     store that raises one.
   */
   const prompts = createHostPrompts(reactivity);
+  /*
+    Depends on nothing: the leave guards the templates hold, asked by the router before it moves
+    (`TemplateLayout`) and here before the window closes.
+
+    Window close is the platform's to ask about, and only a browser asks: a cancelled unload there
+    raises its own "leave site?" question. A desktop window has no such question to raise — a
+    cancelled unload simply refuses to close, with nothing said — so there it is not cancelled at all.
+  */
+  const leaveGuards = createLeaveGuards();
+  if (!platform.isDesktop)
+    reactivity.onCleanup(
+      platform.listen('beforeunload', (event) => {
+        if (!leaveGuards.blocking()) return;
+        event.preventDefault();
+        // The older half of the same request, which some browsers still read instead.
+        event.returnValue = true;
+      }),
+    );
   const shellStore = createShellStore({ reactivity, platform, host: deps.shellHost, prompts });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
   const chatStore = createChatStore({ reactivity, platform, shellStore });
@@ -150,6 +172,11 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     platform,
   });
+  /*
+    After the session and the datasets, which say when a stack is forgotten: undo by key, recorded by
+    the operations a template invokes with `{ history }`, and replayed through the same runner.
+  */
+  const historyStore = createHistoryStore({ reactivity, operations, toasts, datasetStore, sessionStore });
   // The shape adoption rail follows the current dataset, and everything that renders a space may
   // query the entities it registers.
   const shapeStore = createShapeStore({ reactivity, toasts, sessionStore, datasetStore, platform });
@@ -160,7 +187,6 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     shapeStore,
-    files,
     operations,
   });
   const { store: profileStore, lends: profileLends } = createProfileStore({
@@ -203,7 +229,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     safe,
     prompts,
   });
-  const themeStore = createThemeStore({
+  const { store: themeStore, editing: themeEditing } = createThemeStore({
     reactivity,
     platform,
     toasts,
@@ -216,18 +242,26 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   /** What the editing session edits — the editor's plumbing, reached by its host adapter. */
   const editTarget = createEditTarget({ reactivity, templateStore });
-  const editorStore = createEditorStore({
+  /*
+    The editing session is the editor package's, over this composition's stores; the editor store is
+    the stub of it a template may reach, and what the host's docks read.
+  */
+  const editorSession = createEditorSession(
+    editorSessionHost({
+      reactivity,
+      platform,
+      toasts,
+      firstScreen,
+      sessionStore,
+      datasetStore,
+      shapeStore,
+      templateStore,
+      themes: themeEditing,
+      editTarget,
+    }),
     reactivity,
-    platform,
-    toasts,
-    firstScreen,
-    sessionStore,
-    datasetStore,
-    templateStore,
-    themeStore,
-    shapeStore,
-    editTarget,
-  });
+  );
+  const editorStore = createEditorStore(editorSession);
   const appStore = createAppStore({ reactivity });
   /*
     Before the space store, for the workflow store's sake: one watch per workflow, which the space's
@@ -358,11 +392,14 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     clockStore,
     datasetStore,
     deviceStore,
+    editorSession,
     editorStore,
     editTarget,
     files,
+    historyStore,
     identityStore,
     interpretationStore,
+    leaveGuards,
     operations,
     presenceStore,
     profileStore,
@@ -458,7 +495,7 @@ export function startBoot({
       other space's record is for the sidebar and the spaces list — a read per space, each going to
       the same backend as the Feed's first page — so they wait for the first screen, as the sidebar's
       other reads do, and fill in when they land. Until then a row shows the dataset's name and says
-      it is loading (`SpaceListEntry.loading`). A failure is logged by `loadSpaces` and blocks nothing.
+      it is loading (`SpaceRow.loading`). A failure is logged by `loadSpaces` and blocks nothing.
 
       The list is read as it is then, not as it was above: a space can arrive in between. The open
       space is held by then, so it is not read again.

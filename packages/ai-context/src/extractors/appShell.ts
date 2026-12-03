@@ -82,7 +82,7 @@ function isAction(typeText: string): boolean {
   const [, params, returns] = fn;
   if (params.trim()) return true;
   const r = returns.trim();
-  // No accessor answers with a promise: `saveEditingTheme: () => Promise<ThemeData | null>` is a
+  // No accessor answers with a promise: `persistCurrentTemplate: () => Promise<void>` is a
   // command that happens to return what it saved, and filing it as state described it as a value.
   if (r.startsWith('Promise<')) return true;
   return r === 'void' || r === 'unknown';

@@ -9,9 +9,10 @@
     "space-settings": "0.3.0",
     "appearance": "0.3.0",
     "vocabulary": "0.1.0",
-    "entities": "0.1.0",
+    "entities": "0.2.0",
     "workflows": "0.1.0",
-    "shell": "0.1.0"
+    "history": "0.1.0",
+    "shell": "0.2.0"
   },
   "worlds": {
     "community": {
@@ -2708,6 +2709,443 @@
       ],
       "prompts": "accept"
     },
+    "ordered": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ],
+      "order": ["notebook", "garden"]
+    },
+    "kinds": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "workshop",
+          "name": "Workshop",
+          "shared": true
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ],
+      "globalSpace": "meadow"
+    },
     "settled": {
       "me": "did:example:me",
       "profiles": [
@@ -2850,6 +3288,249 @@
           "id": "urn:example:settings",
           "fields": {
             "currentTemplateId": "default"
+          }
+        }
+      ],
+      "peers": [
+        {
+          "did": "did:example:ada",
+          "availability": "busy",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/cards"
+          }
+        },
+        {
+          "did": "did:example:bo",
+          "availability": "available",
+          "focus": {
+            "space": "garden",
+            "path": "/space/garden/about"
+          },
+          "activities": [
+            {
+              "type": "typing",
+              "id": "urn:example:post"
+            }
+          ]
+        }
+      ],
+      "modules": [
+        {
+          "id": "reader",
+          "name": "Reader",
+          "settings": [
+            {
+              "key": "compact",
+              "label": "Compact rows",
+              "type": "boolean",
+              "default": false,
+              "levels": ["agent-in-space"]
+            },
+            {
+              "key": "density",
+              "label": "Density",
+              "type": "enum",
+              "options": [
+                {
+                  "label": "Roomy",
+                  "value": "roomy"
+                },
+                {
+                  "label": "Tight",
+                  "value": "tight"
+                }
+              ],
+              "default": "tight",
+              "levels": ["space", "agent-in-space"]
+            }
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "inspector",
+          "title": "Inspector",
+          "home": "side",
+          "order": 0,
+          "node": {
+            "type": "span"
+          }
+        },
+        {
+          "id": "outline",
+          "title": "Outline",
+          "home": "side",
+          "order": 1,
+          "node": {
+            "type": "span"
+          }
+        }
+      ]
+    },
+    "canvas": {
+      "me": "did:example:me",
+      "profiles": [
+        {
+          "did": "did:example:me",
+          "firstName": "Mae",
+          "lastName": "Rivers",
+          "handle": "mae"
+        },
+        {
+          "did": "did:example:ada",
+          "firstName": "Ada",
+          "lastName": "Lind",
+          "handle": "ada",
+          "bio": "Grows beans."
+        },
+        {
+          "did": "did:example:bo",
+          "handle": "bo"
+        }
+      ],
+      "spaces": [
+        {
+          "id": "garden",
+          "name": "Garden",
+          "shared": true,
+          "members": ["did:example:ada", "did:example:bo"],
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-garden",
+              "fields": {
+                "name": "Garden",
+                "description": "Plots and seeds",
+                "enabledViews": ["about", "cards", "boards"],
+                "moduleSettings": {
+                  "reader": {
+                    "density": "roomy"
+                  }
+                },
+                "defaultThemeId": "urn:example:theme-moss"
+              }
+            },
+            {
+              "entity": "Theme",
+              "id": "urn:example:theme-moss",
+              "fields": {
+                "name": "Moss",
+                "slug": "moss"
+              }
+            },
+            {
+              "entity": "Template",
+              "id": "urn:example:template-plots",
+              "fields": {
+                "name": "Plots",
+                "icon": "plant",
+                "schema": "{\"schemaVersion\":1,\"id\":\"plots\",\"type\":\"Column\",\"meta\":{\"name\":\"Plots\",\"description\":\"Beds and what is in them\",\"icon\":\"plant\"},\"children\":[]}"
+              }
+            },
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:canvas",
+              "fields": {
+                "kind": "canvas",
+                "title": "Plan"
+              }
+            },
+            {
+              "entity": "Placement",
+              "id": "urn:example:placement-a",
+              "fields": {
+                "node": "urn:example:a",
+                "nodeType": "CollectionBlock",
+                "x": 0,
+                "y": 0
+              }
+            },
+            {
+              "entity": "Placement",
+              "id": "urn:example:placement-b",
+              "fields": {
+                "node": "urn:example:b",
+                "nodeType": "CollectionBlock",
+                "x": 0,
+                "y": 0
+              }
+            }
+          ]
+        },
+        {
+          "id": "orchard",
+          "name": "Orchard",
+          "shared": true,
+          "members": ["did:example:ada"],
+          "records": [
+            {
+              "entity": "CollectionBlock",
+              "id": "urn:example:orchard-collection",
+              "fields": {
+                "kind": "space"
+              }
+            },
+            {
+              "entity": "Space",
+              "id": "urn:example:space-orchard",
+              "fields": {
+                "name": "Orchard",
+                "description": "Trees",
+                "enabledViews": ["about", "cards"],
+                "root": "urn:example:orchard-collection"
+              }
+            }
+          ]
+        },
+        {
+          "id": "notebook",
+          "name": "Notebook",
+          "records": [
+            {
+              "entity": "Space",
+              "id": "urn:example:space-notebook",
+              "fields": {
+                "name": "Notebook",
+                "description": "Mine alone",
+                "enabledViews": ["about"]
+              }
+            }
+          ]
+        }
+      ],
+      "own": [
+        {
+          "entity": "MutedAgent",
+          "id": "urn:example:muted-bo",
+          "fields": {
+            "did": "did:example:bo"
+          }
+        },
+        {
+          "entity": "Theme",
+          "id": "urn:example:theme-dusk",
+          "fields": {
+            "name": "Dusk",
+            "slug": "dusk"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-post",
+          "fields": {
+            "nodeId": "urn:example:post",
+            "spaceUuid": "garden",
+            "lastReadAt": "2026-11-01T10:00:00.000Z"
+          }
+        },
+        {
+          "entity": "ReadMarker",
+          "id": "urn:example:read-orchard-post",
+          "fields": {
+            "nodeId": "urn:example:orchard-post",
+            "spaceUuid": "orchard",
+            "lastReadAt": "2026-11-02T09:00:00.000Z"
           }
         }
       ],
@@ -3511,6 +4192,54 @@
         "did": {
           "type": "string",
           "default": ""
+        }
+      }
+    },
+    "Placement": {
+      "properties": {
+        "cardShape": {
+          "type": "string",
+          "default": ""
+        },
+        "color": {
+          "type": "string",
+          "default": ""
+        },
+        "contentScale": {
+          "type": "number",
+          "default": 0
+        },
+        "height": {
+          "type": "number",
+          "default": 0
+        },
+        "nodeType": {
+          "type": "string",
+          "default": ""
+        },
+        "rank": {
+          "type": "number",
+          "default": 0
+        },
+        "rotation": {
+          "type": "number",
+          "default": 0
+        },
+        "width": {
+          "type": "number",
+          "default": 0
+        },
+        "x": {
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "type": "number",
+          "default": 0
+        },
+        "z": {
+          "type": "number",
+          "default": 0
         }
       }
     },
@@ -4597,7 +5326,8 @@
       },
       "events": {
         "navigation": ["spaces"],
-        "space-settings": ["space"]
+        "space-settings": ["space"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -13058,6 +13788,209 @@
       }
     },
     {
+      "id": "shell.spaces-order",
+      "contract": "shell",
+      "note": "The person’s spaces in the order they keep them, then the one their order does not name yet.",
+      "world": "ordered",
+      "address": "/space/garden",
+      "observe": ["shell.spaces"],
+      "state": {
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shell.spaces-kinds",
+      "contract": "shell",
+      "note": "A space everybody may join comes first, known by its id alone; then shared and personal spaces, and a dataset that is not a space yet.",
+      "world": "kinds",
+      "address": "/space/garden",
+      "observe": ["shell.spaces"],
+      "state": {
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": false,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "",
+            "discovery": "hidden",
+            "id": "meadow",
+            "kind": "joinable",
+            "loading": false,
+            "location": null,
+            "name": {
+              "$host": true
+            },
+            "recordId": "",
+            "spaceId": "meadow"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          },
+          {
+            "avatar": "",
+            "canAdminister": false,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "",
+            "discovery": "hidden",
+            "id": "workshop",
+            "kind": "foreign",
+            "loading": false,
+            "location": null,
+            "name": "Workshop",
+            "recordId": "",
+            "spaceId": "workshop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shell.no-invites-in-rows",
+      "contract": "shell",
+      "note": "No row carries a way into its space from outside, shared spaces included: a template drawing the list is never handed every space’s link.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["shell.spaces"],
+      "state": {
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          }
+        ]
+      }
+    },
+    {
       "id": "navigation.join-asks-first",
       "contract": "navigation",
       "note": "A template asking to join a space waits on the host’s prompt; refused, nothing changes and nothing happens.",
@@ -13567,6 +14500,303 @@
       },
       "events": {
         "appearance": ["theme"]
+      }
+    },
+    {
+      "id": "history.undo-move",
+      "contract": "history",
+      "note": "Undoing a card moved under the canvas’s key: the move can be redone, and nothing is left to undo.",
+      "world": "canvas",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "ops.core.editRecord",
+          "args": [
+            {
+              "entity": "Placement",
+              "id": "urn:example:placement-a",
+              "fields": {
+                "x": 40
+              }
+            },
+            {
+              "history": "canvas:urn:example:canvas",
+              "label": "move card"
+            }
+          ]
+        }
+      ],
+      "observe": ["history.of"],
+      "action": "history.undo",
+      "args": ["canvas:urn:example:canvas"],
+      "before": {
+        "history.of": {
+          "canvas:urn:example:canvas": {
+            "canRedo": false,
+            "canUndo": true,
+            "redoLabel": "",
+            "undoLabel": "move card"
+          }
+        }
+      },
+      "after": {
+        "history.of": {
+          "canvas:urn:example:canvas": {
+            "canRedo": true,
+            "canUndo": false,
+            "redoLabel": "move card",
+            "undoLabel": ""
+          }
+        }
+      },
+      "events": {
+        "history": ["history"]
+      }
+    },
+    {
+      "id": "history.undo-skips-whole-entry-on-peer-change",
+      "contract": "history",
+      "note": "Two cards moved as one act, and somebody moves one of them since: undo drops the whole act, puts nothing back, and leaves the act before it where it was.",
+      "world": "canvas",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "ops.core.editRecord",
+          "args": [
+            {
+              "entity": "Placement",
+              "id": "urn:example:placement-b",
+              "fields": {
+                "x": 10
+              }
+            },
+            {
+              "history": "canvas:urn:example:canvas",
+              "label": "move card"
+            }
+          ]
+        },
+        {
+          "action": "ops.core.rankCards",
+          "args": [
+            {
+              "ranks": [
+                {
+                  "placement": "urn:example:placement-a",
+                  "rank": 1
+                },
+                {
+                  "placement": "urn:example:placement-b",
+                  "rank": 2
+                }
+              ]
+            },
+            {
+              "history": "canvas:urn:example:canvas",
+              "label": "arrange 2 cards"
+            }
+          ]
+        }
+      ],
+      "peer": {
+        "as": "did:example:ada",
+        "space": "garden",
+        "action": "ops.core.editRecord",
+        "args": [
+          {
+            "entity": "Placement",
+            "id": "urn:example:placement-a",
+            "fields": {
+              "rank": 5
+            }
+          }
+        ]
+      },
+      "observe": ["history.of"],
+      "action": "history.undo",
+      "args": ["canvas:urn:example:canvas"],
+      "before": {
+        "history.of": {
+          "canvas:urn:example:canvas": {
+            "canRedo": false,
+            "canUndo": true,
+            "redoLabel": "",
+            "undoLabel": "arrange 2 cards"
+          }
+        }
+      },
+      "after": {
+        "history.of": {
+          "canvas:urn:example:canvas": {
+            "canRedo": false,
+            "canUndo": true,
+            "redoLabel": "",
+            "undoLabel": "move card"
+          }
+        }
+      },
+      "events": {
+        "history": ["history"]
+      }
+    },
+    {
+      "id": "history.redo-after-undo",
+      "contract": "history",
+      "note": "Redoing what was just undone: it can be undone again.",
+      "world": "canvas",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "ops.core.editRecord",
+          "args": [
+            {
+              "entity": "Placement",
+              "id": "urn:example:placement-a",
+              "fields": {
+                "x": 40
+              }
+            },
+            {
+              "history": "canvas:urn:example:canvas",
+              "label": "move card"
+            }
+          ]
+        },
+        {
+          "action": "history.undo",
+          "args": ["canvas:urn:example:canvas"]
+        }
+      ],
+      "observe": ["history.of"],
+      "action": "history.redo",
+      "args": ["canvas:urn:example:canvas"],
+      "before": {
+        "history.of": {
+          "canvas:urn:example:canvas": {
+            "canRedo": true,
+            "canUndo": false,
+            "redoLabel": "move card",
+            "undoLabel": ""
+          }
+        }
+      },
+      "after": {
+        "history.of": {
+          "canvas:urn:example:canvas": {
+            "canRedo": false,
+            "canUndo": true,
+            "redoLabel": "",
+            "undoLabel": "move card"
+          }
+        }
+      },
+      "events": {
+        "history": ["history"]
+      }
+    },
+    {
+      "id": "history.delete-clears",
+      "contract": "history",
+      "note": "A delete under the key that nothing can put back forgets the key: an older act may name what is gone.",
+      "world": "canvas",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "ops.core.editRecord",
+          "args": [
+            {
+              "entity": "Placement",
+              "id": "urn:example:placement-a",
+              "fields": {
+                "x": 40
+              }
+            },
+            {
+              "history": "canvas:urn:example:canvas",
+              "label": "move card"
+            }
+          ]
+        }
+      ],
+      "observe": ["history.of"],
+      "action": "ops.core.deleteRecords",
+      "args": [
+        {
+          "records": [
+            {
+              "entity": "Placement",
+              "id": "urn:example:placement-b"
+            }
+          ]
+        },
+        {
+          "history": "canvas:urn:example:canvas"
+        }
+      ],
+      "before": {
+        "history.of": {
+          "canvas:urn:example:canvas": {
+            "canRedo": false,
+            "canUndo": true,
+            "redoLabel": "",
+            "undoLabel": "move card"
+          }
+        }
+      },
+      "after": {
+        "history.of": {}
+      },
+      "events": {
+        "history": ["history"]
+      }
+    },
+    {
+      "id": "history.keys-are-per-template",
+      "contract": "history",
+      "note": "Another template on screen in the same space reads none of the first one’s keys.",
+      "world": "canvas",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "ops.core.editRecord",
+          "args": [
+            {
+              "entity": "Placement",
+              "id": "urn:example:placement-a",
+              "fields": {
+                "x": 40
+              }
+            },
+            {
+              "history": "canvas:urn:example:canvas",
+              "label": "move card"
+            }
+          ]
+        }
+      ],
+      "observe": ["history.of"],
+      "action": "appearance.switchTemplate",
+      "args": [
+        {
+          "$read": ["appearance.switcherGroups", 0, "items", 0, "id"]
+        }
+      ],
+      "before": {
+        "history.of": {
+          "canvas:urn:example:canvas": {
+            "canRedo": false,
+            "canUndo": true,
+            "redoLabel": "",
+            "undoLabel": "move card"
+          }
+        }
+      },
+      "after": {
+        "history.of": {}
+      },
+      "events": {
+        "appearance": ["template", "theme"],
+        "history": ["history"]
       }
     }
   ]

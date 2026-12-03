@@ -66,6 +66,44 @@ export interface CanvasCard {
    */
   signals: number;
   responses: number;
+  /** One badge per flow running on this record, ordered by flow name. Empty when none runs on it. */
+  flows: CanvasCardFlow[];
+}
+
+/**
+ * A flow a record is in, as a card draws it: the flow's name, the state the record stands in and
+ * that state's colour. Uses the same disc as a task state line, so a state looks the same wherever
+ * it is shown.
+ */
+export interface CanvasCardFlow {
+  /** The run that speaks for this record in this flow. */
+  run: string;
+  flow: string;
+  name: string;
+  /** The state's name, or "not started" when the engine has not placed the run. */
+  state: string;
+  swatch: string;
+  swatchRadius: string;
+  /** What the run covers. A host draws these as the card's children when somebody expands the badge. */
+  scope: string[];
+}
+
+/** One run of a flow on the record, as read from the flow engine. Mirrors the adapter's `Run`. */
+export interface CanvasCardRun {
+  id: string;
+  flow: string;
+  /** As this replica derives it. Empty, or the engine's entry state, when not placed yet. */
+  state: string;
+  startedAt?: number;
+  /** The records the run covers, by address. */
+  scope?: readonly string[];
+}
+
+/** A flow as a card needs it: its id, its name and its own states. */
+export interface CanvasCardFlowDef {
+  flow: string;
+  name: string;
+  states: readonly CanvasCardState[];
 }
 
 /** A state as a card needs it: its slug, what the community calls it, and the colour it is drawn in. */
@@ -88,6 +126,75 @@ export interface CanvasCardInput {
   states: readonly CanvasCardState[];
   /** The reader's locale; the runtime's own when omitted. Taken so a test can pin it. */
   locale?: string;
+  /** The runs of any flow on this record. */
+  runs?: readonly CanvasCardRun[];
+  /** The space's flows, to name a run's flow and colour its state. */
+  flows?: readonly CanvasCardFlowDef[];
+}
+
+/** The state a run begins in before it is placed. Same value as the AD4M adapter's `ENTRY_STATE`. */
+const ENTRY_STATE = '_entry';
+
+/**
+ * One badge per flow. When two agents started a run of one flow at once, the earliest started, then
+ * the lowest id, speaks for the record. This is the adapter's `runFor` rule, so every reader shows
+ * the same run.
+ */
+function flowBadges(input: CanvasCardInput): CanvasCardFlow[] {
+  const chosen = new Map<string, CanvasCardRun>();
+  for (const run of input.runs ?? []) {
+    const best = chosen.get(run.flow);
+    if (!best) {
+      chosen.set(run.flow, run);
+      continue;
+    }
+    const a = run.startedAt ?? Number.POSITIVE_INFINITY;
+    const b = best.startedAt ?? Number.POSITIVE_INFINITY;
+    if (a < b || (a === b && run.id < best.id)) chosen.set(run.flow, run);
+  }
+  const badges: CanvasCardFlow[] = [];
+  for (const run of chosen.values()) {
+    const def = input.flows?.find((candidate) => candidate.flow === run.flow);
+    const badge: CanvasCardFlow = {
+      run: run.id,
+      flow: run.flow,
+      name: def?.name || run.flow,
+      state: 'not started',
+      swatch: '',
+      swatchRadius: '',
+      scope: [...(run.scope ?? [])],
+    };
+    if (run.state && run.state !== ENTRY_STATE) {
+      // The flow's own states first, then the space's task states, then the slug with no colour.
+      const state =
+        def?.states.find((candidate) => candidate.slug === run.state) ??
+        input.states.find((candidate) => candidate.slug === run.state);
+      badge.state = state ? state.name || state.slug : run.state;
+      if (state) {
+        badge.swatch = state.fill;
+        badge.swatchRadius = '50%';
+      }
+    }
+    badges.push(badge);
+  }
+  return badges.sort((a, b) => a.name.localeCompare(b.name) || (a.flow < b.flow ? -1 : 1));
+}
+
+/**
+ * The records a card shows as children when its flow badges are expanded: the scope of every run,
+ * in badge order, each once. The record itself is left out, since it is already the parent.
+ */
+export function flowScopeChildren(card: Pick<CanvasCard, 'flows'>, self: string): string[] {
+  const seen = new Set<string>([self]);
+  const children: string[] = [];
+  for (const flow of card.flows) {
+    for (const id of flow.scope) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      children.push(id);
+    }
+  }
+  return children;
 }
 
 /** Kinds a card cannot draw as a line of text: an edge, a picture, a file, a blob. */
@@ -189,6 +296,7 @@ export function canvasCard(input: CanvasCardInput): CanvasCard {
     generated: Boolean(data.madeBy) || Boolean(data.origin),
     signals: count(data.signalsCount),
     responses: count(data.responsesCount),
+    flows: flowBadges(input),
   };
 }
 
@@ -312,6 +420,44 @@ export const CANVAS_RECORD_CARD: SchemaNode = {
           children: [
             { type: 'span', props: { style: { $: CAPTION } }, children: [{ $: 'line.label' }] },
             { type: 'span', children: [{ $: 'line.text' }] },
+          ],
+        },
+      ],
+    },
+    /*
+      The flows this record is in, one line each: the flow's name as the caption, then the state's
+      disc and name. Same row shape as a task state line, so a state reads the same in both places.
+      An empty list draws nothing.
+    */
+    {
+      type: '$each',
+      props: { items: { $: 'card.flows' }, as: 'line' },
+      children: [
+        {
+          type: 'div',
+          props: { style: 'margin-top: 0.2em; font-size: 0.9em;' },
+          children: [
+            {
+              type: 'span',
+              props: {
+                style: 'display: inline-flex; vertical-align: -0.15em; margin-inline-end: 0.25em; opacity: 0.7;',
+              },
+              children: [{ type: 'we-icon', props: { name: 'flow-arrow', size: '1em' } }],
+            },
+            {
+              type: 'span',
+              props: { style: 'opacity: 0.65; margin-inline-end: 0.35em;' },
+              children: [{ $: 'line.name' }],
+            },
+            {
+              type: 'span',
+              props: {
+                style: {
+                  $: "line.swatch ? 'display: inline-block; width: 0.65em; height: 0.65em; margin-inline-end: 0.3em; vertical-align: 0.02em; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); border-radius: ' + line.swatchRadius + '; background: ' + line.swatch + ';' : 'display: none;'",
+                },
+              },
+            },
+            { type: 'span', children: [{ $: 'line.state' }] },
           ],
         },
       ],

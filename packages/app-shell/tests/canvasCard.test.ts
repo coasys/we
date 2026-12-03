@@ -3,7 +3,7 @@ import type { EvaluationEnv } from '@we/schema-shared';
 import { evaluateExpression, parseExpression } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { CANVAS_RECORD_CARD, canvasCard } from '../src/shared/shapes/canvasCard';
+import { CANVAS_RECORD_CARD, canvasCard, flowScopeChildren } from '../src/shared/shapes/canvasCard';
 import { displayFor } from '../src/shared/shapes/recordDisplay';
 
 const task = displayFor({
@@ -219,5 +219,118 @@ describe('CANVAS_RECORD_CARD', () => {
     expect(card({ madeBy: 'run-1' }).generated).toBe(true);
     expect(card({ origin: 'call-1' }).generated).toBe(true);
     expect(card({}).generated).toBe(false);
+  });
+});
+
+describe('canvasCard flows', () => {
+  const review = {
+    flow: 'flow-review',
+    name: 'Review',
+    states: [
+      { slug: 'draft', name: 'Draft', fill: '#999999' },
+      { slug: 'approved', name: 'Approved', fill: '#3fa34d' },
+    ],
+  };
+  const base = { type: 'TaskBlock', label: 'x', data: {}, display: task, states };
+
+  it('has no flow badges on a record no flow runs on', () => {
+    expect(canvasCard(base).flows).toEqual([]);
+    expect(canvasCard({ ...base, runs: [], flows: [review] }).flows).toEqual([]);
+  });
+
+  it('badges a run with its flow name, state name and the state colour', () => {
+    const card = canvasCard({
+      ...base,
+      flows: [review],
+      runs: [{ id: 'r1', flow: 'flow-review', state: 'approved', scope: ['c1', 'c2'] }],
+    });
+    expect(card.flows).toEqual([
+      {
+        run: 'r1',
+        flow: 'flow-review',
+        name: 'Review',
+        state: 'Approved',
+        swatch: '#3fa34d',
+        swatchRadius: '50%',
+        scope: ['c1', 'c2'],
+      },
+    ]);
+  });
+
+  it('falls back to the space task states, then to the slug with no colour', () => {
+    const card = canvasCard({
+      ...base,
+      flows: [
+        { flow: 'f2', name: 'A tasks', states: [] },
+        { flow: 'f3', name: 'B old', states: [] },
+      ],
+      runs: [
+        { id: 'a', flow: 'f2', state: 'in-review' },
+        { id: 'b', flow: 'f3', state: 'gone' },
+      ],
+    });
+    expect(card.flows.map((f) => [f.state, f.swatch, f.swatchRadius])).toEqual([
+      ['In review', '#f8cd51', '50%'],
+      ['gone', '', ''],
+    ]);
+  });
+
+  it('shows an unplaced run (no state, or the engine entry state) as "not started"', () => {
+    const card = canvasCard({
+      ...base,
+      flows: [review],
+      runs: [
+        { id: 'a', flow: 'flow-review', state: '' },
+        { id: 'b', flow: 'flow-review', state: '_entry' },
+      ],
+    });
+    // Two runs of one flow on one record: the earliest-started, then lowest id, speaks for it.
+    expect(card.flows).toHaveLength(1);
+    expect(card.flows[0]).toMatchObject({ run: 'a', state: 'not started', swatch: '' });
+  });
+
+  it('names a flow it does not know by its id, and orders badges by flow name', () => {
+    const card = canvasCard({
+      ...base,
+      flows: [review],
+      runs: [
+        { id: 'r2', flow: 'zeta', state: 'x' },
+        { id: 'r1', flow: 'flow-review', state: 'draft', startedAt: 5 },
+        { id: 'r0', flow: 'flow-review', state: 'approved', startedAt: 9 },
+      ],
+    });
+    expect(card.flows.map((f) => [f.name, f.run])).toEqual([
+      ['Review', 'r1'],
+      ['zeta', 'r2'],
+    ]);
+  });
+
+  it('gives the scope of every run as children to expand, without duplicates or the record itself', () => {
+    const card = canvasCard({
+      ...base,
+      flows: [review],
+      runs: [
+        { id: 'r1', flow: 'flow-review', state: 'draft', scope: ['a', 'b'] },
+        { id: 'r2', flow: 'other', state: 'x', scope: ['b', 'c', 'self'] },
+      ],
+    });
+    // Badge order is by flow name: "other" before "Review".
+    expect(flowScopeChildren(card, 'self')).toEqual(['b', 'c', 'a']);
+    expect(flowScopeChildren(canvasCard(base), 'self')).toEqual([]);
+  });
+
+  it('draws one badge per flow, hidden when there is none', () => {
+    const walk = (node: unknown, out: Record<string, unknown>[] = []): Record<string, unknown>[] => {
+      if (Array.isArray(node)) node.forEach((n) => walk(n, out));
+      else if (node && typeof node === 'object') {
+        out.push(node as Record<string, unknown>);
+        Object.values(node).forEach((n) => walk(n, out));
+      }
+      return out;
+    };
+    const each = walk(CANVAS_RECORD_CARD).find(
+      (n) => n.type === '$each' && (n.props as { items?: { $?: string } })?.items?.$ === 'card.flows',
+    );
+    expect(each).toBeDefined();
   });
 });

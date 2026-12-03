@@ -46,7 +46,7 @@ import { createSpaceOnScreen } from './space/onScreen';
 import { composeWriteCheck, createSpaceRoles } from './space/roles';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
-import type { LauncherRow, SpaceListEntry, StarterOption, TaskStateView } from './space/types';
+import type { LauncherRow, SpaceInvite, SpaceRow, StarterOption, TaskStateView } from './space/types';
 import { createSpaceUnread } from './space/unread';
 import { createSpaceVocabulary } from './space/vocabulary';
 import { createSpaceWrites } from './space/writes';
@@ -63,8 +63,19 @@ export interface SpaceStore {
   /** All Space models the agent holds, across every joined dataset. */
   mySpaces: Accessor<Space[]>;
   personalSpaces: Accessor<Space[]>;
-  /** Every joined dataset the agent can act on, space or not — the spaces list. See {@link SpaceListEntry}. */
-  spaceList: Accessor<SpaceListEntry[]>;
+  /**
+   * The person's list of spaces: every joined dataset the agent can act on, space or not, in the
+   * order they keep them, with a row for joining the deployment's global space first while it is not
+   * joined. What the sidebar, the home page and Settings draw. See {@link SpaceRow}. Templates read
+   * it as `shell.spaces`.
+   */
+  spaces: Accessor<SpaceRow[]>;
+  /**
+   * How each joined space is reached from outside, and how sharing it is going, by dataset id. See
+   * {@link SpaceInvite}. Off the rows of `spaces` and granted only to WE's own chrome, so an app
+   * drawing a list of spaces is never handed the link into every one of them.
+   */
+  spaceInvites: Accessor<Record<string, SpaceInvite>>;
   /**
    * The route points at a space the agent has not joined — settled, not merely unresolved.
    *
@@ -100,11 +111,6 @@ export interface SpaceStore {
    * problem there that happened somewhere else.
    */
   joinError: Accessor<{ spaceId: string; message: string } | null>;
-  /** Sidebar entries in user-defined order — datasets decorated with Space name/avatar when
-   * available, plus a virtual pre-join entry for the configured global space. */
-  orderedSidebarItems: Accessor<
-    { uuid: string; name: string; avatar?: string; spaceId: string; isGlobalPreJoin?: boolean }[]
-  >;
   /** Name/description/avatar detected from a foreign app's own model (e.g. Flux's Community),
    * for prefilling the "Initialize as WE space" gate. Null once the dataset is a WE space,
    * or if no recognized foreign model is found. */
@@ -227,7 +233,7 @@ export interface SpaceStore {
   // Actions
   /**
    * Create a space and resolve with its id once the local space exists — sharing a shared one
-   * follows on the network, reported on `spaceList`. It does not navigate: the create dialog goes
+   * follows on the network, reported on `spaceInvites`. It does not navigate: the create dialog goes
    * to the space with `navigateToSpace`, and a caller making one as part of something else need not.
    *
    * `server` is the http(s) address a server sharing option syncs through, '' or absent for its
@@ -247,7 +253,7 @@ export interface SpaceStore {
   ) => Promise<string | undefined>;
   /**
    * Share a space that is still local — what retries a share that failed. Uses the sharing option
-   * and listing the failed attempt had. Watch `spaceList[].sharing` for how it is going.
+   * and listing the failed attempt had. Watch `spaceInvites[uuid].sharing` for how it is going.
    */
   shareSpace: (uuid: string) => Promise<void>;
   /**
@@ -630,6 +636,20 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const roles = createSpaceRoles({ ...ctx, spaces, onScreen });
   const { canAdministerSpace, canAdministerCurrentSpace } = roles.members;
 
+  /*
+    The person's list of spaces: a row per joined dataset in their order, its columns answered by each
+    job — whether this agent administers the space (its roles), what it runs and shows and this agent's
+    own choices about it (the modules part). A plain list, rebuilt whenever anything in it changes.
+    What keeps a row's mount — a half-typed name, the settings page's scroll — is the renderer, which
+    keeps the rows of a list by `id`; each row's is its dataset's.
+  */
+  const spaceRows = reactivity.memo<SpaceRow[]>(() =>
+    spaces.spaceRows((id, space) => ({
+      canAdminister: space ? canAdministerSpace(space.uuid) : false,
+      ...modules.listColumns(id, space),
+    })),
+  );
+
   // Where the agent is, and the sections and structure of the space it is in.
   const navigation = createSpaceNavigation({
     ...ctx,
@@ -637,6 +657,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     templateStore,
     shellStore,
     spaces,
+    spaceRows,
     onScreen,
     modules,
   });
@@ -697,22 +718,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const details = createSpaceDetails({ ...ctx, profileStore, onScreen });
 
   /*
-    The spaces list: one row per joined dataset the agent can act on, its columns answered by each
-    job — whether this agent administers the space (its roles), what it runs and shows and this
-    agent's own choices about it (the modules part). A plain list, rebuilt whenever anything in it
-    changes. What keeps a row's mount — a half-typed name, the settings page's scroll — is the
-    renderer, which keeps the rows of a list by `id`; each row's is its dataset's.
-  */
-  const spaceList = reactivity.memo<SpaceListEntry[]>(() =>
-    datasetStore.orderedDatasets().map((ds) =>
-      spaces.listRow(ds, (space) => ({
-        canAdminister: space ? canAdministerSpace(space.uuid) : false,
-        ...modules.listColumns(ds.id, space),
-      })),
-    ),
-  );
-
-  /*
     The template and theme stores are composed before this one and cannot read it — the appearance
     part they share is lent the spaces' records and this agent's overrides, which it resolves which
     template and theme apply from (see `appearance.ts`). The overrides are this agent's own, written to the root dataset.
@@ -755,7 +760,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...unread.members,
     ...content.members,
     ...details.members,
-    spaceList,
+    spaces: spaceRows,
     firstScreenOpen: () => firstScreen.open(),
     exportInterpretationLog: callExports.exportInterpretationLog,
   };

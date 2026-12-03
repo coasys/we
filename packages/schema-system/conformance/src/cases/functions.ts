@@ -302,4 +302,51 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('round', [2.6]),
   F('sum', [[1], '2', true, ' 3']),
   F('max', '7', [9]),
+  // one key of an object field, judged by the rules passed: the message waits for the field's touch
+  FC(
+    'error',
+    { $localMeta: { values: meta(true) }, $local: { values: { $accessor: { name: '' } } } },
+    'values',
+    'name',
+    [{ rule: 'required', message: 'Name is required.' }],
+  ),
+  FC(
+    'error',
+    { $localMeta: { values: meta(false) }, $local: { values: { $accessor: { name: '' } } } },
+    'values',
+    'name',
+    [{ rule: 'required', message: 'Name is required.' }],
+  ),
+  FC(
+    'error',
+    { $localMeta: { values: meta(true) }, $local: { values: { $accessor: { name: 'Ann' } } } },
+    'values',
+    'name',
+    [{ rule: 'required' }, { rule: 'minLength', value: 5, message: 'Too short' }],
+  ),
+  FC('error', { $localMeta: { values: meta(true) }, $local: { values: { $accessor: {} } } }, 'values', 'name', U),
+  FC(
+    'valid',
+    { $localMeta: { values: meta(false) }, $local: { values: { $accessor: { count: 'x' } } } },
+    'values',
+    'count',
+    [{ rule: 'min', value: 0 }],
+  ),
+  FC(
+    'valid',
+    { $localMeta: { values: meta(false) }, $local: { values: { $accessor: { count: 3 } } } },
+    'values',
+    'count',
+    [{ rule: 'min', value: 0 }],
+  ),
+  FC('valid', { $localMeta: { values: meta(false) }, $local: { values: { $accessor: null } } }, 'values', 'name', [
+    { rule: 'required' },
+  ]),
+  FC(
+    'valid',
+    { $localMeta: { values: meta(false) }, $local: { values: { $accessor: { a: 'x', b: 'y' } } } },
+    'values',
+    'b',
+    [{ rule: 'match', field: 'a' }],
+  ),
 ]);

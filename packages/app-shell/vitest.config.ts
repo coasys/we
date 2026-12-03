@@ -25,7 +25,6 @@ const STORE_TESTS = [
   'tests/distinctSignal.test.ts',
   'tests/dockStowAndReveal.test.ts',
   'tests/editTarget.test.ts',
-  'tests/editorStore.test.ts',
   'tests/followLive.test.ts',
   'tests/identityStore.test.ts',
   'tests/interpretationExtraction.test.ts',
@@ -43,7 +42,6 @@ const STORE_TESTS = [
   'tests/recordCanvas.test.ts',
   'tests/recordConnections.test.ts',
   'tests/recordDrops.test.ts',
-  'tests/recordForms.test.ts',
   'tests/recordKinds.test.ts',
   'tests/recordStoreComposition.test.ts',
   'tests/recordTree.test.ts',
@@ -144,6 +142,10 @@ const SOLID_TESTS = [
   'tests/routeSurface.test.tsx',
   // Mounts a thread through the real fragment and renderer, watching which drill-downs it issues.
   'tests/threadDepth.test.tsx',
+  // A record form held in a template's locals, drawn through the real renderer and catalog functions.
+  'tests/heldRecordForm.test.tsx',
+  // A workflow being written, held in the Workflows page's locals and drawn through the real renderer.
+  'tests/workflowEditor.test.tsx',
   'tests/homeLaneState.test.tsx',
   // A lane holding any panel: renders the shell store's real reactivity, so the node build would not do.
   'tests/laneSections.test.tsx',
@@ -182,6 +184,7 @@ const SOLID_TESTS = [
   'tests/treeRelation.test.tsx',
   // Mounts a card's reaction mark and presses it.
   'tests/reactionBadge.test.tsx',
+  'tests/collapseBadge.test.tsx',
   // Types into the host's password field through real primitives and watches where the value goes.
   'tests/credentialField.test.tsx',
   // Safe mode reads the address, both storages and keys on a real window.

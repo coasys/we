@@ -90,8 +90,14 @@ board, a record's inspector and the Workflows page all call it, and templates re
 workflow drawn (`details`), a record's place in each (`byRecord`) and its moves (`history`), with
 `start`, `move` and `withdraw`. It watches every workflow the space has not put away, so which one a
 page shows is the page's own state (`workflows.details[local.flow]`, the kit's `WORKFLOW(name)`), not
-something opened in the store. The editor (`draft` and the edits to it, `editWorkflow(name)`) is WE's
-own, on the Workflows page and in the space's settings under Workflows. It is composed over two parts in
+something opened in the store. A workflow being written is not in the store at all: the page holds it
+in one local (`workflowEdit: { draft, saved, refused }`), opens it with `workflowDraftOpen` (from a preset,
+or from `workflowStore.definitions[name]`), changes it one command at a time with `workflowDraftApply` (a
+refused command leaves the draft as it was and says why in `refused`), draws it with `workflowDraftView`
+and asks before leaving while it is `dirty` (`leaveGuard`). Those are the `requirements` function catalog
+(`shared/sources/workflowEdit.ts`), with a vector for every command and every refusal. Saving is
+`workflowStore.saveWorkflow(workflowDefinition(…), isNew)`, which is WE's own, as is deleting, on the
+Workflows page and in the space's settings under Workflows. The store is composed over two parts in
 `stores/workflow/`: `watches.ts`, one watch per workflow however many readers follow it, and
 `taskStateWorkflow.ts`, the space's task states compiled into a workflow, installed by whoever
 administers the space, watched for the board, and moved, agreed with or withdrawn from there. The space

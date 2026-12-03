@@ -65,6 +65,7 @@ import {
   BACK_TO_CHOOSER,
   canvasEditing,
   canvasSeedOptions,
+  canvasUndo,
   CARD_LOCALS,
   CHANGED,
   deletePost,
@@ -72,6 +73,7 @@ import {
   field,
   FLOWS_LOCALS,
   formModal,
+  heldRecordForm,
   inspectorPanel,
   kindGlyph,
   landmark,
@@ -86,7 +88,6 @@ import {
   peopleAtPath,
   peopleFilter,
   peopleRow,
-  recordFormModal,
   scopeLens,
   signalDisplay,
   SPACE_BOARD_ARGS,
@@ -190,6 +191,8 @@ const CALL = { $: CALL_EXPR };
  */
 const SPACE_CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
+/** The canvas's undo, for the buttons outside it. The graph's own key presses the tree's while it is one. */
+const UNDO = canvasUndo(SPACE_CANVAS);
 
 /**
  * Everything that could be extracted here — every type, whether or not any call has it ticked now.
@@ -1077,7 +1080,7 @@ const historyPill: SchemaNode = {
           props: {
             placement: 'bottom',
             content: {
-              $: "recordStore.canvasHistory.undoLabel ? `Undo ${recordStore.canvasHistory.undoLabel}` : 'Nothing to undo'",
+              $: `${UNDO.undoLabel} ? 'Undo ' + ${UNDO.undoLabel} : 'Nothing to undo'`,
             },
           },
           children: [
@@ -1087,8 +1090,8 @@ const historyPill: SchemaNode = {
                 variant: 'ghost',
                 square: true,
                 label: 'Undo',
-                disabled: { $: '!recordStore.canvasHistory.canUndo' },
-                onClick: { $invoke: 'recordStore.undoCanvas', args: [SPACE_CANVAS] },
+                disabled: { $: `!${UNDO.canUndo}` },
+                onClick: UNDO.undo,
               },
               children: [{ type: 'we-icon', props: { name: 'arrow-u-up-left' } }],
             },
@@ -1099,7 +1102,7 @@ const historyPill: SchemaNode = {
           props: {
             placement: 'bottom',
             content: {
-              $: "recordStore.canvasHistory.redoLabel ? `Redo ${recordStore.canvasHistory.redoLabel}` : 'Nothing to redo'",
+              $: `${UNDO.redoLabel} ? 'Redo ' + ${UNDO.redoLabel} : 'Nothing to redo'`,
             },
           },
           children: [
@@ -1109,8 +1112,8 @@ const historyPill: SchemaNode = {
                 variant: 'ghost',
                 square: true,
                 label: 'Redo',
-                disabled: { $: '!recordStore.canvasHistory.canRedo' },
-                onClick: { $invoke: 'recordStore.redoCanvas', args: [SPACE_CANVAS] },
+                disabled: { $: `!${UNDO.canRedo}` },
+                onClick: UNDO.redo,
               },
               children: [{ type: 'we-icon', props: { name: 'arrow-u-up-right' } }],
             },
@@ -1951,6 +1954,7 @@ const canvas: SchemaNode = {
     */
     ...canvasEditing({
       canvas: SPACE_CANVAS,
+      treeOn: TREE_ON,
       afterConnect: [
         { $setLocal: 'inspecting', value: { $: 'result' } },
         { $setLocal: 'inspectingType', value: { $: "result ? 'Relationship' : ''" } },
@@ -2150,26 +2154,19 @@ const canvasBody: Omit<RouteSchema, 'path'> = {
     // rather than in a panel, because a panel can be closed and this is the only way out of the mode.
     treeStrip({ below: CALL_CHROME_BAND.bottom, controls: [fromLensControl, vocabularyToggle] }),
     /*
-      Where a connection is actually written down.
-
-      Drawing a line between two cards sets `recordStore.pendingLink` and opens the record form on a
-      `Relationship` — and a form whose non-nullness mounts a modal needs something to mount it.
-      Nothing here did: the modal is placed by the *default* template's graph view, and this template
-      supplies its own canvas. So the drag completed, the store opened a draft, and the screen showed
-      nothing at all — the connection gesture looked like it had silently failed when what had
-      failed was the surface that asks about it.
-
+      The record form the chooser opens on a kind, held in this route's locals (`CARD_LOCALS`) and
+      saved through `ops.core.createRecord` onto the space's canvas at the point double-clicked.
       Above the canvas rather than inside it, for the reason the graph view gives: a graph is a
       transformed, zoomable surface and text entry on one is its own project, while what is being
       authored is a record and has nothing to do with where it will land.
 
-      No `onCreated`. The default's graph bumps a `revision` to force a reload; this canvas watches
-      the entity it draws connections from, so a new `Relationship` arrives on its own.
+      The kit's held form rather than a `RecordForm` node, for its Back: it goes to the chooser the
+      kind was picked from. No model picker: the kind was just chosen on the screen before. The
+      header's disc takes the kind's colour, as the chooser's card did — `kindGlyph` reads the
+      route's `typeStyles`. No `onCreated`: this canvas watches what it draws, so a new record
+      arrives on its own.
     */
-    // Back goes to the chooser a record was picked from; a drawn connection gets no Back button.
-    // No model picker: the kind was just chosen on the screen before. The header's disc takes the
-    // kind's colour, as the chooser's card did — `kindGlyph` reads the route's `typeStyles`.
-    recordFormModal({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
+    heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
     // What goes here, a new note, and the selected note opened — see `WorkshopCards`.
     newThingChooser(SPACE_CANVAS),
     newNoteModal(SPACE_CANVAS),
@@ -3473,10 +3470,11 @@ export const workshopTemplate: TemplateSchema = {
         'vocabulary',
         'entities',
         'workflows',
+        'history',
       ],
       // The key's button for editing the states opens the host's space settings, where it has them.
       optionalContracts: ['shell'],
-      functions: ['calendar', 'reactions', 'involvements', 'boards', 'permissions'],
+      functions: ['calendar', 'reactions', 'involvements', 'boards', 'requirements', 'permissions', 'records'],
       modules: ['call', 'transcribe', 'graph'],
     },
     /*

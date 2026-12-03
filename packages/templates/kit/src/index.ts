@@ -88,6 +88,8 @@ export {
 export { WORKFLOW, WORKFLOW_HISTORY } from './we/workflowView.ts';
 export {
   canvasEditing,
+  canvasUndo,
+  canvasUndoKey,
   CANVAS_CARDS_PER_KIND,
   CANVAS_MAX_CARDS,
   canvasSeedOptions,
@@ -140,6 +142,16 @@ export {
 export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
 export { askWhatGoesHere, BACK_TO_CHOOSER, CARD_LOCALS, newNoteModal, newThingChooser } from './we/canvasCards.ts';
 export {
+  CANVAS_VIEW_ACTION,
+  CANVAS_VIEW_BADGE,
+  CANVAS_VIEW_CENTRE,
+  CANVAS_VIEW_FOCUS,
+  CANVAS_VIEW_LOCALS,
+  CANVAS_VIEW_SEED,
+  CANVAS_VIEW_STYLE,
+  canvasViewDoubleClick,
+} from './we/canvasViewWiring.ts';
+export {
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindCardFill,
@@ -191,5 +203,5 @@ export type { PeopleAtPathOptions } from './we/peopleAtPath.ts';
 export type { PeopleRowOptions } from './we/peopleRow.ts';
 export { linkedRecords } from './we/linkedRecords.ts';
 export type { LinkedRecordsOptions } from './we/linkedRecords.ts';
-export { recordFormModal } from './we/recordForm.ts';
-export type { RecordFormModalOptions } from './we/recordForm.ts';
+export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } from './we/heldRecordForm.ts';
+export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';

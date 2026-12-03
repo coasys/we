@@ -45,6 +45,7 @@ import { TASK_WORKFLOW } from '../../../shared/taskWorkflow';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
 import { actAs, actingAs, pretendPeople, pretendSettings, setPretendCount } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
+import { CollapseBadge } from './CollapseBadge';
 import { nodeControls } from './graphControls';
 import { liveSurfaceMarks, liveSurfaceRegion, registerLiveCanvas } from './LiveView';
 import { ReactionBadge } from './ReactionBadge';
@@ -77,7 +78,6 @@ import { ReactionBadge } from './ReactionBadge';
 function BlockCard(props: { node: GraphNode }) {
   return (
     <>
-      <WorkflowBadges node={props.node} />
       <DocumentCard node={props.node} fallback={<span class="we-graph__card-text">{props.node.label}</span>} />
     </>
   );
@@ -184,6 +184,21 @@ const NO_COMPONENTS: RenderProps['registry'] = {};
 function RecordCard(props: { node: GraphNode }) {
   const recordStore = useStore('recordStore');
   const spaceStore = useStore('spaceStore');
+  const workflowStore = useStore('workflowStore');
+
+  // TEST-ONLY wiring (combined preview, not for merge): #653's flow rows fed from the workflow store.
+  const flowInput = createMemo(() => {
+    const id = parseAddress(props.node.id)?.id;
+    const chips = ((id && workflowStore.byRecord()[id]) || []).filter((chip) => chip.workflow !== TASK_WORKFLOW);
+    return {
+      runs: chips.map((chip) => ({ id: `${chip.workflow}|${id}`, flow: chip.workflow, state: chip.state ?? '' })),
+      flows: chips.map((chip) => ({
+        flow: chip.workflow,
+        name: chip.label,
+        states: chip.state ? [{ slug: chip.state, name: chip.stateLabel || chip.state, fill: '' }] : [],
+      })),
+    };
+  });
 
   // A state's colour is the community's where it chose one, else the fill its semantic implies — the
   // board's column headings and the workshop's key read the same table.
@@ -200,6 +215,7 @@ function RecordCard(props: { node: GraphNode }) {
     kind: '',
     title: '',
     lines: [],
+    flows: [],
     prose: [],
     pending: false,
     generated: false,
@@ -215,6 +231,7 @@ function RecordCard(props: { node: GraphNode }) {
           data: props.node.data,
           display: recordStore.displays()[props.node.type],
           states: states(),
+          ...flowInput(),
         }),
         { key: 'name' },
       ),
@@ -443,7 +460,8 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   const host: GraphViewProps['host'] = {
     nodeContent: { block: BlockCard, record: RecordCard, property: PropertyCard },
     // A card's score for the reaction a tree is ordered by, and the reader's own answer — see `ReactionBadge`.
-    nodeBadges: { reaction: ReactionBadge },
+    // The "+N" on a card that holds others, while a canvas collapses — see `CollapseBadge`.
+    nodeBadges: { reaction: ReactionBadge, collapse: CollapseBadge },
     // The header controls a template may name — colour, shape, scale. See `graphControls`.
     nodeControls,
     // Only while a canvas is weighed, in a development build with the test people turned on.

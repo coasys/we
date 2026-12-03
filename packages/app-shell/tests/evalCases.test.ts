@@ -47,7 +47,8 @@ describe('the eval’s starting templates', () => {
     same object — so `ensureNodeIds` over an authored tree hands the same id to several positions:
     62 of them on trello, 343 on workshop. The editor never does that, because it compacts first
     and compaction gives every use its own `$ref`. That ordering is the whole reason ids are
-    trustworthy, and it is one line in `EditorStore.sendMessage` with nothing holding it in place.
+    trustworthy, and it is one line in the editing session's `sendMessage` (`@we/editor/session`)
+    with nothing holding it in place.
 
     This fails if the two steps are ever swapped, or if something new numbers a tree it has not
     compacted — which is a live risk for anything that builds a skeleton or an outline to send.

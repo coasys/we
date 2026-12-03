@@ -64,6 +64,7 @@ import {
 } from '@we/schema-shared';
 
 import { withPredictedReads } from '../predictedBindings';
+import type { HistoryStore, UndoAsked } from '../stores/HistoryStore';
 import { admitsChosen, operationMemberSpec, operationSurfaceEntries } from './operationGroups';
 
 /**
@@ -683,10 +684,18 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setPolicyPreset: action('space-settings'),
 
     // ── navigation ──
-    spaceList: state('navigation'),
+    // The person's list of spaces, in their order: `shell.spaces` to a template.
+    spaces: state('navigation'),
+    /*
+      How each space is reached from outside — its invite and guest links, and a share in flight. Off
+      the rows of `spaces` and in no contract, and granted with `host-layout`, the one group WE's own
+      chrome holds and no installed app does (see `APP_TIER`): Settings shows a space's links, and an
+      app drawing a list of spaces is never handed the link into every one of them. `space-admin`
+      would not do it, since an app may be granted that.
+    */
+    spaceInvites: state('host-layout'),
     mySpaces: state('navigation'),
     personalSpaces: WIRING,
-    orderedSidebarItems: state('navigation'),
     /*
       What stands at a space's address while the space cannot be drawn, and what a join in flight has
       come to. WE's own chrome reads them — the gate's parts and the join dialog — and an app that
@@ -795,7 +804,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       id — a new space's, an app's install. A template invokes `ops.core.setViewEnabled` and
       `ops.core.reorderViews`, which do the same, host work included.
 
-      The settings *list* — every section with both layers' answers — travels on each `spaceList`
+      The settings *list* — every section with both layers' answers — travels on each `spaces`
       row rather than being a member of its own, exactly as `modules` does: the page configures the
       space you clicked, which is usually not the one you are standing in.
     */
@@ -893,22 +902,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     provideContentHomes: WIRING,
     // What the canvas's own reads lay a previewed look over (`GraphHost`); never a template's to read.
     canvasPreviews: WIRING,
-    recordDraft: state('content'),
-    recordDraftDirty: state('content'),
-    recordErrors: state('content'),
-    savingRecord: state('content'),
-    lastCreatedId: state('content'),
-    pendingLink: state('content'),
-    openRecordForm: ambient('content'),
-    connectNodes: ambient('content'),
-    connectNodesNow: action('content'),
-    createOnCanvas: ambient('content'),
     createCardOnCanvas: action('content'),
-    placeOnCanvas: action('content'),
-    dragOnCanvas: action('content'),
-    removeFromCanvas: action('content'),
     /*
-      Destructive, where `removeFromCanvas` beside it is not, and the pair is the whole point.
+      Destructive, where taking a card off a canvas (`core.clearPlacements`) is not, and the pair is
+      the whole point.
 
       Taking a card off a canvas ends a placement; this ends the records, for everybody, with no way
       back. So the host asks — once for the whole list, which is why this exists rather than a
@@ -916,23 +913,17 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     deleteRecords: destructive('content'),
     /*
-      Undo over a canvas's arrangement. Not destructive: every entry it replays is itself an
-      ordinary `content` write that was already granted when it was made, so guarding the replay
-      would be asking a second time about a decision the reader has already taken — and asking it
-      about a key press, which is the interaction least able to carry a modal.
+      Undo over a canvas read as a tree, whose drops are still this store's. Not destructive: every
+      entry it replays is itself an ordinary `content` write that was already granted when it was
+      made. Everything else on a canvas is undone through the `history` contract.
     */
     undoCanvas: action('content'),
     redoCanvas: action('content'),
     canvasHistory: state('content'),
-    resizeOnCanvas: action('content'),
     anchorOnCanvas: action('content'),
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
     arrangeOnTree: action('content'),
-    // Template-facing: a control that reports while it moves previews through this and writes on
-    // release, which is what makes a slider show its result before the drag ends.
-    previewCardStyle: ambient('content'),
-    setCardStyle: action('content'),
     setTypeColor: action('content'),
     setSpaceTypeColor: action('content'),
     // The rest of a type's presentation in the space's key, written as the colour beside it is.
@@ -944,24 +935,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     updateRecordField: action('content'),
     // Follows a content write — a connection's label — made through `record.update`.
     rekeyConnection: action('content'),
-    setRecordEntity: ambient('content'),
-    setRecordField: ambient('content'),
-    setRecordPlace: ambient('content'),
-    relationDraft: state('content'),
-    relationErrors: state('content'),
-    openRelationForm: ambient('content'),
-    setRelationField: ambient('content'),
-    saveRelationForm: ambient('content'),
-    cancelRelationForm: ambient('content'),
-    pickRelation: ambient('content'),
-    removeRelationEntry: ambient('content'),
-    setRelationLocation: ambient('content'),
-    setRelationEntryField: ambient('content'),
-    addRelationImage: ambient('content'),
-    relationshipKind: state('content'),
-    setRelationshipKind: ambient('content'),
-    cancelRecordForm: ambient('content'),
-    saveRecord: action('content'),
   },
 
   themeStore: {
@@ -987,7 +960,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     currentTheme: state('view-state'),
     defaultThemeId: WIRING,
     themeManagementList: state('library'),
-    editingTheme: WIRING,
+    // The draft the editing session hands this store to wear — the session's, not a template's.
+    previewTheme: WIRING,
     operationLoading: state('appearance'),
     themeScope: WIRING,
     themeScopePreference: WIRING,
@@ -1038,25 +1012,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     restorePersonalTheme: WIRING,
     clearSpaceTheme: WIRING,
-    // Editing a theme, and forking one, from any list of themes — a space's own included. Opening the
-    // editor writes nothing; its saves are the host's own controls. And a fork only opens the host's
-    // naming dialog: the theme is made by a press there, never by the template asking.
-    startEditing: action('appearance'),
+    // Forking a theme from any list of themes — a space's own included. A fork only opens the host's
+    // naming dialog: the theme is made by a press there, never by the template asking. Editing one is
+    // the editor's (`editorStore.enterThemeEditing`).
     themeFork: state('appearance'),
     startThemeFork: ambient('appearance'),
     cancelThemeFork: ambient('appearance'),
-    // The editor tier, with `startEditing` — this is the second half of the same gesture: open the
-    // theme editor, and say which role you came for. Nothing a template has any business setting.
-    focusedRole: WIRING,
-    focusRole: WIRING,
-    changeBasePreset: WIRING,
-    updateEditingOverrides: WIRING,
-    updateEditingCss: WIRING,
-    updateEditingMeta: WIRING,
-    cancelEditing: WIRING,
-    createAndStartEditing: action('editor'),
-    saveEditingTheme: WIRING,
-    saveEditingThemeAs: WIRING,
+    // What the naming dialog's press calls: a write into the agent's library or the space on screen,
+    // in the tier the dialog is drawn with.
+    createTheme: action('editor'),
     deleteTheme: destructive('library'),
     installFromMarketplace: action('library'),
     writeLibraryTheme: WIRING,
@@ -1067,8 +1031,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     publishToSpace: WIRING,
 
     replaceTheme: WIRING,
-    registerHistoryCallbacks: WIRING,
-    applySnapshot: WIRING,
     // Host wiring, deliberately. A template's channel for a named theme is the declarative
     // `theme: { themeName }` prop, which the renderer stamps and this store then satisfies. Exposing
     // the injector itself would let a template pull any installed theme's stylesheet into the
@@ -1296,6 +1258,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     confirmDestructive: action('host-layout'),
     cancelDestructive: action('host-layout'),
     requestDestructive: WIRING,
+    /*
+      The host's question before leaving work a template's guard holds, `host-layout` for the
+      destructive prompt's reason: chrome draws it (`LeavePrompt.schema.ts`), and a template that
+      could read or answer it could make its own guard's question disappear.
+    */
+    pendingLeave: state('host-layout'),
+    confirmLeave: action('host-layout'),
+    cancelLeave: action('host-layout'),
+    requestLeave: WIRING,
     /*
       The space-settings panel — which host surface is open, and asking for it.
 
@@ -1533,6 +1504,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     move. So a template may play one on load as freely as on a press, which is what an animation that
     starts by itself is.
   */
+  /*
+    Undo by key. A template reaches its own keys only: the bag turns `canvas:<id>` into the full key
+    and back (`ownHistory`). Undo and redo are writes, so they wait for a press, as any write does;
+    replaying an inverse itself is never on any surface.
+  */
+  historyStore: {
+    of: state('content'),
+    undo: action('content'),
+    redo: action('content'),
+    fullKey: WIRING,
+    scope: WIRING,
+    recorder: WIRING,
+    clearAll: WIRING,
+  },
+
   clockStore: {
     clocks: state('view-state'),
     play: ambient('view-state'),
@@ -1586,10 +1572,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
-    `content`; templates read them as the `workflows` contract. Which workflow a page shows is the
-    page's own state. Writing a workflow — saving, deleting — changes the space's rules for everybody,
-    so it is `space-settings`, and the store refuses it from anybody who does not administer the space
-    anyway. Everything that edits the draft is ambient view-state: nothing leaves this screen until a save.
+    `content`; templates read them as the `workflows` contract. Which workflow a page shows, and the draft
+    of one being written, are the page's own state. Writing a workflow — saving, deleting — changes the
+    space's rules for everybody, so it is `space-settings`, and the store refuses it from anybody who does
+    not administer the space anyway.
   */
   workflowStore: {
     workflowsAvailable: state('content'),
@@ -1600,34 +1586,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     byRecord: state('content'),
     details: state('content'),
     history: state('content'),
-    draft: state('view-state'),
+    definitions: state('content'),
     active: state('content'),
     refreshWorkflows: WIRING,
     loadHistory: ambient('content'),
     start: action('content'),
     move: action('content'),
     withdraw: action('content'),
-    newWorkflow: ambient('view-state'),
-    editWorkflow: ambient('view-state'),
-    cancelDraft: ambient('view-state'),
-    saveDraft: action('space-settings'),
+    saveWorkflow: action('space-settings'),
     deleteWorkflow: destructive('space-settings'),
-    setDraftLabel: ambient('view-state'),
-    setDraftHint: ambient('view-state'),
-    setDraftEntities: ambient('view-state'),
-    addStep: ambient('view-state'),
-    removeStep: ambient('view-state'),
-    moveStep: ambient('view-state'),
-    renameStep: WIRING,
-    setStepHint: WIRING,
-    updateStep: ambient('view-state'),
-    addBranch: ambient('view-state'),
-    setBranchEnd: ambient('view-state'),
-    setRule: ambient('view-state'),
-    addException: ambient('view-state'),
-    removeException: ambient('view-state'),
-    addEvidence: ambient('view-state'),
-    removeEvidence: ambient('view-state'),
   },
 
   appStore: {
@@ -1640,34 +1607,31 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     provideInstalledModules: WIRING,
   },
 
+  /*
+    The stub over the editing session (`@we/editor/session`): what a template names, and what the
+    host's docks read. The session's other members are the editor's own and in no bag.
+  */
   editorStore: {
-    messages: WIRING,
-    isOpen: WIRING,
-    isStreaming: WIRING,
-    streamingContent: WIRING,
-    assistantAvailable: WIRING,
-    assistantStatus: WIRING,
-    refreshAssistant: WIRING,
-    templateName: WIRING,
-    templateIcon: WIRING,
     isReadOnly: state('editor'),
     pickerOpen: state('editor'),
     pickerAction: state('editor'),
     pickerDefaultName: state('editor'),
     pickerDefaultIcon: state('editor'),
     pickerShowDestination: state('editor'),
-    sessions: WIRING,
-    activeSessionId: WIRING,
-    contentMode: WIRING,
-    schemaJson: WIRING,
-    canUndo: WIRING,
-    canRedo: WIRING,
-    isEditingTemplate: WIRING,
-    editAction: WIRING,
-    isEditingTheme: WIRING,
-    codePanelOpen: WIRING,
-    themePanelOpen: WIRING,
-    visualPanelOpen: WIRING,
+    /*
+      Opening the host's naming dialog for a fork or a new template, and an editing session over one
+      the agent can edit — from the rail's picker or a space's own list of templates or themes. None
+      writes: the template is made by a press in the host's dialog, and an edit is saved by the
+      editor's own controls. `appearance` rather than `editor`, so a space template can offer them.
+    */
+    startFork: ambient('appearance'),
+    startFresh: ambient('appearance'),
+    confirmPicker: action('editor'),
+    cancelPicker: ambient('editor'),
+    enterTemplateEditing: action('appearance'),
+    enterThemeEditing: action('appearance'),
+    editApp: action('editor'),
+    forkApp: action('editor'),
     /*
       Where each panel opens, and how — read by the *host's* dock system rather than by a template.
 
@@ -1681,46 +1645,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     visualDockEdge: WIRING,
     editorDockSize: WIRING,
     editorDockFloat: WIRING,
-    newChat: WIRING,
-    switchSession: WIRING,
-    deleteSession: WIRING,
-    setContentMode: WIRING,
-    undo: WIRING,
-    redo: WIRING,
-    /*
-      Opening the host's naming dialog for a fork or a new template, and an editing session over one
-      the agent can edit — from the rail's picker or a space's own list of templates. Neither writes:
-      the template is made by a press in the host's dialog, and an edit is saved by the editor's own
-      controls. `appearance` rather than `editor`, so a space template can offer them.
-    */
-    startFork: ambient('appearance'),
-    startFresh: ambient('appearance'),
-    confirmPicker: action('editor'),
-    cancelPicker: ambient('editor'),
-    enterTemplateEditing: action('appearance'),
-    editApp: action('editor'),
-    forkApp: action('editor'),
-    exitTemplateEditing: WIRING,
-    toggle: WIRING,
-    open: WIRING,
+    // The docks' close buttons, by the keys `registries/editorDocks.ts` names.
     close: WIRING,
-    toggleCodePanel: WIRING,
-    openCodePanel: WIRING,
     closeCodePanel: WIRING,
-    toggleThemePanel: WIRING,
-    openThemePanel: WIRING,
     closeThemePanel: WIRING,
     toggleVisualPanel: WIRING,
-    enterThemeEditing: action('appearance'),
-    exitThemeEditing: WIRING,
-    toggleThemeEditing: WIRING,
-    sendMessage: WIRING,
-    clearHistory: WIRING,
-
-    onSchemaEdit: WIRING,
-    pushSnapshot: WIRING,
-    // The editor's own save path. A template rendering itself has no edit to commit.
-    commitEdit: WIRING,
   },
 
   /*
@@ -1879,6 +1808,9 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'loadHistory',
     ],
   },
+  history: {
+    historyStore: ['of', 'undo', 'redo'],
+  },
   shell: {
     shellStore: [
       'activeView',
@@ -1890,7 +1822,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openCreateSpace',
       'openJoinSpace',
     ],
-    spaceStore: ['moduleLaunchers', 'launchModule'],
+    spaceStore: ['spaces', 'moduleLaunchers', 'launchModule'],
   },
 };
 
@@ -1943,6 +1875,11 @@ const ALWAYS_PRESENT = new Set<string>([
   'consoleStore',
   '$onError',
   '$routeParams',
+  /*
+    The leave-guard binding, the renderer's like `$routeParams` beside it: it can only hold a guard a
+    node declared, and a template reads nothing through it. Whether to ask is the host's.
+  */
+  '$leaveGuards',
   '$me',
   '$currentDataset',
   '$getEntity',
@@ -2035,6 +1972,12 @@ export interface BuildBagOptions {
    * are never gated. See {@link MemberSpec.ambient}.
    */
   gesture?: GestureGate;
+  /**
+   * Whose undo stacks this bag reaches (`history`), and records into with `{ history: key }`: the
+   * template on screen, or the app. A template names its own keys and never another's. Absent: WE's
+   * own chrome.
+   */
+  owner?: () => string;
 }
 
 type GestureGate = 'enforce' | 'report' | undefined;
@@ -2081,6 +2024,8 @@ export interface OperationRunOptions {
   preview?: { key: string; end?: true };
   replacesPreview?: string | string[];
   previews?: PreviewLayer;
+  /** Remember the run for undo, under the bag owner's key — `{ history: key, label?, coalesce? }` as written. */
+  history?: UndoAsked;
 }
 
 export interface OperationHost {
@@ -2094,6 +2039,18 @@ function previewAsked(given: Record<string, unknown>): { key: string; end?: true
   const { preview, end } = given;
   if (typeof preview !== 'string' || !preview) return undefined;
   return end === true ? { key: preview, end: true } : { key: preview };
+}
+
+/** The undo a template asked a real call to be remembered under, or undefined when it asked for none. */
+function undoAsked(given: Record<string, unknown>, owner: string): UndoAsked | undefined {
+  const { history, label, coalesce } = given;
+  if (typeof history !== 'string' || !history) return undefined;
+  return {
+    owner,
+    key: history,
+    ...(typeof label === 'string' && label ? { label } : {}),
+    ...(typeof coalesce === 'string' && coalesce ? { coalesce } : {}),
+  };
 }
 
 /** The previews a real call replaces, as the template named them: one key, or a list of them. */
@@ -2123,6 +2080,7 @@ function operationNamespaces(
   previews: PreviewLayer | undefined,
 ): Record<string, Record<string, AnyFn>> {
   const out: Record<string, Record<string, AnyFn>> = {};
+  const owner = options.owner ?? CHROME_OWNER;
   for (const [name, spec] of Object.entries(operationSurfaceEntries())) {
     if (!granted.has(spec.group)) continue;
     const path = `ops.${name}`;
@@ -2140,6 +2098,7 @@ function operationNamespaces(
       const { dataset, space } = asked as OperationRunOptions;
       const preview = previewAsked(asked);
       const replacesPreview = previewsReplaced(asked);
+      const history = preview ? undefined : undoAsked(asked, owner());
       // A preview the host cannot draw is nothing to run.
       if (preview && !previews) return Promise.resolve(undefined);
       return host.run(name, params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined, {
@@ -2149,6 +2108,7 @@ function operationNamespaces(
         ...(preview ? { preview } : {}),
         ...(replacesPreview && !preview ? { replacesPreview } : {}),
         ...(previews ? { previews } : {}),
+        ...(history ? { history } : {}),
       });
     };
     /*
@@ -2408,9 +2368,37 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
     }
     bag[key] = filtered;
   }
+  if (contracts.history) ownHistory(contracts.history, stores.historyStore as HistoryStore | undefined, options);
   Object.assign(bag, contracts);
 
   return bag as T;
+}
+
+/** The owner WE's own chrome records under. */
+const CHROME_OWNER = () => 'we';
+
+/**
+ * The `history` namespace as one owner sees it: its own keys, by the names it gave them, and undo
+ * and redo of those alone. The store holds every owner's keys in full (`HistoryStore`); this is
+ * where a template's `canvas:<id>` becomes its own and no other template's.
+ */
+function ownHistory(history: Record<string, unknown>, store: HistoryStore | undefined, options: BuildBagOptions) {
+  if (!store) return;
+  const owner = options.owner ?? CHROME_OWNER;
+  if ('of' in history)
+    history.of = markReactive(() => {
+      const prefix = store.scope(owner());
+      const out: Record<string, unknown> = {};
+      for (const [key, state] of Object.entries(store.of()))
+        if (key.startsWith(prefix)) out[key.slice(prefix.length)] = state;
+      return out;
+    });
+  for (const action of ['undo', 'redo'] as const) {
+    const press = history[action] as AnyFn | undefined;
+    if (press)
+      history[action] = (key: unknown) =>
+        typeof key === 'string' && key ? press(store.fullKey(owner(), key)) : undefined;
+  }
 }
 
 /**

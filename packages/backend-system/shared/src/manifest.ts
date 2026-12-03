@@ -551,6 +551,23 @@ export interface CreateStep {
    * the same record, and a second is refused as `recordExists`.
    */
   identity?: string[];
+  /**
+   * The run may record what undoes this create: deleting the record again, guarded on its fields
+   * being as made. Allowed only on an entity nothing can point at or hold anything (a leaf), so the
+   * undo can take nothing else with it.
+   */
+  inverse?: true;
+}
+
+/**
+ * What a delete keeps so the run can make the record again on an undo: these fields as they stood,
+ * the record it was under, and a where that, matching anything under that parent, says the record
+ * has been put back already.
+ */
+export interface DeleteInverse {
+  fields: string[];
+  parent?: { id: OperationValue; relation: string; entity?: string };
+  unless?: Record<string, OperationValue>;
 }
 
 export interface UpdateStep {
@@ -575,6 +592,30 @@ export interface DeleteStep {
    * and the effect summary does not count it as destructive.
    */
   own?: boolean | string;
+  /**
+   * What the run keeps so an undo can make the record again. Allowed only on an entity nothing can
+   * point at or hold anything (a leaf); the effect summary then counts the step as a restorable
+   * delete (`deleteRestorable`), which is not destructive.
+   */
+  inverse?: DeleteInverse;
+  /**
+   * The record is a duplicate of this one, which stays: the run refuses (`notDuplicate`) unless both
+   * are of the entity, both are found under `under`, and they are equal on every field of `same`. So
+   * what the step removes is said again by a record that stays, and the effect summary counts it as
+   * `deleteDuplicate`, which is not destructive.
+   */
+  duplicateOf?: OperationValue;
+  /** With `duplicateOf`: the fields the two records must hold alike. */
+  same?: string[];
+  /** With `duplicateOf`: the parent both are found under, as a find's scope names one. */
+  under?: OperationScope;
+  /**
+   * The record holds nothing in any of these relations, or the run refuses (`answered`): nobody has
+   * answered it or reacted to it. They must be every to-many relation the entity has, so the step
+   * deletes only a record holding nothing at all, and the effect summary counts it as `detach`, which
+   * is not destructive.
+   */
+  unanswered?: string[];
 }
 
 export interface LinkStep {
@@ -807,6 +848,7 @@ const operationStepSchema: z.ZodType<OperationStep> = z.lazy(() =>
         fields: z.union([expressionToken, valueMap]),
         parent: z.strictObject({ id: present, relation: z.string(), entity: z.string().optional() }).optional(),
         identity: z.array(z.string()).min(1).optional(),
+        inverse: z.literal(true).optional(),
       }),
     }),
     z.strictObject({
@@ -826,6 +868,17 @@ const operationStepSchema: z.ZodType<OperationStep> = z.lazy(() =>
         oneOf,
         id: present,
         own: z.union([z.boolean(), z.string().min(1)]).optional(),
+        inverse: z
+          .strictObject({
+            fields: z.array(z.string()).min(1),
+            parent: z.strictObject({ id: present, relation: z.string(), entity: z.string().optional() }).optional(),
+            unless: valueMap.optional(),
+          })
+          .optional(),
+        duplicateOf: value.optional(),
+        same: z.array(z.string()).min(1).optional(),
+        under: z.strictObject({ anchor: z.string(), via: z.string(), anchorId: present }).optional(),
+        unanswered: z.array(z.string()).min(1).optional(),
       }),
     }),
     z.strictObject({ ...guard, link: linkBody }),

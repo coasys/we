@@ -3,10 +3,19 @@ import {
   askWhatGoesHere,
   BACK_TO_CHOOSER,
   CANVAS_MAX_CARDS,
+  CANVAS_VIEW_ACTION,
+  CANVAS_VIEW_BADGE,
+  CANVAS_VIEW_CENTRE,
+  CANVAS_VIEW_FOCUS,
+  CANVAS_VIEW_LOCALS,
+  CANVAS_VIEW_SEED,
+  CANVAS_VIEW_STYLE,
   canvasEditing,
   canvasSeedOptions,
+  canvasViewDoubleClick,
   CARD_LOCALS,
   focusDimWhere,
+  heldRecordForm,
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindGlyph,
@@ -15,7 +24,6 @@ import {
   newNoteModal,
   newThingChooser,
   PLACED_CARD_STYLE,
-  recordFormModal,
   scopeLens,
   SUGGESTION_STYLES,
   TREE_BEHAVIOURS,
@@ -81,7 +89,15 @@ const CALLS = `(${PAGE_EXPR}) == 'calls'`;
  * the device rather than in the address, since it outlives the choice: the tree's links each name
  * their own query, so a parameter would be dropped by the next row somebody picks.
  */
-const OTHERS = 'local.others';
+const OTHERS = `((${CALL}) ? (local.callOthers ?? 'hide') : local.others)`;
+
+/**
+ * The records a call pulled in: ones that already existed in the space and that the interpretation
+ * recognised in what was said (`CollectionBlock.recognised`). A call's canvas starts empty — hiding
+ * everything not from it is the default there, see `callOthers` — and fills with what the call made
+ * and these, each with what it holds, as the conversation touches them.
+ */
+const PULLED_IN = `(${CALL}) ? (first(local.focusCall).recognised ?? []) : []`;
 
 /**
  * The lens, one scope per kind of focus, each naming the cards outside it.
@@ -94,7 +110,17 @@ const OTHERS = 'local.others';
 const LENS = scopeLens({
   mode: OTHERS,
   scopes: [
-    { on: CALL, rest: [`{ 'data.origin': { not: (${CALL}) } }`] },
+    /*
+      A call: what it made (its origin is the call), what it pulled in, and what those hold (their
+      origin is a pulled card). One clause, since the keys are ANDed: outside is neither pulled in nor
+      from the call or a pulled card.
+    */
+    {
+      on: CALL,
+      rest: [
+        `{ 'data.origin': { not: distinct([(${CALL})], ${PULLED_IN}) }, 'data.recordId': { not: (${PULLED_IN}) } }`,
+      ],
+    },
     { on: CALLS, rest: ["{ 'data.origin': { exists: false } }", "{ 'data.origin': spaceSettings.currentSpace.root }"] },
     { on: PERSON, rest: [`{ 'data.author': { not: (${PERSON}) } }`] },
     {
@@ -260,7 +286,54 @@ const othersControl: SchemaNode = {
         `{ id: 'show', label: 'Show', icon: 'eye', selected: ${OTHERS} != 'dim' && ${OTHERS} != 'hide' }` +
         `] }]`,
     },
-    onSelect: { $setLocal: 'others', value: { $: 'arg.id' } },
+    // A call keeps its own choice: its canvas starts empty, where the rest start dimmed.
+    onSelect: {
+      $if: {
+        condition: { $: CALL },
+        then: { $setLocal: 'callOthers', value: { $: 'arg.id' } },
+        else: { $setLocal: 'others', value: { $: 'arg.id' } },
+      },
+    },
+  },
+};
+
+/** Every editing gesture on the space's canvas — see `canvasEditing` in the kit. */
+const EDITING = canvasEditing({
+  canvas: CANVAS,
+  treeOn: TREE_ON,
+  // Read old against new in the inspector beside the canvas, as the workshop does.
+  onReview: inspect('event.recordId', { $: 'event.recordType' }),
+});
+
+/**
+ * How the cards are drawn — sized by what they hold, empty ones as dots — and a way back out of every
+ * fold at once. Always in the bar on the content canvas: these are the reader's, not a lens's.
+ */
+const viewControl: SchemaNode = {
+  type: 'DropdownMenu',
+  props: {
+    triggerIcon: 'sliders-horizontal',
+    triggerLabel: 'View',
+    triggerTitle: 'How the cards are drawn',
+    triggerVariant: 'ghost',
+    items: {
+      $:
+        `[{ type: 'group', id: 'draw', label: 'Cards', items: [` +
+        `{ id: 'size', label: 'Size by what they hold', icon: 'arrows-out-simple', selected: local.sizeByWeight }, ` +
+        `{ id: 'dots', label: 'Empty cards as dots', icon: 'dot-outline', selected: local.dots }, ` +
+        `{ id: 'expand', label: 'Expand everything', icon: 'arrows-out', disabled: count(local.collapsed) == 0 }` +
+        `] }]`,
+    },
+    onSelect: [
+      {
+        $if: {
+          condition: { $: "arg.id == 'size'" },
+          then: { $setLocal: 'sizeByWeight', value: { $: '!local.sizeByWeight' } },
+        },
+      },
+      { $if: { condition: { $: "arg.id == 'dots'" }, then: { $setLocal: 'dots', value: { $: '!local.dots' } } } },
+      { $if: { condition: { $: "arg.id == 'expand'" }, then: { $setLocal: 'collapsed', value: { $: '[]' } } } },
+    ],
   },
 };
 
@@ -274,11 +347,21 @@ export const canvasPane: SchemaNode = {
     // What happens to everything outside what is chosen — see `OTHERS`.
     others: { type: 'string', initial: 'dim', persist: 'coasys.canvas.others' },
     /*
+      The same, while a call is chosen. Hidden to begin with: a call's canvas starts empty and fills
+      with what the call made and what it pulled in from the space (`PULLED_IN`).
+    */
+    callOthers: { type: 'string', initial: 'hide', persist: 'coasys.canvas.callOthers' },
+    /*
       How the canvas is being read: freeform or a tree, and what the tree is made of — the mode, the
       spine and the order in the address, so a link carries the reading. See `canvasTree` in the kit.
       Declared here rather than on the graph, because the strip that sets them is a sibling of it.
     */
     ...TREE_LOCALS,
+    /*
+      The view: which cards are folded and which one is focused into (in the address), and whether
+      cards are sized by what they hold or drawn as dots (on the device). See `canvasViewWiring` in the kit.
+    */
+    ...CANVAS_VIEW_LOCALS,
   },
   $queries: {
     // The vocabularies the strip's pickers offer — the connection kinds a spine is chosen from, the
@@ -298,7 +381,8 @@ export const canvasPane: SchemaNode = {
     focusCall: {
       entity: 'CollectionBlock',
       where: { id: { $: CALL } },
-      select: ['title'],
+      // `recognised`: what the call pulled in from the space — see `PULLED_IN`.
+      select: ['title', 'recognised'],
       limit: 1,
       when: { $: CALL },
     },
@@ -307,6 +391,8 @@ export const canvasPane: SchemaNode = {
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
       { type: '$if', props: { condition: { $: ON_DNA }, then: editDna } },
       { type: '$if', props: { condition: { $: `!(${ON_DNA}) && (${SCOPED})` }, then: othersControl } },
+      // Not in the tree, which gives every card one box: sizes and dots say nothing there.
+      { type: '$if', props: { condition: { $: `!(${ON_DNA}) && !${TREE_ON}` }, then: viewControl } },
     ]),
     {
       type: 'Column',
@@ -338,6 +424,8 @@ export const canvasPane: SchemaNode = {
                 relations: TREE_RELATIONS,
                 // The lens, hiding: the cards it dims, put away instead. See `LENS`.
                 hideWhere: LENS.hideWhere,
+                // Sizes, dots, what is folded away and what is focused into — see `CANVAS_VIEW_SEED`.
+                view: CANVAS_VIEW_SEED,
               },
             },
             /*
@@ -356,6 +444,8 @@ export const canvasPane: SchemaNode = {
               { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } },
               // Each kind in its colour; a card somebody coloured keeps its own, over it.
               KIND_CARD_RULES,
+              // Sized by what a card holds, with its "+N" — before a placement's own box, which wins.
+              ...CANVAS_VIEW_STYLE,
               { style: PLACED_CARD_STYLE },
               /*
                 In the tree every card gets one box — a rank reads as significance, so a size somebody
@@ -363,9 +453,13 @@ export const canvasPane: SchemaNode = {
                 survives. See `TREE_CARD_STYLE`.
               */
               { style: TREE_CARD_STYLE },
+              // The "+N" back on the canvas, which the tree's rule just named away — see the kit.
+              CANVAS_VIEW_BADGE,
               ...SUGGESTION_STYLES,
               // The focus, after the suggestions: a suggestion out of focus is dimmed with the rest.
               ...LENS.dimmed,
+              // A card double-clicked into: the rest dimmed, the way the lens dims.
+              CANVAS_VIEW_FOCUS,
             ],
             /*
               The connections the tree is not following, faint — the honest counterpart of placing each
@@ -392,21 +486,21 @@ export const canvasPane: SchemaNode = {
             },
             emptyIcon: 'squares-four',
             emptyGradient: 'accent',
-            ...canvasEditing({
-              canvas: CANVAS,
-              // Read old against new in the inspector beside the canvas, as the workshop does.
-              onReview: inspect('event.recordId', { $: 'event.recordType' }),
-            }),
+            ...EDITING,
+            // The editing toolbar's actions, and the "+N" badge's press folding a card.
+            onNodeAction: [...EDITING.onNodeAction, CANVAS_VIEW_ACTION],
             // A drag in the tree writes the structure the layout reads, not a coordinate it then
             // erases — and the spine goes with it, which only the reader knows. See `treeArrange`.
             onNodeArrange: treeArrange(CANVAS),
             // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
             onSeedSummary: TREE_VOICE_SUMMARY,
             onCanvasDoubleClick: askWhatGoesHere(CANVAS),
-            onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }] },
+            // Into a card that holds others; a card that holds nothing opens its page.
+            onNodeDoubleClick: canvasViewDoubleClick({ $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }] }),
             // A card opens in the inspector beside the canvas, which selects what the inspector shows.
             onNodeClick: OPEN_IN_INSPECTOR,
-            focus: { $: 'navigation.params.card' },
+            // The card focused into, or the one the address names.
+            focus: CANVAS_VIEW_CENTRE,
           },
         },
         // Social DNA, over the canvas, which stays mounted beneath so coming back to it is instant.
@@ -426,7 +520,8 @@ export const canvasPane: SchemaNode = {
         { type: '$if', props: { condition: { $: `!(${ON_DNA})` }, then: treeStrip() } },
       ],
     },
-    recordFormModal({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
+    // The record form the chooser opens on a kind: the kit's held form, for its Back to the chooser.
+    heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
     newThingChooser(CANVAS),
     newNoteModal(CANVAS),
   ],

@@ -4,8 +4,9 @@
  * An app template decides whether the chrome has any button that opens the editor; this chord is the
  * host's, so an app with none is still one key from being changed back.
  */
-import { isEditorChord, pressEditorChord } from '@shared/editorChord';
 import { describe, expect, it } from 'vitest';
+
+import { isEditorChord, pressEditorChord } from '../../src/session/editorChord';
 
 // Plain objects: the predicate reads four fields, and this project runs without a DOM.
 const key = (init: Partial<KeyboardEvent>) => init as KeyboardEvent;

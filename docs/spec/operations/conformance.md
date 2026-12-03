@@ -59,25 +59,28 @@ Each operations vectors file is one JSON object, the same shape in both profiles
 
 Each case:
 
-| Key            | Value                                                                                                                                                                                                                                                                         |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | The case's name, unique in the file.                                                                                                                                                                                                                                          |
-| `note`         | One sentence saying what the case shows.                                                                                                                                                                                                                                      |
-| `manifest`     | `{ "version", "operations" }`: the case's operation and any of the suite's that it calls. Register its `operations` under the namespace `conformance`, with the file's `entities` as its entities.                                                                            |
-| `calls`        | An object of qualified name to operation definition: every operation outside the suite that the case's operations call, at any depth (WE's, in `we-core`; none in the format's file). Register each under the namespace its name gives (`core.thread` as `thread` in `core`). |
-| `dataset`      | The records the dataset starts with: a list of `{ "entity", "id", "fields", "relations"? }`.                                                                                                                                                                                  |
-| `operation`    | The bare name of the operation to run; it runs as `conformance.<operation>`.                                                                                                                                                                                                  |
-| `args`         | The invocation's `args`.                                                                                                                                                                                                                                                      |
-| `invoker`      | The invocation's `invoker`: `did:example:invoker`, or another name for a case about a record somebody else made ([below](#running-a-vector)).                                                                                                                                 |
-| `invocationId` | The invocation's `invocationId`.                                                                                                                                                                                                                                              |
-| `invokedAt`    | The invocation's `invokedAt`.                                                                                                                                                                                                                                                 |
-| `concurrent`   | Optional. Records another writer commits while the operation runs, in the shape of `dataset`'s ([Running a vector](#running-a-vector), step 3).                                                                                                                               |
-| `domain`       | Optional. The dataset's identity domain ([Identity ids](execution.md#identity-ids)), or `{ "arriving": true }` for one whose domain has not arrived. Absent: the dataset has none.                                                                                            |
-| `version`      | Optional. The invocation's `version`. Absent: none is passed.                                                                                                                                                                                                                 |
-| `deniedChosen` | Optional. Entities the host refuses this caller when a step chooses them at call time ([Chosen entities](execution.md#chosen-entities)). Absent: every entity the `oneOf` admits is written.                                                                                  |
-| `observe`      | What to read back afterwards: a list of `{ "entity", "fields", "relations" }`. `fields` may name `author`.                                                                                                                                                                    |
-| `outcome`      | `{ "result": … }` when the operation succeeds, or `{ "error": { "class", "code" } }` when it fails.                                                                                                                                                                           |
-| `records`      | What the reads in `observe` produce: an object of entity name to a list of observed records.                                                                                                                                                                                  |
+| Key            | Value                                                                                                                                                                                                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | The case's name, unique in the file.                                                                                                                                                                                                                                                                           |
+| `note`         | One sentence saying what the case shows.                                                                                                                                                                                                                                                                       |
+| `manifest`     | `{ "version", "operations" }`: the case's operation and any of the suite's that it calls. Register its `operations` under the namespace `conformance`, with the file's `entities` as its entities.                                                                                                             |
+| `calls`        | An object of qualified name to operation definition: every operation outside the suite that the case's operations call, at any depth (WE's, in `we-core`; none in the format's file). Register each under the namespace its name gives (`core.thread` as `thread` in `core`).                                  |
+| `dataset`      | The records the dataset starts with: a list of `{ "entity", "id", "fields", "relations"? }`.                                                                                                                                                                                                                   |
+| `operation`    | The bare name of the operation to run; it runs as `conformance.<operation>`.                                                                                                                                                                                                                                   |
+| `args`         | The invocation's `args`.                                                                                                                                                                                                                                                                                       |
+| `invoker`      | The invocation's `invoker`: `did:example:invoker`, or another name for a case about a record somebody else made ([below](#running-a-vector)).                                                                                                                                                                  |
+| `invocationId` | The invocation's `invocationId`.                                                                                                                                                                                                                                                                               |
+| `invokedAt`    | The invocation's `invokedAt`.                                                                                                                                                                                                                                                                                  |
+| `concurrent`   | Optional. Records another writer commits while the operation runs, in the shape of `dataset`'s ([Running a vector](#running-a-vector), step 3).                                                                                                                                                                |
+| `domain`       | Optional. The dataset's identity domain ([Identity ids](execution.md#identity-ids)), or `{ "arriving": true }` for one whose domain has not arrived. Absent: the dataset has none.                                                                                                                             |
+| `version`      | Optional. The invocation's `version`. Absent: none is passed.                                                                                                                                                                                                                                                  |
+| `deniedChosen` | Optional. Entities the host refuses this caller when a step chooses them at call time ([Chosen entities](execution.md#chosen-entities)). Absent: every entity the `oneOf` admits is written.                                                                                                                   |
+| `inverse`      | Optional. `true`: run asking for the inverse ([Inverses](execution.md#inverses)); a successful `outcome` then also carries `inverse` (the recorded inverse, or `null`) and `destroyed`.                                                                                                                        |
+| `revert`       | Optional. An inverse to replay instead of running an operation ([Replaying an inverse](execution.md#replaying-an-inverse)), with `invocationId` as the replay's. `operation` is then `revert` and `manifest.operations` empty; `outcome` is `{ "applied": true, "inverse", "ids" }` or `{ "applied": false }`. |
+| `retired`      | Present only on a case that no longer holds, which is then `{ "id", "note", "retired" }` and nothing else: why, and the case that took its place. Its id is never reused. Run nothing for it.                                                                                                                  |
+| `observe`      | What to read back afterwards: a list of `{ "entity", "fields", "relations" }`. `fields` may name `author`.                                                                                                                                                                                                     |
+| `outcome`      | `{ "result": … }` when the operation succeeds (with `inverse` and `destroyed` for a case asking for them), or `{ "error": { "class", "code" } }` when it fails.                                                                                                                                                |
+| `records`      | What the reads in `observe` produce: an object of entity name to a list of observed records.                                                                                                                                                                                                                   |
 
 ## Running a vector
 
@@ -226,6 +229,46 @@ suite:
 | `unknown-operation`  | A `call` to an operation nobody registered fails as `unknownOperation`.                  |
 | `version-mismatch`   | An invocation for another version of the namespace fails as `versionMismatch`.           |
 
+**What undoes a run**, each case asking for its inverse ([Inverses](execution.md#inverses)):
+
+| Case                    | What it shows                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `inverse-update`        | An update records the fields as written and their before; a second edit keeps the first's before. |
+| `inverse-clear`         | A field cleared is recorded as `null` written.                                                    |
+| `inverse-create-leaf`   | A create with `inverse` records a `remove` expecting the record as the run left it.               |
+| `inverse-create-plain`  | A create without `inverse`: the inverse is `null`, and nothing was destroyed.                     |
+| `inverse-not-leaf`      | `inverse` on an entity a relation points at fails as `notLeaf`; nothing lands.                    |
+| `inverse-delete-leaf`   | A delete with `inverse` records a `make` of the fields it names, with its `unless` evaluated.     |
+| `inverse-delete-budget` | Kept fields over 16 KB: no inverse, and the run says it destroyed a record.                       |
+| `inverse-delete-plain`  | A delete without `inverse`: no inverse, and destroyed.                                            |
+| `inverse-relations`     | A link records an unlink, an unlink a link, a `setRelation` its members before.                   |
+| `inverse-move`          | A move records the target taken out of where it went and put back where it was.                   |
+
+**Deletes that destroy nothing**, each checked when it runs:
+
+| Case                  | What it shows                                                                |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `duplicate-healed`    | A true duplicate is deleted, and the run's inverse has nothing for it.       |
+| `duplicate-differs`   | A record differing in a `same` field fails as `notDuplicate`; nothing lands. |
+| `duplicate-elsewhere` | A record not under the same parent fails as `notDuplicate`.                  |
+| `unanswered-deleted`  | A record holding nothing in the relations named is deleted.                  |
+| `unanswered-answered` | A record holding something in one fails as `answered`; nothing lands.        |
+
+**Replaying an inverse**, each case a `revert` ([Replaying an inverse](execution.md#replaying-an-inverse)):
+
+| Case                       | What it shows                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| `revert-update`            | A set whose record still holds what was written puts back what it held, and answers its redo. |
+| `revert-peer-change`       | A set a peer's change has broken fails its guard; the set beside it is not written either.    |
+| `revert-groups`            | Groups replay last first, each against what the later one left.                               |
+| `revert-remove`            | A remove of a record as made deletes it; its redo makes it again.                             |
+| `revert-remove-holding`    | A remove of a record that holds something since is not applied.                               |
+| `revert-remove-pointed-at` | A remove of a record a relation has come to point at is not applied.                          |
+| `revert-make`              | A make writes the record again under a derived id, and answers the old id beside the new.     |
+| `revert-make-back`         | A make whose `unless` matches a record is not applied.                                        |
+| `revert-move`              | A move's inverse takes the target back to where it was.                                       |
+| `revert-relate-changed`    | A relation set whose members changed is not applied, and the link before it is not written.   |
+
 ### WE's core operations
 
 [`we-core/operations.json`](../../../packages/backend-system/conformance/vectors/operations/we-core/operations.json)
@@ -281,6 +324,20 @@ made of:
 | `core-set-task-workflow-rule-not-admin`             | `setTaskWorkflowRule`         | Fails as `notAdmin` for an invoker with no admin grant, and changes nothing.                                                                           |
 | `core-set-task-workflow-rule`                       | `setTaskWorkflowRule`         | Writes the rule for an invoker holding a standing admin grant.                                                                                         |
 | `core-create-space`                                 | `createSpace`                 | The space's record, its place and its own collection (interpreted as the record says new conversations start) in one, the collection named its `root`. |
+| `core-inverse-unset-sentinel`                       | `editRecord`                  | A placement field holding the old stored sentinel is recorded raw, as itself, so its undo writes back what the row held.                               |
+| `core-revert-unset-sentinel`                        | (a replay)                    | A set putting back the old stored sentinel compares and writes it raw.                                                                                 |
+| `core-place-card-drawn`                             | `placeCard`                   | Finds the placement the canvas draws, deletes the other beside it as a checked duplicate, edits the one drawn, and records an undo of the edit alone.  |
+| `core-place-card-new`                               | `placeCard`                   | Makes a placement under the canvas for a card with none, which an undo may delete again.                                                               |
+| `core-clear-placements`                             | `clearPlacements`             | Takes a card off a canvas, keeping how it looked so an undo puts it back.                                                                              |
+| `core-connect-records-titled`                       | `connectRecords`              | Keys the connection from the titles it is given and its label.                                                                                         |
+
+`core-place-card` and `core-connect-records-inline` are retired: `placeCard` finds the drawn
+placement itself, and `connectRecords` takes the ends' titles, from WE's core manifest 4.
+
+Which placement a canvas draws is one answer for the canvas's reader and the placement operations,
+recorded in [`we-core/placement-drawn.json`](../../../packages/backend-system/conformance/vectors/operations/we-core/placement-drawn.json):
+rows by `updatedAt` as numbers, ISO text, numeric text, mixed, missing, equal and per width, and the
+row drawn. A host's reader and its run of `placeCard` both pass it.
 
 ## The core-subset expression vectors
 

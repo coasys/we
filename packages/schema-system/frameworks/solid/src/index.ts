@@ -1,4 +1,4 @@
-export { RenderSchema } from './SchemaRenderer';
+export { RenderSchema, useEnclosingBag } from './SchemaRenderer';
 export type { PassScope } from './SchemaRenderer';
 
 /*

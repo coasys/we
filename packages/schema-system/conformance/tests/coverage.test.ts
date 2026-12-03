@@ -289,7 +289,7 @@ describe('validate.json covers the refusals the format names', () => {
     'validate.structure.defs-not-root',
     'validate.if.children',
     'validate.slot.in-template',
-    'validate.reset-local.not-scope',
+    'validate.reset-local.undeclared',
     'validate.value.unknown-radius',
     'validate.ref.missing',
     'validate.ref.cycle',

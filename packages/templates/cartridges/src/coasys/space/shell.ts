@@ -53,9 +53,10 @@ export const coasysSpace: TemplateSchema & { id: string } = {
         'vocabulary',
         'entities',
         'workflows',
+        'history',
         'shell',
       ],
-      functions: ['reactions', 'involvements', 'permissions'],
+      functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
       modules: ['call', 'feed', 'transcribe', 'graph'],
     },
     // `grow` so the tree takes the lane's whole length and scrolls inside it, rather than stopping

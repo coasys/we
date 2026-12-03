@@ -78,4 +78,49 @@ describe('a card’s badge', () => {
     expect(drags).toEqual([]);
     expect(selections.flat()).toEqual([]);
   });
+
+  it('reports a press the badge acts on as the node’s action, with the record it is on', async () => {
+    const actions: { action: string; recordId?: string; value?: unknown }[] = [];
+    const host = document.createElement('div');
+    document.body.append(host);
+    dispose = render(
+      () => (
+        <GraphView
+          seeds={{
+            literal: true,
+            nodes: [
+              {
+                id: entityAddress('ds', 'Note', 'n1'),
+                kind: 'entity',
+                type: 'Note',
+                label: 'n1',
+                data: { x: 0, y: 0 },
+              },
+            ],
+            edges: [],
+          }}
+          layout={{ type: 'manual' }}
+          nodeStyle={[{ style: { shape: 'card', width: 180, height: 100, badge: 'more' } }] as never}
+          onNodeAction={(payload) => actions.push(payload)}
+          host={
+            {
+              nodeBadges: {
+                more: (props: { act?: (action: string, value?: unknown) => void }) => (
+                  <button class="more" onClick={() => props.act?.('collapse')}>
+                    +2
+                  </button>
+                ),
+              },
+            } as never
+          }
+        />
+      ),
+      host,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    (host.querySelector('.we-graph__badge .more') as HTMLElement).click();
+
+    expect(actions).toMatchObject([{ action: 'collapse', recordId: 'n1', recordType: 'Note' }]);
+  });
 });

@@ -104,9 +104,22 @@ const openButton = (label: string, icon: string, kind: string): SchemaNode => ({
  * Sizing is not here. A card's size is set by dragging its corner, where the feedback is the card
  * itself; two numbers in a panel would be the same act with the answer hidden.
  */
-const setStyle = (field: string, value: unknown) => ({
-  $invoke: 'recordStore.setCardStyle',
-  args: [{ $: 'local.canvasId' }, { $: 'local.selected.recordId' }, field, value],
+/** The selected card's look, as `core.styleCards` takes it: one field, its value as an expression, `null` to clear. */
+const styleArgs = (field: string, value: string) =>
+  `{ canvas: local.canvasId, nodes: [local.selected.recordId], fields: { ${field}: (${value}) ? (${value}) : null } }`;
+/** The preview a control draws while it moves, under one key per card and field. */
+const styleKey = (field: string) => `'style ' + local.selected.recordId + ' ${field}'`;
+
+/**
+ * Write one field of the selected card's look, in place of what was previewed of it, and remember it
+ * under the canvas's undo key.
+ */
+const setStyle = (field: string, value: string) => ({
+  $invoke: 'ops.core.styleCards',
+  args: [
+    { $: styleArgs(field, value) },
+    { $: `{ replacesPreview: ${styleKey(field)}, history: 'canvas:' + local.canvasId, label: 'restyle card' }` },
+  ],
   // The graph re-reads and merges, so the change lands on the card rather than at the next reload.
   onSuccess: [{ $setLocal: 'revision', value: { $: 'local.revision + 1' } }],
 });
@@ -123,7 +136,7 @@ const cardStyle: SchemaNode = {
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Card'] },
         swatchRow({
           current: { $: 'local.selected.data.canvasColor' },
-          pick: (token) => setStyle('color', token),
+          pick: () => setStyle('color', 'swatch.token'),
         }),
         {
           type: 'we-form-field',
@@ -140,7 +153,7 @@ const cardStyle: SchemaNode = {
                   { label: 'Square', value: 'square' },
                   { label: 'Round', value: 'round' },
                 ],
-                onChange: setStyle('cardShape', { $: 'event.detail' }),
+                onChange: setStyle('cardShape', 'event.detail'),
               },
             },
           ],
@@ -176,10 +189,13 @@ const cardStyle: SchemaNode = {
                   map, so the card never jumps between the last preview and the write.
                 */
                 onInput: {
-                  $invoke: 'recordStore.previewCardStyle',
-                  args: [{ $: 'local.selected.recordId' }, 'contentScale', { $: 'event.detail' }],
+                  $invoke: 'ops.core.styleCards',
+                  args: [
+                    { $: styleArgs('contentScale', 'event.detail') },
+                    { $: `{ preview: ${styleKey('contentScale')} }` },
+                  ],
                 },
-                onChange: setStyle('contentScale', { $: 'event.detail' }),
+                onChange: setStyle('contentScale', 'event.detail'),
               },
             },
           ],
@@ -320,8 +336,11 @@ const actions: SchemaNode = {
                     color: 'danger-text',
                     ml: 'auto',
                     onClick: {
-                      $invoke: 'recordStore.removeFromCanvas',
-                      args: [{ $: 'local.canvasId' }, { $: 'local.selected.recordId' }],
+                      $invoke: 'ops.core.clearPlacements',
+                      args: [
+                        { $: '{ canvas: local.canvasId, nodes: [local.selected.recordId] }' },
+                        { $: "{ history: 'canvas:' + local.canvasId, label: 'take card off' }" },
+                      ],
                       onSuccess: [
                         { $setLocal: 'selected', value: null },
                         { $setLocal: 'revision', value: { $: 'local.revision + 1' } },

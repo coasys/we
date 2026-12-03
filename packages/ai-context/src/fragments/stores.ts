@@ -399,29 +399,30 @@ export const storeEntries: StoreEntry[] = [
       joiningSpace: { type: 'string' },
       joinSlow: { type: 'boolean' },
       joinError: { type: 'object', properties: ['spaceId', 'message'] },
-      spaceList: {
+      spaces: {
         type: 'array',
         properties: [
           'id',
+          'spaceId',
+          'recordId',
           'name',
           'description',
           'avatar',
           'kind',
-          'isWeSpace',
           'loading',
           'canAdminister',
           'modules',
-          'shareLink',
-          'guestLink',
-          'sharing',
-          'shareError',
+          'views',
+          'usesSections',
+          'discovery',
+          'location',
           'defaultTemplateId',
           'defaultThemeId',
           'templateOverride',
           'themeOverride',
         ],
       },
-      orderedSidebarItems: { type: 'array', properties: ['uuid', 'name', 'avatar', 'spaceId'] },
+      spaceInvites: { type: 'object' },
       memberDids: { type: 'array' },
       spaceDefaultTemplateId: { type: 'string' },
       spaceDefaultThemeId: { type: 'string' },
@@ -653,7 +654,7 @@ export const storeEntries: StoreEntry[] = [
       byRecord: { type: 'object' },
       details: { type: 'object' },
       history: { type: 'object' },
-      draft: { type: 'object' },
+      definitions: { type: 'object' },
       active: {
         type: 'array',
         properties: [
@@ -671,31 +672,7 @@ export const storeEntries: StoreEntry[] = [
         ],
       },
     },
-    actions: [
-      'loadHistory',
-      'start',
-      'move',
-      'withdraw',
-      'newWorkflow',
-      'editWorkflow',
-      'cancelDraft',
-      'saveDraft',
-      'deleteWorkflow',
-      'setDraftLabel',
-      'setDraftHint',
-      'setDraftEntities',
-      'addStep',
-      'removeStep',
-      'moveStep',
-      'updateStep',
-      'addBranch',
-      'setBranchEnd',
-      'setRule',
-      'addException',
-      'removeException',
-      'addEvidence',
-      'removeEvidence',
-    ],
+    actions: ['loadHistory', 'start', 'move', 'withdraw', 'saveWorkflow', 'deleteWorkflow'],
   },
   {
     name: 'identityStore',
@@ -1007,8 +984,19 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(workflow: string, record: string): takes back the viewer's own asks on a record's waiting moves, never anybody else's, never a move that happened. The task-state workflow included",
     },
   },
+  history: {
+    state: {
+      of: "Record<key, { canUndo, canRedo, undoLabel, redoLabel }> — this template's own undo keys holding anything, by the key each was recorded under. Read history.of[key].canUndo ?? false for an undo button, and undoLabel for its tooltip. Another template's keys are never here",
+    },
+    actions: {
+      undo: '(key: string): puts back the latest act recorded under key, whole; where it no longer applies (somebody changed what it would put back) it is dropped, the person is told, and nothing older is undone on that press. An act is recorded by invoking an operation with { history: key, label } as its second argument. Needs a press',
+      redo: '(key: string): does again the latest act undone under key, whole, or drops it as undo does. Needs a press',
+    },
+  },
   shell: {
     state: {
+      spaces:
+        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: \"filter(shell.spaces, { kind: ['personal', 'shared'] })\" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space",
       activeView:
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
       spaceSettingsOpen:
@@ -1365,10 +1353,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       themeScopeGlobal: 'boolean — the preference as a boolean, for a switch to bind to',
       themeScopePreviewing:
         'boolean — a theme being edited is previewing a different scope, so the preference is temporarily masked. Worth saying so beside the setting',
-      editingTheme:
-        'EditingTheme | null — the theme being edited (id, name, icon, overrides, css, basePreset) or null when no theme editing session is open. Its non-nullness is what mounts the theme editor',
-      focusedRole:
-        "string — the kebab-case role the theme editor should scroll to ('surface-sunken'), or empty. Set by whatever sent somebody to the panel — the inspector's role readout — and re-announced on every set, so pressing the same chip twice scrolls twice",
       systemThemes:
         "{ light, dark, resolved } — which two themes 'Follow system' chooses between. light/dark are the ids as chosen, empty for a side left at the built-in; resolved is 'light' | 'dark', whichever the OS is asking for now",
       systemThemeOptions:
@@ -1388,8 +1372,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       setCurrentTheme: '(themeId: string): sets and persists the active theme',
-      focusRole:
-        '(role: string): asks the theme editor to reveal a role, kebab-case as a schema spells it. Pair with editorStore.openThemePanel so there is a panel to scroll',
       setSystemTheme:
         "(polarity: 'light' | 'dark', themeId: string): sets one side of the Follow-system pair. An empty id returns that side to the built-in",
       setDisplayPreference:
@@ -1398,25 +1380,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(mode: 'light' | 'dark' | 'system'): chooses which side of a two-sided theme to wear, for this agent everywhere. A we-select or a segmented control can pass its value bare",
       setUseTemplateTheme:
         '(enabled: boolean): persists whether templates may bring their own theme. Boolean, so a switch can pass `event.detail` bare',
-      startEditing:
-        '(themeId?: string): opens a theme editing session on that theme, or on the current one. Prefer editorStore.enterThemeEditing, which also opens the panel',
-      changeBasePreset:
-        "(preset: string | undefined): while editing, swaps the base preset the theme builds on — takes its polarity and lightness range and repopulates the controls from the preset's computed CSS",
-      updateEditingOverrides:
-        '(overrides: Partial<ThemeOverrides>): while editing, merges parameter changes (hues, saturation, lightness range, role pins) into the draft. Applied live',
-      updateEditingCss: '(css: string): while editing, replaces the draft’s raw CSS layer. Applied live',
-      updateEditingMeta: '(fields: { name?, icon? }): while editing, renames or re-icons the draft',
-      cancelEditing:
-        '(): ends the editing session and discards the draft, restoring what was applied before. Note the theme *panel* autosaves on unmount, so closing the panel keeps the draft — this is the explicit throw-away, and the only path that does',
-      createAndStartEditing:
-        "(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): creates a new theme — copied from sourceId when given — and opens an editing session on it. Resolves true on success",
+      createTheme:
+        "(name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space'): makes a new theme — copied from sourceId when given — and puts it on screen. Resolves to its id, or empty when it could not be made; pass the id to editorStore.enterThemeEditing to edit it",
       startThemeFork:
         "(sourceId?: string): opens the host's dialog for naming a fork of that theme, or a new theme without one. Writes nothing — the theme is made by a press in that dialog — so any list of themes may offer it",
       cancelThemeFork: '(): closes that dialog without making anything',
-      saveEditingTheme:
-        '(): writes the draft over the theme being edited and keeps editing. Resolves to the saved theme, or null when nothing was being edited',
-      saveEditingThemeAs:
-        '(name: string, icon: string): writes the draft as a new theme under that name, leaving the original untouched',
       deleteMarketplaceTheme:
         '(themeId: string): removes a theme this agent published from the marketplace. Only its author may',
       publishToMarketplace:
@@ -1524,8 +1492,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'SettingRow[] — the same rows, for what THIS AGENT has decided everywhere. Private. Render it in global settings, where the question is what you want in every space',
       interpretationTargets:
         'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: entities.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
-      spaceList:
-        "{ id, name, description, avatar, kind: 'shared' | 'personal' | 'foreign', isWeSpace, loading, canAdminister }[] — one row per joined dataset the agent can act on, ordered like the sidebar and excluding the system datasets. Includes datasets that are not WE spaces (kind 'foreign', isWeSpace false), which are waiting to be initialized. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then `isWeSpace` is false without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`",
+      spaces:
+        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId, modules, views, usesSections, templateOverride, themeOverride }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. modules, views, usesSections and the two overrides are WE's own columns, not the contract's. No row carries a link into its space: that is spaceInvites",
+      spaceInvites:
+        "Record<datasetId, { shareLink, guestLink, sharing, shareError }> — how each joined space is reached from outside, and how sharing it is going. WE's own chrome only: an installed app never sees it. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`. Read one with spaceStore.spaceInvites[space.id]",
       spaceGate:
         "'join' | 'initialize' | 'pending' | null — what stands at a space's address while the space cannot be drawn: 'join' for a space this agent has not joined, 'initialize' for a held dataset another app made that is not a WE space yet, 'pending' while neither is settled (nothing is drawn), null otherwise. The host draws its space gate in place of the space's routes for the first three, so a space template never mounts under it; an app that redraws the gate (a bundle's spaceGate) reads this to place host.spaceGate.join or host.spaceGate.initialize. WE's chrome only",
       joiningSpace:
@@ -1534,8 +1504,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — that join has been going long enough to be worth mentioning. Joining a shared space has to fetch and install it before it exists anywhere, so a first join routinely takes a minute; pair with joiningSpace to say so instead of spinning in silence',
       joinError:
         '{ spaceId, message } | null — the last join failure, ready to display. Carries the space so a gate can tell whether the failure is its own: compare joinError.spaceId against the route segment, or a bare message follows the user to the next unjoined space they open',
-      orderedSidebarItems:
-        'array of sidebar items in user-defined order (uuid, name, avatar, spaceId) — personal + shared spaces merged',
       foreignSpacePrefill:
         '{ name, description, avatar } | null — detected from a foreign app\'s own model (e.g. Flux\'s Community) for prefilling the "Initialize as WE space" gate; null once the dataset is a WE space or no recognized foreign model is found',
       policy:
@@ -1549,7 +1517,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       activeModules:
         'string[] — what actually renders here for this agent: registered \u2229 installed \u2229 enabled, less the modules muted in this space. Module chrome and the launcher rail gate on this; enabledModules alone is not sufficient',
       moduleInstallSettings:
-        "{ id, name, description, icon, installed, surface, switchable, capabilities }[] — every registered module and whether this agent wants it anywhere. `capabilities` is what a person is agreeing to — derived from the module's manifest (its permissions and the kernels it reaches) and what it contributes (a panel, storage in the space), never authored, so it cannot go stale. The global Settings → Modules list, and the only place an 'app', 'capability' or agent-scoped module is decided about: a contribution is gated at the layer where it renders, and only 'chrome' (panels, slots, rail) and 'content' (sections, blocks) render inside a space. `surface` is derived from what the module contributes. Unset, every registered module counts as installed — a seed entry's `enabled: false` is about spaces, not people. Its per-space counterpart is `modules` on each spaceList row, which carries enabled/installed/visible/active together and lists the community-decided modules only: chrome or content, and not agent-scoped. A community-decided module a space has off takes its sections and its space-level settings out of that space",
+        "{ id, name, description, icon, installed, surface, switchable, capabilities }[] — every registered module and whether this agent wants it anywhere. `capabilities` is what a person is agreeing to — derived from the module's manifest (its permissions and the kernels it reaches) and what it contributes (a panel, storage in the space), never authored, so it cannot go stale. The global Settings → Modules list, and the only place an 'app', 'capability' or agent-scoped module is decided about: a contribution is gated at the layer where it renders, and only 'chrome' (panels, slots, rail) and 'content' (sections, blocks) render inside a space. `surface` is derived from what the module contributes. Unset, every registered module counts as installed — a seed entry's `enabled: false` is about spaces, not people. Its per-space counterpart is `modules` on each row of shell.spaces, which carries enabled/installed/visible/active together and lists the community-decided modules only: chrome or content, and not agent-scoped. A community-decided module a space has off takes its sections and its space-level settings out of that space",
       moduleLaunchers:
         '{ id, icon, label, active, busy, concealed }[] — one entry per module panel that asks for a rail button, plus the launchers a module declares of its own; what the host module rail renders. `id` is a panel’s dock id (`<moduleId>:<name>`) or a launcher’s key, and is what launchModule takes. `active` is the module reporting its surface open; `concealed` says that panel is open and out of sight — a background tab of a stack, folded to its bar, or in a lane collapsed to its edge — so light the button on `mod.active && !mod.concealed`, since pressing a concealed one brings the panel forward rather than closing it. `busy` says the module is working in the background — an interpretation pass running — and is independent of `active`, so a rail can show work going on behind a closed panel. Pair with { $invoke: "shell.launchModule", args: [{ $: "mod.id" }] }',
     },
@@ -1569,9 +1537,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeSpaceFromGlobal:
         "(spaceUuid: string): withdraws a space's listing from the global discovery space, leaving the space itself alone. Only its author may; removeSpace does this for you",
       createSpace:
-        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, starter?): creates a new space with full setup. starter is an id from starterChoices; absent gives the first, and one not offered rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceList[].sharing`, and the space stays local if it fails",
+        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, starter?): creates a new space with full setup. starter is an id from starterChoices; absent gives the first, and one not offered rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails",
       shareSpace:
-        '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceList[].sharing`',
+        '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceInvites[uuid].sharing`',
       joinSpace:
         '(id: string, focus = true): joins a shared space by share link, neighbourhood URL or CID, or focuses it if already joined. Pass focus: false to join without navigating there — for a caller that needs the dataset present rather than open, which is how the marketplace reads its own dataset without moving you out of the space you are in. Rejects when the join could not be completed, so onSuccess means what it says; watch joiningSpace/joinSlow/joinError for what to show while it runs. A join whose network call times out keeps going: the backend usually finishes anyway, and this waits for that before believing the failure',
       initializeAsWeSpace:
@@ -1593,9 +1561,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       uploadFile:
         '(file: File, name?: string): stores a file and returns the URL to reference it by, or null. Images are compressed on the way through. For a template doing its own media UI — without it, only the block composer could accept an upload',
       copyShareLink:
-        "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceList[].shareLink` to decide whether to offer the control at all",
+        "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       copyGuestLink:
-        "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceList[].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
+        "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
       exportInterpretationLog:
         "(callId: string): writes everything interpretation did with the call to a Markdown file and downloads it — the settings it ran under, the transcript once, every member's passes with their prompts and responses verbatim, the records written as they are stored now, and the suggestions still awaiting a decision. For handing to a person or a model investigating the interpretation. Read-only and client-side, like the transcribe module’s exportTranscript",
       setModuleInstalled:
@@ -1606,39 +1574,15 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   recordStore: {
     state: {
-      recordDraft:
-        "the open form's draft ({ entity, label, icon, fields[] }) or null while closed — its non-nullness is what mounts the modal. Each field is { name, label, control, required, options, placeholder, value, accept, target, targetLabel, many, canCreate, canPick, entries }, derived from the model's own declaration, so a form exists for a model nobody wrote a form for. control 'file' is a we-file-upload (accept names the types), and its value is the token the upload reports ({ fileToken, name, type, size, preview? }), read only when the form saves; control 'relation' points at another record: entries are the chips ({ key, label }), canCreate offers openRelationForm, canPick offers a picker over existing target records, and inline ('location' | 'image' | '') names the in-place control a target is made with instead — see setRelationLocation and addRelationImage; an image entry carries preview, a data URI",
-      relationDraft:
-        'the record being made inline for a relation field — an image for a sighting — as a draft of the same shape, or null. Its non-nullness mounts the nested form over the outer one. It is not written until the outer form saves',
-      relationErrors: "string[] — why the nested form's last Add was refused",
-      recordDraftDirty:
-        "boolean — the open form holds something worth keeping. What a discard guard reads: the fields come from the model, so a shape this community defined has properties no schema was written against and there is no set of local names an expression could test. Pass it to discardGuard's `dirty`",
-      recordErrors: 'string[] — validation errors from the last save attempt, plus any backend failure',
-      savingRecord: 'boolean — a create is in flight',
-      lastCreatedId:
-        "string — the id of the last record created, empty before the first. Read it to act on what was just made; kept in the store because an $invoke's onSuccess can read a store and cannot hold a value",
-      pendingLink:
-        'the two records a pending connection joins ({ sourceId, sourceType, sourceLabel, targetId, targetType, targetLabel }), or null when the open form is an ordinary one. Read it to name what is being connected',
-      relationshipKind:
-        'string — which named RelationshipType the pending connection is, or empty for one carrying only a label. Held beside the draft because the kinds are a list to pick from, which a generated form cannot render',
       canvasHistory:
-        '{ canUndo, canRedo, undoLabel, redoLabel } — whether the canvas on screen has anything to undo or redo, and what each press would put back. Gate a control on canUndo rather than hiding it: a disabled key with a tooltip naming the act says more than an absence does',
+        "{ canUndo, canRedo, undoLabel, redoLabel } — for a canvas read as a tree only, whose drops are still this store's: whether there is anything to undo or redo there, and what. Everything else on a canvas is undone through the history contract, history.of['canvas:' + canvas]. Gate a control on canUndo rather than hiding it: a disabled key with a tooltip naming the act says more than an absence does",
     },
     actions: {
-      setRelationshipKind: '(id): sets which named kind the pending connection is; an empty value clears it',
-      placeOnCanvas:
-        '(canvas: string, nodeId: string, nodeType: string, x: number, y: number): puts a record at a position on a canvas, or moves one already there. An upsert, so dragging twice leaves one coordinate. Prefer dragOnCanvas for the graph’s onNodeDragEnd, which also carries what a folded card is holding',
-      dragOnCanvas:
-        "(canvas: string, payload): writes where a drag left a card, and where everything a FOLDED card carried with it now sits. Takes the graph's onNodeDragEnd payload as it arrives. This rather than placeOnCanvas wherever the canvas can fold: the carried cards are a list, $invoke calls a method once, and a schema cannot loop — so without it, carrying a fold into a corner and unfolding it scatters its contents back where they were",
-      removeFromCanvas:
-        "(canvas: string, node: string | string[]): takes a record — or a whole selection — off a canvas, leaving the records themselves alone. A card the canvas owns survives as an unplaced one in the tray. Takes one id or a list, so a selection is not a special case: pass the graph's onDeleteSelection or onSelectionAction records as event.records.map(r, r.recordId). UNDOABLE, which is why this rather than deleteRecords is what a canvas should bind its Delete key to",
       deleteRecords:
         "(records): deletes several records for everyone in the space, asking ONCE. Takes the graph's onDeleteSelection or onSelectionAction `records` as they arrive — [{ recordId, recordType }]. The host raises its own confirmation and counts the list, which is why this exists: a template looping record.delete stacks one dialog per card. Irreversible and outside the undo history — a delete drops the record's links and a re-create earns a new id, so anything pointing at the old record breaks",
       undoCanvas:
-        '(canvas: string): puts back the last thing this agent did to the arrangement of THAT canvas — a move, a resize, a colour, a card taken off, a card moved in a tree. Replayed as a NEW write rather than as a rollback, so a peer’s changes in between are not discarded and a card somebody else has moved since is skipped rather than dragged back out from under them. Pass the same canvas id the GraphView’s canvas seed reads; the stack scopes itself to it, so pressing undo after opening another canvas replays nothing. Gate a control on recordStore.canvasHistory.canUndo',
+        "(canvas: string): puts back the last drop this agent made on THAT canvas while it is read as a tree. Everything else on a canvas — a move, a resize, a colour, a card taken off — is undone with history.undo('canvas:' + canvas)",
       redoCanvas: '(canvas: string): does again what undoCanvas put back, on the same terms and with the same argument',
-      resizeOnCanvas:
-        "(canvas: string, payload): resizes a card on a canvas. Takes the graph's onNodeResize payload as it arrives; the size lives on the placement, so the same post on another canvas is unaffected",
       anchorOnCanvas:
         "(canvas: string, payload): pins which SIDE of a card a connection leaves or arrives on, for this canvas. Takes the graph's onEdgeAnchor payload as it arrives; an empty side clears that end, and a route with neither end pinned and no bends is deleted. Bends survive a clear — one record holds both, and letting go of a side says nothing about the shape somebody drew. Per canvas, like a placement — the same connection on somebody else's canvas is unaffected",
       rerouteOnCanvas:
@@ -1646,11 +1590,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       retargetOnCanvas:
         "(canvas: string, payload): moves one end of a connection onto a different record. Takes the graph's onEdgeRetarget payload as it arrives. Unlike anchorOnCanvas and rerouteOnCanvas this changes the CLAIM rather than how one canvas draws it — the relationship now says something different everywhere it is shown. That end's anchor is cleared; its waypoints stay",
       arrangeOnTree:
-        "(canvas: string, spine, payload): moves a card to another place in a tree. Takes the graph's onNodeArrange payload as it arrives, plus the tree's spine — pass graphTreeSpine({ value: local.spine }), which reads the picker's spelling; a bare relationship kind id is taken too — for which kind of connection the tree follows — EMPTY meaning every kind, which mirrors what the layout does with the same answer and is the state a canvas starts in; a parent it has to create is then a connection with no kind, exactly as the canvas's own connect gesture writes one — the community's own vocabulary and the reader's chosen spine, neither of which the store can know. The counterpart of dragOnCanvas for a canvas read as a hierarchy: there a drag writes a coordinate, here it writes the structure the layout reads. A drop that makes a card a child writes the connection; one BESIDE a card reorders it there, writing ranks on the placements in the order the drop reports; one in the unconnected area takes it out of its tree. Undoable through undoCanvas, the connection and the ranks as one act. Three refusals, each with a toast: a card inside itself, a drop beside a tree's own root (which would detach it as a side effect — the unconnected area is where that is explicit), and taking out a connection people have commented on or reacted to, since that deletes the record and everything said about it — pass arrange-nodes the same rule as `keep` so the preview refuses first. A drop moves the link the card hangs by, which the payload's `edge` names: a card hanging by a relation the space's classes declare (an edge typed `relation`) has that model field rewritten — the child's to-one, or the parent's list — whatever the spine, and no connection is written. A card hanging by nothing follows the spine: one model relation writes that relation, all model relations the one joining the two classes; otherwise a connection. A parent the link cannot reach is refused with a toast, and so is clearing an installed model's to-one field, which AD4M cannot spell yet — an undo of a first attach on one says it could not be taken back",
-      setCardStyle:
-        "(canvas: string, node: string | string[], field: string, value): sets one presentation property of one card — or of a whole selection — on one canvas: 'color', 'cardShape', 'contentScale', 'rotation' (degrees clockwise) and 'z' (stacking order). Takes the field name so one action serves a swatch, a picker and a slider, and one id or a list so a selection is not a special case. 0 is unset for the numbers, so a card is un-rotated by writing 0. Undoable, each card keeping its own baseline — putting back a colour applied to nine cards restores nine different colours",
-      previewCardStyle:
-        "(nodeId: string, field: string, value): shows a presentation change without writing it — for a slider or a picker that reports while it moves. Drawn on the canvas only, on every placement of the card. Pair with setCardStyle on release, whose write takes the preview's place in one change, so the card never jumps",
+        "(canvas: string, spine, payload): moves a card to another place in a tree. Takes the graph's onNodeArrange payload as it arrives, plus the tree's spine — pass graphTreeSpine({ value: local.spine }), which reads the picker's spelling; a bare relationship kind id is taken too — for which kind of connection the tree follows — EMPTY meaning every kind, which mirrors what the layout does with the same answer and is the state a canvas starts in; a parent it has to create is then a connection with no kind, exactly as the canvas's own connect gesture writes one — the community's own vocabulary and the reader's chosen spine, neither of which the store can know. The counterpart of ops.core.placeCards for a canvas read as a hierarchy: there a drag writes a coordinate, here it writes the structure the layout reads. A drop that makes a card a child writes the connection; one BESIDE a card reorders it there, writing ranks on the placements in the order the drop reports; one in the unconnected area takes it out of its tree. Undoable through undoCanvas, the connection and the ranks as one act. Three refusals, each with a toast: a card inside itself, a drop beside a tree's own root (which would detach it as a side effect — the unconnected area is where that is explicit), and taking out a connection people have commented on or reacted to, since that deletes the record and everything said about it — pass arrange-nodes the same rule as `keep` so the preview refuses first. A drop moves the link the card hangs by, which the payload's `edge` names: a card hanging by a relation the space's classes declare (an edge typed `relation`) has that model field rewritten — the child's to-one, or the parent's list — whatever the spine, and no connection is written. A card hanging by nothing follows the spine: one model relation writes that relation, all model relations the one joining the two classes; otherwise a connection. A parent the link cannot reach is refused with a toast, and so is clearing an installed model's to-one field, which AD4M cannot spell yet — an undo of a first attach on one says it could not be taken back",
       setTypeColor:
         "(canvas: string, nodeType: string, color): sets the colour every card of one type is drawn in, on one canvas — the canvas's key, made writable. An empty colour clears it",
       dropOnCanvas:
@@ -1665,37 +1605,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(spaceId: string, nodeType: string, presentation: { display?: { title?, summary?, media?, fields? }, controls?: Record<field, control>, authoring?: string[] } | null): how every record of one type is laid out in this space, over the model's own — which field titles, summarises and pictures its cards and which it lists, the control a field uses, the fields its form asks for. Only what it sets is overridden, slot by slot; null puts the type back to the model's. Read back through entities.displays, which every card and form draws from. Keeps the type's colour in the space's key. Takes spaceSettings.currentSpace.id",
       setSpaceTypeColor:
         "(spaceId: string, nodeType: string, color): sets the colour every card of one type is drawn in across the whole space — the community's key, which a canvas falls back to where it has no colour of its own for that type. Pass spaceSettings.currentSpace.id. Read the result back with a TypeStyle query scoped { anchor: 'Space', via: 'typeStyles', anchorId: spaceSettings.currentSpace.id }. An empty colour clears it",
-      createOnCanvas:
-        '(canvas: string, x?: number, y?: number): opens the create form and places whatever it makes onto that canvas, at the point given. Pair with the graph’s onCanvasDoubleClick',
       createCardOnCanvas:
-        "(editorState, { canvas, at? }): composes a card onto a canvas and records where it sits, as one write. Without `at` the card lands in the canvas's tray. The composer's counterpart to createOnCanvas",
-      openRecordForm:
-        '(entity?): opens the create form — on that model, or on the first offered one. Clears any pending connection',
-      connectNodes:
-        "(link): opens the form on a Relationship joining two records. Takes the graph's onEdgeCreate payload as it arrives",
-      connectNodesNow:
-        "(link): writes the Relationship straight away, with no label and no kind, and answers with its id. The same onEdgeCreate payload; the choice between this and connectNodes is the template's. Ask first where the claim is the point (a knowledge map); write first where the arrangement is (a canvas beside a live call), and let the words be added in an inspector afterwards. Pair it with an onSuccess that selects the new line — a connection nobody is shown is a connection nobody knows is a record",
-      setRecordEntity: '(entity): switches which model is being created, discarding what was typed',
-      setRecordField:
-        '(name, value): sets one field. Takes the field name, so one action serves every control — which is the only shape that works when the fields come from data. A file control passes its File as event.detail',
-      openRelationForm: '(field): opens the nested form on a relation field’s target model',
-      setRecordPlace:
-        "(detail): pins the open draft's place — pass a we-location-picker's arg.detail. Writes latitude, longitude and address where the draft has them, and a name where none was typed. recordFormModal draws the picker for any model with both a latitude and a longitude field, in place of the two number boxes",
-      setRelationField: '(name, value): sets one field of the nested form, as setRecordField does for the outer one',
-      saveRelationForm:
-        '(): adds what the nested form holds to its relation field as a chip, and closes it. Nothing is written until the outer form saves',
-      cancelRelationForm: '(): closes the nested form, discarding it',
-      pickRelation: '(field, id): points a relation field at an existing record — pass a picker’s event.detail',
-      removeRelationEntry: '(field, key): takes one chip off a relation field',
-      setRelationLocation:
-        '(field, detail): points a location relation at the place a we-location-picker reports — pass its arg.detail. The place is made on save and names itself after the city unless a name was typed',
-      setRelationEntryField:
-        '(field, key, name, value): edits one field of a relation entry still to be made — the name or address under a picked place',
-      addRelationImage:
-        "(field, file): adds a chosen, cropped image to an image relation — pass an EditableImage's onImageChange event. Its entry carries a preview",
-      cancelRecordForm: '(): closes the form, discarding it',
-      saveRecord:
-        '(): validates and creates. Errors land in recordErrors and the form stays open holding what was typed; success closes it and sets lastCreatedId',
+        "(editorState, { canvas, at? }): composes a card onto a canvas and records where it sits, as one write. Without `at` the card lands in the canvas's tray.",
     },
   },
 
@@ -1793,14 +1704,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pickerDefaultIcon: 'string — what its icon field starts with',
       pickerShowDestination:
         'boolean — the picker offers a personal-or-space destination, which it can only do while a space is open to save into',
-      contentMode:
-        "'preview' | 'visual' — whether the editor shows the rendered template or the visual editing surface",
-      isEditingTemplate: 'boolean — a template editing session is open',
-      editAction: "'edit' | 'fork' | 'fresh' | null — how the current template session began, null outside one",
-      codePanelOpen: 'boolean — the code panel is open',
-      themePanelOpen: 'boolean — the theme panel is open',
-      visualPanelOpen: 'boolean — the visual properties panel is open',
-      isEditingTheme: 'boolean — a theme editing session is open, independently of template editing',
       aiDockEdge:
         "DockEdge — where the AI panel opens ('left' | 'right' | 'top' | 'bottom'), or null while it is closed. An opening bid: the shell remembers wherever the user drags it",
       codeDockEdge: 'DockEdge — the same, for the code panel',
@@ -1810,9 +1713,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       editorDockFloat: 'boolean — editor panels open floating over the content rather than pushing it aside',
     },
     actions: {
-      open: '(): opens the AI chat panel',
-      setContentMode:
-        "(mode: 'preview' | 'visual'): switches the editor between the rendered preview and the visual editing surface",
       startFork: '(): opens the picker to copy the current template into one you own',
       startFresh: '(): opens the picker to start an empty template',
       confirmPicker:
@@ -1824,18 +1724,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(id?: string): opens an editing session on the app — the chrome around every space — made the agent's app first when an id is given. Starts in preview, as a template's session does. Asked of a built-in app (WE's own), it opens the fork picker instead, and the copy is what gets edited",
       forkApp:
         "(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited",
-      exitTemplateEditing: '(): ends the template session',
-      toggleCodePanel: '(): opens or closes the code panel',
-      openCodePanel: '(): opens the code panel',
-      closeCodePanel: '(): closes it',
-      toggleThemePanel: '(): opens or closes the theme panel',
-      openThemePanel: '(): opens the theme panel. Pair with themeStore.focusRole to land on a role',
-      closeThemePanel: '(): closes it',
+      closeCodePanel: '(): closes the code panel — its dock’s close button',
+      closeThemePanel: '(): closes the theme panel — its dock’s close button',
       toggleVisualPanel: '(): opens or closes the visual properties panel',
-      enterThemeEditing: '(): opens a theme editing session on the current theme, and the theme panel with it',
-      exitThemeEditing: '(): ends the theme session, discarding an unsaved draft',
-      toggleThemeEditing: '(): enters or exits theme editing — what a single button in chrome should call',
-      clearHistory: "(): deletes the active session's messages",
+      enterThemeEditing:
+        '(themeId?: string): opens the theme panel on a theme being edited: on that theme, started afresh, when one is named; otherwise on the one already being edited, else on the theme on screen',
     },
   },
   shellStore: {
@@ -1854,6 +1747,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ space, link } | null — the space a template asked to join, waiting on the person's answer: its id as the link resolves it, and the link as given. Host chrome draws the prompt; nothing a template draws may read or answer it, since joining shares who the person is with that space",
       pendingDestructive:
         "the destructive action a space template just asked for ({ path, title, body }), or null. The host raises its own confirmation in front of every one of them — a space template arrives from a stranger, so whether it asks before deleting is not the stranger's decision. Host chrome renders it; a template writing its own dialog for a destructive store action would be a second question about one click",
+      pendingLeave:
+        "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
       layoutPinned:
         'Record<string, boolean> keyed by panel id — whether that panel has been dragged away from where meta.panels declared it. False for a panel no layout mentions, since there is nothing to go back to. Gate a "reset to layout" affordance on it rather than on a placement merely existing',
       createSpaceOpen:
@@ -1959,6 +1854,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       cancelDestructive: '(): refuses it. The waiting action resolves as though it had been blocked',
       confirmJoin: '(): agrees to the join a template asked for, which then goes ahead. Host chrome only',
       cancelJoin: '(): refuses it. The template’s call answers as a blocked one and nothing changes',
+      confirmLeave:
+        '(): leaves: the navigation the leave prompt held goes ahead, and the guarded work is lost. Host chrome only',
+      cancelLeave:
+        '(): stays: the held navigation is dropped, and the page and what was typed in it are left as they were',
       openView:
         '(id: string, path?: string): opens a view above everything by id, optionally at a route inside it — the overlay keeps its own memory router, so this never touches the browser URL. An id that is neither the host\u2019s view nor one of the app\u2019s pages opens nothing. A template calls it as shell.openView, with the id alone',
       setCreateSpaceOpen:
@@ -2065,42 +1964,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   workflowStore: {
     state: {
-      draft:
-        '{ …the shape of a detail’s lanes, label, isNew, dirty, problems } | null — the workflow being written, after newWorkflow or editWorkflow. `problems` are sentences saying what saving would be refused for; saveDraft refuses while there are any, so show them beside the button',
+      definitions:
+        '{ [name]: WorkflowDefinition } — every workflow definition read so far, as stored: what workflowDraftOpen({ definition: workflowStore.definitions[name] }) opens a saved workflow for editing from. The draft itself is the template’s own local, changed with workflowDraftApply and drawn with workflowDraftView (the requirements function catalog)',
       active:
         "{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow a record can be started on (not at a final step), across all of them, the one with the latest activity first. A record in two workflows is two rows. `title` is what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `lastActivity` an ISO date for a we-timestamp — when it started, or a move was last asked for or made — `waiting` how many moves are asked for and not made. `count(workflowStore.active)` is how many are running; take the first few with `slice` for a short list. Live, for this member's moves and anybody else's",
     },
     actions: {
-      newWorkflow:
-        "(preset: 'blank' | 'review' | 'proposal', label: string, entities?: string[]): starts writing a new workflow from a preset into `draft`. Nothing is written into the space until saveDraft",
-      editWorkflow: '(name: string): starts editing a workflow, when it is `editable`',
-      cancelDraft: '(): throws the draft away',
-      saveDraft:
-        "(): writes the draft into the space, resolving with the workflow's name — set the page's open workflow to `result` in onSuccess. Only whoever administers the space; rejects while draft.problems has anything, and on failure, so an onSuccess after it means it saved",
+      saveWorkflow:
+        "(definition, isNew: boolean): writes a workflow into the space — pass workflowDefinition({ edit: local.workflowEdit }) and whether it was never saved — resolving with the workflow's name: set the page's open workflow to `result` and the edit local to null in onSuccess. Only whoever administers the space; rejects, with a toast, for a new workflow named like another, for anything workflowDraftView's problems lists, and on failure",
       deleteWorkflow:
         '(name: string): takes a workflow out of the space. Refused while any record is going through it — offer ops.core.setWorkflowArchived instead then',
-      setDraftLabel: '(label: string): names a new workflow. A saved workflow keeps its name',
-      setDraftHint: '(hint: string): one sentence on what the workflow is about',
-      setDraftEntities:
-        '(entities: string[]): which kinds of record the workflow is for, by entity name; empty for any record',
-      addStep:
-        '(lane: number, label: string, after?: string): a new step on a lane (0 is the main line), after the step named, or first. Refused, with a toast, for a name already used',
-      removeStep:
-        '(name: string): takes a step out, and every move naming it. Refused while a branch leaves from or rejoins at it',
-      moveStep: '(name: string, by: number): moves a step one place along its lane: -1 earlier, 1 later',
-      updateStep:
-        "(name: string, changes: { label?, hint?, approvals?, kind? }): a step's name, hint and approvals at once — what a step's edit form saves. `kind` is the involvement kind whose holders' approval counts, '' for anybody's. All or nothing: a name already used refuses the lot",
-      addBranch:
-        '(from: string, label: string, rejoins?: string): a new branch leaving the step `from`, with one step on it, ending there unless `rejoins` names where it comes back',
-      setBranchEnd: "(lane: number, rejoins: string): where a branch comes back, or '' for a branch that ends",
-      setRule:
-        "(rule: 'next' | 'next-and-back' | 'any'): how steps move along a lane — on only, on and back, or anywhere to anywhere (no branches then)",
-      addException: '(from: string, to: string): a move nothing else covers',
-      removeException: '(from: string, to: string): takes such a move away',
-      addEvidence:
-        "(name: string, entity: string, via?: string, min?: number): something that must be there before a record enters the step — at least `min` of `entity`, held by the record through the relation `via` ('responses' for what was made in response to it), or anywhere when `via` is ''. `entity` is 'comment', 'call', 'task', 'file', 'link' or 'image' — a comment is a reply post, not the text inside one — or an entity name",
-      removeEvidence:
-        "(name: string, index: number): takes away the step's evidence requirement at that position in its `evidence`",
     },
   },
   clockStore: {
