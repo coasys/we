@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "ad4m-client"
 version = "0.13.1-staging.23"
-source = "git+https://github.com/coasys/ad4m?rev=6b03c1de31ed8757fdffdd94c761514c1f09bb7c#6b03c1de31ed8757fdffdd94c761514c1f09bb7c"
+source = "git+https://github.com/coasys/ad4m?rev=dda647888d408afbb61af8a5813f266f6c6540ec#dda647888d408afbb61af8a5813f266f6c6540ec"
 dependencies = [
  "anyhow",
  "chrono",
@@ -29,7 +29,7 @@ dependencies = [
 [[package]]
 name = "ad4m-hash-chain"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=6b03c1de31ed8757fdffdd94c761514c1f09bb7c#6b03c1de31ed8757fdffdd94c761514c1f09bb7c"
+source = "git+https://github.com/coasys/ad4m?rev=dda647888d408afbb61af8a5813f266f6c6540ec#dda647888d408afbb61af8a5813f266f6c6540ec"
 dependencies = [
  "bs58",
  "ed25519-dalek",
@@ -42,7 +42,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-client"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=6b03c1de31ed8757fdffdd94c761514c1f09bb7c#6b03c1de31ed8757fdffdd94c761514c1f09bb7c"
+source = "git+https://github.com/coasys/ad4m?rev=dda647888d408afbb61af8a5813f266f6c6540ec#dda647888d408afbb61af8a5813f266f6c6540ec"
 dependencies = [
  "ad4m-client",
  "ad4m-hash-chain",
@@ -62,7 +62,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-core"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=6b03c1de31ed8757fdffdd94c761514c1f09bb7c#6b03c1de31ed8757fdffdd94c761514c1f09bb7c"
+source = "git+https://github.com/coasys/ad4m?rev=dda647888d408afbb61af8a5813f266f6c6540ec#dda647888d408afbb61af8a5813f266f6c6540ec"
 dependencies = [
  "ad4m-hash-chain",
  "base64 0.22.1",
@@ -86,7 +86,7 @@ dependencies = [
 [[package]]
 name = "ad4m-ldk"
 version = "0.13.0-test-1"
-source = "git+https://github.com/coasys/ad4m?rev=6b03c1de31ed8757fdffdd94c761514c1f09bb7c#6b03c1de31ed8757fdffdd94c761514c1f09bb7c"
+source = "git+https://github.com/coasys/ad4m?rev=dda647888d408afbb61af8a5813f266f6c6540ec#dda647888d408afbb61af8a5813f266f6c6540ec"
 dependencies = [
  "ad4m-model-derive",
  "futures",
@@ -101,7 +101,7 @@ dependencies = [
 [[package]]
 name = "ad4m-model-derive"
 version = "0.13.0-test-1"
-source = "git+https://github.com/coasys/ad4m?rev=6b03c1de31ed8757fdffdd94c761514c1f09bb7c#6b03c1de31ed8757fdffdd94c761514c1f09bb7c"
+source = "git+https://github.com/coasys/ad4m?rev=dda647888d408afbb61af8a5813f266f6c6540ec#dda647888d408afbb61af8a5813f266f6c6540ec"
 dependencies = [
  "proc-macro2",
  "quote",

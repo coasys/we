@@ -19,7 +19,10 @@
 //!
 //! And each **signed key-log event not yet seen in a served log** (`<dir>/pending-publishes.json`,
 //! [`Vault::keep_publish`]), one per identity, so a publish whose answer was lost is sent again
-//! rather than signed over. Public data.
+//! rather than signed over. Public data. An event whose publish the store refused
+//! ([`Vault::mark_publish_refused`]) stays kept with `"refused": true` beside its own members, so
+//! that no later start sends it again; the member is absent otherwise, and keeping an event again
+//! clears it.
 //!
 //! And the **high-water marks**: for each identity the newest key-log head a use of its master key
 //! was served with (`<dir>/head-used.json`, [`Vault::head_used`]), and what this computer has
@@ -42,6 +45,7 @@
 //! the other's incept. Every list takes that one lock.
 //!
 //! [`Vault::keep_publish`]: ad4m_identity_client::Vault::keep_publish
+//! [`Vault::mark_publish_refused`]: ad4m_identity_client::Vault::mark_publish_refused
 //! [`Vault::head_used`]: ad4m_identity_client::Vault::head_used
 //! [`Vault::record_seen`]: ad4m_identity_client::Vault::record_seen
 
@@ -135,12 +139,32 @@ enum Noted<T> {
     Lost(Vec<String>),
 }
 
+/// A kept publish: the event in its wire form and, in the same object, whether the store refused
+/// it.
+#[derive(Clone, Serialize, Deserialize)]
+struct KeptPublish {
+    #[serde(flatten)]
+    event: Event,
+    /// Written only when set.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    refused: bool,
+}
+
+impl KeptPublish {
+    /// Whether this is the event of `scid` at `place` (its seq and event hash).
+    fn is_at(&self, scid: &str, place: &Head) -> bool {
+        self.event.scid == scid
+            && self.event.seq == place.seq
+            && event_hash(&self.event).ok().as_ref() == Some(&place.hash)
+    }
+}
+
 /// The lists a memory store keeps (tests).
 #[derive(Default)]
 pub struct Lists {
     incepts: Vec<Event>,
     pushes: Vec<PendingPush>,
-    publishes: Vec<Event>,
+    publishes: Vec<KeptPublish>,
     seen: Vec<RecordMark>,
     heads: Vec<HeadMark>,
 }
@@ -257,14 +281,18 @@ impl PendingIncepts {
         )
     }
 
-    /// Keeps `event` until a served log shows it, in the one slot of its identity.
+    /// Keeps `event` until a served log shows it, in the one slot of its identity, not marked
+    /// refused (also when it is the event the slot held).
     pub fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
         self.change(
             PUBLISHES_FILE_NAME,
             |m| &mut m.publishes,
-            |events: &mut Vec<Event>| {
-                events.retain(|e| e.scid != event.scid);
-                events.push(event.clone());
+            |kept: &mut Vec<KeptPublish>| {
+                kept.retain(|k| k.event.scid != event.scid);
+                kept.push(KeptPublish {
+                    event: event.clone(),
+                    refused: false,
+                });
             },
         )
     }
@@ -272,7 +300,10 @@ impl PendingIncepts {
     /// The kept event of `scid`.
     pub fn pending_publish(&self, scid: &str) -> Result<Option<Event>, VaultError> {
         let kept = self.read_one(PUBLISHES_FILE_NAME, |m| m.publishes.clone())?;
-        Ok(kept.into_iter().find(|e| e.scid == scid))
+        Ok(kept
+            .into_iter()
+            .map(|k: KeptPublish| k.event)
+            .find(|e| e.scid == scid))
     }
 
     /// Forgets the kept event of `scid` when it is the one at `done` (its seq and event hash);
@@ -281,14 +312,28 @@ impl PendingIncepts {
         self.change(
             PUBLISHES_FILE_NAME,
             |m| &mut m.publishes,
-            |events: &mut Vec<Event>| {
-                events.retain(|e| {
-                    e.scid != scid
-                        || e.seq != done.seq
-                        || event_hash(e).ok().as_ref() != Some(&done.hash)
-                })
+            |kept: &mut Vec<KeptPublish>| kept.retain(|k| !k.is_at(scid, done)),
+        )
+    }
+
+    /// Marks the kept event of `scid` refused when it is the one at `refused`; it stays kept.
+    /// Another kept there is not marked, and none kept is no error.
+    pub fn mark_publish_refused(&self, scid: &str, refused: &Head) -> Result<(), VaultError> {
+        self.change(
+            PUBLISHES_FILE_NAME,
+            |m| &mut m.publishes,
+            |kept: &mut Vec<KeptPublish>| {
+                for k in kept.iter_mut().filter(|k| k.is_at(scid, refused)) {
+                    k.refused = true;
+                }
             },
         )
+    }
+
+    /// Whether the event of `scid` kept at `place` is marked refused.
+    pub fn publish_refused(&self, scid: &str, place: &Head) -> Result<bool, VaultError> {
+        let kept: Vec<KeptPublish> = self.read_one(PUBLISHES_FILE_NAME, |m| m.publishes.clone())?;
+        Ok(kept.iter().any(|k| k.refused && k.is_at(scid, place)))
     }
 
     /// The marks of `scid`'s record, the default before the first and after a reset.
@@ -881,5 +926,82 @@ mod tests {
         assert_eq!(reopened.pending_publish(&b.scid).unwrap(), Some(b.clone()));
         // Apart from the pending incepts.
         assert!(reopened.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_refused_mark_is_only_for_the_kept_events_place_and_survives_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (incept(1), incept(2));
+        let place = |event: &Event| Head {
+            seq: event.seq,
+            hash: event_hash(event).unwrap(),
+        };
+        let later = Head {
+            seq: a.seq + 1,
+            ..place(&a)
+        };
+        for pending in [PendingIncepts::file(dir.path()), PendingIncepts::memory()] {
+            // None kept: no error, and nothing is made.
+            pending.mark_publish_refused(&a.scid, &place(&a)).unwrap();
+            assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            assert_eq!(pending.pending_publish(&a.scid).unwrap(), None);
+
+            pending.keep_publish(&a).unwrap();
+            pending.keep_publish(&b).unwrap();
+            assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            // Another hash, another seq, another identity: not the kept event's place.
+            pending.mark_publish_refused(&a.scid, &place(&b)).unwrap();
+            pending.mark_publish_refused(&a.scid, &later).unwrap();
+            pending.mark_publish_refused(&b.scid, &place(&a)).unwrap();
+            assert!(!pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            assert!(!pending.publish_refused(&b.scid, &place(&b)).unwrap());
+
+            pending.mark_publish_refused(&a.scid, &place(&a)).unwrap();
+            assert!(pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            assert!(!pending.publish_refused(&a.scid, &place(&b)).unwrap());
+            assert!(!pending.publish_refused(&a.scid, &later).unwrap());
+            assert!(!pending.publish_refused(&b.scid, &place(&b)).unwrap());
+            // A later mark for another place leaves the one made.
+            pending.mark_publish_refused(&a.scid, &place(&b)).unwrap();
+            assert!(pending.publish_refused(&a.scid, &place(&a)).unwrap());
+            // The refused event stays kept.
+            assert_eq!(pending.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+        }
+
+        let reopened = PendingIncepts::file(dir.path());
+        assert!(reopened.publish_refused(&a.scid, &place(&a)).unwrap());
+        assert!(!reopened.publish_refused(&b.scid, &place(&b)).unwrap());
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+
+        // Keeping the same event again is a new keep: not refused.
+        reopened.keep_publish(&a).unwrap();
+        assert!(!reopened.publish_refused(&a.scid, &place(&a)).unwrap());
+
+        reopened.mark_publish_refused(&a.scid, &place(&a)).unwrap();
+        reopened.publish_done(&a.scid, &place(&a)).unwrap();
+        assert!(!reopened.publish_refused(&a.scid, &place(&a)).unwrap());
+        assert_eq!(reopened.pending_publish(&a.scid).unwrap(), None);
+        assert_eq!(reopened.pending_publish(&b.scid).unwrap(), Some(b.clone()));
+    }
+
+    #[test]
+    fn a_kept_publish_written_without_the_mark_reads_as_not_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = incept(1);
+        let place = Head {
+            seq: a.seq,
+            hash: event_hash(&a).unwrap(),
+        };
+        // The file as it was written before the mark: the events alone, in their wire form.
+        let file = dir.path().join(PUBLISHES_FILE_NAME);
+        let bare = serde_json::to_vec(std::slice::from_ref(&a)).unwrap();
+        std::fs::write(&file, &bare).unwrap();
+
+        let pending = PendingIncepts::file(dir.path());
+        assert_eq!(pending.pending_publish(&a.scid).unwrap(), Some(a.clone()));
+        assert!(!pending.publish_refused(&a.scid, &place).unwrap());
+        // An unrefused keep writes that same form.
+        pending.keep_publish(&a).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), bare);
     }
 }
