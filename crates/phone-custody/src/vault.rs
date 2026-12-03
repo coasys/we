@@ -28,9 +28,15 @@
 //! **reads the file again**, decides and writes under it, and releases. The biometric seal and
 //! open stay outside the lock — the prompt must not hold every other call off — and what they
 //! decide on (the kept key's generation) is checked again inside. Everything decided on is in
-//! the same file: the kept and staged keys, each identity's **custody epoch** and each record's
-//! **high-water mark**, so a change of a kept key and the move of its epoch are one atomic
-//! write, never two. Each device's **custody note** per identity is there too, as the client's
+//! the same file: the kept and staged keys, each identity's **custody epoch** and its
+//! **high-water marks**, so a change of a kept key and the move of its epoch are one atomic
+//! write, never two. The marks are what this phone has accepted of the identity's private
+//! record (the version, the receipt's seq and the counters of the recovery attestations and of
+//! the devices' holder facts, [`Vault::record_seen`]) and the newest key-log head a use of the
+//! master key was served with ([`Vault::head_used`]): they only rise. Beside them, each
+//! **signed key-log event not yet seen in a served log** ([`Vault::keep_publish`]), one per
+//! identity, with whether the store refused it, so that no later start sends a refused one
+//! again. Each device's **custody note** per identity is there too, as the client's
 //! serde JSON, never read here: a swap compares the whole note (every layer of its stack) with
 //! the one expected and writes the file only when they match; the note of the vault itself
 //! (`VAULT_NOTE`, key id `"vault"`) is kept the same way, since key ids are never read here. And
@@ -48,10 +54,12 @@
 //! **A loss is not a fresh start.** The file holds what a missing file or entry would undo — a
 //! forget at an epoch counted again from nothing, a rolled-back record taken as the first. So
 //! the folder notes, in `custody-metadata.json`, that the file was written and which identities
-//! it holds an epoch or a mark for. A written file that is gone, or a noted identity's entry
+//! it holds an epoch, a mark or a vault id for. A written file that is gone, or a noted identity's entry
 //! missing while the file stays, is an error on every operation, never an empty start: the way
 //! back is explicit — [`PhoneVault::recover_custody_epoch`] for an epoch (a fresh incarnation,
-//! so no epoch read before the loss repeats) and [`Vault::record_seen_reset`] for a mark. The
+//! so no epoch read before the loss repeats) and [`Vault::record_seen_reset`] for a record
+//! mark. A lost head mark has no way back, as on the desktop: the flows that hand out trust
+//! stop for that identity. The
 //! note is written after the file that earns it (a crash between the two leaves an entry that
 //! is there and not yet noted, which reads as it is and is noted under the lock by the next
 //! operation that relies on it), and a noted identity is never dropped: a forgotten key's
@@ -70,11 +78,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use ad4m_identity_client::vault::KeySigner;
 use ad4m_identity_client::{
-    CustodyNote, Forgot, MasterUse, PendingPush, Secret, StageToken, Stored, Unlocked, Vault,
+    CustodyNote, Forgot, Head, MasterUse, PendingPush, Secret, StageToken, Stored, Unlocked, Vault,
     VaultError, VaultId,
 };
 use ad4m_identity_core::build::Signer;
-use ad4m_identity_core::Event;
+use ad4m_identity_core::record::Seen;
+use ad4m_identity_core::{event_hash, Event};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -243,8 +252,15 @@ struct MasterFile {
     /// Each identity's count of changes of its kept key; a missing field is damaged, a noted
     /// identity's missing entry a loss.
     epochs: Vec<EpochEntry>,
-    /// Each identity's record high-water mark.
-    seen: Vec<Seen>,
+    /// Each identity's record high-water marks.
+    seen: Vec<RecordMark>,
+    /// Each identity's newest key-log head used ([`Vault::head_used`]). Absent in a file that
+    /// has noted none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    heads: Vec<HeadMark>,
+    /// Signed events not yet seen in a served log, one per identity.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    publishes: Vec<KeptPublish>,
     /// Each device's custody note per identity ([`Vault::custody_note`]), kept as the
     /// client's serde JSON: swapped whole under the lock, never read here. Absent in a file
     /// written before notes were kept, which had none.
@@ -273,14 +289,35 @@ struct EpochEntry {
     count: u32,
 }
 
-/// The highest version of an identity's record read; `None` after a reset, which is kept —
-/// the reset itself — rather than the entry dropped, so a reset is never confused with a mark
-/// that was lost.
+/// What this phone has accepted of one identity's private record; `seen` is `None` (written as
+/// `null`) after a reset, which is kept — the reset itself — rather than the entry dropped, so a
+/// reset is never confused with marks that were lost. Strict: an entry of another layout does not
+/// read, and never reads as a reset.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Seen {
+struct RecordMark {
     scid: String,
-    version: Option<u64>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    seen: Option<Seen>,
+}
+
+/// The newest key-log head a use of one identity's master key was served with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct HeadMark {
+    scid: String,
+    head: Head,
+}
+
+/// A signed event kept until a served log shows it, in its wire form, and whether the store
+/// refused it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct KeptPublish {
+    event: serde_json::Value,
+    /// Written only when set.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    refused: bool,
 }
 
 /// One device's custody note for one identity, as the client's [`CustodyNote`] serialised it.
@@ -309,6 +346,9 @@ struct Marker {
     /// The identities a record mark was written for.
     #[serde(default)]
     seen: Vec<String>,
+    /// The identities a head mark was written for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    heads: Vec<String>,
     /// The identities a vault id was written for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ids: Vec<String>,
@@ -343,6 +383,12 @@ fn noted(marker: &mut Marker, file: &MasterFile, written: bool) -> bool {
             changed = true;
         }
     }
+    for entry in &file.heads {
+        if !marker.heads.contains(&entry.scid) {
+            marker.heads.push(entry.scid.clone());
+            changed = true;
+        }
+    }
     for entry in &file.ids {
         if !marker.ids.contains(&entry.scid) {
             marker.ids.push(entry.scid.clone());
@@ -366,6 +412,13 @@ fn lost_mark(scid: &str) -> VaultError {
     VaultError::Unavailable(format!(
         "{scid}'s record mark was written in this folder and is gone; \
          only a reset starts it again"
+    ))
+}
+
+fn lost_head(scid: &str) -> VaultError {
+    VaultError::Unavailable(format!(
+        "{scid}'s key-log head mark was written in this folder and is gone; \
+         an older log is not taken as the first"
     ))
 }
 
@@ -417,14 +470,46 @@ impl MasterFile {
         }
     }
 
-    /// `scid`'s record mark as the file keeps it (`None` when none was ever read, or after a
-    /// reset); a noted mark that is missing was lost: an error, never a first read again.
-    fn seen_mark(&self, scid: &str, noted: &[String]) -> Result<Option<u64>, VaultError> {
+    /// `scid`'s record marks as the file keeps them (`None` when none was ever noted, or after a
+    /// reset); a noted entry that is missing was lost: an error, never a first read again.
+    fn seen_mark(&self, scid: &str, noted: &[String]) -> Result<Option<Seen>, VaultError> {
         match self.seen.iter().find(|s| s.scid == scid) {
-            Some(seen) => Ok(seen.version),
+            Some(mark) => Ok(mark.seen.clone()),
             None if noted.iter().any(|s| s == scid) => Err(lost_mark(scid)),
             None => Ok(None),
         }
+    }
+
+    /// `scid`'s head mark (`None` before the first); a noted one that is missing was lost.
+    fn head_mark(&self, scid: &str, noted: &[String]) -> Result<Option<Head>, VaultError> {
+        match self.heads.iter().find(|h| h.scid == scid) {
+            Some(mark) => Ok(Some(mark.head.clone())),
+            None if noted.iter().any(|s| s == scid) => Err(lost_head(scid)),
+            None => Ok(None),
+        }
+    }
+
+    /// Where `scid`'s kept publish is, with its event read; `None` when none is kept.
+    fn publish_of(&self, scid: &str) -> Result<Option<(usize, Event)>, VaultError> {
+        self.publishes
+            .iter()
+            .position(|k| k.event["scid"].as_str() == Some(scid))
+            .map(|i| {
+                Event::from_json(&self.publishes[i].event)
+                    .map(|event| (i, event))
+                    .map_err(|_| VaultError::Tampered)
+            })
+            .transpose()
+    }
+
+    /// Where `scid`'s kept publish is, when it is the event at `place` (its seq and hash).
+    fn publish_at(&self, scid: &str, place: &Head) -> Result<Option<usize>, VaultError> {
+        Ok(self
+            .publish_of(scid)?
+            .filter(|(_, event)| {
+                event.seq == place.seq && event_hash(event).ok().as_ref() == Some(&place.hash)
+            })
+            .map(|(i, _)| i))
     }
 
     /// Moves `scid`'s epoch, in this copy of the file: saved with the change it counts. A noted
@@ -1066,46 +1151,133 @@ impl Vault for PhoneVault {
         self.save(&mut held, next)
     }
 
-    /// Kept in the file, under the lock: the mark only rises, and the answer is the mark before
-    /// this read. Written only when it moves. A mark the folder noted and lost is an error,
-    /// never `None` again ([`MasterFile::seen_mark`]); a reset repairs it.
-    fn record_seen(&self, scid: &str, version: u64) -> Result<Option<u64>, VaultError> {
+    /// From the file, under the lock: the default before the first and after a reset. Marks the
+    /// folder noted and lost are an error, never the default ([`MasterFile::seen_mark`]).
+    fn record_seen(&self, scid: &str) -> Result<Seen, VaultError> {
+        let held = self.held(false)?;
+        Ok(held
+            .file
+            .seen_mark(scid, &held.marker.seen)?
+            .unwrap_or_default())
+    }
+
+    /// One read-raise-write under the folder's lock, so two handles noting at once keep the
+    /// higher of each mark. Written only when something moves.
+    fn mark_record_seen(&self, scid: &str, seen: &Seen) -> Result<(), VaultError> {
         let mut held = self.held(false)?;
         let before = held.file.seen_mark(scid, &held.marker.seen)?;
-        let after = before.map_or(version, |before| before.max(version));
-        if before == Some(after) {
-            return Ok(before);
+        let mut after = before.clone().unwrap_or_default();
+        after.raise(seen);
+        if before.as_ref() == Some(&after) {
+            return Ok(());
         }
         let mut next = held.file.clone();
         next.seen.retain(|s| s.scid != scid);
-        next.seen.push(Seen {
+        next.seen.push(RecordMark {
             scid: scid.to_string(),
-            version: Some(after),
+            seen: Some(after),
         });
-        self.save(&mut held, next)?;
-        Ok(before)
+        self.save(&mut held, next)
     }
 
-    /// Forgets the record versions of `scid` read so far, kept as a reset ([`Seen::version`]
-    /// `None`) — never the entry dropped, so a reset is told from marks lost. Also the way
-    /// back from a lost mark or a lost file: the reset is written, on purpose, and another
-    /// identity's mark that went with the file stays lost until it is reset too.
+    /// Forgets the marks of `scid`'s record, kept as a reset ([`RecordMark::seen`] `None`) —
+    /// never the entry dropped, so a reset is told from marks lost. Also the way back from a
+    /// lost mark or a lost file: the reset is written, on purpose, and another identity's mark
+    /// that went with the file stays lost until it is reset too.
     fn record_seen_reset(&self, scid: &str) -> Result<(), VaultError> {
         let mut held = self.held(true)?;
         let mut next = held.file.clone();
         match next.seen.iter_mut().find(|s| s.scid == scid) {
             Some(mark) => {
-                if mark.version.is_none() {
+                if mark.seen.is_none() {
                     return Ok(());
                 }
-                mark.version = None;
+                mark.seen = None;
             }
-            None => next.seen.push(Seen {
+            None => next.seen.push(RecordMark {
                 scid: scid.to_string(),
-                version: None,
+                seen: None,
             }),
         }
         self.save(&mut held, next)
+    }
+
+    fn head_used(&self, scid: &str) -> Result<Option<Head>, VaultError> {
+        let held = self.held(false)?;
+        held.file.head_mark(scid, &held.marker.heads)
+    }
+
+    /// The mark only rises: a head at or below its seq leaves it.
+    fn mark_head_used(&self, scid: &str, head: &Head) -> Result<(), VaultError> {
+        let mut held = self.held(false)?;
+        let before = held.file.head_mark(scid, &held.marker.heads)?;
+        if before.is_some_and(|mark| mark.seq >= head.seq) {
+            return Ok(());
+        }
+        let mut next = held.file.clone();
+        next.heads.retain(|h| h.scid != scid);
+        next.heads.push(HeadMark {
+            scid: scid.to_string(),
+            head: head.clone(),
+        });
+        self.save(&mut held, next)
+    }
+
+    /// One slot per identity, overwritten; the event kept is not marked refused.
+    fn keep_publish(&self, event: &Event) -> Result<(), VaultError> {
+        let value = serde_json::to_value(event)
+            .map_err(|e| unavailable(format!("the event does not serialise: {e}")))?;
+        let mut held = self.held(false)?;
+        let mut next = held.file.clone();
+        next.publishes
+            .retain(|k| k.event["scid"].as_str() != Some(event.scid.as_str()));
+        next.publishes.push(KeptPublish {
+            event: value,
+            refused: false,
+        });
+        if next == held.file {
+            return Ok(());
+        }
+        self.save(&mut held, next)
+    }
+
+    fn pending_publish(&self, scid: &str) -> Result<Option<Event>, VaultError> {
+        Ok(self
+            .held(false)?
+            .file
+            .publish_of(scid)?
+            .map(|(_, event)| event))
+    }
+
+    fn publish_done(&self, scid: &str, done: &Head) -> Result<(), VaultError> {
+        let mut held = self.held(false)?;
+        let Some(at) = held.file.publish_at(scid, done)? else {
+            return Ok(());
+        };
+        let mut next = held.file.clone();
+        next.publishes.remove(at);
+        self.save(&mut held, next)
+    }
+
+    fn mark_publish_refused(&self, scid: &str, refused: &Head) -> Result<(), VaultError> {
+        let mut held = self.held(false)?;
+        let Some(at) = held.file.publish_at(scid, refused)? else {
+            return Ok(());
+        };
+        if held.file.publishes[at].refused {
+            return Ok(());
+        }
+        let mut next = held.file.clone();
+        next.publishes[at].refused = true;
+        self.save(&mut held, next)
+    }
+
+    fn publish_refused(&self, scid: &str, place: &Head) -> Result<bool, VaultError> {
+        let held = self.held(false)?;
+        Ok(held
+            .file
+            .publish_at(scid, place)?
+            .is_some_and(|at| held.file.publishes[at].refused))
     }
 
     /// From the file, under the lock: not secret, so no prompt. Gone with a lost file (an
@@ -1265,6 +1437,40 @@ mod tests {
     }
 
     use serde_json::Value;
+
+    fn seen(version: u64) -> Seen {
+        Seen {
+            version,
+            ..Seen::default()
+        }
+    }
+
+    /// An event of `scid` at `seq`: a real incept with its place moved, which is all the
+    /// vault reads of it.
+    fn event(scid: &str, seq: u64) -> Event {
+        use ad4m_identity_core::build::incept_human;
+        use ad4m_identity_core::{words, DeviceKey, KeyLife};
+        let seed = words::seed(&words::from_entropy(&[7; 16]));
+        let master = words::master_key(&seed, 0).unwrap();
+        let (next, _) = words::next_commitment(&seed, 1).unwrap();
+        let device = DeviceKey {
+            id: "d1".into(),
+            sign: KeySigner::new(&[5u8; 32], 0).key(),
+            enc: ad4m_identity_core::encode_x25519_multikey(&[6u8; 32]),
+            life: KeyLife::Standing,
+        };
+        let mut event = incept_human(&master, next, vec![device]).unwrap();
+        event.scid = scid.to_string();
+        event.seq = seq;
+        event
+    }
+
+    fn head_of(event: &Event) -> Head {
+        Head {
+            seq: event.seq,
+            hash: event_hash(event).unwrap(),
+        }
+    }
 
     #[test]
     fn a_kept_key_survives_a_restart_and_unlocks_to_its_own_key() {
@@ -1460,23 +1666,23 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let v = vault(dir.path());
         v.store_master("scid1", 0, Secret::new([3; 32])).unwrap();
-        v.record_seen("scid1", 5).unwrap();
+        v.mark_record_seen("scid1", &seen(5)).unwrap();
         let before = v.custody_epoch("scid1").unwrap();
         std::fs::remove_file(dir.path().join(MASTER_FILE_NAME)).unwrap();
 
         let lost = vault(dir.path());
         assert!(lost.master_index("scid1").is_err());
         assert!(lost.custody_epoch("scid1").is_err());
-        assert!(lost.record_seen("scid1", 6).is_err());
+        assert!(lost.record_seen("scid1").is_err());
         assert!(lost.store_master("scid1", 0, Secret::new([3; 32])).is_err());
 
         let recovered = lost.recover_custody_epoch("scid1").unwrap();
         assert_ne!(recovered, before);
         // The epoch alone does not bring the record mark back: it is reset per identity, as
         // the desktop's marks are.
-        assert!(lost.record_seen("scid1", 6).is_err());
+        assert!(lost.record_seen("scid1").is_err());
         lost.record_seen_reset("scid1").unwrap();
-        assert_eq!(lost.record_seen("scid1", 3).unwrap(), None);
+        assert_eq!(lost.record_seen("scid1").unwrap(), Seen::default());
         assert_eq!(
             lost.store_master("scid1", 0, Secret::new([3; 32])).unwrap(),
             Stored::Stored
@@ -1493,7 +1699,7 @@ mod tests {
         let v = vault(dir.path());
         v.store_master("scid1", 0, Secret::new([3; 32])).unwrap();
         v.store_master("scid2", 0, Secret::new([4; 32])).unwrap();
-        v.record_seen("scid1", 5).unwrap();
+        v.mark_record_seen("scid1", &seen(5)).unwrap();
         let before = v.custody_epoch("scid1").unwrap();
 
         let mut file = read(dir.path());
@@ -1519,10 +1725,11 @@ mod tests {
         let mut file = read(dir.path());
         file.as_object_mut().unwrap()["seen"] = serde_json::json!([]);
         write(dir.path(), &file);
-        assert!(lost.record_seen("scid1", 9).is_err());
-        assert_eq!(lost.record_seen("scid2", 1).unwrap(), None);
+        assert!(lost.record_seen("scid1").is_err());
+        assert!(lost.mark_record_seen("scid1", &seen(9)).is_err());
+        assert_eq!(lost.record_seen("scid2").unwrap(), Seen::default());
         lost.record_seen_reset("scid1").unwrap();
-        assert_eq!(lost.record_seen("scid1", 9).unwrap(), None);
+        assert_eq!(lost.record_seen("scid1").unwrap(), Seen::default());
     }
 
     // A file without the history this vault writes — no incarnation, epochs or marks — is
@@ -1566,21 +1773,91 @@ mod tests {
         assert!(read(dir.path())["kept"][0]["index"] == 1);
     }
 
-    // The record's high-water mark: each read answers the highest before it, the mark only
-    // rises, it survives a restart, and a reset forgets it.
+    // The record's marks: each only rises, they survive a restart, and a reset forgets them.
     #[test]
-    fn the_record_mark_rises_and_survives_a_restart() {
+    fn the_record_marks_rise_and_survive_a_restart() {
         let dir = tempfile::tempdir().unwrap();
         let v = vault(dir.path());
-        assert_eq!(v.record_seen("scid1", 3).unwrap(), None);
-        assert_eq!(v.record_seen("scid1", 5).unwrap(), Some(3));
-        assert_eq!(v.record_seen("scid1", 4).unwrap(), Some(5));
-        assert_eq!(v.record_seen("scid2", 1).unwrap(), None);
+        assert_eq!(v.record_seen("scid1").unwrap(), Seen::default());
+        let mut first = seen(3);
+        first.seq = 7;
+        first.attestations.insert("m0".into(), 2);
+        first.holder_facts.insert("d1".into(), 4);
+        v.mark_record_seen("scid1", &first).unwrap();
+        // A lower one moves nothing; one higher in one mark moves that one only.
+        let mut lower = seen(2);
+        lower.holder_facts.insert("d1".into(), 1);
+        lower.holder_facts.insert("d2".into(), 1);
+        v.mark_record_seen("scid1", &lower).unwrap();
+        let mut raised = first.clone();
+        raised.holder_facts.insert("d2".into(), 1);
+        assert_eq!(vault(dir.path()).record_seen("scid1").unwrap(), raised);
+        v.mark_record_seen("scid2", &seen(1)).unwrap();
+
+        vault(dir.path()).record_seen_reset("scid1").unwrap();
+        assert_eq!(v.record_seen("scid1").unwrap(), Seen::default());
+        assert_eq!(v.record_seen("scid2").unwrap(), seen(1));
+    }
+
+    // The head mark only rises, per identity, and an entry noted and gone is an error.
+    #[test]
+    fn the_head_mark_only_rises_and_its_loss_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let v = vault(dir.path());
+        assert_eq!(v.head_used("scid1").unwrap(), None);
+        let low = head_of(&event("scid1", 1));
+        let high = head_of(&event("scid1", 2));
+        v.mark_head_used("scid1", &high).unwrap();
+        v.mark_head_used("scid1", &low).unwrap();
+        assert_eq!(
+            vault(dir.path()).head_used("scid1").unwrap(),
+            Some(high.clone())
+        );
+        assert_eq!(v.head_used("scid2").unwrap(), None);
+
+        let mut file = read(dir.path());
+        file.as_object_mut().unwrap().remove("heads");
+        write(dir.path(), &file);
+        assert!(v.head_used("scid1").is_err());
+        assert!(v.mark_head_used("scid1", &low).is_err());
+        assert_eq!(v.head_used("scid2").unwrap(), None);
+    }
+
+    // One kept publish per identity: forgotten or marked refused only at its own place, the
+    // refusal survives a restart, and keeping an event again clears it.
+    #[test]
+    fn a_kept_publish_is_forgotten_or_refused_at_its_own_place_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let v = vault(dir.path());
+        let first = event("scid1", 1);
+        let second = event("scid1", 2);
+        v.keep_publish(&first).unwrap();
+        v.keep_publish(&event("scid2", 1)).unwrap();
+        v.keep_publish(&second).unwrap();
+        assert_eq!(
+            vault(dir.path()).pending_publish("scid1").unwrap(),
+            Some(second.clone())
+        );
+
+        // The replaced event's place touches nothing.
+        v.mark_publish_refused("scid1", &head_of(&first)).unwrap();
+        v.publish_done("scid1", &head_of(&first)).unwrap();
+        assert!(!v.publish_refused("scid1", &head_of(&second)).unwrap());
+        assert_eq!(v.pending_publish("scid1").unwrap(), Some(second.clone()));
+
+        v.mark_publish_refused("scid1", &head_of(&second)).unwrap();
         let again = vault(dir.path());
-        assert_eq!(again.record_seen("scid1", 5).unwrap(), Some(5));
-        again.record_seen_reset("scid1").unwrap();
-        assert_eq!(vault(dir.path()).record_seen("scid1", 2).unwrap(), None);
-        assert_eq!(vault(dir.path()).record_seen("scid2", 1).unwrap(), Some(1));
+        assert!(again.publish_refused("scid1", &head_of(&second)).unwrap());
+        assert!(!again.publish_refused("scid1", &head_of(&first)).unwrap());
+        assert!(!again
+            .publish_refused("scid2", &head_of(&event("scid2", 1)))
+            .unwrap());
+        again.keep_publish(&second).unwrap();
+        assert!(!again.publish_refused("scid1", &head_of(&second)).unwrap());
+
+        again.publish_done("scid1", &head_of(&second)).unwrap();
+        assert_eq!(v.pending_publish("scid1").unwrap(), None);
+        assert!(v.pending_publish("scid2").unwrap().is_some());
     }
 
     // A mark written whose note never landed — the process ended between the entry and its
@@ -1590,15 +1867,15 @@ mod tests {
     fn a_seen_retry_completes_the_note_an_interrupted_write_missed() {
         let dir = tempfile::tempdir().unwrap();
         let v = vault(dir.path());
-        assert_eq!(v.record_seen("scid1", 5).unwrap(), None);
+        v.mark_record_seen("scid1", &seen(5)).unwrap();
         // The interruption: the mark stands, its note is gone.
         std::fs::remove_file(dir.path().join(MARKER_FILE_NAME)).unwrap();
         // The same version again does not move the mark — and completes the note.
-        assert_eq!(v.record_seen("scid1", 5).unwrap(), Some(5));
+        v.mark_record_seen("scid1", &seen(5)).unwrap();
         let mut file = read(dir.path());
         file.as_object_mut().unwrap()["seen"] = serde_json::json!([]);
         write(dir.path(), &file);
-        assert!(v.record_seen("scid1", 9).is_err());
+        assert!(v.record_seen("scid1").is_err());
     }
 
     // The custody epoch has the same interrupted-commit window: an epoch entry written but

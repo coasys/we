@@ -181,10 +181,13 @@ impl EncKey for PhoneEncKey {
     fn open(
         &self,
         address: &InboxAddress,
+        r: Option<&str>,
         sealed: &str,
     ) -> Result<InboxPayload, EncOpenError<InboxError>> {
         let secret = self.secret().map_err(EncOpenError::Unavailable)?;
-        ad4m_identity_core::inbox::open(&secret, address, sealed).map_err(EncOpenError::Sealed)
+        // `r` is the device string's secret for a pre-join address and `None` for a joined one:
+        // the seal binds it, so a pre-join message never opens without the right one.
+        ad4m_identity_core::inbox::open(&secret, address, r, sealed).map_err(EncOpenError::Sealed)
     }
 
     fn unwrap_record_key(
