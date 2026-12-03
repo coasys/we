@@ -361,7 +361,8 @@ nothing, and another identity's lost epoch stays lost. Any step that stops on a 
 happened and names both steps. Forgetting a record's high-water mark (`record_seen_reset`) is likewise explicit, and
 leaves a mark that it was reset rather than lost; it is also how a lost `record-seen.json` (or one
 identity's mark in it) is repaired, one identity at a time: another identity's mark that went with
-the file stays an error until it is reset too.
+the file stays an error until it is reset too. A `record-seen.json` of another layout (one written by
+an earlier development build) fails the same way, never as a reset: delete it, or reset each identity.
 
 The epoch is bumped, durably, **before** the key is written, under the same lock. A write that then
 fails may still have bumped it, so the epoch can change when the kept key did not. The client's
