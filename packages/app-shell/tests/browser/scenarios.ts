@@ -3075,7 +3075,7 @@ const spaceSettingsRows = (): Scenario => {
         // What WE's settings show of the space beside its row: built afresh too, as a memo makes it.
         get spaceFeatures() {
           return {
-            'space-1': { modules: [], views: [], usesSections: true, templateOverride: '', themeOverride: '' },
+            'space-1': { modules: [], views: [], usesViews: true, templateOverride: '', themeOverride: '' },
           };
         },
         mutedDids: [],
@@ -3141,7 +3141,7 @@ const spacePeople = (): Scenario => ({
           location: null,
         },
       ],
-      spaceFeatures: { 'space-1': { modules: [], views: [], usesSections: true } },
+      spaceFeatures: { 'space-1': { modules: [], views: [], usesViews: true } },
       spaceModuleSettings: [],
       myModuleSettings: [],
       agentModuleSettings: [],

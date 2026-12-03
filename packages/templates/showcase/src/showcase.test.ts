@@ -99,7 +99,7 @@ describe('the showcase templates', () => {
     expect(exported.length).toBeGreaterThan(4);
   });
 
-  it.each(exported.map(([name]) => name))('%s is a shell, not a section', (name) => {
+  it.each(exported.map(([name]) => name))('%s is a space template, not a view', (name) => {
     /*
       `meta.role` is what tells a section from a shell, and absent means shell — which is what these
       are. An accidental `role: 'view'` would install a whole interface as one section *inside*
@@ -158,7 +158,7 @@ describe('the showcase templates', () => {
     const hasViewsMarker = (routes: Route[] = []): boolean =>
       routes.some((route) => route.path === '$views' || hasViewsMarker(route.routes));
 
-    expect(hasViewsMarker(schema.routes), 'a showcase template hosts no sections').toBe(false);
+    expect(hasViewsMarker(schema.routes), 'a showcase template hosts no views').toBe(false);
 
     /*
       Either no route table at all — the host's own catch-all renders nothing and the layout draws

@@ -476,10 +476,10 @@ function ViewCard(props: { id: string }) {
   const visualEditor = useVisualEditor();
   const info = createMemo(() => host.owners?.view(props.id) ?? null);
   /** Whether a section can be edited where it is: one this agent may change, a stored copy. */
-  const canChangeHere = (id: string | null) => !!id && !!host.targets?.canEditSection(id);
+  const canChangeHere = (id: string | null) => !!id && !!host.targets?.canEditView(id);
   /** Edit it in this shell, where it is seen. The press that follows selects inside it. */
   const changeHere = (id: string) => {
-    if (host.targets?.enterSection(id)) visualEditor.onSelectOwner(null);
+    if (host.targets?.enterView(id)) visualEditor.onSelectOwner(null);
   };
   /** Asking before replacing a section for everyone — 'ask' once pressed, 'busy' while it saves. */
   const [step, setStep] = createSignal<'idle' | 'ask' | 'busy'>('idle');
@@ -689,7 +689,7 @@ export function SuppliedPanelNote(props: { nodeId: string }) {
  * a section in place, inside its shell, is a change to what the editor edits; until then this says
  * what is happening and offers the way back.
  */
-export function SectionOnItsOwnBar() {
+export function ViewOnItsOwnBar() {
   const host = useEditorHost();
   const state = createMemo(() => host.owners?.sectionOnItsOwn?.() ?? null);
   return (
@@ -734,10 +734,10 @@ export function SectionOnItsOwnBar() {
  * it is not being edited. WE's own app is built in, so the bar offers to fork it straight away rather
  * than only after a change, which is what makes forking the app something you can set out to do.
  */
-export function EditingSectionBar() {
+export function EditingViewBar() {
   const host = useEditorHost();
   const visualEditor = useVisualEditor();
-  const section = createMemo(() => host.targets?.section() ?? null);
+  const section = createMemo(() => host.targets?.view() ?? null);
   const app = createMemo(() => host.targets?.app?.() ?? null);
   const leave = () => {
     host.targets?.leave();

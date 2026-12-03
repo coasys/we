@@ -94,7 +94,7 @@ export interface SpaceFeatures {
    * False for a shell with a route table of its own and no `$views` marker — a showcase template,
    * say. The settings page reads it so it can explain rather than offer switches nothing reads.
    */
-  usesSections: boolean;
+  usesViews: boolean;
   /** This agent's override: FOLLOW_SPACE, AGENT_DEFAULT, or a concrete id. Private to this agent. */
   templateOverride: string;
   themeOverride: string;

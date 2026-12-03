@@ -81,7 +81,7 @@ function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
         cartridge.shapes.map((shape) => shape.name),
       )
     : base;
-  return [cartridge.shell, ...cartridge.sections].flatMap((template) =>
+  return [cartridge.spaceTemplate, ...cartridge.views].flatMap((template) =>
     validateSemantic(template, heldTo(cartridge, template.id, context))
       .errors.filter((e) => e.severity === 'error')
       .map((e) => `${template.id}: ${e.path}: ${e.message}`),
@@ -159,7 +159,7 @@ describe('the Coasys cartridge', () => {
   */
   it('is valid as it stands', () => {
     const context = buildValidationContext(contextData);
-    const errors = [coasys.app!, coasys.shell, ...(coasys.pages ?? [])].flatMap((template) =>
+    const errors = [coasys.app!, coasys.spaceTemplate, ...(coasys.pages ?? [])].flatMap((template) =>
       validateSemantic(template, heldTo(coasys, template.id, context))
         .errors.filter((e) => e.severity === 'error')
         .map((e) => `${template.id}: ${e.path}: ${e.message}`),
@@ -432,7 +432,7 @@ describe('the Coasys cartridge', () => {
     asked what to make.
   */
   it('draws the workshop’s canvas, on the space’s canvas landmark', () => {
-    const graph = findNode(coasys.shell, (n) => n.type === 'GraphView')!;
+    const graph = findNode(coasys.spaceTemplate, (n) => n.type === 'GraphView')!;
     const props = graph.props as Record<string, unknown>;
     const options = (props.seeds as { options: Record<string, unknown> }).options;
     expect(JSON.stringify(options.canvas)).toContain("{ name: 'canvas' }).node");
@@ -568,7 +568,7 @@ describe('the Coasys cartridge', () => {
     });
 
     it('is drawn beside the pages, by the mode in the address', () => {
-      const view = (coasys.shell.children as SchemaNode[])[1];
+      const view = (coasys.spaceTemplate.children as SchemaNode[])[1];
       expect(JSON.stringify(view)).toContain("navigation.params.view == 'canvas'");
       expect(JSON.stringify(view)).toContain('"type":"$routes"');
     });
@@ -1249,12 +1249,12 @@ describe('the Coasys cartridge', () => {
     */
     it('shares the right lane between the inspector and the space settings, folded while neither is open', () => {
       const lane = findNode(
-        coasys.shell,
+        coasys.spaceTemplate,
         (n) => n.type === '$panels' && (n.props as { lane?: string }).lane === 'inspector',
       )!;
       expect((lane.props as { foldEmpty?: boolean }).foldEmpty).toBe(true);
       const panels = (
-        coasys.shell.meta as {
+        coasys.spaceTemplate.meta as {
           panels: { id: string; module?: string; home?: string; order?: number; open?: boolean }[];
         }
       ).panels;
@@ -1486,7 +1486,7 @@ describe('the lookup that read every tool as available', () => {
   */
   it('is reported by the validator', () => {
     const broken = JSON.parse(
-      JSON.stringify(toolLibrary.sections[0]).replaceAll(
+      JSON.stringify(toolLibrary.views[0]).replaceAll(
         'local.loans.find(l, l.item.id == it.id)',
         'find(local.loans, { item: it.id })',
       ),
