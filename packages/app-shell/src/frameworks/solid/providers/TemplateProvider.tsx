@@ -1389,7 +1389,7 @@ export default function TemplateProvider() {
         id: RECORD_SLOT,
         label: 'this record’s page',
         accepts: { subject: 'record' },
-        subject: { entity: routeStore.segments().at(-1), kind: params.kind },
+        subject: { entity: routeStore.segments()[routeStore.segments().length - 1], kind: params.kind },
       },
     ];
     for (const slot of slots) {
@@ -1397,7 +1397,11 @@ export default function TemplateProvider() {
       const chosen = params[param];
       if (!chosen) continue;
       // The record page's choice only means something on the record page.
-      if (slot.id === RECORD_SLOT && routeStore.segments().at(-2) !== RECORD_ROUTE_PATH.split('/')[1]) continue;
+      if (
+        slot.id === RECORD_SLOT &&
+        routeStore.segments()[routeStore.segments().length - 2] !== RECORD_ROUTE_PATH.split('/')[1]
+      )
+        continue;
       const reason = refusedChoice(slot, pool, chosen, slot.subject);
       if (!reason) continue;
       const key = `${slot.id}|${chosen}|${slot.subject?.entity ?? ''}|${slot.subject?.kind ?? ''}`;

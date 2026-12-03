@@ -98,8 +98,7 @@ export function drawsOf(view: Pick<TemplateSchema, 'meta'> | undefined): ViewDra
   const draws = view?.meta?.draws;
   const list = Array.isArray(draws) ? draws : draws ? [draws] : [];
   return list.filter(
-    (entry): entry is ViewDraws =>
-      !!entry && typeof entry === 'object' && SUBJECT_TYPES.includes((entry as ViewDraws).subject),
+    (entry): entry is ViewDraws => !!entry && typeof entry === 'object' && SUBJECT_TYPES.includes(entry.subject),
   );
 }
 

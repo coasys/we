@@ -919,6 +919,9 @@
           "required": true,
           "default": ""
         },
+        "slotViews": {
+          "type": "json"
+        },
         "taskWorkflowRule": {
           "type": "string",
           "default": ""

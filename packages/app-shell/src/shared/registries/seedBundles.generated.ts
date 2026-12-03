@@ -1565,6 +1565,62 @@ export const seedBundles: Bundle[] = [
                             },
                             {
                               $if: {
+                                condition: { $: "startsWith(event.detail.value, 'view|')" },
+                                then: [
+                                  {
+                                    $invoke: 'navigation.setParam',
+                                    args: [
+                                      { $: "'view-' + split(event.detail.value, '|')[1]" },
+                                      {
+                                        $: "navigation.params['view-' + split(event.detail.value, '|')[1]] == split(event.detail.value, '|')[2] ? null : split(event.detail.value, '|')[2]",
+                                      },
+                                    ],
+                                  },
+                                  {
+                                    $if: {
+                                      condition: { $: "split(event.detail.value, '|')[1] == 'canvas'" },
+                                      then: { $invoke: 'navigation.setParam', args: ['view', 'canvas'] },
+                                    },
+                                  },
+                                  {
+                                    $if: {
+                                      condition: {
+                                        $: "{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[split(event.detail.value, '|')[1]]",
+                                      },
+                                      then: [
+                                        { $invoke: 'navigation.setParam', args: ['view', null] },
+                                        {
+                                          $invoke: 'navigation.navigate',
+                                          args: [
+                                            {
+                                              $: "navigation.spacePath + { channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[split(event.detail.value, '|')[1]]",
+                                            },
+                                          ],
+                                        },
+                                      ],
+                                    },
+                                  },
+                                  {
+                                    $if: {
+                                      condition: { $: "split(event.detail.value, '|')[1] == 'channel'" },
+                                      then: [
+                                        { $invoke: 'navigation.setParam', args: ['view', null] },
+                                        {
+                                          $invoke: 'navigation.navigate',
+                                          args: [
+                                            {
+                                              $: "navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)",
+                                            },
+                                          ],
+                                        },
+                                      ],
+                                    },
+                                  },
+                                ],
+                              },
+                            },
+                            {
+                              $if: {
                                 condition: { $: "startsWith(event.detail.value, 'template|')" },
                                 then: {
                                   $invoke: 'appearance.switchTemplate',
@@ -2421,7 +2477,7 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: 'we-text',
                                         props: { truncate: true, flex: '1', minWidth: '0' },
-                                        children: ['Templates'],
+                                        children: ['Space templates'],
                                       },
                                       {
                                         type: 'Row',
@@ -2622,6 +2678,111 @@ export const seedBundles: Bundle[] = [
                                                         props: { name: 'git-fork', weight: 'regular' },
                                                       },
                                                     ],
+                                                  },
+                                                ],
+                                              },
+                                            ],
+                                          },
+                                        ],
+                                      },
+                                    ],
+                                  },
+                                ],
+                              },
+                              {
+                                type: 'we-tree-item',
+                                slot: 'children',
+                                props: {
+                                  value: 'group|views',
+                                  open: { $: "'group|views' in local.openRows" },
+                                  onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|views' },
+                                  expandable: {
+                                    $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0',
+                                  },
+                                },
+                                children: [
+                                  {
+                                    type: 'Row',
+                                    props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
+                                    children: [
+                                      {
+                                        type: 'we-icon',
+                                        props: { name: 'squares-four', size: 'sm', color: 'text-faint' },
+                                      },
+                                      {
+                                        type: 'we-text',
+                                        props: { truncate: true, flex: '1', minWidth: '0' },
+                                        children: ['Views'],
+                                      },
+                                      {
+                                        type: 'Row',
+                                        props: { gap: '100', ay: 'center' },
+                                        children: [
+                                          {
+                                            type: '$if',
+                                            props: {
+                                              condition: {
+                                                $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
+                                              },
+                                              then: {
+                                                type: 'we-badge',
+                                                props: { variant: 'soft', size: 'xs' },
+                                                children: [
+                                                  {
+                                                    $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                          },
+                                        ],
+                                      },
+                                    ],
+                                  },
+                                  {
+                                    type: '$each',
+                                    props: {
+                                      items: { $: 'spaceStore.viewSlots.filter(s, count(s.options) > 0)' },
+                                      as: 'slot',
+                                    },
+                                    children: [
+                                      {
+                                        type: '$each',
+                                        props: { items: { $: 'slot.options' }, as: 'option' },
+                                        children: [
+                                          {
+                                            type: 'we-tree-item',
+                                            slot: 'children',
+                                            props: { value: { $: "'view|' + slot.id + '|' + option.id" } },
+                                            children: [
+                                              {
+                                                type: 'Row',
+                                                props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
+                                                children: [
+                                                  {
+                                                    type: 'we-icon',
+                                                    props: {
+                                                      name: { $: 'option.icon' },
+                                                      size: 'sm',
+                                                      color: 'text-faint',
+                                                    },
+                                                  },
+                                                  {
+                                                    type: 'we-text',
+                                                    props: { truncate: true, flex: '1', minWidth: '0' },
+                                                    children: [{ $: "option.name + ' · ' + slot.label" }],
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: {
+                                                        $: "navigation.params['view-' + slot.id] == option.id",
+                                                      },
+                                                      then: {
+                                                        type: 'we-icon',
+                                                        props: { name: 'check', color: 'accent-text' },
+                                                      },
+                                                    },
                                                   },
                                                 ],
                                               },
@@ -22703,6 +22864,32 @@ export const seedBundles: Bundle[] = [
                             },
                           },
                           {
+                            type: '$if',
+                            props: {
+                              condition: { $: "count(find(spaceStore.viewSlots, { id: 'canvas' }).options) > 0" },
+                              then: {
+                                type: 'DropdownMenu',
+                                props: {
+                                  triggerIcon: 'squares-four',
+                                  triggerVariant: 'ghost',
+                                  triggerTitle: {
+                                    $: "'Show ' + find(spaceStore.viewSlots, { id: 'canvas' }).label + ' as…'",
+                                  },
+                                  size: 'sm',
+                                  itemSize: 'sm',
+                                  placement: 'bottom-end',
+                                  items: {
+                                    $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'canvas' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) }))",
+                                  },
+                                  onSelect: {
+                                    $invoke: 'navigation.setParam',
+                                    args: ['view-canvas', { $: 'arg.id ? arg.id : null' }],
+                                  },
+                                },
+                              },
+                            },
+                          },
+                          {
                             type: 'Row',
                             props: {
                               gap: '100',
@@ -26279,6 +26466,30 @@ export const seedBundles: Bundle[] = [
                     ],
                   },
                   {
+                    type: '$if',
+                    props: {
+                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'channel' }).options) > 0" },
+                      then: {
+                        type: 'DropdownMenu',
+                        props: {
+                          triggerIcon: 'squares-four',
+                          triggerVariant: 'ghost',
+                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'channel' }).label + ' as…'" },
+                          size: 'sm',
+                          itemSize: 'sm',
+                          placement: 'bottom-end',
+                          items: {
+                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channel' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) }))",
+                          },
+                          onSelect: {
+                            $invoke: 'navigation.setParam',
+                            args: ['view-channel', { $: 'arg.id ? arg.id : null' }],
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
                     type: 'Row',
                     props: { gap: '100', p: '100', r: 'control', bg: 'surface-sunken', flexShrink: 0, ml: 'auto' },
                     children: [
@@ -26715,6 +26926,30 @@ export const seedBundles: Bundle[] = [
                         },
                       },
                     ],
+                  },
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'flows' }).options) > 0" },
+                      then: {
+                        type: 'DropdownMenu',
+                        props: {
+                          triggerIcon: 'squares-four',
+                          triggerVariant: 'ghost',
+                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'flows' }).label + ' as…'" },
+                          size: 'sm',
+                          itemSize: 'sm',
+                          placement: 'bottom-end',
+                          items: {
+                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'flows' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) }))",
+                          },
+                          onSelect: {
+                            $invoke: 'navigation.setParam',
+                            args: ['view-flows', { $: 'arg.id ? arg.id : null' }],
+                          },
+                        },
+                      },
+                    },
                   },
                   {
                     type: 'Row',
@@ -29748,6 +29983,32 @@ export const seedBundles: Bundle[] = [
                     ],
                   },
                   {
+                    type: '$if',
+                    props: {
+                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'channels' }).options) > 0" },
+                      then: {
+                        type: 'DropdownMenu',
+                        props: {
+                          triggerIcon: 'squares-four',
+                          triggerVariant: 'ghost',
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceStore.viewSlots, { id: 'channels' }).label + ' as…'",
+                          },
+                          size: 'sm',
+                          itemSize: 'sm',
+                          placement: 'bottom-end',
+                          items: {
+                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channels' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) }))",
+                          },
+                          onSelect: {
+                            $invoke: 'navigation.setParam',
+                            args: ['view-channels', { $: 'arg.id ? arg.id : null' }],
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
                     type: 'Row',
                     props: { gap: '100', p: '100', r: 'control', bg: 'surface-sunken', flexShrink: 0, ml: 'auto' },
                     children: [
@@ -29970,6 +30231,30 @@ export const seedBundles: Bundle[] = [
                         children: ['Calls'],
                       },
                     ],
+                  },
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'calls' }).options) > 0" },
+                      then: {
+                        type: 'DropdownMenu',
+                        props: {
+                          triggerIcon: 'squares-four',
+                          triggerVariant: 'ghost',
+                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'calls' }).label + ' as…'" },
+                          size: 'sm',
+                          itemSize: 'sm',
+                          placement: 'bottom-end',
+                          items: {
+                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'calls' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) }))",
+                          },
+                          onSelect: {
+                            $invoke: 'navigation.setParam',
+                            args: ['view-calls', { $: 'arg.id ? arg.id : null' }],
+                          },
+                        },
+                      },
+                    },
                   },
                   {
                     type: 'Row',
@@ -30218,6 +30503,30 @@ export const seedBundles: Bundle[] = [
                         children: ['People'],
                       },
                     ],
+                  },
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'people' }).options) > 0" },
+                      then: {
+                        type: 'DropdownMenu',
+                        props: {
+                          triggerIcon: 'squares-four',
+                          triggerVariant: 'ghost',
+                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'people' }).label + ' as…'" },
+                          size: 'sm',
+                          itemSize: 'sm',
+                          placement: 'bottom-end',
+                          items: {
+                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'people' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) }))",
+                          },
+                          onSelect: {
+                            $invoke: 'navigation.setParam',
+                            args: ['view-people', { $: 'arg.id ? arg.id : null' }],
+                          },
+                        },
+                      },
+                    },
                   },
                   {
                     type: 'Row',
@@ -30610,6 +30919,30 @@ export const seedBundles: Bundle[] = [
                       },
                     },
                     children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit in settings'],
+                  },
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: "count(find(spaceStore.viewSlots, { id: 'dna' }).options) > 0" },
+                      then: {
+                        type: 'DropdownMenu',
+                        props: {
+                          triggerIcon: 'squares-four',
+                          triggerVariant: 'ghost',
+                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'dna' }).label + ' as…'" },
+                          size: 'sm',
+                          itemSize: 'sm',
+                          placement: 'bottom-end',
+                          items: {
+                            $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'dna' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) }))",
+                          },
+                          onSelect: {
+                            $invoke: 'navigation.setParam',
+                            args: ['view-dna', { $: 'arg.id ? arg.id : null' }],
+                          },
+                        },
+                      },
+                    },
                   },
                   {
                     type: 'Row',
@@ -31070,7 +31403,7 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: 'we-text',
                                         props: { variant: 'subheading', fontWeight: 'semibold' },
-                                        children: ['Templates'],
+                                        children: ['Space templates'],
                                       },
                                       {
                                         type: 'we-text',
@@ -31785,6 +32118,32 @@ export const seedBundles: Bundle[] = [
                             children: [{ $: "person.name ? person.name : 'Member'" }],
                           },
                         ],
+                      },
+                      {
+                        type: '$if',
+                        props: {
+                          condition: { $: "count(find(spaceStore.viewSlots, { id: 'person' }).options) > 0" },
+                          then: {
+                            type: 'DropdownMenu',
+                            props: {
+                              triggerIcon: 'squares-four',
+                              triggerVariant: 'ghost',
+                              triggerTitle: {
+                                $: "'Show ' + find(spaceStore.viewSlots, { id: 'person' }).label + ' as…'",
+                              },
+                              size: 'sm',
+                              itemSize: 'sm',
+                              placement: 'bottom-end',
+                              items: {
+                                $: "concat([{ type: 'toggle', id: '', label: 'The space’s default', checked: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'person' }).options.map(o, { type: 'toggle', id: o.id, label: o.name, icon: o.icon, checked: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) }))",
+                              },
+                              onSelect: {
+                                $invoke: 'navigation.setParam',
+                                args: ['view-person', { $: 'arg.id ? arg.id : null' }],
+                              },
+                            },
+                          },
+                        },
                       },
                       {
                         type: '$if',
