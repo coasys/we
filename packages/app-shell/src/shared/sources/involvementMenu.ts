@@ -121,7 +121,8 @@ export function involvementMenu(
   const isMe = (member: Member) => self.has(member.did) || self.has(personOf(member.did));
   const writeAs = (member: Member) => member.did;
 
-  const nameOf = (member: Member) => member.name || `${member.did.slice(0, 16)}…`;
+  // A member whose profile has not arrived is "Someone", never an identifier.
+  const nameOf = (member: Member) => member.name || 'Someone';
   const byName = [...members.values()].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
 
   const groups = kinds.map((kind) => {

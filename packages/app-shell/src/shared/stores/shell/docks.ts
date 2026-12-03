@@ -41,6 +41,7 @@ import {
   type Viewport,
   withChromeCovered,
 } from '@shared/dockGeometry';
+import { focusableWithin } from '@shared/focusable';
 import {
   DOCK_CONTENT_ATTR,
   DOCK_FRAME_ATTR,
@@ -160,6 +161,23 @@ export function createShellDocks(deps: {
   */
   const viewport = memo((): Viewport => ({ ...viewportSize(), frame: appFrame() }));
   const narrowWindow = memo(() => viewportSize().width < NARROW_WINDOW_PX);
+  /*
+    Focus into a lane just opened, as `scrollWhenDrawn` scrolls to a row just drawn: the press and
+    the lane's rows coming back are one beat, and the answer may be a frame late — looked for until
+    drawn and then given up on, for a lane that never draws is another template's. The same wait
+    answers a lane still held inert by a cover the press just let go — the observer letting it go
+    runs after the press that asked for focus, and an element inside `inert` cannot take focus.
+  */
+  let laneFocus: ReturnType<typeof setTimeout> | undefined;
+  function focusInLane(lane: string, tries = 30): void {
+    clearTimeout(laneFocus);
+    const el = homeLanes().find((entry) => entry.lane === lane)?.el;
+    const focusable = el && !el.closest('[inert]') ? focusableWithin(el) : [];
+    // The row the lane was showing before it folded, marked selected — where a Back belongs.
+    const pick = focusable.find((f) => f.getAttribute('aria-selected') === 'true') ?? focusable[0];
+    if (pick) return pick.focus();
+    if (tries > 0) laneFocus = setTimeout(() => focusInLane(lane, tries - 1), 100);
+  }
   /**
    * The panel that has just joined or left a seat — see `settling` on `DockGeometry`.
    *
@@ -984,6 +1002,7 @@ export function createShellDocks(deps: {
   const members: Pick<
     ShellStore,
     | 'narrowWindow'
+    | 'focusInLane'
     | 'provideModuleGate'
     | 'dockGeometry'
     | 'contentInset'
@@ -1010,6 +1029,7 @@ export function createShellDocks(deps: {
     | 'revealDock'
     | 'toggleDockDisplace'
   > = {
+    focusInLane: (lane: string) => focusInLane(lane),
     narrowWindow,
     provideModuleGate: setModuleGate,
     // As the page draws it — see `dockStyle.ts`.

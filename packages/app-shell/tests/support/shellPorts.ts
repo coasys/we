@@ -59,6 +59,8 @@ export function buildShell(
     ...createAppFrame(reactivity),
     ...createLaneFrames(reactivity),
     ...createPanelInstances(reactivity),
+    // No cover in a test's window unless the test says so.
+    chromeCovered: () => false,
   };
   let store!: ShellStore;
   const platform = deps.platform ?? createTestPlatform();
@@ -77,6 +79,8 @@ export function buildParts(
     ...createAppFrame(reactivity),
     ...createLaneFrames(reactivity),
     ...createPanelInstances(reactivity),
+    // No cover in a test's window unless the test says so.
+    chromeCovered: () => false,
   };
   let parts!: {
     views: ReturnType<typeof createShellViews>;

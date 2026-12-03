@@ -46,6 +46,33 @@ export function templateBag(): Stores | null {
 }
 
 /*
+  The same reach for the template's surface. A route gets it through `RouteSurface` because routes
+  run under the layout's owner; a panel body does not — it is drawn under `PanelHost`, beside the
+  chrome — so `surface.tier` read as undefined inside every panel, the same silent false the routes
+  had before `buildRoutes` carried it. Lent here rather than through a context for the reason above:
+  the consumer is reached through the slot registry, which is not a descendant of anything.
+*/
+/*
+  The surface is the renderer's, and opaque here: the shared half lends it on to the routes without
+  reading it, as \`RouteSurface\` does, so it names no framework's type.
+*/
+type SurfaceState = unknown;
+let lentSurface: SurfaceState | null = null;
+
+/** Publish the template's surface. Returns the take-back, which the layout calls on unmount. */
+export function provideTemplateSurface(surface: SurfaceState): () => void {
+  lentSurface = surface;
+  return () => {
+    if (lentSurface === surface) lentSurface = null;
+  };
+}
+
+/** The lent surface, or `null` before a template is mounted — read it as `surface` reads nothing. */
+export function templateSurface(): SurfaceState | null {
+  return lentSurface;
+}
+
+/*
   The chrome bag, lent for the mirror-image case.
 
   A module's declared card — the part a block contribution names — is module-authored, and a module

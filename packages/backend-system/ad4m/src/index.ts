@@ -69,7 +69,13 @@ export {
   createAd4mSchemaPort,
 } from './backendPortsAdapter';
 export { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
-export type { Ad4mCustodyHost, Ad4mCustodyState, Ad4mServerHost, Ad4mServing } from './identityPort';
+export {
+  type Ad4mCustodyHost,
+  type Ad4mCustodyState,
+  type Ad4mServerHost,
+  type Ad4mServing,
+  readCustody,
+} from './identityPort';
 export {
   type ConnectRemote,
   type KeySession,

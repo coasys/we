@@ -57,7 +57,10 @@ export interface TemplateSaver {
  */
 export type ShellHostState = Pick<AppFrameState, 'appFrame' | 'appEdgeFrames'> &
   Pick<LaneFrames, 'laneFrames'> &
-  Pick<PanelInstances, 'publishPanelInstances'>;
+  Pick<PanelInstances, 'publishPanelInstances'> & {
+    /** A cover in front asks for the whole window — the host's to know: it watches the page. */
+    chromeCovered: Accessor<boolean>;
+  };
 
 export interface ShellStoreDeps {
   reactivity: ReactivityPort;
@@ -66,7 +69,7 @@ export interface ShellStoreDeps {
    * the host offers it — which a host need not: the web, and every desktop whose OS draws its own
    * picker, have none, and a missing `screenSources` reads as "no capability".
    */
-  platform: Pick<PlatformAdapter, 'screenSources'> &
+  platform: Pick<PlatformAdapter, 'screenSources' | 'executor'> &
     Pick<PlatformPort, 'storage' | 'location' | 'viewport' | 'listen' | 'frame' | 'document'>;
   host: ShellHostState;
 }
@@ -121,6 +124,20 @@ export interface ShellStore {
    * pointer, because on a touch screen the pointer arrives with every tap and never leaves.
    */
   narrowWindow: Accessor<boolean>;
+  /**
+   * True while the element in front covers the *whole* window — the app's own chrome with the page
+   * (`data-we-covers-window="window"`, a phone's thread). The chrome reads it to take itself away,
+   * since nothing it draws can reach over the cover: the frame holds no bands while it is true
+   * (`declareAppFrame`), so the surface the cover stands in spans the window, and a compact rail's
+   * bar is not drawn. See `windowCover.ts`.
+   */
+  chromeCovered: Accessor<boolean>;
+  /**
+   * Move focus into a lane that has just come back — its selected row where there is one, else its
+   * first control. What a covering view's way back calls after `setLaneCollapsed`: the press had
+   * focus inside the cover, which letting go would leave nowhere.
+   */
+  focusInLane: (lane: string) => void;
   /**
    * Whether the create-space modal is open.
    *
@@ -690,9 +707,20 @@ export interface ShellStore {
  * later ones read the earlier: the overlays and prompts, the arrangement the reader has made, the
  * docks resolved from it, dragging them, and the panels an interface declares.
  */
+/** Settings' page for this device: the executor that serves it, and its settings under Advanced. */
+const EXECUTOR_SETTINGS_PATH = '/devices/this';
+
 export function createShellStore(deps: ShellStoreDeps): ShellStore {
   const { reactivity, platform } = deps;
   const views = createShellViews({ reactivity, platform });
+  /*
+    The host asks for the executor's settings from outside the window (Electron's tray menu). They
+    are on this device's Settings page, which holds them under Advanced.
+  */
+  const stopExecutorSettings = platform.executor?.onOpenSettings?.(() =>
+    views.members.openShellView('settings', EXECUTOR_SETTINGS_PATH),
+  );
+  if (stopExecutorSettings) reactivity.onCleanup(stopExecutorSettings);
   const prompts = createShellPrompts({ reactivity, platform });
   const arrangement = createShellArrangement({ reactivity, platform, host: deps.host });
   const docks = createShellDocks({ reactivity, platform, host: deps.host, views, arrangement });
@@ -706,6 +734,7 @@ export function createShellStore(deps: ShellStoreDeps): ShellStore {
     ...docks.members,
     ...drag.members,
     ...templatePanels.members,
+    chromeCovered: deps.host.chromeCovered,
   };
 
   /*

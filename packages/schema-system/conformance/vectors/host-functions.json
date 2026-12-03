@@ -664,7 +664,7 @@
       "result": [
         {
           "did": "did:a",
-          "name": "did:a",
+          "name": "Someone",
           "avatar": "",
           "cards": 2,
           "mean": 0.5,
@@ -675,7 +675,7 @@
         },
         {
           "did": "did:b",
-          "name": "did:b",
+          "name": "Someone",
           "avatar": "",
           "cards": 2,
           "mean": 1,

@@ -25,6 +25,7 @@ import {
   createIdentityStore,
   type IdentitySession,
   type IdentityStore,
+  START_NOW_HERE_KEY,
   startNowKey,
 } from '../src/shared/stores/IdentityStore';
 import type { ToastButton } from '../src/shared/toasts';
@@ -242,6 +243,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('identityStore', () => {
+    it('takes "Skip for now" given before any account, in the app before a session, as this account\'s too', async () => {
+      platform.storage.setItem(START_NOW_HERE_KEY, '1');
+      setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
+      const { identity } = mount();
+      await flush();
+      await flush();
+      expect(identity.needsFirstRun()).toBe(false);
+    });
+
     it('shows the did:scid and the key log, newest first, d1 marked This computer', async () => {
       const b = backend({ did: DID, events: [incept, add], devices });
       setPorts({ identity: b.port });
@@ -488,7 +498,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(stores.devices.devices().map((d) => [d.label, d.canRevoke])).toEqual([
         ['This computer', false],
-        ['Device d2', true],
+        ['Unnamed device', true],
       ]);
       expect(stores.devices.canManage()).toBe(false);
 
@@ -955,7 +965,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(deviceStore.canAskMaster()).toBe(false);
       expect(deviceStore.devices().map((d) => [d.label, d.master])).toEqual([
         ['This computer', ''],
-        ['Device d2', ''],
+        ['Unnamed device', ''],
       ]);
     });
 
@@ -977,7 +987,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       const d2 = deviceStore.devices().find((d) => d.keyId === 'd2')!;
-      expect(d2.label).toBe('Device d2');
+      expect(d2.label).toBe('Unnamed device');
       expect(d2.master).toBe('May still have your master key. Replace it to lock this device out.');
       expect(d2.replaceMaster).toBe(true);
       // The words sign a rotation, and the new key is kept here: nothing sent to this computer is needed.

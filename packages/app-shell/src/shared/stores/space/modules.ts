@@ -46,7 +46,7 @@ import type { SpaceWrites } from './writes';
 export interface SpaceModulesDeps extends SpaceContext {
   templateStore: Pick<TemplateStore, 'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate'>;
   shellStore: Pick<ShellStore, 'provideModuleGate' | 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
-  spaces: Pick<SpaceList, 'heldSpace' | 'spaceForUuid'>;
+  spaces: Pick<SpaceList, 'heldSpace' | 'storedSpace' | 'spaceForUuid'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
   writes: Pick<SpaceWrites, 'writeSpaceSetting'>;
 }
@@ -65,7 +65,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     targetDataset,
   } = deps;
   const { memo, effect, onCleanup } = reactivity;
-  const { heldSpace, spaceForUuid } = spaces;
+  const { heldSpace, storedSpace, spaceForUuid } = spaces;
   const { currentSpace } = onScreen;
   const { writeSpaceSetting } = writes;
 
@@ -325,7 +325,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     spaceUuid?: string,
   ): Promise<void> {
     const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
+    const space = ds ? await storedSpace(ds) : undefined;
     if (!ds || !space || !group || !key) return;
     await writeSpaceSetting(ds, space, 'setSpaceModuleSetting', 'moduleSettings', { group, key, value });
   }
@@ -773,7 +773,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     const ds = targetDataset(spaceUuid);
     // Read the space from the cache rather than `currentSpace`, so this answers for a space being
     // configured from the spaces list as readily as for the one on screen.
-    const space = ds ? heldSpace(ds) : undefined;
+    const space = ds ? await storedSpace(ds) : undefined;
     if (!ds || !space) return;
     // The first toggle writes the fallback whole, so it pins everything that was on by default, and a
     // module added to the seed later doesn't silently appear in a space that had already decided.
@@ -797,7 +797,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    */
   async function setViewEnabled(viewId: string, enabled: boolean, spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
+    const space = ds ? await storedSpace(ds) : undefined;
     if (!ds || !space || !viewId) return;
     /*
       Worked out from the stored list, where a section this build has never heard of is kept where

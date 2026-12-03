@@ -1164,6 +1164,14 @@ export function createSpaceList(deps: SpaceListDeps) {
 
   /** The cached `Space` row for a dataset — what a setter writes through, without reading it again. */
   const heldSpace = (ds: AppDataset): Space | undefined => mySpaces().find((s) => isSpaceSelf(s, ds));
+  /**
+   * The stored `Space` row, for a setter that builds its value from the one already there (a list or
+   * a settings map). Not the cached row: the live row of the space on screen is mirrored into the
+   * cache, and a row read before a write landed can arrive after it, so a list built from the cache
+   * drops what the write before it added (the second switch pressed under "What new calls look for").
+   */
+  const storedSpace = async (ds: AppDataset): Promise<Space | undefined> =>
+    (await Space.findAll(ds.handle, { where: spaceSelfWhere(ds) }))[0] ?? heldSpace(ds);
 
   /**
    * Put a space's share link on the clipboard.
@@ -1276,6 +1284,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   return {
     members,
     heldSpace,
+    storedSpace,
     spaceForUuid,
     holdSpace,
     listRow,

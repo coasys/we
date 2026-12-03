@@ -245,6 +245,12 @@
           "type": "boolean",
           "optional": false,
           "default": "false"
+        },
+        {
+          "name": "autofocus",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
         }
       ]
     },
@@ -8591,6 +8597,9 @@
         "narrowWindow": {
           "type": "boolean"
         },
+        "chromeCovered": {
+          "type": "boolean"
+        },
         "createSpaceOpen": {
           "type": "boolean"
         },
@@ -8676,6 +8685,7 @@
       "actions": [
         "openShellView",
         "closeShellView",
+        "focusInLane",
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
         "chooseScreenSource",
@@ -8730,6 +8740,7 @@
         "breakOut": "host-layout",
         "cancelDestructive": "host-layout",
         "chooseScreenSource": "host-layout",
+        "chromeCovered": "host-layout",
         "closeModulePanel": "host-layout",
         "closeShellView": "navigation",
         "closeSpaceSettings": "navigation",
@@ -8747,6 +8758,7 @@
         "endDockResize": "host-layout",
         "endTabDrag": "host-layout",
         "fitDock": "host-layout",
+        "focusInLane": "view-state",
         "hasPanels": "host-layout",
         "insertDock": "host-layout",
         "insertHome": "host-layout",
@@ -8795,6 +8807,7 @@
       "ambient": [
         "openShellView",
         "closeShellView",
+        "focusInLane",
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
         "toggleSpaceSettings",
@@ -8817,6 +8830,7 @@
       ],
       "needsArgs": [
         "openShellView",
+        "focusInLane",
         "setCreateSpaceOpen",
         "setJoinSpaceOpen",
         "chooseScreenSource",
@@ -9759,6 +9773,155 @@
       },
       "destructive": ["delete"],
       "needsArgs": ["create", "update", "delete"]
+    },
+    {
+      "name": "baseStore",
+      "state": {
+        "stage": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        },
+        "hostKind": {
+          "type": "string"
+        },
+        "deviceNoun": {
+          "type": "string"
+        },
+        "brand": {
+          "type": "object"
+        },
+        "executorPhase": {
+          "type": "string"
+        },
+        "executorReason": {
+          "type": "string"
+        },
+        "executorStopped": {
+          "type": "boolean"
+        },
+        "hasIdentity": {
+          "type": "boolean"
+        },
+        "identityKnown": {
+          "type": "boolean"
+        },
+        "did": {
+          "type": "string"
+        },
+        "didShort": {
+          "type": "string"
+        },
+        "unpublished": {
+          "type": "string"
+        },
+        "holdsMaster": {
+          "type": "boolean"
+        },
+        "keepsLine": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "string"
+        },
+        "devices": {
+          "type": "array",
+          "properties": ["keyId", "label", "subtitle", "icon", "thisDevice", "master"]
+        },
+        "doors": {
+          "type": "object"
+        },
+        "connections": {
+          "type": "array",
+          "properties": ["id", "kind", "label", "detail", "icon", "chosen"]
+        },
+        "chosen": {
+          "type": "string"
+        },
+        "busy": {
+          "type": "boolean"
+        },
+        "lastOutcome": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "offlineReason": {
+          "type": "string"
+        },
+        "passwordIsNew": {
+          "type": "boolean"
+        },
+        "passwordWrong": {
+          "type": "boolean"
+        },
+        "passwordEntered": {
+          "type": "boolean"
+        },
+        "passwordConfirmed": {
+          "type": "boolean"
+        }
+      },
+      "actions": [
+        "refresh",
+        "makeIdentity",
+        "linkIdentity",
+        "useWords",
+        "startNow",
+        "choose",
+        "retry",
+        "showConnections",
+        "openPage",
+        "closePage",
+        "submitPassword",
+        "clearPasswordWrong"
+      ],
+      "groups": {
+        "blocked": "keys",
+        "brand": "session",
+        "busy": "session",
+        "choose": "session",
+        "chosen": "session",
+        "clearPasswordWrong": "session",
+        "closePage": "session",
+        "connections": "session",
+        "deviceNoun": "session",
+        "devices": "devices",
+        "did": "keys",
+        "didShort": "keys",
+        "doors": "keys",
+        "error": "session",
+        "executorPhase": "session",
+        "executorReason": "session",
+        "executorStopped": "session",
+        "hasIdentity": "keys",
+        "holdsMaster": "keys",
+        "hostKind": "session",
+        "identityKnown": "keys",
+        "keepsLine": "keys",
+        "lastOutcome": "keys",
+        "linkIdentity": "keys",
+        "makeIdentity": "keys",
+        "offlineReason": "session",
+        "openPage": "session",
+        "page": "session",
+        "passwordConfirmed": "session",
+        "passwordEntered": "session",
+        "passwordIsNew": "session",
+        "passwordWrong": "session",
+        "refresh": "session",
+        "retry": "session",
+        "showConnections": "session",
+        "stage": "session",
+        "startNow": "keys",
+        "submitPassword": "session",
+        "unpublished": "keys",
+        "useWords": "keys"
+      },
+      "ambient": ["refresh", "showConnections", "openPage", "closePage", "clearPasswordWrong"],
+      "needsArgs": ["choose", "openPage"]
     },
     {
       "name": "clipboard",

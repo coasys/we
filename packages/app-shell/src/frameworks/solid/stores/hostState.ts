@@ -14,6 +14,7 @@ import { createLaneFrames } from '../../../shared/registries/homeLanes';
 import { createPanelInstances } from '../../../shared/registries/panelInstances';
 import { signalOrder } from '../../../shared/signalOrder';
 import { createTaskWorkflowLive } from '../../../shared/taskWorkflowLive';
+import { chromeCovered } from '../windowCover';
 
 /** The space's task workflow as the board draws it. See `shared/taskWorkflowLive.ts`. */
 export const taskWorkflowLive = createTaskWorkflowLive(solidReactivity.signal);
@@ -25,7 +26,7 @@ export const { pretendPeople, pretendSettings, actingAs, setPretendCount, actAs,
   createPretendPeople(solidReactivity);
 
 /** What the shell store reads and publishes of the host state above — see `ShellHostState`. */
-export const shellHost = { appFrame, appEdgeFrames, laneFrames, publishPanelInstances };
+export const shellHost = { appFrame, appEdgeFrames, laneFrames, publishPanelInstances, chromeCovered };
 
 /** What the space store writes of the host state above — see `SpaceHostState`. */
 export const spaceHost = { signalOrder, taskWorkflowLive };

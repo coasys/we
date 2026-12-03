@@ -42,7 +42,8 @@ ceiling on what every template above can express. A deployment is described by a
 WE's data layer is **AD4M** — an agent-centric, local-first, peer-to-peer meta-ontology.
 Data is yours, stored locally and synced P2P (via Holochain) with no central server. The Solid
 app (\`@we/app-shell\`, hosted by the web/electron/tauri targets) talks to an **AD4M executor**
-(the ad4m runtime; \`@coasys/ad4m\` + \`ad4m-connect\`) that holds perspectives and syncs
+(the ad4m runtime, reached with \`@coasys/ad4m\`; the browser signs in to a remote one through
+\`ad4m-connect\`) that holds perspectives and syncs
 neighbourhoods. Stores (\`sessionStore\`, \`datasetStore\`, \`spaceStore\`, …) expose reactive state to schemas.
 
 AD4M is reached through the **backend contract** rather than directly: \`@we/backend-shared\` declares
@@ -123,8 +124,13 @@ Each supplies two things: a \`PlatformAdapter\` (where am I running) and a \`Bac
 (how do I reach the data layer). The adapter is also the stores' \`PlatformPort\` — storage, the
 address, the window and the document they reach through \`platform\` rather than the browser's
 globals; a browser host spreads \`createBrowserPlatform()\` into it.
+\`apps/coasys\` is the Coasys app's web entry. It boots with no backend at all: \`BaseBoot\` draws the
+deployment's \`base\` template (first run, where to connect, offline) against \`baseStore\` alone, then
+mounts \`App\` in the same page with the connector for the place chosen. Its hosts (\`src/hosts/\`)
+say, per device, where the identity is and what can be connected to; the desktop entries render the
+same \`BaseBoot\` with its desktop host. See "Before a session" in docs/architecture/apps-as-data.md.
 The phone app (\`apps/we-mobile\`, Capacitor, \`org.coasys.app\`) is not a fourth host: it ships
-\`apps/we-web\`'s build unchanged inside a native WebView, with only a page of its own for a WebView too
+\`apps/coasys\`'s build unchanged inside a native WebView, with only a page of its own for a WebView too
 old to run WE (\`android.minWebViewVersion\`). Its README says how to build it and where the floor came from.
 
 **Dependency direction:** \`templates → shell → backend-shared ← backend-ad4m\`, and

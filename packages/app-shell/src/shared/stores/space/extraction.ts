@@ -42,7 +42,7 @@ export interface SpaceExtractionDeps extends SpaceContext {
     | 'interpretationCandidatesFor'
     | 'provideInterpretationEnroller'
   >;
-  spaces: Pick<SpaceList, 'heldSpace'>;
+  spaces: Pick<SpaceList, 'heldSpace' | 'storedSpace'>;
   navigation: { members: Pick<SpaceNavigation['members'], 'currentSpace' | 'root'> };
   writes: Pick<
     SpaceWrites,
@@ -70,7 +70,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     canAdministerCurrentSpace,
   } = deps;
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
-  const { heldSpace } = spaces;
+  const { heldSpace, storedSpace } = spaces;
   const { currentSpace, root: spaceRoot } = navigation.members;
   const { writeSpaceFields, writeSpaceSetting, publishSpaceFields, heldSaveFor, queueHeldWrite, endHeldSave } = writes;
 
@@ -462,7 +462,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
    */
   async function setInterpretationTarget(entity: string, on: boolean, spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
+    const space = ds ? await storedSpace(ds) : undefined;
     if (!ds || !space) return;
     const save = heldSaveFor(ds, 'extractionTargets');
     const isNewest = save.ops.begin();

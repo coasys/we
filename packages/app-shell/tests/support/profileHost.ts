@@ -471,7 +471,7 @@ export const neutralProfileHost: ProfileHostKit = {
       firstScreen: createFirstScreen({ signal: reactivity.signal }),
       credential: createCredential(reactivity),
       liveTemplates: plainLiveTemplates(reactivity),
-      shellHost: { appFrame, appEdgeFrames, laneFrames, publishPanelInstances },
+      shellHost: { appFrame, appEdgeFrames, laneFrames, publishPanelInstances, chromeCovered: () => false },
       spaceHost: { signalOrder, taskWorkflowLive: createTaskWorkflowLive(reactivity.signal) },
       close: () => {},
     };
