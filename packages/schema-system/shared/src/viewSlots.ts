@@ -1,0 +1,301 @@
+/**
+ * `$viewSlot` — a place in a space template where one view is drawn, and which other views can take.
+ *
+ * `$views` gives a space a list of views, each at its own address. That is right for a header of
+ * tabs and wrong for everything else a space template draws: the page for a channel, a person, a
+ * flow, the canvas beside the tree. Those are one place each, showing whatever the reader chose, and
+ * a community wanting a different flow builder or a different person page had to fork the whole
+ * space template to get one. A slot makes that place swappable without the fork:
+ *
+ * ```ts
+ * { type: '$viewSlot', props: {
+ *     id: 'flow', label: 'Flow',
+ *     accepts: { subject: 'record', entity: 'Workflow' },
+ *     subject: { $: "{ type: 'record', entity: 'Workflow', id: navigation.params.flow }" },
+ *     default: { …the template's own flow page… } } }
+ * ```
+ *
+ * ## Which view a slot shows
+ *
+ * Most specific first:
+ *
+ * 1. **The reader's choice**, in the address (`?view-flow=<view id>`), so a shared link opens the
+ *    same view and nobody else's default changes.
+ * 2. **The community's choice**, `Space.slotViews[<slot id>]`, set in the space's settings.
+ * 3. **The template's default**, `props.default`.
+ *
+ * A choice only counts when the view fits the slot: it says it draws what the slot hands over
+ * (`meta.draws`). One that does not fit falls through to the next rung — the host also tells the
+ * reader why (see `spaceStore`'s slot check), since a link that silently showed something else
+ * would read as the link being broken.
+ *
+ * ## The subject
+ *
+ * A slot hands its view a **subject**: what the reader chose, as `subject` in the view's
+ * expressions — the space, a record, or a person. It is a starting point and not a limit: a globe
+ * view handed the space still queries whatever it likes. Reading the subject rather than the
+ * address is what lets a view written for one space template work in another, whose addresses are
+ * its own.
+ *
+ * Bound by a one-row `$each` over `[subject]`, which keeps its row while the subject's `id` stays
+ * the same: the view follows changes to its subject and is drawn afresh only for a different one.
+ * So a subject carries an `id` — the record's, the person's DID, the space's.
+ *
+ * ## Why an expansion
+ *
+ * For the reason `$views` and `$part` are expanded: the renderer then sees ordinary `$if` and
+ * `$each` nodes, so nothing below — keep-alive, the editor's boundaries, the validator's walk of
+ * the result — has to know slots exist. The views a slot can take are fixed at expansion; which of
+ * them shows is an expression, so a choice changes what is drawn without rebuilding anything.
+ */
+import type { SchemaNode, SchemaProp, SubjectType, TemplateSchema, ViewDraws } from './types';
+import { VIEW_BOUNDARY_ATTR, VIEW_BOUNDARY_NAME_ATTR } from './viewRoutes';
+
+/** The node type a space template writes to mark a slot. */
+export const VIEW_SLOT = '$viewSlot';
+
+/** What a `$viewSlot` node's props hold. */
+export interface ViewSlotProps {
+  /** Stable within the template: the community's choice and the reader's address are keyed by it. */
+  id: string;
+  /** What the slot is called in settings and in the switcher. */
+  label?: string;
+  /**
+   * What the slot hands over, as a type: which views fit is decided from this. `entity` and `kind`
+   * narrow a record slot; a record slot without an entity takes any record, and a view drawing one
+   * entity is then offered only while the subject is one.
+   */
+  accepts: ViewDraws;
+  /** The subject itself — an expression answering `{ type, id, … }`. See the file's header. */
+  subject: SchemaProp;
+  /** What the slot shows when nothing is chosen: a node of the template's, or a view's id. */
+  default?: SchemaNode | string;
+}
+
+/** A view a slot can take: its id, what it is called, and the template. */
+export interface SlotView {
+  id: string;
+  schema: TemplateSchema;
+}
+
+/** A slot as settings and the switcher list it: what it is, and the views that fit. */
+export interface ViewSlotInfo {
+  id: string;
+  label: string;
+  accepts: ViewDraws;
+}
+
+/** The address parameter holding a reader's choice for a slot. */
+export const slotParam = (slot: string): string => `view-${slot}`;
+
+/** The key a community's choice is stored under, for a slot whose type is fixed. */
+export const slotKey = (slot: string): string => slot;
+
+const SUBJECT_TYPES: readonly SubjectType[] = ['space', 'record', 'agent'];
+
+/** A view's `meta.draws` as a list, keeping only entries that say what they draw. */
+export function drawsOf(view: Pick<TemplateSchema, 'meta'> | undefined): ViewDraws[] {
+  const draws = view?.meta?.draws;
+  const list = Array.isArray(draws) ? draws : draws ? [draws] : [];
+  return list.filter(
+    (entry): entry is ViewDraws =>
+      !!entry && typeof entry === 'object' && SUBJECT_TYPES.includes((entry as ViewDraws).subject),
+  );
+}
+
+/**
+ * Whether a view that draws `draws` fits a slot that accepts `accepts`.
+ *
+ * `null` when it never does. Otherwise the condition it fits under, over the subject — `''` when it
+ * always does, and a test of the subject's entity or kind where the slot takes any record and the
+ * view draws one entity.
+ */
+export function fitOf(draws: ViewDraws, accepts: ViewDraws, subject: string): string | null {
+  if (draws.subject !== accepts.subject) return null;
+  if (draws.subject !== 'record') return '';
+  const tests: string[] = [];
+  if (draws.entity) {
+    if (accepts.entity && accepts.entity !== draws.entity) return null;
+    if (!accepts.entity) tests.push(`${subject}.entity == '${draws.entity}'`);
+  }
+  if (draws.kind) {
+    if (accepts.kind && accepts.kind !== draws.kind) return null;
+    if (!accepts.kind) tests.push(`${subject}.kind == '${draws.kind}'`);
+  }
+  return tests.join(' && ');
+}
+
+/** The views that can take a slot, each with the condition it fits under (see {@link fitOf}). */
+export function slotCandidates(
+  accepts: ViewDraws,
+  views: readonly SlotView[],
+  subject = 'subject',
+): { view: SlotView; when: string }[] {
+  const out: { view: SlotView; when: string }[] = [];
+  for (const view of views) {
+    const fits = drawsOf(view.schema)
+      .map((draws) => fitOf(draws, accepts, subject))
+      .filter((when): when is string => when !== null);
+    if (!fits.length) continue;
+    // Any entry that fits outright makes the view fit outright.
+    out.push({
+      view,
+      when: fits.includes('') ? '' : fits.length === 1 ? fits[0] : fits.map((when) => `(${when})`).join(' || '),
+    });
+  }
+  return out;
+}
+
+const TEMPLATE_ONLY = [
+  'id',
+  'meta',
+  'author',
+  'templateVersion',
+  'schemaVersion',
+  '_fromSpace',
+  '_fromStranger',
+] as const;
+
+/** A view template as a node to draw: its own root, without the template's bookkeeping. */
+export function viewBody(view: TemplateSchema): SchemaNode {
+  const body = { ...view } as Record<string, unknown>;
+  for (const key of TEMPLATE_ONLY) delete body[key];
+  return body;
+}
+
+/** A view's body, marked as the view it is, for the editor (see `VIEW_BOUNDARY_ATTR`). */
+function markedBody(view: SlotView): SchemaNode {
+  const marks = {
+    [VIEW_BOUNDARY_ATTR]: view.id,
+    [VIEW_BOUNDARY_NAME_ATTR]: view.schema.meta?.name ?? view.id,
+  };
+  return { type: 'Column', props: { styles: { display: 'contents' }, ...marks }, children: [viewBody(view.schema)] };
+}
+
+const expressionOf = (prop: SchemaProp): string | null =>
+  prop && typeof prop === 'object' && typeof (prop as { $?: unknown }).$ === 'string'
+    ? (prop as { $: string }).$
+    : null;
+
+/** Whether a value holds a slot anywhere, so a tree without one is returned as it is. */
+function holdsSlot(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(holdsSlot);
+  if (!value || typeof value !== 'object') return false;
+  if ((value as { type?: unknown }).type === VIEW_SLOT) return true;
+  return Object.values(value).some(holdsSlot);
+}
+
+/** Every slot in a tree, in the order written, for settings and the switcher. */
+export function collectViewSlots(tree: unknown): ViewSlotInfo[] {
+  const found: ViewSlotInfo[] = [];
+  const seen = new Set<string>();
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!value || typeof value !== 'object') return;
+    const node = value as { type?: unknown; props?: Partial<ViewSlotProps> };
+    if (
+      node.type === VIEW_SLOT &&
+      typeof node.props?.id === 'string' &&
+      node.props.accepts &&
+      !seen.has(node.props.id)
+    ) {
+      seen.add(node.props.id);
+      found.push({ id: node.props.id, label: node.props.label || node.props.id, accepts: node.props.accepts });
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(tree);
+  return found;
+}
+
+export interface ExpandViewSlotsOptions {
+  /** Expression for the community's choices, a map from slot key to view id. */
+  communityChoices?: string;
+  /** Expression for the reader's address parameters. */
+  params?: string;
+}
+
+const DEFAULTS: Required<ExpandViewSlotsOptions> = {
+  communityChoices: 'spaceSettings.currentSpace.slotViews',
+  params: 'navigation.params',
+};
+
+/** One slot, expanded: the choices in order, each a view drawn with its subject. */
+function expandSlot(
+  props: ViewSlotProps,
+  views: readonly SlotView[],
+  options: Required<ExpandViewSlotsOptions>,
+): SchemaNode {
+  const subject = expressionOf(props.subject) ?? `{ type: '${props.accepts.subject}', id: '' }`;
+  const withSubject = (body: SchemaNode): SchemaNode => ({
+    type: '$each',
+    props: { items: { $: `[${subject}]` }, as: 'subject' },
+    children: [body],
+  });
+
+  // Inside the `$each`, so every condition below reads the bound name rather than the expression again.
+  const candidates = slotCandidates(props.accepts, views, 'subject');
+  const byId = new Map(candidates.map((candidate) => [candidate.view.id, candidate]));
+
+  const fallbackIf = (when: string, node: SchemaNode): SchemaNode => ({
+    type: '$if',
+    props: { condition: { $: when }, then: node },
+  });
+
+  // The template's default: its own node, or a view it names that fits.
+  let fallback: SchemaNode = { type: 'Column', props: { styles: { display: 'contents' } } };
+  if (typeof props.default === 'string') {
+    const named = byId.get(props.default);
+    if (named) fallback = named.when ? fallbackIf(named.when, markedBody(named.view)) : markedBody(named.view);
+  } else if (props.default && typeof props.default === 'object') {
+    fallback = props.default;
+  }
+
+  const reader = `${options.params}['${slotParam(props.id)}']`;
+  // A slot that takes any record keeps the community's choice per type of record.
+  const key =
+    props.accepts.subject === 'record' && !props.accepts.entity
+      ? `'${props.id}:' + subject.entity + (subject.kind ? ':' + subject.kind : '')`
+      : `'${slotKey(props.id)}'`;
+  const community = `${options.communityChoices}[${key}]`;
+
+  const choose = (chosen: string, otherwise: SchemaNode): SchemaNode =>
+    candidates.reduceRight<SchemaNode>(
+      (rest, candidate) => ({
+        type: '$if',
+        props: {
+          condition: {
+            $: `${chosen} == '${candidate.view.id}'${candidate.when ? ` && (${candidate.when})` : ''}`,
+          },
+          then: markedBody(candidate.view),
+          else: rest,
+        },
+      }),
+      otherwise,
+    );
+
+  return withSubject(choose(reader, choose(community, fallback)));
+}
+
+/**
+ * Replace every `$viewSlot` in a tree with the views it can take, chosen at render time.
+ *
+ * Walks everything — children, a `$if`'s branches, routes, a panel's node — since a slot may be
+ * written anywhere a node may. A tree with no slot comes back as it is, by identity.
+ */
+export function expandViewSlots<T>(tree: T, views: readonly SlotView[], options: ExpandViewSlotsOptions = {}): T {
+  if (!holdsSlot(tree)) return tree;
+  const resolved = { ...DEFAULTS, ...options };
+  const visit = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(visit);
+    if (!value || typeof value !== 'object') return value;
+    const node = value as { type?: unknown; props?: ViewSlotProps };
+    if (node.type === VIEW_SLOT && node.props && typeof node.props.id === 'string' && node.props.accepts) {
+      const props = { ...node.props, default: visit(node.props.default) as ViewSlotProps['default'] };
+      return expandSlot(props, views, resolved);
+    }
+    if (!holdsSlot(value)) return value;
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, visit(entry)]));
+  };
+  return visit(tree) as T;
+}

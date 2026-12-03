@@ -498,10 +498,20 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     themeId: z.string().optional(),
     /** The themes this template is designed for, its default first. See `TemplateMeta.themeIds`. */
     themeIds: z.array(z.string()).optional(),
-    /** What a record view draws. See `TemplateMeta.draws`. */
+    /** What a view can be handed. See `TemplateMeta.draws`. */
     draws: z
-      .object({ entity: z.string().regex(/^[A-Z][A-Za-z0-9]*$/), kind: z.string().optional() })
-      .strict()
+      .array(
+        z
+          .object({
+            subject: z.enum(['space', 'record', 'agent']),
+            entity: z
+              .string()
+              .regex(/^[A-Z][A-Za-z0-9]*$/)
+              .optional(),
+            kind: z.string().optional(),
+          })
+          .strict(),
+      )
       .optional(),
     /** How this template draws one record, by type. See `TemplateMeta.recordViews`. */
     recordViews: z.record(z.string(), z.union([z.string(), lazySchemaNode])).optional(),

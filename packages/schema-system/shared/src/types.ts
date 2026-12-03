@@ -177,11 +177,29 @@ export type TemplatePanel = {
   open?: boolean;
 };
 
-/** What a record view draws: an entity, and optionally one kind of it. */
-export interface RecordViewDraws {
-  entity: string;
+/** What a view can be handed: the space, a record, or a person. */
+export type SubjectType = 'space' | 'record' | 'agent';
+
+/**
+ * What a view says it draws, and what a view slot hands over — the same shape, so whether one fits
+ * the other is a comparison (see `viewSlots.ts`). `entity` and `kind` narrow a record: a
+ * `CollectionBlock` that is a call is `{ subject: 'record', entity: 'CollectionBlock', kind: 'call' }`.
+ */
+export interface ViewDraws {
+  subject: SubjectType;
+  entity?: string;
   kind?: string;
 }
+
+/**
+ * What a view slot hands its view, read as `subject` in the view's expressions. It always carries an
+ * `id` — the space's, the record's, the person's DID — which is what keeps the view drawn while the
+ * subject stays the same one.
+ */
+export type Subject =
+  | { type: 'space'; id: string }
+  | { type: 'record'; entity: string; id: string; kind?: string }
+  | { type: 'agent'; id: string; did: string };
 
 export type TemplateMeta = {
   name: string;
@@ -212,13 +230,14 @@ export type TemplateMeta = {
    */
   themeIds?: string[];
   /**
-   * The kind of record this view draws, for a view that is a record's own page — a call's tiles and
-   * transcript, a discussion's steps. The record page uses it when nothing more specific is chosen
-   * (see `recordViews.ts`). `kind` narrows an entity that is several things told apart by a field: a
-   * `CollectionBlock` that is a call. The view says what it draws, never the model: UI does not
+   * What this view can be handed — a view slot offers it where one of these fits what the slot
+   * hands over, and the record page uses it for a record nothing more specific claims (see
+   * `recordViews.ts` and `viewSlots.ts`). A view for a call's own page says
+   * `[{ subject: 'record', entity: 'CollectionBlock', kind: 'call' }]`; a globe that reads the whole
+   * space says `[{ subject: 'space' }]`. The view says what it draws, never the model: UI does not
    * travel inside a model every other reader of the space carries.
    */
-  draws?: RecordViewDraws;
+  draws?: ViewDraws[];
   /**
    * How this template draws one record, by type: `'Entity'` or `'Entity:kind'` to a view node, or to
    * the id of a view available here. The record page asks this first, before any view that says it
