@@ -32,7 +32,7 @@ import { isSpaceSelf, spaceSelfWhere } from '../../spaceSync';
 import type { ShapeStore } from '../ShapeStore';
 import type { SpaceContext } from '../space/context';
 import type { SpaceNavigation } from '../space/navigation';
-import type { SpaceWrites } from '../space/writes';
+import type { SpaceList } from '../space/spaces';
 import type { SpaceStore } from '../SpaceStore';
 import { createInterpretationRuntime } from './runtime';
 
@@ -44,8 +44,9 @@ export interface SpaceExtractionDeps extends SpaceContext {
     ShapeStore,
     'interpretationCandidates' | 'interpretationCandidatesLoaded' | 'interpretationCandidatesFor'
   >;
-  navigation: { members: Pick<SpaceNavigation['members'], 'currentSpace' | 'root'> };
-  writes: Pick<SpaceWrites, 'publishSpaceFields'>;
+  navigation: Pick<SpaceNavigation, 'root'> & { members: Pick<SpaceNavigation['members'], 'currentSpace'> };
+  /** Where a pass in any space the agent holds files what it finds: that space's collection. */
+  spaces: Pick<SpaceList, 'rootOf'>;
   /**
    * Whether this agent administers the space on screen — the roles' answer, which decides who may
    * change what the space's own collection extracts. Asked when somebody changes it.
@@ -60,15 +61,14 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     datasetStore,
     shapeStore,
     navigation,
-    writes,
+    spaces,
     runCore,
     reportOperation,
-    heldDataset,
     canAdministerCurrentSpace,
   } = deps;
   const { memo, effect, untrack, batch } = reactivity;
-  const { currentSpace, root: spaceRoot } = navigation.members;
-  const { publishSpaceFields } = writes;
+  const { root: spaceRoot } = navigation;
+  const { currentSpace } = navigation.members;
 
   /*
     What a new collection here starts with — whether it is interpreted as it grows.
@@ -376,6 +376,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     setTargetFor: setInterpretationTargetFor,
     setAutoFor: setAutoInterpretFor,
     collectionAnswers: collectionInterpretationFor,
+    spaceRootOf: spaces.rootOf,
   });
 
   let looseWatchOn: { root: string; handle: unknown } | null = null;
@@ -430,8 +431,8 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     The host's work around `core.setSpaceInterpretation`, for every caller. Before: what the space
     looks for while it holds no list of its own — the models this build has always started a space
     with — so the first switch writes that list whole with the one change, rather than reducing a
-    space that never touched the setting to the one model just ticked. After: what the space now
-    holds, on the spaces list's row (Settings configures spaces from the list) and the space on screen.
+    space that never touched the setting to the one model just ticked. What it writes is drawn on
+    the space's record wherever it is read, the spaces list's row Settings reads included.
   */
   const hostSteps: Record<string, HostSteps> = {
     'core.setSpaceInterpretation': {
@@ -439,10 +440,6 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
         args && args.entity !== undefined && args.fallback === undefined
           ? { ...args, fallback: [...LEGACY_INTERPRETATION_TARGETS] }
           : args,
-      landed: (_args, written, { dataset }) => {
-        const ds = heldDataset(dataset);
-        if (ds && written && typeof written === 'object') publishSpaceFields(ds, written);
-      },
     },
   };
 

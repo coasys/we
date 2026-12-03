@@ -17,9 +17,8 @@
  *   (`rekeyConnection`), a field's kind (`updateRecordField`);
  * - it does follow-on work that is not the operation's — the canvas's undo history (`deleteRecords`);
  * - or it takes what a template holds rather than what the operation takes;
- * - or a read the operation's replacement answers later or in another order: the space's root
- *   collection, which the store seeds at first paint, and the task states and kinds of involvement,
- *   which the store orders and normalises and a `$query` does not.
+ * - or a read the replacement answers later or in another order: the task states and kinds of
+ *   involvement, which the store orders and normalises and a `$query` does not.
  *
  * Those make their way here when the operation or the contract keeps the rule, not before, so the
  * validator never points at something that drops behaviour. A member leaves this list when templates

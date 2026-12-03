@@ -6,7 +6,7 @@
  * Plain store tests, run once under each engine (Solid, the test port, Vue).
  */
 import type { AgentCredentials, AgentSessionPort, AgentSessionStatus } from '@we/backend-shared';
-import { NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
+import { createLivePool, createLiveView, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -59,17 +59,23 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   ) {
     let store!: SessionStore;
     const firstScreen = createFirstScreen({ signal: reactivity.signal });
+    const platform = { ...createTestPlatform(), isDesktop: false, isDevelopment: true };
     const ports = {
       agentSession: session,
       lifecycle: {},
       identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }), ...options.identity },
       ephemeral: () => null,
+      livePool: createLivePool({
+        releaseGraceMs: 0,
+        datasetKey: (handle) => handle as object,
+        timers: platform.timers,
+      }),
     };
     disposers.push(
       reactivity.root(() => {
         store = createSessionStore({
           reactivity,
-          platform: { ...createTestPlatform(), isDesktop: false, isDevelopment: true } as never,
+          platform: platform as never,
           backend: { initialize: () => Promise.resolve({ client: {}, ports }) } as never,
           credential,
           firstScreen,
@@ -220,8 +226,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const session = agentSession({ hasAgent: true, unlocked: true });
     const { store } = mount(session.port);
     await flush();
+    const pool = store.backendPorts()!.livePool;
+    pool.query({ query: () => createLiveView(() => undefined).live } as never, ['Task'], {}, {});
+    expect(pool.size()).toBe(1);
     await store.logout();
     expect(session.asked).toContain('signOut');
+    // Nothing of this session's reads is left for the next sign-in to join.
+    expect(pool.size()).toBe(0);
     expect(store.bootState()).toBe('login');
     expect(store.me()).toBeUndefined();
     expect(store.identityCapabilities()).toEqual(NO_IDENTITY_CAPABILITIES);

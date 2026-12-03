@@ -157,6 +157,8 @@ export * from './entityRegistry';
  * — it is how an implementation shipped refusing every board write with a green suite.
  */
 export { defineEntity } from './entityProxy';
+export { bindLivePool, boundLivePool } from './livePoolBinding';
+export { predictedOnce } from './predictedOnce';
 
 export * from './operations';
 export { COMPOSE_CARD_POST } from './manifest/operations/canvas';

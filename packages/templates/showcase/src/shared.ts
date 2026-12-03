@@ -88,7 +88,9 @@ export function composerModal(opts: {
     ...(opts.onSaved && { onSaved: opts.onSaved }),
     writes: {
       kind: opts.kind,
-      ...(responds ? { respondsTo: opts.parentId } : { container: opts.parentId ?? { $: 'spaceStore.root' } }),
+      ...(responds
+        ? { respondsTo: opts.parentId }
+        : { container: opts.parentId ?? { $: 'spaceSettings.currentSpace.root' } }),
     },
   });
 }
@@ -137,7 +139,13 @@ export function newContainerModal(opts: {
         },
         // Inside the container named, or else at the space's top level — its collection — so a new
         // channel is one of the space's children rather than a record nothing contains.
-        { parent: { id: opts.parentId ?? { $: 'spaceStore.root' }, relation: 'children', entity: 'CollectionBlock' } },
+        {
+          parent: {
+            id: opts.parentId ?? { $: 'spaceSettings.currentSpace.root' },
+            relation: 'children',
+            entity: 'CollectionBlock',
+          },
+        },
       ],
       ...(opts.navigateTo && {
         onSuccess: [{ $invoke: 'navigation.navigate', args: [opts.navigateTo, { $: '{ query: { id: result.id } }' }] }],

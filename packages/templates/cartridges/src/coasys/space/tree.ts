@@ -147,7 +147,11 @@ const addButton = (label: string, onClick: SchemaProp): SchemaNode => ({
  * space starts as one integrated conversation, and channels of its own come later, each a whole
  * space in miniature. Nothing here makes one yet.
  */
-const feedRow = treeRow({ value: { $: "'channel|' + spaceStore.root" }, label: 'Feed', icon: 'chats-circle' });
+const feedRow = treeRow({
+  value: { $: "'channel|' + spaceSettings.currentSpace.root" },
+  label: 'Feed',
+  icon: 'chats-circle',
+});
 
 /** A call still running carries a Live tag, so the way back into it is on the row. */
 export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
@@ -886,7 +890,7 @@ export const newChannelDialog = (openLocal: string): SchemaNode =>
       args: [
         'CollectionBlock',
         { kind: 'channel', title: { $: 'trim(local.channelName)' } },
-        { parent: { id: { $: 'spaceStore.root' }, relation: 'children', entity: 'CollectionBlock' } },
+        { parent: { id: { $: 'spaceSettings.currentSpace.root' }, relation: 'children', entity: 'CollectionBlock' } },
       ],
     },
   });
@@ -895,10 +899,10 @@ export const newChannelDialog = (openLocal: string): SchemaNode =>
 export const SUB_CHANNELS = {
   entity: 'CollectionBlock',
   where: { kind: 'channel' },
-  scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceStore.root' } },
+  scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceSettings.currentSpace.root' } },
   order: { createdAt: 'asc' },
   limit: 100,
-  when: { $: 'spaceStore.root' },
+  when: { $: 'spaceSettings.currentSpace.root' },
 };
 
 /**

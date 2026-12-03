@@ -508,7 +508,7 @@ describe('the workshop template’s call selection', () => {
     expect(gate).toBeDefined();
     // The month is the space's now, read from the space collection — and an anchor that does not
     // resolve widens the read, so the gate is on the collection being there.
-    expect(gate?.props?.condition?.$).toBe('spaceStore.root');
+    expect(gate?.props?.condition?.$).toBe('spaceSettings.currentSpace.root');
     expect(JSON.stringify(gate?.props?.else)).toContain('made before spaces kept their contents together');
   });
 
@@ -670,7 +670,7 @@ describe('the workshop template’s call selection', () => {
     // Every kind the space could extract, whether or not a call has it ticked now — the canvas is the
     // space's, and over the space collection rather than inside the canvas record.
     expect(json).toContain('"contains":{"$":"shapeStore.interpretationCandidates"}');
-    expect(json).toContain('"members":{"id":{"$":"spaceStore.root"},"via":"children"}');
+    expect(json).toContain('"members":{"id":{"$":"spaceSettings.currentSpace.root"},"via":"children"}');
     expect(json).not.toContain('"TaskBlock","EventBlock"');
   });
 
@@ -2341,7 +2341,7 @@ describe('the workshop’s space-wide views', () => {
   const workshop = showcase.workshopTemplate as Schema & { meta?: { panels?: TemplatePanel[] } };
   const route = (path: string) => JSON.stringify((workshop.routes ?? []).find((entry) => entry.path === path));
   const SCOPE = 'navigation.params.scope';
-  const RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceStore.root : ${SCOPE} ? ${SCOPE} : '')`;
+  const RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceSettings.currentSpace.root : ${SCOPE} ? ${SCOPE} : '')`;
   /** The canvas's graph, and an expression on it read against plain objects, as the renderer reads it. */
   const canvasGraph = (): Record<string, unknown> => {
     let found: Record<string, unknown> | undefined;
@@ -2373,7 +2373,12 @@ describe('the workshop’s space-wide views', () => {
       JSON.stringify(rule).includes("'data.origin': { not:"),
     ) as { $: string }[];
     const read = (params: Record<string, string>) => {
-      const scope = { navigation: { params }, spaceStore: { root: 'space-root' }, local: {}, modules: {} };
+      const scope = {
+        navigation: { params },
+        spaceSettings: { currentSpace: { root: 'space-root' } },
+        local: {},
+        modules: {},
+      };
       return { hide: evaluate(hideWhere, scope), dim: dims.flatMap((rule) => evaluate(rule.$, scope) as unknown[]) };
     };
     const rest = { 'data.origin': { not: 'space-root' } };
@@ -2396,7 +2401,7 @@ describe('the workshop’s space-wide views', () => {
   it('scopes to the call on screen, to the messages outside calls, or to any record named', () => {
     // "Outside calls" is the space collection: it is what extracts the messages typed into the space,
     // so it is where those records came from. Any other value is a record's id — a channel, later.
-    expect(RECORD).toContain('spaceStore.root');
+    expect(RECORD).toContain('spaceSettings.currentSpace.root');
     expect(JSON.stringify(workshop)).toContain("{ id: 'scope:space', label: 'Outside calls'");
     // "This call" only while one is on screen; the lens itself whether or not there is one.
     expect(JSON.stringify(workshop)).toContain(`hidden: !(${CALL_EXPR}) }`);

@@ -34,7 +34,7 @@ export interface ContractVectorFile {
 
 /** A case and its outcome as the file lists them: the input first, in a fixed order. */
 export function contractVectorOf(c: ContractCase, outcome: ContractOutcome): ContractVector {
-  const { id, contract, note, world, address, history, setup, observe, action, args } = c;
+  const { id, contract, note, world, address, history, setup, peer, observe, backend, action, args } = c;
   return {
     id,
     contract,
@@ -43,7 +43,9 @@ export function contractVectorOf(c: ContractCase, outcome: ContractOutcome): Con
     address,
     ...(history ? { history } : {}),
     ...(setup ? { setup } : {}),
+    ...(peer ? { peer } : {}),
     observe,
+    ...(backend ? { backend } : {}),
     ...(action ? { action, args: args ?? [] } : {}),
     ...outcome,
   };
@@ -54,12 +56,14 @@ export function contractVectorInput(vector: ContractVector): ContractCase {
   const {
     state: _state,
     before: _before,
+    during: _during,
     after: _after,
     events: _events,
     ...input
   } = vector as ContractVector & {
     state?: unknown;
     before?: unknown;
+    during?: unknown;
     after?: unknown;
     events?: unknown;
   };
@@ -68,9 +72,11 @@ export function contractVectorInput(vector: ContractVector): ContractCase {
 
 /** What a vector recorded, without what it asks. */
 export function contractVectorOutcome(vector: ContractVector): ContractOutcome {
-  const v = vector as Partial<Record<'state' | 'before' | 'after' | 'events', unknown>>;
+  const v = vector as Partial<Record<'state' | 'before' | 'during' | 'after' | 'events', unknown>>;
   return (
-    'state' in v ? { state: v.state } : { before: v.before, after: v.after, events: v.events }
+    'state' in v
+      ? { state: v.state }
+      : { before: v.before, ...('during' in v ? { during: v.during } : {}), after: v.after, events: v.events }
   ) as ContractOutcome;
 }
 

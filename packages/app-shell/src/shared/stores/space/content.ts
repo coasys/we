@@ -17,17 +17,18 @@ import type { ContentHomes } from '../RecordStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 import type { SpaceNavigation } from './navigation';
-import type { SpaceTaskStates } from './taskStates';
+import type { SpaceVocabulary } from './vocabulary';
 
 export interface SpaceContentDeps extends SpaceContext {
-  navigation: { members: Pick<SpaceNavigation['members'], 'root' | 'landmarks'> };
+  navigation: Pick<SpaceNavigation, 'root'> & { members: Pick<SpaceNavigation['members'], 'landmarks'> };
   /** The states a person is offered — what a board the host makes is seeded from. */
-  taskStates: Pick<SpaceTaskStates, 'offeredTaskStates'>;
+  vocabulary: Pick<SpaceVocabulary, 'offeredTaskStates'>;
 }
 
 export function createSpaceContent(deps: SpaceContentDeps) {
-  const { toasts, sessionStore: session, datasetStore, navigation, taskStates } = deps;
-  const { root: spaceRoot, landmarks: spaceLandmarks } = navigation.members;
+  const { toasts, sessionStore: session, datasetStore, navigation, vocabulary } = deps;
+  const { root: spaceRoot } = navigation;
+  const { landmarks: spaceLandmarks } = navigation.members;
 
   /**
    * The dataset a board write means: the one named, or the space on screen.
@@ -52,7 +53,7 @@ export function createSpaceContent(deps: SpaceContentDeps) {
     operations: deps.operations,
     dataset: datasetFor,
     invoker: () => session.me()?.did,
-    offeredStates: () => taskStates.offeredTaskStates(),
+    offeredStates: () => vocabulary.offeredTaskStates(),
   });
 
   /*

@@ -9,6 +9,11 @@
  * store had its own copy of the guard flag and its own idea of when "loaded" was true. They live
  * here, once, against the reactivity port, so a store on any host follows a query the same way.
  *
+ * A handle that cannot open is still followed. A backend's view of a question it shares with other
+ * readers opens the question again until it answers, and moves from `error` to `ready` when it does;
+ * the page it then answers with is applied like any other, so a store that settled on its stored rows,
+ * or on nothing, becomes live again without being asked.
+ *
  * {@link followLive} is called inside the effect or root that owns the follow, and applies pages
  * through the caller's own function: every store that follows a query also does something of its
  * own with what arrives (maps it, keys it, reads again when a page names something missing), so the
@@ -59,9 +64,12 @@ export interface FollowLiveOptions<T, V> {
    */
   stored?: { read: () => Promise<V>; apply?: (value: V) => void };
   /**
-   * Told once whether the rows are in: true when the handle opened and its newest page was taken, or
-   * the stored rows were; false when neither. `error` is why the handle did not open, when it did not
-   * (set alongside true when stored rows stood in). Never called once the follow has been superseded.
+   * Told whether the rows are in: true when the handle opened and its newest page was taken, or the
+   * stored rows were; false when neither. `error` is why the handle did not open, when it did not
+   * (set alongside true when stored rows stood in). Told once, and once more, with true, if it said
+   * false and a page is taken later: a handle that could not open goes on being followed, and a
+   * backend's pooled view answers when its question is opened again. Never called once the follow has
+   * been superseded.
    */
   settled?: (loaded: boolean, error?: Error) => void;
 }
@@ -94,8 +102,12 @@ export function followLive<T, V = T[]>(
     watch?.dispose();
   });
   const isCurrent = () => current;
+  /** What the follow last told `settled`, so a page taken after "not loaded" can tell it otherwise. */
+  let loadedSaid: boolean | undefined;
   const settle = (loaded: boolean, error?: Error) => {
-    if (current) settled?.(loaded, error);
+    if (!current) return;
+    loadedSaid = loaded;
+    settled?.(loaded, error);
   };
   const couldNotRead = (error: unknown) => {
     if (current) console.warn(`${store}: could not read ${what}`, error);
@@ -107,12 +119,17 @@ export function followLive<T, V = T[]>(
     replaces it, so "loaded" waits for the newest rather than for whichever was asked first.
   */
   let pushed = 0;
+  /** Whether a page has reached the store, for a stored read that answers after one did. */
+  let landed = false;
   let taken: Promise<boolean> = Promise.resolve(false);
   const take = (rows: T[], initial: boolean) => {
     const turn = ++pushed;
     const land = (value: V): boolean => {
       if (!current || turn !== pushed) return false;
       apply(value, initial);
+      landed = true;
+      // A view that could not open, answering now: the store has its rows after all.
+      if (loadedSaid === false) settle(true);
       return true;
     };
     try {
@@ -147,15 +164,21 @@ export function followLive<T, V = T[]>(
     if (!current) return;
     if (held) return settle(true);
     if (!stored) return settle(false, openError);
-    // No page reached the store, and an empty store is not "none" here: read what is stored, once.
+    /*
+      No page reached the store, and an empty store is not "none" here: read what is stored, once.
+      The view is tried again meanwhile, so a page may land before this read answers; it is newer than
+      anything stored, so then the read is neither applied nor, failing, said as a failure.
+    */
     try {
       const value = await stored.read();
       if (!current) return;
+      if (landed) return settle(true);
       if (stored.apply) stored.apply(value);
       else apply(value, true);
       settle(true, openError);
     } catch (error) {
       couldNotRead(error);
+      if (landed) return settle(true);
       settle(false, openError ?? asError(error));
     }
   };

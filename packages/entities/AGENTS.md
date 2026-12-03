@@ -174,7 +174,7 @@ InvolvementType extends WeNode:
   - color: string [we://color]
   - semantic: InvolvementSemantic = 'responsible' [we://semantic]
   - reflexive: boolean = false [we://reflexive]
-  - appliesTo: string [we://applies_to]
+  - appliesTo: json [we://applies_to]
   - retired: boolean = false [we://retired]
   - schemaVersion: number = 1 [we://schema_version]
 
@@ -567,7 +567,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: adds to CollectionBlock.children; creates a CollectionBlock (may write many records in one call)
 
 - ops.core.createInvolvementType — Name a kind of part somebody can have in a record — “Shepherd”, “Second pair of eyes” — refused when the space already has one by that name. Whether it is somebody’s own answer is fixed here.
-  Params: name: string (required) — What the part is called.; semantic: string — What it means, one of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; responsible otherwise.; reflexive: boolean — An answer only its own agent gives, rather than something said about them.; appliesTo: string — The entities it is offered on, comma-separated; empty for all.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
+  Params: name: string (required) — What the part is called.; semantic: string — What it means, one of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; responsible otherwise.; reflexive: boolean — An answer only its own agent gives, rather than something said about them.; appliesTo: list — The entity names it is offered on; empty or absent for all.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.
   Returns: a value, read in onSuccess as result
   Writes: creates a InvolvementType
 
@@ -832,7 +832,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type
 
 - ops.core.updateInvolvementType — Change a kind of involvement — its name, glyph, colour, meaning and where it is offered. The slug stays, and so does whether it is an answer.
-  Params: slug: string (required) — The kind’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored.; appliesTo: string — The entities it is offered on, comma-separated; empty for all.
+  Params: slug: string (required) — The kind’s slug.; name: string — A new name; empty or absent keeps the old one.; icon: string — A glyph; empty clears it.; color: string — A colour; empty clears it.; semantic: string — One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored.; appliesTo: list — The entity names it is offered on; empty or absent for all.
   Returns: nothing
   Writes: edits a InvolvementType
 

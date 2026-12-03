@@ -2,7 +2,7 @@
  * A live query for a test: it opens on the rows it is given, and `push` is a change after that.
  * The shape is the one `LiveQuery<Page<row>>` has, so a model's `query` can return it as is.
  */
-import { createLiveQuery, type LivePage, type LiveQuery } from '@we/backend-shared';
+import { createLivePool, createLiveQuery, type LivePage, type LivePool, type LiveQuery } from '@we/backend-shared';
 
 export function liveRows<T = unknown>(initial: T[]): LiveQuery<LivePage<T>> & { push: (rows: T[]) => void } {
   let rows = initial;
@@ -56,4 +56,21 @@ export function heldLive<T>(live: LiveQuery<T>, gate: Promise<unknown>, onAsk?: 
       };
     },
   };
+}
+
+/**
+ * A backend's pool of live reads, with the in-memory backend's grace: a question nobody holds is
+ * let go at once, so nothing outlives a test. A test that hands the renderer its own models puts them
+ * through one, as every backend does, so two nodes asking one question share one subscription.
+ */
+export function testLivePool(): LivePool {
+  return createLivePool({
+    releaseGraceMs: 0,
+    // By its uuid where it has one, as a test's dataset is often a fresh `{ uuid }` per read.
+    datasetKey: (handle) => {
+      const uuid = (handle as { uuid?: unknown } | null)?.uuid;
+      return typeof uuid === 'string' ? uuid : handle !== null && typeof handle === 'object' ? handle : String(handle);
+    },
+    timers: { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as never) },
+  });
 }

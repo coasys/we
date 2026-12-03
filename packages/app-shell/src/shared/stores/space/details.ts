@@ -17,27 +17,16 @@ import type { ProfileStore } from '../ProfileStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 import type { SpaceOnScreen } from './onScreen';
-import { SPACE_AVATAR_PX, type SpaceList } from './spaces';
+import { SPACE_AVATAR_PX } from './spaces';
 
 export interface SpaceDetailsDeps extends SpaceContext {
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile' | 'personOf'>;
-  spaces: { members: Pick<SpaceList['members'], 'updateSpaceInCache'> };
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
 }
 
 export function createSpaceDetails(deps: SpaceDetailsDeps) {
-  const {
-    reactivity,
-    firstScreen,
-    sessionStore: session,
-    datasetStore,
-    profileStore,
-    spaces,
-    onScreen,
-    heldDataset,
-  } = deps;
+  const { reactivity, firstScreen, sessionStore: session, datasetStore, profileStore, onScreen, heldDataset } = deps;
   const { memo, effect } = reactivity;
-  const { updateSpaceInCache } = spaces.members;
   const { currentSpace } = onScreen;
 
   /** The DIDs the backend lists as members: one per device that joined. */
@@ -61,12 +50,8 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
   /*
     The host's work around `core.updateSpaceMeta`, for every caller: the place's shape installed before
     a place is written, since a space made before places were held could lack it; and after it lands,
-    the spaces list and the discovery listing.
-
-    Only the space on screen is refreshed by a live read, so the list's row for any other — Settings
-    configures spaces from the list — is this cache, and it carries what was just written, place
-    included, or the page shows the old one (or "Not set") straight after a save. A listed space's
-    listing is written again from the record as it now is; a space just made hidden is taken out.
+    the discovery listing. A listed space's listing is written again from the record as it now is; a
+    space just made hidden is taken out. The spaces list draws the write itself (see `spaces.ts`).
   */
   const hostSteps: Record<string, HostSteps> = {
     'core.updateSpaceMeta': {
@@ -79,12 +64,6 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
         const ds = heldDataset(dataset);
         if (!ds || !args) return;
         const location = args.location ? (args.location as LocationData) : args.clearLocation ? null : undefined;
-        const fields = Object.fromEntries(
-          (['name', 'description', 'discovery'] as const)
-            .filter((key) => args[key] !== undefined)
-            .map((key) => [key, args[key]]),
-        ) as Partial<Space>;
-        updateSpaceInCache(ds, { ...fields, ...(location !== undefined ? { location } : {}) } as Partial<Space>);
 
         const globalDs = datasetStore.globalDataset();
         if (!globalDs) return;

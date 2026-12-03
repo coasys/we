@@ -998,14 +998,6 @@
       "group": "content",
       "kind": "state"
     },
-    "spaceStore.root": {
-      "group": "content",
-      "kind": "state"
-    },
-    "spaceStore.rootLoaded": {
-      "group": "content",
-      "kind": "state"
-    },
     "spaceStore.firstScreenOpen": {
       "group": "content",
       "kind": "state"
@@ -1309,9 +1301,6 @@
       "kind": "action",
       "arity": 2
     },
-    "spaceStore.updateSpaceInCache": {
-      "wiring": true
-    },
     "spaceStore.loadSpaces": {
       "wiring": true
     },
@@ -1566,6 +1555,9 @@
       "kind": "state"
     },
     "recordStore.provideVocabularies": {
+      "wiring": true
+    },
+    "recordStore.provideSpaceRecord": {
       "wiring": true
     },
     "recordStore.provideContentHomes": {
@@ -2031,14 +2023,6 @@
     "themeStore.requestNamedThemes": {
       "wiring": true
     },
-    "themeStore.loadInstalledThemes": {
-      "wiring": true
-    },
-    "themeStore.refreshSpaceThemes": {
-      "group": "appearance",
-      "kind": "action",
-      "ambient": true
-    },
     "templateStore.spaceTemplates": {
       "group": "appearance",
       "kind": "state"
@@ -2250,9 +2234,7 @@
       "wiring": true
     },
     "templateStore.refreshSpaceTemplates": {
-      "group": "appearance",
-      "kind": "action",
-      "ambient": true
+      "wiring": true
     },
     "templateStore.clearSpaceTemplates": {
       "wiring": true

@@ -4510,7 +4510,7 @@
         },
         {
           "name": "appliesTo",
-          "type": "string",
+          "type": "json",
           "predicate": "we://applies_to",
           "required": false
         },
@@ -8293,11 +8293,33 @@
         },
         "taskStates": {
           "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "color", "retired", "approvals", "approverKind", "guards"]
+          "properties": [
+            "id",
+            "name",
+            "slug",
+            "semantic",
+            "icon",
+            "color",
+            "retired",
+            "approvals",
+            "approverKind",
+            "evidence"
+          ]
         },
         "offeredTaskStates": {
           "type": "array",
-          "properties": ["id", "name", "slug", "semantic", "color", "retired", "approvals", "approverKind", "guards"]
+          "properties": [
+            "id",
+            "name",
+            "slug",
+            "semantic",
+            "icon",
+            "color",
+            "retired",
+            "approvals",
+            "approverKind",
+            "evidence"
+          ]
         },
         "involvementTypes": {
           "type": "array",
@@ -8342,12 +8364,6 @@
         },
         "agentModuleSettings": {
           "type": "array"
-        },
-        "root": {
-          "type": "string"
-        },
-        "rootLoaded": {
-          "type": "boolean"
         },
         "firstScreenOpen": {
           "type": "boolean"
@@ -8417,8 +8433,6 @@
         "policy": "content",
         "removeSpace": "space-admin",
         "revokeRole": "space-settings",
-        "root": "content",
-        "rootLoaded": "content",
         "routeSpaceUnjoined": "navigation",
         "setAgentModuleSetting": "space-settings",
         "setAttending": "content",
@@ -8522,7 +8536,6 @@
         "setAppTemplate",
         "deleteMarketplaceTemplate",
         "setFollowTemplateUpdates",
-        "refreshSpaceTemplates",
         "leaveSafeMode",
         "leaveSafeModeInto"
       ],
@@ -8545,7 +8558,6 @@
         "myTemplates": "library",
         "operationLoading": "appearance",
         "pendingInstall": "library",
-        "refreshSpaceTemplates": "appearance",
         "refusedTemplates": "library",
         "safeMode": "session",
         "setAppTemplate": "library",
@@ -8555,7 +8567,7 @@
         "templateManagementList": "library",
         "toggleInstalled": "library"
       },
-      "ambient": ["cancelInstall", "refreshSpaceTemplates"],
+      "ambient": ["cancelInstall"],
       "destructive": ["deleteTemplate", "deleteRefusedTemplate", "deleteMarketplaceTemplate"],
       "needsArgs": [
         "deleteTemplate",
@@ -8635,8 +8647,7 @@
         "deleteTheme",
         "installFromMarketplace",
         "installToSpace",
-        "deleteMarketplaceTheme",
-        "refreshSpaceThemes"
+        "deleteMarketplaceTheme"
       ],
       "groups": {
         "automaticThemes": "appearance",
@@ -8650,7 +8661,6 @@
         "installFromMarketplace": "library",
         "installToSpace": "space-settings",
         "operationLoading": "appearance",
-        "refreshSpaceThemes": "appearance",
         "setCurrentTheme": "appearance",
         "setDefaultTheme": "library",
         "setDisplayPreference": "agent",
@@ -8671,7 +8681,7 @@
         "themeScopePreviewing": "editor",
         "useTemplateTheme": "view-state"
       },
-      "ambient": ["startThemeFork", "cancelThemeFork", "refreshSpaceThemes"],
+      "ambient": ["startThemeFork", "cancelThemeFork"],
       "destructive": ["deleteTheme", "deleteMarketplaceTheme"],
       "needsArgs": [
         "setCurrentTheme",
@@ -11323,8 +11333,8 @@
           "description": "An answer only its own agent gives, rather than something said about them."
         },
         "appliesTo": {
-          "type": "string",
-          "description": "The entities it is offered on, comma-separated; empty for all."
+          "type": "list",
+          "description": "The entity names it is offered on; empty or absent for all."
         },
         "icon": {
           "type": "string",
@@ -12963,8 +12973,8 @@
           "description": "One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored."
         },
         "appliesTo": {
-          "type": "string",
-          "description": "The entities it is offered on, comma-separated; empty for all."
+          "type": "list",
+          "description": "The entity names it is offered on; empty or absent for all."
         }
       },
       "returns": false,

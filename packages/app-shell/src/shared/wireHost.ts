@@ -24,7 +24,7 @@
  * `bindPredictions` is. The hand-overs between stores are plain setters on this composition's own
  * stores, so they need none.
  */
-import { registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
+import { bindLivePool, registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { registerNamedThemes } from '@we/schema-shared';
 
@@ -78,6 +78,13 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
   const bound = (release: () => void) => reactivity.onCleanup(release);
 
   /*
+    The backend's pool of live reads, for the entity stand-ins every store reads through: a store
+    asking what a template asks shares the template's subscription. Read at each read, since the
+    backend connects after the stores are composed; until it has, reads go to the classes as they are.
+  */
+  bound(bindLivePool(() => sessionStore.backendPorts()?.livePool));
+
+  /*
     Whose kept panel instances the shell reads and writes, and whose chats the chat store remembers:
     the signed-in agent's, empty while nobody is, so a logout that does not reload drops the last
     agent's records from reach. Both are composed before the session that knows.
@@ -108,6 +115,8 @@ export function wireHost({ reactivity, appearance, stores, lends, operations }: 
   // space's canvas, or with no other home, goes in the space's collection.
   bound(recordStore.provideVocabularies(space.vocabularies));
   bound(recordStore.provideContentHomes(space.contentHomes));
+  // The space's key is scoped to the space's own record, which the space store already holds.
+  bound(recordStore.provideSpaceRecord(space.spaceRecord));
   // Ticking "let AI create these" in the model wizard is the space on screen saying yes — the
   // interpretation store's, which holds what the space extracts.
   bound(shapeStore.provideInterpretationEnroller(lends.interpretation.interpretationEnroller));

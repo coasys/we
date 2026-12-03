@@ -22,7 +22,7 @@ import {
 } from '@shared/registries/templateSurface';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag } from '@shared/sources';
-import { readSpaceRoot } from '@shared/spaceLandmarks';
+import { spaceRootIn } from '@shared/spaceSync';
 import { landsOnRoot } from '@shared/templateLanding';
 import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
@@ -220,16 +220,12 @@ export default function TemplateProvider() {
   }
 
   /**
-   * The space collection of a dataset — where its top-level records live. The space on screen
-   * answers from the store; any other is read, since a call can outlive the view of its space.
+   * The space collection of a dataset — where its top-level records live: its Space record's, as the
+   * spaces list holds it for every space, since a call can outlive the view of its space. Read once
+   * where the list has no row for it yet.
    */
   async function spaceRootOf(dataset: DatasetProxy): Promise<string> {
-    if (dataset === datasetStore.currentDataset()?.handle && spaceStore.root()) return spaceStore.root();
-    try {
-      return (await readSpaceRoot(dataset))?.root ?? '';
-    } catch {
-      return '';
-    }
+    return spaceRootIn(dataset, datasetStore.datasets(), spaceStore.mySpaces());
   }
 
   /**

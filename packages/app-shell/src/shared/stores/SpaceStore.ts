@@ -49,6 +49,7 @@ import { createSpaceList, type SpaceListDeps } from './space/spaces';
 import { createSpaceTaskStates } from './space/taskStates';
 import type { LauncherRow, SpaceListEntry, StarterOption, TaskStateView } from './space/types';
 import { createSpaceUnread } from './space/unread';
+import { createSpaceVocabulary } from './space/vocabulary';
 import { createSpaceWrites } from './space/writes';
 import { createTaskStateWorkflow, type TaskStateWorkflow } from './workflow/taskStateWorkflow';
 import type { WorkflowWatches } from './workflow/watches';
@@ -108,23 +109,28 @@ export interface SpaceStore {
   enabledModules: Accessor<string[]>;
   /**
    * The states this community's work moves through: its `TaskState` records, which a new space's
-   * starter writes. Ordered by the community's own order, else open, then active, then done. Includes withdrawn states, so a task sitting in
-   * one still resolves; use `offeredTaskStates` for anything a person picks from.
+   * starter writes. Ordered by the community's own order, else by what each counts as, then by slug and
+   * id. Includes withdrawn states, so a task sitting in one still resolves; use `offeredTaskStates` for
+   * anything a person picks from. Empty until the vocabulary has loaded (`taskStatesLoaded`).
    */
   taskStates: Accessor<TaskStateView[]>;
   /** The same list without the withdrawn ones — what a picker or a new column should offer. */
   offeredTaskStates: Accessor<TaskStateView[]>;
-  /** The space has been asked for its states. An empty list is otherwise "not fetched yet". */
+  /**
+   * The space's states, its kinds of involvement and its own record — the order — have all answered.
+   * An empty list is otherwise "not answered yet".
+   */
   taskStatesLoaded: Accessor<boolean>;
   /**
    * The kinds of part a person can have in a record — assigned, reviewing, going, maybe: the space's
    * `InvolvementType` records, which a new space's starter writes. Includes withdrawn kinds, so an
-   * involvement somebody still holds resolves; offer `offeredInvolvementTypes` instead.
+   * involvement somebody still holds resolves; offer `offeredInvolvementTypes` instead. Ordered by
+   * what each means, then by slug and id.
    */
   involvementTypes: Accessor<InvolvementTypeView[]>;
   /** The same list without the withdrawn ones — what an assign menu or an RSVP control offers. */
   offeredInvolvementTypes: Accessor<InvolvementTypeView[]>;
-  /** The space has been asked for its kinds. */
+  /** The same flag as `taskStatesLoaded`: the vocabulary is read as one. */
   involvementTypesLoaded: Accessor<boolean>;
   /**
    * The standings people hold across the space — admin, moderator, whatever this community names —
@@ -353,11 +359,6 @@ export interface SpaceStore {
    */
   autoInterpret: Accessor<boolean>;
   /**
-   * The id of this space's collection — the one everything top-level hangs off (`Space.root`). Empty
-   * outside a space, and in a space made before spaces had one.
-   */
-  root: Accessor<string>;
-  /**
    * The records this space names by landmark, as name → id: `landmarks.canvas` is the space's canvas. A landmark
    * the space never named is simply absent.
    *
@@ -367,13 +368,6 @@ export interface SpaceStore {
   landmarks: Accessor<Record<string, string>>;
   /** The landmarks have answered for the space on screen: an absent one means "none" rather than "not yet". */
   landmarksLoaded: Accessor<boolean>;
-  /**
-   * `root` has answered for the space on screen — the collection's id, or '' for a space with none.
-   * Until then an empty `root` means "not known yet". Gate anything that compares an address with
-   * `root` on this: deciding before it is known chose the wrong branch, mounted it, sent its reads,
-   * then tore it down and mounted the right one.
-   */
-  rootLoaded: Accessor<boolean>;
   /**
    * The first screen after boot is up — the Feed's first page drawn, or the screen drawn with no Feed
    * on it; see `shared/firstScreen.ts`. True from then on, and true from the start when nothing held
@@ -474,18 +468,16 @@ export interface SpaceStore {
    * Made to be handed to a person or a model investigating why a call extracted what it did.
    */
   exportInterpretationLog: (callId: string) => Promise<void>;
-  updateSpaceInCache: (dataset: AppDataset, updates: Partial<Space>) => void;
-
   // Boot wiring (used by the boot controller, not by schemas)
   /**
    * Read the Space record of every space the agent holds, for the sidebar and the spaces list, from
-   * the published dataset list as it is when called. A space already held is not read again.
+   * now on as the dataset list changes. Resolves once each has answered.
    */
   loadSpaces: () => Promise<void>;
   /**
-   * Start what opening the space at this address needs — its templates and its schema reads — for a
-   * boot that is about to open it, and read its Space record. Resolves when that record is held, at
-   * once for an address that is not a space among these datasets.
+   * Start what opening the space at this address needs — its templates, and its Space record ahead
+   * of the other spaces' — for a boot that is about to open it. Resolves when that record has
+   * answered, at once for an address that is not a space among these datasets.
    */
   prepareSpaceAt: (path: string, datasets: readonly AppDataset[]) => Promise<void>;
 
@@ -545,6 +537,8 @@ export interface SpaceStoreLends {
   vocabularies: (vocabulary: string) => string[] | undefined;
   /** Where content made on a canvas, or with no other home, lives — for the record store. */
   contentHomes: ContentHomes;
+  /** The id of the space on screen's own record, '' when there is none — for the record store. */
+  spaceRecord: () => string;
   /** What each module's settings resolve to here, for the module registry. */
   moduleSettings: (group: string) => Record<string, SettingValue>;
   /** What the space lends modules: where the agent is, a board's hook, and keeping a suggestion that asks for agreement. */
@@ -629,7 +623,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const onScreen = createSpaceOnScreen(reactivity);
 
   // How a setting on a space record is written and shown, over the live read while it is saving.
-  const writes = createSpaceWrites({ ...ctx, spaces, onScreen });
+  const writes = createSpaceWrites(ctx);
 
   // What each space runs and shows, and this agent's own choices about each.
   const modules = createSpaceModules({ ...ctx, templateStore, shellStore, spaces, onScreen, writes });
@@ -659,12 +653,15 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...ctx,
     shapeStore,
     navigation,
-    writes,
+    spaces,
     canAdministerCurrentSpace,
   });
 
-  // The states the space's work moves through.
-  const taskStates = createSpaceTaskStates({ ...ctx, onScreen });
+  // The words the space has for its work — its task states and kinds of involvement — read live and ordered.
+  const vocabulary = createSpaceVocabulary(ctx);
+
+  // The host's work around the task states: what extraction is told, and what their operations are handed.
+  const taskStates = createSpaceTaskStates({ ...ctx, vocabulary });
 
   /*
     The workflow that counts agreement between them — the workflow store's part, built here because it
@@ -674,8 +671,8 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const taskWorkflow = createTaskStateWorkflow({
     ...ctx,
     currentSpace: onScreen.currentSpace,
-    taskStates: taskStates.taskStates,
-    taskStatesRead: taskStates.taskStatesRead,
+    taskStates: vocabulary.taskStates,
+    taskStatesRead: vocabulary.taskStatesRead,
     shapes: shapeStore.spaceShapes,
     writes,
     canAdministerCurrentSpace,
@@ -696,11 +693,11 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const content = createSpaceContent({
     ...ctx,
     navigation,
-    taskStates: { offeredTaskStates: taskStates.offeredTaskStates },
+    vocabulary,
   });
 
   // Each space's own record — its picture, name and place, defaults, thread mode — and its members.
-  const details = createSpaceDetails({ ...ctx, profileStore, spaces, onScreen });
+  const details = createSpaceDetails({ ...ctx, profileStore, onScreen });
 
   /*
     The spaces list: one row per joined dataset the agent can act on, its columns answered by each
@@ -755,7 +752,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...modules.members,
     ...extraction.members,
     ...roles.members,
-    ...taskStates.members,
+    ...vocabulary.members,
     ...taskWorkflow.members,
     ...involvements.members,
     ...unread.members,
@@ -773,8 +770,9 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       installedModules: modules.installedModules,
       spaceGate: navigation.spaceGate,
       moduleGate: modules.moduleGate,
-      vocabularies: taskStates.vocabularies,
+      vocabularies: vocabulary.vocabularies,
       contentHomes: content.contentHomes,
+      spaceRecord: () => onScreen.currentSpace()?.id ?? '',
       moduleSettings: modules.moduleSettings,
       moduleHostServices: {
         ...navigation.moduleHostServices,
@@ -788,7 +786,6 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ...modules.hostSteps,
         ...extraction.hostSteps,
         ...taskStates.hostSteps,
-        ...involvements.hostSteps,
         ...content.hostSteps,
         ...details.hostSteps,
       },

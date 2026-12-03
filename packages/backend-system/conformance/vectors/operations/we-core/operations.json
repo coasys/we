@@ -278,8 +278,7 @@
     "InvolvementType": {
       "properties": {
         "appliesTo": {
-          "type": "string",
-          "default": ""
+          "type": "json"
         },
         "color": {
           "type": "string",
@@ -9739,6 +9738,9 @@
                   "where": {
                     "nodeId": {
                       "$": "node"
+                    },
+                    "spaceUuid": {
+                      "$": "space"
                     }
                   },
                   "order": {
@@ -9773,9 +9775,6 @@
                     "$": "first(rows)"
                   },
                   "fields": {
-                    "spaceUuid": {
-                      "$": "space"
-                    },
                     "lastReadAt": {
                       "$": "invokedAt"
                     }

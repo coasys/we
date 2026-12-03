@@ -2359,7 +2359,7 @@ const coasysFlowsPage = (): Scenario => {
         navigate: () => {},
       },
       shellStore: { collapsedLanes: [] },
-      spaceStore: { root: 'root', spacePath: '/space/s1' },
+      spaceStore: { currentSpace: { id: 'space-1', root: 'root' }, spacePath: '/space/s1' },
       workflowStore: {
         available: true,
         workflowsLoaded: true,
@@ -2429,7 +2429,7 @@ const coasysCallsPage = (): Scenario => {
       shellStore: { collapsedLanes: [] },
       modules: { call: { liveCalls: [{ recordId: 'call-3', count: 2 }] } },
       spaceStore: {
-        root: 'root',
+        currentSpace: { id: 'space-1', root: 'root' },
         spacePath: '/space/s1',
         exportCallTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
       },
@@ -2576,7 +2576,7 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       spaceStore: {
-        root: 'root',
+        currentSpace: { id: 'space-1', root: 'root' },
         members: [],
         spaceDefaultTemplateId: 'coasys-space',
         taskStates: [
@@ -2945,7 +2945,7 @@ const coasysSpaceFeed = (): Scenario => {
       ...feed.stores,
       routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
       // The space's own channel, with a call already held, so the page draws the Feed alone.
-      spaceStore: { root: 'root-1', rootLoaded: true },
+      spaceStore: { currentSpace: { id: 'space-1', root: 'root-1' } },
     },
     tables: { CollectionBlock: [{ id: 'call-1', title: 'Monday sync', kind: 'call' }] },
   };

@@ -417,7 +417,11 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         host: hostInfo,
         account,
         guest,
-      } = await backend.initialize({ selfId: () => me()?.did, afterFirstScreen: () => firstScreen.whenOpen() });
+      } = await backend.initialize({
+        selfId: () => me()?.did,
+        afterFirstScreen: () => firstScreen.whenOpen(),
+        timers: platform.timers,
+      });
       disconnectBackend = disconnect ?? null;
       setHost(hostInfo);
       setHostAccount(account);
@@ -608,6 +612,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       return;
     }
 
+    /*
+      Every live read is ended first, whoever holds one, however the session ends: nothing is left
+      subscribed on a session that is going, and nothing asked after the next sign-in in this page
+      joins one of this session's reads, or is answered with what it last said.
+    */
+    backendPorts()?.livePool.dispose();
     try {
       if (await session.signOut()) {
         // Ended by the port.

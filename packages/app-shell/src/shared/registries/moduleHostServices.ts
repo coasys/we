@@ -76,7 +76,7 @@ export interface ModuleHostServices {
    * the address is what survives a reload. So the one thing that reads routes publishes it, once.
    */
   callOnScreen?: () => string | null;
-  /** The space on screen's collection — `spaceStore.root`. Forwarded as `spaceRoot`; see there. */
+  /** The space on screen's collection, off its record (`Space.root`). Forwarded as `spaceRoot`; see there. */
   spaceRoot?: () => string;
   /**
    * Name a call record in the address — the write half of `callOnScreen`, bound by the same store.

@@ -56,7 +56,6 @@ import { Dynamic } from 'solid-js/web';
 import { AnimateRenderer } from './AnimateRenderer';
 import { ConditionalRenderer } from './ConditionalRenderer';
 import { keepRows } from './keptRows';
-import { acquireSubscription } from './subscriptionPool';
 import { SurfaceRenderer } from './SurfaceRenderer';
 import type { RendererOutput, RenderProps, SchemaNode } from './types';
 import { useVisualEditor } from './VisualEditorContext';
@@ -460,16 +459,18 @@ function runQuery(request: {
 
   if (request.subscribe) {
     for (const { entity, Model, queryOptions } of plans) {
-      // Shared with every other node asking the same question — see `subscriptionPool`.
-      const release = acquireSubscription(
-        Model,
-        dataset,
-        queryOptions,
-        (results) => take(entity, results),
-        (err) => fail(entity, err),
-        entity,
-      );
-      onCleanup(release);
+      /*
+        A view of the backend's one subscription to this question, shared with every other reader
+        asking it — another node, a store — through the backend's pool. A view that could not open
+        may answer later, when the backend opens the question again, so an error is not the end of
+        it: the rows that arrive after one are drawn like any others.
+      */
+      const live = Model.query(dataset, queryOptions);
+      live.subscribe((snapshot) => {
+        if (snapshot.status === 'ready' && snapshot.data) take(entity, snapshot.data.results);
+        else if (snapshot.status === 'error') fail(entity, snapshot.error);
+      });
+      onCleanup(() => live.dispose());
     }
   } else {
     // The effect re-runs when any reactive dep changes — dataset swap,

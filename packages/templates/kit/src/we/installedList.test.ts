@@ -19,7 +19,6 @@ const options = {
   activeStorePath: 'templateStore.currentTemplate.id',
   applyAction: 'appearance.switchTemplate',
   defaultField: 'defaultTemplateId',
-  refreshAction: 'templateStore.refreshSpaceTemplates',
 };
 
 /** Every `$if` whose `then` is a button with these words, and its condition. */

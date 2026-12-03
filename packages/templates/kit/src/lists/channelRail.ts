@@ -63,7 +63,7 @@ const channelQuery = (anchorId?: AnchorId) => ({
  * one answers empty, and an anchor that does not resolve is dropped, so the read widens to the whole
  * space rather than matching nothing.
  */
-const SPACE_ROOT: AnchorId = { $: 'spaceStore.root' };
+const SPACE_ROOT: AnchorId = { $: 'spaceSettings.currentSpace.root' };
 
 /** One channel row: name, unread dot, active highlight. */
 function channelRow(opts: ChannelRailOptions, as: string): SchemaNode {

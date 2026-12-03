@@ -16,6 +16,7 @@ import { createSpaceModules, type SpaceModules } from '../src/shared/stores/spac
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { createSpaceWrites } from '../src/shared/stores/space/writes';
 import { reactivityPorts } from './support/engines';
+import { testPredictions } from './support/operations';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 const host = { backend: 'inmemory', framework: 'solid' };
@@ -48,6 +49,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
     for (const id of registered.splice(0)) moduleRegistry.unregister(id);
+    // What one case's operations drew belongs to that case's backend.
+    testPredictions.clear();
   });
 
   interface Built {
@@ -82,11 +85,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
-        const writes = createSpaceWrites({
-          ...h.ctx,
-          spaces,
-          onScreen: { currentSpace: onScreen, showOnScreen: () => {} },
-        });
+        const writes = createSpaceWrites(h.ctx);
         modules = createSpaceModules({
           ...h.ctx,
           templateStore: {
@@ -117,10 +116,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   }
 
   /** What the space on screen's record now says, as the live read would bring it. */
-  async function reread({ h, spaces, setOnScreen }: Built) {
+  async function reread({ h, setOnScreen }: Built) {
     const ds = await h.datasets.get('ds-a');
     const [stored] = await Space.findAll(ds.handle, {});
-    spaces.holdSpace(stored, ds);
     setOnScreen(stored);
   }
 

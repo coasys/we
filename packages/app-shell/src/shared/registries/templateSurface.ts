@@ -607,10 +607,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     myMentions: state('content'),
     uploadFile: action('content'),
     taskStates: state('content'),
-    // Where a space's things are and which record plays which part — read by any template that
-    // shows the space at all, so `content` for the reason the space's vocabulary is.
-    root: state('content'),
-    rootLoaded: state('content'),
     firstScreenOpen: state('content'),
     // The host's own read. A template asks for the space's `SpaceLandmark` records with a query.
     landmarks: WIRING,
@@ -781,7 +777,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     /** Hiding a section for yourself. Private, and never removes it for anybody else. */
     setViewVisible: hereOnly('space-settings', 2),
 
-    updateSpaceInCache: WIRING,
     loadSpaces: WIRING,
     prepareSpaceAt: WIRING,
   },
@@ -869,6 +864,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // SpaceStore fills this on the way past, with the lists a community owns — see `vocabulary` on
     // a property declaration. Wiring between two stores, never something a template names.
     provideVocabularies: WIRING,
+    provideSpaceRecord: WIRING,
     provideContentHomes: WIRING,
     // What the canvas's own reads lay a previewed look over (`GraphHost`); never a template's to read.
     canvasPreviews: WIRING,
@@ -1053,8 +1049,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // the injector itself would let a template pull any installed theme's stylesheet into the
     // document whenever it liked, which is the surface the declarative form exists to bound.
     requestNamedThemes: WIRING,
-    loadInstalledThemes: WIRING,
-    refreshSpaceThemes: ambient('appearance'),
   },
 
   templateStore: {
@@ -1152,7 +1146,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setFollowTemplateUpdates: action('agent'),
     preloadSpaceTemplates: WIRING,
     loadSpaceTemplates: WIRING,
-    refreshSpaceTemplates: ambient('appearance'),
+    refreshSpaceTemplates: WIRING,
     clearSpaceTemplates: WIRING,
     // The host's own sequencing — whether a route guard may act yet — not something a template reads.
     spaceTemplatePending: WIRING,

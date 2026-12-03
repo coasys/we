@@ -611,8 +611,8 @@ outside the scroll region, sharing the modal's padding and gap, while the defaul
 ids, reads what a reply threads under, and saves it as the person signed in:
 
 - a new post: `kind` (`"post"`, `"reply"`, `"message"`) and where it goes — `container` (a
-  channel, or the space's own collection, `{ "$": "spaceStore.root" }`) or `respondsTo` (the record
-  a reply answers);
+  channel, or the space's own collection, `{ "$": "spaceSettings.currentSpace.root" }`) or
+  `respondsTo` (the record a reply answers);
 - an edit: `post`, the post's id, with `editorState` to open on.
 
 `onSaved` runs once it has landed, with the post's id as `arg`; `onSaveFailed` runs when it did
@@ -636,7 +636,7 @@ happens when somebody calls the composer's own `save()`, which it hands out exac
       "type": "BlockComposer",
       "props": {
         "kind": "post",
-        "container": { "$": "spaceStore.root" },
+        "container": { "$": "spaceSettings.currentSpace.root" },
         "onReady": { "$setLocal": "savePost", "value": { "$": "event.save" } },
         "onSaved": [
           { "$setLocal": "submitting", "value": false },

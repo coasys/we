@@ -41,7 +41,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'navigation',
     namespace: 'navigation',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Navigation',
     description:
       'The address, and moving around it: where the person is, the query on the page, the spaces they hold and the sections of the one on screen, and going somewhere else.',
@@ -124,6 +124,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         description:
           'Every space the person holds, as Space records. Ordering and grouping them for a list is the template’s.',
         events: ['spaces'],
+        freshness: { own: 'held', peers: 'on-visit' },
       },
       {
         path: 'navigation.spacePath',
@@ -181,7 +182,8 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       {
         name: 'spaces',
         changes: ['navigation.mySpaces'],
-        description: 'The person joined, left or made a space, or one they hold changed.',
+        description:
+          'The person joined, left or made a space, or changed one; or a space came on screen and was read again. A change somebody else makes to a space not on screen reaches this list at the latest when that space is next on screen.',
       },
     ],
   },
@@ -520,7 +522,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'identity',
     namespace: 'identity',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'Identity',
     description:
       'Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.',
@@ -578,6 +580,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         description:
           'The DIDs the viewing person has muted, in every space. Theirs alone: a template hides what these people wrote on this person’s screen, and nothing is removed for anybody else. A muted person is listed under every DID the host knows them by, so `author in identity.mutedDids` hides what any of their devices wrote.',
         events: ['muted'],
+        freshness: { own: 'held', peers: 'on-visit' },
       },
       {
         path: 'identity.readMarkers',
@@ -585,8 +588,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'content',
         shape: '{ nodeId: string, lastReadAt: string }[]',
         description:
-          'When the viewing person last read each node, one row per node they have opened, in every space. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }).',
+          'When the viewing person last read each node of the space on screen, one row per node they have opened there; no other space’s. Theirs alone, like the mute list. No row means never read. A list rather than a map keyed by node id: find the row with find(identity.readMarkers, { nodeId: … }).',
         events: ['read'],
+        freshness: { own: 'held', peers: 'on-visit' },
       },
     ],
     events: [
@@ -613,14 +617,15 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       {
         name: 'read',
         changes: ['identity.readMarkers'],
-        description: 'The viewing person opened a node, so its read marker moved forward.',
+        description:
+          'The viewing person opened a node, so its read marker moved forward; or a different space is on screen, with its own markers.',
       },
     ],
   },
   {
     id: 'space-settings',
     namespace: 'spaceSettings',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Space settings',
     description:
       'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.',
@@ -631,8 +636,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'content',
         shape: 'Space | null',
         description:
-          'The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, and its other fields), or null outside a space.',
+          'The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host lists (`navigation.mySpaces`), this reads that listed row at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read.',
         events: ['space'],
+        freshness: { own: 'held', peers: 'live' },
       },
       {
         path: 'spaceSettings.canAdministerCurrentSpace',
@@ -668,6 +674,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         description:
           'The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it.',
         events: ['settings'],
+        freshness: { own: 'held', peers: 'on-visit' },
       },
       {
         path: 'spaceSettings.prepareSpaceImage',
@@ -739,7 +746,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'appearance',
     namespace: 'appearance',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Appearance',
     description:
       'Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.',
@@ -785,6 +792,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape: 'Theme[]',
         description: 'The themes this person keeps for themselves, which follow them into every space.',
         events: ['themes'],
+        freshness: { own: 'held', peers: 'on-visit' },
       },
       {
         path: 'appearance.spaceThemes',
@@ -793,6 +801,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape: 'Theme[]',
         description: 'The themes the space on screen holds; empty outside a space.',
         events: ['themes'],
+        freshness: { own: 'held', peers: 'on-visit' },
       },
       {
         path: 'appearance.themeOverrideOptions',

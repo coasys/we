@@ -94,7 +94,7 @@ const LENS = scopeLens({
   mode: OTHERS,
   scopes: [
     { on: CALL, rest: [`{ 'data.origin': { not: (${CALL}) } }`] },
-    { on: CALLS, rest: ["{ 'data.origin': { exists: false } }", "{ 'data.origin': spaceStore.root }"] },
+    { on: CALLS, rest: ["{ 'data.origin': { exists: false } }", "{ 'data.origin': spaceSettings.currentSpace.root }"] },
     { on: PERSON, rest: [`{ 'data.author': { not: (${PERSON}) } }`] },
     { on: WORKFLOW, rest: ["{ 'data.recordId': { not: workflowStore.open.records.map(r, r.record) } }"] },
   ],
@@ -321,7 +321,7 @@ export const canvasPane: SchemaNode = {
               options: {
                 ...canvasSeedOptions({
                   canvas: CANVAS,
-                  members: { id: { $: 'spaceStore.root' }, via: 'children' },
+                  members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
                 }),
                 /*
                   What each card weighs, whenever the tree is shown or the order is a reaction — read

@@ -621,10 +621,7 @@
             "type": "boolean",
             "description": "An answer only its own agent gives, rather than something said about them."
           },
-          "appliesTo": {
-            "type": "string",
-            "description": "The entities it is offered on, comma-separated; empty for all."
-          },
+          "appliesTo": { "type": "list", "description": "The entity names it is offered on; empty or absent for all." },
           "icon": { "type": "string", "description": "A glyph; empty clears it." },
           "color": { "type": "string", "description": "A colour; empty clears it." }
         },
@@ -1426,7 +1423,7 @@
             "find": {
               "as": "rows",
               "entity": "ReadMarker",
-              "where": { "nodeId": { "$": "node" } },
+              "where": { "nodeId": { "$": "node" }, "spaceUuid": { "$": "space" } },
               "order": { "createdAt": "asc" }
             }
           },
@@ -1442,7 +1439,7 @@
             "update": {
               "entity": "ReadMarker",
               "id": { "$": "first(rows)" },
-              "fields": { "spaceUuid": { "$": "space" }, "lastReadAt": { "$": "invokedAt" } }
+              "fields": { "lastReadAt": { "$": "invokedAt" } }
             },
             "when": { "$": "count(rows) > 0" }
           },
@@ -3113,10 +3110,7 @@
             "type": "string",
             "description": "One of ['responsible', 'reviewing', 'committed', 'interested', 'declined']; anything else is ignored."
           },
-          "appliesTo": {
-            "type": "string",
-            "description": "The entities it is offered on, comma-separated; empty for all."
-          }
+          "appliesTo": { "type": "list", "description": "The entity names it is offered on; empty or absent for all." }
         },
         "errors": { "unknownKind": "This space has no kind of involvement by that slug." },
         "steps": [

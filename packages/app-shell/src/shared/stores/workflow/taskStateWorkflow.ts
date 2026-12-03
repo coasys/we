@@ -5,11 +5,11 @@
  * workflows are put away. Part of `WorkflowStore` — see `../WorkflowStore.ts`.
  *
  * **Built inside the space store.** It compiles the space's task states (the space store's
- * `stores/space/taskStates.ts`), the board drawing the space's work moves through it, and the
+ * `stores/space/vocabulary.ts`), the board drawing the space's work moves through it, and the
  * `spaceStore` members that front it (`taskWorkflowEnabled`, `archivedWorkflows` …) are where
  * templates read them — the rule moves follow is `core.setTaskWorkflowRule`, which only whoever
  * administers the space may change; a template asks for a task's move, or takes its vote back, through
- * `workflowStore.moveRecord` and `withdrawRecord`. So the space store builds it after its task states and before its
+ * `workflowStore.moveRecord` and `withdrawRecord`. So the space store builds it after its vocabulary and before its
  * content, and returns it; the composition hands it to the workflow store, built after, whose
  * `moveRecord` and `withdrawRecord` for the task workflow are this part's. Its runs are watched through
  * the composition's one watch registry (`./watches.ts`), so the workflow store's watch of the same
@@ -102,7 +102,7 @@ export interface TaskStateWorkflowDeps extends Pick<
   taskStatesRead: Accessor<boolean>;
   /** The models the space on screen adopted, whose declarations say which field holds a record's state. */
   shapes?: Accessor<SpaceShapeView[]>;
-  writes: Pick<SpaceWrites, 'publishSpaceFields' | 'reportSpaceSave'>;
+  writes: Pick<SpaceWrites, 'reportSpaceSave'>;
   /** Whether this agent administers the space on screen — the roles' answer. */
   canAdministerCurrentSpace: () => boolean;
   /** The space's task workflow as the board draws it — the app's one, published here. */
@@ -128,7 +128,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     watches,
   } = deps;
   const { memo, effect, untrack, onCleanup } = reactivity;
-  const { publishSpaceFields, reportSpaceSave } = writes;
+  const { reportSpaceSave } = writes;
 
   /*
     The space's task states as a workflow — see `shared/taskWorkflow.ts` for when a space has one and
@@ -646,8 +646,8 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   );
 
   /**
-   * Put a workflow away or bring it back — `core.setWorkflowArchived`, cached and republished the
-   * way every setting on the space is.
+   * Put a workflow away or bring it back — `core.setWorkflowArchived`, drawn on the space's record
+   * from the moment it is invoked, as every setting on the space is.
    */
   async function setWorkflowArchived(name: string, archived: boolean): Promise<void> {
     const ds = datasetStore.currentDataset();
@@ -655,18 +655,12 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     if (!ds || !space) return;
     if (!canAdministerCurrentSpace()) throw new Error('Only whoever administers this space can archive its workflows');
     if (!name || idListOf(space.archivedWorkflows).includes(name) === archived) return;
-    let written: string[];
     try {
-      written = await deps.runCore<string[]>(
-        'setWorkflowArchived',
-        { space: space.id, workflow: name, archived },
-        ds.handle,
-      );
+      await deps.runCore<string[]>('setWorkflowArchived', { space: space.id, workflow: name, archived }, ds.handle);
     } catch (error) {
       reportSpaceSave('archivedWorkflows', error);
       throw error;
     }
-    publishSpaceFields(ds, { archivedWorkflows: written });
   }
 
   const members: Pick<SpaceStore, 'taskWorkflowEnabled' | 'archivedWorkflows' | 'setWorkflowArchived'> = {

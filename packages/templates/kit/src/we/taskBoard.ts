@@ -116,7 +116,7 @@ const ANCHOR = `(${BOARD}.gathers && ${BOARD}.gathers != spaceSettings.currentSp
  * board writes records into a space everybody shares.
  */
 export const SPACE_BOARD_ARGS =
-  "merge({ space: spaceSettings.currentSpace.id, title: 'Everything', states: distinct(spaceStore.offeredTaskStates.map(s, s.slug).filter(s, s)) }, spaceStore.root ? { root: spaceStore.root } : {})";
+  "merge({ space: spaceSettings.currentSpace.id, title: 'Everything', states: distinct(spaceStore.offeredTaskStates.map(s, s.slug).filter(s, s)) }, spaceSettings.currentSpace.root ? { root: spaceSettings.currentSpace.root } : {})";
 
 /** The space's task states as a workflow — the name `workflowStore` asks for a task's move under. */
 const TASK_STATES = 'TaskStates';
