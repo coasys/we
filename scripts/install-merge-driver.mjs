@@ -5,8 +5,8 @@
 // refuses to run a command a fetched branch could have supplied, so the driver has to be registered
 // in the clone's own config. `pnpm prepare` runs this, which is the same hook husky uses.
 //
-// The driver takes the current branch's copy and exits clean. That is the right answer for these
-// six files and only these six: they are written wholesale by `generate-context`, so neither side of
+// The driver takes the current branch's copy and exits clean. That is the right answer for the files
+// marked `merge=we-generated` and only those: they are written wholesale by `generate-context`, so neither side of
 // a conflict is more correct than the other and the real resolution is to regenerate. CI is the
 // backstop — the Build job regenerates and fails if the tree is dirty — so a merge that leaves them
 // stale is caught before review.

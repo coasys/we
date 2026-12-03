@@ -1,8 +1,8 @@
 /**
  * Contribution surfaces fragment — the router from an intent to the slot it belongs in.
  *
- * Included in IDE instruction files (CLAUDE.md, AGENTS.md, copilot-instructions.md, cursor rules)
- * alongside `architecture` and `dev-patterns`, and intentionally EXCLUDED from the in-app AI context
+ * Written to docs/reference/contribution-surfaces.md for codebase agents (see `layout.ts`), like
+ * `architecture` and `dev-patterns`, and intentionally EXCLUDED from the in-app AI context
  * (schemaContext.ts): an AI editing JSON templates in the browser is already standing in exactly one
  * of these surfaces and has no use for the other eighteen.
  *

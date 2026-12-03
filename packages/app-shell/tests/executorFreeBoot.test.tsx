@@ -498,7 +498,7 @@ function divertSpaceReads(
   const out: { spy?: ReturnType<typeof vi.spyOn>; asked: string[] } = { asked: [] };
   onPorts = (ports) => {
     const list = ports.lifecycle.list.bind(ports.lifecycle);
-    ports.lifecycle.list = async (options) => {
+    ports.lifecycle.list = async () => {
       if (!out.spy) {
         const Entity = getEntity('Space') as unknown as { findOne: SpaceFindOne };
         const findOne = Entity.findOne.bind(Entity);
@@ -510,7 +510,7 @@ function divertSpaceReads(
             : (findOne(handle, options) as never);
         });
       }
-      return list(options);
+      return list();
     };
   };
   return out;
@@ -531,9 +531,9 @@ describe('boot', () => {
   });
 
   /*
-    A dataset listing can cost a backend a handle per dataset, and some keep resources behind each
-    one nothing releases — so boot reads the list once, and publishes what it read plus
-    what it made. Answering from the first read must still include a system dataset created after it.
+    A dataset listing can be a round trip to the backend, so boot reads the list once, and publishes
+    what it read plus what it made. Answering from the first read must still include a system dataset
+    created after it.
   */
   it('reads the dataset list once, and publishes the system datasets it created', async () => {
     let listed = 0;
@@ -554,6 +554,26 @@ describe('boot', () => {
         .map((d) => d.name)
         .sort(),
     ).toEqual(['we-personal', 'we-root', 'we-test']);
+  });
+
+  it('keeps a dataset the backend added just after the boot read the list', async () => {
+    onPorts = (ports) => {
+      const list = ports.lifecycle.list.bind(ports.lifecycle);
+      let arrived = false;
+      ports.lifecycle.list = async () => {
+        const read = await list();
+        // Joined on another device, say: in no answer the boot has, only in the change it announces.
+        if (!arrived) {
+          arrived = true;
+          await ports.lifecycle.create('Arrived');
+        }
+        return read;
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+
+    expect(stores.datasets.datasets().map((d) => d.name)).toContain('Arrived');
   });
 
   /*
@@ -734,12 +754,12 @@ describe('boot', () => {
     // up yet. Any earlier and the spy sits on a class that registration replaces.
     onPorts = (ports) => {
       const list = ports.lifecycle.list.bind(ports.lifecycle);
-      ports.lifecycle.list = async (options) => {
+      ports.lifecycle.list = async () => {
         // The registered class itself: a spy defined on the neutral stand-in never sees a call.
         findOne ??= vi
           .spyOn(getEntity('AgentSettings') as unknown as { findOne: () => Promise<unknown> }, 'findOne')
           .mockRejectedValueOnce(new Error('No SHACL shape'));
-        return list(options);
+        return list();
       };
     };
     try {
@@ -4237,12 +4257,11 @@ describe('what a collection interprets', () => {
   }, 15000);
 
   /*
-    Two switches each write the whole list, read from the copy the store is holding. Nightly V5
-    turned Decision on, saw that write stored, then turned Task on and read back a list that had
-    Task and not Decision: the second write had taken the list from before the first one was
-    published. The executor shows a write to the test before this app has published it, and a live
-    row from before the write can replace the copy, so both writes are held here and the older one
-    is finished last.
+    Two switches each add one class to the list the record holds when the write is made
+    (`setSpaceInterpretationTarget`). Nightly V5 turned Decision on, saw that write stored, then
+    turned Task on and read back a list that had Task and not Decision: the second write had taken
+    the list from a copy that was out of date (we#608). The operations are held here and the older
+    one is released last.
   */
   it('keeps every class two overlapping extraction switches turned on, even when the older write finishes last', async () => {
     const stores = mountShell();
@@ -4252,11 +4271,9 @@ describe('what a collection interprets', () => {
     const before = (Array.isArray(storedBefore) ? (storedBefore as string[]) : ['TaskBlock', 'EventBlock']).slice();
 
     const writes: { released: boolean; release: () => void }[] = [];
-    const Entity = getEntity('Space') as unknown as { update: (...a: unknown[]) => Promise<unknown> };
-    const update = Entity.update.bind(Entity);
-    const spy = vi.spyOn(Entity, 'update').mockImplementation(async (...args: unknown[]) => {
-      const fields = args[2] as { extractionTargets?: string[] } | undefined;
-      if (!fields || !('extractionTargets' in fields)) return update(...args);
+    const invoke = testOperations.invoke.bind(testOperations);
+    const spy = vi.spyOn(testOperations, 'invoke').mockImplementation(async (...args: Parameters<typeof invoke>) => {
+      if (args[0] !== 'core.setSpaceInterpretationTarget') return invoke(...args);
       await new Promise<void>((resolve) => {
         const write = {
           released: false,
@@ -4267,7 +4284,7 @@ describe('what a collection interprets', () => {
         };
         writes.push(write);
       });
-      return update(...args);
+      return invoke(...args);
     });
 
     const saving = Promise.all([

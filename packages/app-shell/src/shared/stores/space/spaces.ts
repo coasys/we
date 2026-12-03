@@ -853,8 +853,8 @@ export function createSpaceList(deps: SpaceListDeps) {
         (await lifecycle.publish(uuid, { sharing: task.sharing, server: task.server })).sharedId;
       const ds = datasetStore.datasets().find((d) => d.id === uuid);
       if (ds) await Space.update(ds.handle, space.id, { url: sharedId });
-      // Re-read rather than patching the ref: the handle it carries was minted before the publish,
-      // and the transport for presence and calls is opened from the handle. A fresh read carries both.
+      // Read after the publish rather than patching a ref: a ref taken before it carries no shared
+      // address, and the transport for presence and calls is opened from the handle of one that does.
       const ref = await lifecycle.get(uuid);
       if (ref) await datasetStore.trackDataset(ref);
       /*
@@ -1040,8 +1040,8 @@ export function createSpaceList(deps: SpaceListDeps) {
    *
    * The recovery half of a join: see {@link JOIN_RECOVERY_WINDOW_MS} for why a failed call is not a
    * failed join. Asks the backend rather than watching this store's own dataset list, because the
-   * list is fed by a change event and the whole point here is to not depend on any one message
-   * arriving — polling and the event both end at the same place, and either one alone is enough.
+   * store's list is fed by change events, and one sent while the connection was down never reaches
+   * it — the backend's list includes that dataset all the same.
    */
   async function waitForJoinedDataset(id: string): Promise<DatasetRef | null> {
     const lifecycle = session.lifecycle();
@@ -1054,8 +1054,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       await new Promise((resolve) => setTimeout(resolve, wait));
       wait = Math.min(Math.round(wait * 1.5), JOIN_RECOVERY_MAX_POLL_MS);
 
-      // Fresh: the adapter may otherwise answer from the very events this is not relying on.
-      const refs = await lifecycle.list({ fresh: true }).catch(() => null);
+      const refs = await lifecycle.list().catch(() => null);
       const match = refs?.find((ref) => datasetAnswersTo(ref, id));
       if (match) return match;
     }
@@ -1077,9 +1076,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       // since — and the case that matters here is the one where neither covers it: a join this
       // client abandoned, finished by the backend while the page was reloading. Joining again there
       // is how one space becomes two.
-      const alreadyJoined = (await lifecycle.list({ fresh: true }).catch(() => null))?.find((ref) =>
-        datasetAnswersTo(ref, id),
-      );
+      const alreadyJoined = (await lifecycle.list().catch(() => null))?.find((ref) => datasetAnswersTo(ref, id));
       if (alreadyJoined) {
         trace('space', 'join:already', { id: alreadyJoined.id });
         await finishJoin(alreadyJoined, focus);

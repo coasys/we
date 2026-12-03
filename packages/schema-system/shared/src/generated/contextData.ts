@@ -6940,6 +6940,23 @@ export const contextData: ContextData = {
       effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
     },
     {
+      name: 'core.setSpaceInterpretationTarget',
+      description:
+        'Add one model to what the space’s new calls look for, or take it out — worked out from the list the record holds when the write is made, so a switch cannot start from a copy that is out of date.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        entity: { type: 'string', required: true, description: 'The model.' },
+        on: { type: 'boolean', required: true, description: 'Whether the model is wanted.' },
+        fallback: {
+          type: 'list',
+          description:
+            'What the space has while its community has not decided — written whole by the first change, so later defaults do not join a space that has.',
+        },
+      },
+      returns: true,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
       name: 'core.setSpaceModuleSetting',
       description: 'Write, or withdraw, the community’s answer to one setting.',
       params: {
