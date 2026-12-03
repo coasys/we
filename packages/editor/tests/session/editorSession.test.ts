@@ -53,7 +53,9 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
-  function mount(options: { screen?: TemplateSchema; firstScreenOpen?: boolean; now?: number } = {}) {
+  function mount(
+    options: { screen?: TemplateSchema; firstScreenOpen?: boolean; now?: number; owned?: (id: string) => boolean } = {},
+  ) {
     const { signal, untrack } = reactivity;
     const told: string[] = [];
     const chatLoads: string[] = [];
@@ -144,7 +146,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
           // A built-in has no record of its own: it is kept as a new theme.
           return theme.origin === 'built-in' ? { ...theme, id: `kept-${++nextThemeId}`, origin: 'custom' } : theme;
         },
-        owned: () => true,
+        owned: options.owned ?? (() => true),
         opened: (theme) => ({ ...theme, overrides: '{"opened":true}' }),
         rebased: (theme, preset) => ({ ...theme, css: `/* ${preset ?? 'none'} */` }),
       },
@@ -307,6 +309,15 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     expect(session.canUndo()).toBe(true);
     await session.undo();
     expect(session.canUndo()).toBe(false);
+  });
+
+  it('records no undo for a theme others edit too, and says why on the button', async () => {
+    const { session } = mount({ owned: (id) => id !== 'mine-theme' });
+    session.startEditing('mine-theme');
+    session.updateEditingCss('.a {}');
+    await session.saveEditingTheme();
+    expect(session.canUndo()).toBe(false);
+    expect(session.undoHint()).toMatch(/others edit it too/);
   });
 
   it('starts the template history again when someone else’s version of it arrives', async () => {

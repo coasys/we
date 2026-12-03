@@ -659,7 +659,7 @@ describe('the workshop template’s call selection', () => {
     */
     expect(json).toContain(`{ type: 'manual', options: { size: { width: 180, height: 135 }`);
     expect(json).toContain(
-      `"$invoke":"recordStore.placeOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event.recordId"},{"$":"event.recordType"},{"$":"event.x"},{"$":"event.y"}]`,
+      `"$invoke":"ops.core.placeCard","args":[{"$":"{ canvas: (${SPACE_CANVAS_EXPR}), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }"}`,
     );
     // The calendar reads its events through the same filter the board does.
     expect(json).toContain(
@@ -739,8 +739,8 @@ describe('the workshop template’s call selection', () => {
       a spatial gesture, on the one surface where every other gesture writes silently.
     */
     expect(json).toContain('"$invoke":"ops.core.connectRecords"');
-    expect(json).toContain("key: trim(event.sourceLabel ?? '') + ' → ' + trim(event.targetLabel ?? '')");
-    expect(json).not.toContain('sourceTitle: event.sourceLabel');
+    expect(json).toContain('sourceTitle: event.sourceLabel, targetTitle: event.targetLabel');
+    expect(json).not.toContain('{ link: { source: event.sourceId');
     /*
       With the new line selected, which is the half that makes it discoverable.
 
@@ -855,9 +855,9 @@ describe('the workshop template’s call selection', () => {
 
     expect(json).toContain('"arrow-u-up-left"');
     expect(json).toContain('"arrow-u-up-right"');
-    expect(json).toContain('!recordStore.canvasHistory.canUndo');
+    expect(json).toContain(`!(history.of['canvas:' + (${SPACE_CANVAS_EXPR})].canUndo ?? false)`);
     // Disabled rather than hidden, and each says what it would put back.
-    expect(json).toContain('recordStore.canvasHistory.undoLabel');
+    expect(json).toContain(`history.of['canvas:' + (${SPACE_CANVAS_EXPR})].undoLabel`);
   });
 
   it('offers a connection’s kind where the line is read, not only where it was drawn', () => {
@@ -1503,9 +1503,9 @@ describe('the workshop’s key', () => {
     expect(canvas).toContain('"id":"cardShape","control":"shape"');
     expect(canvas).toContain('"id":"contentScale","control":"scale"');
     expect(canvas).toContain(
-      `"$invoke":"recordStore.setCardStyle","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event.recordId"},{"$":"event.action"},{"$":"event.value"}]`,
+      `"$invoke":"ops.core.styleCards","args":[{"$":"{ canvas: (${SPACE_CANVAS_EXPR}), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }"}`,
     );
-    expect(canvas).toContain('"$invoke":"recordStore.previewCardStyle"');
+    expect(canvas).toContain("{ preview: 'style ' + event.recordId + ' ' + event.action }");
     // Not on a suggestion, which offers the decision and nothing else.
     expect(canvas).toContain('"value":{"from":"data.canvasColor"},"when":{"data.pending":{"exists":false}}');
     // Picking a colour turns the lenses off, so the pick is visible.
@@ -2124,8 +2124,8 @@ describe('folding a card on the canvas', () => {
       values out of the payload would silently drop every carried card and unfolding in a corner
       would scatter them back.
     */
-    expect(canvas).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
-    expect(canvas).toContain('{"$":"event"}]');
+    expect(canvas).toContain('"$invoke":"ops.core.placeCards"');
+    expect(canvas).toContain('cards: event.cards.map(c, { node: c.recordId, nodeType: c.recordType, x: c.x, y: c.y })');
   });
 });
 
@@ -2263,7 +2263,7 @@ describe('the workshop’s tree', () => {
     */
     expect(canvas).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
     expect(canvas).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
-    expect(canvas).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
+    expect(canvas).toContain('"$invoke":"ops.core.placeCards"');
   });
 
   it('swaps the gesture rather than listing both', () => {

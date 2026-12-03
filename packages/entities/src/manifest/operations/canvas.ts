@@ -1,4 +1,4 @@
-import type { OperationDefinition, OperationParam } from '@we/backend-shared';
+import type { OperationDefinition, OperationParam, OperationStep } from '@we/backend-shared';
 
 import { callSegment } from '../../operations/ids';
 import { RELATIONS_PARAM, relationSteps } from './records';
@@ -8,18 +8,76 @@ import { RELATIONS_PARAM, relationSteps } from './records';
   a connection is drawn there (an EdgeRoute under the canvas), the connections themselves, and how a
   kind of record is coloured on a canvas or across the space (a TypeStyle).
 
-  What stays with the host: which of several placements a canvas draws (the canvas seed's rule, which
-  the host shares with it), a tree's ranks and its cycle check (pure kernels), an end's title for a
-  connection's key (a read of whatever the end is), what is drawn ahead of a write, and undo.
+  Which of several placements a canvas draws is decided here, by the rule the canvas's reader uses;
+  a connection's key from the ends' titles the template passes. What stays with the host: a tree's
+  ranks and its cycle check (pure kernels, in the graph module's function catalog) and replaying an
+  undo. Placements are leaves, so the operations that make and take them away can be undone.
 */
 
 const canvasChild = (id: string) => ({ id: { $: id }, relation: 'children', entity: 'CollectionBlock' });
+
+/** A canvas's own children: where its placements, routes and styles are. */
+const ON_CANVAS = { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'canvas' } };
+
+/** Every field a placement says about its card, which taking it off keeps for an undo. */
+const PLACEMENT_FIELDS = [
+  'node',
+  'nodeType',
+  'x',
+  'y',
+  'width',
+  'height',
+  'contentScale',
+  'rotation',
+  'z',
+  'color',
+  'cardShape',
+  'rank',
+];
+
+/**
+ * The placement a canvas draws, of `rows` (one card's): a width-less row, written latest, the highest
+ * id among equals, a row saying nothing about when it was written last. `sortBy` is stable and puts
+ * a missing value last either way, so the second sort keeps the first's order among equal stamps.
+ */
+export const drawnPlacement = (rows: string) =>
+  `first(sortBy(sortBy(${rows}.filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))`;
+
+/** Delete every other width-less placement of the card beside the one drawn, as a checked duplicate. */
+const healDuplicates = (rows: string): OperationStep => ({
+  forEach: {
+    in: { $: `${rows}.filter(p, (p.tier ?? '') == '' && p.id != ${drawnPlacement(rows)}.id)` },
+    as: 'duplicate',
+    steps: [
+      {
+        delete: {
+          entity: 'Placement',
+          id: { $: 'duplicate.id' },
+          duplicateOf: { $: `${drawnPlacement(rows)}.id` },
+          same: ['node'],
+          under: ON_CANVAS,
+        },
+      },
+    ],
+  },
+});
 
 /**
  * Where `composeCard` calls `core.createPost` — its first step — as the path a block id derives
  * under (see `postBlockId`). Keep the two together.
  */
 export const COMPOSE_CARD_POST: readonly string[] = ['0', callSegment('core.createPost')];
+
+/**
+ * A connection's dedup key from both ends' titles, which the caller passes, and its label (`label`
+ * read where the expression says): "source → target", and ": label" when there is one. The
+ * `connectionKey` kernel's rule, which the extraction hint asks a model to write too.
+ */
+const KEY = (label: string) =>
+  `trim(sourceTitle ?? '') + ' → ' + trim(targetTitle ?? '') + (trim(${label} ?? '') != '' ? ': ' + trim(${label}) : '')`;
+
+/** Whether the caller passed both ends' titles, without which no key is written. */
+const HAS_TITLES = "trim(sourceTitle ?? '') != '' && trim(targetTitle ?? '') != ''";
 
 const CONNECTION: OperationParam = { type: 'string', required: true, description: 'The Relationship.' };
 
@@ -61,9 +119,16 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
     returns: { $: 'card' },
   },
 
+  /*
+    Where a card sits on a canvas, or how it looks there. The placement the canvas draws is found here,
+    by the rule the canvas's reader uses (`resolvePlacement` in the graph expanders, pinned by the
+    shared `placement-drawn.json`): latest written first, the highest id among equals, rows saying
+    nothing about when they were written last. Any other placement of the card beside it is a
+    duplicate, deleted as one — the run checks it is — so healing them asks nothing.
+  */
   placeCard: {
     description:
-      'Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.',
+      'Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.',
     params: {
       canvas: { type: 'string', required: true, description: 'The canvas.' },
       node: { type: 'string', required: true, description: 'The record the card is.' },
@@ -73,8 +138,6 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
         required: true,
         description: 'Placement fields — x and y, a size, a colour, a rank …',
       },
-      placement: { type: 'string', description: 'The placement the canvas draws for the card, where it has one.' },
-      duplicates: { type: 'list', description: 'Placements of the card the drawn one outranks, to remove.' },
       create: {
         type: 'boolean',
         description: 'Whether a card with no placement may be given one. False for a style, which needs a position.',
@@ -84,33 +147,113 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
       notPlaced: 'Drag this onto the canvas first — how a card looks is saved with where it sits.',
     },
     steps: [
-      { find: { as: 'current', entity: 'Placement', where: { id: { $: 'placement' } } } },
-      { check: { condition: { $: 'count(current) > 0 || create != false' }, error: 'notPlaced' } },
+      { find: { as: 'mine', entity: 'Placement', scope: ON_CANVAS, where: { node: { $: 'node' } } } },
+      healDuplicates('mine'),
+      { check: { condition: { $: `${drawnPlacement('mine')} || create != false` }, error: 'notPlaced' } },
       {
-        forEach: {
-          in: { $: 'duplicates ?? []' },
-          as: 'duplicate',
-          key: { $: 'duplicate' },
-          steps: [{ delete: { entity: 'Placement', id: { $: 'duplicate' } } }],
-        },
-      },
-      {
-        update: { entity: 'Placement', id: { $: 'placement' }, fields: { $: 'fields' } },
-        when: { $: 'count(current) > 0' },
+        update: { entity: 'Placement', id: { $: `${drawnPlacement('mine')}.id` }, fields: { $: 'fields' } },
+        when: { $: drawnPlacement('mine') },
       },
       {
         create: {
           entity: 'Placement',
           fields: { $: 'merge(fields, { nodeType: nodeType, node: node })' },
           parent: canvasChild('canvas'),
+          inverse: true,
         },
-        when: { $: 'count(current) == 0' },
+        when: { $: `!${drawnPlacement('mine')}` },
       },
     ],
     returns: {
-      from: { $: 'count(current) > 0 ? pick(first(current), keys(fields)) : null' },
+      from: { $: `${drawnPlacement('mine')} ? pick(${drawnPlacement('mine')}, keys(fields)) : null` },
       to: { $: 'fields' },
     },
+  },
+
+  /*
+    Several cards moved in one gesture: one read of the canvas, then each card as `placeCard` places
+    one. One invocation, so one undo puts them all back, or none.
+  */
+  placeCards: {
+    description:
+      'Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.',
+    params: {
+      canvas: { type: 'string', required: true, description: 'The canvas.' },
+      cards: {
+        type: 'list',
+        required: true,
+        description: 'Each { node, nodeType, x, y }: the record, its entity, and where it now sits.',
+      },
+    },
+    steps: [
+      { find: { as: 'all', entity: 'Placement', scope: ON_CANVAS, where: { node: { $: 'cards.map(c, c.node)' } } } },
+      {
+        forEach: {
+          in: { $: 'cards' },
+          as: 'card',
+          key: { $: 'card.node' },
+          steps: [
+            healDuplicates('all.filter(p, p.node == card.node)'),
+            {
+              update: {
+                entity: 'Placement',
+                id: { $: `${drawnPlacement('all.filter(p, p.node == card.node)')}.id` },
+                fields: { x: { $: 'card.x' }, y: { $: 'card.y' } },
+              },
+              when: { $: drawnPlacement('all.filter(p, p.node == card.node)') },
+            },
+            {
+              create: {
+                entity: 'Placement',
+                fields: {
+                  nodeType: { $: 'card.nodeType' },
+                  node: { $: 'card.node' },
+                  x: { $: 'card.x' },
+                  y: { $: 'card.y' },
+                },
+                parent: canvasChild('canvas'),
+                inverse: true,
+              },
+              when: { $: `!${drawnPlacement('all.filter(p, p.node == card.node)')}` },
+            },
+          ],
+        },
+      },
+    ],
+  },
+
+  /* How cards look on a canvas — a colour, a shape, a size — for one card or a selection. */
+  styleCards: {
+    description:
+      'Write how cards look on a canvas — a colour, a shape, a size — on the placement the canvas draws for each. A card not on the canvas is refused: how it looks is saved with where it sits.',
+    params: {
+      canvas: { type: 'string', required: true, description: 'The canvas.' },
+      nodes: { type: 'list', required: true, description: 'The records the cards are.' },
+      fields: { type: 'object', required: true, description: 'Placement fields: color, cardShape, width …' },
+    },
+    errors: {
+      notPlaced: 'Drag this onto the canvas first — how a card looks is saved with where it sits.',
+    },
+    steps: [
+      { find: { as: 'all', entity: 'Placement', scope: ON_CANVAS, where: { node: { $: 'nodes' } } } },
+      {
+        forEach: {
+          in: { $: 'nodes' },
+          as: 'node',
+          key: { $: 'node' },
+          steps: [
+            { check: { condition: { $: drawnPlacement('all.filter(p, p.node == node)') }, error: 'notPlaced' } },
+            {
+              update: {
+                entity: 'Placement',
+                id: { $: `${drawnPlacement('all.filter(p, p.node == node)')}.id` },
+                fields: { $: 'fields' },
+              },
+            },
+          ],
+        },
+      },
+    ],
   },
 
   rankCards: {
@@ -137,16 +280,36 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
     ],
   },
 
+  /*
+    Taking cards off a canvas leaves the records alone, and keeps how each card looked so an undo
+    puts it back as it was — unless the card is back on the canvas by then.
+  */
   clearPlacements: {
-    description: 'Take a card off a canvas: every placement it has there, so no duplicate puts it back.',
-    params: { placements: { type: 'list', required: true, description: 'The placements’ ids.' } },
+    description:
+      'Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.',
+    params: {
+      canvas: { type: 'string', required: true, description: 'The canvas.' },
+      nodes: { type: 'list', required: true, description: 'The records the cards are.' },
+    },
     steps: [
+      { find: { as: 'all', entity: 'Placement', scope: ON_CANVAS, where: { node: { $: 'nodes' } } } },
       {
         forEach: {
-          in: { $: 'placements' },
+          in: { $: 'all' },
           as: 'placement',
-          key: { $: 'placement' },
-          steps: [{ delete: { entity: 'Placement', id: { $: 'placement' } } }],
+          steps: [
+            {
+              delete: {
+                entity: 'Placement',
+                id: { $: 'placement.id' },
+                inverse: {
+                  fields: PLACEMENT_FIELDS,
+                  parent: canvasChild('canvas'),
+                  unless: { node: { $: 'placement.node' } },
+                },
+              },
+            },
+          ],
         },
       },
     ],
@@ -190,7 +353,8 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
       sourceType: { type: 'string', description: 'Its entity.' },
       target: { type: 'string', required: true, description: 'The record it runs to.' },
       targetType: { type: 'string', description: 'Its entity.' },
-      key: { type: 'string', description: 'The connection’s dedup key, from both ends’ titles and its label.' },
+      sourceTitle: { type: 'string', description: 'How the source is titled, for the connection’s key.' },
+      targetTitle: { type: 'string', description: 'How the target is titled, for the connection’s key.' },
       kind: { type: 'string', description: 'The RelationshipType it is one of.' },
       fields: { type: 'object', description: 'Anything else it says — a label, a description.' },
       home: { type: 'string', description: 'A collection to make it inside.' },
@@ -202,7 +366,7 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
           as: 'housed',
           entity: 'Relationship',
           fields: {
-            $: 'merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: key, relationshipTypeId: kind, source: source, target: target })',
+            $: `merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: ${HAS_TITLES} ? ${KEY('fields.label')} : null, relationshipTypeId: kind, source: source, target: target })`,
           },
           parent: { id: { $: 'home' }, relation: 'children', entity: 'CollectionBlock' },
         },
@@ -213,7 +377,7 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
           as: 'loose',
           entity: 'Relationship',
           fields: {
-            $: 'merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: key, relationshipTypeId: kind, source: source, target: target })',
+            $: `merge(fields ?? {}, { sourceType: sourceType, targetType: targetType, connection: ${HAS_TITLES} ? ${KEY('fields.label')} : null, relationshipTypeId: kind, source: source, target: target })`,
           },
         },
         when: { $: '!home' },
@@ -231,7 +395,8 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
       end: { type: 'string', required: true, description: 'source or target.' },
       node: { type: 'string', required: true, description: 'The record the end moves to.' },
       nodeType: { type: 'string', required: true, description: 'Its entity.' },
-      key: { type: 'string', description: 'The connection’s key with the end moved.' },
+      sourceTitle: { type: 'string', description: 'How the source is titled once the end has moved.' },
+      targetTitle: { type: 'string', description: 'How the target is titled once the end has moved.' },
     },
     steps: [
       { find: { as: 'found', entity: 'Relationship', where: { id: { $: 'connection' } }, one: true } },
@@ -240,27 +405,31 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
           entity: 'Relationship',
           id: { $: 'connection' },
           fields: {
-            $: "merge(end == 'source' ? { sourceType: nodeType, source: node } : { targetType: nodeType, target: node }, key ? { connection: key } : {})",
+            $: `merge(end == 'source' ? { sourceType: nodeType, source: node } : { targetType: nodeType, target: node }, ${HAS_TITLES} ? { connection: ${KEY('found.label')} } : {})`,
           },
         },
       },
     ],
   },
 
+  /*
+    Not destructive, so a drag out of a tree asks nothing: the run deletes the connection only while it
+    holds nothing at all — no reply, no reaction, nothing it was part of — and otherwise fails with
+    precondition `answered`, which is the caller's cue to ask before deleting it (`core.deleteRecords`).
+  */
   detachConnection: {
     description:
-      'Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.',
+      'Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.',
     params: { connection: CONNECTION },
-    errors: { discussed: 'People have discussed that connection. Select the line itself to remove it.' },
     steps: [
       { find: { as: 'found', entity: 'Relationship', where: { id: { $: 'connection' } }, one: true } },
       {
-        check: {
-          condition: { $: 'count(found.responses) == 0 && count(found.signals) == 0' },
-          error: 'discussed',
+        delete: {
+          entity: 'Relationship',
+          id: { $: 'connection' },
+          unanswered: ['responses', 'thread', 'runs', 'signals', 'participants', 'mentions'],
         },
       },
-      { delete: { entity: 'Relationship', id: { $: 'connection' } } },
     ],
   },
 
@@ -268,13 +437,18 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
     description: 'Bring a connection’s dedup key back in line with its ends’ titles and its label.',
     params: {
       connection: CONNECTION,
-      key: { type: 'string', required: true, description: 'The key as it should read.' },
+      sourceTitle: { type: 'string', required: true, description: 'How the source is titled.' },
+      targetTitle: { type: 'string', required: true, description: 'How the target is titled.' },
     },
     steps: [
       { find: { as: 'found', entity: 'Relationship', where: { id: { $: 'connection' } } } },
       {
-        update: { entity: 'Relationship', id: { $: 'connection' }, fields: { connection: { $: 'key' } } },
-        when: { $: 'count(found) > 0 && first(found).connection != key' },
+        update: {
+          entity: 'Relationship',
+          id: { $: 'connection' },
+          fields: { connection: { $: KEY('first(found).label') } },
+        },
+        when: { $: `count(found) > 0 && first(found).connection != ${KEY('first(found).label')}` },
       },
     ],
   },

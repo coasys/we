@@ -1563,18 +1563,6 @@
       "group": "content",
       "kind": "action"
     },
-    "recordStore.placeOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.dragOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.removeFromCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
     "recordStore.deleteRecords": {
       "group": "content",
       "kind": "action",
@@ -1592,10 +1580,6 @@
       "group": "content",
       "kind": "state"
     },
-    "recordStore.resizeOnCanvas": {
-      "group": "content",
-      "kind": "action"
-    },
     "recordStore.anchorOnCanvas": {
       "group": "content",
       "kind": "action"
@@ -1609,15 +1593,6 @@
       "kind": "action"
     },
     "recordStore.arrangeOnTree": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.previewCardStyle": {
-      "group": "content",
-      "kind": "action",
-      "ambient": true
-    },
-    "recordStore.setCardStyle": {
       "group": "content",
       "kind": "action"
     },
@@ -2680,6 +2655,30 @@
     "interpretationStore.dismissSettled": {
       "wiring": true
     },
+    "historyStore.of": {
+      "group": "content",
+      "kind": "state"
+    },
+    "historyStore.undo": {
+      "group": "content",
+      "kind": "action"
+    },
+    "historyStore.redo": {
+      "group": "content",
+      "kind": "action"
+    },
+    "historyStore.fullKey": {
+      "wiring": true
+    },
+    "historyStore.scope": {
+      "wiring": true
+    },
+    "historyStore.recorder": {
+      "wiring": true
+    },
+    "historyStore.clearAll": {
+      "wiring": true
+    },
     "clockStore.clocks": {
       "group": "view-state",
       "kind": "state"
@@ -3162,6 +3161,9 @@
         "loadHistory"
       ]
     },
+    "history": {
+      "historyStore": ["of", "undo", "redo"]
+    },
     "shell": {
       "shellStore": [
         "activeView",
@@ -3199,8 +3201,7 @@
     },
     "core.clearPlacements": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
     },
     "core.colorCanvasType": {
       "group": "space-settings",
@@ -3262,8 +3263,7 @@
     },
     "core.detachConnection": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
     },
     "core.editRecord": {
       "group": "content",
@@ -3297,8 +3297,11 @@
     },
     "core.placeCard": {
       "group": "content",
-      "chosen": [],
-      "destructive": true
+      "chosen": []
+    },
+    "core.placeCards": {
+      "group": "content",
+      "chosen": []
     },
     "core.rankCards": {
       "group": "content",
@@ -3444,6 +3447,10 @@
     },
     "core.setWorkflowArchived": {
       "group": "space-settings",
+      "chosen": []
+    },
+    "core.styleCards": {
+      "group": "content",
       "chosen": []
     },
     "core.thread": {

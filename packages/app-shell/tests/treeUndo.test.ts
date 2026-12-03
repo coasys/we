@@ -291,7 +291,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const connect = () =>
       testOperations.invoke(
         'core.connectRecords',
-        { source: 'a', sourceType: 'Card', target: 'x', targetType: 'Card', key: 'a → x' },
+        { source: 'a', sourceType: 'Card', target: 'x', targetType: 'Card', sourceTitle: 'a', targetTitle: 'x' },
         { dataset: handle, invoker: 'did:key:z6Mk' },
       );
     const waitForPrediction = async () => {

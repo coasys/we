@@ -1402,6 +1402,50 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     ],
   },
   {
+    id: 'history',
+    namespace: 'history',
+    version: '0.1.0',
+    title: 'History',
+    description:
+      'Undo and redo by key, of this person’s own acts. A template records an act by invoking an operation with `{ history: key }` (and `label`, and `coalesce` for acts that are one, such as the steps of a drag), and the host remembers what undoes it: each write the run made, guarded by what it left. An undo is a new write of this person’s own, judged as the same writes made by hand would be, never a rollback of anybody else’s. It is replayed whole or not at all: where anything it would put back has changed since, nothing is written, the person is told, and nothing older is undone on that press. A key is the template’s own (`canvas:<id>`): another template cannot read or press it, and it is kept per space. A run that deletes something it cannot make again clears its key. Nothing here can replay an arbitrary set of writes; the host only ever replays what a run of this person’s recorded.',
+    members: [
+      {
+        path: 'history.of',
+        kind: 'state',
+        group: 'content',
+        shape: 'Record<string, { canUndo: boolean, canRedo: boolean, undoLabel: string, redoLabel: string }>',
+        description:
+          'Each of this template’s keys holding anything, by the key it was recorded under: whether a press of undo or redo there would do something, and the label of the act it would undo or redo. A key holding nothing is absent, so read `history.of[key].canUndo ?? false`. Somebody else’s writes never change it.',
+        events: ['history'],
+        freshness: { own: 'held', peers: 'live' },
+      },
+      {
+        path: 'history.undo',
+        kind: 'action',
+        group: 'content',
+        args: [{ name: 'key', type: 'string' }],
+        description:
+          'Puts back this person’s latest act under `key`, whole. Where it no longer applies as a whole it is dropped, the person is told, and nothing else is undone.',
+        events: ['history'],
+      },
+      {
+        path: 'history.redo',
+        kind: 'action',
+        group: 'content',
+        args: [{ name: 'key', type: 'string' }],
+        description: 'Does again the latest act undone under `key`, whole, or drops it as undo does.',
+        events: ['history'],
+      },
+    ],
+    events: [
+      {
+        name: 'history',
+        changes: ['history.of'],
+        description: 'An act was recorded, undone, redone, dropped or forgotten under one of the template’s keys.',
+      },
+    ],
+  },
+  {
     id: 'shell',
     namespace: 'shell',
     version: '0.2.0',

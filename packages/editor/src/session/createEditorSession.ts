@@ -18,17 +18,16 @@
 import { countedPatches, prepareTemplateRequest, runEditSession } from '@we/agent-tools';
 import type { ConversationTurn, LanguageModelStatus } from '@we/backend-shared';
 import { AgentUnavailableError } from '@we/backend-shared';
+import { createHistories, type KeyedEntry } from '@we/history';
 import type { ReactivityPort } from '@we/reactivity';
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { sameTemplateContent, setLocalWarningSink, TEMPLATE_SCHEMA_VERSION } from '@we/schema-shared';
 
-import type { ChatMessage, ChatSummary, EditorEditingTheme, EditorSession, EditorSessionHost } from '../hostTypes';
+import type { ChatMessage, ChatSummary, EditorSession, EditorSessionHost } from '../hostTypes';
 import { deepClone } from '../utils';
 import { agentTurns } from './agentTurns';
 import { isEditorChord, pressEditorChord } from './editorChord';
 import { createThemeDraft } from './themeDraft';
-
-type HistoryEntry = { type: 'template'; snapshot: TemplateSchema } | { type: 'theme'; snapshot: EditorEditingTheme };
 
 type Accessor<T> = () => T;
 
@@ -126,13 +125,13 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   const [themePanelOpen, setThemePanelOpen] = flag(false);
   // Open by default when entering visual mode.
   const [visualPanelOpen, setVisualPanelOpen] = flag(true);
-  // --- Undo / redo ---
-  const undoSignal = reactivity.signal<HistoryEntry[]>([]);
-  const redoSignal = reactivity.signal<HistoryEntry[]>([]);
-  const [undoStack, setUndoStack] = undoSignal;
-  const [redoStack, setRedoStack] = redoSignal;
-  const changeUndo = change(undoSignal);
-  const changeRedo = change(redoSignal);
+  /*
+    Undo / redo: a stack per key, kept for the session. The template being edited is one key, kept
+    across switches so coming back to a template finds its undo; the theme being edited is another,
+    but only a theme this person owns — a whole-snapshot swap of a theme others edit too could put
+    back their change as well as one's own. One press undoes whichever key's act was latest.
+  */
+  const histories = createHistories(reactivity.signal);
   // --- Picker ---
   const [pickerOpen, setPickerOpen] = flag(false);
   const [pickerAction, setPickerAction] = flag<'fork' | 'fresh'>('fork');
@@ -142,28 +141,20 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   const [isEditingTemplate, setIsEditingTemplate] = flag(false);
   const [editAction, setEditAction] = flag<'edit' | 'fork' | 'fresh' | null>(null);
 
-  const MAX_UNDO = 50;
-
   /*
-    The theme being edited. Its history joins the one stack: an entry when a run of its edits is
-    saved, and every theme entry dropped when a new draft opens or the session ends.
+    The theme being edited. A run of its edits makes an entry under the theme's own key when it is
+    saved; a theme's key is kept when another draft opens, as a template's is when another is edited.
   */
   const theme = createThemeDraft(reactivity, host.theme, {
     entry: (snapshot) => {
-      batch(() => {
-        changeUndo((prev) => {
-          const next = [...prev, { type: 'theme' as const, snapshot }];
-          return next.length > MAX_UNDO ? next.slice(-MAX_UNDO) : next;
-        });
-        setRedoStack([]);
-      });
+      const key = untrack(themeKey);
+      if (key)
+        histories.push(
+          key,
+          swapEntry('theme', snapshot, () => untrack(theme.editingTheme), theme.applySnapshot),
+        );
     },
-    clear: () => {
-      batch(() => {
-        changeUndo((prev) => prev.filter((e) => e.type !== 'theme'));
-        changeRedo((prev) => prev.filter((e) => e.type !== 'theme'));
-      });
-    },
+    clear: () => {},
   });
 
   /*
@@ -220,21 +211,63 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   const templateIcon = () => edit.template().meta?.icon || 'cube';
   const isReadOnly = () => edit.isBuiltIn();
 
-  // --- Unified Undo / Redo (covers template and theme edits in chronological order) ---
-  const stackCache = new Map<string, { undo: HistoryEntry[]; redo: HistoryEntry[] }>();
-  let prevTemplateId: string | undefined;
-  const canUndo: Accessor<boolean> = () => undoStack().length > 0;
-  const canRedo: Accessor<boolean> = () => redoStack().length > 0;
+  // --- Undo / redo, over the template's key and the owned theme's, in the order the acts were made ---
+  const templateKey = () => `template:${edit.key() ?? ''}`;
+  /** The theme being edited's key, where this person owns it; none for a theme others edit too. */
+  const themeKey = (): string | undefined => {
+    const editing = theme.editingTheme();
+    return editing && host.theme.owned(editing.id) ? `theme:${editing.id}` : undefined;
+  };
+  const keys = () => [templateKey(), themeKey()].filter((key): key is string => !!key);
+  const canUndo: Accessor<boolean> = () => keys().some((key) => histories.state(key).canUndo);
+  const canRedo: Accessor<boolean> = () => keys().some((key) => histories.state(key).canRedo);
+  const undoHint: Accessor<string> = () =>
+    theme.editingTheme() && !themeKey()
+      ? 'Undo — this theme’s own edits are not undone here: others edit it too'
+      : 'Undo';
+
+  /**
+   * An entry swapping a whole snapshot in: what is there now goes into the entry as it goes back to
+   * what the entry held, so the same swap is the undo and the redo.
+   */
+  function swapEntry<T>(
+    kind: 'template' | 'theme',
+    snapshot: T,
+    now: () => T | null | undefined,
+    apply: (snapshot: T) => Promise<void> | void,
+  ): KeyedEntry {
+    let held = snapshot;
+    const swap = async () => {
+      const current = now();
+      if (current == null) return false;
+      const going = held;
+      held = deepClone(current);
+      await apply(going);
+      return true;
+    };
+    return {
+      label: kind === 'template' ? 'edit' : 'theme edit',
+      undo: swap,
+      redo: swap,
+      size: JSON.stringify(snapshot).length,
+    };
+  }
+
+  /** Put a template snapshot on screen, and keep it. */
+  async function applyTemplate(snapshot: TemplateSchema): Promise<void> {
+    edit.update(snapshot);
+    try {
+      await edit.persist();
+    } catch {
+      /* key may already exist */
+    }
+  }
 
   function pushSnapshot() {
-    const current = deepClone(untrack(edit.template));
-    batch(() => {
-      changeUndo((prev) => {
-        const next = [...prev, { type: 'template' as const, snapshot: current }];
-        return next.length > MAX_UNDO ? next.slice(next.length - MAX_UNDO) : next;
-      });
-      setRedoStack([]);
-    });
+    histories.push(
+      untrack(templateKey),
+      swapEntry('template', deepClone(untrack(edit.template)), () => untrack(edit.template), applyTemplate),
+    );
   }
 
   /** See `commitEdit` on the interface. A built-in has nothing to save into, and no session opens on one. */
@@ -243,43 +276,14 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     await edit.persist();
   }
 
-  /**
-   * Take the newest entry off one stack, put what is there now on the other, and go back to the
-   * entry. Undo and redo are this with the stacks swapped.
-   */
-  async function stepHistory(
-    from: Accessor<HistoryEntry[]>,
-    changeFrom: (next: (now: HistoryEntry[]) => HistoryEntry[]) => void,
-    changeTo: (next: (now: HistoryEntry[]) => HistoryEntry[]) => void,
-  ) {
-    const stack = untrack(from);
-    if (stack.length === 0) return;
-    const entry = stack[stack.length - 1];
-
-    if (entry.type === 'template') {
-      const now = deepClone(untrack(edit.template));
-      batch(() => {
-        changeFrom((prev) => prev.slice(0, -1));
-        changeTo((prev) => [...prev, { type: 'template' as const, snapshot: now }]);
-      });
-      edit.update(entry.snapshot);
-      try {
-        await edit.persist();
-      } catch {
-        /* key may already exist */
-      }
-    } else {
-      const current = untrack(theme.editingTheme);
-      batch(() => {
-        changeFrom((prev) => prev.slice(0, -1));
-        if (current) changeTo((prev) => [...prev, { type: 'theme' as const, snapshot: { ...current } }]);
-      });
-      await theme.applySnapshot(entry.snapshot);
-    }
+  /** One press: whichever of the keys holds the latest act in that direction. */
+  async function step(direction: 'undo' | 'redo'): Promise<void> {
+    const key = histories.latest(untrack(keys), direction);
+    if (key) await histories[direction](key);
   }
 
-  const undo = () => stepHistory(undoStack, changeUndo, changeRedo);
-  const redo = () => stepHistory(redoStack, changeRedo, changeUndo);
+  const undo = () => step('undo');
+  const redo = () => step('redo');
 
   // An app is the agent's own, whatever space is open, so forking one never asks where to put it.
   const pickerShowDestination = () => !!host.currentSpace() && edit.target().kind !== 'app';
@@ -1088,30 +1092,6 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     untrack(() => void loadSessionsForTemplate(templateId!));
   });
 
-  // Save/restore undo/redo stacks per edited template — keyed with its origin, see `EditTargetPort.key`.
-  // Only template entries are kept — theme entries become stale after a switch.
-  effect(() => {
-    const newId = edit.key();
-    untrack(() => {
-      if (newId === prevTemplateId) return;
-      if (prevTemplateId) {
-        const undoEntries = undoStack().filter((e) => e.type === 'template');
-        const redoEntries = redoStack().filter((e) => e.type === 'template');
-        if (undoEntries.length || redoEntries.length) {
-          stackCache.set(prevTemplateId, { undo: undoEntries, redo: redoEntries });
-        } else {
-          stackCache.delete(prevTemplateId);
-        }
-      }
-      const cached = newId ? stackCache.get(newId) : undefined;
-      batch(() => {
-        setUndoStack(cached?.undo ?? []);
-        setRedoStack(cached?.redo ?? []);
-      });
-      prevTemplateId = newId;
-    });
-  });
-
   /*
     The template being edited can change under the session: somebody saved it elsewhere, and the
     host put their version on screen. Every template snapshot in the history predates that, so an
@@ -1126,12 +1106,7 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
         edit.target().kind === 'screen' &&
         edit.template().id === template.id &&
         !!edit.template()._fromSpace === !!template._fromSpace,
-      replaced: () => {
-        batch(() => {
-          changeUndo((prev) => prev.filter((entry) => entry.type !== 'template'));
-          changeRedo((prev) => prev.filter((entry) => entry.type !== 'template'));
-        });
-      },
+      replaced: () => histories.clear(untrack(templateKey)),
     }),
   );
 
@@ -1172,6 +1147,7 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
 
     // Undo / Redo
     canUndo,
+    undoHint,
     canRedo,
     undo,
     redo,

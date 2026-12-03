@@ -140,6 +140,8 @@ export interface EditorSession {
   onSchemaEdit: (json: string) => void;
   canUndo: () => boolean;
   canRedo: () => boolean;
+  /** What the undo button says: why a theme's own edits are not undone, where others edit it too. */
+  undoHint: () => string;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
   pushSnapshot: () => void;

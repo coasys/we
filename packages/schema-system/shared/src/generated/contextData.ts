@@ -1293,7 +1293,7 @@ export const contextData: ContextData = {
         { name: 'onSelectionChange', type: '((ids: string[]) => void)', optional: true },
         {
           name: 'onNodeDragEnd',
-          type: '((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void)',
+          type: '((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; cards: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void)',
           optional: true,
         },
         {
@@ -2617,6 +2617,13 @@ export const contextData: ContextData = {
       needsArgs: ['start', 'move', 'withdraw', 'loadHistory'],
     },
     {
+      name: 'history',
+      state: { of: { type: 'object' } },
+      actions: ['undo', 'redo'],
+      homes: { of: 'historyStore', undo: 'historyStore', redo: 'historyStore' },
+      needsArgs: ['undo', 'redo'],
+    },
+    {
       name: 'shell',
       state: {
         spaces: {
@@ -2880,6 +2887,7 @@ export const contextData: ContextData = {
       ambient: ['startFork', 'startFresh', 'cancelPicker'],
       needsArgs: ['confirmPicker'],
     },
+    { name: 'historyStore', state: {}, actions: [] },
     {
       name: 'identityStore',
       state: {
@@ -2946,23 +2954,17 @@ export const contextData: ContextData = {
       name: 'recordStore',
       state: { canvasHistory: { type: 'object' } },
       actions: [
-        'placeOnCanvas',
-        'dragOnCanvas',
         'dropOnCanvas',
         'bringIn',
         'updateRecordField',
         'rekeyConnection',
-        'removeFromCanvas',
         'deleteRecords',
         'undoCanvas',
         'redoCanvas',
-        'resizeOnCanvas',
         'anchorOnCanvas',
         'rerouteOnCanvas',
         'retargetOnCanvas',
         'arrangeOnTree',
-        'setCardStyle',
-        'previewCardStyle',
         'setTypeColor',
         'setSpaceTypeColor',
         'createCardOnCanvas',
@@ -2974,42 +2976,29 @@ export const contextData: ContextData = {
         canvasHistory: 'content',
         createCardOnCanvas: 'content',
         deleteRecords: 'content',
-        dragOnCanvas: 'content',
         dropOnCanvas: 'content',
-        placeOnCanvas: 'content',
-        previewCardStyle: 'content',
         redoCanvas: 'content',
         rekeyConnection: 'content',
-        removeFromCanvas: 'content',
         rerouteOnCanvas: 'content',
-        resizeOnCanvas: 'content',
         retargetOnCanvas: 'content',
-        setCardStyle: 'content',
         setSpaceTypeColor: 'content',
         setTypeColor: 'content',
         undoCanvas: 'content',
         updateRecordField: 'content',
       },
-      ambient: ['previewCardStyle'],
       destructive: ['deleteRecords'],
       needsArgs: [
-        'placeOnCanvas',
-        'dragOnCanvas',
         'dropOnCanvas',
         'bringIn',
         'updateRecordField',
         'rekeyConnection',
-        'removeFromCanvas',
         'deleteRecords',
         'undoCanvas',
         'redoCanvas',
-        'resizeOnCanvas',
         'anchorOnCanvas',
         'rerouteOnCanvas',
         'retargetOnCanvas',
         'arrangeOnTree',
-        'setCardStyle',
-        'previewCardStyle',
         'setTypeColor',
         'setSpaceTypeColor',
         'createCardOnCanvas',
@@ -5519,10 +5508,14 @@ export const contextData: ContextData = {
     },
     {
       name: 'core.clearPlacements',
-      description: 'Take a card off a canvas: every placement it has there, so no duplicate puts it back.',
-      params: { placements: { type: 'list', required: true, description: 'The placements’ ids.' } },
+      description:
+        'Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.',
+      params: {
+        canvas: { type: 'string', required: true, description: 'The canvas.' },
+        nodes: { type: 'list', required: true, description: 'The records the cards are.' },
+      },
       returns: false,
-      effects: { entities: { Placement: ['delete'] }, categories: {}, bulk: true, destructive: true },
+      effects: { entities: { Placement: ['deleteRestorable'] }, categories: {}, bulk: true, destructive: false },
     },
     {
       name: 'core.colorCanvasType',
@@ -5594,7 +5587,8 @@ export const contextData: ContextData = {
         sourceType: { type: 'string', description: 'Its entity.' },
         target: { type: 'string', required: true, description: 'The record it runs to.' },
         targetType: { type: 'string', description: 'Its entity.' },
-        key: { type: 'string', description: 'The connection’s dedup key, from both ends’ titles and its label.' },
+        sourceTitle: { type: 'string', description: 'How the source is titled, for the connection’s key.' },
+        targetTitle: { type: 'string', description: 'How the target is titled, for the connection’s key.' },
         kind: { type: 'string', description: 'The RelationshipType it is one of.' },
         fields: { type: 'object', description: 'Anything else it says — a label, a description.' },
         home: { type: 'string', description: 'A collection to make it inside.' },
@@ -5855,10 +5849,10 @@ export const contextData: ContextData = {
     {
       name: 'core.detachConnection',
       description:
-        'Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.',
+        'Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.',
       params: { connection: { type: 'string', required: true, description: 'The Relationship.' } },
       returns: false,
-      effects: { entities: { Relationship: ['delete'] }, categories: {}, bulk: false, destructive: true },
+      effects: { entities: { Relationship: ['detach'] }, categories: {}, bulk: false, destructive: false },
     },
     {
       name: 'core.editRecord',
@@ -5976,7 +5970,7 @@ export const contextData: ContextData = {
     {
       name: 'core.placeCard',
       description:
-        'Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.',
+        'Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.',
       params: {
         canvas: { type: 'string', required: true, description: 'The canvas.' },
         node: { type: 'string', required: true, description: 'The record the card is.' },
@@ -5986,8 +5980,6 @@ export const contextData: ContextData = {
           required: true,
           description: 'Placement fields — x and y, a size, a colour, a rank …',
         },
-        placement: { type: 'string', description: 'The placement the canvas draws for the card, where it has one.' },
-        duplicates: { type: 'list', description: 'Placements of the card the drawn one outranks, to remove.' },
         create: {
           type: 'boolean',
           description: 'Whether a card with no placement may be given one. False for a style, which needs a position.',
@@ -5995,10 +5987,30 @@ export const contextData: ContextData = {
       },
       returns: true,
       effects: {
-        entities: { CollectionBlock: ['add:children'], Placement: ['create', 'delete', 'edit'] },
+        entities: { CollectionBlock: ['add:children'], Placement: ['create', 'deleteDuplicate', 'edit'] },
         categories: {},
         bulk: true,
-        destructive: true,
+        destructive: false,
+      },
+    },
+    {
+      name: 'core.placeCards',
+      description:
+        'Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.',
+      params: {
+        canvas: { type: 'string', required: true, description: 'The canvas.' },
+        cards: {
+          type: 'list',
+          required: true,
+          description: 'Each { node, nodeType, x, y }: the record, its entity, and where it now sits.',
+        },
+      },
+      returns: false,
+      effects: {
+        entities: { CollectionBlock: ['add:children'], Placement: ['create', 'deleteDuplicate', 'edit'] },
+        categories: {},
+        bulk: true,
+        destructive: false,
       },
     },
     {
@@ -6020,7 +6032,8 @@ export const contextData: ContextData = {
       description: 'Bring a connection’s dedup key back in line with its ends’ titles and its label.',
       params: {
         connection: { type: 'string', required: true, description: 'The Relationship.' },
-        key: { type: 'string', required: true, description: 'The key as it should read.' },
+        sourceTitle: { type: 'string', required: true, description: 'How the source is titled.' },
+        targetTitle: { type: 'string', required: true, description: 'How the target is titled.' },
       },
       returns: false,
       effects: { entities: { Relationship: ['edit'] }, categories: {}, bulk: false, destructive: false },
@@ -6146,7 +6159,8 @@ export const contextData: ContextData = {
         end: { type: 'string', required: true, description: 'source or target.' },
         node: { type: 'string', required: true, description: 'The record the end moves to.' },
         nodeType: { type: 'string', required: true, description: 'Its entity.' },
-        key: { type: 'string', description: 'The connection’s key with the end moved.' },
+        sourceTitle: { type: 'string', description: 'How the source is titled once the end has moved.' },
+        targetTitle: { type: 'string', description: 'How the target is titled once the end has moved.' },
       },
       returns: false,
       effects: { entities: { Relationship: ['edit'] }, categories: {}, bulk: false, destructive: false },
@@ -6467,6 +6481,18 @@ export const contextData: ContextData = {
       },
       returns: true,
       effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
+      name: 'core.styleCards',
+      description:
+        'Write how cards look on a canvas — a colour, a shape, a size — on the placement the canvas draws for each. A card not on the canvas is refused: how it looks is saved with where it sits.',
+      params: {
+        canvas: { type: 'string', required: true, description: 'The canvas.' },
+        nodes: { type: 'list', required: true, description: 'The records the cards are.' },
+        fields: { type: 'object', required: true, description: 'Placement fields: color, cardShape, width …' },
+      },
+      returns: false,
+      effects: { entities: { Placement: ['edit'] }, categories: {}, bulk: true, destructive: false },
     },
     {
       name: 'core.thread',

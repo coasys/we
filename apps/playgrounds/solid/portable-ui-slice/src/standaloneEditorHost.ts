@@ -104,6 +104,7 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       },
       canUndo: () => false,
       canRedo: () => false,
+      undoHint: () => '',
       undo: async () => {},
       redo: async () => {},
       pushSnapshot: () => {},

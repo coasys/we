@@ -29,7 +29,8 @@ export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
     | 'vocabulary'
     | 'entities'
     | 'workflows'
-    | 'shell';
+    | 'shell'
+    | 'history';
   /** What the case shows, in a sentence. */
   note: string;
 }
@@ -357,6 +358,11 @@ const WITH_APP: ContractWorld = {
 };
 
 /** The worlds the cases start from, by name. */
+/** The canvas world's canvas and the placements of its two cards. */
+const CANVAS = 'urn:example:canvas';
+const CARD_A = 'urn:example:placement-a';
+const CARD_B = 'urn:example:placement-b';
+
 export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
   community: COMMUNITY,
   // Two people who each write from two devices: the viewing person, and Ada, who is muted by the DID
@@ -431,6 +437,31 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
       { entity: 'AgentSettings', id: 'urn:example:settings', fields: { currentTemplateId: 'default' } },
     ],
   },
+  // A canvas in the garden with two cards placed on it, for what undo puts back.
+  canvas: {
+    ...COMMUNITY,
+    spaces: COMMUNITY.spaces!.map((one) =>
+      one.id === 'garden'
+        ? {
+            ...one,
+            records: [
+              ...(one.records ?? []),
+              { entity: 'CollectionBlock', id: CANVAS, fields: { kind: 'canvas', title: 'Plan' } },
+              {
+                entity: 'Placement',
+                id: CARD_A,
+                fields: { node: 'urn:example:a', nodeType: 'CollectionBlock', x: 0, y: 0 },
+              },
+              {
+                entity: 'Placement',
+                id: CARD_B,
+                fields: { node: 'urn:example:b', nodeType: 'CollectionBlock', x: 0, y: 0 },
+              },
+            ],
+          }
+        : one,
+    ),
+  },
   // The same, with a state that asks two people to agree: the host keeps a workflow of its states too.
   'task-flow': withWorkflows(
     withVocabulary(null, [
@@ -440,6 +471,15 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
     ]),
   ),
 };
+
+/** Move a card on the canvas world's canvas, remembered under its key. */
+const move = (placement: string, x: number, label: string) => ({
+  action: 'ops.core.editRecord',
+  args: [
+    { entity: 'Placement', id: placement, fields: { x } },
+    { history: `canvas:${CANVAS}`, label },
+  ],
+});
 
 type Shape = Omit<ContractCase, 'world'> & { world?: string };
 const c = (shape: Shape): ContractCase => ({ world: 'community', ...shape });
@@ -1750,6 +1790,83 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['appearance.themeMode'],
     action: 'appearance.setThemeMode',
     args: ['dark'],
+  }),
+
+  // ── history ───────────────────────────────────────────────────────────────
+  c({
+    id: 'history.undo-move',
+    contract: 'history',
+    note: 'Undoing a card moved under the canvas’s key: the move can be redone, and nothing is left to undo.',
+    world: 'canvas',
+    address: '/space/garden',
+    setup: [move(CARD_A, 40, 'move card')],
+    observe: ['history.of'],
+    action: 'history.undo',
+    args: [`canvas:${CANVAS}`],
+  }),
+  c({
+    id: 'history.undo-skips-whole-entry-on-peer-change',
+    contract: 'history',
+    note: 'Two cards moved as one act, and somebody moves one of them since: undo drops the whole act, puts nothing back, and leaves the act before it where it was.',
+    world: 'canvas',
+    address: '/space/garden',
+    setup: [
+      move(CARD_B, 10, 'move card'),
+      {
+        action: 'ops.core.rankCards',
+        args: [
+          {
+            ranks: [
+              { placement: CARD_A, rank: 1 },
+              { placement: CARD_B, rank: 2 },
+            ],
+          },
+          { history: `canvas:${CANVAS}`, label: 'arrange 2 cards' },
+        ],
+      },
+    ],
+    peer: {
+      as: ADA,
+      space: 'garden',
+      action: 'ops.core.editRecord',
+      args: [{ entity: 'Placement', id: CARD_A, fields: { rank: 5 } }],
+    },
+    observe: ['history.of'],
+    action: 'history.undo',
+    args: [`canvas:${CANVAS}`],
+  }),
+  c({
+    id: 'history.redo-after-undo',
+    contract: 'history',
+    note: 'Redoing what was just undone: it can be undone again.',
+    world: 'canvas',
+    address: '/space/garden',
+    setup: [move(CARD_A, 40, 'move card'), { action: 'history.undo', args: [`canvas:${CANVAS}`] }],
+    observe: ['history.of'],
+    action: 'history.redo',
+    args: [`canvas:${CANVAS}`],
+  }),
+  c({
+    id: 'history.delete-clears',
+    contract: 'history',
+    note: 'A delete under the key that nothing can put back forgets the key: an older act may name what is gone.',
+    world: 'canvas',
+    address: '/space/garden',
+    setup: [move(CARD_A, 40, 'move card')],
+    observe: ['history.of'],
+    action: 'ops.core.deleteRecords',
+    args: [{ records: [{ entity: 'Placement', id: CARD_B }] }, { history: `canvas:${CANVAS}` }],
+  }),
+  c({
+    id: 'history.keys-are-per-template',
+    contract: 'history',
+    note: 'Another template on screen in the same space reads none of the first one’s keys.',
+    world: 'canvas',
+    address: '/space/garden',
+    setup: [move(CARD_A, 40, 'move card')],
+    observe: ['history.of'],
+    action: 'appearance.switchTemplate',
+    args: [{ $read: ['appearance.switcherGroups', 0, 'items', 0, 'id'] }],
   }),
 ];
 

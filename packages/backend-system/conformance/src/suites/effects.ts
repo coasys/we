@@ -210,6 +210,31 @@ const SUITE_CASES: EffectCase[] = [
       ]),
     },
   },
+  {
+    id: 'effects.delete-restorable',
+    note: 'a delete keeping what makes the record again is deleteRestorable, and not destructive',
+    operation: op([{ delete: { entity: 'Reaction', id, inverse: { fields: ['value'] } } }]),
+  },
+  {
+    id: 'effects.delete-duplicate',
+    note: 'a delete of a checked duplicate is deleteDuplicate, and not destructive',
+    operation: op([
+      {
+        delete: {
+          entity: 'Item',
+          id,
+          duplicateOf: { $: 'card' },
+          same: ['kind'],
+          under: { anchor: 'Item', via: 'contents', anchorId: { $: 'card' } },
+        },
+      },
+    ]),
+  },
+  {
+    id: 'effects.detach',
+    note: 'a delete of a record checked to hold nothing is detach, and not destructive',
+    operation: op([{ delete: { entity: 'Item', id, unanswered: ['contents'] } }]),
+  },
 ];
 
 const CORE_CASES: EffectCase[] = Object.keys(CORE_OPERATIONS)

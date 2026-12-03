@@ -8,7 +8,7 @@
  * from nothing but the file's `entities`, and each vector's `calls` are the only operations the
  * `core` namespace holds while it runs, so a schema or a callee the file leaves out fails a case.
  */
-import { OPERATION_VECTOR_SUITES, readOperationVectors, runVector } from '@we/backend-conformance';
+import { isRetired, OPERATION_VECTOR_SUITES, readOperationVectors, runVector } from '@we/backend-conformance';
 import type { EntitySchema } from '@we/backend-shared';
 import { registerOperations } from '@we/entities';
 import { CORE_OPERATIONS } from '@we/entities/manifest';
@@ -30,6 +30,7 @@ for (const suite of OPERATION_VECTOR_SUITES) {
     });
 
     for (const vector of file.cases) {
+      if (isRetired(vector)) continue;
       it(vector.note, async () => {
         const ports = createInMemoryBackendPorts(
           { selfId: () => AGENT },

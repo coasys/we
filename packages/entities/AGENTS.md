@@ -506,6 +506,11 @@ A preview needs no press and is never confirmed. Another preview under the same 
 the real call and { "replacesPreview": "<key>" } (or a list of keys): its own drawing takes the
 preview's place in one step, so nothing flashes back. The key is yours: give each thing previewed
 its own, such as 'colour ' + card.id.
+To let the person undo a call, give it { "history": "<key>", "label": "move card" } as its second
+argument: the host remembers what undoes it, and history.undo(key) / history.redo(key) put it
+back or do it again, whole or not at all; read history.of[key].canUndo ?? false for the button. The
+key is the template's own (one per canvas, such as 'canvas:' + canvas.id). Calls with the same
+"coalesce" under one key, nothing undone between, are one act.
 { "onInput": { "$invoke": "ops.core.editRecord", "args": [{ "entity": "Placement", "id": { "$": "p.id" }, "fields": { "color": { "$": "event.detail" } } }, { "preview": { "$": "'colour ' + p.id" } }] } }
 
 The namespace is who declared it: core for WE, a module id for a module, a bundle id for an app.
@@ -536,10 +541,10 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.arranges
 
-- ops.core.clearPlacements — Take a card off a canvas: every placement it has there, so no duplicate puts it back.
-  Params: placements: list (required) — The placements’ ids.
+- ops.core.clearPlacements — Take cards off a canvas: every placement each has there, so no duplicate puts one back. The records stay, and an undo puts the cards back as they were.
+  Params: canvas: string (required) — The canvas.; nodes: list (required) — The records the cards are.
   Returns: nothing
-  Writes: deletes a Placement (may write many records in one call, destructive)
+  Writes: deletes a Placement, which an undo can put back (may write many records in one call)
 
 - ops.core.colorCanvasType — Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.
   Params: canvas: string (required) — The canvas.; nodeType: string (required) — The kind of record.; color: string (required) — The colour, or the host’s value for none of its own.; create: boolean — Whether to make a style where there is none. False when clearing.
@@ -557,7 +562,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: adds to its parent.responses; adds to CollectionBlock.children; creates a CollectionBlock; creates a Placement; adds to Relationship.thread; adds to Topic.thread; adds to thread on any block type; creates any block type (may write many records in one call)
 
 - ops.core.connectRecords — Connect two records with a Relationship — of a community-named kind where one is given, with its relations and any records made inline for them — and answer with its id.
-  Params: source: string (required) — The record the connection runs from.; sourceType: string — Its entity.; target: string (required) — The record it runs to.; targetType: string — Its entity.; key: string — The connection’s dedup key, from both ends’ titles and its label.; kind: string — The RelationshipType it is one of.; fields: object — Anything else it says — a label, a description.; home: string — A collection to make it inside.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.
+  Params: source: string (required) — The record the connection runs from.; sourceType: string — Its entity.; target: string (required) — The record it runs to.; targetType: string — Its entity.; sourceTitle: string — How the source is titled, for the connection’s key.; targetTitle: string — How the target is titled, for the connection’s key.; kind: string — The RelationshipType it is one of.; fields: object — Anything else it says — a label, a description.; home: string — A collection to make it inside.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; adds to any relation of a Relationship; creates a Relationship; edits a Relationship; creates any record type (may write many records in one call)
 
@@ -611,10 +616,10 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: deletes any record type (may write many records in one call, destructive)
 
-- ops.core.detachConnection — Delete a connection nobody has said anything about. One carrying comments or reactions is refused — select the line itself to remove an argued claim.
+- ops.core.detachConnection — Delete a connection nobody has answered or reacted to. One somebody has is refused as answered — delete it deliberately instead.
   Params: connection: string (required) — The Relationship.
   Returns: nothing
-  Writes: deletes a Relationship (destructive)
+  Writes: deletes a Relationship nobody has answered
 
 - ops.core.editRecord — Change the named fields of one record of any type, leaving the rest — a relation among them as a list of ids, a to-one as one, and a field cleared by giving it no value.
   Params: entity: string (required) — Its entity.; id: string (required) — The record.; fields: object (required) — The fields to write.
@@ -651,10 +656,15 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; edits a CollectionBlock (may write many records in one call)
 
-- ops.core.placeCard — Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to } — what the fields held before — for an undo.
-  Params: canvas: string (required) — The canvas.; node: string (required) — The record the card is.; nodeType: string — Its entity, for a placement made here.; fields: object (required) — Placement fields — x and y, a size, a colour, a rank …; placement: string — The placement the canvas draws for the card, where it has one.; duplicates: list — Placements of the card the drawn one outranks, to remove.; create: boolean — Whether a card with no placement may be given one. False for a style, which needs a position.
+- ops.core.placeCard — Write where a card sits on a canvas, or how it looks there: the placement the canvas draws is edited, or one made where there is none, and duplicates beside it removed. Answers { from, to }: what the fields held before, and what they hold now.
+  Params: canvas: string (required) — The canvas.; node: string (required) — The record the card is.; nodeType: string — Its entity, for a placement made here.; fields: object (required) — Placement fields — x and y, a size, a colour, a rank …; create: boolean — Whether a card with no placement may be given one. False for a style, which needs a position.
   Returns: a value, read in onSuccess as result
-  Writes: adds to CollectionBlock.children; creates a Placement; deletes a Placement; edits a Placement (may write many records in one call, destructive)
+  Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
+
+- ops.core.placeCards — Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.
+  Params: canvas: string (required) — The canvas.; cards: list (required) — Each { node, nodeType, x, y }: the record, its entity, and where it now sits.
+  Returns: nothing
+  Writes: adds to CollectionBlock.children; creates a Placement; deletes duplicates of a Placement; edits a Placement (may write many records in one call)
 
 - ops.core.rankCards — Write the ranks that order cards among their siblings in a tree read as arranged, all at once, so the tree never reads a half-written row.
   Params: ranks: list (required) — Each { placement, rank }: the placement the canvas draws for a card, and its new rank.
@@ -662,7 +672,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: edits a Placement (may write many records in one call)
 
 - ops.core.rekeyConnection — Bring a connection’s dedup key back in line with its ends’ titles and its label.
-  Params: connection: string (required) — The Relationship.; key: string (required) — The key as it should read.
+  Params: connection: string (required) — The Relationship.; sourceTitle: string (required) — How the source is titled.; targetTitle: string (required) — How the target is titled.
   Returns: nothing
   Writes: edits a Relationship
 
@@ -707,7 +717,7 @@ An app installed at runtime brings its own, which this list does not show.
   Writes: adds to Space.typeStyles; creates a TypeStyle; deletes a TypeStyle (may write many records in one call, destructive)
 
 - ops.core.retargetConnection — Move one end of a connection onto a different record — the claim changes, on every canvas — with its key kept in step with the ends.
-  Params: connection: string (required) — The Relationship.; end: string (required) — source or target.; node: string (required) — The record the end moves to.; nodeType: string (required) — Its entity.; key: string — The connection’s key with the end moved.
+  Params: connection: string (required) — The Relationship.; end: string (required) — source or target.; node: string (required) — The record the end moves to.; nodeType: string (required) — Its entity.; sourceTitle: string — How the source is titled once the end has moved.; targetTitle: string — How the target is titled once the end has moved.
   Returns: nothing
   Writes: edits a Relationship
 
@@ -825,6 +835,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: space: string (required) — The space record’s id.; workflow: string (required) — The workflow’s name.; archived: boolean (required) — The state wanted.
   Returns: a value, read in onSuccess as result
   Writes: edits a Space
+
+- ops.core.styleCards — Write how cards look on a canvas — a colour, a shape, a size — on the placement the canvas draws for each. A card not on the canvas is refused: how it looks is saved with where it sits.
+  Params: canvas: string (required) — The canvas.; nodes: list (required) — The records the cards are.; fields: object (required) — Placement fields: color, cardShape, width …
+  Returns: nothing
+  Writes: edits a Placement (may write many records in one call)
 
 - ops.core.thread — Link a response from the subject of the thread it joins, so the whole discussion under a record is one read.
   Params: record: string (required) — The response.; thread: string (required) — The subject of the thread it joins — what it answers, or the first record above that is not itself a response.; threadEntity: string (required) — The subject’s entity.

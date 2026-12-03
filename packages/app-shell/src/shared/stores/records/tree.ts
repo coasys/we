@@ -20,7 +20,10 @@ import { isUnder, rowFor, seatInRow } from '../../kernels/treeRanks';
 import { modelManifestEntries, parseSpine, type Spine } from '../../sources/treeSpines';
 import type { RecordStore } from '../RecordStore';
 import type { ShapeStore } from '../ShapeStore';
-import type { RecordCanvas, StyleChange } from './canvas';
+import type { RecordCanvas } from './canvas';
+
+/** One card's presentation before and after a gesture — what an undo of it replays. */
+type StyleChange = { nodeId: string; before: Record<string, unknown>; after: Record<string, unknown> };
 import type { RecordConnections } from './connections';
 import { canvasChildren, entityNamed, type RecordContext, RELATIONSHIP } from './context';
 import type { RecordKinds } from './kinds';
@@ -29,7 +32,7 @@ export interface RecordTreeDeps extends RecordContext {
   /** The space's own models, whose relations a tree may follow. */
   shapeStore: Pick<ShapeStore, 'spaceShapes'>;
   kinds: Pick<RecordKinds, 'entityClass'>;
-  connections: Pick<RecordConnections, 'connect' | 'keyFor'>;
+  connections: Pick<RecordConnections, 'connect' | 'titlesFor'>;
   canvas: Pick<RecordCanvas, 'history' | 'stylePlacement' | 'retargetOnCanvas'>;
 }
 
@@ -92,8 +95,8 @@ export function createRecordTree(deps: RecordTreeDeps): RecordTree {
       await runOp('core.detachConnection', { connection: linkId }, handle);
     } catch (error) {
       // Discussed between the read above and the write: the operation's own check, said the same way.
-      if (isOperationError(error) && error.code === 'discussed') {
-        toasts.info(error.message);
+      if (isOperationError(error) && error.code === 'answered') {
+        toasts.info('People have discussed that connection. Select the line itself to remove it.');
         return false;
       }
       throw error;
@@ -120,7 +123,7 @@ export function createRecordTree(deps: RecordTreeDeps): RecordTree {
     return connections.connect(
       handle,
       { source: parent.id, sourceType: parent.type, target: card.id, targetType: card.type },
-      { key: await connections.keyFor(handle, parent, card), kind: relationshipTypeId || undefined },
+      { ...(await connections.titlesFor(handle, parent, card)), kind: relationshipTypeId || undefined },
     );
   }
 

@@ -133,41 +133,10 @@ export interface RecordStore {
   provideContentHomes: (homes: ContentHomes) => () => void;
 
   /**
-   * Put a record at a position on a canvas, or move one already there.
-   *
-   * An upsert, because dragging the same card twice must not leave two coordinates for it. The
-   * canvas is the parent; a record can be placed on as many canvases as somebody puts it on, each with
-   * its own position, which is the whole reason a coordinate is not a field on the record.
-   */
-  placeOnCanvas: (canvas: string, nodeId: string, nodeType: string, x: number, y: number) => Promise<void>;
-  /**
-   * Write where a drag left a card — and everything a **folded** card carried with it.
-   *
-   * Takes the graph's `onNodeDragEnd` payload whole, the way `resizeOnCanvas` takes `onNodeResize`'s,
-   * which is what lets one action cover both cases: an ordinary card is `placeOnCanvas` spelt
-   * differently, and a fold is that plus a placement per card hidden under it.
-   *
-   * It exists because a schema cannot loop. The carried cards arrive as a list whose length nothing
-   * knows in advance, and `$invoke` calls a method once — so "place this, and each of those" has to
-   * be one call. Without it, carrying a fold into a corner and unfolding it there scatters the
-   * contents back to where they were, which makes a fold a way of hiding rather than of tidying.
-   */
-  dragOnCanvas: (
-    canvas: string,
-    payload: {
-      recordId?: string;
-      recordType?: string;
-      x: number;
-      y: number;
-      opened?: boolean;
-      carried?: { recordId: string; recordType: string; x: number; y: number }[];
-    },
-  ) => Promise<void>;
-  /**
    * Put something dragged in from elsewhere onto a canvas, where it landed.
    *
-   * Takes the graph's `onDrop` payload as it arrives, the way `resizeOnCanvas` takes `onNodeResize`'s.
-   * A placement is the canvas's membership, so this is `placeOnCanvas` with two refusals in front of
+   * Takes the graph's `onDrop` payload as it arrives. A placement is the canvas's membership, so this
+   * is `core.placeCard` with two refusals in front of
    * it: a record from another space, which this canvas cannot draw because its seed reads this
    * dataset; and a thing that is not a record here at all — an agent, a space — which has no card
    * to be. Both say so rather than placing a coordinate for nothing.
@@ -210,35 +179,6 @@ export interface RecordStore {
    */
   rekeyConnection: (id: string) => Promise<void>;
   /**
-   * Take a record — or a whole selection — off a canvas, leaving the records themselves alone.
-   *
-   * Deleting the placement and nothing else, which is the whole payoff of placement being
-   * membership. Being on a canvas was never what made a record exist, so coming off one cannot be
-   * what ends it: a task removed from a canvas is still owned by the call it came out of, and a card
-   * the canvas owns survives as an unplaced one in the tray, where it can be dragged back or deleted
-   * outright.
-   *
-   * Takes one id or a list of them; a selection is not a special case, and it is undoable.
-   *
-   * ## It is not "get this off my screen", and the difference is not visible from here
-   *
-   * This deletes the *placement*. Whether that removes the card depends on something this action
-   * cannot see: how the record got onto the canvas in the first place.
-   *
-   * - A record **placed** on a canvas it does not belong to — something dragged in from elsewhere in
-   *   the space — really does come off. This is the action for that.
-   * - A record the canvas **owns** does not. The canvas seed reads owned-but-unplaced records back
-   *   as *the tray* (see `canvas.ts`), so the card returns on the next read and the `manual` layout
-   *   parks it in the corner of the view. On the workshop's canvas, where almost every card is
-   *   extraction output owned by the call, that is every card: erasing one teleports it to the
-   *   top-left rather than removing it.
-   *
-   * So do **not** offer this as a general "remove" control beside a delete — it was, briefly, and it
-   * read as cards vanishing to somewhere nobody could find. A surface that can tell the two cases
-   * apart (the inspector knows the record) may reasonably offer it for the first.
-   */
-  removeFromCanvas: (canvas: string, node: string | string[]) => Promise<void>;
-  /**
    * Delete several records, for everyone in the space, asking **once**.
    *
    * Takes the graph's `onDeleteSelection` or `onSelectionAction` records as they arrive. The host
@@ -249,7 +189,7 @@ export interface RecordStore {
    * Irreversible, and outside the undo history on purpose: a delete drops the record's links, and a
    * re-create earns a new id that nothing pointing at the old one would follow. That is also why it
    * is safe to bind to the Delete key despite being irreversible — the host's dialog is in front of
-   * it, and there is no reversible neighbour to offer instead (see `removeFromCanvas`).
+   * it, and there is no reversible neighbour to offer instead (`core.clearPlacements` takes a card off).
    */
   deleteRecords: (records: { recordId?: string; recordType?: string }[] | undefined) => Promise<void>;
   /**
@@ -278,14 +218,6 @@ export interface RecordStore {
   undoCanvas: (canvas: string) => Promise<void>;
   /** Do again what `undoCanvas` put back, on the same terms and with the same argument. */
   redoCanvas: (canvas: string) => Promise<void>;
-  /**
-   * Resize a card on a canvas. Takes the graph's `onNodeResize` payload as it arrives.
-   *
-   * The size goes on the placement, beside the position, for the reason the position is there: it is
-   * a fact about a pair. Shrinking a post to fit six of them on a wall is not editing the post, and
-   * the same post on somebody else's canvas must not change size because of it.
-   */
-  resizeOnCanvas: (canvas: string, payload: unknown) => Promise<void>;
   /**
    * Pin which side of a card a connection leaves or arrives on, for this canvas. Takes the graph's
    * `onEdgeAnchor` payload as it arrives.
@@ -318,7 +250,7 @@ export interface RecordStore {
   /**
    * Move a card to another place in a tree, from the graph's `onNodeArrange` payload.
    *
-   * The counterpart of `dragOnCanvas` for a canvas being read as a hierarchy: there a drag writes a
+   * The counterpart of `core.placeCards` for a canvas being read as a hierarchy: there a drag writes a
    * coordinate, and here it writes the structure the layout reads. `relationshipTypeId` says which kind
    * of connection the tree follows — the community's own vocabulary, and the reader's current choice of
    * spine, neither of which the store can know.
@@ -333,29 +265,7 @@ export interface RecordStore {
    */
   arrangeOnTree: (canvas: string, spine: Spine | string, payload: unknown) => Promise<void>;
   /**
-   * Set one presentation property of one card — or of a whole selection — on one canvas: colour,
-   * shape, content scale, rotation, stacking.
-   *
-   * Takes the property name, so one action serves every control, which is the only shape that works
-   * when a swatch, a picker and a slider all write to the same record. Takes one node id or a list
-   * of them, so a selection is not a special case. Nothing here touches the record being displayed.
-   *
-   * Undoable, and each card keeps its own baseline — so putting back a colour applied to nine cards
-   * restores nine different colours rather than one.
-   */
-  setCardStyle: (canvas: string, node: string | string[], field: string, value: unknown) => Promise<void>;
-  /**
-   * Show a presentation change without writing it — for a control that reports while it is moving.
-   *
-   * The half of `setCardStyle` that costs nothing: a slider emits continuously as it is dragged and
-   * a write per frame would be absurd, but waiting for the release to see the result means choosing
-   * a size blind. So the drag previews and the release writes, and because the write's prediction
-   * replaces the preview in one change the card never jumps between them. Drawn on the canvas alone
-   * (`canvasPreviews`): nothing else reads a look nobody has chosen yet.
-   */
-  previewCardStyle: (node: string | string[], field: string, value: unknown) => void;
-  /**
-   * The canvas surface's preview layer: what `previewCardStyle` draws into, and what a canvas's reads
+   * The canvas surface's preview layer: what a tree drop's ranks are drawn into, and what a canvas's reads
    * lay over theirs (`GraphHost`). Host wiring, never a template's.
    */
   canvasPreviews: PreviewLayer;
@@ -483,20 +393,14 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     setSpaceTypePresentation: kinds.setSpaceTypePresentation,
     rekeyConnection,
     createCardOnCanvas: onCanvas.createCardOnCanvas,
-    placeOnCanvas: onCanvas.placeOnCanvas,
-    dragOnCanvas: onCanvas.dragOnCanvas,
-    removeFromCanvas: onCanvas.removeFromCanvas,
     deleteRecords: onCanvas.deleteRecords,
     canvasHistory: onCanvas.canvasHistory,
     undoCanvas: onCanvas.undoCanvas,
     redoCanvas: onCanvas.redoCanvas,
-    previewCardStyle: onCanvas.previewCardStyle,
     canvasPreviews: onCanvas.canvasPreviews,
-    resizeOnCanvas: onCanvas.resizeOnCanvas,
     anchorOnCanvas: onCanvas.anchorOnCanvas,
     rerouteOnCanvas: onCanvas.rerouteOnCanvas,
     retargetOnCanvas: onCanvas.retargetOnCanvas,
-    setCardStyle: onCanvas.setCardStyle,
     setTypeColor: onCanvas.setTypeColor,
     provideContentHomes: contentHomes.provide,
     updateRecordField,

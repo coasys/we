@@ -1444,7 +1444,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "contracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, shell."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell."
         }
       ]
     },
@@ -1868,7 +1868,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "optionalContracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, shell."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell."
         }
       ]
     },

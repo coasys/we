@@ -91,19 +91,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   const ends = { source: 't1', sourceType: 'TaskBlock', target: 't2', targetType: 'TaskBlock' };
 
-  it('keys a connection by its ends’ titles and its label', async () => {
+  it('reads the titles a connection is keyed by, and an id for a record of no kind here', async () => {
     const connections = build();
-    const key = await connections.keyFor(
-      handle,
-      { id: 't1', type: 'TaskBlock' },
-      { id: 't2', type: 'TaskBlock' },
-      'blocks',
-    );
-    expect(key).toBe('Launch → Guide: blocks');
-    // A record of no kind this space has is named by its id.
-    expect(await connections.keyFor(handle, { id: 'x', type: 'Nothing' }, { id: 't2', type: 'TaskBlock' })).toBe(
-      'x → Guide',
-    );
+    expect(
+      await connections.titlesFor(handle, { id: 't1', type: 'TaskBlock' }, { id: 't2', type: 'TaskBlock' }),
+    ).toEqual({
+      sourceTitle: 'Launch',
+      targetTitle: 'Guide',
+    });
+    expect(await connections.titlesFor(handle, { id: 'x', type: 'Nothing' }, { id: 't2', type: 'TaskBlock' })).toEqual({
+      sourceTitle: 'x',
+      targetTitle: 'Guide',
+    });
   });
 
   it('draws a line from the gesture, with the id the write then gives it', async () => {
@@ -129,7 +128,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('rekeys a connection after a record it joins is renamed', async () => {
     const connections = build();
-    const id = await connections.connect(handle, ends, { key: 'Launch → Guide' });
+    const id = await connections.connect(handle, ends, { sourceTitle: 'Launch', targetTitle: 'Guide' });
     const task = (await model('TaskBlock').findOne(handle, { where: { id: 't1' } })) as Row & { save(): Promise<void> };
     task.title = 'Lift-off';
     await task.save();

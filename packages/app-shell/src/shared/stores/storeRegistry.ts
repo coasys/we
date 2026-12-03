@@ -21,6 +21,7 @@ import type { ClockStore } from './ClockStore';
 import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
+import type { HistoryStore } from './HistoryStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { PresenceStore } from './PresenceStore';
@@ -65,6 +66,7 @@ export interface StoreRegistry {
    * template bag is built from this registry.
    */
   files: FileTable;
+  historyStore: HistoryStore;
   identityStore: IdentityStore;
   interpretationStore: InterpretationStore;
   /**
