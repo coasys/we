@@ -116,11 +116,17 @@ struct Metadata {
 const FORMAT: u32 = 1;
 
 /// What this computer has accepted of one identity's private record.
+///
+/// Strict: an entry with another member, or without `seen`, does not read, so a file of another
+/// layout fails as a lost mark does and never reads as a reset.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RecordMark {
     pub scid: String,
-    /// `None` after [`PendingIncepts::record_seen_reset`]: the reset is kept, not the entry
-    /// dropped, so a reset is never confused with marks lost.
+    /// `None` (written as `null`) after [`PendingIncepts::record_seen_reset`]: the reset is
+    /// kept, not the entry dropped, so a reset is never confused with marks lost. The member
+    /// must be there.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub seen: Option<Seen>,
 }
 
@@ -1279,6 +1285,30 @@ mod tests {
         assert!(pending.record_seen("QmB").is_err());
         pending.record_seen_reset("QmB").unwrap();
         assert_eq!(pending.record_seen("QmB").unwrap(), Seen::default());
+    }
+
+    #[test]
+    fn a_record_mark_of_another_layout_is_an_error_not_a_reset() {
+        let dir = tempfile::tempdir().unwrap();
+        let pending = PendingIncepts::file(dir.path());
+        pending.mark_record_seen("QmA", &marks(20, 1, 1)).unwrap();
+        // An older layout: the version beside the SCID, no `seen` member.
+        std::fs::write(
+            dir.path().join(SEEN_FILE_NAME),
+            br#"[{"scid":"QmA","version":20}]"#,
+        )
+        .unwrap();
+        let read = pending.record_seen("QmA");
+        assert!(read.is_err(), "an old mark read as a reset: {read:?}");
+        assert!(pending.mark_record_seen("QmA", &marks(3, 1, 1)).is_err());
+
+        // A real reset is written as `null`, and reads as one.
+        std::fs::write(
+            dir.path().join(SEEN_FILE_NAME),
+            br#"[{"scid":"QmA","seen":null}]"#,
+        )
+        .unwrap();
+        assert_eq!(pending.record_seen("QmA").unwrap(), Seen::default());
     }
 
     #[test]
