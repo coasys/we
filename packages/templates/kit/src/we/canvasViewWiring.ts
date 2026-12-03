@@ -46,7 +46,13 @@ export const CANVAS_VIEW_SEED: SchemaProp = {
 export const CANVAS_VIEW_STYLE = [
   {
     when: { 'data.viewForm': 'card' },
-    style: { width: { from: 'data.viewWidth' }, height: { from: 'data.viewHeight' }, badge: 'collapse' },
+    style: {
+      width: { from: 'data.viewWidth' },
+      height: { from: 'data.viewHeight' },
+      // Title, body, padding and icons grow with the box, so a 2x card reads as a 2x card.
+      contentScale: { from: 'data.viewScale' },
+      badge: 'collapse',
+    },
   },
   {
     when: { 'data.viewForm': 'dot' },
