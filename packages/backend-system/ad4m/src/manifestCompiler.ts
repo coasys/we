@@ -220,8 +220,8 @@ export function buildEntityFromEntry(
     // Pinned where the declaration names it. Otherwise the SDK takes the scheme of the first field,
     // which is the minted flag's `we://`.
     ...(entry.namespace !== undefined ? { namespace: entry.namespace } : {}),
-    // An abstract entity compiles to AD4M's own abstract: it can never be created, and the
-    // executor's model query matches its members by structure.
+    // An abstract entity compiles to AD4M's own abstract: it can never be created, and the type
+    // index of the executor has an entry of this class for each member.
     ...(entry.abstract ? { abstract: true } : {}),
     // `implements` asserts structure and writes no link — `checkImplements` runs here, at
     // declaration. The link itself is added below, from the parent's own shape URI.

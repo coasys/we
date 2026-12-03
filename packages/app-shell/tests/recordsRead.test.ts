@@ -17,6 +17,7 @@ import {
 } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { agentDataKernel } from '../src/shared/agentData';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '../src/shared/recordsRead';
 
 /** A uuid no space's sweep will claim, so these registrations cannot leak into a neighbouring test. */
@@ -95,6 +96,27 @@ describe('a module query as the ORM reads it', () => {
     });
     expect(moduleQueryAsOrm({ order: { createdAt: 'desc' } })).toEqual({ order: { createdAt: 'desc' } });
     expect(moduleQueryAsOrm(undefined)).toEqual({});
+  });
+});
+
+describe('a read of the agent’s own records', () => {
+  it('gives the model class its own terms, so `within` and `select` are not unknown options', async () => {
+    const handle = { uuid: 'personal' };
+    const find = vi.fn(async () => []);
+    const kernel = agentDataKernel(
+      {
+        personalDataset: () => ({ id: 'personal', handle: handle as never }),
+        whenPersonalDataset: () => Promise.resolve({ id: 'personal', handle: handle as never }),
+      },
+      { find } as never,
+    );
+
+    await kernel.find('PocketItem', { within: 'folder-1', select: ['title'] });
+
+    expect(find).toHaveBeenCalledWith(handle, 'PocketItem', {
+      parent: { id: 'folder-1', relation: 'children', entity: 'CollectionBlock' },
+      properties: ['title'],
+    });
   });
 });
 

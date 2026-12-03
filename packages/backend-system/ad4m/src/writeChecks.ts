@@ -78,6 +78,7 @@ function recordOf(model: ModelInternals, batch: unknown): () => Promise<WrittenR
   };
 }
 
+/** The record from the store, by the SPARQL read (`modelReads.ts`), or `null` when it is not there. */
 async function readRecord(model: ModelInternals): Promise<WrittenRecord | null> {
   if (!model.id || !model.constructor.findOne) return null;
   const found = await model.constructor.findOne(model._perspective, { where: { id: model.id } });

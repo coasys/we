@@ -107,73 +107,36 @@ describe('a relation by name', () => {
   });
 });
 
-describe('a parent by relation, on the model layer', () => {
+describe('a parent by relation, on a create', () => {
   function fakeModel() {
-    const seen: Record<string, unknown[]> = {};
-    const model = {
-      create: (...args: unknown[]) => (seen.create = args),
-      findAll: (...args: unknown[]) => (seen.findAll = args),
-      findOne: (...args: unknown[]) => (seen.findOne = args),
-      paginate: (...args: unknown[]) => (seen.paginate = args),
-      findAllOf: (...args: unknown[]) => (seen.findAllOf = args),
-      queryOf: (...args: unknown[]) => (seen.queryOf = args),
-    };
+    const seen: unknown[][] = [];
+    const model = { create: (...args: unknown[]) => seen.push(args) };
+    installParentByRelation(model as never);
     return { model, seen };
   }
 
-  it('translates the parent each static takes, wherever it sits in the arguments', () => {
+  it('translates the parent', () => {
     const { model, seen } = fakeModel();
-    installParentByRelation(model as never);
     model.create('dataset', { value: 1 }, { parent: { id: 'n1', relation: 'signals' }, batchId: 'b' });
-    model.findAll('dataset', { parent: { id: 'c1', relation: 'children', entity: 'CollectionBlock' } });
-    model.paginate('dataset', 10, 1, { parent: { id: 'n1', relation: 'responses' } });
+    model.create('dataset', {}, { parent: { id: 'c1', relation: 'children', entity: 'CollectionBlock' } });
 
-    expect(seen.create[2]).toEqual({ parent: { id: 'n1', predicate: 'we://signal' }, batchId: 'b' });
-    expect(seen.findAll[1]).toEqual({ parent: { id: 'c1', predicate: AD4M_CONTAINMENT_PREDICATE } });
-    expect(seen.paginate[3]).toEqual({ parent: { id: 'n1', predicate: 'we://response' } });
+    expect(seen[0][2]).toEqual({ parent: { id: 'n1', predicate: 'we://signal' }, batchId: 'b' });
+    expect(seen[1][2]).toEqual({ parent: { id: 'c1', predicate: AD4M_CONTAINMENT_PREDICATE } });
   });
 
-  it('translates the parent of a read over several classes, which takes the classes second', () => {
+  it('passes a parent that names a predicate, and options with no parent', () => {
     const { model, seen } = fakeModel();
-    installParentByRelation(model as never);
-    model.findAllOf('dataset', ['TaskBlock'], {
-      parent: { id: 'c1', relation: 'children', entity: 'CollectionBlock' },
-    });
-    model.queryOf('dataset', ['TaskBlock'], {
-      parent: { id: 'c1', relation: 'children', entity: 'CollectionBlock' },
-      limit: 10,
-    });
+    model.create('dataset', {}, { parent: { id: 'c1', predicate: 'we://anything' } });
+    model.create('dataset', {});
 
-    expect(seen.findAllOf[2]).toEqual({ parent: { id: 'c1', predicate: AD4M_CONTAINMENT_PREDICATE } });
-    expect(seen.queryOf[2]).toEqual({ parent: { id: 'c1', predicate: AD4M_CONTAINMENT_PREDICATE }, limit: 10 });
-  });
-
-  it('reads a walk below the parent as the traverse form, which names its anchors as ids', () => {
-    const { model, seen } = fakeModel();
-    installParentByRelation(model as never);
-    model.findAll('dataset', {
-      parent: { id: 'c1', relation: 'children', entity: 'CollectionBlock', transitive: true },
-    });
-    model.findOne('dataset', { parent: { id: 'n1', relation: 'responses', levels: [10, 5] } });
-
-    expect(seen.findAll[1]).toEqual({
-      parent: { ids: ['c1'], predicate: AD4M_CONTAINMENT_PREDICATE, transitive: true },
-    });
-    expect(seen.findOne[1]).toEqual({ parent: { ids: ['n1'], predicate: 'we://response', levels: [10, 5] } });
-  });
-
-  it("passes a predicate-named parent through — this package's own drill-downs build those", () => {
-    const { model, seen } = fakeModel();
-    installParentByRelation(model as never);
-    model.findAll('dataset', { parent: { id: 'c1', predicate: 'we://anything' } });
-    expect(seen.findAll[1]).toEqual({ parent: { id: 'c1', predicate: 'we://anything' } });
+    expect(seen[0][2]).toEqual({ parent: { id: 'c1', predicate: 'we://anything' } });
+    expect(seen[1]).toEqual(['dataset', {}, undefined]);
   });
 
   it('installs once, however many times the adapter is built', () => {
-    const { model, seen } = fakeModel();
+    const { model } = fakeModel();
+    const wrapped = model.create;
     installParentByRelation(model as never);
-    installParentByRelation(model as never);
-    model.create('dataset', {}, { parent: { id: 'n1', relation: 'signals' } });
-    expect(seen.create[2]).toEqual({ parent: { id: 'n1', predicate: 'we://signal' } });
+    expect(model.create).toBe(wrapped);
   });
 });

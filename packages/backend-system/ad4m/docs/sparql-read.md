@@ -1,14 +1,15 @@
 # The SPARQL read
 
-Each read of the AD4M adapter is plain SPARQL through `perspective.querySparql`. This includes the
-one-time read, the live read and the read of several classes. The model query of ADAM
-(`Model.findAll`, `Model.query`) is not used.
+Each read of a WE record on ADAM is plain SPARQL through `perspective.querySparql`. This includes
+the one-time read, the live read, the read of several classes and the read of a model class
+(`findAll`, `findOne`, `query`). The model query of ADAM answers only the classes of the SDK.
 
 The model classes of `@coasys/ad4m` still give the shape of each entity, make the instances from the
 rows (`parseModelResult`) and do the writes.
 
 | File                     | Job                                                            |
 | ------------------------ | -------------------------------------------------------------- |
+| `src/modelReads.ts`      | The reads of the model classes                                 |
 | `src/sparqlRead.ts`      | The steps of a read, the walk from a parent, and the live read |
 | `src/sparqlWhere.ts`     | The id query: `where`, `order`, page, parent, counts           |
 | `src/sparqlRows.ts`      | The rows: fields, included records, counts, getters, content   |
@@ -99,6 +100,34 @@ uses it only as the signal of a change. The rows come from `querySparql`, becaus
 live query do not keep the order of its rows. A change starts the whole read again. The watches of
 queries that the new read did not ask are disposed.
 
+## Reads of the model classes
+
+The app and its modules call the model classes through `@we/entities`: `findAll`, `findOne`,
+`count`, `findAllAndCount`, `paginate` and `query`. The SDK reads in the same way from `get()`, from
+`update` and after a `save()`. All of these end in two statics of `Ad4mModel`: `executeModelQuery`
+and `query`. When the host makes the backend ports, `installSparqlReads` replaces the two with the
+SPARQL reader. Thus the callers do not change.
+
+- The two replaced statics are private to the SDK. A new version of the SDK must keep them. The test
+  `tests/modelReads.test.ts` fails if it does not.
+- `this` can be the stand-in of `@we/entities`. The replacement takes the class from the prototype,
+  so it reads the metadata of the correct class.
+- The read before a write uses the same path: the record of a write check (`writeChecks.ts`) and
+  the record of a relation write (`relationWrites.ts`).
+- `properties` is the same as `select`. The reader computes the getters and reads an untyped
+  relation as polymorphic in each read, so `deepQuery` and `polymorphic` change nothing.
+- `where: { author }` compares the author of the record only, also when the `where` names a property.
+  The model query of ADAM also required that this author wrote the link of the property.
+- A read by class name, a page cursor, a live count, `page`, `findAllOf` and `queryOf` are refused.
+  WE does not call them.
+
+### What stays on the SDK
+
+The classes that the SDK declares keep the model query. WE reads two of them, in `workflowPort.ts`:
+`FlowInstance` (through the record class of the SDK) and `FlowTransitionProposal`. The state of a
+flow run is not in the links. ADAM computes it for each agent and gives it through `flowStates` and
+`flowFired`.
+
 ## What the adapter refuses
 
 A refused read fails with `ad4m SPARQL read: <reason>`. Nothing else answers it.
@@ -130,11 +159,8 @@ the live ones included.
   author of its link.
 - A read costs one query for the ids, one or two for the rows, and the same for each included
   relation. A getter field costs one more.
-- The stores of the app that call a model class (`Model.findAll`, `Model.query`) do not go through
-  the adapter. They still use the model query.
-- Some reads in this package are not yet on the SPARQL read:
-  - A write reads its record with `Model.findOne` before it changes it (`relationWrites.ts`,
-    `writeChecks.ts`).
-  - The flow engine of ADAM gives the runs and the proposals of a workflow
-    (`FlowInstance.findAll`, `FlowTransitionProposal.findAll` in `workflowPort.ts`). These are calls
-    of the SDK, and the runs include a state that the executor computes for each agent.
+- A read on a model class costs the same queries as a read through the adapter. The model query of
+  ADAM was one request.
+- The feed scale test of the web app (`apps/we-web/e2e/feed-scale`) times the
+  `perspective.modelQuery` calls of the page. The Feed no longer makes them, so the test cannot
+  measure the Feed until it reads the SPARQL calls.

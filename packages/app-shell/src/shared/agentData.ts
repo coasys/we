@@ -8,7 +8,9 @@
 import { datasetKey, formatRef } from '@we/backend-shared';
 import { type ContentInput, copyableContent, deleteBlocks, reconcileBlocks, writePost } from '@we/block-shared';
 import { CollectionBlock, type DatasetProxy } from '@we/entities';
-import type { AgentDataKernel, CreateEntityOptions, DocumentAccess, RecordQuery } from '@we/module-shared';
+import type { AgentDataKernel, CreateEntityOptions, DocumentAccess } from '@we/module-shared';
+
+import { moduleQueryAsOrm } from './recordsRead';
 
 /** A dataset a write can go to: its handle, and what a reference to it is made from. */
 export interface WriteTarget {
@@ -72,7 +74,8 @@ export interface RecordWrites {
     fields: Record<string, unknown>,
     options: Record<string, unknown>,
   ) => Promise<{ id?: string } | undefined>;
-  find: (handle: DatasetProxy, entity: string, query?: RecordQuery) => Promise<Record<string, unknown>[]>;
+  /** `query` is in the terms of the model class (`moduleQueryAsOrm`). */
+  find: (handle: DatasetProxy, entity: string, query: Record<string, unknown>) => Promise<Record<string, unknown>[]>;
   update: (handle: DatasetProxy, entity: string, id: string, fields: Record<string, unknown>) => Promise<unknown>;
   remove: (handle: DatasetProxy, entity: string, id: string) => Promise<unknown>;
   /** Run a declared operation in the dataset, as the signed-in agent. */
@@ -125,7 +128,7 @@ export function agentDataKernel(personal: PersonalSpaceSource, writes: RecordWri
     find: async (entity, query) => {
       const ds = await target();
       if (!ds) return [];
-      return (await writes.find(ds.handle, entity, query)) ?? [];
+      return (await writes.find(ds.handle, entity, moduleQueryAsOrm(query))) ?? [];
     },
     update: async (entity, id, fields) => {
       const ds = await target();

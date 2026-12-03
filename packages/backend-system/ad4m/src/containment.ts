@@ -47,43 +47,23 @@ function withAd4mParent<O>(options: O): O {
   return translated === parent ? options : { ...options, parent: translated };
 }
 
-/**
- * Where each `Ad4mModel` static that takes a `parent` scope carries it, by argument position. The
- * union reads, `findAllOf` and `queryOf`, take their classes second and the query third.
- */
-const PARENT_ARGUMENT: Record<string, number> = {
-  create: 2,
-  findAll: 1,
-  findOne: 1,
-  findAllAndCount: 1,
-  count: 1,
-  query: 1,
-  paginate: 3,
-  findAllOf: 2,
-  queryOf: 2,
-};
-
 const INSTALLED = Symbol.for('we.ad4m.containmentPredicate');
 
 /**
- * Make every model's `parent` scope accept the neutral containment key.
+ * Make `create` accept the neutral containment key in its `parent`.
  *
- * Callers reach the model statics directly — through `@we/entities`' class proxy, not through any
- * function in this package — so the translation has to sit on the statics themselves. Patched once
- * on `Ad4mModel`, it reaches every class that extends it: generated, compiled from the manifest, or
- * built from a foreign shape.
+ * Callers reach the model statics directly, through `@we/entities`' class proxy, so the translation
+ * has to be on the static. Patched once on `Ad4mModel`, it reaches every class that extends it:
+ * generated, compiled from the manifest, or built from a foreign shape. A read does not need it: the
+ * SPARQL reader translates the parent itself.
  */
 export function installContainmentPredicate(Model: typeof Ad4mModel): void {
   const statics = Model as unknown as Record<string | symbol, unknown>;
   if (statics[INSTALLED]) return;
   statics[INSTALLED] = true;
 
-  for (const [name, position] of Object.entries(PARENT_ARGUMENT)) {
-    const original = statics[name];
-    if (typeof original !== 'function') continue;
-    statics[name] = function (this: unknown, ...args: unknown[]) {
-      if (args.length > position) args[position] = withAd4mParent(args[position]);
-      return (original as (...a: unknown[]) => unknown).apply(this, args);
-    };
-  }
+  const create = statics.create as (...a: unknown[]) => unknown;
+  statics.create = function (this: unknown, perspective: unknown, data: unknown, options?: unknown) {
+    return create.call(this, perspective, data, withAd4mParent(options));
+  };
 }

@@ -4,7 +4,7 @@
  * predicate and read under the other is simply not in its container — so each surface is pinned.
  */
 import { CONTAINMENT_PREDICATE } from '@we/backend-shared';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { AD4M_CONTAINMENT_PREDICATE, installContainmentPredicate, toAd4mPredicate, toAd4mScope } from './containment';
 import { installParentByRelation } from './parentByRelation';
@@ -44,25 +44,14 @@ describe('toAd4mScope', () => {
 });
 
 describe('installContainmentPredicate', () => {
-  /** A stand-in for `Ad4mModel`: statics that record what they were called with. */
+  /** A stand-in for `Ad4mModel`: a `create` that records what it was called with. */
   function makeModelClass() {
-    const seen: Record<string, unknown[]> = {};
-    const record =
-      (name: string) =>
-      (...args: unknown[]) => {
-        seen[name] = args;
-        return name;
-      };
+    const seen: unknown[][] = [];
     class FakeModel {
-      static create = record('create');
-      static findAll = record('findAll');
-      static findOne = record('findOne');
-      static findAllAndCount = record('findAllAndCount');
-      static count = record('count');
-      static query = record('query');
-      static paginate = record('paginate');
-      static findAllOf = record('findAllOf');
-      static queryOf = record('queryOf');
+      static create(...args: unknown[]): unknown {
+        seen.push(args);
+        return this;
+      }
     }
     return { FakeModel, seen };
   }
@@ -70,42 +59,13 @@ describe('installContainmentPredicate', () => {
   const neutral = { id: 'channel-1', predicate: CONTAINMENT_PREDICATE };
   const stored = { id: 'channel-1', predicate: AD4M_CONTAINMENT_PREDICATE };
 
-  it('translates the parent scope on every static that takes one', () => {
+  it('translates the parent of a create, and keeps `this` as the class it was called on', () => {
     const { FakeModel, seen } = makeModelClass();
-    installContainmentPredicate(FakeModel as never);
-
-    FakeModel.create('p', { text: 'hi' }, { parent: neutral, batchId: 'b' });
-    FakeModel.findAll('p', { parent: neutral, include: { children: true } });
-    FakeModel.findOne('p', { parent: neutral });
-    FakeModel.findAllAndCount('p', { parent: neutral });
-    FakeModel.count('p', { parent: neutral });
-    FakeModel.query('p', { parent: neutral });
-    FakeModel.paginate('p', 10, 1, { parent: neutral });
-    FakeModel.findAllOf('p', ['A', 'B'], { parent: neutral });
-    FakeModel.queryOf('p', ['A', 'B'], { parent: neutral });
-
-    expect(seen.create).toEqual(['p', { text: 'hi' }, { parent: stored, batchId: 'b' }]);
-    expect(seen.findAllOf).toEqual(['p', ['A', 'B'], { parent: stored }]);
-    expect(seen.queryOf).toEqual(['p', ['A', 'B'], { parent: stored }]);
-    expect(seen.findAll).toEqual(['p', { parent: stored, include: { children: true } }]);
-    expect(seen.findOne).toEqual(['p', { parent: stored }]);
-    expect(seen.findAllAndCount).toEqual(['p', { parent: stored }]);
-    expect(seen.count).toEqual(['p', { parent: stored }]);
-    expect(seen.query).toEqual(['p', { parent: stored }]);
-    expect(seen.paginate).toEqual(['p', 10, 1, { parent: stored }]);
-  });
-
-  it('reaches a subclass, and keeps `this` as the class it was called on', () => {
-    const { FakeModel } = makeModelClass();
-    const findAll = vi.fn(function (this: unknown) {
-      return this;
-    });
-    FakeModel.findAll = findAll as never;
     installContainmentPredicate(FakeModel as never);
     class Sub extends FakeModel {}
 
-    expect(Sub.findAll('p', { parent: neutral })).toBe(Sub);
-    expect(findAll).toHaveBeenCalledWith('p', { parent: stored });
+    expect(Sub.create('p', { text: 'hi' }, { parent: neutral, batchId: 'b' })).toBe(Sub);
+    expect(seen[0]).toEqual(['p', { text: 'hi' }, { parent: stored, batchId: 'b' }]);
   });
 
   it.each([
@@ -114,26 +74,25 @@ describe('installContainmentPredicate', () => {
   ] as const)(
     'stores containment as has_child however the parent is named, beside the relation translation (%s)',
     (_, installs) => {
-      // Both wrap the same statics. A relation-named parent resolves to `has_child` itself, so the
-      // order they are installed in decides nothing.
+      // Both wrap `create`. A relation-named parent resolves to `has_child` itself, so the order they
+      // are installed in decides nothing.
       const { FakeModel, seen } = makeModelClass();
       for (const install of installs) install(FakeModel as never);
 
       FakeModel.create('p', {}, { parent: { id: 'channel-1', relation: 'children', entity: 'CollectionBlock' } });
-      expect(seen.create).toEqual(['p', {}, { parent: stored }]);
-      FakeModel.findAll('p', { parent: neutral });
-      expect(seen.findAll).toEqual(['p', { parent: stored }]);
+      FakeModel.create('p', {}, { parent: neutral });
+      expect(seen).toEqual([
+        ['p', {}, { parent: stored }],
+        ['p', {}, { parent: stored }],
+      ]);
     },
   );
 
   it('installs once, however many times it is asked', () => {
-    const { FakeModel, seen } = makeModelClass();
+    const { FakeModel } = makeModelClass();
     installContainmentPredicate(FakeModel as never);
-    const wrapped = FakeModel.findAll;
+    const wrapped = FakeModel.create;
     installContainmentPredicate(FakeModel as never);
-    expect(FakeModel.findAll).toBe(wrapped);
-
-    FakeModel.findAll('p');
-    expect(seen.findAll).toEqual(['p']);
+    expect(FakeModel.create).toBe(wrapped);
   });
 });
