@@ -136,13 +136,10 @@ export {
 export type { DatasetKind, RecordRef } from './recordRef';
 
 /*
-  The query language lives in `@we/query`, which has no runtime dependencies so a graph seed or any
-  other description of a read can name it without the backend contract. Every name it exports is
-  re-exported here, so nothing that imported it from this package changes. What stays here needs the
-  contract or zod: the IR's structural schemas, validation against a manifest, and the union over
-  model handles.
+  The query language is its own package, `@we/query`, and is imported from there: this package
+  re-exports none of it. What stays here needs the contract or zod: the IR's structural schemas,
+  validation against a manifest, and the union over model handles.
 */
-export * from '@we/query';
 export { queryIRSchema, filterSchema, validateQueryIR } from './queryIRSchema';
 export type { IRError } from './queryIRSchema';
 export { validateQueryAgainstManifest } from './queryValidation';
@@ -243,7 +240,7 @@ export type {
   TypedWhere,
   WriteProperties,
 } from './recordContract';
-export { isRecordExists, RECORD_BASE_FIELDS, RECORD_TYPE_KEY, RecordExistsError, recordTypeOf } from './recordContract';
+export { isRecordExists, RECORD_BASE_FIELDS, RecordExistsError } from './recordContract';
 export { JsonValueError, readJsonValue, writtenJsonValue } from './jsonValue';
 export type {
   ConversationReply,

@@ -65,7 +65,7 @@ presence, transcription, model manifest), `@we/backend-ad4m` implements them aga
 and `@we/backend-inmemory` is the reference implementation the boot tests run against. The query
 language the ports speak (the IR and its compiler, `QueryAdapter` and its planning, routing, live
 queries) is `@we/query`, which has no dependencies so a graph seed or a store can describe a read
-without the backend contract; `@we/backend-shared` re-exports it.
+without the backend contract, and is imported from there by everything that speaks it.
 `@we/backend-conformance` holds one suite of the contract's behaviour that every backend runs: the
 in-memory one in its ordinary tests, the AD4M one against a real executor (`test:live`).
 Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) sit above the ports and expose reactive
