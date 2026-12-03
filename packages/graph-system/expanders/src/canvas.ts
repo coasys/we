@@ -287,8 +287,12 @@ export interface CanvasSeedOptions {
     mode?: string;
     /** DIDs whose reactions are ignored — a reader's muted list. */
     excludeAuthors?: string[];
-    /** The reader's DID, so each card also carries what they themselves gave — `weightMine`. */
-    me?: string;
+    /**
+     * The reader's DIDs (`identity.ownDids`, this device first) or one DID, so each card also carries what they
+     * themselves gave — `weightMine` — and their devices count as one voice, kept under their person
+     * (the last DID) so a weight or a mute reads the same on every one of their computers.
+     */
+    me?: string | readonly string[];
     /** The type's range, which a pretend person's made-up answers are drawn from — see `simulate`. */
     rangeMin?: number;
     rangeMax?: number;
@@ -430,8 +434,8 @@ export function placementPosition(row: Record<string, unknown>): Record<string, 
  * What each person answered on one card, for `derive` to weigh — see `weighing.ts`. Stamped as JSON because
  * a node's data holds only scalars; nothing but the seed's own `derive` reads it.
  */
-function answersOn(rows: unknown, type: string): Record<string, GraphValue> {
-  const votes = readVotes(rows, type);
+function answersOn(rows: unknown, type: string, me?: string | readonly string[]): Record<string, GraphValue> {
+  const votes = readVotes(rows, type, me);
   return votes ? { weightType: type, weightVotes: JSON.stringify(votes) } : {};
 }
 
@@ -510,7 +514,7 @@ export function canvasSeed(): SeedSource {
         edges: fragment.edges,
         summary: {
           type: weigh.signalTypeId,
-          voices: voicesOf(everyone, weigh.excludeAuthors ?? [], pretend),
+          voices: voicesOf(everyone, weigh.excludeAuthors ?? [], pretend, weigh.me),
           unplaced,
         },
       };
@@ -671,8 +675,13 @@ export function canvasSeed(): SeedSource {
           ),
         ),
       ];
-      const origin = options.origin ? { [options.origin]: true } : undefined;
-      const madeBy = options.madeBy ? { [options.madeBy]: true } : undefined;
+      /*
+        By id alone: a card draws its source and its maker as ids (`idAt`). Asked for whole, each card
+        carried its source record with that record's relation lists — a call's list of everything
+        extracted from it, on every one of those cards: 84 KB a card where the card was 0.4 KB.
+      */
+      const origin = options.origin ? { [options.origin]: { select: ['id'] } } : undefined;
+      const madeBy = options.madeBy ? { [options.madeBy]: { select: ['id'] } } : undefined;
       /*
         A child the pull draws is read the way every card is — counts, reactions, where it came
         from and what made it, and the relation fields its edges are read back off. Reading less
@@ -888,7 +897,7 @@ export function canvasSeed(): SeedSource {
           // Beside the counts, and for the same reason they are before the canvas's own fields: a
           // weight is a fact about the record rather than about this canvas's arrangement of it.
           // What each person answered, weighed by `derive` — see `answersOn`.
-          ...(options.weigh?.signalTypeId ? answersOn(row.signals, options.weigh.signalTypeId) : {}),
+          ...(options.weigh?.signalTypeId ? answersOn(row.signals, options.weigh.signalTypeId, options.weigh.me) : {}),
           // Type colour first, so a card's own colour lands in front of it — and both are dropped
           // when unset, which is what lets a style rule defer to the one above it.
           ...(typeColor ? { canvasTypeColor: typeColor } : {}),

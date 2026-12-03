@@ -232,6 +232,13 @@ reactivity silently stops crossing the boundary. Both come from the host's `Reac
 three timing guarantees a store may rely on, and nothing else is promised. A setter takes a value,
 never an updater.
 
+**"Me" is two questions.** `deps.selfId()` is this device's key — the `author` of what it writes, the
+peer it is in a call. `deps.selfIds()` is every id that is this person, this device first: what one of
+my other computers wrote is mine too. Anything that is one per _person_ — a vote, an answer — may stand
+once per device, so a reader keeps each person's newest (`newestWritten`, `newestPerPerson` in
+`@we/optimism`). A module function is handed the host's `personOf` as its second argument
+(`FunctionHost`), which is how the polls module's `tally` counts every voter once.
+
 **Members are private by default.** `deps.state(accessor, doc)` and `deps.action(fn, doc)` publish a
 member with a required one-sentence description; everything else is visible only to your own panels
 and parts. A marked state member is read in an expression as `modules.<id>.<name>`; a marked action is

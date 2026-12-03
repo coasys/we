@@ -13,6 +13,7 @@ import type { EdgeWaypoint } from '@we/graph-core';
 import type {
   BehaviourSpec,
   EdgeStyleRules,
+  ExpanderQuery,
   ExpansionSpec,
   GraphEdge,
   GraphNode,
@@ -981,7 +982,8 @@ export interface GraphHostBindings {
    * host with nothing over its graph, which is every host but an app shell.
    */
   obscured?: () => { top: number; right: number; bottom: number; left: number };
-  query: (request: Record<string, unknown>) => Promise<Record<string, unknown>[]>;
+  /** Answer one read: a query in the query language, which the host routes to its backend. */
+  query: (request: ExpanderQuery) => Promise<Record<string, unknown>[]>;
   /**
    * Report changes to the answer of one read, and return a function that stops reporting.
    *

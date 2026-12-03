@@ -82,6 +82,13 @@ read cannot be told from one that is not a space, and its write is not judged.
 backend asks it from its own write path before a create, an edit, a delete, or a relation add or
 remove. A refused write rejects with a `PolicyRefusal` and writes nothing.
 
+An add to a single-valued relation (a `@HasOne`, `maxCount` 1) replaces its member, so it needs both
+`<Entity>.<relation>.add` and `.remove`, even when the relation is empty: the model's snapshot does not
+move on a relation write, so it cannot rule a replacement out. A role that may fill such a relation
+needs both permissions. (The in-memory backend has no add on a to-one relation: it sets the link
+through the record, which is an edit.) For the same reason, setting a relation's whole list needs
+`.remove`, and `.add` too unless the list is empty.
+
 - **The backends.** The in-memory backend asks in each write method. The production adapter installs
   the check on its model base class (`backend-ad4m/src/writeChecks.ts`), so every model class,
   including ones a space defines later, inherits it. The writes a create makes for itself (its named
@@ -159,5 +166,7 @@ closed names its actions.
   space's data, or by a version from before policies, is not judged. Counting only permitted writes
   when reading is the next step for the production adapter.
 - **One person, one key, wherever a backend cannot tell them apart.** Persons are resolved through
-  `PersonPort`. `can()` compares a record's author with the viewer directly, which is exact wherever a
-  person is one key.
+  `PersonPort`, which the AD4M adapter answers from the key log (`identity.resolve`), so a write from
+  a person's other computer is judged as theirs. `can()` compares a record's author with the viewer
+  directly, which is exact wherever a person is one key; a template's own "is this mine" reads
+  `author in identity.ownDids` (see `packages/entities/CONVENTIONS.md`, "`author` is a device").

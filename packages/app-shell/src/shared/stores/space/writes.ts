@@ -81,7 +81,8 @@ export function createSpaceWrites(deps: SpaceWritesDeps) {
     operation: string,
     field: K,
     args: Record<string, unknown>,
-  ): Promise<void> {
+    shouldPublish: () => boolean = () => true,
+  ): Promise<Space[K]> {
     let written: Space[K];
     try {
       written = await runCore<Space[K]>(operation, { space: space.id, ...args }, ds.handle);
@@ -89,7 +90,8 @@ export function createSpaceWrites(deps: SpaceWritesDeps) {
       reportSpaceSave(String(field), error);
       throw error;
     }
-    publishSpaceFields(ds, { [field]: written });
+    if (shouldPublish()) publishSpaceFields(ds, { [field]: written });
+    return written;
   }
 
   /*

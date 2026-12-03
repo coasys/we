@@ -583,7 +583,7 @@ function endType(stored: string, end: string): string {
  *
  * - **Direction** compares the source end with the selected id. An end arrives as a hydrated record
  *   or as a bare id depending on what the backend could hydrate, so it reads `.id` and falls back to
- *   the value itself — the same tolerance `reverseLookup` has. The parentheses matter: `??` binds more
+ *   the value itself, since either can arrive. The parentheses matter: `??` binds more
  *   loosely than `==`.
  * - **The verb** reads from this card's side. Outgoing is the kind's name; incoming is its
  *   `inverseName` where the community gave one — "is blocked by" rather than "blocks" pointing the
@@ -850,7 +850,7 @@ const linkEnds: SchemaNode = {
 
 /** Who is on the record in the inspector — the `involvement` host function over the panel's own query. */
 const ON_ROW =
-  'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did }).byNode[row.id]';
+  'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids }).byNode[row.id]';
 
 /** The kinds of part this record's entity is offered — a task's Assigned and Reviewing, an event's answers. */
 const ROW_KINDS = PEOPLE_KINDS;
@@ -911,7 +911,7 @@ const peopleSection: SchemaNode = {
                   searchable: true,
                   searchPlaceholder: 'Find a member',
                   items: {
-                    $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: me.did, said: row.assignee })`,
+                    $: `involvementMenu({ node: row.id, entity: ${CARD_TYPE}, rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: row.assignee })`,
                   },
                   onSelect: {
                     $invoke: 'spaceStore.setInvolvement',
@@ -969,7 +969,7 @@ const peopleSection: SchemaNode = {
                                     minWidth: '0',
                                     truncate: true,
                                     text: {
-                                      $: "holder.did == me.did ? find(identity.profiles, { did: holder.did }).name + ' (you)' : find(identity.profiles, { did: holder.did }).name",
+                                      $: "holder.did in identity.ownDids ? find(identity.profiles, { did: holder.did }).name + ' (you)' : find(identity.profiles, { did: holder.did }).name",
                                     },
                                   },
                                 },
@@ -977,7 +977,7 @@ const peopleSection: SchemaNode = {
                                   type: '$if',
                                   props: {
                                     // Anybody may take somebody off an assignment; only you may withdraw your own answer.
-                                    condition: { $: '!holder.reflexive || holder.did == me.did' },
+                                    condition: { $: '!holder.reflexive || holder.did in identity.ownDids' },
                                     then: {
                                       type: 'we-tooltip',
                                       props: {
@@ -1124,7 +1124,7 @@ const originLine: SchemaNode = {
                       $:
                         `row.extractedFrom || row.id in first(local.inspectedCall).extracted ? \`Interpreted from the conversation · run by \${author.name} · \` : ` +
                         `generatedRun({ record: row }) ? \`Written by AI · run by \${author.name} · \` : ` +
-                        "`Added by ${author.did == me.did ? 'you' : author.name} · `",
+                        "`Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
                     },
                     { type: 'we-timestamp', props: { value: { $: 'row.createdAt' }, relative: true, fontSize: '100' } },
                   ],

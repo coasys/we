@@ -17,8 +17,8 @@
 import type { Aggregation, Filter, IncludeMap, IncludeSpec, Op, QueryIR, Scalar, Scope, SortKey } from './queryIR';
 import { RANGE_OPS } from './rangeCompare';
 
-export interface FlatQuery {
-  entity: string;
+/** What a query asks, beside which entity it asks it of. */
+interface QueryFields {
   where?: Record<string, unknown>;
   order?: Record<string, 'asc' | 'desc'>;
   limit?: number;
@@ -34,6 +34,20 @@ export interface FlatQuery {
   scope?: Scope;
   subscribe?: boolean;
   [k: string]: unknown;
+}
+
+/** A query of one entity: what `routeQuery` routes, and what a backend is asked. */
+export interface FlatQuery extends QueryFields {
+  entity: string;
+}
+
+/**
+ * A query as it is asked: the query object a template's `$query` writes and a graph seed asks. The
+ * same as a {@link FlatQuery} but that `entity` may name several, read as one list
+ * (`entityNamesOf`, `combineEntityRows`). A backend is asked one entity at a time, as a `FlatQuery`.
+ */
+export interface Query extends QueryFields {
+  entity: string | string[];
 }
 
 export interface CompileResult {

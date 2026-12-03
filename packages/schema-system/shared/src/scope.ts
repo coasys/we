@@ -66,7 +66,7 @@ const CONTEXT_REFS: ScopeRef[] = [
     path: 'me.did',
     label: 'me.did',
     valueType: 'string',
-    hint: 'current agent identity',
+    hint: "this device's DID — to ask whether something is the viewing person's, use `in identity.ownDids`",
   },
   { id: 'context:me.handle', kind: 'context', path: 'me.handle', label: 'me.handle', valueType: 'string' },
   { id: 'context:me.avatar', kind: 'context', path: 'me.avatar', label: 'me.avatar', valueType: 'string' },
