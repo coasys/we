@@ -33,6 +33,7 @@ import {
 } from '@we/template-kit';
 import { describe, expect, it } from 'vitest';
 
+import { coasysApp } from './coasys/app.ts';
 import { coasysFirstRun } from './coasys/firstRun.ts';
 import { canvasPane } from './coasys/space/canvas.ts';
 import {
@@ -1842,5 +1843,13 @@ describe('the tree’s Start a call', () => {
     const lineage = pathTo(treeSection, (node) => node === button()) ?? [];
     const gate = lineage.find((node) => node.type === '$if') as { props: { condition: { $: string } } };
     expect(gate.props.condition.$).toContain('!count(modules.call.liveCalls)');
+  });
+});
+
+describe('the account avatar', () => {
+  it('takes its colour from the person, so every one of their devices draws them alike', () => {
+    const text = JSON.stringify(coasysApp);
+    expect(text).toContain('"hash":{"$":"last(identity.ownDids) ?? me.did"}');
+    expect(text).not.toContain('"hash":{"$":"me.did"}');
   });
 });

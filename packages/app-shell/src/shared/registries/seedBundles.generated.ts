@@ -820,7 +820,7 @@ export const seedBundles: Bundle[] = [
                                           props: {
                                             image: { $: 'identity.ownProfile.avatar' },
                                             initials: { $: 'identity.ownProfile.name' },
-                                            hash: { $: 'me.did' },
+                                            hash: { $: 'last(identity.ownDids) ?? me.did' },
                                             size: 'sm',
                                             flexShrink: '0',
                                           },

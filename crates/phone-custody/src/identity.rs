@@ -21,7 +21,7 @@ use ad4m_identity_client::{
 };
 use ad4m_identity_core::link::{match_code, may_keep_master};
 use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster};
-use ad4m_identity_core::{Event, KelChain};
+use ad4m_identity_core::{did_of, Event, KelChain};
 use ad4m_ldk::identity::DeviceRequestBody;
 use futures_executor::block_on;
 
@@ -53,30 +53,57 @@ pub(crate) struct Parts {
 /// Why a phone the store lists as revoked is in no identity: another device revoked its key.
 pub const REMOVED: &str = "Another device removed this phone from your identity.";
 
-/// Records the identity whose log lists this phone's device key, when the key file names none:
-/// its did, or `None` when the store puts the key in no log. A make or a restore publishes before
-/// the key file records the identity, so a crash or a failed write between the two leaves the
-/// phone in a log the key file does not name. The store's answer is checked: `ViaStore` takes
-/// the key index's identity only when that identity's verified log lists this key. A log that
-/// lists the key as revoked is not recorded: another device removed this phone, and it refuses
-/// [`REMOVED`].
-pub(crate) fn rejoin(parts: &Parts, exec: &Executor) -> Result<Option<String>, PhoneKeyError> {
-    let status = block_on(exec.status()).map_err(rpc)?;
-    let Some(did) = status.did else {
+/// Records the identity this phone is in when the key file names none: its did, or `None` when
+/// there is none. A make or a restore publishes before the key file records the identity, so a
+/// crash or a failed write between the two leaves the phone in a log the key file does not name.
+/// Only an identity the person chose here is considered ([`PhoneVault::choose`]): a log that
+/// lists this phone's key does not say that the person chose it, since whoever confirms this
+/// device's claim of their offer can put the key into their own log, so the store's key index is
+/// not asked. Of those, the one whose verified log lists this key is recorded; a store with no
+/// log of one (never published) puts the phone in none of it. A log that lists the key as revoked
+/// is not recorded: another device removed this phone, and it refuses [`REMOVED`].
+pub(crate) fn rejoin(
+    parts: &Parts,
+    vault: &PhoneVault,
+    exec: &Executor,
+) -> Result<Option<String>, PhoneKeyError> {
+    let chosen = vault.chosen().map_err(vault_error)?;
+    if chosen.is_empty() {
+        return Ok(None);
+    }
+    let Some(keys) = parts.keys.status().keys else {
         return Ok(None);
     };
-    if let Some(seq) = status.revoked {
-        log::warn!("phone: the store lists this phone in {did}, revoked at {seq}: not recorded");
+    let mut removed = None;
+    for scid in chosen {
+        let did = did_of(&scid);
+        let events = match block_on(exec.events(&did)) {
+            Ok(events) => events,
+            Err(RpcError { code: 404, .. }) => continue,
+            Err(e) => return Err(rpc(e)),
+        };
+        let chain = fold_log(&events)?;
+        let state = chain.state();
+        let Some(key_id) = state.key_id_of(&keys.sign) else {
+            continue;
+        };
+        if let Some(seq) = state.keys.get(key_id).and_then(|k| k.revoked) {
+            removed = Some((did, seq));
+            continue;
+        }
+        parts
+            .keys
+            .record_identity(&scid, None, &parts.store_url())?;
+        log::warn!("phone: {did} lists this phone and the key file did not name it: recorded");
+        return Ok(Some(did));
+    }
+    if let Some((did, seq)) = removed {
+        log::warn!("phone: {did} lists this phone, revoked at {seq}: not recorded");
         return Err(PhoneKeyError::Refused {
             reason: REMOVED.into(),
         });
     }
-    let scid = ad4m_identity_core::scid_of(&did).ok_or_else(|| PhoneKeyError::Refused {
-        reason: format!("{did} is not a did:scid:coasys:1"),
-    })?;
-    parts.keys.record_identity(scid, None, &parts.store_url())?;
-    log::warn!("phone: the store lists this phone in {did} and the key file did not: recorded");
-    Ok(Some(did))
+    Ok(None)
 }
 
 impl Parts {
@@ -113,22 +140,27 @@ impl Parts {
         Ok(ViaExecutor::new(store))
     }
 
-    /// The scid and did of the identity the key file records. When it records none, the identity
-    /// the store's verified log puts this phone's key in is recorded first ([`rejoin`]). A store
-    /// that does not answer leaves it `NoIdentity`, as the key file says; one that lists the key
-    /// as revoked refuses [`REMOVED`].
-    pub(crate) fn member(&self) -> Result<(String, String), PhoneKeyError> {
+    /// The scid and did of the identity the key file records. When it records none, an identity
+    /// the person chose here whose verified log lists this phone's key is recorded first
+    /// ([`rejoin`]). A store that does not answer leaves it `NoIdentity`, as the key file says;
+    /// a log that lists the key as revoked refuses [`REMOVED`].
+    pub(crate) fn member(&self, vault: &PhoneVault) -> Result<(String, String), PhoneKeyError> {
         if let Some(member) = self.keys.status().identity {
             return Ok((member.scid, member.did));
         }
-        match self.executor(None).and_then(|exec| rejoin(self, &exec)) {
+        match self
+            .executor(None)
+            .and_then(|exec| rejoin(self, vault, &exec))
+        {
             Ok(Some(_)) => {}
             Ok(None) => return Err(PhoneKeyError::NoIdentity),
             Err(PhoneKeyError::Refused { reason }) if reason == REMOVED => {
                 return Err(PhoneKeyError::Refused { reason });
             }
             Err(e) => {
-                log::info!("phone: the store did not say which identity lists this phone: {e}");
+                log::info!(
+                    "phone: the store did not say whether this phone is in an identity: {e}"
+                );
                 return Err(PhoneKeyError::NoIdentity);
             }
         }
@@ -225,13 +257,17 @@ pub(crate) fn fingerprint(sign: &str) -> String {
 /// The log of `did` and its fold.
 pub(crate) fn log_of(exec: &Executor, did: &str) -> Result<(Vec<Event>, KelChain), PhoneKeyError> {
     let events = block_on(exec.events(did)).map_err(rpc)?;
-    let chain = ad4m_identity_core::fold(&events).map_err(|e| PhoneKeyError::Refused {
+    let chain = fold_log(&events)?;
+    Ok((events, chain))
+}
+
+fn fold_log(events: &[Event]) -> Result<KelChain, PhoneKeyError> {
+    ad4m_identity_core::fold(events).map_err(|e| PhoneKeyError::Refused {
         reason: format!(
             "the identity's log does not fold: {}",
             ad4m_identity_core::error_code(&e)
         ),
-    })?;
-    Ok((events, chain))
+    })
 }
 
 /// The record's devices; none when the identity has no record yet. A record that is there and
@@ -435,7 +471,7 @@ impl PhoneIdentity {
 
     /// Where the phone stands, from the store's log and the vault (no prompt).
     pub fn status(&self) -> Result<IdentityView, PhoneKeyError> {
-        let (scid, did) = self.parts.member()?;
+        let (scid, did) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         let status = block_on(exec.status()).map_err(rpc)?;
         Ok(IdentityView {
@@ -470,7 +506,7 @@ impl PhoneIdentity {
         &self,
         allow_weak_protection: bool,
     ) -> Result<Option<MasterTaken>, PhoneKeyError> {
-        let (scid, did) = self.parts.member()?;
+        let (scid, did) = self.parts.member(&self.vault)?;
         self.vault.allow_weak_protection(allow_weak_protection);
         let exec = self.parts.executor(None)?;
         let vault = self.vault.as_ref();
@@ -523,7 +559,7 @@ impl PhoneIdentity {
     /// custody epoch. The app takes it where it takes the desktop's
     /// (`crates/custody`) `recover_custody_epoch`.
     pub fn recover_custody_epoch(&self) -> Result<u64, PhoneKeyError> {
-        let (scid, _) = self.parts.member()?;
+        let (scid, _) = self.parts.member(&self.vault)?;
         self.vault.recover_custody_epoch(&scid).map_err(vault_error)
     }
 
@@ -531,13 +567,13 @@ impl PhoneIdentity {
     /// request, which a holder answers behind its own prompt. The code is the one the holder
     /// shows beside it.
     pub fn ask_for_master(&self) -> Result<AskedView, PhoneKeyError> {
-        let (scid, _) = self.parts.member()?;
+        let (scid, _) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         let status = block_on(exec.status()).map_err(rpc)?;
         let key_id = status.key_id.ok_or(PhoneKeyError::NoIdentity)?;
         let id = block_on(requests::ask_for_master(&exec, None)).map_err(phone_error)?;
         Ok(AskedView {
-            code: match_code(&scid, &id, &status.device_key),
+            code: match_code(&scid, &id, &status.device_key, None),
             request_id: id,
             key_id,
             fingerprint: fingerprint(&status.device_key),
@@ -550,7 +586,7 @@ impl PhoneIdentity {
     /// waiting message stays for the take. Reads the store, so a key put there since the last
     /// read is seen.
     pub fn master_waiting(&self) -> Result<bool, PhoneKeyError> {
-        let (scid, _) = self.parts.member()?;
+        let (scid, _) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         let listed =
             block_on(exec.rpc().call("identity.inbox", serde_json::json!({}))).map_err(rpc)?;
@@ -565,7 +601,7 @@ impl PhoneIdentity {
 
     /// The requests of the identity's other devices, newest last.
     pub fn requests(&self) -> Result<Vec<RequestView>, PhoneKeyError> {
-        let (scid, did) = self.parts.member()?;
+        let (scid, did) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         let status = block_on(exec.status()).map_err(rpc)?;
         let listed = block_on(exec.requests(0)).map_err(rpc)?;
@@ -593,7 +629,7 @@ impl PhoneIdentity {
                     kind: request_kind(&r.body).to_string(),
                     device: device_name(&devices, &r.by),
                     fingerprint: fingerprint(&sign),
-                    code: match_code(&scid, &r.id, &sign),
+                    code: match_code(&scid, &r.id, &sign, None),
                     targets,
                     target_keys,
                     rotate,
@@ -612,7 +648,7 @@ impl PhoneIdentity {
     /// poster, or signs the revocation it asks for. A request for a rotation needs the 12
     /// words, which the phone does not take: `NeedsWords`.
     pub fn answer(&self, id: String) -> Result<AnswerView, PhoneKeyError> {
-        let (_, did) = self.parts.member()?;
+        let (_, did) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         let listed = block_on(exec.requests(0)).map_err(rpc)?;
         let request =
@@ -656,7 +692,7 @@ impl PhoneIdentity {
 
     /// The identity's devices: every device key of the log, named and marked from the record.
     pub fn devices(&self) -> Result<Vec<DeviceView>, PhoneKeyError> {
-        let (_, did) = self.parts.member()?;
+        let (_, did) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         let status = block_on(exec.status()).map_err(rpc)?;
         let (events, chain) = log_of(&exec, &did)?;
@@ -700,7 +736,7 @@ impl PhoneIdentity {
         if name.is_empty() {
             return Err(crate::invalid("a device needs a name"));
         }
-        let (_, did) = self.parts.member()?;
+        let (_, did) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         block_on(record::write(
             &exec,
@@ -716,7 +752,7 @@ impl PhoneIdentity {
     /// Revokes the devices `key_ids` from now, signed with the master key behind the prompt. The phone
     /// asks no "missing since" time.
     pub fn revoke(&self, key_ids: Vec<String>) -> Result<Option<String>, PhoneKeyError> {
-        let (_, did) = self.parts.member()?;
+        let (_, did) = self.parts.member(&self.vault)?;
         let exec = self.parts.executor(None)?;
         let revoked = block_on(revoke::revoke(
             &exec,
@@ -737,7 +773,7 @@ impl PhoneIdentity {
     /// device's inbox (after the biometric prompt) and waits for its claim, on a thread of the
     /// link's own.
     pub fn scan_device(&self, code: String) -> Result<Arc<HolderLink>, PhoneKeyError> {
-        let (_, did) = self.parts.member()?;
+        let (_, did) = self.parts.member(&self.vault)?;
         let device = ad4m_identity_core::link::DeviceString::parse(code.trim())
             .map_err(|e| crate::invalid(format!("that is not a device code: {e}")))?;
         HolderLink::start(self.parts.clone(), self.vault.clone(), did, device)

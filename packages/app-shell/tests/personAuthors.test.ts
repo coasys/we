@@ -205,6 +205,8 @@ describe.each(reactivityPorts)('ProfileStore — authors as persons, under %s', 
     expect(byDid.get(SILENT_PERSON)).toMatchObject({ did: SILENT_PERSON, name: 'Kit' });
     expect(byDid.get(SILENT_DEVICE)).toMatchObject({ did: SILENT_DEVICE, name: 'Kit' });
     expect(store.didsOf(SILENT_PERSON)).toEqual(expect.arrayContaining([SILENT_PERSON, SILENT_DEVICE]));
+    // `$agent` asks per DID: the person's own DID answers as the list does, not with an empty profile.
+    expect(store.profileFor(SILENT_PERSON)).toMatchObject({ did: SILENT_PERSON, name: 'Kit' });
   });
 
   it('asks the backend once per key, however often the author is read', async () => {

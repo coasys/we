@@ -218,6 +218,8 @@ fn run(
             master_index: None,
             vault: None,
             operator: None,
+            // The device's own signed word: it writes it itself.
+            holder_fact: None,
         };
         let linked = flow
             .confirm(&claimed, entry, keep_master && can_keep)

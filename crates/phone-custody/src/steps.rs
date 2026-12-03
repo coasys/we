@@ -545,7 +545,8 @@ fn run(kind: Kind, parts: &Parts, vault: &PhoneVault, talk: &Talk<'_>) -> Answer
 }
 
 /// This phone's entry in the record: a phone app, which runs no executor, holding the master key
-/// (a make's and a restore's hand-over set the index and the vault).
+/// (a make's and a restore's hand-over set the index and the vault, and sign this phone's holder
+/// fact: `ViaStore` signs it with the device key, as an executor does for its custody service).
 pub(crate) fn this_phone(name: Option<String>) -> DeviceEntry {
     DeviceEntry {
         name: name
@@ -560,6 +561,7 @@ pub(crate) fn this_phone(name: Option<String>) -> DeviceEntry {
         master_index: None,
         vault: None,
         operator: None,
+        holder_fact: None,
     }
 }
 
@@ -624,16 +626,28 @@ pub(crate) fn pending_did(
         .map(|incept| did_of(&incept.scid)))
 }
 
-/// A phone of no identity: the key file names none, no claim waits, and the store's key index
-/// puts this phone's key in no log. One the key index puts in a log is recorded as this phone's
-/// ([`rejoin`]) before it is refused: a make or a restore that published and stopped before the
-/// key file recorded it. One whose log lists the key as revoked refuses as [`rejoin`] does: the
-/// store's key index still puts the key in that log, which a make refuses (`identity-exists`).
-fn no_identity_yet(parts: &Parts, exec: &Executor) -> Result<(), PhoneKeyError> {
+/// Why a phone makes and restores nothing: some log already lists its key, and it is not one the
+/// person set up here.
+const KEY_IN_ANOTHER: &str = "This phone's key is already in an identity you didn't set up on \
+                              this phone, so it can't make or restore one.";
+
+/// A phone of no identity: the key file names none, no claim waits, no identity the person chose
+/// here lists this phone's key, and the store puts the key in no log. A chosen one that does is
+/// recorded as this phone's ([`rejoin`]) before it is refused: a make or a restore that
+/// published and stopped before the key file recorded it. One whose log lists the key as revoked
+/// refuses as [`rejoin`] does. A log the person did not choose is never recorded, and still
+/// refuses ([`KEY_IN_ANOTHER`]): the store takes a key into one log only, so a make would fail at
+/// its publish, after the words, and a restore at this phone's enrolment, after the rotation.
+/// A store that does not answer refuses here too, before any word.
+fn no_identity_yet(
+    parts: &Parts,
+    vault: &PhoneVault,
+    exec: &Executor,
+) -> Result<(), PhoneKeyError> {
     let status = parts.keys.status();
-    if status.keys.is_none() {
+    let Some(keys) = status.keys else {
         return Err(PhoneKeyError::NoKeys);
-    }
+    };
     if let Some(member) = status.identity {
         return Err(PhoneKeyError::AlreadyJoined { did: member.did });
     }
@@ -645,8 +659,13 @@ fn no_identity_yet(parts: &Parts, exec: &Executor) -> Result<(), PhoneKeyError> 
             ),
         });
     }
-    if let Some(did) = rejoin(parts, exec)? {
+    if let Some(did) = rejoin(parts, vault, exec)? {
         return Err(PhoneKeyError::AlreadyJoined { did });
+    }
+    if block_on(exec.key_owner(&keys.sign)).map_err(rpc)?.is_some() {
+        return Err(PhoneKeyError::Refused {
+            reason: KEY_IN_ANOTHER.into(),
+        });
     }
     Ok(())
 }
@@ -663,7 +682,7 @@ fn make(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> 
             note: Some("Your identity created earlier on this phone is now published.".into()),
         });
     }
-    no_identity_yet(parts, exec)?;
+    no_identity_yet(parts, vault, exec)?;
     let mut flow = MakeWords::start(&OsRandom);
     let shown = flow.words().ok_or_else(|| PhoneKeyError::Refused {
         reason: "Couldn't show your recovery phrase. Start again.".into(),
@@ -800,7 +819,7 @@ fn not_these_words() -> Option<(String, Option<usize>)> {
 // ─── restore ─────────────────────────────────────────────────────────────────────
 
 fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> Answer {
-    no_identity_yet(parts, exec)?;
+    no_identity_yet(parts, vault, exec)?;
     let clock = SystemClock;
     let random = OsRandom;
     let mut refused = None;
@@ -844,6 +863,12 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
     let entry = this_phone(name);
     let name = entry.name.clone();
     talk.check()?;
+    // The person's choice of this identity, kept before anything of it is published: it is what
+    // lets the phone find itself in it again should the key file not be written ([`rejoin`]).
+    let scid = scid_of(&did).ok_or_else(|| PhoneKeyError::Refused {
+        reason: format!("{did} is not a did:scid:coasys:1"),
+    })?;
+    vault.choose(scid).map_err(vault_error)?;
     let mut finished = block_on(finish_restore(
         &mut flow,
         exec,
@@ -889,9 +914,6 @@ fn restore(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) 
     loop {
         match enrolled {
             Ok(enrolled) => {
-                let scid = scid_of(&did).ok_or_else(|| PhoneKeyError::Refused {
-                    reason: format!("{did} is not a did:scid:coasys:1"),
-                })?;
                 parts.keys.record_identity(scid, None, &parts.store_url())?;
                 return Ok(PhoneScreen::Restored {
                     note: handed_over(&enrolled.pushes, &enrolled.record, AGAIN),
@@ -948,7 +970,7 @@ fn replaced(rotated: Rotated) -> PhoneScreen {
 }
 
 fn rotate(parts: &Parts, vault: &PhoneVault, exec: &Executor, talk: &Talk<'_>) -> Answer {
-    let (_, did) = parts.member()?;
+    let (_, did) = parts.member(vault)?;
     let mut refused = None;
     loop {
         let (words, typed) = typed_words(talk, "replace", refused.take())?;
@@ -1002,7 +1024,7 @@ impl PhoneIdentity {
             return Err(PhoneKeyError::NoKeys);
         }
         if matches!(kind, Kind::Rotate) {
-            parts.member()?;
+            parts.member(&vault)?;
         }
         protected(&vault, allow_weak_protection)?;
         IdentitySteps::start(kind, parts, vault)
@@ -1075,7 +1097,7 @@ impl PhoneIdentity {
     /// has it.
     pub fn retry_master_pushes(&self) -> Result<Option<String>, PhoneKeyError> {
         let (parts, vault) = self.inner();
-        let (_, did) = parts.member()?;
+        let (_, did) = parts.member(&vault)?;
         let exec = parts.executor(None)?;
         let retried = block_on(master::retry_pushes(
             &exec,

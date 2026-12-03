@@ -46,7 +46,7 @@ export interface SpaceExtractionDeps extends SpaceContext {
   navigation: { members: Pick<SpaceNavigation['members'], 'currentSpace' | 'root'> };
   writes: Pick<
     SpaceWrites,
-    'writeSpaceFields' | 'publishSpaceFields' | 'heldSaveFor' | 'queueHeldWrite' | 'endHeldSave'
+    'writeSpaceFields' | 'writeSpaceSetting' | 'publishSpaceFields' | 'heldSaveFor' | 'queueHeldWrite' | 'endHeldSave'
   >;
   /**
    * Whether this agent administers the space on screen — the roles' answer, which decides who may
@@ -72,7 +72,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
   const { heldSpace, storedSpace } = spaces;
   const { currentSpace, root: spaceRoot } = navigation.members;
-  const { writeSpaceFields, publishSpaceFields, heldSaveFor, queueHeldWrite, endHeldSave } = writes;
+  const { writeSpaceFields, writeSpaceSetting, publishSpaceFields, heldSaveFor, queueHeldWrite, endHeldSave } = writes;
 
   /*
     What a new collection here starts with — whether it is interpreted as it grows.
@@ -453,13 +453,12 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
    * a model that becomes a candidate in a later release does not silently join a space that has
    * already decided.
    *
-   * Published before it is stored, and queued as a held save (`writes.heldSaveFor`). Each switch
-   * writes the *whole* list, so the next one has to read this one's list rather than the copy from
-   * before it. The
-   * backend shows a write as soon as it lands, which is before this call resumes to publish, and a
-   * live row from before the write can replace the copy in the meantime — either one drops the class
-   * the switch just turned on. The queue keeps an older write, whose list does not have the later
-   * switch, from finishing last and storing that.
+   * Published before it is stored, and queued as a held save (`writes.heldSaveFor`). The stored list
+   * is worked out by the `setSpaceInterpretationTarget` operation from the record as it is when the
+   * write is made, never from this screen's copy: a live row from before an earlier write can replace
+   * that copy once the save has ended, and a switch that started from it stored a list without the
+   * model switched on before (we#608). The copy only paints the press. The queue keeps the writes in
+   * the order they were asked.
    */
   async function setInterpretationTarget(entity: string, on: boolean, spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
@@ -477,8 +476,17 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     save.pending += 1;
     try {
       publishSpaceFields(ds, { extractionTargets });
-      await queueHeldWrite(save, async () => writeSpaceFields(ds, space, { extractionTargets }, isNewest));
-      save.confirmed = extractionTargets;
+      await queueHeldWrite(save, async () => {
+        const stored = await writeSpaceSetting(
+          ds,
+          space,
+          'setSpaceInterpretationTarget',
+          'extractionTargets',
+          { entity, on, fallback: current },
+          isNewest,
+        );
+        save.confirmed = stored;
+      });
     } catch (error) {
       // Only the newest save takes the paint back — an earlier one failing leaves the later one's.
       if (isNewest()) publishSpaceFields(ds, { extractionTargets: save.confirmed });

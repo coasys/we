@@ -18,8 +18,9 @@ use ad4m_identity_client::flows::requests::{answer, ask_confirm_revoke, ask_for_
 use ad4m_identity_client::flows::rotate::rotate;
 use ad4m_identity_client::record;
 use ad4m_identity_client::{
-    ClientError, ExecutorRpc, HttpClient, HttpError, HttpRequest, HttpResponse, MemoryVault,
-    OsRandom, RpcError, SoftEncKey, StoreEndpoint, SystemClock, Vault, ViaExecutor, ViaStore,
+    ClientError, ExecutorRpc, HttpClient, HttpError, HttpRequest, HttpResponse, KeyCalls,
+    MemoryVault, OsRandom, RpcError, SoftEncKey, StoreEndpoint, SystemClock, Vault, ViaExecutor,
+    ViaStore,
 };
 use ad4m_identity_core::link::OfferKind;
 use ad4m_identity_core::record::{DeviceEntry, DeviceKind, HoldsMaster, Place};
@@ -485,6 +486,7 @@ fn entry(name: &str, kind: DeviceKind) -> DeviceEntry {
         master_index: None,
         vault: None,
         operator: None,
+        holder_fact: None,
     }
 }
 
@@ -736,7 +738,7 @@ fn the_phone_answers_a_request_behind_the_prompt() {
     let laptop_sign = ad4m_identity_core::build::Signer::key(&SigningKey::from_bytes(&[1; 32]));
     assert_eq!(
         request.code,
-        ad4m_identity_core::link::match_code(&scid(&did), &id, &laptop_sign)
+        ad4m_identity_core::link::match_code(&scid(&did), &id, &laptop_sign, None)
     );
 
     phone.master.next(Finger::Invalidated);
@@ -777,6 +779,11 @@ impl ExecutorRpc for CutOffAfterPublish<'_> {
             std::future::pending::<()>().await;
         }
         answer
+    }
+
+    // The calls that carry a key are the computer's own: no rotation makes one.
+    fn keys(&self) -> &dyn KeyCalls {
+        self.inner
     }
 }
 
@@ -1033,6 +1040,20 @@ fn the_phone_adds_a_device_by_its_code() {
     // The link's thread is over: the app can drop the handle without polling `next` again.
     assert!(link.ended());
 
+    // The computer binds the identity only once its person accepts the claim.
+    let offer_id = ticket["offerId"].as_str().unwrap();
+    let status = || {
+        world
+            .on(desktop
+                .exec
+                .rpc()
+                .call("identity.joinStatus", json!({ "offerId": offer_id })))
+            .unwrap()
+    };
+    assert_eq!(status()["state"], json!("awaiting-accept"));
+    world.on(desktop.exec.accept_join(offer_id)).unwrap();
+    assert_eq!(status()["state"], json!("spent"));
+
     let taken = world
         .on(take_master(&desktop.exec, &desktop.vault, &OsRandom))
         .unwrap()
@@ -1199,8 +1220,8 @@ fn a_record_the_phone_cannot_read_is_an_error_not_a_list_without_names() {
         .iter_mut()
         .find(|s| s["scid"] == scid(&did))
         .expect("this identity's mark");
-    let version = mark["version"].as_u64().expect("a version read");
-    mark["version"] = json!(version + 5);
+    let version = mark["seen"]["version"].as_u64().expect("a version read");
+    mark["seen"]["version"] = json!(version + 5);
     std::fs::write(&path, serde_json::to_vec(&kept).unwrap()).unwrap();
 
     let restarted = open_identity(&phone.keys, &phone.http, &phone.master);
@@ -1903,8 +1924,8 @@ fn reopened(phone: &Phone) -> (Arc<DeviceKeys>, Arc<PhoneIdentity>) {
 
 // A make whose key file is not written after the publish (the write fails, or the app is killed
 // then) leaves the phone in a log its key file does not name, with no incept pending. Opened
-// again on the same key and vault, the phone finds itself in the store's verified log and
-// records that identity: its status reads, and a replace of the master key starts.
+// again on the same key and vault, the phone finds itself in the verified log of the identity
+// it made and records it: its status reads, and a replace of the master key starts.
 #[test]
 fn a_make_stopped_between_its_publish_and_the_key_file_is_recorded_when_opened_again() {
     let world = world();
@@ -2050,6 +2071,81 @@ fn a_phone_revoked_before_its_key_file_was_written_is_not_recorded_when_opened_a
     let make = identity.start_make(false).unwrap().next();
     assert!(make.as_ref().is_err_and(removed), "{make:?}");
     assert_eq!(keys.status().identity, None, "still not recorded");
+}
+
+// A computer adds this phone's key to its log, and the phone is told the offer ended, so the
+// person never joined. That the log lists the key does not put the phone in that identity: its
+// status says it is in none and nothing is recorded. A make and a restore are refused before any
+// word, since the store takes that key into no other log.
+#[test]
+fn a_log_that_lists_a_phone_which_never_chose_it_is_not_recorded() {
+    let world = world();
+    let laptop = computer(&world, 1);
+    let did = create(&world, &laptop, 61);
+    let phone = phone(&world, "strongbox");
+    let flow = world
+        .on(LinkFlow::open(
+            &laptop.exec,
+            &laptop.vault,
+            &did,
+            OfferKind::Device,
+            None,
+            STORE_URL,
+            &SystemClock,
+            &OsRandom,
+        ))
+        .unwrap();
+    phone.claim(&flow.link());
+    let claimed = world.on(flow.wait_for_claim()).unwrap();
+    world
+        .on(flow.confirm(&claimed, entry("Pixel 8", DeviceKind::PhoneApp), false))
+        .unwrap();
+    let ended = phone
+        .keys
+        .claim_answer(410, r#"{"state":"expired"}"#.into())
+        .unwrap();
+    assert!(matches!(ended, ClaimProgress::Ended { .. }), "{ended:?}");
+
+    let status = phone.identity.status();
+    assert!(
+        matches!(status, Err(PhoneKeyError::NoIdentity)),
+        "{status:?}"
+    );
+    for steps in [
+        phone.identity.start_make(false).unwrap(),
+        phone.identity.start_restore(false).unwrap(),
+    ] {
+        let first = steps.next();
+        assert!(
+            matches!(&first, Err(PhoneKeyError::Refused { reason }) if reason.contains("didn't set up")),
+            "{first:?}"
+        );
+    }
+    assert_eq!(phone.keys.status().identity, None, "not recorded");
+}
+
+// A make whose publish did not reach the store leaves an identity the person chose that the
+// store has no log of: the phone is in none, and a restore of another identity still starts.
+#[test]
+fn an_identity_chosen_and_never_published_does_not_hold_back_a_restore() {
+    let world = world();
+    let phone = phone(&world, "strongbox");
+    phone.http.refuse_publish.store(true, Ordering::SeqCst);
+    let (steps, _) = made_to_name(&phone);
+    let stopped = steps.step(PhoneInput::NameDevice { name: None }).unwrap();
+    assert!(
+        matches!(stopped, PhoneScreen::MakeStopped { pending: true, .. }),
+        "{stopped:?}"
+    );
+    steps.cancel();
+
+    let restore = phone.identity.start_restore(false).unwrap();
+    let first = restore.next();
+    assert!(
+        matches!(&first, Ok(PhoneScreen::EnterWords { purpose, .. }) if purpose == "restore"),
+        "{first:?}"
+    );
+    restore.cancel();
 }
 
 // The phone replaces its master key with the words it showed at the make: words that are not

@@ -146,9 +146,16 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   (`crates/custody`): each change is decided and written under one lock, the kept key never goes
   back a generation, a forget is a compare-and-delete on the index or on the **custody epoch**,
   and the epoch (a counter, never a digest) moves with every store, promote and forget, in the
-  same atomic write of `master-keys.json`. The record's high-water mark is kept there too, so a
-  store cannot serve the phone an older device list after a restart; a record that cannot be read
-  is an error in Settings, never a list of unnamed devices.
+  same atomic write of `master-keys.json`. That file also keeps what the phone has accepted of the
+  private record (its version, its position, and counters for the attestations and holder facts),
+  so a store cannot serve the phone an older device list after a restart; the highest log head the
+  master key was used at, which only rises; and each identity's event kept to publish again, marked
+  if the store refused it. A record that cannot be read is an error in Settings, never a list of
+  unnamed devices. A lost head mark is an error too, and the phone has no way to reset it. It also
+  names the identities the person made or restored on the phone. A make or a restore that published
+  and stopped before the key file named its identity is found again from that list: the phone is
+  recorded in one whose verified log lists its key. A log the person did not choose is never
+  recorded, though it lists the key; the phone then makes and restores nothing.
 - **The identity page.** `/mobile/identity.html` (`src/identity/`) is the shared identity window
   (`@we/identity-window`, the same screens the desktop opens) over the `DeviceKey` plugin. It is a
   page of its own, so no template, module or store code runs beside it. It wears the Coasys app's

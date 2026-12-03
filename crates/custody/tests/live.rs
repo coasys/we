@@ -1094,6 +1094,7 @@ async fn a_desktop_executor_takes_its_first_link_as_its_operator() {
     let opened = ad4m_identity_core::inbox::open(
         &ad4m_identity_core::X25519Secret::from(custody_secret),
         &address,
+        None,
         message["sealed"].as_str().unwrap(),
     )
     .expect("the custody enc key opens the pending seal");
