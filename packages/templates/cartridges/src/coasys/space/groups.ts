@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { emptyNote, MEMBERS } from '@we/template-kit';
+import { emptyNote, MEMBERS, viewSwitcher } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
@@ -126,7 +126,7 @@ const groupPage = (opts: {
   props: { width: '100%', height: '100%' },
   ...(opts.queries ? { $queries: opts.queries } : {}),
   children: [
-    viewBar([{ label: opts.title }], opts.icon),
+    viewBar([{ label: opts.title }], opts.icon, [viewSwitcher(opts.path.slice(1))]),
     // Each group's page is a view of the whole space, which another can take — a map of the calls,
     // a directory of the people. Keyed by the page's address, which names the group.
     viewSlot(opts.path.slice(1), opts.title, { subject: 'space' }, SPACE_SUBJECT, {

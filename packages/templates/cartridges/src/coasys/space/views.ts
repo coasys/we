@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, WORKFLOW, workflowsPage } from '@we/template-kit';
+import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, viewSwitcher, WORKFLOW, workflowsPage } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { groupRoutes } from './groups.ts';
@@ -239,6 +239,7 @@ const chatRoute: RouteSchema = {
         { label: { $: CHANNEL_TITLE } },
       ],
       { $: `!(${ROOT_KNOWN_EXPR}) ? '' : (${IN_ROOT_EXPR}) ? 'chats-circle' : 'hash'` },
+      [viewSwitcher('channel')],
     ),
     viewSlot(
       'channel',
@@ -286,6 +287,7 @@ const workflowsRoute: RouteSchema = {
         { label: { $: `${WORKFLOW('navigation.params.flow')}.label` }, when: WORKFLOW('navigation.params.flow') },
       ],
       'flow-arrow',
+      [viewSwitcher('flows')],
     ),
     viewSlot('flows', 'Flows', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',

@@ -1,5 +1,5 @@
 import type { RouteSchema } from '@we/schema-shared';
-import { profilePage } from '@we/template-kit';
+import { profilePage, viewSwitcher } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { groupPath, viewSlot } from './paths.ts';
@@ -30,6 +30,7 @@ export const personRoute: RouteSchema = {
           ],
           'user',
           [
+            viewSwitcher('person'),
             {
               type: '$if',
               props: {

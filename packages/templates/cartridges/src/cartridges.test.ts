@@ -875,7 +875,7 @@ describe('the Coasys cartridge', () => {
       level is what happens in the space: Active flows lists the records still running, and Templates
       is no longer a group of its own.
     */
-    it('holds Models, Flows, Templates, Built in and Policy, and lists the active flows at the top', () => {
+    it('holds Models, Flows, Space templates, Views, Built in and Policy, and lists the active flows at the top', () => {
       type Node = { type?: string; slot?: string; props?: Record<string, unknown>; children?: unknown[] };
       const label = (row: Node) =>
         ((row.children?.[0] as Node).children as Node[]).find((c) => c.type === 'we-text')?.children?.[0];
@@ -898,7 +898,7 @@ describe('the Coasys cartridge', () => {
 
       const dna = top.find((row) => row.props?.value === 'group|dna')!;
       const inside = (dna.children as Node[]).slice(1);
-      expect(inside.map(describe)).toEqual(['Models', 'Flows', 'Templates', 'Built in', 'Policy']);
+      expect(inside.map(describe)).toEqual(['Models', 'Flows', 'Space templates', 'Views', 'Built in', 'Policy']);
       // Every row inside Social DNA is nested in its children slot.
       for (const row of inside)
         expect(row.type === '$each' ? (row.children?.[0] as Node).slot : row.slot).toBe('children');
@@ -913,6 +913,9 @@ describe('the Coasys cartridge', () => {
       // Templates moved in unchanged: its rows, its + and its value.
       expect(inside[2].props?.value).toBe('group|templates');
       expect(JSON.stringify(inside[2])).toContain('"New template"');
+      // Views lists, under each view slot, the views that can take it; pressing one shows it there.
+      expect(inside[3].props?.value).toBe('group|views');
+      expect(JSON.stringify(inside[3])).toContain("'view|' + slot.id + '|' + option.id");
 
       // Active flows lists a row for each record still running, and opens like any group with rows.
       const active = top[2];
@@ -968,7 +971,7 @@ describe('the Coasys cartridge', () => {
       const at = [
         JSON.stringify(classGroup('models')).slice(1, -1),
         '["Flows"]',
-        '["Templates"]',
+        '["Space templates"]',
         JSON.stringify(classGroup('we')).slice(1, -1),
         '["Policy"]',
       ].map((part) => page.indexOf(part));

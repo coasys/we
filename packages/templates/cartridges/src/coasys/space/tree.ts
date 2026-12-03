@@ -29,6 +29,7 @@ import {
   ROW_ID,
   SELECTED_EXPR,
   showDna,
+  VIEW_PARAM,
 } from './paths.ts';
 
 /**
@@ -481,7 +482,7 @@ const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
 
 const templatesGroup = group(
   'templates',
-  'Templates',
+  'Space templates',
   'layout',
   [
     {
@@ -496,6 +497,88 @@ const templatesGroup = group(
     action: newButton('New template', { $invoke: 'shell.startFresh' }),
   },
 );
+
+/**
+ * The views this space can show in place of one of its own parts — a flow builder, a map of the
+ * calls, another person page — under the part they would take. Pressing one shows it there for this
+ * reader, and goes there; pressing it again goes back to the space's default. Making one the default
+ * for everyone is in the space's settings. See `viewSlot` in `paths.ts`.
+ */
+const SLOTS_WITH_VIEWS = 'spaceStore.viewSlots.filter(s, count(s.options) > 0)';
+const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
+const VIEW_OF = "split(event.detail.value, '|')[2]";
+
+const viewsGroup = group(
+  'views',
+  'Views',
+  'squares-four',
+  [
+    {
+      type: '$each',
+      props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'slot.options' }, as: 'option' },
+          children: [
+            treeRow({
+              nested: true,
+              value: { $: "'view|' + slot.id + '|' + option.id" },
+              label: { $: "option.name + ' · ' + slot.label" },
+              icon: { $: 'option.icon' },
+              badge: {
+                type: '$if',
+                props: {
+                  condition: { $: "navigation.params['view-' + slot.id] == option.id" },
+                  then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
+                },
+              },
+            }),
+          ],
+        },
+      ],
+    },
+  ],
+  { nested: true, count: `sum(${SLOTS_WITH_VIEWS}.map(s, count(s.options)))` },
+);
+
+/** Where each part of the space that has a page of its own is, for a view row to go to. */
+const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
+
+/** Pressing a view: show it in its part, or go back to the default, and go to that part. */
+const chooseView: SchemaProp[] = [
+  {
+    $invoke: 'navigation.setParam',
+    args: [
+      { $: `'view-' + ${VIEW_SLOT_OF}` },
+      { $: `navigation.params['view-' + ${VIEW_SLOT_OF}] == ${VIEW_OF} ? null : ${VIEW_OF}` },
+    ],
+  },
+  {
+    $if: {
+      condition: { $: `${VIEW_SLOT_OF} == 'canvas'` },
+      then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] },
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${SLOT_PAGES}[${VIEW_SLOT_OF}]` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${VIEW_SLOT_OF}]` }] },
+      ],
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${VIEW_SLOT_OF} == 'channel'` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
+      ],
+    },
+  },
+];
 
 const themesGroup = group(
   'themes',
@@ -535,7 +618,14 @@ const socialDna = group(
   'dna',
   'Social DNA',
   'dna',
-  [classGroupRows(classGroup('models')), flowDefinitions, templatesGroup, classGroupRows(classGroup('we')), policyKind],
+  [
+    classGroupRows(classGroup('models')),
+    flowDefinitions,
+    templatesGroup,
+    viewsGroup,
+    classGroupRows(classGroup('we')),
+    policyKind,
+  ],
   {
     count: CLASS_COUNT,
     expandable: true,
@@ -651,6 +741,12 @@ const onSelect: SchemaProp = [
     $if: {
       condition: { $: "startsWith(event.detail.value, 'dnakind|')" },
       then: [{ $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } }, showDna(ROW_ID)],
+    },
+  },
+  {
+    $if: {
+      condition: { $: "startsWith(event.detail.value, 'view|')" },
+      then: chooseView,
     },
   },
   // A template or a theme is worn by choosing it, as in the rail's pickers.

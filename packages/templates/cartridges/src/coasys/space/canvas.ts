@@ -32,6 +32,7 @@ import {
   treeArrange,
   treeLayout,
   treeStrip,
+  viewSwitcher,
   vocabularyMap,
   WORKFLOW,
 } from '@we/template-kit';
@@ -307,6 +308,7 @@ export const canvasPane: SchemaNode = {
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
       { type: '$if', props: { condition: { $: ON_DNA }, then: editDna } },
       { type: '$if', props: { condition: { $: `!(${ON_DNA}) && (${SCOPED})` }, then: othersControl } },
+      viewSwitcher('canvas'),
     ]),
     /*
       The canvas is a view slot too: another way of drawing the space's canvas — a timeline of it, a
