@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FOCUS_DIM } from './canvas.ts';
 import {
+  CANVAS_VIEW_BADGE,
   CANVAS_VIEW_FOCUS,
   CANVAS_VIEW_SEED,
   CANVAS_VIEW_STYLE,
@@ -80,5 +81,17 @@ describe('the canvas view, wired', () => {
     expect(run(click.$if.then.value.$, { ...holds, local: { within: 'call' } })).toBe('');
     expect(run(click.$if.condition.$, { event: { recordId: 'n', data: { childCount: 0 } } })).toBe(false);
     expect(click.$if.else).toBe(open);
+  });
+
+  it('puts the collapse badge back after the tree rule names it away, and leaves the tree its own', () => {
+    // `TREE_CARD_STYLE` comes after `CANVAS_VIEW_STYLE` in the Coasys canvas and says badge '' off the tree.
+    const treeRule = { style: { badge: '' } };
+    const badgeFor = (local: Record<string, unknown>) => {
+      const badge = run(CANVAS_VIEW_BADGE.style.badge.$, { local });
+      const rules = [...CANVAS_VIEW_STYLE, treeRule, { when: CANVAS_VIEW_BADGE.when, style: { badge } }];
+      return (resolveStyle(node('a', { viewForm: 'card' }), rules as never) as { badge?: string }).badge;
+    };
+    expect(badgeFor({ treeMode: false, order: '' })).toBe('collapse');
+    expect(badgeFor({ treeMode: true, order: '' })).toBe('');
   });
 });

@@ -4,6 +4,7 @@ import {
   BACK_TO_CHOOSER,
   CANVAS_MAX_CARDS,
   CANVAS_VIEW_ACTION,
+  CANVAS_VIEW_BADGE,
   CANVAS_VIEW_CENTRE,
   CANVAS_VIEW_FOCUS,
   CANVAS_VIEW_LOCALS,
@@ -421,6 +422,8 @@ export const canvasPane: SchemaNode = {
                 survives. See `TREE_CARD_STYLE`.
               */
               { style: TREE_CARD_STYLE },
+              // The "+N" back on the canvas, which the tree's rule just named away — see the kit.
+              CANVAS_VIEW_BADGE,
               ...SUGGESTION_STYLES,
               // The focus, after the suggestions: a suggestion out of focus is dimmed with the rest.
               ...LENS.dimmed,

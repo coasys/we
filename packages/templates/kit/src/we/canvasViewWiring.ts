@@ -21,6 +21,7 @@
 import type { LocalStateField, SchemaProp } from '@we/schema-shared';
 
 import { focusDimWhere } from './canvas.ts';
+import { BY_SIGNAL, TREE_ON } from './canvasTree.ts';
 
 export const CANVAS_VIEW_LOCALS: Record<'collapsed' | 'within' | 'sizeByWeight' | 'dots', LocalStateField> = {
   collapsed: { type: 'array', initial: [], syncParam: 'collapsed' },
@@ -57,6 +58,17 @@ export const CANVAS_VIEW_STYLE = [
     },
   },
 ];
+
+/**
+ * The "+N" badge again, for a `nodeStyle` list *after* `TREE_CARD_STYLE`. That rule names the card's
+ * badge in both modes (the reaction score in the tree, nothing on the canvas), so the `collapse`
+ * that `CANVAS_VIEW_STYLE` named is overwritten before it is drawn. In the tree it keeps the tree's
+ * rule; on the canvas a card goes back to the `collapse` badge.
+ */
+export const CANVAS_VIEW_BADGE = {
+  when: { 'data.viewForm': 'card' },
+  style: { badge: { $: `${TREE_ON} ? (${BY_SIGNAL} ? 'reaction' : '') : 'collapse'` } },
+};
 
 /** The focus into a subtree, for a `nodeStyle` list after the lens: everything outside it dimmed. */
 export const CANVAS_VIEW_FOCUS: SchemaProp = focusDimWhere(
