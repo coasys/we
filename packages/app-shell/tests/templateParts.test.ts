@@ -185,6 +185,41 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     expect(screen.members.safeMode().on).toBe(false);
   });
 
+  it('a switch by hand lands on a section rather than keeping a page the new template does not have', async () => {
+    // Workshop's screens are its own; a template hosting the space's sections has none of them.
+    const selfRouting = {
+      ...shell('workshop', 'Workshop'),
+      routes: [{ path: 'canvas', type: 'we-text' }],
+    };
+    const sections = (id: string) => ({ ...shell(id, id), routes: [{ path: '$views' }] }) as TemplateSchema;
+    await stored(handles.root, sections('sections-a'));
+    await stored(handles.root, sections('sections-b'));
+    const { ctx } = context({ current: true });
+    let segments = ['space', 'space', 'canvas'];
+    const { screen } = await built(() => {
+      const library = createTemplateLibrary(ctx);
+      return {
+        screen: createTemplateScreen({
+          ...ctx,
+          liveTemplates: plainLiveTemplates(reactivity),
+          routeStore: { navigate: (to: string) => void navigated.push(to), segments: () => segments },
+          library,
+          safe: decideSafeMode(ctx.platform),
+        }),
+      };
+    });
+
+    // From Workshop's canvas: the space itself, which the section guard puts on its first section.
+    screen.replaceTemplate(selfRouting as TemplateSchema);
+    screen.members.switchTemplate('sections-a');
+    expect(navigated.at(-1)).toBe('/space/space');
+
+    // Between two templates hosting sections, the section being read is kept.
+    segments = ['space', 'space', 'events'];
+    screen.members.switchTemplate('sections-b');
+    expect(navigated.at(-1)).toBe('/space/space/events');
+  });
+
   it('the app is WE’s own until the agent chooses one of theirs, and adopts the look it names', async () => {
     await stored(handles.root, shell('my-app', 'My app', { role: 'app', themeId: 'dark' }));
     const { ctx } = context();

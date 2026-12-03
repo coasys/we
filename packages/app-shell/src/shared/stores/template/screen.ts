@@ -207,6 +207,14 @@ export function createTemplateScreen(deps: TemplateScreenDeps) {
     initialRestoreDone = true;
     // Save current view segment before leaving (not the full path — space stays independent)
     const leaving = onScreen().id;
+    /*
+      Whether the address is on one of the space's sections, which every template hosting sections
+      has. Only a template hosting them puts one there; a self-routing template's screens are its
+      own (Workshop's `canvas`), and carried into another template they land on its "isn't part of
+      this space" page. A link into such a page keeps it (see the section guard in
+      `TemplateProvider`); a switch somebody made themselves does not.
+    */
+    const onSection = hasViewsMarker(onScreen().routes ?? []);
     if (leaving) {
       const segs = routeStore.segments();
       const view = segs[0] === 'space' && segs[2] ? segs[2] : null;
@@ -238,7 +246,9 @@ export function createTemplateScreen(deps: TemplateScreenDeps) {
       } else {
         const segs = routeStore.segments();
         const currentView = segs[0] === 'space' && segs[2] ? segs[2] : 'globe';
-        routeStore.navigate(`${base}/${lastViewByTemplate.get(realId) ?? currentView}`);
+        const carried = lastViewByTemplate.get(realId) ?? (onSection || !segs[2] ? currentView : null);
+        // With nothing to carry, the space itself: the section guard puts it on its first section.
+        routeStore.navigate(carried ? `${base}/${carried}` : base);
       }
       void datasetStore.updateAgentSettings({ currentTemplateId: realId });
     } else {
