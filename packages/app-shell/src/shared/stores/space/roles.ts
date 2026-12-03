@@ -61,7 +61,7 @@ import type { SpaceList } from './spaces';
 import type { LiveRows } from './types';
 
 export interface SpaceRolesDeps extends SpaceContext {
-  spaces: { members: Pick<SpaceList['members'], 'mySpaces'> };
+  spaces: Pick<SpaceList, 'spaceForUuid'> & { members: Pick<SpaceList['members'], 'mySpaces'> };
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
 }
 
@@ -165,15 +165,16 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
    * administer" means keeps growing: templates asking the question by name follow it; templates that
    * had compared two DIDs would all need editing.
    */
-  function canAdministerSpace(uuid: string): boolean {
-    const space = mySpaces().find((s) => s.uuid === uuid);
+  function canAdministerSpace(datasetId: string): boolean {
+    // Found through the dataset: a record's own `uuid` is the creator's id for it — see `isSpaceSelf`.
+    const space = spaces.spaceForUuid(datasetId);
     if (!space) return false;
     // A personal space has no one else to answer to.
     if (!space.url) return true;
     const me = session.me()?.did;
     // The space on screen answers from its roles. Any other space, whose roles are not read until it
     // is opened, answers as it always has: by who made it.
-    if (uuid === datasetStore.currentDataset()?.id && rolesLoaded()) {
+    if (datasetId === datasetStore.currentDataset()?.id && rolesLoaded()) {
       return administers(roleViews(), mePerson() ?? me ?? null, authorPerson() ?? space.author ?? null);
     }
     // Made from any of my devices.
@@ -194,8 +195,8 @@ export function createSpaceRoles(deps: SpaceRolesDeps) {
    * way, and cheap enough that memoising buys nothing.
    */
   const canAdministerCurrentSpace = (): boolean => {
-    const uuid = currentSpace()?.uuid;
-    return uuid ? canAdministerSpace(uuid) : false;
+    const datasetId = datasetStore.currentDataset()?.id;
+    return datasetId && currentSpace() ? canAdministerSpace(datasetId) : false;
   };
 
   const personOf = (did: string) => personFor(session, did);

@@ -561,8 +561,8 @@ export interface SpaceStore {
   setInvolvementTypeRetired: (slug: string, retired: boolean) => Promise<void>;
   navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
   openRecordRef: (ref: string) => Promise<void>;
-  /** Whether this agent may change what every member of that space sees. */
-  canAdministerSpace: (uuid: string) => boolean;
+  /** Whether this agent may change what every member of that space sees, by the id of its dataset here. */
+  canAdministerSpace: (datasetId: string) => boolean;
   /** The same, about the space on screen, as something an expression can read. */
   canAdministerCurrentSpace: Accessor<boolean>;
   /** Name a role this community holds — "Moderator". Only whoever administers the space. */
@@ -790,7 +790,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const spaceList = reactivity.memo<SpaceListEntry[]>(() =>
     datasetStore.orderedDatasets().map((ds) =>
       spaces.listRow(ds, (space) => ({
-        canAdminister: space ? canAdministerSpace(space.uuid) : false,
+        canAdminister: canAdministerSpace(ds.id),
         ...modules.listColumns(ds.id, space),
       })),
     ),

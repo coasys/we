@@ -5,6 +5,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
+import type { InMemoryDatasetSeed } from '@we/backend-inmemory';
 import { describeRefusal } from '@we/backend-shared';
 import { CollectionBlock, getEntity, Role, RoleGrant, Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
@@ -33,8 +34,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     dispose: () => void;
   }
 
-  async function build(): Promise<Built> {
+  async function build(
+    extra: InMemoryDatasetSeed[] = [],
+    seed: (h: SpaceHarness) => Promise<void> = () => Promise.resolve(),
+  ): Promise<Built> {
     const h = await spaceHarness(makePort(), [
+      ...extra,
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-p', name: 'Notebook' },
       // Open here, but holding no space record: not known to be a space.
@@ -46,6 +51,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       url: 'inmemory://allotment',
     });
     await Space.create((await h.datasets.get('ds-p')).handle, { uuid: 'ds-p', name: 'My notebook' });
+    await seed(h);
     const { reactivity } = h;
     let spaces!: SpaceList;
     let roles!: SpaceRoles;
@@ -85,6 +91,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await enter(built, 'ds-a');
     expect(roles.members.rolesLoaded()).toBe(true);
     expect(roles.members.canAdministerCurrentSpace()).toBe(true);
+  });
+
+  /*
+    A space's record carries the id of the dataset on its creator's device, synced as it is. Everywhere
+    else — a member who joined, or the creator's second device — the dataset has an id of its own, so
+    the roles have to be found by the dataset and not by what the record says.
+  */
+  it('gives a granted admin the controls where the dataset id is not the one on the record', async () => {
+    const built = await build([{ id: 'ds-j', name: 'Orchard', sharedUri: 'inmemory://orchard' }], async (h) => {
+      const handle = (await h.datasets.get('ds-j')).handle;
+      await h.as(SOMEBODY, async () => {
+        await Space.create(handle, { uuid: 'the-creators-id', name: 'The Orchard', url: 'orchard' });
+        await Role.create(handle, { ...ADMIN_ROLE_RECORD });
+        await RoleGrant.create(handle, { role: ADMIN_ROLE, agent: ME });
+      });
+    });
+    const { roles } = built;
+    await enter(built, 'ds-j');
+    await later();
+    await flush();
+    expect(roles.members.rolesLoaded()).toBe(true);
+    expect(roles.members.canAdministerCurrentSpace()).toBe(true);
+    // The spaces list asks by the id of its row, which is the dataset's.
+    expect(roles.members.canAdministerSpace('ds-j')).toBe(true);
   });
 
   it('follows the roles live: somebody else made the admin takes the controls', async () => {
