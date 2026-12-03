@@ -7,8 +7,8 @@
  * calls.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import { type QueryOptions, routeQuery } from '@we/backend-shared';
 import { boundLivePool, createPredictions, getEntity, Space } from '@we/entities';
+import { type QueryOptions, routeQuery } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { followLive } from '../src/shared/followLive';

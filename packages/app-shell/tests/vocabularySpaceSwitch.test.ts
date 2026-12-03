@@ -6,8 +6,8 @@
  *
  * Composed as the app composes the stores, on the in-memory backend.
  */
-import type { LiveQuery, QueryOptions } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
+import type { LiveQuery, QueryOptions } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { backendFor, compose, type ContractWorld, neutralContractHost } from './support/contractHost';

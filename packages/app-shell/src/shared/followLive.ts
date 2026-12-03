@@ -19,7 +19,7 @@
  * own with what arrives (maps it, keys it, reads again when a page names something missing), so the
  * rows are the store's to hold, not this module's.
  */
-import type { LivePage, LiveQuery } from '@we/backend-shared';
+import type { LivePage, LiveQuery } from '@we/query';
 import type { ReactivityPort } from '@we/reactivity';
 
 /** A handle on pages of `T`. */

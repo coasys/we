@@ -1,8 +1,8 @@
 import type { StarterChoice } from '@shared/bundles/bundleStarter';
 import type { SpaceSyncOptions } from '@shared/spaceSync';
 import type { ViewSetting } from '@shared/viewResolution';
-import type { LivePage as Page, LiveQuery } from '@we/backend-shared';
 import type { FileData, Space } from '@we/entities';
+import type { LivePage as Page, LiveQuery } from '@we/query';
 
 /**
  * The shapes `SpaceStore` speaks in, beside the store interface itself (which is in `../SpaceStore.ts`,

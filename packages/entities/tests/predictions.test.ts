@@ -1,7 +1,7 @@
 /**
  * Predicted writes in reads: how one meets a result, and when a live read stops drawing it.
  */
-import { createLiveQuery, type LivePage } from '@we/backend-shared';
+import { createLiveQuery, type LivePage } from '@we/query';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { defineEntity } from '../src/entityProxy';

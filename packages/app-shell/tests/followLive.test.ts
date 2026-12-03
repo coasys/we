@@ -6,7 +6,7 @@
  * what it applies, when it says the rows are in, the stored read it falls back on, and that nothing
  * for an input the owner has moved on from lands.
  */
-import type { LivePage, LiveQuery, Snapshot } from '@we/backend-shared';
+import type { LivePage, LiveQuery, Snapshot } from '@we/query';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

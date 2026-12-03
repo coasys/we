@@ -9,15 +9,9 @@
  */
 import { hostSourceBag } from '@shared/sources';
 import { componentRegistry } from '@solid/registries/componentRegistry';
-import {
-  type AdapterCapabilities,
-  irToFlatQuery,
-  planQuery,
-  pooledReads,
-  type QueryAdapter,
-  type QueryIR,
-} from '@we/backend-shared';
+import { pooledReads } from '@we/backend-shared';
 import { withPredictions } from '@we/entities';
+import { type AdapterCapabilities, irToFlatQuery, planQuery, type QueryAdapter, type QueryIR } from '@we/query';
 import { RenderSchema } from '@we/schema-solid';
 import { taskBoard } from '@we/template-kit';
 import { render } from 'solid-js/web';

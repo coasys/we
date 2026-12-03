@@ -7,8 +7,8 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import type { LiveQuery } from '@we/backend-shared';
 import { getEntity, RoleGrant, Space, TaskState } from '@we/entities';
+import type { LiveQuery } from '@we/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createSpaceTaskStates, type SpaceTaskStates } from '../src/shared/stores/space/taskStates';
