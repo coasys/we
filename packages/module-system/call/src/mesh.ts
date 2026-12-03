@@ -125,17 +125,6 @@ export interface CallMeshOptions {
   selfId: string;
   channel: SignallingChannel;
   /**
-   * Where to find NAT traversal. Defaults to {@link DEFAULT_ICE_SERVERS} — public STUN and no TURN,
-   * so a pair behind symmetric NAT will not connect.
-   *
-   * Configurable rather than pinned, which is the part that was missing: a TURN server is
-   * infrastructure somebody has to run, so the module cannot *ship* one, but it has no business
-   * making that unreachable for a deployment that does. Flux got this right and WE lost it — Flux
-   * shipped `turn:relay.ad4m.dev` by default and let a user add their own in settings. The relay is
-   * decommissioned now, which is the argument against a default rather than against the mechanism.
-   */
-  iceServers?: RTCIceServer[];
-  /**
    * Injected so tests can supply a fake. Receives the configuration the mesh decided on — the ICE
    * opinion stays here, and the host only lends the constructor.
    */
@@ -200,18 +189,16 @@ export interface CallMesh {
 }
 
 /**
- * Public STUN, and no TURN — see {@link CallMeshOptions.iceServers}.
+ * Public STUN, and no TURN, so a pair behind symmetric NAT will not connect.
+ *
+ * This mesh runs only where the backend runs no calls, so there is no backend configuration to read a
+ * relay from. A backend's own session takes its relay from that configuration.
  *
  * Two servers rather than one because a single point of failure for candidate gathering is a single
  * point of failure for the call, and they cost nothing: ICE queries them in parallel and takes
  * whatever answers.
- *
- * Exported because the store resolves the deployment's configured servers and falls back to these,
- * and because a caller passing no `iceServers` should be able to see what it is getting.
  */
-export const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-];
+const ICE_SERVERS: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 
 /**
  * How long a pair may sit unconnected before the impolite side intervenes.
@@ -387,7 +374,7 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
   const { callId, selfId, channel } = options;
   const now = options.now ?? (() => Date.now());
   const configuration: RTCConfiguration = {
-    iceServers: options.iceServers?.length ? options.iceServers : DEFAULT_ICE_SERVERS,
+    iceServers: ICE_SERVERS,
     /*
       Gather one candidate set before anybody asks for it.
 
