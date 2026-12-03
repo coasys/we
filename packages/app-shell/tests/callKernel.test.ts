@@ -62,15 +62,6 @@ describe('a session', () => {
     expect(port.createSession).not.toHaveBeenCalled();
   });
 
-  it('passes the ICE servers through, and not the space’s uri', async () => {
-    const port = fakePort();
-    const iceServers = [{ urls: 'stun:a.example.org' }];
-
-    await kernel({ port }).session('call-1', { iceServers, datasetUri: 'neighbourhood://call-space' });
-
-    expect(port.createSession).toHaveBeenCalledWith(callSpace, 'call-1', { iceServers });
-  });
-
   it('throws when no dataset is open', async () => {
     await expect(kernel({ current: null }).session('call-x')).rejects.toThrow('no active dataset');
   });

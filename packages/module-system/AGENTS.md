@@ -93,7 +93,6 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - toggleVideo — Turn this agent’s camera on or off, reporting through problem when it is refused.
 - Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
 - Panels (`meta.panels[].dock`): `stage` "Call" (module-owned openness)
-- Settings: `iceServers` (string; deployment, space, agent) — ICE servers
 - Presence activities: `call` { id: string, anchor: object, media: object, record: string, continued: boolean, topology: object }
 
 ### Transcription (`transcribe`)
