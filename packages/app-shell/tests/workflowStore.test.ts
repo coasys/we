@@ -102,6 +102,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       reactivity.root(() => {
         const sessionStore = {
           me: () => ({ id: 'did:test:me', did: 'did:test:me' }),
+          ownDids: () => ['did:test:me'],
           backendPorts: () => ({ workflows: workflowPort }),
         } as never;
         const datasetStore = {

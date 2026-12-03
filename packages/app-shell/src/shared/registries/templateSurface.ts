@@ -354,6 +354,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     backendPorts: WIRING,
     ephemeralPort: WIRING,
     refreshMe: WIRING,
+    // The read `me` came from, which the identity store draws; a template reads who it is through
+    // `identity`, and the key log only through the identity store, at the chrome tier.
+    identityStatus: WIRING,
+    identityStatusError: WIRING,
     markReady: WIRING,
     onSessionUnlocked: WIRING,
   },

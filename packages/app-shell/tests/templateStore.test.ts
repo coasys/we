@@ -102,7 +102,7 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
             warning: (m) => told.push(`warning: ${m}`),
             error: (m) => told.push(`error: ${m}`),
           },
-          sessionStore: { me: () => ({ did: ME }) as never, devTools: () => false },
+          sessionStore: { me: () => ({ did: ME }) as never, ownDids: () => [ME], devTools: () => false },
           datasetStore: {
             agentSettings: settings as never,
             rootDataset: () => ({ id: 'root', name: 'root', handle: handles.root }) as never,

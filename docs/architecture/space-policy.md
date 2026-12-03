@@ -152,7 +152,9 @@ out from what it writes, is for.
   `core.setTaskWorkflowRule` also read the invoker's `admin` grant inside the operation and fail with
   `notAdmin` without a standing one, so they say why before anything is tried, and a host running them
   with no write check of WE's holds the rule as well. The grant names a person and the invoker is the
-  key they write with, so this holds where a person is one key.
+  key they write with, so the grant is matched against the invoker's person, the last of the
+  operation's `invokerDids`, as the write check matches roles by person. A grant under one of their
+  other keys does not count.
 - **What the space's own conversation is interpreted for** is whoever administers the space's to
   change as well: interpreting sends members' words to a model, so whether the messages typed outside
   calls are interpreted, and whether a new conversation starts out interpreted, is theirs.
@@ -208,8 +210,12 @@ closed names its actions.
   every member uses a version of WE that has it. A write made by other software straight to the
   space's data, or by a version from before policies, is not judged. Counting only permitted writes
   when reading is the next step for the production adapter.
+- **Who "me" is to the policy.** The viewer is the session's `me.person`, from its one read of who
+  this device speaks for (the same read `identity.ownDids` and the identity store come from), and
+  never asked of `PersonPort`; the write check, the roles and `spaceSettings.policy` all read it.
 - **One person, one key, wherever a backend cannot tell them apart.** Persons are resolved through
   `PersonPort`, which the AD4M adapter answers from the key log (`identity.resolve`), so a write from
-  a person's other computer is judged as theirs. `can()` compares a record's author with the viewer
-  directly, which is exact wherever a person is one key; a template's own "is this mine" reads
+  a person's other computer is judged as theirs. `can()` reads a record's author the same way, through
+  the host's `personOf`, so it and the write check give one answer, and the composer leaves out no
+  edit to a block the viewer wrote on another device. A template's own "is this mine" reads
   `author in identity.ownDids` (see `packages/entities/CONVENTIONS.md`, "`author` is a device").

@@ -17,11 +17,15 @@ import { TASK_WORKFLOW } from './taskWorkflow';
 import type { Toasts } from './toasts';
 
 export interface ComposerWritesDeps {
+  /** The composition's operations, which run every write as whoever is signed in. */
   operations: Pick<Operations, 'invoke'>;
-  /** Who is signed in — the agent a post is written as. */
-  invoker: () => string | undefined;
   /** The policy of the space on screen. */
   policy: () => SpacePolicyView | undefined;
+  /**
+   * The person a key speaks for, so a block written on the viewer's other device is read as theirs
+   * when deciding what an edit may change.
+   */
+  personOf: (did: string) => string;
   /**
    * The space's task states, and the workflow they run as where they ask for agreement — what decides
    * a state that asks for agreement.
@@ -35,20 +39,16 @@ export interface ComposerWritesDeps {
 
 export function createComposerWrites(deps: ComposerWritesDeps): ComposerWrites {
   return {
-    invoke: (operation, args, { dataset, invocationId }) => {
-      const invoker = deps.invoker();
-      if (!invoker) return Promise.reject(new Error('Sign in to do this.'));
-      return deps.operations.invoke(operation, args, {
+    invoke: (operation, args, { dataset, invocationId }) =>
+      deps.operations.invoke(operation, args, {
         dataset,
-        invoker,
         invocationId,
         notify: (message) => deps.toasts.error(message),
-      });
-    },
+      }),
     // A policy not read yet decides nothing here: the write is judged again when it is made.
     mayEdit: (block) => {
       const policy = deps.policy();
-      return !policy?.loaded || canFrom(policy, `${block.entity}.edit`, block);
+      return !policy?.loaded || canFrom(policy, `${block.entity}.edit`, block, deps.personOf);
     },
     stateEntry: (state) => entryFor({ to: state, states: deps.taskStates(), enabled: Boolean(deps.taskFlow()) }),
     moveState: (record, to) => deps.move(TASK_WORKFLOW, record, to),

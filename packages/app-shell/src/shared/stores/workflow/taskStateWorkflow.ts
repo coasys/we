@@ -481,8 +481,8 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
    * `core.moveCard` chained on the move's answer. Invoked as the host invokes every operation, so it is
    * drawn before it lands and queued with the card's other moves.
    */
-  async function writeMove(task: string, move: RecordMove, dataset: DatasetHandle, invoker: string) {
-    await operations.invoke('core.setTaskState', { task, state: move.to }, { dataset, invoker });
+  async function writeMove(task: string, move: RecordMove, dataset: DatasetHandle) {
+    await operations.invoke('core.setTaskState', { task, state: move.to }, { dataset });
   }
 
   /** What a move came to, said once, in the community's words for its states. */
@@ -531,13 +531,13 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
       throw refusal;
     }
     const current = datasetStore.currentDataset();
-    const invoker = session.me()?.did;
-    if (!current?.handle || !invoker) throw new Error('A task moves in the space on screen, by whoever is signed in');
+    if (!current?.handle || !session.me()?.did)
+      throw new Error('A task moves in the space on screen, by whoever is signed in');
     const dataset = current.handle;
     try {
       // The write settles a staged suggestion for the state itself (see `hostSteps`).
       if (workflow.status === 'disabled') {
-        await writeMove(task, move, dataset, invoker);
+        await writeMove(task, move, dataset);
         return 'moved';
       }
       const from = move.from ?? workflowStateOf(untrack(taskWorkflowView), task) ?? (await stateOfTask(dataset, task));
@@ -552,7 +552,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
         const agreed: AgreedMove = { state: to, since: platform.now(), written: false };
         ledgerOf(current.id).set(task, agreed);
         try {
-          await writeMove(task, move, dataset, invoker);
+          await writeMove(task, move, dataset);
         } finally {
           agreed.written = true;
         }
@@ -663,8 +663,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     const outcome = await moveTask(id, { to, ...(creating ? { from: entry } : {}) }, { settle: false });
     await port.reject(dataset, id, field);
     if (creating && outcome !== 'moved' && outcome !== 'already-there') {
-      const invoker = session.me()?.did;
-      if (invoker) await operations.invoke('core.setTaskState', { task: id, state: entry }, { dataset, invoker });
+      if (session.me()?.did) await operations.invoke('core.setTaskState', { task: id, state: entry }, { dataset });
     }
     return true;
   }

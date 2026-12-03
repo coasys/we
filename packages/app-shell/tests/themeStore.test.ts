@@ -91,7 +91,7 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
             return true;
           },
         } satisfies ThemeStoreDeps['datasetStore'];
-        const sessionStore = { me: () => ({ did: ME }) as never, devTools: () => false };
+        const sessionStore = { me: () => ({ did: ME }) as never, ownDids: () => [ME], devTools: () => false };
         // The appearance part both stores share, lent this test's spaces as `wireHost` lends the space store's.
         const shared = createAppearance({ reactivity, datasetStore });
         shared.provideSpaceAppearance(appearance);

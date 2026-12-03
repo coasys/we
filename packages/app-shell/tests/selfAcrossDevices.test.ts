@@ -38,20 +38,41 @@ describe('selfAcrossDevices', () => {
       person: PERSON,
       // The person last: a member or a profile, listed one per person, is "me" by the same test.
       dids: [DESKTOP, LAPTOP, 'did:key:z6MkTestOld', PERSON],
+      // What the backend said, kept for the identity store, which reads it rather than asking again.
+      status: { did: PERSON },
+      error: '',
     });
+  });
+
+  // Pinned until we#626 decides whether a key acting for the person, rather than a device of theirs,
+  // is them: every key the log lists is, whatever kind of key it is.
+  it('counts every key the log lists as this person, none left out by kind', async () => {
+    const identity = {
+      status: async () => ({ did: PERSON }) as never,
+      devices: async () => [device(DESKTOP_KEY, true), { ...device('z6MkTestActsForMe', false), bot: true }],
+    };
+    expect((await selfAcrossDevices(DESKTOP, identity as never)).dids).toEqual([
+      DESKTOP,
+      'did:key:z6MkTestActsForMe',
+      PERSON,
+    ]);
   });
 
   it('is this device alone without a key log, a person, or an answer', async () => {
     const alone = { person: DESKTOP, dids: [DESKTOP] };
-    expect(await selfAcrossDevices(DESKTOP, null)).toEqual(alone);
-    expect(await selfAcrossDevices(DESKTOP, { status: async () => ({ did: null }) as never })).toEqual(alone);
+    expect(await selfAcrossDevices(DESKTOP, null)).toEqual({ ...alone, status: null, error: '' });
+    expect(await selfAcrossDevices(DESKTOP, { status: async () => ({ did: null }) as never })).toEqual({
+      ...alone,
+      status: { did: null },
+      error: '',
+    });
     const failing = {
       status: async () => {
         throw new Error('executor gone');
       },
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await selfAcrossDevices(DESKTOP, failing)).toEqual(alone);
+    expect(await selfAcrossDevices(DESKTOP, failing)).toEqual({ ...alone, status: null, error: 'executor gone' });
     warn.mockRestore();
   });
 
@@ -63,17 +84,21 @@ describe('selfAcrossDevices', () => {
       },
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await selfAcrossDevices(DESKTOP, failing, known)).toEqual(known);
+    const failed = { status: null, error: 'identity store unavailable' };
+    expect(await selfAcrossDevices(DESKTOP, failing, known)).toEqual({ ...known, ...failed });
     // Another device's answer is not this one's.
     expect(await selfAcrossDevices('did:key:z6MkTestElsewhere', failing, known)).toEqual({
       person: 'did:key:z6MkTestElsewhere',
       dids: ['did:key:z6MkTestElsewhere'],
+      ...failed,
     });
     warn.mockRestore();
     // A log that answers "no person" is an answer, not a failure: it is not overridden.
     expect(await selfAcrossDevices(DESKTOP, { status: async () => ({ did: null }) as never }, known)).toEqual({
       person: DESKTOP,
       dids: [DESKTOP],
+      status: { did: null },
+      error: '',
     });
   });
 

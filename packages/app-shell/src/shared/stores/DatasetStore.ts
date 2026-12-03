@@ -183,7 +183,7 @@ export interface DatasetStoreDeps {
   /** The host's first-screen gate: the personal space's schema waits for it. */
   firstScreen: Pick<FirstScreen, 'whenOpen'>;
   toasts: Pick<Toasts, 'error'>;
-  sessionStore: Pick<SessionStore, 'bootState' | 'lifecycle' | 'backendPorts' | 'me' | 'ephemeralPort'>;
+  sessionStore: Pick<SessionStore, 'bootState' | 'lifecycle' | 'backendPorts' | 'me' | 'ownDids' | 'ephemeralPort'>;
   /** The clock a switch's trace is timed on. */
   platform: Pick<PlatformPort, 'elapsed'>;
 }
@@ -280,7 +280,7 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
       return ds ? datasetKey({ cid: ds.sharedUri, uuid: ds.id }) : '';
     },
     selfId: () => session.me()?.did ?? null,
-    selfIds: () => session.me()?.dids ?? [],
+    selfIds: () => session.ownDids(),
     ephemeral: session.ephemeralPort,
     // Calls, over the backend's call port — read on every call, like transcription below. The
     // module asks without a dataset; the kernel chooses it: the call's own space when the module

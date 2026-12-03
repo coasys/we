@@ -8,20 +8,39 @@ here applies whichever it is.
 
 An operation is run by an **invocation**:
 
-| Field          | Value                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| `operation`    | The qualified name, `<namespace>.<name>`.                                                  |
-| `version`      | Optional. The version of the declaring manifest the caller wrote against.                  |
-| `args`         | A JSON object of param name to value. Absent means `{}`.                                   |
-| `invoker`      | The id of the agent the operation acts as. Bound as `invoker`.                             |
-| `invokedAt`    | The moment of the invocation, as ISO 8601 text in UTC. Bound as `invokedAt`.               |
-| `invocationId` | A string identifying this invocation. What created records' ids derive from ([Ids](#ids)). |
-| `dataset`      | The dataset every step reads and writes.                                                   |
+| Field          | Value                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `operation`    | The qualified name, `<namespace>.<name>`.                                                                 |
+| `version`      | Optional. The version of the declaring manifest the caller wrote against.                                 |
+| `args`         | A JSON object of param name to value. Absent means `{}`.                                                  |
+| `invoker`      | The id of the agent the operation acts as. Bound as `invoker`.                                            |
+| `invokerDids`  | Optional. Every id that is the invoker, as a list. Bound as `invokerDids` ([below](#who-the-invoker-is)). |
+| `invokedAt`    | The moment of the invocation, as ISO 8601 text in UTC. Bound as `invokedAt`.                              |
+| `invocationId` | A string identifying this invocation. What created records' ids derive from ([Ids](#ids)).                |
+| `dataset`      | The dataset every step reads and writes.                                                                  |
 
 For a live call the host MUST fill `invoker` with the agent actually making the call (never a value
-the caller chose), `invokedAt` with the current time, and `invocationId` with a fresh value that no
-other invocation has used; a UUID is RECOMMENDED. A replay of an earlier invocation MUST supply that
-invocation's original `invoker`, `invokedAt` and `invocationId`.
+the caller chose), `invokerDids` with what the host knows of who that agent is (never a value the
+caller chose either), `invokedAt` with the current time, and `invocationId` with a fresh value that
+no other invocation has used; a UUID is RECOMMENDED. A replay of an earlier invocation MUST supply
+that invocation's original `invoker`, `invokedAt` and `invocationId`.
+
+### Who the invoker is
+
+`invoker` is the key the operation's writes are signed with. A person may speak from several keys
+(one per device), so a record the person wrote on another device names another key as its
+`author`. `invokerDids` is every id that is the invoker, in this order: `invoker` first, then the
+person's other keys, then the id of the person itself, last. Where a host knows no more, or the
+invocation leaves it out, it is `[invoker]`. A list given without `invoker` in it has `invoker` put
+first; a list holding anything but non-empty text fails with static `malformed`.
+
+The two answer different questions:
+
+- **Authorship** is matched against the whole list: a record is the invoker's when its `author` is
+  any of `invokerDids` ([`delete`](#delete) with `own`; `author: { not: { "$": "invokerDids" } }` in a
+  find, for "by somebody else"). What a key wrote while it spoke for the person stays theirs.
+- **Roles** are matched against the person alone, `last(invokerDids)`: a grant names a person, and a
+  grant under one of their keys is not the person holding the role.
 
 An operation reads no clock: `invokedAt` is the only time it knows, so a replay computes the same
 values.
@@ -46,7 +65,7 @@ Before any step runs, `args` is checked against the operation's `params`:
 An expression may read only these names, and nothing else (no host state, no viewer, no clock):
 
 - each declared param, by name;
-- `invoker` and `invokedAt`;
+- `invoker`, `invokerDids` and `invokedAt`;
 - the `as` of every step before it in the same list of steps, or in an enclosing list;
 - inside a `forEach` body, the loop's `as`, and the names bound earlier in the same iteration;
 - inside a comprehension, its variable ([Comprehensions](expressions.md#comprehensions)).
@@ -55,8 +74,8 @@ A name bound inside a `forEach` body is scoped to its iteration and is not visib
 step's own `as` is not visible in its own `when` or body. `returns` sees the names visible after the
 last top-level step.
 
-A called operation runs with its own names: its params (from the call's `args`), `invoker` and
-`invokedAt` (the same as the caller's), and its own steps' names. It sees none of the caller's.
+A called operation runs with its own names: its params (from the call's `args`), `invoker`,
+`invokerDids` and `invokedAt` (the same as the caller's), and its own steps' names. It sees none of the caller's.
 
 Reading a name that is not bound is caught statically ([Static checks](format.md#static-checks)); a
 runner MUST also refuse it at run time, with static `unboundName`, since an operation may reach a
@@ -151,8 +170,8 @@ the step runs fails with static `notLeaf`, before anything is written; so does a
 2. If the record exists (made or read by this operation, or committed), it is deleted in the
    operation's transaction. If it does not, the step does nothing: the state asked for already holds.
    With `own`, a record that exists, that this operation did not create, and that is not the
-   invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is not
-   `invoker`; with a field's name, one whose value of that field is not `invoker`.
+   invoker's fails with precondition `notOwn` instead: with `true`, one whose `author` is none of
+   `invokerDids`; with a field's name, one whose value of that field is none of them.
 
    With `duplicateOf`, which is evaluated to an id, a record that exists is deleted only when that
    id names a different record, both are found by a read of the entity under `under` (its `anchorId`
@@ -472,8 +491,9 @@ before they land by running it twice with **one invocation**: first speculativel
   as the real run will, telling it the write is speculative, so a check that reports a refusal to
   the person reports the real run's and not the speculation's as well. What it recorded is the
   **prediction**.
-- **The real run** is the invocation as this spec describes it, with the same `invocationId` and
-  `invokedAt`.
+- **The real run** is the invocation as this spec describes it, with the same `invocationId`,
+  `invokedAt`, `invoker` and `invokerDids`. A speculation given fewer of the invoker's ids than the
+  real run would refuse what the real run allows, and draw nothing for a press that works.
 
 Because a created record's id derives from the invocation and the step ([Ids](#ids)), and an
 identity id from the entity and the identity, the records the prediction draws have exactly the ids

@@ -93,6 +93,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             lifecycle: () => b.lifecycle as never,
             backendPorts: () => ({ schemas: b.schemas }) as never,
             me: () => undefined,
+            ownDids: () => [],
             ephemeralPort: () => null,
           },
         }));

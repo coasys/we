@@ -17,7 +17,6 @@ import { Template } from '@we/entities';
 import { sameTemplateContent, type TemplateSchema } from '@we/schema-shared';
 
 import { followLive } from '../../followLive';
-import { selfDids } from '../../personProfile';
 import { remoteUpdateFor, TEMPLATE_WATCH_FIELDS, templateChanges } from '../../templateSync';
 import type { TemplateStore } from '../TemplateStore';
 import type { TemplateContext } from './context';
@@ -125,7 +124,7 @@ export function createTemplateSync(deps: TemplateSyncDeps) {
 
     const decision = remoteUpdateFor({
       author: (fresh as { author?: string }).author,
-      me: session.me()?.dids ?? session.me()?.did,
+      me: session.ownDids(),
       editing: editing.isEditing(current),
       followOthers: followTemplateUpdates(),
     });
@@ -149,7 +148,7 @@ export function createTemplateSync(deps: TemplateSyncDeps) {
       editing.replaced(fresh);
       // Saved by any of my devices: mine, from another one.
       const author = (fresh as { author?: string }).author;
-      const mine = !!author && selfDids(session.me()?.dids ?? session.me()?.did).has(author);
+      const mine = !!author && session.ownDids().includes(author);
       toasts.info(
         mine
           ? 'You changed this template on another device, and that change is now here too. Undo starts again from this point.'

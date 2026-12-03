@@ -24,6 +24,7 @@ const setup = { bootState: 'ready', created: 0, finished: 0, asking: false };
 
 const sessionStub = {
   me: () => ({ did: DID }),
+  ownDids: () => [DID],
   backendPorts: () => ({ profiles: profilePort }),
   // Read by `needsName`, which gates the name prompt on the app being up.
   bootState: () => setup.bootState,
@@ -281,6 +282,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let meDid: string | undefined;
     const session = {
       me: () => (meDid ? { did: meDid } : undefined),
+      ownDids: () => (meDid ? [meDid] : []),
       backendPorts: () => ({ profiles: profilePort }),
       bootState: () => 'ready',
     };

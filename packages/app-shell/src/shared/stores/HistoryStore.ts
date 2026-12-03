@@ -29,7 +29,7 @@ import { coalesceInverse, datasetKey, type Inverse } from '@we/entities';
 import { createHistories, type HistoryState, type KeyedEntry } from '@we/history';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import type { Operations } from '../invokeOperation';
+import type { Operations, ReplayOptions } from '../invokeOperation';
 import type { Toasts } from '../toasts';
 import type { DatasetStore } from './DatasetStore';
 import type { SessionStore } from './SessionStore';
@@ -62,7 +62,7 @@ export interface HistoryStore {
    */
   recorder: (
     asked: UndoAsked | undefined,
-    run: { dataset: unknown; invoker: string; admitChosen?: (entity: string) => boolean },
+    run: Pick<ReplayOptions, 'dataset' | 'admitChosen'>,
     name: string,
   ) => ((done: { inverse: Inverse; destroyed: boolean }) => void) | undefined;
   /** Forget every key. */
@@ -113,11 +113,7 @@ export function createHistoryStore(deps: HistoryStoreDeps): HistoryStore {
     for (const key of Object.keys(histories.all())) if (!held.has(key.slice(0, key.indexOf(SEP)))) histories.clear(key);
   });
 
-  function recorder(
-    asked: UndoAsked | undefined,
-    run: { dataset: unknown; invoker: string; admitChosen?: (entity: string) => boolean },
-    name: string,
-  ) {
+  function recorder(asked: UndoAsked | undefined, run: Pick<ReplayOptions, 'dataset' | 'admitChosen'>, name: string) {
     if (!asked?.key) return undefined;
     const key = fullKey(asked.owner, asked.key, run.dataset);
     const label = asked.label || name.slice(name.indexOf('.') + 1);
@@ -136,7 +132,7 @@ export function createHistoryStore(deps: HistoryStoreDeps): HistoryStore {
     inverse: Inverse,
     label: string,
     coalesce: string | undefined,
-    run: { dataset: unknown; invoker: string; admitChosen?: (entity: string) => boolean },
+    run: Pick<ReplayOptions, 'dataset' | 'admitChosen'>,
   ): KeyedEntry {
     const held = { undo: inverse, redo: null as Inverse };
     const replay = async (direction: 'undo' | 'redo') => {

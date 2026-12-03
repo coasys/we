@@ -250,10 +250,12 @@ function atInstant<T>(now: string | undefined, work: () => T): T {
 }
 
 export function recordFunctionCatalogs() {
-  const bag = hostSourceBag();
+  const plain = hostSourceBag();
   return {
     version: 1,
     cases: FUNCTION_CATALOG_CASES.map((c) => {
+      const persons = c.host?.persons;
+      const bag = persons ? hostSourceBag({ personOf: (did) => persons[did] ?? did }) : plain;
       const fn = bag[c.name];
       let result: unknown;
       try {
@@ -268,6 +270,7 @@ export function recordFunctionCatalogs() {
         fn: c.name,
         options: c.options,
         ...(c.now ? { now: c.now } : {}),
+        ...(c.host ? { host: c.host } : {}),
         result: encodeValue(result),
       };
     }),

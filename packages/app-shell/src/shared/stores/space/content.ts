@@ -52,7 +52,6 @@ export function createSpaceContent(deps: SpaceContentDeps) {
   const boards = createBoardActions({
     operations: deps.operations,
     dataset: datasetFor,
-    invoker: () => session.me()?.did,
     offeredStates: () => vocabulary.offeredTaskStates(),
   });
 

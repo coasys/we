@@ -28,7 +28,7 @@ nothing else, and a runner skips it.
 | `rdf.json`               | rdf               | a template → the triples it denotes through the [JSON-LD context](rdf.md), as canonical N-Quads    | format            |
 | `style.json`             | style             | design-system props and a theme → the style emitted and each token's value                         | core catalog      |
 | `tokens/<theme>.json`    | tokens            | a theme → every token's computed value                                                             | core catalog      |
-| `function-catalogs.json` | function-catalogs | a catalog function and its options (and the clock, where it reads one) → value                     | function catalogs |
+| `function-catalogs.json` | function-catalogs | a catalog function and its options (and the clock or persons, where it reads them) → value         | function catalogs |
 | `query/query.json`       | query             | entity schemas, a dataset and a query → the rows it answers with; after writes, for a live case    | backend           |
 
 **Kind** says who runs a family. A `format` family is the format's own: every implementation of the
@@ -167,9 +167,11 @@ font stack) is the theme's own spelling and is not rounded. An implementation ro
 values the same way before comparing; where a value sits on a rounding boundary, the last place may
 differ by one.
 
-**function-catalogs.** `{ id, note, catalog, fn, options, now?, result }`: a catalog's function,
+**function-catalogs.** `{ id, note, catalog, fn, options, now?, host?, result }`: a catalog's function,
 called with one options object. `now`, where a case carries it, is the instant the host's clock reads
-while the case is judged (an ISO 8601 moment, in UTC). A host runs the cases of the catalogs it
+while the case is judged (an ISO 8601 moment, in UTC). `host`, where a case carries it, is what the
+host lends the function besides: `{ persons }` maps a key to the person it speaks for, and a key it
+does not name is its own person. Without it every key is its own person. A host runs the cases of the catalogs it
 provides; every function of every catalog has cases. A module's functions are tested with the
 module.
 

@@ -46,7 +46,6 @@ import { buildGuestLink } from '../../guestLink';
 import { hostSlot } from '../../hostSlot';
 import { spaceOrder } from '../../kernels/spaceOrder';
 import { reportModuleRefusal } from '../../moduleSchemaRefusal';
-import { selfDids } from '../../personProfile';
 import { moduleRegistry } from '../../registries/moduleRegistry';
 import { seedBundlePieces } from '../../registries/seedBundles';
 import { getSeed } from '../../seedRegistry';
@@ -1167,7 +1166,7 @@ export function createSpaceList(deps: SpaceListDeps) {
         // author of that space entry — a peer who joined and later deletes their local copy should not
         // affect the global listing.
         const spaceInGlobal = await Space.findOne(globalDs.handle, { where: { uuid } }).catch(() => null);
-        if (spaceInGlobal?.author && selfDids(session.me()?.dids ?? myDid).has(spaceInGlobal.author)) {
+        if (spaceInGlobal?.author && session.ownDids().includes(spaceInGlobal.author)) {
           await removeSpaceFromParent(uuid, globalDs.handle).catch((err) =>
             console.error('SpaceStore: removeSpaceFromParent on delete error', err),
           );

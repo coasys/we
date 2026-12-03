@@ -209,6 +209,12 @@
     "sessionStore.refreshMe": {
       "wiring": true
     },
+    "sessionStore.identityStatus": {
+      "wiring": true
+    },
+    "sessionStore.identityStatusError": {
+      "wiring": true
+    },
     "sessionStore.markReady": {
       "wiring": true
     },

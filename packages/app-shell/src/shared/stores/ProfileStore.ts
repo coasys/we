@@ -166,7 +166,7 @@ export interface ProfileStoreDeps {
   credential: Pick<Credential, 'confirmed' | 'touch' | 'read'>;
   /** What a failed write says, and where a module's `notify` lands. */
   toasts: Toasts;
-  sessionStore: Pick<SessionStore, 'me' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
+  sessionStore: Pick<SessionStore, 'me' | 'ownDids' | 'backendPorts' | 'bootState' | 'createAgent' | 'finishSetup'>;
   runtimeStore: Pick<RuntimeStore, 'openAiStep'>;
   accountStore: Pick<AccountStore, 'syncDisplay'>;
   /** How a picture is scaled down and encoded before it is stored, and the clock a retry is timed on. */
@@ -271,8 +271,29 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
    */
   const personMissedAt = new Map<string, number>();
 
+  /** Record that `did` speaks for `person`, and read the person's profile. */
+  function settlePerson(did: string, person: string): void {
+    personMissedAt.delete(did);
+    batch(() => {
+      personByKey.set(did, person);
+      const prev = untrack(resolvedPersons);
+      if (prev[did] !== person) setResolvedPersons({ ...prev, [did]: person });
+    });
+    void fetchProfile(person);
+  }
+
   function resolvePerson(did: string): void {
     if (!did || personAsked.has(did)) return;
+    // Who I am is the session's to say, from the read it made of who this device speaks for: none of
+    // my own DIDs is asked of the backend, so the person every list and check uses is that one answer.
+    // It is recorded as an answer would be, a turn later, so the people list holds my person too.
+    if (untrack(session.ownDids).includes(did)) {
+      const person = untrack(session.me)?.person;
+      if (!person || person === did) return;
+      personAsked.add(did);
+      void Promise.resolve().then(() => settlePerson(did, person));
+      return;
+    }
     const missedAt = personMissedAt.get(did);
     if (missedAt !== undefined && now() - missedAt < PERSON_MISS_RETRY_MS) return;
     const persons = untrack(session.backendPorts)?.persons;
@@ -286,13 +307,7 @@ export function createProfileStore(deps: ProfileStoreDeps): ProfileStoreWithLend
           personMissedAt.set(did, now());
           return;
         }
-        personMissedAt.delete(did);
-        batch(() => {
-          personByKey.set(did, person);
-          const prev = untrack(resolvedPersons);
-          if (prev[did] !== person) setResolvedPersons({ ...prev, [did]: person });
-        });
-        void fetchProfile(person);
+        settlePerson(did, person);
       })
       .catch((err) => {
         personAsked.delete(did);

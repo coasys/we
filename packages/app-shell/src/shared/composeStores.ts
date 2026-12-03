@@ -100,12 +100,17 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     and the predictions they draw — so nothing pending in one composition is drawn, or waited on, in
     another. The entity stand-ins draw these predictions for as long as the composition lasts. The
     files a person picked are held beside it, and every invocation's args are prepared from them, so
-    a file reaches an operation the same way whoever invoked it.
+    a file reaches an operation the same way whoever invoked it. Who every invocation runs as is read
+    here, once, from the session made below: the key this device signs with, and every DID that is
+    the person speaking from it — so no caller passes it, and none can pass a different one.
   */
   const predictions = createPredictions();
   const files = createFileTable(platform);
   reactivity.onCleanup(() => files.clear());
-  const operations = createOperations(predictions, { prepareArgs: files.prepareArgs, landed: files.releaseIn });
+  const operations = createOperations(predictions, { prepareArgs: files.prepareArgs, landed: files.releaseIn }, () => ({
+    did: sessionStore.me()?.did,
+    dids: sessionStore.ownDids(),
+  }));
   reactivity.onCleanup(bindPredictions(predictions));
   reactivity.onCleanup(() => predictions.clear());
 

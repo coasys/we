@@ -41,6 +41,7 @@ const profilePort = {
 };
 const sessionStub = {
   me: () => me,
+  ownDids: () => me.dids ?? [me.did],
   backendPorts: () => ({ profiles: profilePort, persons }),
   bootState: () => 'ready',
 };

@@ -19,7 +19,10 @@ import type { AppDataset, DatasetStore } from '../DatasetStore';
 import type { SessionStore } from '../SessionStore';
 
 /** What the space store reads of the session: who is signed in, and the backend it reached. */
-export type SpaceSession = Pick<SessionStore, 'me' | 'lifecycle' | 'backendPorts' | 'bootState' | 'serverUrl'>;
+export type SpaceSession = Pick<
+  SessionStore,
+  'me' | 'ownDids' | 'lifecycle' | 'backendPorts' | 'bootState' | 'serverUrl'
+>;
 
 /** What the space store reads and asks of the datasets. */
 export type SpaceDatasets = Pick<
@@ -104,14 +107,13 @@ export function createSpaceContext(deps: {
   datasetStore: SpaceDatasets;
   operations: Operations;
 }): SpaceContext {
-  const { toasts, sessionStore: session, datasetStore } = deps;
+  const { toasts, datasetStore } = deps;
   return {
     ...deps,
     runCore: <T>(name: string, args: Record<string, unknown>, dataset?: DatasetProxy): Promise<T> => {
       const p = dataset ?? datasetStore.currentDataset()?.handle;
-      const invoker = session.me()?.did;
-      if (!p || !invoker) return Promise.reject(new Error('No space is open'));
-      return deps.operations.invoke(`core.${name}`, args, { dataset: p, invoker }) as Promise<T>;
+      if (!p) return Promise.reject(new Error('No space is open'));
+      return deps.operations.invoke(`core.${name}`, args, { dataset: p }) as Promise<T>;
     },
     reportOperation: (what, fallback, error) => {
       const message = operationFailureMessage(error, fallback);

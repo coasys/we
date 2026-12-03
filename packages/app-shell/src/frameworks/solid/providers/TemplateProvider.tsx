@@ -171,17 +171,14 @@ export default function TemplateProvider() {
 
   /*
     Declared operations from a template: the dataset named the way `record.create` takes one (the
-    space on screen when none is), the signed-in agent as invoker, and the bag's judgement of an
+    space on screen when none is), run as whoever is signed in, and the bag's judgement of an
     entity chosen at call time. Run as the host runs every operation (`operations.invoke`): drawn before
     it lands, queued by its `serial` key, and a failure said once, so a press that did nothing never
     does so silently; the error still reaches the template's onError.
   */
   const operationHost: OperationHost = {
     run: async (name, params, options) => {
-      const invoker = sessionStore.me()?.did;
-      // A preview with nobody signed in, or nowhere to run, previews nothing: nobody pressed anything.
-      if (!invoker && options?.preview) return undefined;
-      if (!invoker) throw new Error('Sign in to do this.');
+      // A preview with nowhere to run, or nobody signed in, previews nothing: nobody pressed anything.
       // A space named by its dataset id answers only for a space this agent holds; anything else is
       // refused rather than run in the space on screen, which is not the one asked for.
       const named = options?.space ? datasetStore.datasets().find((d) => d.id === options.space) : undefined;
@@ -191,7 +188,6 @@ export default function TemplateProvider() {
       if (!dataset) throw new Error('Open a space to do this.');
       return operations.invoke(name, params, {
         dataset,
-        invoker,
         notify: (message) => toastService.error(message),
         ...(options?.admitChosen ? { admitChosen: options.admitChosen } : {}),
         // The bag's own layer, and what the template asked of it — see `operationNamespaces`.
@@ -203,7 +199,7 @@ export default function TemplateProvider() {
           ? {
               recordUndo: historyStore.recorder(
                 options.history,
-                { dataset, invoker, ...(options.admitChosen ? { admitChosen: options.admitChosen } : {}) },
+                { dataset, ...(options.admitChosen ? { admitChosen: options.admitChosen } : {}) },
                 name,
               ),
             }
@@ -362,11 +358,7 @@ export default function TemplateProvider() {
           (await recordModel(entity).findAll(handle, query)) as unknown as Record<string, unknown>[],
         update: (handle, entity, id, fields) => updateInDataset(entity, id, fields, handle),
         remove: (handle, entity, id) => recordModel(entity).delete(handle, id),
-        run: (handle, name, args) => {
-          const invoker = sessionStore.me()?.did;
-          if (!invoker) throw new Error(`${name}: nobody is signed in`);
-          return operations.invoke(name, args, { dataset: handle, invoker });
-        },
+        run: (handle, name, args) => operations.invoke(name, args, { dataset: handle }),
         invoker: () => sessionStore.me()?.did,
       }),
 
@@ -421,14 +413,12 @@ export default function TemplateProvider() {
 
       /*
         A declared operation from a module store: the dataset named by URI as every write here is, an
-        unresolvable name refusing rather than running elsewhere, and the signed-in agent as invoker.
+        unresolvable name refusing rather than running elsewhere, run as whoever is signed in.
       */
       runOperation: async (name, args, target) => {
         const dataset = moduleTarget(target?.dataset);
         if (!dataset) throw new Error(`${name}: no dataset to run it in`);
-        const invoker = sessionStore.me()?.did;
-        if (!invoker) throw new Error(`${name}: nobody is signed in`);
-        return operations.invoke(name, args, { dataset, invoker });
+        return operations.invoke(name, args, { dataset });
       },
 
       removeEntity: async (entity, id, options) => {
@@ -1601,8 +1591,8 @@ export default function TemplateProvider() {
       // template only says where the post goes and what happens once it is saved.
       writes={createComposerWrites({
         operations,
-        invoker: () => sessionStore.me()?.did,
         policy: () => spaceStore.policy(),
+        personOf: (did) => profileStore.personOf(did),
         taskStates: () => spaceStore.taskStates(),
         taskFlow: () => spaceStore.taskFlow(),
         move: (workflow, record, to) => workflowStore.move(workflow, record, to),

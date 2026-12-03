@@ -89,6 +89,17 @@
  * goes in as the preview comes out, in one change the surface's reads are told of once; a real call
  * whose speculation fails takes the preview away too, since the press will not happen.
  *
+ * ## As whom
+ *
+ * Who an invocation runs as is the composition's to say, once (`self`, which `composeStores` reads
+ * from the session): the key this device signs with as `invoker`, and every DID that is the person
+ * speaking from it as `invokerDids` (`identity.ownDids`, this device first and the person last), for
+ * the real run, its speculation and a preview alike. So an operation matching authorship or a grant
+ * gets one answer whoever invoked it, and no caller can hand it a different one. A caller acting for
+ * somebody other than the session may still name `invoker`; it then runs as that key alone unless it
+ * names that key's DIDs too. No caller does today. With nobody signed in, an invocation fails, and a
+ * preview draws nothing.
+ *
  * ## Said when it fails
  *
  * With `notify`, a failure reaches the person once, as `operationFailureMessage` says it: an error
@@ -118,8 +129,13 @@ import { operationFailureMessage } from './operationFailure';
 export interface InvokeOptions {
   /** The dataset the operation reads and writes. */
   dataset: unknown;
-  /** Who it runs as. */
-  invoker: string;
+  /**
+   * Who it runs as, for a caller acting for somebody other than the session. Absent — every caller
+   * today — the session's own key, with its DIDs (see "As whom").
+   */
+  invoker?: string;
+  /** Every DID that is `invoker`, when one is named. Absent with it: `[invoker]`. */
+  invokerDids?: readonly string[];
   /** The caller's judgement of an entity chosen at call time — see `RunOperationOptions.admitChosen`. */
   admitChosen?: (entity: string) => boolean;
   /** How a failure reaches the person. Absent, nobody is told here: the caller says it. */
@@ -159,9 +175,20 @@ export interface InvokeOptions {
 /** Who replays an inverse, and with whose grants. */
 export interface ReplayOptions {
   dataset: unknown;
-  invoker: string;
+  /** Who the replay writes as, for a caller acting for somebody other than the session. Absent: the session. */
+  invoker?: string;
   admitChosen?: (entity: string) => boolean;
 }
+
+/** Who the composition's session is: the key it signs with, absent while nobody is signed in, and every DID that is it. */
+export interface OperationsSelf {
+  did: string | undefined;
+  /** This device first and the person last, as `identity.ownDids` lists them. */
+  dids: readonly string[];
+}
+
+/** Nobody: what a composition with no session runs as, so every invocation fails. */
+const NOBODY: OperationsSelf = { did: undefined, dids: [] };
 
 /*
   In a development build, and outside tests, a read a speculation sends past the rows on screen is
@@ -265,6 +292,7 @@ export interface Operations {
 export function createOperations(
   predictions: Predictions = createPredictions(),
   adapter: InvocationAdapter = {},
+  self: () => OperationsSelf = () => NOBODY,
 ): Operations {
   /** The tail of each queue, by dataset and key. */
   const queues = new Map<string, Promise<unknown>>();
@@ -272,6 +300,19 @@ export function createOperations(
   const speculations = new Map<unknown, Promise<unknown>>();
   /** The host's work around each operation, by name, in the order it was registered. */
   const registered = new Map<string, HostSteps[]>();
+
+  /** Who an invocation runs as — see "As whom" — or null with nobody signed in. */
+  function asWhom(options: {
+    invoker?: string;
+    invokerDids?: readonly string[];
+  }): { invoker: string; invokerDids: readonly string[] } | null {
+    const me = self();
+    if (options.invoker === undefined || options.invoker === me.did) {
+      if (!me.did) return null;
+      return { invoker: me.did, invokerDids: me.dids.length ? me.dids : [me.did] };
+    }
+    return { invoker: options.invoker, invokerDids: options.invokerDids ?? [options.invoker] };
+  }
 
   function hostSteps(name: string, steps: HostSteps): () => void {
     registered.set(name, [...(registered.get(name) ?? []), steps]);
@@ -288,7 +329,11 @@ export function createOperations(
     options: InvokeOptions,
   ): Promise<unknown> {
     if (options.preview) return preview(name, args, options, options.preview);
-    const { dataset, invoker, admitChosen, notify, failure } = options;
+    const { dataset, admitChosen, notify, failure } = options;
+    const who = asWhom(options);
+    // Nobody to run it as: the caller says so, as for any failure before a run.
+    if (!who) throw new Error('Sign in to do this.');
+    const { invoker, invokerDids } = who;
     // What this call replaces, and the layer it is replaced in; a pending preview under it is stale now.
     const previews = options.previews;
     const replaces = previews && options.replacesPreview !== undefined ? keysOf(options.replacesPreview) : [];
@@ -296,6 +341,7 @@ export function createOperations(
     const invocation = {
       dataset,
       invoker,
+      invokerDids,
       invocationId: options.invocationId ?? crypto.randomUUID(),
       invokedAt: new Date().toISOString(),
       ...(admitChosen ? { admitChosen } : {}),
@@ -392,16 +438,24 @@ export function createOperations(
     options: InvokeOptions,
     { key, end }: { key: string; end?: true },
   ): Promise<unknown> {
-    const { dataset, invoker, admitChosen, previews } = options;
+    const { dataset, admitChosen, previews } = options;
     if (!previews || !key) return undefined;
     if (end) {
       previews.end(key);
       return undefined;
     }
+    const who = asWhom(options);
+    // Nobody signed in has nothing to preview: the call itself would be refused.
+    if (!who) {
+      previews.end(key);
+      return undefined;
+    }
+    const { invoker, invokerDids } = who;
     const current = previews.claim(key);
     const invocation = {
       dataset,
       invoker,
+      invokerDids,
       invocationId: crypto.randomUUID(),
       invokedAt: new Date().toISOString(),
       ...(admitChosen ? { admitChosen } : {}),
@@ -421,7 +475,11 @@ export function createOperations(
     }
   }
 
-  async function replay(inverse: Inverse, { dataset, invoker, admitChosen }: ReplayOptions): Promise<RevertResult> {
+  async function replay(inverse: Inverse, options: ReplayOptions): Promise<RevertResult> {
+    const { dataset, admitChosen } = options;
+    const who = asWhom(options);
+    if (!who) throw new Error('Sign in to do this.');
+    const { invoker } = who;
     const invocationId = crypto.randomUUID();
     const replaying = { dataset, invoker, invocationId, ...(admitChosen ? { admitChosen } : {}) };
     let settled = false;

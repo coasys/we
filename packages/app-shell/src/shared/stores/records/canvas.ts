@@ -82,7 +82,7 @@ export interface RecordCanvas extends Pick<
 }
 
 export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
-  const { reactivity, toasts, datasetStore, sessionStore, runOp, connections, contentHome } = deps;
+  const { reactivity, toasts, datasetStore, runOp, connections, contentHome } = deps;
 
   /** The canvas surface's previews — see `canvasPreviews`. */
   const canvasPreviews = deps.operations.previewLayer();
@@ -127,9 +127,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
   ): Promise<void> {
     const dataset = datasetStore.currentDataset();
     if (!dataset || !options.canvas) return;
-    const invoker = sessionStore.me()?.did;
     try {
-      if (!invoker) throw new Error('core.composeCard: nobody is signed in');
       const { invocationId, args } = await planPost(dataset.handle, editorState as ContentInput, {
         kind: 'card',
         within: COMPOSE_CARD_POST,
@@ -145,7 +143,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
           canvas: options.canvas,
           ...(options.at ? { at: options.at } : {}),
         },
-        { dataset: dataset.handle, invoker, invocationId },
+        { dataset: dataset.handle, invocationId },
       );
     } catch (error) {
       console.error('RecordStore: creating a card on a canvas failed', error);

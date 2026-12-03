@@ -15,7 +15,7 @@ import type { SpaceShapeView } from '../src/shared/shapes/spaceShapes';
 import { operationRunner } from '../src/shared/stores/records/context';
 import { createRecordKinds, type RecordKinds } from '../src/shared/stores/records/kinds';
 import { reactivityPorts } from './support/engines';
-import { testOperations, testPredictions } from './support/operations';
+import { runTestOperationsAs, testOperations, testPredictions } from './support/operations';
 
 const flush = async () => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
@@ -56,6 +56,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     setEntities = writeEntities;
     setOnScreen = writeOnScreen;
     const sessionStore = { me: () => ({ did: 'did:key:z6Mk' }) } as never;
+    runTestOperationsAs(sessionStore);
     let kinds!: RecordKinds;
     disposers.push(
       reactivity.root(() => {
@@ -71,7 +72,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           } as never,
           shapeStore: { spaceShapes: shapes, shapesLoaded: () => true },
           operations: testOperations,
-          runOp: operationRunner(sessionStore, testOperations),
+          runOp: operationRunner(testOperations),
         });
         // The space store lends the id of the space's own record, which it holds.
         kinds.provideSpaceRecord(() => (onScreen() ? SPACE : ''));
