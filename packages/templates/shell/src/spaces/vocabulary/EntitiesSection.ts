@@ -195,6 +195,13 @@ const modelList: SchemaNode[] = [
     },
   },
   { type: 'we-divider' },
+];
+
+/**
+ * The built-in models' AI hints. Kept in settings beside the Social DNA page: the graph draws a
+ * built-in class only when something links to it, so most of them have no card there.
+ */
+const builtInHints: SchemaNode[] = [
   {
     type: 'Column',
     props: { gap: '100' },
@@ -263,13 +270,21 @@ export const modelsSection: SchemaNode = sectionCard({
       props: {
         condition: HAS_DNA_PAGE,
         then: {
-          type: 'we-text',
-          props: { variant: 'footnote', color: 'text-muted' },
+          type: 'Column',
+          props: { gap: '400' },
           children: [
-            'Add, edit and remove models on the Social DNA page, beside the flows and templates that use them.',
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [
+                'Add, edit and remove models on the Social DNA page, beside the flows and templates that use them.',
+              ],
+            },
+            { type: 'we-divider' },
+            ...builtInHints,
           ],
         },
-        else: { type: 'Column', props: { gap: '400' }, children: modelList },
+        else: { type: 'Column', props: { gap: '400' }, children: [...modelList, ...builtInHints] },
       },
     },
   ],
