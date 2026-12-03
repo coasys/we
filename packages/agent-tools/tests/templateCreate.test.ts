@@ -89,6 +89,24 @@ describe('template_create', () => {
     expect(template.routes?.map((r) => r.path)).toEqual(trelloTemplate.routes?.map((r) => r.path));
   });
 
+  it('makes a view for a slot that draws what the slot hands over, and shows its subject', async () => {
+    const answer = await create({
+      name: 'Flowchart',
+      role: 'view',
+      draws: [{ subject: 'record', entity: 'Workflow' }],
+    });
+    expect(answer.text).not.toMatch(/^Error/);
+    const template = written(answer.properties);
+    expect(template.meta).toMatchObject({ role: 'view', draws: [{ subject: 'record', entity: 'Workflow' }] });
+    expect(JSON.stringify(template)).toContain('subject.id');
+    expect(answer.properties?.role).toBe('view');
+  });
+
+  it('refuses `draws` on anything but a view, and a `draws` that is not a list of subjects', async () => {
+    expect((await create({ name: 'X', draws: [{ subject: 'space' }] })).text).toMatch(/^Error: Only a view/);
+    expect((await create({ name: 'X', role: 'view', draws: [{ subject: 'page' }] })).text).toMatch(/^Error: `draws`/);
+  });
+
   it('refuses a role the template it forks is not', async () => {
     const answer = await create({ name: 'X', role: 'view' }, { record: asRecord(trelloTemplate as TemplateSchema) });
     expect(answer.text).toMatch(/^Error: The template to start from is a space template/);
