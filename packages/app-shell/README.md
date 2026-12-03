@@ -67,7 +67,7 @@ the same names templates use (`StoreRegistry`, `shared/stores/storeRegistry.ts`)
 template document, and the app's host state made over Solid's port.
 
 The store surface a schema can reach through expressions and `$invoke` is documented in
-the generated reference (`CLAUDE.md`, "Stores" section) and kept honest by
+the generated [stores reference](./src/shared/stores/AGENTS.md) and kept honest by
 `@we/ai-context`'s extractor. The names to know: `sessionStore` (boot, agent
 identity — `sessionStore.me`), `datasetStore` (datasets,
 `currentDataset`, `rootDataset`), `spaceStore` (spaces, members, modules,
