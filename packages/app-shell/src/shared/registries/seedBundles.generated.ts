@@ -22675,6 +22675,14 @@ export const seedBundles: Bundle[] = [
                                   },
                                 },
                                 {
+                                  when: { 'data.viewForm': 'card' },
+                                  style: {
+                                    badge: {
+                                      $: "local.treeMode ? ((local.order == 'signal' && (local.signalType ? local.signalType : first(local.treeSignalTypes).id)) ? 'reaction' : '') : 'collapse'",
+                                    },
+                                  },
+                                },
+                                {
                                   when: { 'data.pending': true },
                                   style: {
                                     opacity: 0.5,
