@@ -207,11 +207,11 @@ It runs WE's live tests (`pnpm --filter @we/backend-ad4m test:live`) against a r
 are three files in `packages/backend-system/ad4m/tests/live/`, and any one failing means do not
 merge the bump.
 
-**`capabilities.live.ts`.** WE declares what the ad4m executor can do natively (`ad4mCapabilities`
-in `@we/backend-ad4m`), so it can refuse a query ad4m would answer wrongly instead of showing wrong
-rows. Nothing else checks that declaration against ad4m. For each claim (each operator, sort,
-traversal, and so on), it runs one query against the executor and the same query against WE's
-in-memory engine over the same records, then compares, printing a table at the end:
+**`capabilities.live.ts`.** WE declares what its read of ad4m can answer (`ad4mCapabilities` in
+`@we/backend-ad4m`), so it can refuse a query that it would answer wrongly instead of showing wrong
+rows. The read is plain SPARQL, and this checks it against a real executor. For each claim (each
+operator, sort, traversal, and so on), it runs one query against the executor and the same query
+against WE's in-memory engine over the same records, then compares, printing a table at the end:
 
 | Result                 | Meaning                                     | Action                                 |
 | ---------------------- | ------------------------------------------- | -------------------------------------- |

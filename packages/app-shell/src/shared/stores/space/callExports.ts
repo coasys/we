@@ -147,14 +147,9 @@ export function createCallExports(deps: CallExportDeps) {
           });
           const call = await CollectionBlock.findOne(p, {
             where: { id: callId },
-            /*
-              `polymorphic` said here rather than trusted to the declaration. `extracted` names no
-              target class — a pass writes whatever models the call looks for — and the class this
-              store reads through does not carry the flag, so the backend would refuse to hydrate it.
-            */
             include: {
               runs: { where: { kind: 'extraction' } },
-              extracted: { polymorphic: true },
+              extracted: true,
               amendments: true,
             },
           } as never);

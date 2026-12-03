@@ -1,9 +1,9 @@
 /**
  * `ad4mCapabilities`, checked against a real executor.
  *
- * Every entry in `ad4mCapabilities` is a claim about the executor, and the planner believes it: a
- * claimed feature is pushed down, and if the executor answers it wrongly the result is wrong rows
- * with no error. The unit tests cannot catch that, because they only exercise the planner.
+ * Every entry in `ad4mCapabilities` is a claim about the SPARQL read, and the planner believes it:
+ * a claimed feature is read, and a wrong query gives wrong rows with no error. The unit tests run
+ * the read against an in-process SPARQL engine. This file runs it against ADAM.
  *
  * So this seeds one small tree of records into a perspective, and the same records into the
  * reference engine (`executeQueryIR`, WE's in-memory implementation of the query IR), runs one query
@@ -33,6 +33,7 @@ import {
   buildEntityFromEntry,
   createAd4mQueryAdapter,
   type EntityManifestEntry,
+  toRendererEntity,
 } from '../../src/index';
 
 // ── The records ────────────────────────────────────────────────────────────
@@ -411,7 +412,8 @@ describe('ad4mCapabilities against the executor', () => {
         let actual: unknown;
         let error: string | undefined;
         try {
-          actual = project(await Item.findAll(perspective!, adapter.lower(ir)), c.compare, seeded.groupNames);
+          const rows = await toRendererEntity(Item as never).findAll(perspective as never, adapter.lower(ir));
+          actual = project(rows as never, c.compare, seeded.groupNames);
         } catch (e) {
           error = e instanceof Error ? e.message.split('\n')[0] : String(e);
         }

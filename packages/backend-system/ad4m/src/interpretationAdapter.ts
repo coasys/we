@@ -37,7 +37,9 @@ import { getEntity, getEntityForDataset, getEntityTargetClass, getRegisteredEnti
 
 import { recordMissingMethod } from './missingMethods';
 import { readShapeProperties } from './perspectiveHelpers';
+import type { ModelClass } from './readShape';
 import { parentPredicate, predicateOfRelation } from './relationPredicates';
+import { findIds } from './sparqlRead';
 
 const proxy = (dataset: DatasetHandle) => dataset as PerspectiveProxy;
 
@@ -440,7 +442,7 @@ async function withoutUnchanged(
  * records. Then every comparison failed: no record counted as a draft, so every suggestion on every
  * board and canvas looked accepted, and no change was ever recognised as one.
  *
- * Decoded here, unwrapping the envelope the way the executor's own `parse_literal_value` does, and a
+ * Decoded here, unwrapping the envelope the way the executor's own `expression_data` function does, and a
  * few levels deep in case the envelope's data is itself a literal. Anything that is not `update` is
  * `create`: provisional is the safe misreading — a draft drawn as a draft — where the other way
  * round draws a suggestion as agreed, which is the bug this exists to end. Correct against an
@@ -1546,24 +1548,23 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
           path: this attaches what a pass already minted, so a name it cannot resolve has nothing to
           find and nothing to lose.
         */
-        const model = getEntityForDataset(name, perspective) as unknown as
-          { findAll(p: PerspectiveProxy, o?: unknown): Promise<{ id: string }[]> } | undefined;
+        const model = getEntityForDataset(name, perspective) as unknown as ModelClass | undefined;
         if (!model) continue;
-        for (const instance of await model.findAll(perspective)) {
-          if (!instance.id?.startsWith(prefix)) continue;
+        const minted = await findIds([model], perspective, {
+          where: { id: { startsWith: prefix } },
+        });
+        for (const id of minted) {
           // Both links a pass writes, each only where it is missing — a record filed into a shared
           // collection can lose its provenance as easily as its place.
           let repaired = false;
-          if (!contained.has(instance.id)) {
+          if (!contained.has(id)) {
             await perspective.add(
-              new Link({ source: request.parent.id, predicate: request.parent.predicate, target: instance.id }),
+              new Link({ source: request.parent.id, predicate: request.parent.predicate, target: id }),
             );
             repaired = true;
           }
-          if (provenance && produced && !produced.has(instance.id)) {
-            await perspective.add(
-              new Link({ source: provenance.id, predicate: provenance.predicate, target: instance.id }),
-            );
+          if (provenance && produced && !produced.has(id)) {
+            await perspective.add(new Link({ source: provenance.id, predicate: provenance.predicate, target: id }));
             repaired = true;
           }
           if (repaired) linked += 1;

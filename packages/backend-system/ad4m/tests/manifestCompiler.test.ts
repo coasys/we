@@ -450,7 +450,7 @@ describe('extends — the parent as a shape the child names', () => {
     expect(names).toContain('sightings');
   });
 
-  it('names an abstract parent by sh://node, and a second generateSHACL writes that link once', () => {
+  it('names an abstract parent by sh:node, and a second generateSHACL writes that link once', () => {
     // `implements` still checks the child's names. It writes no link, so the parent's shape URI
     // is added on the compiled shape itself. Sighting is declared before BirdBase; the link does
     // not depend on that order. Calling generateSHACL again must not add a second link.
@@ -461,7 +461,7 @@ describe('extends — the parent as a shape the child names', () => {
     const targets = () =>
       shapeOf(classes.Sighting)
         .toLinks()
-        .filter((l) => l.predicate === 'sh://node')
+        .filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')
         .map((l) => l.target);
     expect(targets()).toContain(parent.nodeShapeUri);
     expect(targets().filter((target) => target === parent.nodeShapeUri)).toHaveLength(1);
@@ -544,7 +544,7 @@ describe('extends — the parent as a shape the child names', () => {
     keepsTypedParentRelation(classes, 'BirdBase', 'notes', 'FieldNote', 'Sighting');
   });
 
-  it('extends a concrete parent in the TypeScript sense, so the shape names it by sh://node', () => {
+  it('extends a concrete parent in the TypeScript sense, so the shape names it by sh:node', () => {
     const classes = compileManifest(
       {
         version: '1',
@@ -561,7 +561,7 @@ describe('extends — the parent as a shape the child names', () => {
     expect(
       kid
         .toLinks()
-        .filter((l) => l.predicate === 'sh://node')
+        .filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')
         .map((l) => l.target),
     ).toContain(base.nodeShapeUri);
     // Flattening still stands — the link names the parent on top of carrying its members.

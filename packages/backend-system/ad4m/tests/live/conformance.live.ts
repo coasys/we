@@ -18,7 +18,6 @@ import type { BackendPorts } from '@we/backend-shared';
 import { afterAll, inject } from 'vitest';
 
 import { createAd4mBackendPorts } from '../../src/backendPortsAdapter';
-import { QUERY_VECTOR_GAPS } from './queryVectorGaps';
 
 let backend: Promise<{ client: Ad4mClient; ports: BackendPorts; agent: string }> | undefined;
 
@@ -53,13 +52,6 @@ describeBackendConformance('AD4M', {
   },
   timing: { settle: 10_000, quiet: 2_000 },
   knownGaps: {
-    ...QUERY_VECTOR_GAPS,
-    // `queries.reply-total-leaves-calls-out` passes through the adapter's own answer to a count's
-    // `where` over an untyped relation; `untypedProjectionWhere.live.ts` holds the executor's gap.
-    'queries.newest-in-a-channel':
-      "a projection's `order` honours only `id`/`base` and drops any other key, so `createdAt` is ignored and the member returned is whichever SPARQL yields first (build_projection_order_clause; coasys/ad4m#1417)",
-    'queries.newest-reply-under-a-post':
-      "a projection's `order` honours only `id`/`base` and drops any other key, so `createdAt` is ignored and the member returned is whichever SPARQL yields first (build_projection_order_clause; coasys/ad4m#1417)",
     // Not WE's: the live executor cannot store a file-format field. Without its bootstrap languages it
     // has no file-storage language ("Language not found"); with the one CI installs, that language's
     // own script throws on the write ("Runtime error in language … ERR_INVALID_ARG_TYPE … Received
@@ -73,8 +65,6 @@ describeBackendConformance('AD4M', {
   // Each of these still runs with its lists compared as sets, and must pass that way; only the
   // order is inverted.
   knownOrderGaps: {
-    'operations.find-scope-levels':
-      'a `levels` walk answers breadth-first, sorting each depth by `order` on its own, so a grandchild comes after every child whatever its title (ad4m-issue:levels-walk-order)',
     // Four links onto `contents` in one transaction, written in the reverse of code-point order.
     // `link` writes no order entry, so they read back by link timestamp; links made in one
     // transaction share a millisecond, and a tie falls to the store's order. Not once read back in

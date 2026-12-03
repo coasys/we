@@ -1,7 +1,7 @@
 /**
  * `options` → `sh:in`, in both compilers.
  *
- * A property's closed value set reaches the stored shape as one `sh://in` link whose target is the
+ * A property's closed value set reaches the stored shape as one `sh:in` link whose target is the
  * JSON of the `{ value }` list — which the executor reads and, from AD4M task A1 on, enforces. The
  * one property it must never reach is a `vocabulary` one: its declared `options` are only the
  * floor and the real list is the space's own, so a fixed `sh:in` would reject a community's own
@@ -46,15 +46,19 @@ describe('generated classes write sh:in for a closed value set', () => {
     // The link-level check is scoped to status's own property shape — priority carries one, as
     // it should.
     const links = shapeOf(Classes.TaskBlock).toLinks() as Link[];
-    const statusShape = links.find((l) => l.predicate === 'sh://path' && l.target === 'we://status')?.source;
-    expect(links.filter((l) => l.source === statusShape && l.predicate === 'sh://in')).toEqual([]);
+    const statusShape = links.find(
+      (l) => l.predicate === 'http://www.w3.org/ns/shacl#path' && l.target === 'we://status',
+    )?.source;
+    expect(links.filter((l) => l.source === statusShape && l.predicate === 'http://www.w3.org/ns/shacl#in')).toEqual(
+      [],
+    );
   });
 
-  it('writes exactly one sh://in link per property, as the JSON of the value list', () => {
+  it('writes exactly one sh:in link per property, as the JSON of the value list', () => {
     // The target format is what task A1 parses on the executor side: one link, whole list.
     const inLinks = shapeOf(Classes.CalloutBlock)
       .toLinks()
-      .filter((l: Link) => l.predicate === 'sh://in');
+      .filter((l: Link) => l.predicate === 'http://www.w3.org/ns/shacl#in');
     expect(inLinks).toHaveLength(1);
     expect(inLinks[0].target).toBe(`literal:string:${JSON.stringify(asShIn(['info', 'warning', 'error', 'success']))}`);
   });

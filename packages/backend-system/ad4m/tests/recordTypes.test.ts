@@ -4,16 +4,14 @@
  * The executor answers a union read, and a polymorphic member, with the class each row was read as,
  * by its target class IRI. The contract's `__subjectClass` is the entity name a template compares with
  * `'TaskBlock'`. These pin the translation, in both spellings, and that WE's class and another app's
- * class of the same name stay apart.
+ * class of the same name stay apart. `sparqlRead.test.ts` pins that a read names its rows.
  */
-import { Ad4mModel } from '@coasys/ad4m';
-import { createLiveQuery } from '@we/backend-shared';
+import type { Ad4mModel } from '@coasys/ad4m';
 import { getEntityTargetClass, registerDynamicEntities, registerEntity, unregisterEntity } from '@we/entities';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { toRendererEntity, toRendererUnion } from '../src/ad4mAdapter';
-import { EventBlock, TaskBlock, Topic, WeNode } from '../src/entities';
-import { entityNameOfClass, nameRecordTypes, namingLive } from '../src/recordTypes';
+import { EventBlock, TaskBlock, Topic } from '../src/entities';
+import { entityNameOfClass, nameRecordTypes } from '../src/recordTypes';
 
 const MODELS = { TaskBlock, EventBlock, Topic };
 const iri = (model: unknown) => getEntityTargetClass(model as never) as string;
@@ -33,7 +31,6 @@ afterAll(() => {
   for (const name of Object.keys(MODELS)) unregisterEntity(name);
   registerDynamicEntities(dataset.uuid, {});
 });
-afterEach(() => vi.restoreAllMocks());
 
 describe("WE's classes, by IRI", () => {
   it('each has a target class of its own, and is found by it', () => {
@@ -83,105 +80,27 @@ describe('nameRecordTypes', () => {
     expect(rows[1].__subjectClass).toBe('TaskBlock');
   });
 
-  it('passes a row with no record type, and a value that is not rows, untouched', () => {
-    const rows = [{ id: 'x', title: 'plain' }];
-    expect(nameRecordTypes(rows)).toEqual([{ id: 'x', title: 'plain' }]);
-    expect(nameRecordTypes(null)).toBeNull();
-  });
-});
-
-describe('namingLive', () => {
-  it('names the rows of the first page and of every change after it', async () => {
-    let page = [{ __subjectClass: TASK }];
-    let changed!: () => void;
-    const live = createLiveQuery({
-      read: () => ({ results: page }),
-      watch: (onChange) => {
-        changed = onChange;
-        return () => undefined;
-      },
-    });
-    const named = namingLive(live, dataset);
-    expect((await named.first).results).toEqual([{ __subjectClass: 'TaskBlock' }]);
-    expect(named.getSnapshot().initial).toBe(true);
-
-    page = [{ __subjectClass: 'flux://Topic' }];
-    changed();
-    await vi.waitFor(() => expect(named.getSnapshot().data?.results).toEqual([{ __subjectClass: 'flux://Topic' }]));
-    expect(named.getSnapshot().initial).toBe(false);
-    named.dispose();
-  });
-});
-
-describe('toRendererUnion', () => {
-  it('reads its classes as one query, and answers each row by entity name', async () => {
-    const findAllOf = vi.spyOn(Ad4mModel, 'findAllOf').mockResolvedValue([
-      { id: 'a', __subjectClass: TASK },
-      { id: 'b', __subjectClass: EVENT },
-    ] as never);
-    const union = toRendererUnion([TaskBlock, EventBlock] as never);
-
-    const rows = await union.findAll(dataset as never, {} as never);
-
-    expect(findAllOf.mock.calls[0][1]).toEqual([TaskBlock, EventBlock]);
-    expect(rows.map((r) => (r as { __subjectClass: string }).__subjectClass)).toEqual(['TaskBlock', 'EventBlock']);
-  });
-});
-
-describe('toRendererEntity over an abstract class', () => {
-  // An abstract read (WeNode, TextContent, a Container) answers each row as the concrete class it was
-  // read as, by IRI. The renderer sees entity names, as for a union.
-  it('names each row of a read', async () => {
-    vi.spyOn(WeNode as unknown as typeof Ad4mModel, 'findAll').mockResolvedValue([
-      { id: 'a', __subjectClass: TASK, __subjectClasses: [TASK] },
-      { id: 'b', __subjectClass: EVENT },
-      { id: 'c', __subjectClass: 'flux://Topic' },
-    ] as never);
-
-    const rows = await toRendererEntity(WeNode as never).findAll(dataset as never, {} as never);
-
-    expect(rows.map((r) => (r as { __subjectClass: string }).__subjectClass)).toEqual([
-      'TaskBlock',
-      'EventBlock',
-      'flux://Topic',
-    ]);
-    expect((rows[0] as { __subjectClasses: string[] }).__subjectClasses).toEqual(['TaskBlock']);
-  });
-
-  it('names the members of a row that says no class of its own', async () => {
+  it('names the members of a row that says no class of its own, and not an instance’s own state', () => {
     // A concrete read (a collection) has no `__subjectClass`; its polymorphic `children` each do.
     const perspective = { uuid: 'p-own-state', __subjectClass: TASK };
-    vi.spyOn(WeNode as unknown as typeof Ad4mModel, 'findAll').mockResolvedValue([
+    const [row] = nameRecordTypes([
       {
         id: 'col',
         _perspective: perspective,
         children: [{ id: 't', __subjectClass: TASK }],
         cover: { __subjectClass: EVENT },
       },
-    ] as never);
-
-    const [row] = (await toRendererEntity(WeNode as never).findAll(dataset as never, {} as never)) as never as {
-      __subjectClass?: string;
-      children: { __subjectClass: string }[];
-      cover: { __subjectClass: string };
-    }[];
+    ]) as { __subjectClass?: string; children: { __subjectClass: string }[]; cover: { __subjectClass: string } }[];
 
     expect(row.__subjectClass).toBeUndefined();
     expect(row.children[0].__subjectClass).toBe('TaskBlock');
     expect(row.cover.__subjectClass).toBe('EventBlock');
-    // An instance's own state is not data, and is not walked.
     expect(perspective.__subjectClass).toBe(TASK);
   });
 
-  it('names each row of a live read', async () => {
-    const source = createLiveQuery({
-      read: () => ({ results: [{ id: 'a', __subjectClass: TOPIC }] }),
-      watch: () => () => undefined,
-    });
-    vi.spyOn(WeNode as unknown as typeof Ad4mModel, 'query').mockReturnValue(source as never);
-
-    const live = toRendererEntity(WeNode as never).query(dataset as never, {} as never);
-
-    expect((await live.first).results).toEqual([{ id: 'a', __subjectClass: 'Topic' }]);
+  it('passes a row with no record type, and a value that is not rows, untouched', () => {
+    const rows = [{ id: 'x', title: 'plain' }];
+    expect(nameRecordTypes(rows)).toEqual([{ id: 'x', title: 'plain' }]);
+    expect(nameRecordTypes(null)).toBeNull();
   });
 });

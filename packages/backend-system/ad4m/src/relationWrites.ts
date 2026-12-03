@@ -108,6 +108,9 @@ function writableRelations(record: object): string[] {
  * told apart from one onto a record that is. That resolves to `null` rather than throwing: a record
  * deleted between being read and being arranged is the ordinary race, and the caller's intent —
  * "this record's relation should read like that" — is satisfied by there being no such record.
+ *
+ * The load is the SPARQL read (`modelReads.ts`). It takes the class from the prototype, so it is
+ * correct when `entity` is the stand-in.
  */
 async function accessorFor(
   entity: ModelStatic,

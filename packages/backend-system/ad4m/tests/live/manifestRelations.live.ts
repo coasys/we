@@ -16,7 +16,7 @@ import { Ad4mClient, Ad4mModel, HasOne, Model, type PerspectiveProxy, Property, 
 import { getEntityForDataset } from '@we/entities';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 
-import { createAd4mQueryAdapter } from '../../src/ad4mAdapter';
+import { createAd4mQueryAdapter, toRendererEntity } from '../../src/ad4mAdapter';
 import { createAd4mBackendPorts } from '../../src/backendPortsAdapter';
 import { toNeutralManifest } from '../../src/neutralManifest';
 
@@ -27,7 +27,7 @@ const TOPIC = {
     {
       path: 'manifestlive://title',
       name: 'title',
-      datatype: 'xsd://string',
+      datatype: 'http://www.w3.org/2001/XMLSchema#string',
       min_count: 1,
       max_count: 1,
       writable: true,
@@ -50,7 +50,7 @@ const POSITION = {
     {
       path: 'manifestlive://statement',
       name: 'statement',
-      datatype: 'xsd://string',
+      datatype: 'http://www.w3.org/2001/XMLSchema#string',
       min_count: 1,
       max_count: 1,
       writable: true,
@@ -145,12 +145,15 @@ describe('an installed SDNA’s relations, read back live', () => {
       );
       expect((included[0].about as Row).id).toBe(topic.id);
 
-      // `scope` — the `$query` path, lowered by the query adapter onto the model's own read.
+      // `scope` — the `$query` path: lowered by the query adapter, and read by the entity handle.
       const adapter = createAd4mQueryAdapter(() => entries);
       const scoped = async (scope: Record<string, unknown>) =>
-        (await Position.findAll(ref.handle, adapter.lower({ irVersion: 1, entity: 'MlPosition', scope } as never))).map(
-          (row) => row.id,
-        );
+        (
+          (await toRendererEntity(Position as never).findAll(
+            ref.handle,
+            adapter.lower({ irVersion: 1, entity: 'MlPosition', scope } as never),
+          )) as Row[]
+        ).map((row) => row.id);
       // Down the belongsTo: the topic's positions are the ones pointing at it.
       expect(await scoped({ anchor: 'MlTopic', via: 'positions', anchorId: topic.id })).toEqual([position.id]);
       // Inbound through the child's own field, as the graph's backward read asks it — the relation

@@ -191,12 +191,15 @@ function translateInclude(
       } else {
         // single/filtered projection ($myLike) → an aliased include over the `from` relation. The
         // `$`-key is kept as the alias so `$item.$myLike` reads are unchanged; `limit: 1` → `first`.
-        const aliasSpec: IncludeSpec = { over: spec.from as string };
-        if (spec.where) aliasSpec.filter = translateWhere(spec.where as Record<string, unknown>);
-        if (spec.order) aliasSpec.sort = translateOrder(spec.order as Record<string, 'asc' | 'desc'>);
-        if (spec.select) aliasSpec.select = spec.select as string[];
-        if (spec.limit === 1) aliasSpec.first = true;
-        else if (spec.limit != null) aliasSpec.page = { limit: spec.limit as number };
+        const aliasSpec: IncludeSpec = {
+          over: spec.from as string,
+          ...translateIncludeSpec(spec, `${path}.${key}`, unsupported),
+        };
+        // The first match. With an offset it is a page of one, which a list holds.
+        if (spec.limit === 1 && spec.offset == null) {
+          aliasSpec.first = true;
+          delete aliasSpec.page;
+        }
         map[key] = aliasSpec;
       }
       continue;

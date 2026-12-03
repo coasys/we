@@ -3,8 +3,9 @@
  *
  * The contract says a `json` property is a structured value and its serialisation is the
  * backend's business (`WriteValue` in `@we/backend-shared`). The executor already has the
- * encoding: a `literal:json:` target, which it parses when it hydrates a row, so a stored list
- * reads back as a list with nothing done here. What the model layer lacks is the write side.
+ * encoding: a `literal:json:` target, which it stores as an `rdf:JSON` literal. The SPARQL read
+ * parses that literal, so a stored list reads back as a list. What the model layer lacks is the
+ * write side.
  * `Ad4mModel` treats every array it is handed as a relation's members, so a list written to a
  * property would be planned as link writes on a relation that does not exist; and it compares an
  * array property against its snapshot as an unordered set, so reordering a list would not count
@@ -32,6 +33,10 @@ const PATCHED = Symbol.for('we.ad4m.jsonValues');
 const SAVING = Symbol.for('we.ad4m.jsonValues.saving');
 
 const jsonFields = new Map<string, ReadonlySet<string>>();
+const NO_FIELDS: ReadonlySet<string> = new Set();
+
+/** The `json` properties of the entity class called `className`. */
+export const jsonFieldsOf = (className: string): ReadonlySet<string> => jsonFields.get(className) ?? NO_FIELDS;
 
 /**
  * Record which properties of each entity in `manifest` are `json`, inheritance included. A parent

@@ -475,13 +475,8 @@ function runQuery(request: {
     // The effect re-runs when any reactive dep changes — dataset swap,
     // resolved params, etc.  When that happens (or the component unmounts)
     // the previous findAll may still be in flight against a slow query.
-    // An AbortController scoped to this iteration tells the executor to
-    // drop the JSON reply for the stale query instead of paying its
-    // serialise + WebSocket + deserialise cost.
-    //
-    // ad4m's `Ad4mModel.findAll` accepts `options?: { signal?: AbortSignal }`
-    // as the 3rd argument and forwards it through `dataset.modelQuery`
-    // to the executor's `request.cancel` machinery.
+    // The abort signal goes to the backend in the third argument of
+    // `findAll`, so the backend can cancel the stale read and send no reply.
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     for (const { entity, Model, queryOptions } of plans) {

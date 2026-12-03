@@ -25,10 +25,9 @@ interface ReadModel {
  *
  * - `within` becomes `parent`: the container, by containment, which is one predicate on every
  *   backend. See `RecordQuery.within`.
- * - `select` becomes `properties`, the name the model reads its field list under. Passed on as
- *   `select` the AD4M model ignores it and answers every field — on a call, the id of every line said
- *   in it. The renderer's `$query` makes the same rename in the query adapter's `lower`; a module's
- *   read does not pass through that adapter, so it is made here.
+ * - `select` becomes `properties`, the name the model class gives to its field list. A module's read
+ *   calls the model class. It does not go through the backend's entity handle, which a template's
+ *   `$query` reads through and which takes `select`.
  */
 export function moduleQueryAsOrm(query: unknown): Record<string, unknown> {
   type Asked = { within?: unknown; select?: unknown } & Record<string, unknown>;

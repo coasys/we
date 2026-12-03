@@ -25,7 +25,7 @@ const WE_TOPIC = getEntityTargetClass(Topic as never) as string;
 /** A shape as the executor reads one back: a class and one named property. */
 function shapeFor(targetClass: string, path: string): SHACLShape {
   const shape = new SHACLShape(targetClass);
-  shape.addProperty({ name: 'title', path, datatype: 'xsd://string', maxCount: 1 } as never);
+  shape.addProperty({ name: 'title', path, datatype: 'http://www.w3.org/2001/XMLSchema#string', maxCount: 1 } as never);
   return shape;
 }
 

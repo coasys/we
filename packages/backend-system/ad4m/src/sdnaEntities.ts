@@ -171,8 +171,8 @@ async function registerModels(p: PerspectiveProxy, models: readonly (typeof Ad4m
  * Whether a model's class is registered in the perspective, with a shape the executor can read. A
  * read; it writes nothing.
  *
- * Asked through `shapes()`, the same registry every model query resolves its class from, so "yes"
- * here means a query for the model can run.
+ * Asked through `shapes()`, the registry from which the executor builds its type index, so "yes"
+ * here means a read of the model can find its instances.
  */
 export async function isEntityRegistered(p: PerspectiveProxy, model: typeof Ad4mModel): Promise<boolean> {
   const targetClass = getEntityTargetClass(model);
