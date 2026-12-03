@@ -166,13 +166,20 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
 
 /**
  * The most an installed app can be granted, for the app it draws around every space and for its
- * pages. WE's chrome less the two groups no app needs and no stranger should hold:
+ * pages. WE's chrome less the three groups no app needs and no stranger should hold:
  *
  * - `runtime-admin`: trusting another agent, importing a database, restarting the network, the AI
  *   endpoint and its key. The backend's own administration, which is WE's Settings page and nobody
  *   else's.
  * - `editor`: driving the editing surface. The entry points a template needs (fork, start fresh,
  *   edit) are `appearance`; the rest is the editor's own working state.
+ * - `host-layout`: the host's own furniture — the docks' geometry and their drags, the host's
+ *   questions (which screen to share, whether to go ahead with a delete), and every member a module
+ *   keeps private for its own panel. The host draws all of it with its own bag, around and inside
+ *   whatever app is in use, so an app needs none of it; and an app that could read the delete
+ *   prompt's state or call its answer could answer its own question. What an app's chrome does need
+ *   of the host's — its views, the space's settings, the dialogs for a new space, the module
+ *   launchers — is the `shell` contract, in `navigation`.
  *
  * A ceiling, not a grant: an app is drawn with this cut down to the groups the person agreed to when
  * they installed it (`bundles/appTier.ts`), so an app that changes after the install asks again
@@ -184,7 +191,7 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
  * the app around it could not name one member of it.
  */
 export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
-  (group) => group !== 'runtime-admin' && group !== 'editor',
+  (group) => group !== 'runtime-admin' && group !== 'editor' && group !== 'host-layout',
 );
 
 /**
@@ -263,6 +270,13 @@ interface MemberSpec {
    * last, so neither can be said from a template's side. `at` is the argument's position.
    */
   options?: { at: number; drop?: readonly string[]; set?: Record<string, unknown> };
+  /**
+   * Joins a space by the link its first argument is, which the host asks the person about first, in
+   * its own prompt (`BuildBagOptions.onJoin`), wherever a stranger's template calls it. Joining
+   * shares who the person is with the space's members, so it is theirs to agree to, never a
+   * template's: a declined join changes nothing and answers as a refusal.
+   */
+  joinPrompt?: true;
 }
 
 type Classification = MemberSpec | typeof WIRING;
@@ -492,12 +506,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     currentDatasetCid: state('content'),
     currentDatasetEntities: state('content'),
     currentDatasetEntitiesLoaded: state('content'),
-    isWeSpace: state('navigation'),
+    // Read by the host, to decide what stands at a space's address — see `spaceStore.spaceGate`.
+    isWeSpace: WIRING,
     joinedSpaceCids: state('navigation'),
     datasetsLoaded: WIRING,
     systemDatasetUuids: state('navigation'),
     globalSpaceConfigured: state('navigation'),
-    globalSpaceId: state('navigation'),
+    // The global space's id, for the space gate's join part to word itself by — WE's own chrome.
+    globalSpaceId: state('space-admin'),
     marketplaceConfigured: state('navigation'),
     marketplaceId: state('navigation'),
     marketplaceJoined: state('navigation'),
@@ -588,8 +604,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     saveNameFromPrompt: action('agent'),
     dismissNamePrompt: action('agent'),
     updateOwnProfile: action('agent'),
-    updateProfileImage: action('agent'),
-    clearProfileImage: action('agent'),
+    setOwnProfileImage: action('agent'),
     updateOwnLocation: action('agent'),
     completeAccountSetup: action('session'),
   },
@@ -600,29 +615,29 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     memberDids: state('identity'),
     // The host's own join of the two below; a template joins them itself.
     members: WIRING,
-    setAttending: action('content'),
     readMarkers: state('content'),
-    markRead: action('content'),
+    // This person's own note of what they read, so it may run unasked: opening a thread is reading it.
+    markRead: ambient('content'),
     unreadNodeIds: state('content'),
     myMentions: state('content'),
     uploadFile: action('content'),
+    // The space's vocabulary, which templates read as the `vocabulary` contract.
     taskStates: state('content'),
+    offeredTaskStates: state('content'),
+    taskFlow: state('content'),
+    vocabularyLoaded: state('content'),
     firstScreenOpen: state('content'),
     // The host's own read. A template asks for the space's `SpaceLandmark` records with a query.
     landmarks: WIRING,
     landmarksLoaded: WIRING,
-    taskWorkflowEnabled: state('content'),
-    offeredTaskStates: state('content'),
-    taskStatesLoaded: WIRING,
     /*
       Who is on what. Reading the kinds is `content` for the reason reading states is. The writes are
       operations: your own part `ops.core.setOwnInvolvement` (or `ops.core.respond` for an answer),
       somebody else's `ops.core.setInvolvement`, which the host confirms since it can take away a part
       another member gave. The operations refuse one member answering for another themselves.
     */
-    involvementTypes: state('content'),
-    offeredInvolvementTypes: state('content'),
-    involvementTypesLoaded: WIRING,
+    involvementKinds: state('content'),
+    offeredInvolvementKinds: state('content'),
     // Who holds which standing in the space — read by any template that shows a member's badge, so
     // `content` for the reason the space's vocabulary is.
     // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
@@ -631,10 +646,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     rolesLoaded: WIRING,
     // What the space's policy allows — read by any template deciding what to offer, through `can()`.
     policy: state('content'),
+    /*
+      The order a record's reactions were settled into on a press, which the space holds until the
+      address changes: what a template passes to `signalTypesByUse`. Holding one is view state.
+    */
+    reactionOrders: state('view-state'),
+    holdReactionOrder: ambient('view-state'),
     mutedDids: state('content'),
     mutedAgents: WIRING,
     setAgentMuted: WIRING,
-    exportCallTranscript: action('content'),
     exportInterpretationLog: action('content'),
     /*
       Extraction's hook, and host wiring rather than a template's business: a template that wants a
@@ -645,7 +665,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     ensureBoardFor: WIRING,
     archivedWorkflows: WIRING,
-    setWorkflowArchived: action('space-settings'),
     /*
       The vocabularies a community names — its states, its kinds of involvement, its reactions — and
       the space's settings are written by their operations (`ops.core.createTaskState`,
@@ -668,12 +687,24 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     mySpaces: state('navigation'),
     personalSpaces: WIRING,
     orderedSidebarItems: state('navigation'),
-    routeSpaceUnjoined: state('navigation'),
+    /*
+      What stands at a space's address while the space cannot be drawn, and what a join in flight has
+      come to. WE's own chrome reads them — the gate's parts and the join dialog — and an app that
+      redraws the gate; a space template never sees them, since it is never mounted while the gate is
+      up. `routeSpaceUnjoined` is the host's input to `spaceGate`.
+    */
+    routeSpaceUnjoined: WIRING,
+    spaceGate: state('space-admin'),
     spacePath: state('navigation'),
-    joiningSpace: state('navigation'),
-    joinSlow: state('navigation'),
-    joinError: state('navigation'),
-    joinSpace: action('navigation'),
+    joiningSpace: state('space-admin'),
+    joinSlow: state('space-admin'),
+    joinError: state('space-admin'),
+    /*
+      A template's ask to join, which the host puts to the person in its own prompt before anything
+      happens — the defence a template able to join on somebody's behalf needs, since joining tells a
+      stranger's space who they are. `navigation.joinSpace` to a template.
+    */
+    joinSpace: { ...action('navigation'), joinPrompt: true },
     navigateToSpace: ambient('navigation'),
     openRecordRef: ambient('navigation'),
     canAdministerSpace: WIRING,
@@ -700,7 +731,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     spaceDefaultTemplateId: state('space-settings'),
     spaceDefaultThemeId: state('space-settings'),
     creatingSpace: WIRING,
-    foreignSpacePrefill: state('space-settings'),
+    // What setting up another app's dataset as a WE space starts from — the space gate's part.
+    foreignSpacePrefill: state('space-admin'),
     sharingOptions: state('space-admin'),
     defaultSharing: state('space-admin'),
     starterChoices: state('space-admin'),
@@ -739,7 +771,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     moduleInstallSettings: state('space-admin'),
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
-    initializeAsWeSpace: action('space-settings'),
+    initializeAsWeSpace: action('space-admin'),
     removeSpace: destructive('space-admin'),
     /*
       The host's half of setting the space's picture: what the record stores for the one chosen.
@@ -794,16 +826,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     aiAvailable: state('space-settings'),
     generating: state('space-settings'),
     hintEntities: state('space-settings'),
-    /*
-      'content' rather than 'space-settings', unlike everything else on this store.
-
-      Capability groups name what a template is being trusted with, and this is read to *render*: a
-      feed showing what an interpretation pass found on a call needs the list of models it could have
-      found, the same way it needs `recordStore.displays` to draw one. Grouping it with the model
-      wizard would make an ordinary card list ask for the capability that edits a space's vocabulary.
-    */
-    interpretationCandidates: state('content'),
-    interpretationCandidatesLoaded: state('content'),
     // Answers for a dataset that is not on screen — host plumbing, not a template's to aim.
     interpretationCandidatesFor: WIRING,
     provideInterpretationEnroller: WIRING,
@@ -857,10 +879,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // The neighbouring store defines what a "Sighting" *is*, which is the community shaping its own
     // container. Creating one is writing a record, which is the same act as posting — so it belongs
     // in the tier every template can reach, beside `ops.core.createPost`.
-    creatableEntities: state('content'),
+    // The space's kinds of record, which templates read as the `entities` contract.
+    creatable: state('content'),
     kinds: state('content'),
-    plumbingClasses: state('content'),
     displays: state('content'),
+    declared: state('content'),
+    interpretable: state('content'),
+    entitiesLoaded: state('content'),
     // SpaceStore fills this on the way past, with the lists a community owns — see `vocabulary` on
     // a property declaration. Wiring between two stores, never something a template names.
     provideVocabularies: WIRING,
@@ -1070,12 +1095,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Appearance, so every template can name the app it is in — WE's own, or a bundle's brand.
     brand: state('appearance'),
     appTemplate: WIRING,
-    // The groups the app in use is drawn with, and its own sign-in screen: read by the host as it
-    // builds the bags, never by a template.
+    // The groups the app in use is drawn with, its own sign-in screen and its space gate: read by
+    // the host as it builds the bags, never by a template.
     appGrants: WIRING,
     grantsOf: WIRING,
     appBootScreen: WIRING,
-    // The overlay opens a bundle's page through this; a template opens one with `openShellView`.
+    appSpaceGate: WIRING,
+    // The overlay opens a bundle's page through this; a template opens one with `openView`.
     bundlePage: WIRING,
     operationLoading: state('appearance'),
     switchTemplate: action('appearance'),
@@ -1176,9 +1202,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   shellStore: {
-    activeShellView: state('navigation'),
-    openShellView: ambient('navigation'),
-    closeShellView: ambient('navigation'),
+    /*
+      The views above everything, which a template reaches as the `shell` contract. Opening one is not
+      ambient: a view covers the page, and a template that opened one on load would take the screen
+      from whoever was reading it. Closing takes nothing away, so it may run unasked.
+    */
+    activeView: state('navigation'),
+    openView: action('navigation'),
+    closeView: ambient('navigation'),
+    // Which ids are the app's own pages, the template store's answer handed over by the composition.
+    provideAppPages: WIRING,
     /*
       Host wiring, not a capability. The overlay's own router calls this on every move so a remount
       can put it back; a template has no overlay to report about, and letting one write another
@@ -1186,22 +1219,26 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     rememberShellPath: WIRING,
     createSpaceOpen: state('space-admin'),
+    // The dialog's own open state, which the dialog closes itself by: chrome's.
+    setCreateSpaceOpen: ambient('space-admin'),
     /*
       Opening the host's create-space dialog, which is not the same act as creating a space —
       `spaceStore.createSpace` stays at `space-admin`. A template asks, chrome's own dialog appears,
       and the user fills it in and presses the button. That indirection is what makes it navigation
       rather than administration: the template can request a destination, never arrive at one on the
-      user's behalf.
+      user's behalf. Not ambient, since the dialog covers the page.
     */
-    setCreateSpaceOpen: ambient('navigation'),
+    openCreateSpace: action('navigation'),
     joinSpaceOpen: state('space-admin'),
+    joinSpaceLink: state('space-admin'),
+    setJoinSpaceOpen: ambient('space-admin'),
     /*
       And the same for the join dialog, by exactly the same argument: asking for chrome's own dialog
-      is not joining anything. `spaceStore.joinSpace` is where that decision is actually taken, and
-      it keeps its own grant — a template that could join a space on the user's behalf could add
-      them to a stranger's neighbourhood without a word.
+      is not joining anything, even holding an address. `spaceStore.joinSpace` is where that decision
+      is actually taken, and it keeps its own grant — a template that could join a space on the
+      user's behalf could add them to a stranger's neighbourhood without a word.
     */
-    setJoinSpaceOpen: ambient('navigation'),
+    openJoinSpace: action('navigation'),
     /*
       `host-layout`, like the destructive prompt beside it and for the same reason: the *chrome*
       draws this, and chrome renders at a tier that sees everything, so the classification is about
@@ -1239,14 +1276,22 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `provideModuleGate` above, and wiring for the same reason: a template able to call it could
       show a space's chat anywhere, or nowhere.
     */
-    provideSpaceGate: WIRING,
+    provideDatasetOnScreen: WIRING,
     /*
       Who the kept panel instances belong to, `SessionStore`'s answer — the same hand-off as
-      `provideSpaceGate` above, and wiring for the same reason: a template able to call it could
+      `provideDatasetOnScreen` above, and wiring for the same reason: a template able to call it could
       read another agent's records as its own.
     */
     provideAgentDid: WIRING,
     provideTemplateSaver: WIRING,
+    /*
+      The host's prompt before a template's join, `host-layout` for the destructive prompt's reason:
+      chrome draws it (`JoinPrompt.schema.ts`), and nothing a stranger draws may read or answer it.
+    */
+    pendingJoin: state('host-layout'),
+    confirmJoin: action('host-layout'),
+    cancelJoin: ambient('host-layout'),
+    requestJoin: WIRING,
     pendingDestructive: state('host-layout'),
     confirmDestructive: action('host-layout'),
     cancelDestructive: action('host-layout'),
@@ -1254,7 +1299,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     /*
       The space-settings panel — which host surface is open, and asking for it.
 
-      `navigation`, on exactly the reasoning above and the reasoning behind `activeShellView`: these
+      `navigation`, on exactly the reasoning above and the reasoning behind `activeView`: these
       say "show me the app's own settings for this space" and nothing more. What that panel then
       permits is decided inside it, by `canAdminister`, not by whoever opened it — so a template
       offering the button is offering a destination, not a capability.
@@ -1266,9 +1311,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     spaceSettingsOpen: state('navigation'),
     spaceSettingsTab: state('navigation'),
     spaceSettingsFocus: state('navigation'),
-    openSpaceSettings: ambient('navigation'),
+    // Not ambient, as a view is not: the panel takes room from the page.
+    openSpaceSettings: action('navigation'),
     closeSpaceSettings: ambient('navigation'),
-    toggleSpaceSettings: ambient('navigation'),
     // Where the host should put that panel — read by the dock resolver in TypeScript, never by a
     // schema, which addresses a dock through `shellStore.dockGeometry` instead.
     spaceSettingsEdge: WIRING,
@@ -1295,8 +1340,15 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     contentInset: WIRING,
     coveredInset: WIRING,
     dockResizing: state('host-layout'),
-    // Read by the sidebar and the module rail, which hide while a panel is maximised.
-    panelMaximised: state('host-layout'),
+    /*
+      Read by the sidebar and the module rail, and by an installed app's own rail, which all hide while
+      a panel is maximised.
+
+      `view-state` rather than `host-layout`, where the rest of the docks' state is: an installed app
+      draws its own rail and is not granted `host-layout` (see `APP_TIER`), and whether a panel covers
+      the window is a fact about what is on screen, which tells a template nothing it could act on.
+    */
+    panelMaximised: state('view-state'),
     /*
       Written by the host layout, which can see the editor's widths — never by a template.
 
@@ -1534,28 +1586,27 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
-    `content`. Writing a workflow — saving, deleting — changes the space's rules for everybody, so it is
-    `space-settings`, and the store refuses it from anybody who does not administer the space anyway.
-    Everything that edits the draft is ambient view-state: nothing leaves this screen until a save.
+    `content`; templates read them as the `workflows` contract. Which workflow a page shows is the
+    page's own state. Writing a workflow — saving, deleting — changes the space's rules for everybody,
+    so it is `space-settings`, and the store refuses it from anybody who does not administer the space
+    anyway. Everything that edits the draft is ambient view-state: nothing leaves this screen until a save.
   */
   workflowStore: {
-    available: state('content'),
+    workflowsAvailable: state('content'),
     capabilities: state('content'),
-    canEdit: state('content'),
-    workflows: state('content'),
-    workflowsLoaded: state('content'),
-    startable: state('content'),
-    open: state('content'),
+    list: state('content'),
+    listLoaded: state('content'),
+    runs: state('content'),
+    byRecord: state('content'),
+    details: state('content'),
+    history: state('content'),
     draft: state('view-state'),
-    recordWorkflows: state('content'),
     active: state('content'),
     refreshWorkflows: WIRING,
-    openWorkflow: ambient('view-state'),
-    closeWorkflow: ambient('view-state'),
     loadHistory: ambient('content'),
-    startWorkflow: action('content'),
-    moveRecord: action('content'),
-    withdrawRecord: action('content'),
+    start: action('content'),
+    move: action('content'),
+    withdraw: action('content'),
     newWorkflow: ambient('view-state'),
     editWorkflow: ambient('view-state'),
     cancelDraft: ambient('view-state'),
@@ -1737,11 +1788,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   navigation: {
     routeStore: ['currentPath', 'segments', 'templateSegments', 'params', 'navigate', 'setParam', 'back'],
-    spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef'],
+    spaceStore: ['mySpaces', 'spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
   },
   viewState: {
     shellStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel', 'scrollToId'],
     clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
+    spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   layout: {
     shellStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
@@ -1750,9 +1802,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
   },
   identity: {
-    profileStore: ['ownProfile', 'ownProfileLoaded', 'profiles'],
+    profileStore: [
+      'ownProfile',
+      'ownProfileLoaded',
+      'profiles',
+      'updateOwnProfile',
+      'setOwnProfileImage',
+      'updateOwnLocation',
+    ],
     sessionStore: ['ownDids'],
-    spaceStore: ['memberDids', 'mutedDids', 'readMarkers'],
+    spaceStore: ['memberDids', 'mutedDids', 'readMarkers', 'markRead'],
   },
   spaceSettings: {
     spaceStore: [
@@ -1765,6 +1824,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'setViewVisible',
       'setModuleVisible',
       'setMyModuleSetting',
+      'policy',
     ],
   },
   appearance: {
@@ -1774,6 +1834,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'templateOverrideOptions',
       'switchTemplate',
       'setSpaceTemplateOverride',
+      'brand',
     ],
     themeStore: [
       'builtInThemes',
@@ -1785,7 +1846,51 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'applyTheme',
       'clearSpaceThemePin',
       'setSpaceThemeOverride',
+      'themeMode',
+      'setThemeMode',
     ],
+  },
+  vocabulary: {
+    spaceStore: [
+      'taskStates',
+      'offeredTaskStates',
+      'involvementKinds',
+      'offeredInvolvementKinds',
+      'taskFlow',
+      'vocabularyLoaded',
+    ],
+  },
+  entities: {
+    recordStore: ['displays', 'kinds', 'creatable', 'declared', 'interpretable', 'entitiesLoaded'],
+  },
+  workflows: {
+    workflowStore: [
+      'workflowsAvailable',
+      'capabilities',
+      'list',
+      'listLoaded',
+      'runs',
+      'byRecord',
+      'details',
+      'history',
+      'start',
+      'move',
+      'withdraw',
+      'loadHistory',
+    ],
+  },
+  shell: {
+    shellStore: [
+      'activeView',
+      'openView',
+      'closeView',
+      'spaceSettingsOpen',
+      'openSpaceSettings',
+      'closeSpaceSettings',
+      'openCreateSpace',
+      'openJoinSpace',
+    ],
+    spaceStore: ['moduleLaunchers', 'launchModule'],
   },
 };
 
@@ -1800,6 +1905,23 @@ const NAMESPACE_OF: ReadonlyMap<string, ReadonlyMap<string, string>> = (() => {
     }
   return out;
 })();
+
+/**
+ * WE's host-only members, by store: everything a template may name under a store's name — every
+ * classified member that is neither wiring nor a contract member, which is reached under its
+ * namespace instead. What `hostOnlyUses` counts a template's uses against, for an install to say how
+ * far a template leans on WE.
+ */
+export const WE_HOST_ONLY_MEMBERS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  Object.entries(TEMPLATE_SURFACE).map(([store, members]) => [
+    store,
+    new Set(
+      Object.entries(members)
+        .filter(([member, classification]) => classification !== WIRING && !NAMESPACE_OF.get(store)?.has(member))
+        .map(([member]) => member),
+    ),
+  ]),
+);
 
 /** The store holding a contract namespace's member in WE, or undefined when the namespace has none. */
 export function contractHome(namespace: string, member: string): string | undefined {
@@ -1898,6 +2020,12 @@ export interface BuildBagOptions {
    * blocked action answers — so `onSuccess` does not fire on a cancel.
    */
   onDestructive?: (path: string, args: unknown[]) => boolean | Promise<boolean>;
+  /**
+   * Called before a `joinPrompt` action runs, with the link it would join: the host's own prompt.
+   * Resolving false refuses it, as a declined `onDestructive` does. Given for a stranger's bag; WE's
+   * chrome joins on the press of its own button. See {@link MemberSpec.joinPrompt}.
+   */
+  onJoin?: (link: string) => boolean | Promise<boolean>;
   /**
    * Whether an action needs somebody to be doing something before it runs.
    *
@@ -2128,7 +2256,8 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
     if (key === 'modules') {
       Object.defineProperty(bag, key, {
         enumerable: true,
-        // Chrome sees every member; anything below it sees what the module marked public.
+        // WE's chrome sees every member; anything below it — an installed app included, which is not
+        // granted `host-layout` — sees what the module marked public.
         get: () =>
           taggedModuleStores(
             stores[key] as Record<string, Record<string, unknown>>,
@@ -2264,6 +2393,13 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
         const bound = method;
         // Declined, it answers as a refusal: `$invoke` runs no `onSuccess` for it.
         method = async (...args: unknown[]) => ((await guard(path, args)) ? bound(...args) : REFUSED);
+      }
+      if (spec.joinPrompt && options.onJoin) {
+        const ask = options.onJoin;
+        const bound = method;
+        // Only text is a link: anything else is asked about as nothing, and joins nothing.
+        method = async (...args: unknown[]) =>
+          typeof args[0] === 'string' && args[0] && (await ask(args[0])) ? bound(...args) : REFUSED;
       }
 
       // Outermost, so the question is asked of the call as it arrives — before a destructive

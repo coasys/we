@@ -180,7 +180,7 @@ const createModal: SchemaNode = formModal({
 });
 
 /** The state being edited, found by the slug the row's pencil wrote. */
-const EDITING = 'find(spaceStore.taskStates, { slug: local.editTaskStateSlug })';
+const EDITING = 'find(vocabulary.taskStates, { slug: local.editTaskStateSlug })';
 
 /**
  * Changing a state the community already has.
@@ -236,14 +236,19 @@ const agreementFields: SchemaNode = {
             did not undo. The list lives beside the form rather than in it, because a requirement is
             added through a modal of its own, which can reach a list declared above them both.
 
-            Removed by its words rather than its position: two requirements that read the same are the
-            same requirement, and `filter` has no index to compare.
+            Said in words by `requirementLabel`, which reads a saved requirement as it is and one the
+            form added by the picker's word. Removed by its words rather than its position: two
+            requirements that read the same are the same requirement, and `filter` has no index to
+            compare.
           */
           evidence: {
             items: 'local.editTaskStateEvidence',
+            label: 'requirementLabel(requirement)',
             onRemove: {
               $setLocal: 'editTaskStateEvidence',
-              value: { $: 'local.editTaskStateEvidence.filter(g, g.label != requirement.label)' },
+              value: {
+                $: 'local.editTaskStateEvidence.filter(g, requirementLabel(g) != requirementLabel(requirement))',
+              },
             },
             onAdd: { $setLocal: 'evidenceTaskStateSlug', value: { $: 'local.editTaskStateSlug' } },
           },
@@ -282,7 +287,7 @@ const editModal: SchemaNode = formModal({
       `local.editName != ${EDITING}.name || local.editSemantic != ${EDITING}.semantic || ` +
       `local.editIcon != ${EDITING}.icon || local.editColor != ${EDITING}.color || ` +
       `local.editApprovals != (${EDITING}.approvals ?? 1) || local.editApproverKind != (${EDITING}.approverKind ?? '') || ` +
-      `join(local.editTaskStateEvidence.map(g, g.label), '|') != join((${EDITING}.evidence ?? []).map(g, g.label), '|')`,
+      `join(local.editTaskStateEvidence.map(g, requirementLabel(g)), '|') != join((${EDITING}.evidence ?? []).map(g, requirementLabel(g)), '|')`,
   },
   submitLabel: 'Save',
   submit: {
@@ -384,7 +389,7 @@ const stateRow: SchemaNode = {
                 then: {
                   type: 'we-badge',
                   props: { size: 'xs', tone: 'warning' },
-                  children: [{ $: "join((state.evidence ?? []).map(g, g.label), ' · ')" }],
+                  children: [{ $: "join((state.evidence ?? []).map(g, requirementLabel(g)), ' · ')" }],
                 },
               },
             },
@@ -399,7 +404,7 @@ const stateRow: SchemaNode = {
                   props: { size: 'xs', tone: 'warning' },
                   children: [
                     {
-                      $: "`needs ${state.approvals}${state.approverKind ? ' · ' + (find(spaceStore.involvementTypes, { slug: state.approverKind }).name ?? state.approverKind) : ''}`",
+                      $: "`needs ${state.approvals}${state.approverKind ? ' · ' + (find(vocabulary.involvementKinds, { slug: state.approverKind }).name ?? state.approverKind) : ''}`",
                     },
                   ],
                 },
@@ -539,7 +544,7 @@ export const taskStatesSection: SchemaNode = sectionCard({
           // it has written down: with none defined it is the defaults, and a query would show
           // nothing at all on exactly the spaces that most need explaining.
           type: '$each',
-          props: { items: { $: 'spaceStore.taskStates' }, as: 'state' },
+          props: { items: { $: 'vocabulary.taskStates' }, as: 'state' },
           children: [
             // `data-we-id` on a native element: a component's props are assigned as DOM
             // properties, so the attribute the sortable looks for would never exist on one.
@@ -558,9 +563,7 @@ export const taskStatesSection: SchemaNode = sectionCard({
       submit: () => ({
         $setLocal: 'editTaskStateEvidence',
         value: {
-          $:
-            'distinct(local.editTaskStateEvidence, [{ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin, ' +
-            'label: requirementLabel({ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin }) }])',
+          $: 'distinct(local.editTaskStateEvidence, [{ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin }])',
         },
       }),
     }),

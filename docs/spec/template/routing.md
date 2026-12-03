@@ -108,6 +108,36 @@ are read relative to its root, and its links are written relative or from `~/`.
 Implemented by: [`buildRoutes.tsx`](../../../packages/app-shell/src/frameworks/solid/utils/buildRoutes.tsx).
 Pinned by: render vectors `render.routes.start`, `render.routes.nested`.
 
+## A space not held
+
+A host draws a space's template at the space's address only once the space can be drawn. Two kinds
+of space cannot be: one whose dataset the person does not hold, and a dataset held that the host's
+own records are not in (in WE, one another app made). For those the host draws a **gate** of its own
+in place of the template, and decides which by what it knows, in this order:
+
+1. The address is not a space's: the template is drawn.
+2. A dataset is on screen: the template is drawn if it is the host's kind of space, and the gate
+   (to set it up) if not.
+3. The datasets the person holds are known and none answers to the address's space: the gate (to
+   join it).
+4. Otherwise nothing is settled, and nothing is drawn: neither the gate nor the template.
+
+While the gate stands, or nothing is drawn, **no part of the template is mounted**: not its root,
+not its routes and not its panels, so none of its queries is asked of a dataset that is not there or
+not the host's. A template therefore never needs a gate of its own, and MUST NOT rely on being
+mounted at a space's address before the space can be drawn.
+
+What the gate draws is the host's. In WE it is the slot `core:spaceGate`, which an app or a
+deployment may redraw; see `docs/architecture/apps-as-data.md`.
+
+---
+
+Implemented by: [`spaceGate.ts`](../../../packages/schema-system/shared/src/spaceGate.ts) (`spaceGateFor`),
+[`TemplateProvider.tsx`](../../../packages/app-shell/src/frameworks/solid/providers/TemplateProvider.tsx).
+Pinned by: render vectors `render.space-gate.unjoined`, `render.space-gate.not-we-space`,
+`render.space-gate.unknown-draws-nothing`, `render.space-gate.no-space-template-mounts`,
+`render.space-gate.we-space-draws-template`.
+
 ## Relative paths
 
 One rule decides where every path a template writes leads, for a navigation and a link's `href`

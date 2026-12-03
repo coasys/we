@@ -219,7 +219,7 @@ function MissingPart(props: { part: string; at?: string; why: MissingPartReason 
     fixFor(props.why, {
       canAdminister: spaceStore.canAdministerCurrentSpace(),
       datasetId: datasetStore.currentDataset()?.id,
-      openShellView: shellStore.openShellView,
+      openView: shellStore.openView,
       openSpaceSettings: shellStore.openSpaceSettings,
     });
 

@@ -571,8 +571,8 @@ export const coverage: SchemaNode = {
   },
 };
 
-/** What the card knows about the model it is a suggestion of — see `recordStore.displays`. */
-const DISPLAY = 'recordStore.displays[proposal.entity]';
+/** What the card knows about the model it is a suggestion of — see `entities.displays`. */
+const DISPLAY = 'entities.displays[proposal.entity]';
 
 /**
  * The glyph that stands in for a field's caption, or empty when nothing sensible does.
@@ -587,7 +587,7 @@ const DISPLAY = 'recordStore.displays[proposal.entity]';
  * for everything a community defines.
  */
 const FIELD_ICON =
-  `field.kind == 'relation' ? recordStore.displays[field.target].icon ` +
+  `field.kind == 'relation' ? entities.displays[field.target].icon ` +
   `: field.kind == 'datetime' ? 'clock' ` +
   `: field.kind == 'date' ? 'calendar' ` +
   `: field.kind == 'url' ? 'link' ` +
@@ -622,7 +622,7 @@ const timestamp = (withTime: boolean, value: string): SchemaNode => ({
  *
  * So the card is written against this pair rather than against either, which is what lets one
  * definition draw both. Everything else on a card — the kind, the title, which fields count as
- * detail — comes from `recordStore.displays`, and that is the same lookup for both.
+ * detail — comes from `entities.displays`, and that is the same lookup for both.
  */
 interface CardShape {
   /** The display descriptor for this row's model. */
@@ -676,7 +676,7 @@ const RECORD_SHAPE: CardShape = {
     Not `item.type`: `CollectionBlock` has a real `type` property of its own, so that spelling means
     something else on half the rows a call can hold.
   */
-  display: 'recordStore.displays[item.__subjectClass]',
+  display: 'entities.displays[item.__subjectClass]',
   value: (name) => `item[${name}]`,
   present: (field) => `(${field}.many ? count(item[${field}.name]) : item[${field}.name])`,
 };
@@ -782,7 +782,7 @@ const detailRows = (shape: CardShape): SchemaNode => ({
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', truncate: true },
-                      children: [{ $: 'related[recordStore.displays[field.target].title]' }],
+                      children: [{ $: 'related[entities.displays[field.target].title]' }],
                     },
                   ],
                 },
@@ -1041,7 +1041,7 @@ const CHANGES = `(local.currentLoaded ? proposal.fields.filter(f, ('' + ${CURREN
 
 /** A value as a reader knows it: a state by its community's name rather than its slug. */
 const readableValue = (field: string, value: string) =>
-  `(${field} == 'status' ? (find(spaceStore.taskStates, { slug: ${value} }).name ?? ${value}) : ${value})`;
+  `(${field} == 'status' ? (find(vocabulary.taskStates, { slug: ${value} }).name ?? ${value}) : ${value})`;
 
 /**
  * Pending changes to agreed records, each card the record as it is and the change as old → new.
@@ -1742,17 +1742,17 @@ export const interpretationTargets: SchemaNode = {
 
                   Not carried on the target itself, and it should not be: the port answers with an
                   entity name and whether it is on, which is what extraction knows. How a model is
-                  *shown* is the record layer's, and `recordStore.displays` is where every other
+                  *shown* is the record layer's, and `entities.displays` is where every other
                   surface reads it — so a space that gives its own model an icon gets it here for
                   nothing, and a model with none renders no glyph rather than a placeholder.
                 */
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'recordStore.displays[target.entity].icon' },
+                    condition: { $: 'entities.displays[target.entity].icon' },
                     then: {
                       type: 'we-icon',
-                      props: { name: { $: 'recordStore.displays[target.entity].icon' } },
+                      props: { name: { $: 'entities.displays[target.entity].icon' } },
                     },
                   },
                 },
@@ -1949,7 +1949,7 @@ const historyPassDetail: SchemaNode = {
         and unreadable as a pane: both arrive as one unbroken line, so the editor came out a
         one-line trough with a horizontal scrollbar rather than a document. `codePane`'s own option
         says "the already-indented text, from the store" — and a query has no store in the way, so
-        the host lends the function a schema cannot have. See `formatJson` in app-shell's sources.
+        this calls the renderer's own `formatJson` (`rendererFunctions.ts` in @we/schema-shared).
       */
       children: [
         codePane({
@@ -2336,7 +2336,7 @@ const extractedRows: SchemaNode = {
  * is a fact about a pair, so neither end alone can draw the card.
  */
 const AMENDMENT_SHAPE: CardShape = {
-  display: 'recordStore.displays[amendment.nodeType]',
+  display: 'entities.displays[amendment.nodeType]',
   value: (name) => `first(local.amended)[${name}]`,
   present: (field) => `first(local.amended)[${field}.name]`,
 };
@@ -2847,7 +2847,7 @@ const interpretNow: SchemaNode = {
                   variant: 'ghost',
                   square: true,
                   label: "Add a kind of thing to interpret, in this space's vocabulary",
-                  onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] },
+                  onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
                 },
                 children: [{ type: 'we-icon', props: { name: 'plus' } }],
               },
@@ -2908,7 +2908,7 @@ const interpretNow: SchemaNode = {
  * The transcript itself — the utterances, read from the record rather than from this session.
  *
  * The shared record holds every agent's lines, each carrying its author and the moment it was said,
- * and it outlives the session — `spaceStore.exportCallTranscript` reads exactly this too.
+ * and it outlives the session — `exportTranscript` reads exactly this too.
  *
  * Drilled down from the collection rather than hydrated with `include`, because
  * `CollectionBlock.children` is an untyped to-many: the ids arrive but cannot render themselves.
@@ -3097,7 +3097,7 @@ export const transcriptLines: SchemaNode = {
         said.
       */
       limit: { $: 'modules.transcribe.transcriptShown' },
-      // Each line's whole thread, so its replies are drawn inline — see `threadLines`.
+      // Each line's whole thread, so its replies are drawn inline — see `transcribeThreadLines`.
       include: repliesInclude(),
       when: { $: 'modules.transcribe.collectionId' },
       /*
@@ -3181,11 +3181,11 @@ export const transcriptLines: SchemaNode = {
             */
             /*
               The lines with their replies flattened in, in the order they were said — a reply sent
-              after three more lines belongs after them, quoting what it answers. See `threadLines`.
+              after three more lines belongs after them, quoting what it answers. See `transcribeThreadLines`.
             */
             items: {
               $: timelineOrder(
-                `threadLines({ rows: local.utterances, newestFirst: !${TRANSCRIPT_FROM_START} })`,
+                `transcribeThreadLines({ rows: local.utterances, newestFirst: !${TRANSCRIPT_FROM_START} })`,
                 TRANSCRIPT_FROM_START,
                 TIMELINE_ORIENTATION,
               ),
@@ -3422,7 +3422,7 @@ export const captureStatus: SchemaNode = {
                           props: {
                             size: 'sm',
                             variant: 'soft',
-                            onClick: { $invoke: 'shellStore.openShellView', args: ['settings', '/ai'] },
+                            onClick: { $invoke: 'shell.openView', args: ['settings', '/ai'] },
                           },
                           children: ['Open AI settings'],
                         },
@@ -3493,7 +3493,7 @@ export const captureStatus: SchemaNode = {
                   props: {
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'shellStore.openShellView', args: ['settings', '/ai'] },
+                    onClick: { $invoke: 'shell.openView', args: ['settings', '/ai'] },
                   },
                   children: ['Open AI settings'],
                 },
@@ -4427,7 +4427,7 @@ export const panel: SchemaNode = panelShell({
                   size: 'sm',
                   square: true,
                   label: 'Export the transcript',
-                  onClick: { $invoke: 'spaceStore.exportCallTranscript', args: [SUBJECT] },
+                  onClick: { $invoke: 'modules.transcribe.exportTranscript', args: [SUBJECT] },
                 },
                 children: [{ type: 'we-icon', props: { name: 'download' } }],
               },

@@ -86,7 +86,7 @@ type) and an involvement through `core.setInvolvement`, by a table in the toolse
 entity to its operation, so an agent's record meets the rules a person's press does. The tool lists what each
 operation may write from its definition, and asks the person before one that deletes, in words
 worked out from its effects rather than the model's account of them. A task's state that asks for
-agreement is moved with `move_record`, over the host's `moveRecord`: the ask is the person's vote, so the
+agreement is moved with `move_record`, over the host's `workflows.move`: the ask is the person's vote, so the
 tool asks them first ("…? This counts as your vote."), and a `status` written with `update_record` into
 such a state is refused by the write check like any other.
 

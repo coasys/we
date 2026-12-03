@@ -9,6 +9,7 @@
  */
 import { trace } from '@we/backend-shared';
 import { getEntityForDataset, Space, SpaceLandmark } from '@we/entities';
+import { type SpaceGate, spaceGateFor } from '@we/schema-shared';
 
 import { callParamToWrite } from '../../callOnScreen';
 import { datasetAddressedBy } from '../../datasetIdentity';
@@ -35,7 +36,7 @@ import type { SpaceList } from './spaces';
 export interface SpaceNavigationDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'currentPath' | 'params' | 'navigate' | 'setParam'>;
   templateStore: Pick<TemplateStore, 'preloadSpaceTemplates' | 'currentTemplate'>;
-  shellStore: Pick<ShellStore, 'activeShellView' | 'closeShellView'>;
+  shellStore: Pick<ShellStore, 'activeView' | 'closeView'>;
   spaces: Pick<SpaceList, 'listedRow' | 'onRemoved'> & {
     members: Pick<SpaceList['members'], 'orderedSidebarItems'>;
   };
@@ -183,14 +184,14 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     */
     const segs = routeStore.segments();
     if (
-      shellStore.activeShellView() &&
+      shellStore.activeView() &&
       !view &&
       ds &&
       datasetStore.currentDataset()?.id === ds.id &&
       segs[0] === 'space' &&
       datasetAddressedBy(ds, segs[1] ?? '')
     ) {
-      shellStore.closeShellView();
+      shellStore.closeView();
       return;
     }
 
@@ -248,7 +249,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       `openRecordRef`'s is a host route rather than a section.
     */
     const section = view ?? (ds && !sections.usesSectionsFor(ds.id) ? '' : carried);
-    shellStore.closeShellView();
+    shellStore.closeView();
     /*
       Back where you were in it, when you have been in it this session and are arriving from somewhere
       else — see `lastPlaceInSpace`. Not for the space already on screen, where a click is the way to
@@ -353,6 +354,24 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     if (segs[0] !== 'space' || !segs[1]) return false;
     if (!datasetStore.datasetsLoaded()) return false;
     return !datasetStore.datasets().some((d) => datasetAddressedBy(d, segs[1]));
+  });
+
+  /*
+    What stands at the address while the space there cannot be drawn — the host's gate, and which of
+    its two cases, or nothing yet. The rule is `spaceGateFor`'s, so another host draws the same thing
+    at the same moment; this only says what WE knows. The dataset on screen is whichever is current,
+    as the space's routes draw it: during a switch it is still the last one, which keeps the space
+    drawn rather than flashing the gate between two spaces.
+  */
+  const spaceGate = memo<SpaceGate>(() => {
+    const segs = routeStore.segments();
+    const current = datasetStore.currentDataset();
+    return spaceGateFor({
+      segments: segs,
+      heldKnown: datasetStore.datasetsLoaded(),
+      held: !!segs[1] && datasetStore.datasets().some((d) => datasetAddressedBy(d, segs[1])),
+      ...(current ? { onScreen: { weSpace: datasetStore.isWeSpace() } } : {}),
+    });
   });
 
   // Resolve the route segment to a local dataset whenever the route changes.
@@ -560,13 +579,14 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     names a dataset this device does not hold, so a gate on it would hide the chat of every member but
     the creator, and the chat it did open would pin a session to nobody's dataset.
   */
-  const spaceGate = (datasetId: string) => datasetStore.currentDataset()?.id === datasetId;
+  const datasetOnScreen = (datasetId: string) => datasetStore.currentDataset()?.id === datasetId;
 
   const members: Pick<
     SpaceStore,
     | 'currentSpace'
     | 'spacePath'
     | 'routeSpaceUnjoined'
+    | 'spaceGate'
     | 'foreignSpacePrefill'
     | 'landmarks'
     | 'landmarksLoaded'
@@ -576,6 +596,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     currentSpace,
     spacePath,
     routeSpaceUnjoined,
+    spaceGate,
     foreignSpacePrefill,
     landmarks: spaceLandmarks,
     landmarksLoaded,
@@ -583,7 +604,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     openRecordRef,
   };
 
-  return { members, root: spaceRoot, moduleHostServices, spaceGate };
+  return { members, root: spaceRoot, moduleHostServices, datasetOnScreen };
 }
 
 export type SpaceNavigation = ReturnType<typeof createSpaceNavigation>;

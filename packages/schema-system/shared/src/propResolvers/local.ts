@@ -9,7 +9,7 @@
 import { REACTIVE_ACCESSOR } from '@we/expressions';
 import type { ReactivityPort } from '@we/reactivity';
 
-import { defineFormFunctions } from '../formFunctions';
+import { defineRendererFunctions } from '../rendererFunctions';
 import type { resolveProp } from './dispatcher';
 import { isDeferredArg } from './expression';
 import { noMemo, type Props } from './types';
@@ -45,8 +45,8 @@ export type LocalFieldMeta = {
 
 export type LocalMetaMap = Record<string, LocalFieldMeta>;
 
-// The readers of what these handlers write; see `formFunctions.ts`.
-defineFormFunctions();
+// The readers of what these handlers write, with the renderer's other functions: `rendererFunctions.ts`.
+defineRendererFunctions();
 
 /**
  * A value written by a handler, as it is at the moment the handler fires.

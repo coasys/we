@@ -1,7 +1,7 @@
 /**
  * The prompts the host raises itself, in host chrome a template cannot restyle: which screen to share
- * when the OS draws no picker, and the confirmation every destructive action a template names asks
- * for. Part of `ShellStore` — see `../ShellStore.ts`.
+ * when the OS draws no picker, whether to join a space a template asked to join, and the
+ * confirmation every destructive action a template names asks for. Part of `ShellStore` — see `../ShellStore.ts`.
  *
  * What each dialog shows is held by the host's prompts (`../prompts.ts`), with every other safety
  * prompt's; this part decides when they are raised and what answering does.
@@ -11,6 +11,7 @@ import { type ReactivityPort } from '@we/reactivity';
 import { describeDestructive } from '../../destructiveWording';
 import { type HostPrompts } from '../prompts';
 import { type ShellStore, type ShellStoreDeps } from '../ShellStore';
+import { sharedIdOf } from '../space/joining';
 
 export function createShellPrompts(deps: {
   reactivity: ReactivityPort;
@@ -71,8 +72,36 @@ export function createShellPrompts(deps: {
     answer?.(ok);
   }
 
+  /*
+    Whether to join the space a stranger's template asked for. The same shape as the destructive
+    prompt: one question at a time, a second answering the first "no", and the template's call held
+    open until the person answers.
+  */
+  const [pendingJoin, setPendingJoin] = deps.prompts.cell('core:joinPrompt');
+  let answerJoin: ((ok: boolean) => void) | null = null;
+
+  function requestJoin(link: string): Promise<boolean> {
+    answerJoin?.(false);
+    const answer = new Promise<boolean>((resolve) => {
+      answerJoin = resolve;
+    });
+    setPendingJoin({ space: sharedIdOf(link), link });
+    return answer;
+  }
+
+  function settleJoin(ok: boolean): void {
+    const answer = answerJoin;
+    answerJoin = null;
+    setPendingJoin(null);
+    answer?.(ok);
+  }
+
   const members: Pick<
     ShellStore,
+    | 'pendingJoin'
+    | 'confirmJoin'
+    | 'cancelJoin'
+    | 'requestJoin'
     | 'pendingScreenSources'
     | 'chooseScreenSource'
     | 'pendingDestructive'
@@ -80,6 +109,10 @@ export function createShellPrompts(deps: {
     | 'cancelDestructive'
     | 'requestDestructive'
   > = {
+    pendingJoin,
+    confirmJoin: () => settleJoin(true),
+    cancelJoin: () => settleJoin(false),
+    requestJoin,
     pendingScreenSources,
     chooseScreenSource,
     pendingDestructive,

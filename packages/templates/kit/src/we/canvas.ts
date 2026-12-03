@@ -30,7 +30,7 @@ import type { SchemaProp } from '@we/schema-shared';
 import { CHANGED, UNCONFIRMED } from './suggestions.ts';
 
 /** The kinds of record extraction can make — what an unplaced card on a canvas can be. */
-export const INTERPRETABLE = 'shapeStore.interpretationCandidates';
+export const INTERPRETABLE = 'entities.interpretable';
 
 /**
  * How many cards a space's canvas draws at most — its graph's `expansion.maxNodes`, placed and
@@ -64,7 +64,7 @@ export function canvasSeedOptions({ canvas, members }: CanvasSeedOptions): Recor
     contains: { $: INTERPRETABLE },
     // Where each card came from, for a badge or a lens by conversation.
     origin: 'extractedFrom',
-    // Which run made each card, for its "by AI" mark — see `generatedRun` in `@we/entities`.
+    // Which run made each card, for its "by AI" mark — see `GENERATED_BY`.
     madeBy: 'generatedBy',
     connections: 'Relationship',
     // How this canvas draws its lines: which side of a card each end attaches to, and the points one

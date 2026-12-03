@@ -586,7 +586,7 @@ export const executorSettings: SchemaNode = {
             {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
-              children: [{ $: '`Changes apply when ${templateStore.brand.name} restarts.`' }],
+              children: [{ $: '`Changes apply when ${appearance.brand.name} restarts.`' }],
             },
             {
               type: 'we-text',

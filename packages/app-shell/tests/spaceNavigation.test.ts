@@ -85,7 +85,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             setParam: () => {},
           },
           templateStore: { preloadSpaceTemplates: () => Promise.resolve(), currentTemplate: {} } as never,
-          shellStore: { activeShellView: () => null, closeShellView: () => {} } as never,
+          shellStore: { activeView: () => '', closeView: () => {} } as never,
           spaces,
           onScreen,
           modules: {
@@ -196,6 +196,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(navigation.members.routeSpaceUnjoined()).toBe(false);
     go('/space/shared-elsewhere');
     expect(navigation.members.routeSpaceUnjoined()).toBe(true);
+  });
+
+  it('says what stands at a space’s address: nothing yet, the space, or the gate to join it', async () => {
+    const { go, navigation } = await build();
+    expect(navigation.members.spaceGate()).toBe(null);
+    go('/space/ds-a/about');
+    // Held, but not on screen yet: nothing is drawn, rather than a guess.
+    expect(navigation.members.spaceGate()).toBe('pending');
+    await flush();
+    expect(navigation.members.spaceGate()).toBe(null);
+    // A shared space's id, which nobody here holds: the space on screen is let go, and the gate stands.
+    go('/space/QmSharedElsewhere');
+    await flush();
+    expect(navigation.members.spaceGate()).toBe('join');
   });
 
   it('switches to the dataset the address names', async () => {

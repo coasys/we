@@ -57,7 +57,7 @@ export function createShellTemplatePanels(deps: {
   reactivity: ReactivityPort;
   /** The clock a panel's opening is stamped with. */
   platform: Pick<PlatformPort, 'now'>;
-  views: Pick<ShellViews, 'activeShellView' | 'setActiveShellView'>;
+  views: Pick<ShellViews, 'activeView' | 'setActiveView'>;
   arrangement: Pick<
     ShellArrangement,
     | 'closedPanels'
@@ -78,7 +78,7 @@ export function createShellTemplatePanels(deps: {
 }) {
   const { reactivity } = deps;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
-  const { activeShellView, setActiveShellView } = deps.views;
+  const { activeView, setActiveView } = deps.views;
   const {
     closedPanels,
     declaredPanels,
@@ -410,7 +410,7 @@ export function createShellTemplatePanels(deps: {
         revealDock(id);
       } else {
         if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
-        if (activeShellView()) setActiveShellView(null);
+        if (activeView()) setActiveView('');
         raise(id);
       }
       return id;

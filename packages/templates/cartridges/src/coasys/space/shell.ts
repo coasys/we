@@ -40,7 +40,24 @@ export const coasysSpace: TemplateSchema & { id: string } = {
     name: 'Coasys',
     description: 'A space as one tree and one view: its channels, calls, workflows and people beside what you chose.',
     icon: 'tree-structure',
-    requires: { modules: ['call', 'feed', 'transcribe'] },
+    // Drawn inside the Coasys app, whose chrome is the host's `shell`: its gear and module launchers
+    // open the host's views, so it needs a host that draws one.
+    requires: {
+      contracts: [
+        'navigation',
+        'view-state',
+        'layout',
+        'identity',
+        'space-settings',
+        'appearance',
+        'vocabulary',
+        'entities',
+        'workflows',
+        'shell',
+      ],
+      functions: ['reactions', 'involvements', 'permissions'],
+      modules: ['call', 'feed', 'transcribe', 'graph'],
+    },
     // `grow` so the tree takes the lane's whole length and scrolls inside it, rather than stopping
     // where its rows do. `fixed`: see above.
     panels: [
@@ -60,6 +77,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
           call: { $: CALL },
           empty: 'Choose something in the tree, or on the canvas, to look inside it.',
           close: CLOSE_INSPECTOR,
+          workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
         }),
         title: 'Inspector',
         home: 'inspector',

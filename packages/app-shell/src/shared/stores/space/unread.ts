@@ -86,9 +86,10 @@ export function createSpaceUnread(deps: SpaceUnreadDeps) {
    * opening a channel, so it runs often and stays silent on failure: a lost marker shows a stale
    * unread dot, which is not worth a toast interrupting what the user opened the channel to do.
    */
-  async function markRead(nodeId: string, spaceUuid?: string): Promise<void> {
+  async function markRead(nodeId: string): Promise<void> {
     const root = datasetStore.rootDataset();
-    const uuid = spaceUuid ?? datasetStore.currentDataset()?.id;
+    // Of the space on screen, whose markers `readMarkers` holds: there is no other to name.
+    const uuid = datasetStore.currentDataset()?.id;
     if (!root || !nodeId || !uuid) return;
     try {
       await runCore('markRead', { node: nodeId, space: uuid }, root.handle);

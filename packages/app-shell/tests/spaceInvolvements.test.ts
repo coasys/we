@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createSpaceInvolvements, type SpaceInvolvements } from '../src/shared/stores/space/involvements';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
-import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
@@ -24,6 +24,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     h: SpaceHarness;
     involvements: SpaceInvolvements;
     orderResets: { count: number };
+    setPath: (path: string) => void;
   }
 
   async function build(): Promise<Built> {
@@ -33,16 +34,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ]);
     const { reactivity } = h;
     const orderResets = { count: 0 };
+    const [path, setPath] = reactivity.signal('/space/ds-a');
     let involvements!: SpaceInvolvements;
     disposers.push(
       reactivity.root(() => {
         involvements = createSpaceInvolvements({
           ...h.ctx,
-          signalOrder: { reset: () => void orderResets.count++ },
+          signalOrder: { reset: () => void orderResets.count++, orders: () => ({}), hold: () => {} },
+          routeStore: { currentPath: path, params: () => ({}) },
         });
       }),
     );
-    return { h, involvements, orderResets };
+    return { h, involvements, orderResets, setPath };
   }
 
   it('forgets every prediction and settled order when the space changes', async () => {
@@ -58,16 +61,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(orderResets.count).toBeGreaterThan(resetsInA);
   });
 
-  it('puts this agent alone on a record’s roster, and takes it off', async () => {
-    const { h, involvements } = await build();
+  it('forgets every held order when the address changes', async () => {
+    const { h, orderResets, setPath } = await build();
     h.datasets.show('ds-a');
     await flush();
-    const handle = (await h.datasets.get('ds-a')).handle;
-    const event = await CollectionBlock.create(handle, { kind: 'event' });
-    await involvements.members.setAttending(event.id, true);
-    expect((await CollectionBlock.findOne(handle, { where: { id: event.id } }))?.participants).toEqual([ME]);
-    await involvements.members.setAttending(event.id, false);
-    expect((await CollectionBlock.findOne(handle, { where: { id: event.id } }))?.participants ?? []).toEqual([]);
+    const before = orderResets.count;
+    setPath('/space/ds-a/cards');
+    expect(orderResets.count).toBe(before + 1);
   });
 
   it('puts somebody on a record under a kind it names, and takes them off', async () => {
@@ -100,13 +100,5 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(await retired()).toBe(true);
     await h.ctx.runCore('setSignalTypeRetired', { slug: 'like', retired: false });
     expect(await retired()).toBe(false);
-  });
-
-  it('leaves the roster alone for a record that is not there', async () => {
-    const { h, involvements } = await build();
-    h.datasets.show('ds-a');
-    await flush();
-    await involvements.members.setAttending('nothing-here', true);
-    expect(h.toasts.said).toEqual([]);
   });
 });

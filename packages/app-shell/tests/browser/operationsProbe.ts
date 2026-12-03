@@ -26,6 +26,7 @@ import type { SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { giveSignal } from '@we/template-kit';
 import { spaceSettingsPanel } from '@we/template-shell';
+import { eventsTemplate } from '@we/template-showcase';
 import { render } from 'solid-js/web';
 
 import { testOperations, testPredictions } from '../support/operations';
@@ -50,9 +51,24 @@ let invoke:
 export type ProbeIds = Record<string, string>;
 
 async function seed(
-  kind: 'reaction' | 'board' | 'preview',
+  kind: 'reaction' | 'board' | 'preview' | 'events',
   dataset: unknown,
 ): Promise<{ node: SchemaNode; ids: ProbeIds }> {
+  if (kind === 'events') {
+    /*
+      The Events template over one event, in a space whose answers are going and maybe: a press on
+      one is `core.respond`, drawn before it lands, and read back from the involvements.
+    */
+    for (const kind of ANSWERS)
+      await model('InvolvementType').create(dataset, {
+        name: kind.name,
+        slug: kind.slug,
+        semantic: kind.semantic,
+        reflexive: true,
+      });
+    const event = await model('CollectionBlock').create(dataset, { kind: 'event', title: 'Harvest supper' });
+    return { node: eventsTemplate, ids: { event: event.id } };
+  }
   if (kind === 'preview') {
     /*
       One card placed twice on a canvas, as a peer's concurrent drop leaves it: a colour previewed on
@@ -263,8 +279,16 @@ async function mountDefaults(): Promise<ProbeIds> {
   return { space: 'ds-a' };
 }
 
+/** Going and maybe, as a space's reflexive involvement kinds read. */
+const ANSWERS = [
+  { id: 'k-going', name: 'Going', slug: 'going', semantic: 'committed', reflexive: true, appliesTo: [], icon: '' },
+  { id: 'k-maybe', name: 'Maybe', slug: 'maybe', semantic: 'interested', reflexive: true, appliesTo: [], icon: '' },
+];
+
 /** Mount the probe's schema over a fresh in-memory dataset, real runs held. Resolves with the ids it seeded. */
-export async function operationsProbe(kind: 'reaction' | 'board' | 'preview' | 'defaults'): Promise<ProbeIds> {
+export async function operationsProbe(
+  kind: 'reaction' | 'board' | 'preview' | 'events' | 'defaults',
+): Promise<ProbeIds> {
   dispose?.();
   testPredictions.clear();
   waiting = [];
@@ -300,6 +324,11 @@ export async function operationsProbe(kind: 'reaction' | 'board' | 'preview' | '
     ...bindings,
     $me: { did: ME },
     $sources: hostSourceBag(),
+    // The space's answers, as its vocabulary offers them — what the Events template reads.
+    spaceStore: { involvementKinds: ANSWERS, offeredInvolvementKinds: ANSWERS, mutedDids: [], members: [] },
+    profileStore: { profiles: [] },
+    // Every DID that is the viewer, which the template's answers are read against.
+    sessionStore: { ownDids: [ME] },
     ops: {
       // The bag's preview options pass through as the host's do; its dataset is the probe's.
       run: (name: string, params?: Record<string, unknown>, options?: OperationRunOptions) => {

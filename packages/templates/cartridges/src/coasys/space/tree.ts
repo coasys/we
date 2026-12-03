@@ -225,8 +225,8 @@ const calls = group(
 const FLOWS_PAGE = "navigation.spacePath + '/workflows'";
 
 /** A flow is chosen on the flows page — its row, under Social DNA's Flows, is the one lit. */
-const FLOW_CHOSEN = `(${PAGE_EXPR}) == 'workflows' && workflowStore.open`;
-const flowChosen = { when: FLOW_CHOSEN, up: { $invoke: 'workflowStore.closeWorkflow' } as SchemaProp };
+const FLOW_CHOSEN = `(${PAGE_EXPR}) == 'workflows' && navigation.params.flow`;
+const flowChosen = { when: FLOW_CHOSEN, up: { $invoke: 'navigation.setParam', args: ['flow', ''] } as SchemaProp };
 
 /** Social DNA's Flows: open while saved open, or while a flow is chosen. */
 const FLOWS_HELD = holding('dnagroup|flows', [flowChosen]);
@@ -578,10 +578,7 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "event.detail.value == 'group|workflows'" },
-      then: [
-        { $invoke: 'workflowStore.closeWorkflow' },
-        { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
-      ],
+      then: { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
     },
   },
   // Social DNA is the vocabulary map: over the canvas in Canvas mode, its own page in Page mode.
@@ -606,10 +603,10 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'workflow|')" },
-      then: [
-        { $invoke: 'workflowStore.openWorkflow', args: [{ $: ROW_ID }] },
-        { $invoke: 'navigation.navigate', args: [{ $: withView(FLOWS_PAGE) }] },
-      ],
+      then: {
+        $invoke: 'navigation.navigate',
+        args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { flow: ${ROW_ID} } }` }],
+      },
     },
   },
   /*
@@ -621,13 +618,10 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'run|')" },
-      then: [
-        { $invoke: 'workflowStore.openWorkflow', args: [{ $: RUN_WORKFLOW }] },
-        {
-          $invoke: 'navigation.navigate',
-          args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { card: ${RUN_RECORD} } }` }],
-        },
-      ],
+      then: {
+        $invoke: 'navigation.navigate',
+        args: [{ $: withView(FLOWS_PAGE) }, { $: `{ query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }` }],
+      },
     },
   },
   {
@@ -736,7 +730,13 @@ const header: SchemaNode = {
             size: 'md',
             square: true,
             label: 'Space settings',
-            onClick: { $invoke: 'shellStore.toggleSpaceSettings' },
+            onClick: {
+              $if: {
+                condition: { $: 'shell.spaceSettingsOpen' },
+                then: { $invoke: 'shell.closeSpaceSettings' },
+                else: { $invoke: 'shell.openSpaceSettings' },
+              },
+            },
           },
           children: [{ type: 'we-icon', props: { name: 'gear-six' } }],
         },
@@ -783,7 +783,7 @@ const purpose: SchemaNode = {
             p: '300',
             r: 'surface',
             border: '1px dashed border-strong',
-            onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['about'] },
+            onClick: { $invoke: 'shell.openSpaceSettings', args: ['about'] },
           },
           children: [
             {

@@ -185,7 +185,7 @@ describe('an instance kept under the app', () => {
   it('shows a space-bound one only while its space is — hidden, not closed, elsewhere', async () => {
     const { store, all } = mount();
     const [here, setHere] = createSignal('uuid-a');
-    store.provideSpaceGate((uuid) => uuid === here());
+    store.provideDatasetOnScreen((uuid) => uuid === here());
 
     const bound = store.openPanel(
       'inspector',
@@ -249,20 +249,20 @@ describe('a template opening a panel unasked', () => {
   it('still opens, but leaves Settings in front and the dock hidden', () => {
     const { store } = mount();
     store.togglePanelsHidden();
-    store.openShellView('settings');
+    store.openView('settings');
 
     store.openPanel('inspector', { name: 'Ada' }, { viaTemplate: true });
 
     // The instance opened — ambient means ambient — and nothing moved for it.
     expect(store.panelInstances()).toHaveLength(1);
-    expect(store.activeShellView()).toBe('settings');
+    expect(store.activeView()).toBe('settings');
     expect(store.panelsHidden()).toBe(true);
 
     // The same call with a person's press behind it brings the panel forward as it always did.
     runWithGesture({ at: {} as Event } as never, () =>
       store.openPanel('inspector', { name: 'Bo' }, { viaTemplate: true }),
     );
-    expect(store.activeShellView()).toBe(null);
+    expect(store.activeView()).toBe('');
     expect(store.panelsHidden()).toBe(false);
   });
 });

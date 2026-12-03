@@ -9,7 +9,7 @@
  * host knows where launchers go and can keep them from colliding.
  *
  * So a module gives a panel an `icon` — or declares a `launchers` entry for a verb that is not a
- * panel — and contributes no chrome for it. `spaceStore.moduleLaunchers` lists them all, in
+ * panel — and contributes no chrome for it. `shell.moduleLaunchers` lists them all, in
  * registration order with the same id tiebreak the slot registry uses, so the rail cannot reshuffle
  * depending on which module loaded first.
  *
@@ -70,7 +70,7 @@ const IN_SPACE = { $: 'currentDataset' };
  * both; an external app or a shell overlay covers it, so there the pickers would be offering to
  * change something invisible.
  */
-const TEMPLATE_ON_SCREEN = { $: '!appStore.activeAppId && !shellStore.activeShellView' };
+const TEMPLATE_ON_SCREEN = { $: '!appStore.activeAppId && !shell.activeView' };
 
 /**
  * The width every docked module panel should clear. Exported so panels stay in step with the rail.
@@ -145,8 +145,14 @@ const spaceSettingsLauncher: SchemaNode = {
       icon: 'gear',
       tooltip: 'Space settings',
       // Lit while its panel is up, exactly as a module launcher is — see `activeWhen` on those.
-      active: { $: 'shellStore.spaceSettingsOpen' },
-      onClick: { $invoke: 'shellStore.toggleSpaceSettings' },
+      active: { $: 'shell.spaceSettingsOpen' },
+      onClick: {
+        $if: {
+          condition: { $: 'shell.spaceSettingsOpen' },
+          then: { $invoke: 'shell.closeSpaceSettings' },
+          else: { $invoke: 'shell.openSpaceSettings' },
+        },
+      },
     }),
   },
 };
@@ -170,7 +176,7 @@ const spaceSection: SchemaNode = {
           type: '$each',
           // Registration order, which is the seed's `modules` order — so a deployment arranges its
           // own rail. See `docs/getting-started/seed-system.md`, which now says so.
-          props: { items: { $: 'spaceStore.moduleLaunchers' }, as: 'mod' },
+          props: { items: { $: 'shell.moduleLaunchers' }, as: 'mod' },
           children: [
             railButton({
               icon: { $: 'mod.icon' },
@@ -187,7 +193,7 @@ const spaceSection: SchemaNode = {
               busy: { $: 'mod.busy' },
               // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
               // iterating over modules cannot build `modules.<id>.<method>` itself.
-              onClick: { $invoke: 'spaceStore.launchModule', args: [{ $: 'mod.id' }] },
+              onClick: { $invoke: 'shell.launchModule', args: [{ $: 'mod.id' }] },
             }),
           ],
         },
@@ -208,7 +214,7 @@ const dividerAfterLaunchers: SchemaNode = {
   // is always below this one.
   type: '$if',
   props: {
-    condition: { $: 'count(spaceStore.moduleLaunchers)' },
+    condition: { $: 'count(shell.moduleLaunchers)' },
     then: { type: 'we-divider', props: { width: '100%', my: '100' } },
   },
 };
@@ -217,7 +223,7 @@ const dividerBeforeSettings: SchemaNode = {
   // Only when the pickers are above it and the gear below.
   type: '$if',
   props: {
-    condition: { $: 'currentDataset && !appStore.activeAppId && !shellStore.activeShellView' },
+    condition: { $: 'currentDataset && !appStore.activeAppId && !shell.activeView' },
     then: { type: 'we-divider', props: { width: '100%', my: '100' } },
   },
 };
@@ -264,7 +270,7 @@ export const chromeRail: SchemaNode = {
       it rendered — which is the same reason the dividers name what is on both sides of them.
     */
     condition: {
-      $: "sessionStore.bootState == 'ready' && (currentDataset || (!appStore.activeAppId && !shellStore.activeShellView))",
+      $: "sessionStore.bootState == 'ready' && (currentDataset || (!appStore.activeAppId && !shell.activeView))",
     },
     then: {
       type: 'Column',

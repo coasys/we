@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { operationCatalog, registerOperations } from '@we/entities';
 import type { ContextData, ContextFragment, StoreEntry } from '@we/schema-shared';
-import { listFunctions } from '@we/schema-shared';
+import { FUNCTION_CATALOGS, listFunctions } from '@we/schema-shared';
 import { format, resolveConfig } from 'prettier';
 
 import { aggregateFragments } from './aggregate.js';
@@ -28,7 +28,6 @@ import {
   extractAmbientMembers,
   extractDestructiveMembers,
   type ExtractedStore,
-  extractHostSources,
   extractMemberGroups,
   extractProfileHomes,
   extractRegisteredComponents,
@@ -338,13 +337,6 @@ async function main() {
   ].sort();
 
   /*
-    The functions the host lends to expressions, read from its registry. Listed beside the built-in
-    library in the reference and handed to the validator, which is what makes a call to one accepted
-    and a typo in one reported — the same catalogue argument as the graph plugins.
-  */
-  contextData.sources = extractHostSources(resolve(repoRoot, 'packages/app-shell/src/shared/sources/index.ts'));
-
-  /*
     The modules this deployment ships, read off the definitions the seed names. Everything a schema
     may name of a module — its public store members, parts, panels, settings, activities, components,
     functions, views, blocks and entities — reaches the reference and the validator from here, which
@@ -406,9 +398,11 @@ async function main() {
     fragments: {
       // The library is generated from the registry, so the documented set and the callable set are
       // one list.
+      // The function catalogs come from their definitions in @we/schema-shared, which the validator
+      // reads too, so a call to one is accepted and a typo in one reported.
       schemaOperators: schemaOperators(
         listFunctions().map(({ name, category, params, doc, example }) => ({ name, category, params, doc, example })),
-        contextData.sources,
+        FUNCTION_CATALOGS,
       ),
       designSystemProps,
       routing,
@@ -458,7 +452,6 @@ async function main() {
     tokens: context.tokens,
     storeEntries: context.storeEntries,
     shellComponents: context.shellComponents,
-    sources: context.sources,
     modules: context.modules,
     foreignElements: context.foreignElements,
     operations: context.operations,

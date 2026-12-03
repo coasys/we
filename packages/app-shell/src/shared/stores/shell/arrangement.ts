@@ -159,7 +159,7 @@ export function createShellArrangement(deps: {
   */
   /*
     Whose instance records these are — `SessionStore`'s, handed over by the composition, the way
-    `spaceGate` is. Kept by DID so a logout without a reload never shows the next agent the
+    `datasetOnScreen` is. Kept by DID so a logout without a reload never shows the next agent the
     last one's chats: a change of agent re-reads storage for the one now signed in.
   */
   const [didOf, setDidOf] = signal<(() => string | undefined) | undefined>(undefined);
@@ -170,14 +170,14 @@ export function createShellArrangement(deps: {
    * An instance whose inputs bind it to a dataset (the space chats) shows only while its space is
    * current: hidden elsewhere, not closed, so it is still there when you go back.
    */
-  const [spaceGate, setSpaceGate] = signal<(datasetId: string) => boolean>(() => true);
+  const [datasetOnScreen, setDatasetOnScreen] = signal<(datasetId: string) => boolean>(() => true);
   const visibleInstances = (all: Record<string, Record<string, PanelInstance>>) =>
     Object.fromEntries(
       Object.entries({
         ...(all[APP_PANEL_SCOPE] ?? {}),
         ...(all[templatePanelScope()] ?? {}),
       }).filter(
-        ([, instance]) => typeof instance.inputs.datasetId !== 'string' || spaceGate()(instance.inputs.datasetId),
+        ([, instance]) => typeof instance.inputs.datasetId !== 'string' || datasetOnScreen()(instance.inputs.datasetId),
       ),
     );
   const [allInstances, setAllInstances] = signal(instancesOf(kept.instances.read(), untrack(agentDid)));
@@ -309,7 +309,7 @@ export function createShellArrangement(deps: {
 
   const members: Pick<
     ShellStore,
-    | 'provideSpaceGate'
+    | 'provideDatasetOnScreen'
     | 'provideAgentDid'
     | 'raiseDock'
     | 'panelDeclaration'
@@ -333,7 +333,7 @@ export function createShellArrangement(deps: {
     | 'customisingLayout'
     | 'toggleCustomiseLayout'
   > = {
-    provideSpaceGate: setSpaceGate,
+    provideDatasetOnScreen: setDatasetOnScreen,
     provideAgentDid: setDidOf,
     raiseDock: raise,
     panelDeclaration: (dockId) => declarationFor()[dockId],

@@ -76,13 +76,13 @@ const BOARD = 'first(local.board)';
   before the board is worked out rather than after, so every count, the Unplaced column and the people
   filter agree about what is on the board.
 */
-const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns, records: ${withoutHiddenSuggestions('local.pool')}, states: spaceStore.taskStates, involvements: local.involvements, kinds: spaceStore.involvementTypes, people: local.boardPeople, show: local.boardGrouped ? 'rows' : (local.boardShow == 'hide' ? 'hide' : 'dim'), awaitingMe: local.boardAwaiting, me: identity.ownDids, only: local.boardOnlySource ? first(local.boardOnlySource).extracted : null, onlyShow: local.boardOnlyShow })`;
+const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns, records: ${withoutHiddenSuggestions('local.pool')}, states: vocabulary.taskStates, involvements: local.involvements, kinds: vocabulary.involvementKinds, people: local.boardPeople, show: local.boardGrouped ? 'rows' : (local.boardShow == 'hide' ? 'hide' : 'dim'), awaitingMe: local.boardAwaiting, me: identity.ownDids, runs: workflows.runs[vocabulary.taskFlow], only: local.boardOnlySource ? first(local.boardOnlySource).extracted : null, onlyShow: local.boardOnlyShow })`;
 
 /**
  * The states a column's heading is read against, as the column operations take them: a bound column
  * given its state's own name stores no title, so its heading follows the vocabulary.
  */
-const COLUMN_STATES = 'spaceStore.offeredTaskStates.map(s, { slug: s.slug, name: s.name })';
+const COLUMN_STATES = 'vocabulary.offeredTaskStates.map(s, { slug: s.slug, name: s.name })';
 
 /**
  * Who is on each card — the `involvement` host function over the board's own involvement query.
@@ -90,7 +90,7 @@ const COLUMN_STATES = 'spaceStore.offeredTaskStates.map(s, { slug: s.slug, name:
  * Read by the card for its faces and its assign menu. The board's filtering reads the same rows
  * through `arrangedBoard`, so a card is never dimmed for somebody its faces say is on it.
  */
-const PEOPLE = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids })';
+const PEOPLE = 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids })';
 
 /** What the card in scope carries of it: `{ people, responsible, reviewing, pairs, … }`, or nothing. */
 const ON = (as: string) => `${PEOPLE}.byNode[${as}.id]`;
@@ -116,16 +116,13 @@ const ANCHOR = `(${BOARD}.gathers && ${BOARD}.gathers != spaceSettings.currentSp
  * board writes records into a space everybody shares.
  */
 export const SPACE_BOARD_ARGS =
-  "merge({ space: spaceSettings.currentSpace.id, title: 'Everything', states: distinct(spaceStore.offeredTaskStates.map(s, s.slug).filter(s, s)) }, spaceSettings.currentSpace.root ? { root: spaceSettings.currentSpace.root } : {})";
-
-/** The space's task states as a workflow — the name `workflowStore` asks for a task's move under. */
-const TASK_STATES = 'TaskStates';
+  "merge({ space: spaceSettings.currentSpace.id, title: 'Everything', states: distinct(vocabulary.offeredTaskStates.map(s, s.slug).filter(s, s)) }, spaceSettings.currentSpace.root ? { root: spaceSettings.currentSpace.root } : {})";
 
 /**
  * Where a task made in the column in scope starts — `{ asks, state }`: the column's state, or, where
  * that state asks for agreement, the first that asks for nothing (see `entryFor`).
  */
-const ENTRY = 'entryFor({ to: col.slug, states: spaceStore.taskStates, enabled: spaceStore.taskWorkflowEnabled })';
+const ENTRY = 'entryFor({ to: col.slug, states: vocabulary.taskStates, enabled: !!vocabulary.taskFlow })';
 
 /** The state the column with this id is bound to, or nothing for a lane — for a drop, which names only ids. */
 const slugOf = (column: string) => `find(local.columns, { id: ${column} }).slug`;
@@ -158,23 +155,30 @@ function dropOrder(to: string, card: string, shown: string): string {
  * joins, `card` the card, and `ids` the target's whole order with the card where it landed (omit to
  * append).
  *
- * **A column bound to a state asks the task workflow** (`workflowStore.moveRecord`), the one way a
- * task's state changes: where the state asks for agreement the drop asks, nothing moves, and the card
- * says it is waiting; where it does not, the state and the card's place on the board are written
- * together, on the drop. **A lane** says nothing about the state, so the card's place is all there is
- * to write: `core.moveCard`, which takes the card out of the column it leaves as a move, so it is never
- * asked about, and from Unplaced or a picker (`from` `''`) only places it.
+ * **Where the space's states ask for agreement, a column bound to a state asks the task workflow**
+ * (`workflows.move` through `vocabulary.taskFlow`), the one way a task's state changes then: where the
+ * state asks for agreement the drop asks, nothing moves, and the card says it is waiting; once the
+ * move has happened the host writes the state, and `core.moveCard`, chained on it, puts the card where
+ * it was dropped. **Otherwise** — a lane, or a space whose states ask for nothing — the drop is
+ * `core.moveCard` alone, which writes a bound column's state and the card's place together, takes the
+ * card out of the column it leaves as a move, so it is never asked about, and from Unplaced or a
+ * picker (`from` `''`) only places it.
  */
 function moveIntoColumn(m: { from: string; to: string; card: string; ids?: string }): Record<string, unknown> {
   const ids = m.ids ? `, ids: ${m.ids}` : '';
+  const place = {
+    $invoke: 'ops.core.moveCard',
+    args: [{ $: `{ to: ${m.to}, from: ${m.from}, card: ${m.card}${ids} }` }],
+  };
   return {
     $if: {
-      condition: { $: slugOf(m.to) },
+      condition: { $: `${slugOf(m.to)} && vocabulary.taskFlow` },
       then: {
-        $invoke: 'workflowStore.moveRecord',
-        args: [TASK_STATES, { $: m.card }, { $: `{ to: ${slugOf(m.to)}, column: ${m.to}, leave: ${m.from}${ids} }` }],
+        $invoke: 'workflows.move',
+        args: [{ $: 'vocabulary.taskFlow' }, { $: m.card }, { $: slugOf(m.to) }],
+        onSuccess: [{ $if: { condition: { $: "result == 'moved' || result == 'already-there'" }, then: place } }],
       },
-      else: { $invoke: 'ops.core.moveCard', args: [{ $: `{ to: ${m.to}, from: ${m.from}, card: ${m.card}${ids} }` }] },
+      else: place,
     },
   };
 }
@@ -200,7 +204,7 @@ export interface TaskCardOptions {
   waiting?: string;
   /**
    * The workflows the card's record is going through, other than the board's own, as an expression —
-   * `workflowStore.recordWorkflows[card.id]`. One small chip each, naming the workflow and where the record
+   * `workflows.byRecord[card.id]` less `vocabulary.taskFlow`. One small chip each, naming the workflow and where the record
    * stands in it, so a card going through a review says so on the board. Omit for none.
    */
   workflows?: string;
@@ -218,7 +222,7 @@ export interface TaskCardOptions {
   showState?: string;
   /**
    * Whether this card came out of a conversation without a run naming it — an expression, per row.
-   * A card a model made carries the mark anyway (`modelMark`, from `generatedRun`); this widens it to
+   * A card a model made carries the mark anyway (`modelMark`, from `GENERATED_BY`); this widens it to
    * what a standing watch extracts, which no run marks yet. Omit where nothing on the board is extracted.
    *
    * Not the author, which is what this used to show, as a name in the card's own heading type. On an
@@ -459,7 +463,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
                     props: { size: 'xs' },
                     children: [
                       {
-                        $: `find(spaceStore.taskStates, { slug: ${as}.status }).name ?? ${as}.status`,
+                        $: `find(vocabulary.taskStates, { slug: ${as}.status }).name ?? ${as}.status`,
                       },
                     ],
                   },
@@ -612,7 +616,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
   const roster = (people: string): SchemaNode => ({
     type: '$each',
     props: {
-      items: { $: `spaceStore.involvementTypes.filter(k, count(${people}.filter(p, p.kind == k.slug)))` },
+      items: { $: `vocabulary.involvementKinds.filter(k, count(${people}.filter(p, p.kind == k.slug)))` },
       as: 'part',
     },
     children: [
@@ -679,7 +683,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
       searchable: true,
       searchPlaceholder: 'Find a member',
       items: {
-        $: `involvementMenu({ node: ${as}.id, entity: '${entity}', rows: local.involvements, types: spaceStore.offeredInvolvementTypes, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: ${as}.assignee })`,
+        $: `involvementMenu({ node: ${as}.id, entity: '${entity}', rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: ${as}.assignee })`,
       },
       // A toggle reports the state it had before the press; "Assign to me" carries none, which reads as on.
       onSelect: involvementToggle(`${as}.id`, 'arg.id', 'arg.kind', '!arg.checked'),
@@ -908,8 +912,10 @@ const addTaskModal: SchemaNode = formModal({
     every other scoped surface finds it.
 
     A column whose state asks for agreement cannot be the state a task is born in — that would be a
-    way round the question. So the task starts where `entryFor` says, unarranged, and asks for this
-    column's state as soon as it exists, with the column, so it joins it as it enters the state.
+    way round the question. So the task starts where `entryFor` says and asks for this column's state
+    as soon as it exists. It is arranged into this column all the same: until the move happens that is
+    a hint the board passes over (a card a column lists whose state is not the column's is drawn by
+    its state), and once it happens the card is where it was made, at the column's end.
   */
   submit: {
     $if: {
@@ -919,7 +925,7 @@ const addTaskModal: SchemaNode = formModal({
         $invoke: 'ops.core.addTaskToColumn',
         args: [
           {
-            $: `{ column: col.id, title: local.addTitle, status: ${ENTRY}.state, arrange: !${ENTRY}.asks, anchor: ${ANCHOR} }`,
+            $: `{ column: col.id, title: local.addTitle, status: ${ENTRY}.state, anchor: ${ANCHOR} }`,
           },
         ],
         onSuccess: [
@@ -927,8 +933,8 @@ const addTaskModal: SchemaNode = formModal({
             $if: {
               condition: { $: `${ENTRY}.asks` },
               then: {
-                $invoke: 'workflowStore.moveRecord',
-                args: [TASK_STATES, { $: 'result' }, { $: `{ to: col.slug, from: ${ENTRY}.state, column: col.id }` }],
+                $invoke: 'workflows.move',
+                args: [{ $: 'vocabulary.taskFlow' }, { $: 'result' }, { $: 'col.slug' }],
               },
             },
           },
@@ -1027,8 +1033,8 @@ function workflowChips(workflows: string): SchemaNode {
  * is the answer to "why is my card still here?".
  */
 function waitingLine(waiting: string, as: string): SchemaNode {
-  const stateName = 'find(spaceStore.taskStates, { slug: wait.to }).name ?? wait.to';
-  const kindName = 'find(spaceStore.involvementTypes, { slug: wait.approverKind }).name ?? wait.approverKind';
+  const stateName = 'find(vocabulary.taskStates, { slug: wait.to }).name ?? wait.to';
+  const kindName = 'find(vocabulary.involvementKinds, { slug: wait.approverKind }).name ?? wait.approverKind';
   return {
     type: '$each',
     props: { items: { $: `[${waiting}].filter(w, w)` }, as: 'wait' },
@@ -1070,8 +1076,8 @@ function waitingLine(waiting: string, as: string): SchemaNode {
                   variant: 'solid',
                   // Agreeing is asking for the same move, so it is exactly what dragging the card there would do.
                   onClick: {
-                    $invoke: 'workflowStore.moveRecord',
-                    args: [TASK_STATES, { $: `${as}.id` }, { $: '{ to: wait.to }' }],
+                    $invoke: 'workflows.move',
+                    args: [{ $: 'vocabulary.taskFlow' }, { $: `${as}.id` }, { $: 'wait.to' }],
                   },
                 },
                 children: ['Approve'],
@@ -1087,7 +1093,10 @@ function waitingLine(waiting: string, as: string): SchemaNode {
                 props: {
                   size: 'xs',
                   variant: 'ghost',
-                  onClick: { $invoke: 'workflowStore.withdrawRecord', args: [TASK_STATES, { $: `${as}.id` }] },
+                  onClick: {
+                    $invoke: 'workflows.withdraw',
+                    args: [{ $: 'vocabulary.taskFlow' }, { $: `${as}.id` }],
+                  },
                 },
                 children: ['Withdraw'],
               },
@@ -1114,7 +1123,9 @@ function boardCard(opts: TaskBoardOptions, showState: string, from: string): Sch
         ...(opts.select ? { select: opts.select } : {}),
         ...(opts.people ? { peopleOf: opts.entity ?? 'TaskBlock' } : {}),
         ...(opts.social ? { social: true } : {}),
-        ...(opts.workflows ? { workflows: 'workflowStore.recordWorkflows[card.id]' } : {}),
+        ...(opts.workflows
+          ? { workflows: '(workflows.byRecord[card.id] ?? []).filter(w, w.workflow != vocabulary.taskFlow)' }
+          : {}),
       });
 }
 
@@ -1676,7 +1687,7 @@ function awaitingToggle(): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `spaceStore.taskWorkflowEnabled && (count(${VIEW}.awaiting) > 0 || local.boardAwaiting)` },
+      condition: { $: `vocabulary.taskFlow && (count(${VIEW}.awaiting) > 0 || local.boardAwaiting)` },
       then: {
         type: 'Row',
         props: { gap: '200', ay: 'center' },
@@ -1737,7 +1748,7 @@ function addColumnModal(opts: TaskBoardOptions): SchemaNode {
                       { $setLocal: 'columnSlug', value: { $: 'event.detail' } },
                       {
                         $setLocal: 'columnName',
-                        value: { $: 'find(spaceStore.taskStates, { slug: event.detail }).name' },
+                        value: { $: 'find(vocabulary.taskStates, { slug: event.detail }).name' },
                       },
                     ],
                   },
@@ -1875,7 +1886,7 @@ export function taskBoard(opts: TaskBoardOptions): SchemaNode {
       */
       involvements: {
         entity: 'Involvement',
-        ...(opts.people ? {} : { when: { $: 'spaceStore.taskWorkflowEnabled' } }),
+        ...(opts.people ? {} : { when: { $: 'vocabulary.taskFlow' } }),
       },
       /*
         What this community reacts with, for the counts on every card — one subscription for the

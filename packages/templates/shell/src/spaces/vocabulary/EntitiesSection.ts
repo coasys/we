@@ -1426,7 +1426,7 @@ export const modelsSection: SchemaNode = {
             props: { variant: 'footnote', color: 'text-faint' },
             children: [
               {
-                $: '`Ship with ${templateStore.brand.name}. Their structure is fixed, but how AI interprets them here is yours to tune.`',
+                $: '`Ship with ${appearance.brand.name}. Their structure is fixed, but how AI interprets them here is yours to tune.`',
               },
             ],
           },

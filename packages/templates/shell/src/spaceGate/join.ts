@@ -32,7 +32,7 @@ function joinControls(label: string): SchemaNode[] {
         variant: 'solid',
         loading: joiningThisSpace,
         disabled: joiningThisSpace,
-        onClick: { $invoke: 'spaceStore.joinSpace', args: [{ $: 'navigation.segments[1]' }] },
+        onClick: { $invoke: 'navigation.joinSpace', args: [{ $: 'navigation.segments[1]' }] },
       },
     },
     {
@@ -77,10 +77,15 @@ const regularSpaceJoinPrompt: SchemaNode = gatePrompt({
   children: joinControls('Join Space'),
 });
 
-// Shown when the user has not yet joined the space. A seed without a global space only changes
-// which prompt the global one would get: `globalSpaceId` is null then, so no route matches it and
-// every unjoined space is offered the ordinary join.
-export const spaceGate: SchemaNode = {
+/**
+ * WE's part for a space this person has not joined — `host.spaceGate.join`. A seed without a global
+ * space only changes which prompt the global one would get: `globalSpaceId` is null then, so no
+ * route matches it and every unjoined space is offered the ordinary join.
+ *
+ * Drawn by the host with its own grants, so the press on its button is WE's own and joins with no
+ * further question: the person asked, on WE's screen.
+ */
+export const spaceGateJoin: SchemaNode = {
   type: '$if',
   props: {
     condition: isGlobalSpace,

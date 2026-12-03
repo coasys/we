@@ -1,51 +1,36 @@
 /**
- * The record store's kinds: what can be made here and what can be shown, how each is laid out, and the
- * space's own layer over that layout — its key, `Space.typeStyles`.
+ * The record store's kinds: what a name means here, the class a record of it is written through, and
+ * the space's own layer over how each kind is laid out — its key, `Space.typeStyles`. The lists of
+ * kinds themselves, worked out from all of that, are the catalog part's (`./catalog.ts`), built here
+ * over the key this part reads.
  *
  * Every other part asks this one what a name means (`schemaFor`) and writes through the class it names
  * (`entityClass`), so it is built first.
  */
-import type { EntitySchema } from '@we/backend-shared';
-import { getEntity, getEntityForDataset, getRegisteredEntityNames, TypeStyle } from '@we/entities';
+import { getEntity, getEntityForDataset, TypeStyle } from '@we/entities';
 
 import { followLive } from '../../followLive';
 import { hostSlot } from '../../hostSlot';
-import {
-  type CreatableEntity,
-  type DisplayableKind,
-  type KindSchema,
-  kindSchemaOf,
-  recordCatalog,
-  vocabulariesNamed,
-  WE_PLUMBING_CLASSES,
-} from '../../kernels/recordCatalog';
-import { moduleRegistry } from '../../registries/moduleRegistry';
+import { type KindSchema, kindSchemaOf } from '../../kernels/recordCatalog';
 import { presentationFields, presentationOf, type TypePresentation } from '../../shapes/presentation';
-import { type RecordDisplay, titleFieldOf } from '../../shapes/recordDisplay';
+import { titleFieldOf } from '../../shapes/recordDisplay';
 import { fieldsFor, inlineEditorFor, type RelationTargetAbilities } from '../../shapes/recordDraft';
 import { CORE_CATALOG } from '../../shapes/spaceShapes';
-import { stableList } from '../../stableList';
 import type { RecordStore } from '../RecordStore';
 import type { ShapeStore } from '../ShapeStore';
+import { createRecordCatalog, type RecordCatalogPart } from './catalog';
 import type { AnyEntity, RecordContext } from './context';
 
 export interface RecordKindsDeps extends RecordContext {
-  /** The space's own models, which it offers forms and displays for beside WE's. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
+  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;
 }
 
 /** The members templates read, and what the other parts ask of the kinds. */
-export interface RecordKinds extends Pick<
-  RecordStore,
-  | 'creatableEntities'
-  | 'displays'
-  | 'kinds'
-  | 'plumbingClasses'
-  | 'provideVocabularies'
-  | 'provideSpaceRecord'
-  | 'setSpaceTypeColor'
-  | 'setSpaceTypePresentation'
-> {
+export interface RecordKinds
+  extends
+    RecordCatalogPart,
+    Pick<RecordStore, 'provideVocabularies' | 'provideSpaceRecord' | 'setSpaceTypeColor' | 'setSpaceTypePresentation'> {
   /** The schema behind a model's name here — see `kindSchemaOf`. */
   schemaFor: (entity: string) => KindSchema | undefined;
   /**
@@ -109,67 +94,14 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
   /** The space's layer of each type's presentation, by type — filled by the follow below. */
   const [spacePresentation, setSpacePresentation] = reactivity.signal<Record<string, TypePresentation>>({});
 
-  /** The community's own list for each vocabulary a model here draws from, where it has one. */
-  function vocabularyLists(): Record<string, string[]> {
-    const lend = vocabularies.get();
-    const out: Record<string, string[]> = {};
-    if (!lend) return out;
-    for (const name of vocabulariesNamed(CORE_CATALOG, shapeStore.spaceShapes())) {
-      const list = lend(name);
-      if (list) out[name] = list;
-    }
-    return out;
-  }
-
-  /** What the registered modules declare — read when the catalog is, as the class registry is. */
-  function moduleEntities(): Record<string, EntitySchema> {
-    return Object.assign(
-      {},
-      ...moduleRegistry.all().map(({ definition }) => definition.contributes?.entities?.manifest.entities ?? {}),
-    ) as Record<string, EntitySchema>;
-  }
-
-  /*
-    The kinds there are, worked out by the record catalog kernel from the space's declarations — see
-    `kernels/recordCatalog.ts`. Recomputed when the space's shapes, its layer of their presentation,
-    its vocabularies or the dataset's classes change, so a model defined a moment ago has a form and a
-    display a moment later.
-  */
-  const catalog = reactivity.memo(() =>
-    recordCatalog({
-      core: CORE_CATALOG,
-      modules: moduleEntities(),
-      shapes: shapeStore.spaceShapes(),
-      typeStyles: spacePresentation(),
-      declared: datasetStore.currentDatasetEntities(),
-      vocabularies: vocabularyLists(),
-      registered: getRegisteredEntityNames(),
-    }),
-  );
-
-  // A row whose fields have not changed keeps its object, so a list a template draws keeps its rows.
-  const sameRow = <T extends object>(a: T, b: T) => {
-    const keys = Object.keys(a) as (keyof T)[];
-    return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
-  };
-  const creatableEntities = stableList<CreatableEntity>(
+  // The kinds there are — see `./catalog.ts`.
+  const catalog = createRecordCatalog({
     reactivity,
-    () => catalog().creatable,
-    (row) => row.value,
-    sameRow,
-  );
-  const displayableEntities = stableList<DisplayableKind>(
-    reactivity,
-    () => catalog().kinds,
-    (row) => row.value,
-    sameRow,
-  );
-
-  /*
-    One display per kind that can be shown. A map rather than a lookup action because a template reads
-    it in a value position — a feed indexes it by each row's type — and `$invoke` cannot return a value.
-  */
-  const displays = reactivity.memo<Record<string, RecordDisplay>>(() => catalog().displays);
+    datasetStore,
+    shapeStore,
+    typeStyles: spacePresentation,
+    vocabulary: () => vocabularies.get() ?? undefined,
+  });
 
   function titleField(entity: string): string {
     const schema = schemaFor(entity)?.schema;
@@ -292,10 +224,7 @@ export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
   }
 
   return {
-    creatableEntities,
-    displays,
-    kinds: displayableEntities,
-    plumbingClasses: () => WE_PLUMBING_CLASSES,
+    ...catalog,
     provideVocabularies: vocabularies.provide,
     provideSpaceRecord,
     setSpaceTypeColor,

@@ -29,6 +29,7 @@ import { updatingSignal } from '../../distinctSignal';
 import { followLive } from '../../followLive';
 import type { HostSteps } from '../../invokeOperation';
 import { isSpaceSelf, spaceSelfWhere } from '../../spaceSync';
+import type { RecordStore } from '../RecordStore';
 import type { ShapeStore } from '../ShapeStore';
 import type { SpaceContext } from '../space/context';
 import type { SpaceNavigation } from '../space/navigation';
@@ -40,10 +41,10 @@ import { createInterpretationRuntime } from './runtime';
 const COLLECTION_SETTINGS_FIELDS = ['autoExtract', 'extractionTargets'] as const;
 
 export interface SpaceExtractionDeps extends SpaceContext {
-  shapeStore: Pick<
-    ShapeStore,
-    'interpretationCandidates' | 'interpretationCandidatesLoaded' | 'interpretationCandidatesFor'
-  >;
+  /** What an interpretation pass could write in a dataset that is not on screen. */
+  shapeStore: Pick<ShapeStore, 'interpretationCandidatesFor'>;
+  /** What an interpretation pass could write in the space on screen, and whether that list is whole. */
+  recordStore: Pick<RecordStore, 'interpretable' | 'entitiesLoaded'>;
   navigation: Pick<SpaceNavigation, 'root'> & { members: Pick<SpaceNavigation['members'], 'currentSpace'> };
   /** Where a pass in any space the agent holds files what it finds: that space's collection. */
   spaces: Pick<SpaceList, 'rootOf'>;
@@ -60,6 +61,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     sessionStore: session,
     datasetStore,
     shapeStore,
+    recordStore,
     navigation,
     spaces,
     runCore,
@@ -93,7 +95,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     whatever order somebody happened to tick things.
   */
   const interpretationTargets = memo<string[]>(() =>
-    resolveSpaceInterpretationTargets(shapeStore.interpretationCandidates(), currentSpace()?.extractionTargets),
+    resolveSpaceInterpretationTargets(recordStore.interpretable(), currentSpace()?.extractionTargets),
   );
 
   /**
@@ -197,7 +199,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
   const interpretationTargetsFor = (collectionId: string): string[] => {
     askCollection(collectionId);
     return resolveCollectionInterpretationTargets(
-      shapeStore.interpretationCandidates(),
+      recordStore.interpretable(),
       currentSpace()?.extractionTargets,
       collectionSettings()[collectionId]?.extractionTargets,
     );
@@ -313,8 +315,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     const liveSettings =
       onScreen && loadedCollections().has(collectionId) ? collectionSettings()[collectionId] : undefined;
     // Only once this dataset's own list has published: until then the signal still holds the space just left's.
-    const liveCandidates =
-      onScreen && shapeStore.interpretationCandidatesLoaded() ? shapeStore.interpretationCandidates() : undefined;
+    const liveCandidates = onScreen && recordStore.entitiesLoaded() ? recordStore.interpretable() : undefined;
     const space = shownSpace ?? (ds ? (await Space.findAll(handle, { where: spaceSelfWhere(ds) }))[0] : undefined);
     const own = liveSettings ?? { autoExtract: row?.autoExtract, extractionTargets: row?.extractionTargets };
     /*
@@ -370,8 +371,8 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
     reactivity,
     port: () => session.backendPorts()?.interpretation,
     dataset: () => datasetStore.currentDataset()?.handle ?? null,
-    candidates: () => shapeStore.interpretationCandidates(),
-    candidatesLoaded: () => shapeStore.interpretationCandidatesLoaded(),
+    candidates: () => recordStore.interpretable(),
+    candidatesLoaded: () => recordStore.entitiesLoaded(),
     targetsFor: interpretationTargetsFor,
     setTargetFor: setInterpretationTargetFor,
     setAutoFor: setAutoInterpretFor,
@@ -399,7 +400,7 @@ export function createSpaceExtraction(deps: SpaceExtractionDeps) {
         may be there from an earlier visit, so switching off during the wait must still remove it.
       */
       looseWatchOn = { root, handle };
-      if (!shapeStore.interpretationCandidatesLoaded()) return;
+      if (!recordStore.entitiesLoaded()) return;
       void interpretation.watchConversation(root, handle).catch((error: unknown) => {
         console.info('SpaceStore: the space’s loose messages cannot be watched here', error);
       });

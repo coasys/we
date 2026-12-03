@@ -221,7 +221,7 @@ export function placementsQuery(call: Record<string, unknown>) {
 
 /*
  * What a kind is drawn in before the community says otherwise is the kind's own palette hue —
- * `recordStore.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
+ * `entities.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
  * table of hexes here, which the canvas shared with nothing and no theme could reach: a pastel chosen
  * against one theme sat pasted onto the next. The Coasys canvas draws kinds by the same rule.
  */
@@ -401,7 +401,7 @@ export function lensNodeRules(): SchemaProp[] {
     { $: `${BY_KIND} ? ${(KIND_CARD_RULES as ExpressionToken).$} : []` },
     // By state: one rule per state the community has, matched on the record's own field.
     {
-      $: `${BY_STATE} ? spaceStore.taskStates.map(s, { when: { 'data.status': s.slug }, style: { color: ${stateFill('s')} } }) : []`,
+      $: `${BY_STATE} ? vocabulary.taskStates.map(s, { when: { 'data.status': s.slug }, style: { color: ${stateFill('s')} } }) : []`,
     },
     // Freeform: the card's own colour, and only when nothing else claims the card.
     { $: `${NO_LENS} ? [{ style: { color: { from: 'data.canvasColor' } } }] : []` },
@@ -1208,13 +1208,13 @@ export function keyPanel(opts: {
                     aside: {
                       type: '$if',
                       props: {
-                        condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
+                        condition: { $: 'spaceSettings.canAdministerCurrentSpace && shell' },
                         then: {
                           type: 'we-button',
                           props: {
                             size: 'xs',
                             variant: 'ghost',
-                            onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] },
+                            onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
                           },
                           children: ['Edit'],
                         },
@@ -1225,7 +1225,7 @@ export function keyPanel(opts: {
                     // sentence explained one part of the key using another part two inches above it.
                     body: {
                       type: '$each',
-                      props: { items: { $: 'spaceStore.offeredTaskStates' }, as: 'state' },
+                      props: { items: { $: 'vocabulary.offeredTaskStates' }, as: 'state' },
                       children: [stateRow],
                     },
                   }),

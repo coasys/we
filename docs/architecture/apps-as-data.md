@@ -25,6 +25,7 @@ data the host already understands.
 | `themes`                                | The same, for an app offering several looks, its default first. A bundle uses one or the other.             |
 | `brand`                                 | `{ name, mark?, wordmark?, about?, aboutPage? }`: what the app calls itself. See "Whitelabelling".          |
 | `bootScreen`                            | A node: the app's own sign-in screen, placing WE's sign-in form or the host's `CredentialField`. See below. |
+| `spaceGate`                             | A node: what the app draws at a space's address while the space cannot be drawn. See "A space not held".    |
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
@@ -152,13 +153,13 @@ space's own templates and the agent's override for it still has the last word.
 
 A page is what an app wants to say that is not about a space: its About page, a guide, a changelog.
 It is a template with `meta.role: 'page'`, listed in `pages`, and it opens above everything as the
-host's own settings and profile do — `shellStore.openShellView('<bundle id>--<page id>')`, from any
+host's own settings and profile do — `shell.openView('<bundle id>--<page id>')`, from any
 template — with its own router inside, so one page can hold sub-pages at paths of its own.
 
 - **It is the app's chrome.** Judged and drawn with its bundle's grants, as the app is; never offered
   as a space's template; never drawn in safe mode, where the id opens nothing.
 - **Its id carries the bundle's**, so a page can never take one of the host's views.
-- **`brand.aboutPage`** names the one the host's "About" opens (`landing-page`), in place of WE's
+- **`brand.aboutPage`** names the one the host's "About" opens (`about`), in place of WE's
   About page or the brand's Markdown `about`. Give both and `about` is what a build without pages
   shows.
 - A built-in bundle's pages join the registries (`seedBundlePages`); an installed one's are written
@@ -168,7 +169,7 @@ template — with its own router inside, so one page can hold sub-pages at paths
 ## Whitelabelling
 
 An app can stand in for WE wherever WE names itself. While the app in use came in a bundle with a
-`brand`, `templateStore.brand` is that brand: the sidebar's mark, the sign-in screen, the window's
+`brand`, `appearance.brand` is that brand: the sidebar's mark, the sign-in screen, the window's
 title and favicon, the About page, and every sentence in the shell that names the product read it.
 WE's own code is untouched — without a brand, everything says WE as before. Code that is not a
 template (a toast, the failure screen) reads `currentProductName()` from `shared/bundles/brand.ts`.
@@ -199,6 +200,32 @@ template (a toast, the failure screen) reads `currentProductName()` from `shared
 A deployment that builds a bundle in (`seed.bundles`) is whitelabelled by it from the first frame;
 what its desktop builds are called and installed as is the seed's `desktop` block, not the bundle's
 (see `docs/getting-started/seed-system.md`).
+
+## A space not held
+
+At a space's address the host draws the space's routes only once the space can be drawn. A space
+this person has not joined, and a dataset another app made that is not a WE space yet, get the
+host's **space gate** instead (`core:spaceGate`, anchor `space-route`): in place of the space's
+routes, not over them, so no space template mounts and none of its `$query`s is asked of a dataset
+that is not there or not WE's. While neither is settled — a reload, with the dataset list still
+arriving — nothing is drawn. The rule is `spaceGateFor` in `@we/schema-shared`, and
+`docs/spec/template/routing.md` ("A space not held") specifies it.
+
+The gate WE draws places two of WE's own parts, one for each case: `host.spaceGate.join` (what the
+space is, the button that joins it, how a slow join is going and why one failed) and
+`host.spaceGate.initialize` (setting up another app's dataset as a WE space). Which case stands is
+`spaceStore.spaceGate` (`join`, `initialize`, `pending` or nothing). The gate is not a safety prompt,
+so it can be redrawn at two levels:
+
+- **A deployment** replaces the slot with `seed.host.ui.spaceGate`, drawn as WE's chrome is.
+- **An app** brings `spaceGate` in its bundle, drawn while that app is in use, with the app's own
+  bag — judged at the app tier by `judgeBundle`, as the app is, and listed among what the install
+  adds. Safe mode draws WE's.
+
+Either places the two parts to keep their steps. The parts are WE's and drawn with WE's own grants
+whatever frame is around them, so a press on WE's join button joins at once: the person asked, on
+WE's screen. A join a stranger's template asks for itself (`navigation.joinSpace`) is put to the
+person first, in the host's own prompt.
 
 ## What a space made in the app starts with
 
@@ -244,8 +271,13 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
 `shared/bundles/appTier.ts`:
 
 - **`APP_TIER`** — WE's chrome less `runtime-admin` (trusting another agent, importing a database, the
-  AI endpoint and its key) and `editor`. The most an install can grant. An app, its pages and its
-  space templates are judged against it, and the install prompt lists what they reach inside it.
+  AI endpoint and its key), `editor` and `host-layout` (the docks' geometry and drags, the host's own
+  questions — which screen to share, whether a delete goes ahead — and every member a module keeps
+  for its own panel). The most an install can grant. An app, its pages and its space templates are
+  judged against it, and the install prompt lists what they reach inside it. What an app's chrome
+  needs of the host's — its views, the space's settings, the dialogs for a new space, the module
+  launchers — is the `shell` contract; whether a panel covers the window, which an app's rail hides
+  for, is `shellStore.panelMaximised`, in `view-state`.
 - **What was agreed.** An installed app is drawn with `APP_TIER` cut to the groups the person agreed
   to at install (`BundleGrant.groups`), so an app that reaches further after a change nobody agreed to
   finds the rest absent. A built-in bundle is drawn at `APP_TIER` whole: the deployment chose it and

@@ -12,6 +12,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  ADDRESS_FLOW,
   adminSection,
   agentByline,
   attributeRow,
@@ -1013,18 +1014,14 @@ describe('contracts call sites depend on', () => {
     ).toBe(true);
   });
 
-  it('names the record it is ordering, so the order can be settled once', () => {
+  it('orders its types with a pure call, holding no order of its own', () => {
     /*
-      It settled the order into a `$localState` initial — evaluated at mount and never again, which
-      looked like exactly the right semantics. It was not: a reaction surface sits inside an `$each`
-      over a query, a subscription answers with fresh objects, and Solid's keyed `<For>` therefore
-      remounts the row and takes the snapshot with it. Writing a reaction re-runs the query that
-      feeds the row you wrote it on, so the snapshot was re-taken on precisely the events it existed
-      to be stable across — which is why the column still jumped, and why it jumped late.
-
-      So the template names the record (`of`) and the host holds the order. What is pinned here is
-      that every list passes `of`: without it there is nothing to key on and the live order comes
-      back, which is the bug with no symptom until somebody presses something.
+      `signalTypesByUse` is pure: the same options give the same answer. An order settled earlier is
+      an option (`order`) a caller passes, never something the function remembers by record, so no
+      list here names a record for the host to hold an order against. Nor does the template keep an
+      order in a `$localState` initial: a reaction surface sits inside an `$each` over a query, a
+      subscription answers with fresh objects, and the keyed row remounts and takes the snapshot with
+      it.
     */
     const full = signalDisplay({ record: 'row', mode: 'full', as: 'sig' });
     const lists: string[] = [];
@@ -1035,10 +1032,9 @@ describe('contracts call sites depend on', () => {
 
     expect(lists.length, 'nothing draws a list of types').toBeGreaterThan(0);
     expect(
-      lists.every((e) => e.includes('of: row.id')),
-      `a list ordered itself live: ${lists.join(' | ')}`,
-    ).toBe(true);
-    // And nothing tries to keep the order in the template any more.
+      lists.some((e) => e.includes('of:')),
+      `a list names a record to hold an order against: ${lists.join(' | ')}`,
+    ).toBe(false);
     expect(JSON.stringify(full)).not.toContain('signalTypeOrder');
   });
 
@@ -1496,31 +1492,53 @@ describe('the vocabulary map’s uses, by class', () => {
 
 /*
   Another app's classes are one expression, read by the vocabulary map's "From other apps" bucket and by
-  the tree alike — so a plumbing class WE's own older version wrote is on neither.
+  the tree alike — so a class something here declares is on neither.
 */
 describe('the vocabulary map’s classes from other apps', () => {
+  // `entities.declared` as the record catalog answers it: each class once, from where its name resolves.
   const roots = {
-    datasetStore: {
-      currentDatasetEntities: [
-        { name: 'Question', targetClass: 'conv://Question' },
-        { name: 'Space', targetClass: 'old://Space' },
-        { name: 'Sighting', targetClass: 'birds://Sighting' },
-        { name: 'Topic', targetClass: 'old://Topic' },
-        { name: 'Question', targetClass: 'conv://Question' },
+    entities: {
+      creatable: [{ value: 'Sighting', label: 'Sighting' }],
+      declared: [
+        { name: 'Sighting', source: 'space', plumbing: false, properties: [] },
+        { name: 'Space', source: 'core', plumbing: true, properties: [] },
+        { name: 'Topic', source: 'core', plumbing: false, properties: [] },
+        { name: 'Question', source: 'foreign', plumbing: false, properties: [] },
       ],
     },
-    recordStore: {
-      creatableEntities: [{ value: 'Sighting', label: 'Sighting' }],
-      plumbingClasses: ['Space'],
-    },
-    workflowStore: { workflows: [] },
+    workflows: { list: [] },
     spaceStore: { policy: { sentences: [] } },
   };
 
-  it('leaves plumbing, the space’s models and WE’s vocabulary out, and lists a name once', () => {
+  it('lists only the classes nothing here declares', () => {
     const buckets = evaluate(VOCABULARY_BUCKETS, roots) as { key: string; models?: { name: string }[] }[];
     expect(buckets.find((b) => b.key === 'other')!.models).toEqual([{ name: 'Question' }]);
     expect(evaluate(OTHER_APP_CLASS_NAMES, roots)).toEqual(['Question']);
+  });
+});
+
+describe('the flows page', () => {
+  // Which workflow is shown is the page's own state: its local, or the address where a link opens it.
+  it('shows the workflow its own state names, read from the workflows contract', () => {
+    const local = JSON.stringify(workflowsPage({}));
+    expect(local).toContain('"condition":{"$":"workflows.details[local.flow]"}');
+    expect(local).toContain('"$setLocal":"flow","value":{"$":"workflow.name"}');
+    expect(local).not.toContain('workflowStore.open');
+    const address = JSON.stringify(workflowsPage({}, ADDRESS_FLOW));
+    expect(address).toContain('"condition":{"$":"workflows.details[navigation.params.flow]"}');
+    expect(address).toContain('"$invoke":"navigation.setParam","args":["flow",{"$":"workflow.name"},{"push":true}]');
+    // A record's moves are read into its workflow's history, and drawn from there.
+    expect(address).toContain(
+      '"$invoke":"workflows.loadHistory","args":[{"$":"navigation.params.flow"},{"$":"rec.record"}]',
+    );
+    expect(address).toContain('workflows.history[navigation.params.flow][rec.record]');
+    // Putting one away is the operation, judged by the space's policy.
+    expect(address).toContain(
+      '"$invoke":"ops.core.setWorkflowArchived","args":[{"$":"{ space: spaceSettings.currentSpace.id, workflow: navigation.params.flow, archived: !workflows.details[navigation.params.flow].archived }"}]',
+    );
+    expect(address).not.toContain('spaceStore.setWorkflowArchived');
+    // The editor is WE's own, and is handed the workflow it edits.
+    expect(address).toContain('"$invoke":"workflowStore.editWorkflow","args":[{"$":"navigation.params.flow"}]');
   });
 });
 

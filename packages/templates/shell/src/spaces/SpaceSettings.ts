@@ -1,6 +1,6 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
-import { attributeRow } from '@we/template-kit';
+import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 
 import { onSpace } from './onSpace.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
@@ -84,7 +84,7 @@ export const spaceIdentity: SchemaNode = {
           props: { variant: 'footnote', color: 'text-faint' },
           children: [
             {
-              $: "space.isWeSpace ? space.kind == 'shared' ? 'Shared space' : 'Personal space' : space.loading ? 'Loading…' : `Joined dataset — not yet a ${templateStore.brand.name} space`",
+              $: "space.isWeSpace ? space.kind == 'shared' ? 'Shared space' : 'Personal space' : space.loading ? 'Loading…' : `Joined dataset — not yet a ${appearance.brand.name} space`",
             },
           ],
         },
@@ -127,7 +127,7 @@ const notAWeSpaceNotice: SchemaNode = {
       props: { variant: 'footnote', color: 'text-faint' },
       children: [
         {
-          $: '`This dataset was synced in from another app and has no ${templateStore.brand.name} space in it. Open it to initialize one.`',
+          $: '`This dataset was synced in from another app and has no ${appearance.brand.name} space in it. Open it to initialize one.`',
         },
       ],
     },
@@ -175,7 +175,7 @@ const discoveryRow: SchemaNode = attributeRow({
   icon: 'globe',
   label: 'Discovery',
   value: expr`${isListed} ? 'Listed' : 'Hidden'`,
-  description: expr`${isListed} ? \`Appears on the \${templateStore.brand.name} discovery globe\` : 'Not shown in global discovery'`,
+  description: expr`${isListed} ? \`Appears on the \${appearance.brand.name} discovery globe\` : 'Not shown in global discovery'`,
   control: {
     type: 'we-switch',
     props: {
@@ -827,7 +827,7 @@ const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: 
  * Nothing here names a setting. The rows come from `spaceStore.spaceModuleSettings`, which is built
  * from every installed module's `settings` declaration, so a module that adds one gets a control
  * with nothing to register anywhere — the step whose omission is otherwise silent, and the same
- * trick `recordStore.displays` plays for a record's own form.
+ * trick `entities.displays` plays for a record's own form.
  *
  * Two answers per row where both apply, under `For me` and `For everyone`, exactly as the module
  * list above does — the labels are what make a pair of switches legible as a pair rather than as two
@@ -1189,20 +1189,20 @@ const interpretationTargetsSection: SchemaNode = {
 
       A list of what is enabled cannot be turned into a list of what could be, so a settings page
       that showed only the current targets would give a community no way to add one. The rows come
-      from `shapeStore.interpretationCandidates`, which is core vocabulary marked interpretable plus this
+      from `entities.interpretable`, which is core vocabulary marked interpretable plus this
       space's own adopted models.
     */
     {
       type: '$if',
       props: {
-        condition: { $: 'count(shapeStore.interpretationCandidates)' },
+        condition: { $: 'count(entities.interpretable)' },
         then: {
           type: 'Column',
           props: { gap: '100' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'shapeStore.interpretationCandidates' }, as: 'candidate' },
+              props: { items: { $: 'entities.interpretable' }, as: 'candidate' },
               children: [
                 {
                   type: 'Row',
@@ -1308,10 +1308,10 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
 
 /**
  * The tabs, in the order somebody works through a new space: what it is, who looks after it, how it
- * looks, what it has, what its words mean.
+ * looks, what it has, what its words mean, and the rules its work follows.
  *
- * Vocabulary is last because it is the deepest and the least often visited — and because it is
- * enormous, which is most of why these are tabs at all.
+ * Vocabulary and Workflows are last because they are the deepest and the least often visited — and
+ * because Vocabulary is enormous, which is most of why these are tabs at all.
  */
 const TABS = [
   { key: 'about', label: 'About' },
@@ -1319,7 +1319,32 @@ const TABS = [
   { key: 'appearance', label: 'Appearance' },
   { key: 'features', label: 'Features' },
   { key: 'vocabulary', label: 'Vocabulary' },
+  { key: 'workflows', label: 'Workflows' },
 ];
+
+/**
+ * The space's workflows and their editor, as the Workflows page draws them: here so a template with
+ * no page of its own for them still leaves a way to write one. The workflow shown is this tab's own
+ * state rather than the address — the panel has no address of its own, and a link to a workflow
+ * opens a template's page, not this.
+ */
+const workflowsSection: SchemaNode = {
+  type: 'Column',
+  // On a card, as every other tab's contents are: the page's sunken chips would vanish on chrome.
+  props: { width: '100%', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  /*
+    Showing the workflow it was opened about, where it was: an inspector's "Open" in a template with
+    no Workflows page of its own asks for this tab with the workflow's name (`shell.openSpaceSettings`).
+  */
+  $localState: {
+    ...FLOWS_LOCALS,
+    flow: {
+      type: 'string',
+      initial: { $: "shellStore.spaceSettingsTab == 'workflows' ? shellStore.spaceSettingsFocus : ''" },
+    },
+  },
+  children: [workflowsPage({})],
+};
 
 /**
  * One tab's contents, mounted only while it is the open one.
@@ -1522,6 +1547,19 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         [
                           audienceNote('Everyone in this space sees these.', { $: 'space.canAdminister' }),
                           spaceVocabularySection,
+                        ],
+                        fill,
+                      ),
+
+                      /*
+                    Workflows — the rules the space's work moves by, and who has to agree. Read from
+                    the open dataset like Vocabulary, so it answers for the space you are in.
+                  */
+                      tabPanel(
+                        'workflows',
+                        [
+                          audienceNote('Everyone in this space works by these.', { $: 'space.canAdminister' }),
+                          workflowsSection,
                         ],
                         fill,
                       ),

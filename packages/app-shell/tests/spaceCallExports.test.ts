@@ -1,7 +1,7 @@
 /**
- * The space store's call-exports part: a call's transcript as text and its interpretation log as
- * Markdown, each named before anything is gathered, each person labelled by name where a profile is
- * known and by DID where none is, and what each save came to said once.
+ * The space store's call-exports part: a call's interpretation log as Markdown, named before anything
+ * is gathered, each person labelled by name where a profile is known and by DID where none is, and
+ * what the save came to said once. The transcript alone is the transcribe module's export.
  *
  * The part reads no reactive state of its own; it runs under each reactivity port all the same, so the
  * profiles it labels with are the port's signals, against the in-memory backend.
@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createCallExports } from '../src/shared/stores/space/callExports';
 import { reactivityPorts } from './support/engines';
-import { ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 const SOMEBODY = 'did:key:z6MkSomebodyElse';
 const later = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -86,47 +86,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     return { handle, call: call.id };
   }
 
-  it('exports a call’s lines in the order they were said, each by name or by DID, and says it did', async () => {
-    const { h, exports, saved, fetched } = await build();
-    const { call } = await callWithLines(h);
-    await exports.exportCallTranscript(call);
-    expect(saved).toHaveLength(1);
-    expect(saved[0].name).toMatch(/^planting.*\.txt$/i);
-    expect(saved[0].type).toBe('text/plain;charset=utf-8');
-    const lines = saved[0].text.trim().split('\n');
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain('Anna');
-    expect(lines[0]).toContain('Shall we plant the beans?');
-    // No profile for this agent: the DID, never "Anonymous", since in a file the label is all there is.
-    expect(lines[1]).toContain(ME);
-    expect(lines[1]).toContain('Yes, on Friday.');
-    expect(new Set(fetched)).toEqual(new Set([SOMEBODY, ME]));
-    expect(h.toasts.said).toEqual(['success: Transcript exported.']);
-  });
-
-  it('writes nothing for a call with no lines, and says why', async () => {
-    const { h, exports, saved } = await build();
-    const handle = (await h.datasets.get('ds-a')).handle;
-    const call = await CollectionBlock.create(handle, { kind: 'call', title: 'Quiet' });
-    await exports.exportCallTranscript(call.id);
-    expect(saved).toEqual([]);
-    expect(h.toasts.said).toEqual(['warning: This call has no transcript to export.']);
-  });
-
-  it('says nothing when the save is cancelled', async () => {
-    const { h, exports, answer } = await build();
-    const { call } = await callWithLines(h);
-    answer.save = false;
-    await exports.exportCallTranscript(call);
-    expect(h.toasts.said).toEqual([]);
-  });
-
   it('does nothing outside a space or for no call', async () => {
     const { h, exports, saved } = await build({ dataset: false });
-    await exports.exportCallTranscript('call-1');
     await exports.exportInterpretationLog('call-1');
     const inside = await build();
-    await inside.exports.exportCallTranscript('');
+    await inside.exports.exportInterpretationLog('');
     expect([...saved, ...inside.saved]).toEqual([]);
     expect([...h.toasts.said, ...inside.h.toasts.said]).toEqual([]);
   });
@@ -138,12 +102,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'findOne',
     ).mockRejectedValue(new Error('backend unreachable'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    await exports.exportCallTranscript('call-1');
     await exports.exportInterpretationLog('call-1');
-    expect(h.toasts.said).toEqual([
-      'error: Could not export the transcript.',
-      'error: Could not export the interpretation log.',
-    ]);
+    expect(h.toasts.said).toEqual(['error: Could not export the interpretation log.']);
   });
 
   it('writes no log for a call nothing has interpreted, without reading the space’s answers to head it', async () => {

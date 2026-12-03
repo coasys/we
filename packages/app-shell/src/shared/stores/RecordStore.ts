@@ -13,7 +13,9 @@
  * Templates read one `recordStore`; behind it are six jobs, each a factory of its own in
  * `./records/`, composed here:
  *
- * - **kinds** — what can be made and shown here, how each is laid out, and the space's key over that.
+ * - **kinds** — what a name means here and the space's key over how each kind is laid out, and over
+ *   them the **catalog** (`./records/catalog.ts`): what can be made and shown here and how, which
+ *   templates read as the `entities` contract.
  * - **connections** — a line drawn before its write lands, and the dedup key every connection carries.
  * - **canvas** — where each card sits and how it looks, routes, cards taken off, and the undo history.
  * - **tree** — a card dragged within a canvas read as a hierarchy, written as the structure it means.
@@ -37,7 +39,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { type BringInItem } from '../bringIn';
 import type { FileTable } from '../fileTable';
 import { hostSlot } from '../hostSlot';
-import { type CreatableEntity } from '../kernels/recordCatalog';
+import { type CreatableEntity, type DeclaredClass } from '../kernels/recordCatalog';
 import { type TypePresentation } from '../shapes/presentation';
 import { fieldEditValue, type RecordDisplay } from '../shapes/recordDisplay';
 import { type RecordDraft } from '../shapes/recordDraft';
@@ -72,13 +74,14 @@ export interface ContentHomes {
 
 export interface RecordStore {
   /**
-   * Models a person can create an instance of here — this space's own first, then WE's own.
+   * Models a person can create an instance of here — this space's own first, then WE's own. Templates
+   * read it, like every list of kinds here, under the `entities` contract.
    *
    * Built in the store because a schema can `$map` a store array into options but cannot merge two
    * sources and group them, and because the answer changes with the space: a community that has
    * defined three models should see three more entries than one that has defined none.
    */
-  creatableEntities: Accessor<CreatableEntity[]>;
+  creatable: Accessor<CreatableEntity[]>;
   /**
    * The open form's draft, or null while closed — its non-nullness is what mounts the modal, the
    * same shape `shapeStore.shapeDraft` uses.
@@ -106,15 +109,32 @@ export interface RecordStore {
    */
   displays: Accessor<Record<string, RecordDisplay>>;
   /**
-   * WE's own structural classes — a Space, a setting, a placement, a community's vocabularies — by
-   * name: what a list of a space's classes leaves out wherever their shape came from. The one part of
-   * that list a template cannot name for itself (`WE_PLUMBING_CLASSES`).
+   * Every class the space knows of, each once and from where its name resolves — its own models, WE's,
+   * the modules', then the classes the dataset holds that none of those names — with its properties,
+   * the property naming an instance, and whether it is one of WE's own structural classes (a Space, a
+   * setting, a community's vocabularies), which a list of what a space has defined leaves out.
    */
-  plumbingClasses: Accessor<readonly string[]>;
+  declared: Accessor<DeclaredClass[]>;
+  /**
+   * The kinds an interpretation pass may write here: core vocabulary that declares itself extractable,
+   * the space's models that do, then the classes it already held.
+   *
+   * Candidacy, not a decision. Which of these a call actually looks for is two layers down: the
+   * space names its defaults (`spaceStore.interpretationTargets`) and a call may add or remove for
+   * itself. Read this to offer a choice, and to *display* findings — a card should show a record
+   * somebody interpreted an hour ago even if the target has since been switched off.
+   */
+  interpretable: Accessor<string[]>;
+  /**
+   * The space's own models and the classes it holds have answered. Core vocabulary is in the lists at
+   * once; the rest arrive a few round trips later, so until this is true a list may be missing members
+   * that are coming.
+   */
+  entitiesLoaded: Accessor<boolean>;
   /**
    * Every kind of record that can be shown here — what can be made, then every core block and the
    * kinds read without being made (a drawn connection, the space's vocabulary) — each with its name,
-   * glyph and hue. The list a canvas colours its cards from: `creatableEntities` leaves out a quote
+   * glyph and hue. The list a canvas colours its cards from: `creatable` leaves out a quote
    * dropped in from the Pocket, which is still a card.
    */
   kinds: Accessor<Omit<CreatableEntity, 'via' | 'description'>[]>;
@@ -544,8 +564,8 @@ export interface RecordStoreDeps {
   /** Who writes — every write runs as the signed-in agent. */
   sessionStore: Pick<SessionStore, 'me'>;
   datasetStore: RecordDatasets;
-  /** The space's own models, which it offers forms and displays for beside WE's. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
+  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;
   /** The composition's held files: what a form's file fields hold, and what it lets go of. */
   files: Pick<FileTable, 'hold' | 'release'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
@@ -561,7 +581,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   const context = { reactivity, toasts, sessionStore: session, datasetStore, operations, runOp };
 
   const kinds = createRecordKinds({ ...context, shapeStore: deps.shapeStore });
-  const { creatableEntities, displays, titleField } = kinds;
+  const { displays, titleField } = kinds;
   const connections = createRecordConnections({ ...context, kinds });
   const { rekeyConnection } = connections;
 
@@ -612,10 +632,12 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     ...forms,
     ...tree,
     ...drops,
-    creatableEntities,
+    creatable: kinds.creatable,
     displays,
     kinds: kinds.kinds,
-    plumbingClasses: kinds.plumbingClasses,
+    declared: kinds.declared,
+    interpretable: kinds.interpretable,
+    entitiesLoaded: kinds.entitiesLoaded,
     provideVocabularies: kinds.provideVocabularies,
     provideSpaceRecord: kinds.provideSpaceRecord,
     setSpaceTypeColor: kinds.setSpaceTypeColor,

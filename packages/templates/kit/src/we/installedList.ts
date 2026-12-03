@@ -155,13 +155,14 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
                         {
                           type: '$if',
                           props: {
-                            condition: { $: opts.sectionWhen },
+                            // Where the host has space settings to open (`shell`).
+                            condition: { $: `shell && (${opts.sectionWhen})` },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['features'] },
+                                onClick: { $invoke: 'shell.openSpaceSettings', args: ['features'] },
                               },
                               children: ['Sections'],
                             },

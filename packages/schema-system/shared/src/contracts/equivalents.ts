@@ -30,7 +30,4 @@
 export const HOST_ONLY_EQUIVALENTS: Readonly<Record<string, string>> = {
   // Host values every template has.
   'datasetStore.currentDataset': 'currentDataset',
-
-  // Writes that are declared operations, and nothing more.
-  'spaceStore.setWorkflowArchived': 'ops.core.setWorkflowArchived',
 };

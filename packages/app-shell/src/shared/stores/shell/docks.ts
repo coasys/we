@@ -116,7 +116,7 @@ export function createShellDocks(deps: {
    */
   platform: Pick<PlatformPort, 'viewport' | 'listen' | 'frame' | 'document' | 'timers'>;
   host: Pick<ShellHostState, 'appFrame' | 'appEdgeFrames' | 'laneFrames'>;
-  views: Pick<ShellViews, 'activeShellView' | 'setActiveShellView'>;
+  views: Pick<ShellViews, 'activeView' | 'setActiveView'>;
   arrangement: Pick<
     ShellArrangement,
     | 'activation'
@@ -136,7 +136,7 @@ export function createShellDocks(deps: {
   const { timers } = platform;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
   const { appFrame, appEdgeFrames, laneFrames } = deps.host;
-  const { activeShellView, setActiveShellView } = deps.views;
+  const { activeView, setActiveView } = deps.views;
   const {
     activation,
     declarationFor,
@@ -212,7 +212,7 @@ export function createShellDocks(deps: {
    * of template editing; it is now the end of the panels being on screen, until it closes.
    */
   const [panelsHiddenByUser, setPanelsHiddenByUser] = distinctSignal(reactivity, false);
-  const panelsAway = memo(() => panelsHiddenByUser() || activeShellView() !== null);
+  const panelsAway = memo(() => panelsHiddenByUser() || activeView() !== '');
 
   /**
    * Where the panels are in going away or coming back — so they fade rather than vanish.
@@ -664,7 +664,7 @@ export function createShellDocks(deps: {
       a toggle flipped where nobody can see it would surprise the next time they came back.
     */
     if (event.key === '\\' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.defaultPrevented) {
-      if (activeShellView()) return;
+      if (activeView()) return;
       event.preventDefault();
       setPanelsHiddenByUser(!untrack(panelsHiddenByUser));
       return;
@@ -1176,7 +1176,7 @@ export function createShellDocks(deps: {
     panelsHidden: panelsHiddenByUser,
     togglePanelsHidden: () => {
       // Not while an overlay is up — see the keyboard shortcut, which says why.
-      if (activeShellView()) return;
+      if (activeView()) return;
       setPanelsHiddenByUser(!untrack(panelsHiddenByUser));
     },
     hasPanels: memo(() => dockRequests().some((request) => request.edge && placementOf(request).snap !== 'home')),
@@ -1309,7 +1309,7 @@ export function createShellDocks(deps: {
         space's panel and not the settings page in front of it.
       */
       if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
-      if (activeShellView()) setActiveShellView(null);
+      if (activeView()) setActiveView('');
       const before = dockBoxes()[id];
       // Out of sight before this, including closed a moment ago — a panel already in front, pressed
       // again, has nothing to point at.

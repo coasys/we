@@ -189,6 +189,12 @@ export interface TemplateStore {
   grantsOf: (template: Pick<TemplateSchema, 'source' | '_fromStranger'>) => readonly CapabilityGroup[] | null;
   /** The app's own sign-in screen, accepted at the pre-sign-in tier, or `null` when WE's is in use. */
   appBootScreen: Accessor<SchemaNode | null>;
+  /**
+   * The app's own space gate, accepted at what the app is drawn with, or `null` when the slot's is in
+   * use (WE's, or the seed's). Drawn with the app's bag in place of a space's routes while the space
+   * cannot be drawn — see `spaceStore.spaceGate`.
+   */
+  appSpaceGate: Accessor<SchemaNode | null>;
   saveTemplate: (name: string) => Promise<void>;
   /**
    * Save a schema as a template of its own, in the agent's library or the current space. By default it

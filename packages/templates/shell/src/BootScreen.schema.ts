@@ -685,9 +685,7 @@ const bootFailure: SchemaNode = {
         {
           type: 'we-text',
           props: { color: 'text-muted', textAlign: 'center' },
-          children: [
-            { $: '`${templateStore.brand.name} could not connect to the data layer that holds your account.`' },
-          ],
+          children: [{ $: '`${appearance.brand.name} could not connect to the data layer that holds your account.`' }],
         },
         {
           type: '$if',

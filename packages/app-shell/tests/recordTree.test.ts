@@ -51,12 +51,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           datasetStore: {
             currentDataset: () => ({ id: 'ds', handle, name: 'Space' }),
             currentDatasetEntities: () => [],
+            currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
           operations: testOperations,
           runOp: operationRunner(sessionStore, testOperations),
         };
-        const shapeStore = { spaceShapes: () => [] };
+        const shapeStore = { spaceShapes: () => [], shapesLoaded: () => true };
         const kinds = createRecordKinds({ ...context, shapeStore });
         const connections = createRecordConnections({ ...context, kinds });
         const canvas = createRecordCanvas({ ...context, connections, contentHome: (c) => c });

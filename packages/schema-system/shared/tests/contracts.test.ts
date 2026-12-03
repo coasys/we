@@ -11,7 +11,7 @@ import {
 } from '../src/contracts';
 
 describe('host contracts', () => {
-  it('are the seven, each versioned', () => {
+  it('are the eleven, each versioned', () => {
     expect(HOST_CONTRACTS.map((p) => p.id)).toEqual([
       'navigation',
       'view-state',
@@ -20,6 +20,10 @@ describe('host contracts', () => {
       'identity',
       'space-settings',
       'appearance',
+      'vocabulary',
+      'entities',
+      'workflows',
+      'shell',
     ]);
     for (const contract of HOST_CONTRACTS) expect(contract.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
@@ -39,6 +43,10 @@ describe('host contracts', () => {
       'identity',
       'spaceSettings',
       'appearance',
+      'vocabulary',
+      'entities',
+      'workflows',
+      'shell',
     ]);
     expect(CONTRACT_NAMESPACES.size).toBe(HOST_CONTRACTS.length);
     for (const contract of HOST_CONTRACTS) {
@@ -49,11 +57,15 @@ describe('host contracts', () => {
     }
   });
 
+  /*
+    A validator offering the contract name for a store member a template wrote (`contractMemberNamed`)
+    finds it by the bare name, so a name two contracts share would point at whichever came first.
+  */
   it('give every member a name no other contract uses, so a bare member name finds it', () => {
     const names = HOST_CONTRACTS.flatMap((p) => p.members.map((m) => m.path.split('.')[1]));
-    expect(new Set(names).size).toBe(names.length);
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
     expect(contractMemberNamed('params')?.path).toBe('navigation.params');
-    expect(contractMemberNamed('policy')).toBeUndefined();
+    expect(contractMemberNamed('myMentions')).toBeUndefined();
   });
 
   it('are plain JSON, since another host reads them as data', () => {
@@ -113,22 +125,22 @@ describe('host contracts', () => {
 });
 
 describe('measuring WE-host-only uses', () => {
-  const members = new Map([['spaceStore', new Set(['taskStates', 'policy'])]]);
-  const section = { type: 'we-text', children: [{ $: 'spaceStore.taskStates.length' }] };
-  const page = { type: 'Column', children: [section, { type: 'we-text', children: [{ $: 'spaceStore.policy' }] }] };
+  const members = new Map([['spaceStore', new Set(['firstScreenOpen', 'myMentions'])]]);
+  const section = { type: 'we-text', children: [{ $: 'spaceStore.firstScreenOpen.length' }] };
+  const page = { type: 'Column', children: [section, { type: 'we-text', children: [{ $: 'spaceStore.myMentions' }] }] };
 
   it('counts every use in one schema', () => {
     expect(hostOnlyUses(page, members)).toEqual([
-      { member: 'spaceStore.policy', count: 1 },
-      { member: 'spaceStore.taskStates', count: 1 },
+      { member: 'spaceStore.firstScreenOpen', count: 1 },
+      { member: 'spaceStore.myMentions', count: 1 },
     ]);
   });
 
   it('counts a section two schemas hold once, where it is first met, given one seen set', () => {
     const seen = new WeakSet<object>();
     expect(hostOnlyUses(page, members, { seen }).map((use) => use.member)).toEqual([
-      'spaceStore.policy',
-      'spaceStore.taskStates',
+      'spaceStore.firstScreenOpen',
+      'spaceStore.myMentions',
     ]);
     // The section on its own, after the page that embeds it: nothing new.
     expect(hostOnlyUses(section, members, { seen })).toEqual([]);

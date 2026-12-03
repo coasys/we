@@ -99,6 +99,27 @@ describe('lintModule — refusals', () => {
     expect(lintModule(fine).problems).toEqual([]);
   });
 
+  it("refuses a function not named with the module's id first, and a name lent twice", () => {
+    const fn = (name: string) => ({
+      name,
+      options: [],
+      answers: 'number',
+      doc: 'x',
+      example: `${name}()`,
+      fn: () => 0,
+    });
+    const lint = (names: string[], id = 'demo') =>
+      lintModule(mod({ manifest: { id, name: 'x' }, contributes: { functions: names.map(fn) } })).problems;
+    expect(lint(['demoCount'])).toEqual([]);
+    expect(lint(['count'])[0]).toContain("must be named with the module's id first, as demo<Name>");
+    // The id, then a capital: `democracy` starts with the letters and is not the prefix.
+    expect(lint(['democracy'])).toHaveLength(1);
+    expect(lint(['demo'])).toHaveLength(1);
+    // A dashed id is written in camel case.
+    expect(lint(['myModCount'], 'my-mod')).toEqual([]);
+    expect(lint(['demoCount', 'demoCount'])).toEqual(['two functions are named "demoCount"']);
+  });
+
   it('refuses a view with no id or the wrong role', () => {
     const views = [{ type: 'Column', meta: { name: 'x', description: '', icon: '', role: 'view' } }] as never;
     expect(lintModule(mod({ contributes: { views } })).problems[0]).toContain('no id');

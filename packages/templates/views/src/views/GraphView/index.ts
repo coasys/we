@@ -225,6 +225,10 @@ export const graphView: TemplateSchema = {
     icon: 'graph',
     role: 'view',
     segment: 'graph',
+    requires: {
+      contracts: ['view-state', 'identity', 'space-settings', 'entities'],
+      functions: ['reactions', 'permissions'],
+    },
   },
   type: 'Column',
   props: { width: '100%', height: '100%', gap: '0' },
@@ -418,7 +422,7 @@ export const graphView: TemplateSchema = {
                   props: {
                     // Form-made content only: this opens the record form, which cannot host a composer.
                     condition: {
-                      $: "local.mode != 'canvas' && count(recordStore.creatableEntities.filter(k, k.via == 'form'))",
+                      $: "local.mode != 'canvas' && count(entities.creatable.filter(k, k.via == 'form'))",
                     },
                     then: {
                       type: 'we-button',

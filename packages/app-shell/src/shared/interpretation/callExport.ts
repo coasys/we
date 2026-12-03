@@ -1,8 +1,8 @@
 /**
- * What a call looks like written to a file: its transcript, and everything interpretation did with it.
+ * What a call's interpretation looks like written to a file — everything interpretation did with it.
  *
- * Pure, so the store only gathers and downloads. Both exports exist to be handed to a person or a
- * model investigating a call — "why did it extract *that*", "what should the prompt say instead" —
+ * Pure, so the store only gathers and downloads. It exists to be handed to a person or a model
+ * investigating a call — "why did it extract *that*", "what should the prompt say instead" —
  * so the log is written for a reader with nothing else on screen: every pass with its prompt and
  * response verbatim, what the call was set up to look for, what ended up stored, and what is still
  * waiting on somebody.
@@ -12,26 +12,14 @@
  * them verbatim and still split cleanly.
  */
 import type { InterpretationProposal, TranscriptTurn } from '@we/backend-shared';
-import { recordTypeOf } from '@we/backend-shared';
-
-import { formatJson } from '../sources/formatJson';
-
-/**
- * One line of a plain-text transcript: a name, a time, and what they said.
- *
- * A text file has no badges, so what is not speech says so in words. A typed line and a mended one
- * would otherwise both pass as verbatim, in the artefact most likely to be quoted back. Marked only
- * where there is something to say — an annotation on every spoken line would be noise.
- */
-export function transcriptLine(turn: TranscriptTurn, nameFor: (did: string) => string): string {
-  const mark = turn.source === 'typed' ? ' (typed)' : turn.source === 'corrected' ? ' (corrected)' : '';
-  return `${nameFor(turn.speaker)}, ${turn.timestamp}${mark}: ${turn.text}`;
-}
+import { recordTypeOf, transcriptLine } from '@we/backend-shared';
+import { formatJson } from '@we/schema-shared';
 
 /**
  * A file name from a call's title, stamped with the export time so successive exports of one call
  * do not overwrite each other. Punctuation is dropped rather than escaped: a title is somebody's
- * words, and a slash in one is a directory on the way to the disk.
+ * words, and a slash in one is a directory on the way to the disk. The transcribe module names its
+ * transcript by the same rule (`transcriptFileName`), so a call's two files sort together.
  */
 export function exportFileName(title: string | undefined, fallback: string, extension: string, at: Date): string {
   const slug =

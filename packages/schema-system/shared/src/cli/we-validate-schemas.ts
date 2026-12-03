@@ -7,13 +7,19 @@ import { pathToFileURL } from 'node:url';
 
 import type { ContextData } from '../contextTypes.js';
 import { hostOnlyUses as hostOnlyUsesOf } from '../contracts/index.js';
+import { expandDefinitions } from '../definitions.js';
 import {
+  asBuiltIn,
   asHostChrome,
   buildValidationContext,
+  requiresIssues,
   validateSemantic,
+  type ValidationContext,
+  withHostOnlyBaseline,
   withHostOnlyReport,
   withOwnModule,
 } from '../semanticValidation.js';
+import type { SchemaNode } from '../types.js';
 import { validateStructure } from '../validators.js';
 
 // Validating a schema means importing it, which means resolving its asset imports — see assetHooks.
@@ -50,6 +56,10 @@ const reset = '\x1b[0m';
  *   frame, the slot registry's composition), measured last and not validated — see the module.
  * - `--report <file>`: also write every WE-host-only use, one row per schema and member, as
  *   tab-separated values.
+ * - `--baseline <file>`: the WE-host-only uses each portable template is held to while it converts —
+ *   see "The baseline" below.
+ * - `--lower-baseline`: write that file again with every count lowered to what is used now. It never
+ *   raises one. Run by hand, and the result committed; nothing else writes the file.
  */
 interface Args {
   schemaPaths: string[];
@@ -57,10 +67,12 @@ interface Args {
   bundleDirs: string[];
   hostBuilt: string[];
   report?: string;
+  baseline?: string;
+  lowerBaseline: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
-  const parsed: Args = { schemaPaths: [], pieceDirs: [], bundleDirs: [], hostBuilt: [] };
+  const parsed: Args = { schemaPaths: [], pieceDirs: [], bundleDirs: [], hostBuilt: [], lowerBaseline: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = () => {
@@ -72,6 +84,8 @@ function parseArgs(argv: string[]): Args {
     else if (arg === '--bundles') parsed.bundleDirs.push(value());
     else if (arg === '--host-built') parsed.hostBuilt.push(resolve(value()));
     else if (arg === '--report') parsed.report = value();
+    else if (arg === '--baseline') parsed.baseline = resolve(value());
+    else if (arg === '--lower-baseline') parsed.lowerBaseline = true;
     else parsed.schemaPaths.push(arg);
   }
   return parsed;
@@ -242,6 +256,84 @@ function ownModuleOf(filePath: string): string | undefined {
   return undefined;
 }
 
+/*
+  The baseline.
+
+  A template that writes `meta.requires.contracts` says it runs on any host with those contracts, so
+  each WE-host-only use in it is an error. WE's own space and view templates must say so (below), and
+  were written against WE's stores long before there were contracts; converting them is work done a
+  member at a time. So each is held to a recorded count per member, per composed template — the tree
+  validated, after its shapes are expanded and its kit fragments built — and the count moves one way:
+
+  - above it, or a member it does not hold, is an error — a use added to a template meant to travel;
+  - below it is an error too, until the lower count is recorded (`--lower-baseline`), in the change
+    that lowered it, so a use converted away cannot quietly come back.
+
+  A template is keyed by its id and where it is written: an export and its file, or a bundle's
+  template id and the bundle. A member whose count reaches zero leaves its template's entry, and a
+  template whose entry empties leaves the file.
+*/
+interface Baseline {
+  version: 1;
+  templates: Record<string, Record<string, number>>;
+}
+
+function readBaseline(path: string | undefined): Baseline {
+  if (!path || !existsSync(path)) return { version: 1, templates: {} };
+  return JSON.parse(readFileSync(path, 'utf-8')) as Baseline;
+}
+
+const baseline = readBaseline(args.baseline);
+/** What `--lower-baseline` writes: each entry visited, lowered to what is used now. */
+const lowered: Baseline['templates'] = {};
+/** Every key a portable template answered to this run; any other in the file is stale. */
+const visited = new Set<string>();
+
+/**
+ * The context a portable template is judged with, held to its entry in the baseline — lowered first,
+ * when asked to, to what it uses now. Raising is never done here: a count can only come down.
+ */
+function heldTo(key: string, schema: unknown, context: ValidationContext): ValidationContext {
+  visited.add(key);
+  const recorded = baseline.templates[key] ?? {};
+  let entry = recorded;
+  if (args.lowerBaseline) {
+    const uses = new Map(hostOnlyUsesOf(schema, context.storeMembers).map((use) => [use.member, use.count]));
+    entry = Object.fromEntries(
+      Object.entries(recorded)
+        .map(([member, count]) => [member, Math.min(count, uses.get(member) ?? 0)] as const)
+        .filter(([, count]) => count > 0),
+    );
+    if (Object.keys(entry).length) lowered[key] = entry;
+  }
+  return withHostOnlyBaseline(context, entry);
+}
+
+/** Whether a schema says it is portable: it writes `meta.requires.contracts`. */
+function declaresPortable(schema: unknown): boolean {
+  return (schema as { meta?: { requires?: { contracts?: unknown } } } | null)?.meta?.requires?.contracts !== undefined;
+}
+
+/** The template a schema composes to: its shapes expanded, as the renderer and the validator read it. */
+function composed(schema: unknown): unknown {
+  return schema && typeof schema === 'object' && 'meta' in schema ? expandDefinitions(schema as SchemaNode) : schema;
+}
+
+/**
+ * Whether a schema is one of WE's own space or view templates, by where it is kept: a template (it
+ * has `meta`, and is not an app) in the default, showcase or views package, or a view a module
+ * contributes. Such a template must declare what it requires. The shell package, an app and a module's
+ * own panels are WE's chrome and are exempt by position; a bundle's templates are judged with the
+ * bundle, below.
+ */
+function isBuiltInTemplate(schema: unknown, filePath: string, own: string | undefined): boolean {
+  const meta = (schema as { meta?: { role?: unknown } } | null)?.meta;
+  if (!meta || meta.role === 'app') return false;
+  const rel = relative(repoRoot, filePath);
+  if (/^packages\/templates\/(default|showcase|views)\//.test(rel)) return true;
+  return !!own && meta.role === 'view';
+}
+
 /** The host's own chrome: the shell's templates and the app shell's schemas. */
 function isHostChrome(filePath: string): boolean {
   const rel = relative(repoRoot, filePath);
@@ -263,7 +355,7 @@ function roleOf(schema: unknown, filePath: string, own: string | undefined): str
   return 'template fragment';
 }
 
-/** By member, the capability group the host grants it under: `spaceStore.policy` → `content`. */
+/** By member, the capability group the host grants it under: `spaceStore.myMentions` → `content`. */
 const memberGroups = new Map<string, string>();
 for (const store of contextData.storeEntries)
   for (const [member, group] of Object.entries(store.groups ?? {})) memberGroups.set(`${store.name}.${member}`, group);
@@ -320,14 +412,24 @@ for (const filePath of files) {
 
     // Run semantic validation (even if structural fails, to show all issues)
     const own = ownModuleOf(filePath);
-    const judged = own ? withOwnModule(validationContext, own) : validationContext;
+    const builtIn = isBuiltInTemplate(result.schema, filePath, own);
+    /*
+      A view a module contributes is drawn in a space as any view is, so it is judged as one: against
+      the module's public members and the space's confirmations, not as the module's own chrome.
+    */
+    const contributed = builtIn && !!own;
+    let judged = own && !contributed ? withOwnModule(validationContext, own) : validationContext;
     // A module's own panels and the host's shell render as chrome — see `asHostChrome`.
-    const semantic = validateSemantic(result.schema, own || isHostChrome(filePath) ? asHostChrome(judged) : judged);
+    if ((own && !contributed) || isHostChrome(filePath)) judged = asHostChrome(judged);
+    if (builtIn) judged = asBuiltIn(judged);
+    const tree = composed(result.schema);
+    if (declaresPortable(tree)) judged = heldTo(`${result.name}@${relative(repoRoot, filePath)}`, tree, judged);
+    const semantic = validateSemantic(tree, judged);
 
     measure(
       { file: relative(repoRoot, filePath), name: result.name, role: roleOf(result.schema, filePath, own) },
       result.schema,
-      judged.storeMembers,
+      validationContext.storeMembers,
     );
 
     const allErrors = [...structural.errors, ...semantic.errors];
@@ -408,7 +510,8 @@ for (const bundleFile of bundleFiles) {
   if (bundle.bootScreen) measure({ file: relPath, name: 'bootScreen', role: 'bundle app' }, bundle.bootScreen, members);
   for (const page of bundle.pages ?? [])
     measure({ file: relPath, name: `pages/${page.id ?? '?'}`, role: 'bundle app' }, page, members);
-  for (const template of bundle.templates ?? [])
+  let bundleHasIssues = false;
+  for (const template of bundle.templates ?? []) {
     measure(
       {
         file: relPath,
@@ -418,7 +521,55 @@ for (const bundleFile of bundleFiles) {
       template,
       members,
     );
-  console.log(`${green}✓${reset} ${dim}${relPath}${reset} ${dim}(measured)${reset}`);
+    /*
+      A space template or section a bundle carries is one of WE's own space templates when the bundle
+      is WE's: it must declare what it requires, and is held to the baseline where it does. Only what
+      it declares is judged here; the rest is the install's (see above).
+    */
+    const tree = composed(template);
+    const key = `${template.id ?? '?'}@${relPath}`;
+    const judged = asBuiltIn(declaresPortable(tree) ? heldTo(key, tree, validationContext) : validationContext);
+    const issues = requiresIssues(tree, judged).filter((issue) => issue.severity === 'error');
+    if (!issues.length) continue;
+    bundleHasIssues = true;
+    totalErrors += issues.length;
+    console.log(
+      `\n${bold}${relPath}${reset} ${dim}(templates/${template.id ?? '?'})${reset} — ${red}${issues.length} error${issues.length > 1 ? 's' : ''}${reset}`,
+    );
+    for (const issue of issues)
+      console.log(`  ${red}✗${reset} ${issue.path ? `${dim}${issue.path}${reset} ` : ''}${issue.message}`);
+  }
+  if (bundleHasIssues) filesWithIssues++;
+  else console.log(`${green}✓${reset} ${dim}${relPath}${reset} ${dim}(measured)${reset}`);
+}
+
+/*
+  An entry no portable template answered to: the template was renamed, moved, removed, or stopped
+  declaring itself portable. Its uses went with it, so the baseline is lower than it says.
+*/
+if (args.baseline && !args.lowerBaseline)
+  for (const key of Object.keys(baseline.templates))
+    if (!visited.has(key)) {
+      totalErrors++;
+      console.log(
+        `\n${red}✗${reset} ${relative(process.cwd(), args.baseline)}: "${key}" names no portable template now: lowered; run \`pnpm validate:schemas --lower-baseline\` and commit it.`,
+      );
+    }
+
+if (args.lowerBaseline) {
+  if (!args.baseline) {
+    console.error(`${red}✗${reset} --lower-baseline needs --baseline <file>`);
+    process.exit(1);
+  }
+  const sorted = (entry: Record<string, number>) =>
+    Object.fromEntries(Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  const templates = Object.fromEntries(
+    Object.keys(lowered)
+      .sort()
+      .map((key) => [key, sorted(lowered[key])]),
+  );
+  writeFileSync(args.baseline, `${JSON.stringify({ version: 1, templates }, null, 2)}\n`);
+  console.log(`${blue}ℹ${reset} Baseline lowered and written to ${relative(process.cwd(), args.baseline)}`);
 }
 
 // Summary

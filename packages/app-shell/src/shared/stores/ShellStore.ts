@@ -1,6 +1,6 @@
 /**
  * ShellStore — shell chrome state: which shell overlay (profile, settings, schema-tests,
- * landing-page) is open, the panels and docks and how they are arranged, and the prompts the host
+ * about) is open, the panels and docks and how they are arranged, and the prompts the host
  * raises itself.
  *
  * Lived in TemplateStore historically, but which overlay is open is shell state, not template
@@ -74,6 +74,17 @@ export interface ShellStoreDeps {
   prompts: Pick<HostPrompts, 'cell'>;
 }
 
+/**
+ * A space a template asked to join, as the host's own prompt puts it: the space as the link resolves
+ * it, and the link itself as small print.
+ */
+export interface PendingJoin {
+  /** What the link names: the space's id, as every form of the link reduces to it. */
+  space: string;
+  /** The link as the template gave it. */
+  link: string;
+}
+
 /** A destructive action a template asked for, as the host's own dialog puts it. */
 
 export interface PendingDestructive {
@@ -84,8 +95,8 @@ export interface PendingDestructive {
 }
 
 export interface ShellStore {
-  /** Id of the currently open shell overlay, or null. */
-  activeShellView: Accessor<string | null>;
+  /** Id of the shell overlay open above everything, `''` while none is. */
+  activeView: Accessor<string>;
   /**
    * Open an overlay, optionally at a route inside it.
    *
@@ -93,8 +104,13 @@ export interface ShellStore {
    * space opening that space's settings directly, rather than the settings root with the space still
    * to be found. The overlay keeps its own memory router, so this never touches the browser URL.
    */
-  openShellView: (id: string, path?: string) => void;
-  closeShellView: () => void;
+  openView: (id: string, path?: string) => void;
+  closeView: () => void;
+  /**
+   * Tell the shell which ids are the app's own pages, so `openView` opens one and nothing else
+   * unknown. Wiring: the composition hands it `TemplateStore`'s answer, and nothing else should.
+   */
+  provideAppPages: (isAppPage: (id: string) => boolean) => void;
   /**
    * The route the overlay should open at, read once by the overlay's router as it mounts.
    *
@@ -121,6 +137,8 @@ export interface ShellStore {
    */
   createSpaceOpen: Accessor<boolean>;
   setCreateSpaceOpen: (open: boolean) => void;
+  /** Open the create-space dialog. Asking for it makes nothing; the person fills it in. */
+  openCreateSpace: () => void;
   /**
    * Whether the join-a-space dialog is open.
    *
@@ -133,7 +151,11 @@ export interface ShellStore {
    * which left joining a space something you could only do by finding it in settings.
    */
   joinSpaceOpen: Accessor<boolean>;
+  /** The address the join dialog opens holding: whatever its opener passed, or `''`. */
+  joinSpaceLink: Accessor<string>;
   setJoinSpaceOpen: (open: boolean) => void;
+  /** Open the join dialog, holding `link` where one is given. Asking for it joins nothing. */
+  openJoinSpace: (link?: string) => void;
   /**
    * The screens and windows the host is waiting for somebody to choose between, or none.
    *
@@ -144,6 +166,18 @@ export interface ShellStore {
   pendingScreenSources: Accessor<ScreenSource[]>;
   /** Answer it. An empty id cancels the share, which the caller reads as a cancellation. */
   chooseScreenSource: (sourceId: string) => void;
+  /**
+   * The space a template just asked to join, waiting on a person's answer — or null. The host's own
+   * prompt, like the destructive one below and for its reason: joining shares who the person is
+   * with a stranger's space, so it is theirs to agree to and never the template's.
+   */
+  pendingJoin: Accessor<PendingJoin | null>;
+  /** Agree: the join the template asked for goes ahead. */
+  confirmJoin: () => void;
+  /** Refuse: the join the template asked for answers as a refusal, and nothing changes. */
+  cancelJoin: () => void;
+  /** Ask the person about joining what `link` names. What a stranger's bag calls; host wiring. */
+  requestJoin: (link: string) => Promise<boolean>;
   /**
    * The destructive action a template just asked for, waiting on a person's answer — or null.
    *
@@ -200,7 +234,6 @@ export interface ShellStore {
    * An opening bid only: the user drags it wherever they want and the host remembers.
    */
   spaceSettingsEdge: Accessor<DockEdge | null>;
-  /** Open or close the space-settings panel; the rail's gear toggles, the pencil opens. */
   /**
    * Tell the shell which modules are active here, so a dock's *request* is gated the way its frame
    * is. Wiring: the composition hands it `SpaceStore`'s answer, and nothing else should. See
@@ -212,16 +245,17 @@ export interface ShellStore {
    * one (the space chats) shows only while its space is — hidden, not closed, elsewhere. Wiring:
    * the composition hands it `SpaceStore`'s answer, and nothing else should. See `moduleGate`.
    */
-  provideSpaceGate: (gate: (datasetId: string) => boolean) => void;
+  provideDatasetOnScreen: (gate: (datasetId: string) => boolean) => void;
   /**
    * Tell the shell whose instance records these are — the signed-in agent's DID. Wiring: the
    * composition hands it `SessionStore`'s, and nothing else should. Kept panel instances read and write
    * under it, so a logout without a reload shows the next agent nothing of the last one's.
    */
   provideAgentDid: (did: () => string | undefined) => void;
-  toggleSpaceSettings: () => void;
   /**
-   * Open the panel, optionally on a named tab — `'about'`, `'features'`, `'vocabulary'`.
+   * Open the panel, optionally on a named tab — `'about'`, `'people'`, `'appearance'`, `'features'`,
+   * `'vocabulary'`, `'workflows'` — and an unknown one at the first. `focus` is a vocabulary row's id
+   * to scroll to, or a workflow's name for the Workflows tab to show.
    *
    * The tab argument is what lets a control elsewhere point at the setting it is about instead of
    * naming it in prose and leaving the reader to find it. See `spaceSettingsTab`.

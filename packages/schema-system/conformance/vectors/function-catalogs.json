@@ -1,0 +1,3578 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "reactions.reactors.1",
+      "note": "reactors, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "reactors",
+      "options": {
+        "signals": [
+          {
+            "author": "did:a",
+            "value": "up"
+          },
+          {
+            "author": "did:b",
+            "value": "up"
+          }
+        ],
+        "profiles": [
+          {
+            "did": "did:a",
+            "name": "Ada",
+            "avatar": "a.png"
+          },
+          {
+            "did": "did:b",
+            "name": "Bram"
+          }
+        ],
+        "me": "did:b"
+      },
+      "result": {
+        "people": [
+          {
+            "did": "did:b",
+            "name": "Bram",
+            "avatar": "",
+            "value": 0,
+            "mine": true
+          },
+          {
+            "did": "did:a",
+            "name": "Ada",
+            "avatar": "a.png",
+            "value": 0,
+            "mine": false
+          }
+        ],
+        "total": 2,
+        "unresolved": 0
+      }
+    },
+    {
+      "id": "reactions.reactors.2",
+      "note": "reactors, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "reactors",
+      "options": {
+        "signals": [
+          {
+            "author": "did:a",
+            "value": "up"
+          }
+        ],
+        "profiles": [],
+        "me": "did:me"
+      },
+      "result": {
+        "people": [
+          {
+            "did": "did:a",
+            "name": "",
+            "avatar": "",
+            "value": 0,
+            "mine": false
+          }
+        ],
+        "total": 1,
+        "unresolved": 0
+      }
+    },
+    {
+      "id": "reactions.reactors.3",
+      "note": "reactors, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "reactors",
+      "options": {
+        "signals": [
+          {
+            "author": "did:a",
+            "value": "up"
+          },
+          {
+            "author": "did:c",
+            "value": "down"
+          }
+        ],
+        "profiles": [
+          {
+            "did": "did:a",
+            "name": "Ada"
+          }
+        ],
+        "me": "did:me",
+        "search": "ad"
+      },
+      "result": {
+        "people": [
+          {
+            "did": "did:a",
+            "name": "Ada",
+            "avatar": "",
+            "value": 0,
+            "mine": false
+          }
+        ],
+        "total": 2,
+        "unresolved": 1
+      }
+    },
+    {
+      "id": "reactions.reactors.4",
+      "note": "reactors, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "reactors",
+      "options": {
+        "signals": [],
+        "profiles": [],
+        "me": "did:me"
+      },
+      "result": {
+        "people": [],
+        "total": 0,
+        "unresolved": 0
+      }
+    },
+    {
+      "id": "reactions.reactors.5",
+      "note": "reactors, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "reactors",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "people": [],
+        "total": 0,
+        "unresolved": 0
+      }
+    },
+    {
+      "id": "reactions.signalTally.1",
+      "note": "signalTally, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTally",
+      "options": {
+        "signals": [
+          {
+            "value": "up"
+          },
+          {
+            "value": "up"
+          },
+          {
+            "value": "down"
+          }
+        ]
+      },
+      "result": 0
+    },
+    {
+      "id": "reactions.signalTally.2",
+      "note": "signalTally, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTally",
+      "options": {
+        "signals": [
+          {
+            "author": "did:a",
+            "value": "up"
+          },
+          {
+            "author": "did:b",
+            "value": "down"
+          },
+          {
+            "author": "did:c",
+            "value": "up"
+          }
+        ],
+        "type": {
+          "id": "t:1",
+          "mode": "toggle"
+        }
+      },
+      "result": 0
+    },
+    {
+      "id": "reactions.signalTally.3",
+      "note": "signalTally, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTally",
+      "options": {
+        "signals": [
+          {
+            "value": 4
+          },
+          {
+            "value": 2
+          }
+        ],
+        "type": {
+          "mode": "average"
+        }
+      },
+      "result": 2
+    },
+    {
+      "id": "reactions.signalTally.4",
+      "note": "signalTally, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTally",
+      "options": {
+        "signals": []
+      },
+      "result": 0
+    },
+    {
+      "id": "reactions.signalTally.5",
+      "note": "signalTally, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTally",
+      "options": {
+        "$undefined": true
+      },
+      "result": 0
+    },
+    {
+      "id": "reactions.signalTypesByUse.1",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "types": [
+          {
+            "id": "t:1",
+            "name": "up"
+          },
+          {
+            "id": "t:2",
+            "name": "star"
+          }
+        ],
+        "signals": [
+          {
+            "signalTypeId": "t:1",
+            "author": "did:a"
+          },
+          {
+            "signalTypeId": "t:1",
+            "author": "did:b"
+          },
+          {
+            "signalTypeId": "t:2",
+            "author": "did:c"
+          }
+        ],
+        "muted": []
+      },
+      "result": [
+        {
+          "id": "t:1",
+          "name": "up"
+        },
+        {
+          "id": "t:2",
+          "name": "star"
+        }
+      ]
+    },
+    {
+      "id": "reactions.signalTypesByUse.2",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "of": "r:1",
+        "types": [
+          {
+            "id": "t:1",
+            "name": "up"
+          },
+          {
+            "id": "t:2",
+            "name": "star"
+          },
+          {
+            "id": "t:3",
+            "name": "wow"
+          }
+        ],
+        "signals": [
+          {
+            "signalTypeId": "t:2",
+            "author": "did:a"
+          }
+        ],
+        "muted": [],
+        "limit": 2
+      },
+      "result": [
+        {
+          "id": "t:2",
+          "name": "star"
+        },
+        {
+          "id": "t:1",
+          "name": "up"
+        }
+      ]
+    },
+    {
+      "id": "reactions.signalTypesByUse.3",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "types": [
+          {
+            "id": "t:1"
+          }
+        ],
+        "signals": [
+          {
+            "signalTypeId": "t:1",
+            "author": "did:a"
+          },
+          {
+            "signalTypeId": "t:1",
+            "author": "did:muted"
+          }
+        ],
+        "muted": ["did:muted"]
+      },
+      "result": [
+        {
+          "id": "t:1"
+        }
+      ]
+    },
+    {
+      "id": "reactions.signalTypesByUse.4",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "types": [],
+        "signals": [],
+        "muted": []
+      },
+      "result": []
+    },
+    {
+      "id": "reactions.signalTypesByUse.5",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "$undefined": true
+      },
+      "result": []
+    },
+    {
+      "id": "involvements.involvement.1",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "rows": [
+          {
+            "id": "i:1",
+            "nodeId": "r:1",
+            "did": "did:a",
+            "kind": "assignee"
+          },
+          {
+            "id": "i:2",
+            "nodeId": "r:1",
+            "did": "did:b",
+            "kind": "reviewer"
+          },
+          {
+            "id": "i:3",
+            "nodeId": "r:2",
+            "did": "did:c",
+            "kind": "interested"
+          }
+        ],
+        "types": [
+          {
+            "id": "it:1",
+            "semantic": "assignee",
+            "icon": "pin",
+            "color": "orange"
+          },
+          {
+            "id": "it:2",
+            "semantic": "reviewer"
+          }
+        ],
+        "me": "did:a"
+      },
+      "result": {
+        "byNode": {},
+        "answers": {},
+        "dids": []
+      }
+    },
+    {
+      "id": "involvements.involvement.2",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "rows": [
+          {
+            "id": "i:1",
+            "nodeId": "r:1",
+            "did": "did:a",
+            "kind": "going",
+            "answer": "going"
+          },
+          {
+            "id": "i:2",
+            "nodeId": "r:1",
+            "did": "did:b",
+            "kind": "going",
+            "answer": "maybe"
+          }
+        ],
+        "types": [
+          {
+            "id": "it:1",
+            "semantic": "going"
+          }
+        ],
+        "me": "did:a",
+        "nodes": ["r:1"]
+      },
+      "result": {
+        "byNode": {},
+        "answers": {},
+        "dids": []
+      }
+    },
+    {
+      "id": "involvements.involvement.3",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "rows": [],
+        "types": [],
+        "me": "did:me"
+      },
+      "result": {
+        "byNode": {},
+        "answers": {},
+        "dids": []
+      }
+    },
+    {
+      "id": "involvements.involvement.4",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "rows": [
+          {
+            "nodeId": "r:1",
+            "did": "did:a",
+            "kind": "declined"
+          }
+        ],
+        "types": []
+      },
+      "result": {
+        "byNode": {},
+        "answers": {},
+        "dids": []
+      }
+    },
+    {
+      "id": "involvements.involvement.5",
+      "note": "involvement, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvement",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "byNode": {},
+        "answers": {},
+        "dids": []
+      }
+    },
+    {
+      "id": "involvements.involvementMenu.1",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "node": "r:1",
+        "entity": "TaskBlock",
+        "rows": [
+          {
+            "id": "i:1",
+            "nodeId": "r:1",
+            "did": "did:a",
+            "kind": "assignee"
+          }
+        ],
+        "types": [
+          {
+            "id": "it:1",
+            "semantic": "assignee",
+            "label": "Assignee"
+          }
+        ],
+        "members": ["did:a", "did:me"],
+        "profiles": [
+          {
+            "did": "did:a",
+            "name": "Ada"
+          },
+          {
+            "did": "did:me",
+            "name": "Me"
+          }
+        ],
+        "me": "did:me"
+      },
+      "result": []
+    },
+    {
+      "id": "involvements.involvementMenu.2",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "node": "r:1",
+        "entity": "TaskBlock",
+        "rows": [],
+        "types": [
+          {
+            "id": "it:1",
+            "semantic": "assignee"
+          }
+        ],
+        "members": ["did:me"],
+        "profiles": [
+          {
+            "did": "did:me",
+            "name": "Me"
+          }
+        ],
+        "me": "did:me",
+        "said": "Me"
+      },
+      "result": []
+    },
+    {
+      "id": "involvements.involvementMenu.3",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "node": "r:1",
+        "entity": "TaskBlock",
+        "rows": [],
+        "types": [],
+        "members": [],
+        "me": "did:me"
+      },
+      "result": []
+    },
+    {
+      "id": "involvements.involvementMenu.4",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "node": "r:9"
+      },
+      "result": []
+    },
+    {
+      "id": "involvements.involvementMenu.5",
+      "note": "involvementMenu, from the involvements catalog",
+      "catalog": "involvements",
+      "fn": "involvementMenu",
+      "options": {
+        "$undefined": true
+      },
+      "result": []
+    },
+    {
+      "id": "permissions.can.1",
+      "note": "can, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "id": "p:1",
+          "author": "did:me"
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "permissions.can.2",
+      "note": "can, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "author": ""
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "permissions.can.3",
+      "note": "can, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": ["admin"]
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "author": ""
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "permissions.can.4",
+      "note": "can, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "can",
+      "options": {
+        "policy": {
+          "loaded": false
+        },
+        "action": "CollectionBlock.delete"
+      },
+      "result": false
+    },
+    {
+      "id": "permissions.can.5",
+      "note": "can, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "can",
+      "options": {
+        "action": "CollectionBlock.delete",
+        "record": {
+          "$undefined": true
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "permissions.can.6",
+      "note": "can, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "can",
+      "options": {
+        "$undefined": true
+      },
+      "result": false
+    },
+    {
+      "id": "reactions.signalTypesByUse.6",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "types": [
+          {
+            "id": "t:1",
+            "name": "up"
+          },
+          {
+            "id": "t:2",
+            "name": "star"
+          },
+          {
+            "id": "t:3",
+            "name": "wow"
+          }
+        ],
+        "signals": [
+          {
+            "signalTypeId": "t:3",
+            "author": "did:a"
+          },
+          {
+            "signalTypeId": "t:3",
+            "author": "did:b"
+          }
+        ],
+        "muted": [],
+        "order": ["t:1", "t:2", "t:3"]
+      },
+      "result": [
+        {
+          "id": "t:1",
+          "name": "up"
+        },
+        {
+          "id": "t:2",
+          "name": "star"
+        },
+        {
+          "id": "t:3",
+          "name": "wow"
+        }
+      ]
+    },
+    {
+      "id": "reactions.signalTypesByUse.7",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "types": [
+          {
+            "id": "t:1",
+            "name": "up"
+          },
+          {
+            "id": "t:2",
+            "name": "star"
+          },
+          {
+            "id": "t:3",
+            "name": "wow"
+          },
+          {
+            "id": "t:4",
+            "name": "new"
+          }
+        ],
+        "signals": [
+          {
+            "signalTypeId": "t:4",
+            "author": "did:a"
+          },
+          {
+            "signalTypeId": "t:3",
+            "author": "did:a"
+          },
+          {
+            "signalTypeId": "t:3",
+            "author": "did:b"
+          }
+        ],
+        "muted": [],
+        "order": ["t:2", "t:1"],
+        "limit": 3
+      },
+      "result": [
+        {
+          "id": "t:2",
+          "name": "star"
+        },
+        {
+          "id": "t:1",
+          "name": "up"
+        },
+        {
+          "id": "t:3",
+          "name": "wow"
+        }
+      ]
+    },
+    {
+      "id": "reactions.signalTypesByUse.8",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "types": [
+          {
+            "id": "t:1"
+          },
+          {
+            "id": "t:2"
+          }
+        ],
+        "signals": [
+          {
+            "signalTypeId": "t:2",
+            "author": "did:a"
+          }
+        ],
+        "order": []
+      },
+      "result": [
+        {
+          "id": "t:2"
+        },
+        {
+          "id": "t:1"
+        }
+      ]
+    },
+    {
+      "id": "reactions.signalTypesByUse.9",
+      "note": "signalTypesByUse, from the reactions catalog",
+      "catalog": "reactions",
+      "fn": "signalTypesByUse",
+      "options": {
+        "types": [
+          {
+            "id": "t:1"
+          },
+          {
+            "id": "t:2"
+          }
+        ],
+        "signals": [],
+        "order": "not a list"
+      },
+      "result": [
+        {
+          "id": "t:1"
+        },
+        {
+          "id": "t:2"
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonth.1",
+      "note": "calendarMonth, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonth",
+      "options": {
+        "month": "2020-02-10",
+        "weekStartsOn": 1
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2020-01-27",
+          "day": 27,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-01-28",
+          "day": 28,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-01-29",
+          "day": 29,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-01-30",
+          "day": 30,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-01-31",
+          "day": 31,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-02-01",
+          "day": 1,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-02-02",
+          "day": 2,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-02-03",
+          "day": 3,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-02-04",
+          "day": 4,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-02-05",
+          "day": 5,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-02-06",
+          "day": 6,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-02-07",
+          "day": 7,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-02-08",
+          "day": 8,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-02-09",
+          "day": 9,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-02-10",
+          "day": 10,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-02-11",
+          "day": 11,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-02-12",
+          "day": 12,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-02-13",
+          "day": 13,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-02-14",
+          "day": 14,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-02-15",
+          "day": 15,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-02-16",
+          "day": 16,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-02-17",
+          "day": 17,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-02-18",
+          "day": 18,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-02-19",
+          "day": 19,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-02-20",
+          "day": 20,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-02-21",
+          "day": 21,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-02-22",
+          "day": 22,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-02-23",
+          "day": 23,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-02-24",
+          "day": 24,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-02-25",
+          "day": 25,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-02-26",
+          "day": 26,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-02-27",
+          "day": 27,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-02-28",
+          "day": 28,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-02-29",
+          "day": 29,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-03-01",
+          "day": 1,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2020-03-02",
+          "day": 2,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2020-03-03",
+          "day": 3,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-03-04",
+          "day": 4,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-03-05",
+          "day": 5,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-03-06",
+          "day": 6,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-03-07",
+          "day": 7,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2020-03-08",
+          "day": 8,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 0
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonth.2",
+      "note": "calendarMonth, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonth",
+      "options": {
+        "month": "2020-02-10",
+        "offset": -2,
+        "fixedWeeks": false
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2019-12-01",
+          "day": 1,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2019-12-02",
+          "day": 2,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2019-12-03",
+          "day": 3,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2019-12-04",
+          "day": 4,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2019-12-05",
+          "day": 5,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2019-12-06",
+          "day": 6,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2019-12-07",
+          "day": 7,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2019-12-08",
+          "day": 8,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2019-12-09",
+          "day": 9,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2019-12-10",
+          "day": 10,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2019-12-11",
+          "day": 11,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2019-12-12",
+          "day": 12,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2019-12-13",
+          "day": 13,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2019-12-14",
+          "day": 14,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2019-12-15",
+          "day": 15,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2019-12-16",
+          "day": 16,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2019-12-17",
+          "day": 17,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2019-12-18",
+          "day": 18,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2019-12-19",
+          "day": 19,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2019-12-20",
+          "day": 20,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2019-12-21",
+          "day": 21,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2019-12-22",
+          "day": 22,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2019-12-23",
+          "day": 23,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2019-12-24",
+          "day": 24,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2019-12-25",
+          "day": 25,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2019-12-26",
+          "day": 26,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2019-12-27",
+          "day": 27,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2019-12-28",
+          "day": 28,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2019-12-29",
+          "day": 29,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2019-12-30",
+          "day": 30,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2019-12-31",
+          "day": 31,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2020-01-01",
+          "day": 1,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2020-01-02",
+          "day": 2,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2020-01-03",
+          "day": 3,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2020-01-04",
+          "day": 4,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 6
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonth.3",
+      "note": "calendarMonth, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonth",
+      "options": {
+        "offset": 0
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2026-07-26",
+          "day": 26,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-07-27",
+          "day": 27,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-07-28",
+          "day": 28,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-07-29",
+          "day": 29,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-07-30",
+          "day": 30,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-07-31",
+          "day": 31,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-01",
+          "day": 1,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-02",
+          "day": 2,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-03",
+          "day": 3,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-04",
+          "day": 4,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-05",
+          "day": 5,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-06",
+          "day": 6,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-07",
+          "day": 7,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-08",
+          "day": 8,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-09",
+          "day": 9,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-10",
+          "day": 10,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-11",
+          "day": 11,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-12",
+          "day": 12,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-13",
+          "day": 13,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-14",
+          "day": 14,
+          "inMonth": true,
+          "isToday": true,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-15",
+          "day": 15,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-16",
+          "day": 16,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-17",
+          "day": 17,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-18",
+          "day": 18,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-19",
+          "day": 19,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-20",
+          "day": 20,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-21",
+          "day": 21,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-22",
+          "day": 22,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-23",
+          "day": 23,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-24",
+          "day": 24,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-25",
+          "day": 25,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-26",
+          "day": 26,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-27",
+          "day": 27,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-28",
+          "day": 28,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-29",
+          "day": 29,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-30",
+          "day": 30,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-31",
+          "day": 31,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-09-01",
+          "day": 1,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-09-02",
+          "day": 2,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-09-03",
+          "day": 3,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-09-04",
+          "day": 4,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-09-05",
+          "day": 5,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 6
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonth.4",
+      "note": "calendarMonth, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonth",
+      "options": {
+        "month": "not a date",
+        "weekStartsOn": 8
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2026-07-27",
+          "day": 27,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-07-28",
+          "day": 28,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-07-29",
+          "day": 29,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-07-30",
+          "day": 30,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-07-31",
+          "day": 31,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-01",
+          "day": 1,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-02",
+          "day": 2,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-03",
+          "day": 3,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-04",
+          "day": 4,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-05",
+          "day": 5,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-06",
+          "day": 6,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-07",
+          "day": 7,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-08",
+          "day": 8,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-09",
+          "day": 9,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-10",
+          "day": 10,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-11",
+          "day": 11,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-12",
+          "day": 12,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-13",
+          "day": 13,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-14",
+          "day": 14,
+          "inMonth": true,
+          "isToday": true,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-15",
+          "day": 15,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-16",
+          "day": 16,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-17",
+          "day": 17,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-18",
+          "day": 18,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-19",
+          "day": 19,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-20",
+          "day": 20,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-21",
+          "day": 21,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-22",
+          "day": 22,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-23",
+          "day": 23,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-24",
+          "day": 24,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-25",
+          "day": 25,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-26",
+          "day": 26,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-27",
+          "day": 27,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-28",
+          "day": 28,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-29",
+          "day": 29,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-30",
+          "day": 30,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-31",
+          "day": 31,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-09-01",
+          "day": 1,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-09-02",
+          "day": 2,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-09-03",
+          "day": 3,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-09-04",
+          "day": 4,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-09-05",
+          "day": 5,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-09-06",
+          "day": 6,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 0
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonth.5",
+      "note": "calendarMonth, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonth",
+      "options": {
+        "$undefined": true
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "date": "2026-07-26",
+          "day": 26,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-07-27",
+          "day": 27,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-07-28",
+          "day": 28,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-07-29",
+          "day": 29,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-07-30",
+          "day": 30,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-07-31",
+          "day": 31,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-01",
+          "day": 1,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-02",
+          "day": 2,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-03",
+          "day": 3,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-04",
+          "day": 4,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-05",
+          "day": 5,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-06",
+          "day": 6,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-07",
+          "day": 7,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-08",
+          "day": 8,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-09",
+          "day": 9,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-10",
+          "day": 10,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-11",
+          "day": 11,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-12",
+          "day": 12,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-13",
+          "day": 13,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-14",
+          "day": 14,
+          "inMonth": true,
+          "isToday": true,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-15",
+          "day": 15,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-16",
+          "day": 16,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-17",
+          "day": 17,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-18",
+          "day": 18,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-19",
+          "day": 19,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-20",
+          "day": 20,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-21",
+          "day": 21,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-22",
+          "day": 22,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-23",
+          "day": 23,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-24",
+          "day": 24,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-08-25",
+          "day": 25,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-08-26",
+          "day": 26,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-08-27",
+          "day": 27,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-08-28",
+          "day": 28,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-08-29",
+          "day": 29,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 6
+        },
+        {
+          "date": "2026-08-30",
+          "day": 30,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 0
+        },
+        {
+          "date": "2026-08-31",
+          "day": 31,
+          "inMonth": true,
+          "isToday": false,
+          "weekday": 1
+        },
+        {
+          "date": "2026-09-01",
+          "day": 1,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 2
+        },
+        {
+          "date": "2026-09-02",
+          "day": 2,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 3
+        },
+        {
+          "date": "2026-09-03",
+          "day": 3,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 4
+        },
+        {
+          "date": "2026-09-04",
+          "day": 4,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 5
+        },
+        {
+          "date": "2026-09-05",
+          "day": 5,
+          "inMonth": false,
+          "isToday": false,
+          "weekday": 6
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonths.1",
+      "note": "calendarMonths, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonths",
+      "options": {
+        "offset": 0
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "label": "Jan",
+          "month": 0,
+          "year": 2026,
+          "offset": -7,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Feb",
+          "month": 1,
+          "year": 2026,
+          "offset": -6,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Mar",
+          "month": 2,
+          "year": 2026,
+          "offset": -5,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Apr",
+          "month": 3,
+          "year": 2026,
+          "offset": -4,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "May",
+          "month": 4,
+          "year": 2026,
+          "offset": -3,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Jun",
+          "month": 5,
+          "year": 2026,
+          "offset": -2,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Jul",
+          "month": 6,
+          "year": 2026,
+          "offset": -1,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Aug",
+          "month": 7,
+          "year": 2026,
+          "offset": 0,
+          "isThisMonth": true,
+          "isShown": true
+        },
+        {
+          "label": "Sept",
+          "month": 8,
+          "year": 2026,
+          "offset": 1,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Oct",
+          "month": 9,
+          "year": 2026,
+          "offset": 2,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Nov",
+          "month": 10,
+          "year": 2026,
+          "offset": 3,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Dec",
+          "month": 11,
+          "year": 2026,
+          "offset": 4,
+          "isThisMonth": false,
+          "isShown": false
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonths.2",
+      "note": "calendarMonths, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonths",
+      "options": {
+        "month": "2020-02-10",
+        "offset": 13
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "label": "Jan",
+          "month": 0,
+          "year": 2021,
+          "offset": -67,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Feb",
+          "month": 1,
+          "year": 2021,
+          "offset": -66,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Mar",
+          "month": 2,
+          "year": 2021,
+          "offset": -65,
+          "isThisMonth": false,
+          "isShown": true
+        },
+        {
+          "label": "Apr",
+          "month": 3,
+          "year": 2021,
+          "offset": -64,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "May",
+          "month": 4,
+          "year": 2021,
+          "offset": -63,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Jun",
+          "month": 5,
+          "year": 2021,
+          "offset": -62,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Jul",
+          "month": 6,
+          "year": 2021,
+          "offset": -61,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Aug",
+          "month": 7,
+          "year": 2021,
+          "offset": -60,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Sept",
+          "month": 8,
+          "year": 2021,
+          "offset": -59,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Oct",
+          "month": 9,
+          "year": 2021,
+          "offset": -58,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Nov",
+          "month": 10,
+          "year": 2021,
+          "offset": -57,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Dec",
+          "month": 11,
+          "year": 2021,
+          "offset": -56,
+          "isThisMonth": false,
+          "isShown": false
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarMonths.3",
+      "note": "calendarMonths, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarMonths",
+      "options": {
+        "$undefined": true
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": [
+        {
+          "label": "Jan",
+          "month": 0,
+          "year": 2026,
+          "offset": -7,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Feb",
+          "month": 1,
+          "year": 2026,
+          "offset": -6,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Mar",
+          "month": 2,
+          "year": 2026,
+          "offset": -5,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Apr",
+          "month": 3,
+          "year": 2026,
+          "offset": -4,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "May",
+          "month": 4,
+          "year": 2026,
+          "offset": -3,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Jun",
+          "month": 5,
+          "year": 2026,
+          "offset": -2,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Jul",
+          "month": 6,
+          "year": 2026,
+          "offset": -1,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Aug",
+          "month": 7,
+          "year": 2026,
+          "offset": 0,
+          "isThisMonth": true,
+          "isShown": true
+        },
+        {
+          "label": "Sept",
+          "month": 8,
+          "year": 2026,
+          "offset": 1,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Oct",
+          "month": 9,
+          "year": 2026,
+          "offset": 2,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Nov",
+          "month": 10,
+          "year": 2026,
+          "offset": 3,
+          "isThisMonth": false,
+          "isShown": false
+        },
+        {
+          "label": "Dec",
+          "month": 11,
+          "year": 2026,
+          "offset": 4,
+          "isThisMonth": false,
+          "isShown": false
+        }
+      ]
+    },
+    {
+      "id": "calendar.monthLabel.1",
+      "note": "monthLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "monthLabel",
+      "options": {
+        "month": "2020-02-10"
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "February 2020"
+    },
+    {
+      "id": "calendar.monthLabel.2",
+      "note": "monthLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "monthLabel",
+      "options": {
+        "offset": -1
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "July 2026"
+    },
+    {
+      "id": "calendar.monthLabel.3",
+      "note": "monthLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "monthLabel",
+      "options": {
+        "$undefined": true
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "August 2026"
+    },
+    {
+      "id": "calendar.yearLabel.1",
+      "note": "yearLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "yearLabel",
+      "options": {
+        "month": "2020-12-31",
+        "offset": 1
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "2021"
+    },
+    {
+      "id": "calendar.yearLabel.2",
+      "note": "yearLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "yearLabel",
+      "options": {
+        "offset": -13
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "2025"
+    },
+    {
+      "id": "calendar.yearLabel.3",
+      "note": "yearLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "yearLabel",
+      "options": {
+        "$undefined": true
+      },
+      "now": "2026-08-14T12:00:00.000Z",
+      "result": "2026"
+    },
+    {
+      "id": "boards.arrangedBoard.1",
+      "note": "arrangedBoard, from the boards catalog",
+      "catalog": "boards",
+      "fn": "arrangedBoard",
+      "options": {
+        "board": {
+          "id": "b:1",
+          "children": ["c:1", "c:2"],
+          "gathers": true
+        },
+        "columns": [
+          {
+            "id": "c:1",
+            "slug": "todo",
+            "arranges": []
+          },
+          {
+            "id": "c:2",
+            "slug": "done",
+            "arranges": []
+          }
+        ],
+        "records": [
+          {
+            "id": "t:1",
+            "status": "todo"
+          },
+          {
+            "id": "t:2",
+            "status": "done"
+          }
+        ],
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "semantic": "open"
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "semantic": "done"
+          }
+        ]
+      },
+      "result": {
+        "ready": true,
+        "gathers": true,
+        "columns": [
+          {
+            "id": "c:1",
+            "slug": "todo",
+            "arranges": []
+          },
+          {
+            "id": "c:2",
+            "slug": "done",
+            "arranges": []
+          }
+        ],
+        "contents": {
+          "c:1": {
+            "id": "c:1",
+            "slug": "todo",
+            "lane": false,
+            "label": "To do",
+            "icon": "circle",
+            "color": "#705ec9",
+            "arranged": [],
+            "unarranged": [
+              {
+                "id": "t:1",
+                "status": "todo"
+              }
+            ],
+            "count": 1,
+            "shown": 1,
+            "matched": 1,
+            "order": ["t:1"]
+          },
+          "c:2": {
+            "id": "c:2",
+            "slug": "done",
+            "lane": false,
+            "label": "Done",
+            "icon": "check-circle",
+            "color": "#59ca62",
+            "arranged": [],
+            "unarranged": [
+              {
+                "id": "t:2",
+                "status": "done"
+              }
+            ],
+            "count": 1,
+            "shown": 1,
+            "matched": 1,
+            "order": ["t:2"]
+          }
+        },
+        "unplaced": [],
+        "unplacedStates": [],
+        "available": [],
+        "choices": [
+          {
+            "id": "c:1",
+            "label": "To do"
+          },
+          {
+            "id": "c:2",
+            "label": "Done"
+          }
+        ],
+        "unboundStates": [],
+        "total": 2,
+        "involved": [],
+        "filtering": false,
+        "show": "dim",
+        "dimmed": [],
+        "cardCount": 2,
+        "matchedCount": 2,
+        "unplacedTotal": 0,
+        "rows": [],
+        "cells": {},
+        "rowCounts": {},
+        "workflow": {},
+        "awaiting": [],
+        "awaitingOnly": false
+      }
+    },
+    {
+      "id": "boards.arrangedBoard.2",
+      "note": "arrangedBoard, from the boards catalog",
+      "catalog": "boards",
+      "fn": "arrangedBoard",
+      "options": {
+        "board": {
+          "id": "b:1",
+          "children": ["c:1", "c:2", "c:3"],
+          "gathers": true
+        },
+        "columns": [
+          {
+            "id": "c:1",
+            "slug": "todo",
+            "arranges": []
+          },
+          {
+            "id": "c:2",
+            "slug": "doing",
+            "arranges": []
+          },
+          {
+            "id": "c:3",
+            "slug": "done",
+            "arranges": []
+          }
+        ],
+        "records": [
+          {
+            "id": "t:1",
+            "status": "todo"
+          },
+          {
+            "id": "t:2",
+            "status": "doing"
+          }
+        ],
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "semantic": "open"
+          },
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "semantic": "active"
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "semantic": "done",
+            "approvals": 2,
+            "approverKind": "reviewer"
+          }
+        ],
+        "kinds": [
+          {
+            "slug": "reviewer",
+            "semantic": "reviewing"
+          }
+        ],
+        "involvements": [
+          {
+            "node": "t:2",
+            "agent": "did:b",
+            "kind": "reviewer"
+          }
+        ],
+        "runs": [
+          {
+            "record": "t:1",
+            "state": "doing",
+            "since": 1,
+            "waiting": [],
+            "stalled": false
+          },
+          {
+            "record": "t:2",
+            "state": "doing",
+            "since": 2,
+            "waiting": [
+              {
+                "to": "done",
+                "approvers": ["did:a", "did:b"]
+              }
+            ],
+            "stalled": false
+          }
+        ],
+        "me": "did:b"
+      },
+      "result": {
+        "ready": true,
+        "gathers": true,
+        "columns": [
+          {
+            "id": "c:1",
+            "slug": "todo",
+            "arranges": []
+          },
+          {
+            "id": "c:2",
+            "slug": "doing",
+            "arranges": []
+          },
+          {
+            "id": "c:3",
+            "slug": "done",
+            "arranges": []
+          }
+        ],
+        "contents": {
+          "c:1": {
+            "id": "c:1",
+            "slug": "todo",
+            "lane": false,
+            "label": "To do",
+            "icon": "circle",
+            "color": "#705ec9",
+            "arranged": [],
+            "unarranged": [],
+            "count": 0,
+            "shown": 0,
+            "matched": 0,
+            "order": []
+          },
+          "c:2": {
+            "id": "c:2",
+            "slug": "doing",
+            "lane": false,
+            "label": "Doing",
+            "icon": "circle-half",
+            "color": "#f8cd51",
+            "arranged": [],
+            "unarranged": [
+              {
+                "id": "t:1",
+                "status": "todo"
+              },
+              {
+                "id": "t:2",
+                "status": "doing"
+              }
+            ],
+            "count": 2,
+            "shown": 2,
+            "matched": 2,
+            "order": ["t:1", "t:2"]
+          },
+          "c:3": {
+            "id": "c:3",
+            "slug": "done",
+            "lane": false,
+            "label": "Done",
+            "icon": "check-circle",
+            "color": "#59ca62",
+            "arranged": [],
+            "unarranged": [],
+            "count": 0,
+            "shown": 0,
+            "matched": 0,
+            "order": []
+          }
+        },
+        "unplaced": [],
+        "unplacedStates": [],
+        "available": [],
+        "choices": [
+          {
+            "id": "c:1",
+            "label": "To do"
+          },
+          {
+            "id": "c:2",
+            "label": "Doing"
+          },
+          {
+            "id": "c:3",
+            "label": "Done"
+          }
+        ],
+        "unboundStates": [],
+        "total": 2,
+        "involved": ["did:b"],
+        "filtering": false,
+        "show": "dim",
+        "dimmed": [],
+        "cardCount": 2,
+        "matchedCount": 2,
+        "unplacedTotal": 0,
+        "rows": [],
+        "cells": {},
+        "rowCounts": {},
+        "workflow": {
+          "t:2": {
+            "to": "done",
+            "approvers": ["did:a", "did:b"],
+            "counted": 1,
+            "needs": 2,
+            "mine": true,
+            "canApprove": false,
+            "approverKind": "reviewer"
+          }
+        },
+        "awaiting": [],
+        "awaitingOnly": false
+      }
+    },
+    {
+      "id": "boards.arrangedBoard.3",
+      "note": "arrangedBoard, from the boards catalog",
+      "catalog": "boards",
+      "fn": "arrangedBoard",
+      "options": {
+        "board": {
+          "id": "b:1",
+          "children": ["c:1", "c:2"],
+          "gathers": true
+        },
+        "columns": [
+          {
+            "id": "c:1",
+            "slug": "doing",
+            "arranges": []
+          },
+          {
+            "id": "c:2",
+            "slug": "done",
+            "arranges": []
+          }
+        ],
+        "records": [
+          {
+            "id": "t:1",
+            "status": "doing"
+          },
+          {
+            "id": "t:2",
+            "status": "doing"
+          }
+        ],
+        "states": [
+          {
+            "slug": "doing",
+            "name": "Doing",
+            "semantic": "active"
+          },
+          {
+            "slug": "done",
+            "name": "Done",
+            "semantic": "done",
+            "approvals": 2
+          }
+        ],
+        "runs": [
+          {
+            "record": "t:1",
+            "state": "doing",
+            "since": 1,
+            "waiting": [
+              {
+                "to": "done",
+                "approvers": ["did:a"]
+              }
+            ],
+            "stalled": false
+          }
+        ],
+        "me": "did:b",
+        "awaitingMe": true
+      },
+      "result": {
+        "ready": true,
+        "gathers": true,
+        "columns": [
+          {
+            "id": "c:1",
+            "slug": "doing",
+            "arranges": []
+          },
+          {
+            "id": "c:2",
+            "slug": "done",
+            "arranges": []
+          }
+        ],
+        "contents": {
+          "c:1": {
+            "id": "c:1",
+            "slug": "doing",
+            "lane": false,
+            "label": "Doing",
+            "icon": "circle-half",
+            "color": "#f8cd51",
+            "arranged": [],
+            "unarranged": [
+              {
+                "id": "t:1",
+                "status": "doing"
+              }
+            ],
+            "count": 2,
+            "shown": 1,
+            "matched": 2,
+            "order": ["t:1", "t:2"]
+          },
+          "c:2": {
+            "id": "c:2",
+            "slug": "done",
+            "lane": false,
+            "label": "Done",
+            "icon": "check-circle",
+            "color": "#59ca62",
+            "arranged": [],
+            "unarranged": [],
+            "count": 0,
+            "shown": 0,
+            "matched": 0,
+            "order": []
+          }
+        },
+        "unplaced": [],
+        "unplacedStates": [],
+        "available": [],
+        "choices": [
+          {
+            "id": "c:1",
+            "label": "Doing"
+          },
+          {
+            "id": "c:2",
+            "label": "Done"
+          }
+        ],
+        "unboundStates": [],
+        "total": 2,
+        "involved": [],
+        "filtering": false,
+        "show": "dim",
+        "dimmed": [],
+        "cardCount": 2,
+        "matchedCount": 2,
+        "unplacedTotal": 0,
+        "rows": [],
+        "cells": {},
+        "rowCounts": {},
+        "workflow": {
+          "t:1": {
+            "to": "done",
+            "approvers": ["did:a"],
+            "counted": 1,
+            "needs": 2,
+            "mine": false,
+            "canApprove": true,
+            "approverKind": ""
+          }
+        },
+        "awaiting": ["t:1"],
+        "awaitingOnly": true
+      }
+    },
+    {
+      "id": "boards.arrangedBoard.4",
+      "note": "arrangedBoard, from the boards catalog",
+      "catalog": "boards",
+      "fn": "arrangedBoard",
+      "options": {
+        "board": {
+          "id": "b:1",
+          "children": ["c:1"],
+          "gathers": true
+        },
+        "columns": [
+          {
+            "id": "c:1",
+            "slug": "todo",
+            "arranges": []
+          }
+        ],
+        "records": [
+          {
+            "id": "t:1",
+            "status": "todo"
+          }
+        ],
+        "states": [
+          {
+            "slug": "todo",
+            "name": "To do",
+            "semantic": "open"
+          }
+        ],
+        "runs": "not a list"
+      },
+      "result": {
+        "ready": true,
+        "gathers": true,
+        "columns": [
+          {
+            "id": "c:1",
+            "slug": "todo",
+            "arranges": []
+          }
+        ],
+        "contents": {
+          "c:1": {
+            "id": "c:1",
+            "slug": "todo",
+            "lane": false,
+            "label": "To do",
+            "icon": "circle",
+            "color": "#705ec9",
+            "arranged": [],
+            "unarranged": [
+              {
+                "id": "t:1",
+                "status": "todo"
+              }
+            ],
+            "count": 1,
+            "shown": 1,
+            "matched": 1,
+            "order": ["t:1"]
+          }
+        },
+        "unplaced": [],
+        "unplacedStates": [],
+        "available": [],
+        "choices": [
+          {
+            "id": "c:1",
+            "label": "To do"
+          }
+        ],
+        "unboundStates": [],
+        "total": 1,
+        "involved": [],
+        "filtering": false,
+        "show": "dim",
+        "dimmed": [],
+        "cardCount": 1,
+        "matchedCount": 1,
+        "unplacedTotal": 0,
+        "rows": [],
+        "cells": {},
+        "rowCounts": {},
+        "workflow": {},
+        "awaiting": [],
+        "awaitingOnly": false
+      }
+    },
+    {
+      "id": "boards.arrangedBoard.5",
+      "note": "arrangedBoard, from the boards catalog",
+      "catalog": "boards",
+      "fn": "arrangedBoard",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "ready": false,
+        "gathers": false,
+        "columns": [],
+        "contents": {},
+        "unplaced": [],
+        "unplacedStates": [],
+        "available": [],
+        "choices": [],
+        "unboundStates": [],
+        "total": 0,
+        "involved": [],
+        "filtering": false,
+        "show": "dim",
+        "dimmed": [],
+        "cardCount": 0,
+        "matchedCount": 0,
+        "unplacedTotal": 0,
+        "rows": [],
+        "cells": {},
+        "rowCounts": {},
+        "workflow": {},
+        "awaiting": [],
+        "awaitingOnly": false
+      }
+    },
+    {
+      "id": "boards.entryFor.1",
+      "note": "entryFor, from the boards catalog",
+      "catalog": "boards",
+      "fn": "entryFor",
+      "options": {
+        "to": "done",
+        "states": [
+          {
+            "slug": "todo",
+            "approvals": 1
+          },
+          {
+            "slug": "done",
+            "approvals": 2
+          }
+        ],
+        "enabled": true
+      },
+      "result": {
+        "asks": true,
+        "state": "todo"
+      }
+    },
+    {
+      "id": "boards.entryFor.2",
+      "note": "entryFor, from the boards catalog",
+      "catalog": "boards",
+      "fn": "entryFor",
+      "options": {
+        "to": "done",
+        "states": [
+          {
+            "slug": "todo"
+          },
+          {
+            "slug": "done",
+            "approvals": 2
+          }
+        ],
+        "enabled": false
+      },
+      "result": {
+        "asks": false,
+        "state": "done"
+      }
+    },
+    {
+      "id": "boards.entryFor.3",
+      "note": "entryFor, from the boards catalog",
+      "catalog": "boards",
+      "fn": "entryFor",
+      "options": {
+        "to": "todo",
+        "states": [
+          {
+            "slug": "todo"
+          },
+          {
+            "slug": "done",
+            "approverKind": "reviewer"
+          }
+        ],
+        "enabled": true
+      },
+      "result": {
+        "asks": false,
+        "state": "todo"
+      }
+    },
+    {
+      "id": "boards.entryFor.4",
+      "note": "entryFor, from the boards catalog",
+      "catalog": "boards",
+      "fn": "entryFor",
+      "options": {
+        "to": "nowhere",
+        "states": "not a list",
+        "enabled": true
+      },
+      "result": {
+        "asks": false,
+        "state": "nowhere"
+      }
+    },
+    {
+      "id": "boards.entryFor.5",
+      "note": "entryFor, from the boards catalog",
+      "catalog": "boards",
+      "fn": "entryFor",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "asks": false,
+        "state": ""
+      }
+    },
+    {
+      "id": "requirements.requirementLabel.1",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
+        "entity": "comment",
+        "via": "responses",
+        "min": 1
+      },
+      "result": "at least 1 comment in response to it"
+    },
+    {
+      "id": "requirements.requirementLabel.2",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
+        "entity": "file",
+        "min": 3
+      },
+      "result": "at least 3 files"
+    },
+    {
+      "id": "requirements.requirementLabel.3",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
+        "entity": "Sighting",
+        "via": ""
+      },
+      "result": "at least 1 Sighting"
+    },
+    {
+      "id": "requirements.requirementLabel.4",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
+        "entity": "CollectionBlock",
+        "where": {
+          "kind": "reply"
+        },
+        "via": "responses",
+        "min": 2
+      },
+      "result": "at least 2 comments in response to it"
+    },
+    {
+      "id": "requirements.requirementLabel.5",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
+        "entity": "CollectionBlock",
+        "where": {
+          "kind": "call"
+        },
+        "via": "",
+        "min": 1
+      },
+      "result": "at least 1 call"
+    },
+    {
+      "id": "requirements.requirementLabel.6",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
+        "entity": 42
+      },
+      "result": ""
+    },
+    {
+      "id": "requirements.requirementLabel.7",
+      "note": "requirementLabel, from the requirements catalog",
+      "catalog": "requirements",
+      "fn": "requirementLabel",
+      "options": {
+        "$undefined": true
+      },
+      "result": ""
+    }
+  ]
+}

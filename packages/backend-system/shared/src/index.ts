@@ -352,6 +352,7 @@ export type {
   TranscriptTurn,
   WatchRequest,
 } from './interpretation';
+export { transcriptLine, TURN_SOURCES, turnsOf } from './transcriptTurns';
 export {
   byActivityInterest,
   INTERPRETATION_ACTIVITY_TTL_MS,

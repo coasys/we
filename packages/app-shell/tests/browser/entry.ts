@@ -22,7 +22,7 @@ import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registri
 import { provideChromeBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
-import { hostSourceBag } from '@shared/sources';
+import { graphModuleFunctions, hostSourceBag } from '@shared/sources';
 import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
 import { EdgeLanes } from '@solid/components/EdgeLanes';
 import { PanelHost } from '@solid/components/PanelHost';
@@ -107,7 +107,8 @@ function defaultStores(): Record<string, unknown> {
     // is that one DID.
     $me: { did: 'did:me' },
     sessionStore: { ownDids: ['did:me'] },
-    $sources: hostSourceBag(),
+    // The catalog functions, and the graph module's, as the host installs them.
+    $sources: { ...hostSourceBag(), ...graphModuleFunctions },
     spaceStore: { mutedDids: [], currentSpace: { id: 'space-1' }, members: [] },
     profileStore: { profiles: [] },
     routeStore: { params: {}, currentPath: '/', segments: [], templateSegments: [] },

@@ -11,13 +11,25 @@ import type {
   ContractCaseInput,
   ContractWorld,
   WorldRecord,
+  WorldWorkflow,
 } from '../../../../app-shell/tests/support/contractHost.ts';
 
 export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
   /** The world the case's host starts with, by its name in {@link CONTRACT_WORLDS}. */
   world: string;
   /** The contract the case is about. Its events are recorded for every contract. */
-  contract: 'navigation' | 'view-state' | 'layout' | 'presence' | 'identity' | 'space-settings' | 'appearance';
+  contract:
+    | 'navigation'
+    | 'view-state'
+    | 'layout'
+    | 'presence'
+    | 'identity'
+    | 'space-settings'
+    | 'appearance'
+    | 'vocabulary'
+    | 'entities'
+    | 'workflows'
+    | 'shell';
   /** What the case shows, in a sentence. */
   note: string;
 }
@@ -154,6 +166,85 @@ const COMMUNITY: ContractWorld = {
   ],
 };
 
+const GARDEN = 'urn:example:space-garden';
+
+const taskState = (slug: string, fields: Record<string, unknown>): WorldRecord => ({
+  entity: 'TaskState',
+  id: `urn:example:state-${slug}`,
+  fields: { slug, ...fields },
+});
+const involvementKind = (slug: string, fields: Record<string, unknown>): WorldRecord => ({
+  entity: 'InvolvementType',
+  id: `urn:example:kind-${slug}`,
+  fields: { slug, ...fields },
+});
+
+/**
+ * The garden's words for its work: states arranged in part — done, then to do — and the rest by what
+ * each counts as; one withdrawn; kinds of part, some offered on a list of kinds of record, one
+ * withdrawn. (A kind stored as one comma-separated string, as an older writer left it, is read as a
+ * list too; a world cannot write one, so the ordering kernel's own vectors hold that case.)
+ */
+const VOCABULARY_RECORDS: WorldRecord[] = [
+  taskState('todo', { name: 'To do', semantic: 'open' }),
+  taskState('doing', { name: 'Doing', semantic: 'active' }),
+  taskState('done', { name: 'Done', semantic: 'done' }),
+  taskState('parked', { name: 'Parked', semantic: 'open', retired: true }),
+  taskState('waiting', { name: 'Waiting', semantic: 'blocked' }),
+  taskState('stuck', { name: 'Stuck', semantic: 'blocked' }),
+  involvementKind('assignee', { name: 'Assigned', semantic: 'responsible', appliesTo: ['TaskBlock'] }),
+  involvementKind('going', {
+    name: 'Going',
+    semantic: 'committed',
+    reflexive: true,
+    appliesTo: ['EventBlock', 'CallBlock'],
+  }),
+  involvementKind('reviewer', { name: 'Reviewing', semantic: 'reviewing' }),
+  involvementKind('watcher', { name: 'Watching', semantic: 'interested', retired: true }),
+];
+
+/** The community world with the garden holding its vocabulary, and its own order of states or none. */
+const withVocabulary = (order: string[] | null, records: WorldRecord[] = VOCABULARY_RECORDS): ContractWorld => ({
+  ...COMMUNITY,
+  spaces: COMMUNITY.spaces!.map((s) =>
+    s.id === 'garden'
+      ? {
+          ...s,
+          records: [
+            ...records,
+            ...s.records!.map((r) =>
+              r.entity === 'Space' && order
+                ? { ...r, relations: { taskStates: order.map((slug) => `urn:example:state-${slug}`) } }
+                : r,
+            ),
+          ],
+        }
+      : s,
+  ),
+});
+
+/** A kind of record the garden defined for itself: a sighting, which a pass reading a call may write. */
+const SIGHTING = {
+  name: 'Sighting',
+  icon: 'binoculars',
+  description: 'Something seen in the garden',
+  manifest: {
+    version: '1',
+    entities: {
+      Sighting: {
+        extends: 'WeNode',
+        properties: {
+          place: { type: 'string', predicate: 'we://shape/sighting/place', required: true },
+          seenAt: { type: 'string', predicate: 'we://shape/sighting/seen_at' },
+        },
+        relations: {},
+        flag: { predicate: 'we://flag', value: 'we://shape/sighting' },
+        extractable: true,
+      },
+    },
+  },
+};
+
 const ADDRESS = ['navigation.currentPath', 'navigation.segments', 'navigation.templateSegments', 'navigation.params'];
 const SPACE = ['navigation.spacePath', 'navigation.viewNav'];
 const PANELS = ['viewState.panelInstances'];
@@ -176,6 +267,94 @@ const THEMES = [
   'appearance.spaceThemePinned',
 ];
 const RANGE = { action: 'viewState.configure', args: ['main', { from: 0, to: 60000 }] };
+const STATES = ['vocabulary.taskStates', 'vocabulary.offeredTaskStates'];
+const KINDS = ['vocabulary.involvementKinds', 'vocabulary.offeredInvolvementKinds'];
+const ENTITIES = [
+  'entities.displays',
+  'entities.kinds',
+  'entities.creatable',
+  'entities.declared',
+  'entities.interpretable',
+  'entities.entitiesLoaded',
+];
+
+const task = (id: string, title: string, status: string): WorldRecord => ({
+  entity: 'TaskBlock',
+  id: `urn:example:task-${id}`,
+  fields: { title, status },
+});
+const T1 = 'urn:example:task-t1';
+const T2 = 'urn:example:task-t2';
+const T3 = 'urn:example:task-t3';
+
+/** Two steps, one move: a task drafted, then published by whoever asks. */
+const REVIEW: WorldWorkflow['definition'] = {
+  name: 'review',
+  entities: ['TaskBlock'],
+  states: [{ name: 'draft' }, { name: 'published' }],
+  transitions: [{ from: 'draft', to: 'published' }],
+};
+
+/** A step two people have to agree to before a record enters it. */
+const SIGNOFF: WorldWorkflow['definition'] = {
+  name: 'signoff',
+  entities: [],
+  states: [{ name: 'proposed' }, { name: 'agreed', requires: [{ kind: 'approvals', count: 2 }] }],
+  transitions: [{ from: 'proposed', to: 'agreed' }],
+};
+
+/**
+ * The garden running its workflows: a task in review and one published, a record waiting on a second
+ * person's agreement that Ada asked for, one this person asked for themselves, and a workflow put away
+ * with a record still in it.
+ */
+const withWorkflows = (base: ContractWorld): ContractWorld => ({
+  ...base,
+  spaces: base.spaces!.map((s) =>
+    s.id === 'garden'
+      ? {
+          ...s,
+          records: [
+            ...s.records!.map((r) =>
+              r.entity === 'Space' ? { ...r, fields: { ...r.fields, archivedWorkflows: ['retired'] } } : r,
+            ),
+            task('t1', 'Edge the beds', 'todo'),
+            task('t2', 'Order seed', 'todo'),
+            task('t3', 'Mend the gate', 'todo'),
+          ],
+          workflows: [
+            { definition: REVIEW, runs: [{ record: T1 }, { record: T3, asks: [{ as: ADA, to: 'published' }] }] },
+            {
+              definition: SIGNOFF,
+              runs: [
+                { record: T2, asks: [{ as: ADA, to: 'agreed' }] },
+                { record: T1, asks: [{ as: ME, to: 'agreed' }] },
+              ],
+            },
+            { definition: { ...REVIEW, name: 'retired' }, runs: [{ record: T2 }] },
+          ],
+        }
+      : s,
+  ),
+});
+
+/**
+ * The garden on a host drawing an app with pages of its own, and a module with a panel and a
+ * launcher of its own.
+ */
+const WITH_APP: ContractWorld = {
+  ...COMMUNITY,
+  app: { pages: ['guide--welcome'] },
+  modules: [
+    ...COMMUNITY.modules!,
+    {
+      id: 'sketch',
+      name: 'Sketch',
+      panels: [{ name: 'pad', title: 'Sketch pad', icon: 'pencil' }],
+      launchers: [{ key: 'tips', icon: 'lightbulb', label: 'Drawing tips' }],
+    },
+  ],
+};
 
 /** The worlds the cases start from, by name. */
 export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
@@ -211,6 +390,44 @@ export const CONTRACT_WORLDS: Record<string, ContractWorld> = {
         : s,
     ),
   },
+  // The garden with its states arranged in part.
+  vocabulary: withVocabulary(['done', 'todo']),
+  // The same states, never arranged.
+  unarranged: withVocabulary(null),
+  // A state that asks two people to agree before a task enters it.
+  agreement: withVocabulary(null, [
+    ...VOCABULARY_RECORDS.filter((r) => r.entity !== 'TaskState'),
+    taskState('todo', { name: 'To do', semantic: 'open' }),
+    taskState('done', { name: 'Done', semantic: 'done', approvals: 2 }),
+  ]),
+  // The garden with a kind of record of its own.
+  modelled: {
+    ...COMMUNITY,
+    spaces: COMMUNITY.spaces!.map((s) => (s.id === 'garden' ? { ...s, models: [SIGHTING] } : s)),
+  },
+  // The garden running workflows of its own.
+  workflows: withWorkflows(COMMUNITY),
+  // The garden inside an app with pages of its own, beside a module with a panel.
+  app: WITH_APP,
+  // Somebody who answers "no" to every prompt the host puts to them, and somebody who answers "yes".
+  declines: { ...COMMUNITY, prompts: 'decline' },
+  accepts: { ...COMMUNITY, prompts: 'accept' },
+  // Somebody whose own settings the host already keeps, as it does for anybody past their first run.
+  settled: {
+    ...COMMUNITY,
+    own: [
+      ...COMMUNITY.own!,
+      { entity: 'AgentSettings', id: 'urn:example:settings', fields: { currentTemplateId: 'default' } },
+    ],
+  },
+  // The same, with a state that asks two people to agree: the host keeps a workflow of its states too.
+  'task-flow': withWorkflows(
+    withVocabulary(null, [
+      ...VOCABULARY_RECORDS.filter((r) => r.entity !== 'TaskState'),
+      taskState('todo', { name: 'To do', semantic: 'open' }),
+      taskState('done', { name: 'Done', semantic: 'done', approvals: 2 }),
+    ]),
+  ),
 };
 
 type Shape = Omit<ContractCase, 'world'> & { world?: string };
@@ -1049,6 +1266,456 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['appearance.currentThemeId', 'appearance.spaceThemePinned'],
     action: 'appearance.setSpaceThemeOverride',
     args: [{ $read: ['appearance.themeOverrideOptions', 1, 'value'] }],
+  }),
+
+  // ── vocabulary ────────────────────────────────────────────────────────────
+  c({
+    id: 'vocabulary.as-ordered',
+    contract: 'vocabulary',
+    note: 'The states the community arranged come first, in its order; the rest follow by what each counts as, a withdrawn one listed but not offered.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: [...STATES, 'vocabulary.vocabularyLoaded'],
+  }),
+  c({
+    id: 'vocabulary.ties-by-slug',
+    contract: 'vocabulary',
+    note: 'Never arranged, the states go by what each counts as; two that count as the same go by slug, whichever was made first.',
+    world: 'unarranged',
+    address: '/space/garden',
+    observe: ['vocabulary.taskStates'],
+  }),
+  c({
+    id: 'vocabulary.retired-not-offered',
+    contract: 'vocabulary',
+    note: 'Withdrawing a state keeps it listed, for the work still in it, and stops offering it.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: STATES,
+    action: 'ops.core.setTaskStateRetired',
+    args: [{ slug: 'doing', retired: true }],
+  }),
+  c({
+    id: 'vocabulary.kinds-as-ordered',
+    contract: 'vocabulary',
+    note: 'The kinds by what each means, each with the kinds of record it is offered on; a withdrawn one listed but not offered.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: KINDS,
+  }),
+  c({
+    id: 'vocabulary.applies-to-list',
+    contract: 'vocabulary',
+    note: 'A kind made for some kinds of record lists them; one made for every kind lists none.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: ['vocabulary.involvementKinds'],
+    action: 'ops.core.createInvolvementType',
+    args: [{ name: 'Shepherd', semantic: 'responsible', appliesTo: ['TaskBlock', 'EventBlock'] }],
+  }),
+  c({
+    id: 'vocabulary.reorder-own',
+    contract: 'vocabulary',
+    note: 'This person arranging the states reads in the new order before the backend has answered.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: STATES,
+    backend: 'held',
+    action: 'ops.core.reorderTaskStates',
+    args: [{ space: GARDEN, slugs: ['doing', 'todo', 'done'] }],
+  }),
+  c({
+    id: 'vocabulary.peer-rename',
+    contract: 'vocabulary',
+    note: 'Somebody else renaming a state reaches the space on screen with nobody here doing anything; its slug stays.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    peer: { as: ADA, space: 'garden', action: 'ops.core.updateTaskState', args: [{ slug: 'todo', name: 'Backlog' }] },
+    observe: STATES,
+  }),
+  c({
+    id: 'vocabulary.task-flow',
+    contract: 'vocabulary',
+    note: 'A state asking two people to agree: the host keeps a workflow of the states, under a name of its own.',
+    world: 'agreement',
+    address: '/space/garden',
+    observe: ['vocabulary.taskFlow'],
+  }),
+  c({
+    id: 'vocabulary.no-task-flow',
+    contract: 'vocabulary',
+    note: 'No state asks for agreement: there is no workflow, and no value.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: ['vocabulary.taskFlow'],
+  }),
+
+  // ── entities ──────────────────────────────────────────────────────────────
+  c({
+    id: 'entities.as-declared',
+    contract: 'entities',
+    note: 'A space that defined nothing: the built-in kinds, every class from where it is declared, and what a pass may write.',
+    address: '/space/garden',
+    observe: ENTITIES,
+  }),
+  c({
+    id: 'entities.model-defined',
+    contract: 'entities',
+    note: 'A kind the community defined is made first, drawn from its own declaration, and offered to a pass reading a conversation.',
+    world: 'modelled',
+    address: '/space/garden',
+    observe: ENTITIES,
+  }),
+  c({
+    id: 'entities.vocabulary-change-redraws-status',
+    contract: 'entities',
+    note: 'A state the community names is one a task’s status offers at once.',
+    world: 'vocabulary',
+    address: '/space/garden',
+    observe: ['entities.displays'],
+    action: 'ops.core.createTaskState',
+    args: [{ space: GARDEN, name: 'Shipped', semantic: 'done' }],
+  }),
+
+  // ── workflows ─────────────────────────────────────────────────────────────
+  c({
+    id: 'workflows.listed',
+    contract: 'workflows',
+    note: 'Every workflow the space has, one put away included; the records going through each one not put away, where each stands, and what is waiting on it.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: [
+      'workflows.workflowsAvailable',
+      'workflows.list',
+      'workflows.listLoaded',
+      'workflows.runs',
+      'workflows.byRecord',
+      'workflows.details',
+    ],
+  }),
+  c({
+    id: 'workflows.capabilities',
+    contract: 'workflows',
+    note: 'What the backend holding the space can enforce, and how.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.capabilities'],
+  }),
+  c({
+    id: 'workflows.start',
+    contract: 'workflows',
+    note: 'Starting a record on a workflow puts it at the first step.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.start',
+    args: ['review', T2],
+  }),
+  c({
+    id: 'workflows.move-moved',
+    contract: 'workflows',
+    note: 'A move nothing has to agree to happens, and the call answers that it moved.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.move',
+    args: ['review', T1, 'published'],
+  }),
+  c({
+    id: 'workflows.move-waiting',
+    contract: 'workflows',
+    note: 'A move into a step two people have to agree to waits on the second, and the call answers that it is waiting.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.move',
+    args: ['signoff', T3, 'agreed'],
+  }),
+  c({
+    id: 'workflows.agree-is-move',
+    contract: 'workflows',
+    note: 'Agreeing with a move somebody else asked for is asking for the same move: the second ask makes it happen.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.move',
+    args: ['signoff', T2, 'agreed'],
+  }),
+  c({
+    id: 'workflows.withdraw',
+    contract: 'workflows',
+    note: 'Taking back this person’s own ask leaves nothing waiting on the record.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.withdraw',
+    args: ['signoff', T1],
+  }),
+  c({
+    id: 'workflows.history',
+    contract: 'workflows',
+    note: 'A record’s moves, read when asked for, under its workflow: from where to where, and who agreed.',
+    world: 'workflows',
+    address: '/space/garden',
+    observe: ['workflows.history'],
+    action: 'workflows.loadHistory',
+    args: ['review', T3],
+  }),
+  c({
+    id: 'workflows.task-flow-in-runs',
+    contract: 'workflows',
+    note: 'A task asked into a state two people have to agree to goes through the workflow the host keeps from the space’s states, which is in the runs and the record’s workflows like any other.',
+    world: 'task-flow',
+    address: '/space/garden',
+    observe: ['workflows.runs', 'workflows.byRecord'],
+    action: 'workflows.move',
+    args: [{ $read: ['vocabulary.taskFlow'] }, T1, 'done'],
+  }),
+
+  // ── shell ─────────────────────────────────────────────────────────────────
+  c({
+    id: 'shell.open-settings',
+    contract: 'shell',
+    note: 'Opening the host’s settings puts them above everything.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.openView',
+    args: ['settings'],
+  }),
+  c({
+    id: 'shell.open-own-page',
+    contract: 'shell',
+    note: 'One of the app’s own pages opens by its id.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.openView',
+    args: ['guide--welcome'],
+  }),
+  c({
+    id: 'shell.close-view',
+    contract: 'shell',
+    note: 'Closing the view above everything leaves none.',
+    world: 'app',
+    address: '/space/garden',
+    setup: [{ action: 'shell.openView', args: ['profile'] }],
+    observe: ['shell.activeView'],
+    action: 'shell.closeView',
+    args: [],
+  }),
+  c({
+    id: 'shell.unknown-view-opens-nothing',
+    contract: 'shell',
+    note: 'An id that is neither one of the host’s views nor one of the app’s pages opens nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView'],
+    action: 'shell.openView',
+    args: ['nowhere'],
+  }),
+  c({
+    id: 'shell.space-settings-section',
+    contract: 'shell',
+    note: 'The space’s settings open at a section, about one thing in it.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.spaceSettingsOpen'],
+    action: 'shell.openSpaceSettings',
+    args: ['workflows', 'review'],
+  }),
+  c({
+    id: 'shell.unknown-section-opens-top',
+    contract: 'shell',
+    note: 'A section the host does not have still opens the panel, at its top section.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.spaceSettingsOpen'],
+    action: 'shell.openSpaceSettings',
+    args: ['nowhere'],
+  }),
+  c({
+    id: 'shell.close-space-settings',
+    contract: 'shell',
+    note: 'Closing the space’s settings.',
+    world: 'app',
+    address: '/space/garden',
+    setup: [{ action: 'shell.openSpaceSettings', args: [] }],
+    observe: ['shell.spaceSettingsOpen'],
+    action: 'shell.closeSpaceSettings',
+    args: [],
+  }),
+  c({
+    id: 'shell.open-create-space',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for a new space makes no space and changes nothing a template reads.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'navigation.mySpaces'],
+    action: 'shell.openCreateSpace',
+    args: [],
+  }),
+  c({
+    id: 'shell.open-join-space',
+    contract: 'shell',
+    note: 'Asking for the host’s dialog for joining a space, holding an address, joins nothing.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'navigation.mySpaces'],
+    action: 'shell.openJoinSpace',
+    args: ['neighbourhood://example-meadow'],
+  }),
+  c({
+    id: 'shell.launchers-as-joined',
+    contract: 'shell',
+    note: 'A launcher for each panel a module available here asks one for, then the launchers it declares of its own.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.moduleLaunchers'],
+  }),
+  c({
+    id: 'shell.launch-module',
+    contract: 'shell',
+    note: 'Pressing a panel’s launcher opens the panel, and the launcher says so.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.moduleLaunchers'],
+    action: 'shell.launchModule',
+    args: ['sketch:pad'],
+  }),
+  // ── additions ─────────────────────────────────────────────────────────────
+  c({
+    id: 'navigation.join-asks-first',
+    contract: 'navigation',
+    note: 'A template asking to join a space waits on the host’s prompt; refused, nothing changes and nothing happens.',
+    world: 'declines',
+    address: '/space/garden',
+    observe: [...ADDRESS, 'navigation.spacePath', 'navigation.mySpaces'],
+    action: 'navigation.joinSpace',
+    args: ['inmemory://orchard'],
+  }),
+  c({
+    id: 'navigation.join-agreed',
+    contract: 'navigation',
+    note: 'Agreed to, joining a space the person holds already puts it on screen; going to its pages is the template’s next call.',
+    world: 'accepts',
+    address: '/space/garden',
+    observe: [...ADDRESS, 'navigation.spacePath', 'navigation.mySpaces'],
+    action: 'navigation.joinSpace',
+    args: ['inmemory://orchard'],
+  }),
+  c({
+    id: 'view-state.hold-reaction-order',
+    contract: 'view-state',
+    note: 'An order held for a record’s reactions reads back as held, at once.',
+    address: '/space/garden',
+    observe: ['viewState.reactionOrders'],
+    action: 'viewState.holdReactionOrder',
+    args: ['urn:example:post', ['urn:example:vote', 'urn:example:like']],
+  }),
+  c({
+    id: 'view-state.reaction-orders-leave-with-the-address',
+    contract: 'view-state',
+    note: 'Every held order goes when the address changes: a record looked at again is drawn by use.',
+    address: '/space/garden',
+    setup: [{ action: 'viewState.holdReactionOrder', args: ['urn:example:post', ['urn:example:like']] }],
+    observe: ['viewState.reactionOrders'],
+    action: 'navigation.setParam',
+    args: ['card', 'urn:example:other'],
+  }),
+  c({
+    id: 'identity.mark-read',
+    contract: 'identity',
+    note: 'This person reading a node of the space on screen moves its marker there.',
+    address: '/space/garden',
+    observe: ['identity.readMarkers'],
+    action: 'identity.markRead',
+    args: ['urn:example:garden-plan'],
+  }),
+  c({
+    id: 'identity.update-own-profile',
+    contract: 'identity',
+    note: 'This person changing what they say about themselves changes the fields given and no others.',
+    address: '/space/garden',
+    observe: ['identity.ownProfile'],
+    action: 'identity.updateOwnProfile',
+    args: [{ handle: 'mae.r', bio: 'Keeps bees.' }],
+  }),
+  c({
+    id: 'identity.set-own-profile-image',
+    contract: 'identity',
+    note: 'This person choosing a picture of themselves sets it.',
+    address: '/space/garden',
+    observe: ['identity.ownProfile'],
+    action: 'identity.setOwnProfileImage',
+    args: [
+      'avatar',
+      {
+        $file: {
+          name: 'me.png',
+          type: 'image/png',
+          base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        },
+      },
+    ],
+  }),
+  c({
+    id: 'identity.remove-own-profile-image',
+    contract: 'identity',
+    note: 'This person taking their picture away leaves none.',
+    address: '/space/garden',
+    setup: [
+      {
+        action: 'identity.setOwnProfileImage',
+        args: [
+          'avatar',
+          {
+            $file: {
+              name: 'me.png',
+              type: 'image/png',
+              base64:
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            },
+          },
+        ],
+      },
+    ],
+    observe: ['identity.ownProfile'],
+    action: 'identity.setOwnProfileImage',
+    args: ['avatar', null],
+  }),
+  c({
+    id: 'identity.update-own-location',
+    contract: 'identity',
+    note: 'This person saying where they are.',
+    address: '/space/garden',
+    observe: ['identity.ownProfile'],
+    action: 'identity.updateOwnLocation',
+    args: [{ latitude: 51.5, longitude: -0.12, city: 'London', country: 'United Kingdom' }],
+  }),
+  c({
+    id: 'space-settings.policy',
+    contract: 'space-settings',
+    note: 'The policy of the space on screen as this person reads it: the rules, and the roles they hold.',
+    address: '/space/garden',
+    observe: ['spaceSettings.policy'],
+  }),
+  c({
+    id: 'appearance.brand',
+    contract: 'appearance',
+    note: 'The app in use, as it names and draws itself: which app that is is the host’s, so the case pins what a brand holds.',
+    address: '/space/garden',
+    observe: ['appearance.brand'],
+  }),
+  c({
+    id: 'appearance.theme-mode',
+    contract: 'appearance',
+    note: 'Choosing the dark side of themes, read at once.',
+    world: 'settled',
+    address: '/space/garden',
+    observe: ['appearance.themeMode'],
+    action: 'appearance.setThemeMode',
+    args: ['dark'],
   }),
 ];
 

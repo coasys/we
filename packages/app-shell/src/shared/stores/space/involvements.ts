@@ -1,6 +1,6 @@
 /**
- * Joining a record's roster, and what is drawn ahead of the data forgotten with the space. Part of
- * `SpaceStore` — see `../SpaceStore.ts`.
+ * What is drawn ahead of the data, forgotten with the space, and the reaction orders held on a press.
+ * Part of `SpaceStore` — see `../SpaceStore.ts`.
  *
  * The kinds of involvement a space names are the vocabulary part's (`./vocabulary.ts`), read live
  * with its task states. The involvements and reactions themselves are not held at all — they change
@@ -10,20 +10,19 @@
  * `core.withdrawSignal`, which the host draws before they land. What is drawn is a promise about the
  * space on screen, so it is dropped when that changes.
  */
-import { CollectionBlock } from '@we/entities';
-
-import { selfDids } from '../../personProfile';
 import type { SignalOrder } from '../../signalOrder';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
 
 export interface SpaceInvolvementsDeps extends SpaceContext {
-  /** The order each record's reactions settled into — the app's one, forgotten with the space. */
-  signalOrder: Pick<SignalOrder, 'reset'>;
+  /** The order each record's reactions were held in on a press — the app's one. */
+  signalOrder: SignalOrder;
+  /** The address, whose every change empties those orders. */
+  routeStore: { currentPath: () => string; params: () => Record<string, string> };
 }
 
 export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
-  const { reactivity, toasts, sessionStore: session, datasetStore, signalOrder } = deps;
+  const { reactivity, sessionStore: session, datasetStore, signalOrder } = deps;
   const { effect, untrack } = reactivity;
 
   /*
@@ -37,41 +36,23 @@ export function createSpaceInvolvements(deps: SpaceInvolvementsDeps) {
     untrack(() => {
       // A write drawn before it landed is a promise about the screen being left.
       deps.operations.predictions.clear();
-      // The order a record's reactions settled into is a promise about the same screen. See
+      // The order a record's reactions were held in is a promise about the same screen. See
       // `signalOrder`.
       signalOrder.reset();
     });
   });
 
-  /**
-   * Join or leave a node's participant roster — an event RSVP, a document's co-editor list.
-   *
-   * **Writes only this agent's own entry, ever.** That is not a convenience, it is what keeps
-   * `participants` conflict-free: it is a relation with no way to refuse a duplicate, so it behaves
-   * as a set exactly as long as each agent writes itself and nobody else. A caller that appended
-   * every member it could see is what turned the transcribe module's roster into a multiset that
-   * grew each session — see the note on `WeNode.participants`.
-   *
-   * No read-modify-write for the same reason: `addParticipants` and `removeParticipants` are single
-   * relation writes, so two agents RSVPing at the same moment cannot drop each other.
-   */
-  async function setAttending(nodeId: string, attending: boolean): Promise<void> {
-    const p = datasetStore.currentDataset()?.handle;
-    const me = session.me()?.did;
-    if (!p || !nodeId || !me) return;
-    try {
-      const node = await CollectionBlock.findOne(p, { where: { id: nodeId } });
-      if (!node) return;
-      if (attending) await node.addParticipants(me);
-      // Leaving takes off the entry each of my devices made, or the one from my laptop keeps me going.
-      else for (const did of selfDids(session.me()?.dids ?? me)) await node.removeParticipants(did);
-    } catch (error) {
-      console.error('SpaceStore: could not update attendance', error);
-      toasts.error('Could not update your RSVP');
-    }
-  }
+  // And per address: another card selected, another page, is a record looked at again, drawn by use.
+  effect(() => {
+    void deps.routeStore.currentPath();
+    void deps.routeStore.params();
+    untrack(() => signalOrder.reset());
+  });
 
-  const members: Pick<SpaceStore, 'setAttending'> = { setAttending };
+  const members: Pick<SpaceStore, 'reactionOrders' | 'holdReactionOrder'> = {
+    reactionOrders: signalOrder.orders,
+    holdReactionOrder: signalOrder.hold,
+  };
 
   return { members };
 }

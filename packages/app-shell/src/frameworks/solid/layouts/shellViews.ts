@@ -30,7 +30,7 @@ export type ShellViewEntry = {
 
 /** Views held in the main bundle. Ordinary chrome — every build can open all of them. */
 const shellViews: Record<string, ShellViewEntry> = {
-  'landing-page': { schema: landingPageTemplate },
+  about: { schema: landingPageTemplate },
   marketplace: { schema: marketplaceTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },
@@ -61,7 +61,7 @@ export interface BundlePages {
 /**
  * Look up a view by id.
  *
- * A bundle's page answers first, by its own id or — for `landing-page` — as the brand's About page,
+ * A bundle's page answers first, by its own id or — for `about` — as the brand's About page,
  * so every way the host offers "About" opens the app's own where it has one. Its id always carries
  * the bundle's (`coasys--about`), so it can never take one of the host's views.
  *
@@ -71,7 +71,7 @@ export interface BundlePages {
  * path becomes asynchronous.
  */
 export function resolveShellView(id: string, bundles: BundlePages = {}): Accessor<ShellViewEntry | undefined> | null {
-  const page = bundles.page?.(id === 'landing-page' && bundles.aboutPage ? bundles.aboutPage : id);
+  const page = bundles.page?.(id === 'about' && bundles.aboutPage ? bundles.aboutPage : id);
   if (page) return () => ({ schema: page, page: true });
   const eager = shellViews[id];
   if (eager) return () => eager;

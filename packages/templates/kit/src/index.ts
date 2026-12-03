@@ -63,6 +63,9 @@ export {
   withoutHiddenSuggestions,
 } from './we/suggestions.ts';
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
+export { BRAND_NAME } from './we/brand.ts';
+export { holdThenReact, REACTION_ORDER, REACTIONS_BY_USE } from './we/reactionOrder.ts';
+export { GENERATED_BY } from './we/generatedBy.ts';
 export { modelMark } from './we/modelMark.ts';
 export { moveTaskMenu, PENDING, SPACE_BOARD_ARGS, taskBoard, taskBoardLoading, taskCard } from './we/taskBoard.ts';
 export type { CardSelection, TaskBoardOptions, TaskCardOptions } from './we/taskBoard.ts';
@@ -74,7 +77,15 @@ export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
 export { profileEditor, profilePage } from './we/profile.ts';
-export { FLOWS_LOCALS, workflowsPage, workflowsSection } from './we/workflows.ts';
+export {
+  ADDRESS_FLOW,
+  type FlowChoice,
+  FLOWS_LOCALS,
+  LOCAL_FLOW,
+  workflowsPage,
+  workflowsSection,
+} from './we/workflows.ts';
+export { WORKFLOW, WORKFLOW_HISTORY } from './we/workflowView.ts';
 export {
   canvasEditing,
   CANVAS_CARDS_PER_KIND,

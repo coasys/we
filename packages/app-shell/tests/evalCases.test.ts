@@ -95,9 +95,10 @@ describe('each eval case', () => {
     });
 
     it('passes, and validates, when done by hand', () => {
-      const solved = evalCase.solve(startingTemplate(evalCase.template));
+      const start = startingTemplate(evalCase.template);
+      const solved = evalCase.solve(start);
       expect(evalCase.check(solved)).toBe(true);
-      expect(validationErrors(solved, context)).toEqual([]);
+      expect(validationErrors(solved, context, start)).toEqual([]);
     });
 
     /*
@@ -121,10 +122,11 @@ describe('each eval case', () => {
       is the step between, asserted on its own, so a fault there cannot be read as a result.
     */
     it('survives the compaction the harness sends through', () => {
-      const solved = evalCase.solve(startingTemplate(evalCase.template));
+      const start = startingTemplate(evalCase.template);
+      const solved = evalCase.solve(start);
       const roundTripped = expandDefinitions(compactDefinitions(structuredClone(solved)).schema);
       expect(evalCase.check(roundTripped as typeof solved)).toBe(true);
-      expect(validationErrors(roundTripped, context)).toEqual([]);
+      expect(validationErrors(roundTripped, context, start)).toEqual([]);
     });
   });
 });

@@ -75,7 +75,7 @@ describe('a space switch', () => {
 
     const spaceStore = host.stores.spaceStore as unknown as {
       taskStates: () => { slug: string }[];
-      taskStatesLoaded: () => boolean;
+      vocabularyLoaded: () => boolean;
     };
     const slugs = () => spaceStore.taskStates().map((state) => state.slug);
     await vi.waitFor(() => expect(host.untrack(slugs)).toEqual(['todo', 'done']));

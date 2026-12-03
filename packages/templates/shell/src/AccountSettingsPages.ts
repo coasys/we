@@ -111,8 +111,8 @@ const avatar: SchemaNode = {
     uploadLabel: 'Add photo',
     editLabel: 'Change photo',
     fontSize: '200',
-    onImageChange: { $invoke: 'profileStore.updateProfileImage', args: ['avatar', { $: 'arg' }] },
-    onImageRemove: { $invoke: 'profileStore.clearProfileImage', args: ['avatar'] },
+    onImageChange: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', { $: 'arg' }] },
+    onImageRemove: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', null] },
   },
 };
 

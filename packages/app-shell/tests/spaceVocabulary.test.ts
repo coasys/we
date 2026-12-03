@@ -92,7 +92,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await TaskState.create(handle, { name: 'To do', slug: 'todo', semantic: 'open' });
     await enter(built, 'ds-a');
     const { members } = built.vocabulary;
-    expect(members.taskStatesLoaded()).toBe(true);
+    expect(members.vocabularyLoaded()).toBe(true);
     expect(members.taskStates().map((s) => [s.slug, s.name])).toEqual([
       ['todo', 'To do'],
       ['done', 'Done'],
@@ -112,7 +112,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(built.vocabulary.members.taskStates().map((s) => s.slug)).toEqual(['blocked']);
     await enter(built, 'ds-b');
     expect(built.vocabulary.members.taskStates()).toEqual([]);
-    expect(built.vocabulary.members.taskStatesLoaded()).toBe(true);
+    expect(built.vocabulary.members.vocabularyLoaded()).toBe(true);
   });
 
   it('names a state in the space it is invoked in, reads the states again, and refuses a name it has', async () => {
@@ -175,7 +175,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     try {
       await enter(built, 'ds-a');
       expect(built.vocabulary.vocabularyLoaded()).toBe(false);
-      expect(built.vocabulary.members.taskStatesLoaded()).toBe(false);
+      expect(built.vocabulary.members.vocabularyLoaded()).toBe(false);
       // Never what the states would be in without the order, which would then move.
       expect(built.vocabulary.members.taskStates()).toEqual([]);
       open();
@@ -207,19 +207,19 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   it('reads the kinds per space, offers the ones in use, and names a new one', async () => {
     const { h, vocabulary } = await build();
-    expect(vocabulary.members.involvementTypesLoaded()).toBe(true);
-    expect(vocabulary.members.involvementTypes()).toEqual([]);
+    expect(vocabulary.members.vocabularyLoaded()).toBe(true);
+    expect(vocabulary.members.involvementKinds()).toEqual([]);
     h.datasets.show('ds-a');
     await flush();
-    expect(vocabulary.members.involvementTypesLoaded()).toBe(true);
+    expect(vocabulary.members.vocabularyLoaded()).toBe(true);
     await h.ctx.runCore('createInvolvementType', { name: 'Shepherd', semantic: 'responsible' });
     await h.ctx.runCore('createInvolvementType', { name: 'Reviewer', semantic: 'reviewing' });
-    expect(vocabulary.members.involvementTypes().map((kind) => kind.slug)).toEqual(['shepherd', 'reviewer']);
+    expect(vocabulary.members.involvementKinds().map((kind) => kind.slug)).toEqual(['shepherd', 'reviewer']);
     await h.ctx.runCore('setInvolvementTypeRetired', { slug: 'reviewer', retired: true });
-    expect(vocabulary.members.offeredInvolvementTypes().map((kind) => kind.slug)).toEqual(['shepherd']);
+    expect(vocabulary.members.offeredInvolvementKinds().map((kind) => kind.slug)).toEqual(['shepherd']);
     h.datasets.show('ds-b');
     await flush();
-    expect(vocabulary.members.involvementTypes()).toEqual([]);
+    expect(vocabulary.members.involvementKinds()).toEqual([]);
   });
 
   it('changes a kind it has and keeps its slug, and refuses a second of one name', async () => {
@@ -233,13 +233,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       semantic: 'reviewing',
       appliesTo: ['TaskBlock', 'EventBlock'],
     });
-    expect(vocabulary.members.involvementTypes()).toMatchObject([
+    expect(vocabulary.members.involvementKinds()).toMatchObject([
       { slug: 'shepherd', name: 'Steward', semantic: 'reviewing', appliesTo: ['TaskBlock', 'EventBlock'] },
     ]);
     await expect(h.ctx.runCore('createInvolvementType', { name: 'Shepherd' })).rejects.toMatchObject({
       code: 'slugTaken',
     });
-    expect(vocabulary.members.involvementTypes()).toHaveLength(1);
+    expect(vocabulary.members.involvementKinds()).toHaveLength(1);
   });
   // What moving into a state asks for is whoever administers the space's to change (`core.updateTaskState`).
   const administer = async (built: Built) =>

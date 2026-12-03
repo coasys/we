@@ -5,7 +5,7 @@
  * Hand-maintained, except the function library, which is generated from the registry so the
  * documented set and the callable set are one list.
  */
-import type { SourceEntry } from '../types.js';
+import type { CatalogFunction, FunctionCatalog } from '@we/schema-shared';
 
 /** What the reference needs of a library function — `FunctionSpec` less its implementation. */
 export interface FunctionDoc {
@@ -22,17 +22,26 @@ const CATEGORY_LABELS: Record<string, string> = {
   number: 'Numbers',
   object: 'Objects',
   form: 'Form state',
+  display: 'Display',
 };
 
+/** A catalog function as one line of the reference: its call, what it does, its options, an example. */
+export function formatCatalogFunction(fn: CatalogFunction): string {
+  const options = fn.options
+    .map((option) => `${option.name}${option.optional ? '?' : ''} (${option.type}) — ${option.doc.replace(/\.$/, '')}`)
+    .join('; ');
+  return `${fn.name}(options) — ${fn.doc} Answers ${fn.answers}. Options: ${options}  e.g. ${fn.example}`;
+}
+
 /**
- * The function library as the reference lists it, then the host's own functions.
+ * The function library as the reference lists it, then the function catalogs.
  *
- * Grouped by category, one line each with the signature, the sentence and an example. The host's
- * functions come last under their own heading so a reader knows which names are the language's and
- * which are this deployment's — a template written against a host function is portable only to a
- * host that provides it.
+ * Grouped by category, one line each with the signature, the sentence and an example. The catalogs
+ * come last under their own heading so a reader knows which names are the language's and which a
+ * host lends — a template calling one is portable only to a host providing that catalog, which is
+ * what `requires.functions` says.
  */
-export function formatFunctionLibrary(library: FunctionDoc[], sources: SourceEntry[]): string {
+export function formatFunctionLibrary(library: FunctionDoc[], catalogs: readonly FunctionCatalog[]): string {
   const lines: string[] = [];
   for (const category of Object.keys(CATEGORY_LABELS)) {
     const entries = library.filter((fn) => fn.category === category);
@@ -42,16 +51,20 @@ export function formatFunctionLibrary(library: FunctionDoc[], sources: SourceEnt
       lines.push(`    ${fn.name}(${fn.params.join(', ')}) — ${fn.doc}  e.g. ${fn.example}`);
     }
   }
-  lines.push('  Host functions (this deployment registers them):');
-  if (!sources.length) lines.push('    (none)');
-  for (const source of sources) {
-    lines.push(`    ${source.name}(${source.params.join(', ')}) — ${source.doc}  e.g. ${source.example}`);
+  lines.push(
+    '  Host functions, in catalogs. A catalog id appears only in meta.requires.functions and is never',
+    '  written in an expression: every function is called by its own name, calendarMonth(…), never',
+    '  calendar.calendarMonth(…). A template that writes requires lists every catalog it calls there.',
+  );
+  for (const catalog of catalogs) {
+    lines.push(`  Catalog ${catalog.id}, version ${catalog.version} — ${catalog.description}`);
+    for (const fn of catalog.functions) lines.push(`    ${formatCatalogFunction(fn)}`);
   }
   return lines.join('\n');
 }
 
-export function schemaOperators(library: FunctionDoc[], sources: SourceEntry[]): string {
-  const FUNCTIONS = formatFunctionLibrary(library, sources);
+export function schemaOperators(library: FunctionDoc[], catalogs: readonly FunctionCatalog[]): string {
+  const FUNCTIONS = formatFunctionLibrary(library, catalogs);
   return `
 ## Schema Structure
 
@@ -76,22 +89,32 @@ The ROOT node carries two more, and both are required:
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
   keys: role: 'view' for a section rather than a shell (absent means shell; 'page' is an app's own
-  page, which only a bundle brings and which opens with shellStore.openShellView), themeId for a theme the
+  page, which only a bundle brings and which opens with shell.openView), themeId for a theme the
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the shell pins over the content. A root node without meta is refused.
 
-- meta.requires: { contracts?, modules?, optionalModules? } — what the template needs of a host.
-  Every module it names (modules.<id>.…, a module's $part, a panel placing one) goes in one of the two
+- meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules? } — what the template needs of
+  a host. Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
+  function it lends, such as pollsTally(…)) goes in one of the two
   module lists; once requires is written, a module in neither is an error. modules is for what it
   cannot work without: installing it where one is absent is refused, and that module cannot be
   turned off while the template is on screen. optionalModules is for a module it uses where present
   and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
   install or keeps the module on.
   contracts lists, by id, the host contracts whose members it names (navigation, view-state,
-  layout, presence, identity, space-settings, appearance). Writing contracts declares the template
-  portable — it runs on any host with those contracts and modules — so a contract it names and does not
-  list is an error, and every store member only WE has (spaceStore.…, recordStore.…) is warned about.
-  contracts: [] is a template that needs only records, $query and ops. Leave requires out for a
+  layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, shell).
+  Writing contracts declares the template portable — it runs on any host with those contracts and
+  modules — so a contract it names and lists in neither contracts nor optionalContracts is an error,
+  and so is every use of a store member only WE has (spaceStore.…, recordStore.…): write the
+  contract member, a $query, record.* or an op instead. A module listed in modules must be one the
+  deployment ships, and a modules.<id>.<member> must be one the module makes public.
+  optionalContracts is for a contract it uses where a host provides it and does without elsewhere —
+  shell, which only a host drawing app chrome provides, is the usual one. A contract's namespace read
+  whole is true where the host provides it and no value where it does not, so gate those parts on it:
+  { "type": "$if", "props": { "condition": { "$": "shell" }, "then": <the button opening shell.openSpaceSettings> } }.
+  contracts: [] is a template that needs only records, $query and ops. functions lists, by id, the
+  function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
+  or functions is written, a catalog it calls and does not list is an error. Leave requires out for a
   template written for WE alone.
 
 ## Shapes the template says once: $defs and $ref
@@ -222,7 +245,7 @@ them in.
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
 posting. The refusal arrives at the handler's onError with the reason as result.message, and the person
 is told in a toast either way. To hide a control the viewer may not use, ask can():
-{ "$": "can({ policy: spaceStore.policy, action: 'CollectionBlock.delete', record: post })" }
+{ "$": "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })" }
 Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
 
 Expressions:
@@ -244,7 +267,7 @@ References — what a name starts from:
 A plain string in an expression is ALWAYS a literal: 'item.name' is five words, item.name is a read.
 A plain string in a PROP or in children is text too: "$item.name" renders those ten characters. A
 reference is always written { "$": "item.name" }; the validator rejects the old string spelling.
-A store's actions are unreachable — spaceStore.markRead reads as nothing; only $invoke calls.
+An action is unreachable in an expression — identity.markRead reads as nothing; only $invoke calls.
 
 Operators, in JavaScript's spelling and precedence:
   == !=                          strict equality
@@ -379,7 +402,7 @@ Rules:
 - The validator reports every mistake with a column: an unknown name (with "did you mean"), an unknown
   store member, an undeclared local, an unknown function, a wrong argument count, prototype access.
 - No new value operators will be added and no new syntax. Computation the library lacks is a function
-  the host registers, catalogued under "Host functions" above.
+  a host lends, in one of the catalogs under "Host functions" above, or one a module lends.
 
 Query (data retrieval):
 { "$query": { "entity": "EntityName", "where": { "field": "value" }, "limit": 10, "order": { "field": "asc" } } }
@@ -407,14 +430,14 @@ the template was not written for. Put the query inside an $each over a list of m
 the row:
 {
   "type": "$each",
-  "props": { "items": { "$": "shapeStore.interpretationCandidates" }, "as": "target" },
+  "props": { "items": { "$": "entities.interpretable" }, "as": "target" },
   "children": [{
     "type": "Column",
     "$queries": { "found": { "entity": { "$": "target" }, "order": { "createdAt": "asc" } } },
     "children": ["…one group per model, each with its own subscription…"]
   }]
 }
-Pair it with recordStore.displays[target] to draw the rows, and the group renders a model a
+Pair it with entities.displays[target] to draw the rows, and the group renders a model a
 community defined this morning with no template change (see "A record of any type" in Common Patterns).
 USE A LITERAL WHEREVER THE TYPE IS KNOWN. The validator cannot check a name it only sees at
 runtime, so a typo fails as a silently empty list rather than as an error — and a name that has not
@@ -429,7 +452,7 @@ are on this canvas", or anything whose total or emptiness you need to read above
 {
   "$queries": {
     "produced": {
-      "entity": { "$": "shapeStore.interpretationCandidates" },
+      "entity": { "$": "entities.interpretable" },
       "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "local.callId" } },
       "order": { "createdAt": "desc" },
       "limit": 50
@@ -437,7 +460,7 @@ are on this canvas", or anything whose total or emptiness you need to read above
   }
 }
 - Every row carries the entity it came from as __subjectClass — { "$": "row.__subjectClass" } — the
-  same key a polymorphic include already sets, so recordStore.displays[row.__subjectClass] draws it.
+  same key a polymorphic include already sets, so entities.displays[row.__subjectClass] draws it.
 - order and limit apply to the WHOLE list, not to each entity. offset is refused.
 - A record two entities both answer with (an abstract model and a concrete one) is listed once, as
   the first entity in the list.
@@ -603,7 +626,7 @@ the call's children; a comment on a post is in the post's thread, not the channe
 said is derived — its thread's subject, and the container that subject is part of. So everything
 said in a room is its children PLUS THEIR THREADS: read the children with
   "include": { "thread": true }
-and draw each row's thread beside it (threadLines does this for a transcript or a feed). Children
+and draw each row's thread beside it (transcribeThreadLines does this for a transcript). Children
 alone are the top-level items, with no filter needed. The same three links — child, response,
 thread — hold for a single chat feed and for a forum of channels; only the arrangement differs.
 

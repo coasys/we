@@ -49,7 +49,7 @@ import type { DatasetProxy } from '@we/entities';
 import { getEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
-import type { TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import {
   EDIT_SURFACE_ATTR,
   expandViewRoutes,
@@ -63,7 +63,7 @@ import {
 import type { OwnerRef, VisualEditorContextValue } from '@we/schema-solid';
 import { RenderSchema, VisualEditorProvider } from '@we/schema-solid';
 import { RECORD_ROUTE_PATH, recordPage } from '@we/template-views';
-import { createEffect, createMemo, createSignal, getOwner, onCleanup, onMount, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, onCleanup, onMount, Show, untrack } from 'solid-js';
 
 import { createCollabSession } from '../collab/collabSession';
 import { EdgeLanes } from '../components/EdgeLanes';
@@ -72,7 +72,7 @@ import { PanelHost } from '../components/PanelHost';
 import { registerRecordGhost } from '../drag/recordGhost';
 import { PersistentAppFrames } from '../layouts/PersistentAppFrames';
 import { TemplateLayout } from '../layouts/TemplateLayout';
-import { appFrame, declareAppEdges, declareAppFrame, signalOrder, taskWorkflowLive } from '../stores/hostState';
+import { appFrame, declareAppEdges, declareAppFrame } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
 import { buildRoutes } from '../utils/buildRoutes';
 import { usePlatform } from './PlatformProvider';
@@ -599,78 +599,27 @@ export default function TemplateProvider() {
     than a memo, because a source is a pure function and there is nothing here to react to.
   */
   /*
-    The host's own functions, then the ones registered modules lend — `contributes.functions`. A
-    module may not shadow a host function: the host's vocabulary is what every template was written
-    against, and a module redefining `calendarMonth` would change every calendar at once. Reported,
-    since a silently ignored contribution is the failure this codebase most often meets.
+    The catalog functions, then the ones registered modules lend — `contributes.functions`. A module
+    may not shadow a catalog function: the catalogs are what every template was written against, and
+    a module redefining `calendarMonth` would change every calendar at once. A module's names carry
+    its id (`lintModule`), so this is a backstop; reported, since a silently ignored contribution is
+    the failure this codebase most often meets.
   */
   // Who each DID speaks for, which every function is lent: a template has no value that says it.
   const functionHost = { personOf: profileStore.personOf };
   const hostSources = hostSourceBag(functionHost);
   const moduleSources: Record<string, (options: unknown) => unknown> = {};
   for (const fn of moduleRegistry.functions()) {
-    if (fn.name in hostSources) {
-      console.warn(`module "${fn.moduleId}" function "${fn.name}" would shadow a host function and was not registered`);
+    if (fn.name in hostSources || fn.name in moduleSources) {
+      console.warn(
+        `module "${fn.moduleId}" function "${fn.name}" would shadow another function and was not registered`,
+      );
       continue;
     }
     const call = fn.fn as (options: unknown, host: typeof functionHost) => unknown;
     moduleSources[fn.name] = (options: unknown) => call(options, functionHost);
   }
-  const sources = { ...hostSources, ...moduleSources };
-  const arrangedBoardSource = sources.arrangedBoard;
-  stores.$sources = {
-    ...sources,
-    // Where the space's states ask for agreement, a card is where its run is. See `taskWorkflow.ts`.
-    arrangedBoard: (options: unknown) => arrangedBoardSource({ ...(options ?? {}), workflow: taskWorkflowLive.view() }),
-    /*
-      The order a record's reactions are drawn in, settled once and then held.
-
-      Here rather than in the fragment, because the fragment cannot hold anything: a reaction
-      surface sits inside an `$each` over a query, a subscription answers with fresh objects, and
-      Solid's keyed `<For>` therefore remounts the row — taking any `$localState` initial with it.
-      Writing a reaction re-runs the query that feeds the row you wrote it on, so a snapshot taken
-      at mount was re-taken on exactly the events it was meant to be stable across.
-
-      `of` is the record. Without one there is nothing to key on and the live order is the answer,
-      which is right for a caller that is not drawing a particular record's reactions.
-    */
-    signalTypesByUse: (options: unknown) => {
-      const given = (options ?? {}) as { of?: unknown; limit?: unknown };
-      if (typeof given.of !== 'string') return sources.signalTypesByUse(given);
-
-      /*
-        The WHOLE order is settled, and the limit applied after.
-
-        A compact row asks for four; storing those four as the order would throw away where
-        everything else stood, so opening the sheet — which asks for all of them — would settle a
-        fresh order for the tail every time it opened.
-      */
-      const all = sources.signalTypesByUse({
-        ...given,
-        limit: undefined,
-        order: signalOrder.held(given.of),
-      }) as unknown[];
-      const record = given.of;
-      signalOrder.settle(
-        record,
-        all.map((type) => (type as { id?: unknown }).id).filter((id): id is string => typeof id === 'string'),
-      );
-      /*
-        The order lives exactly as long as this drawing does.
-
-        Held for the session instead, selecting another card and coming back showed the first card's
-        order from minutes ago, with a reaction since given sitting halfway down a list that claims
-        to be sorted by use. Released when the owner goes away, it still survives the remount a
-        subscription causes — that disposes and rebuilds inside one batch, so the order is asked for
-        again before the deferred release fires — and is forgotten once the reader has moved on.
-
-        Only where there is an owner to hang it on: a source called outside a reactive computation
-        has nothing to be cleaned up with, and `onCleanup` there warns and does nothing.
-      */
-      if (getOwner()) onCleanup(() => signalOrder.release(record));
-      return typeof given.limit === 'number' && given.limit >= 0 ? all.slice(0, given.limit) : all;
-    },
-  };
+  stores.$sources = { ...hostSources, ...moduleSources };
 
   const BINDING_KEYS = [
     '$getEntity',
@@ -799,7 +748,10 @@ export default function TemplateProvider() {
     template, an installed app, its sign-in screen, in the host's own words.
   */
   const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
-  const strangerBag = (grants: readonly CapabilityGroup[]) => buildStrangerBag(stores, grants, confirmDestructive);
+  // And before a space a stranger's template asks to join: joining shares who the person is.
+  const confirmJoin = (link: string) => shellStore.requestJoin(link);
+  const strangerBag = (grants: readonly CapabilityGroup[]) =>
+    buildStrangerBag(stores, grants, { destructive: confirmDestructive, join: confirmJoin });
 
   const templateBag = strangerBag(SPACE_TIER);
   onCleanup(() => dropPreviews(templateBag));
@@ -1045,7 +997,7 @@ export default function TemplateProvider() {
               // The dataset id, never the route segment: for a shared space the segment is the
               // neighbourhood CID, and the settings page keys off the dataset id.
               onClick: {
-                $invoke: 'shellStore.openShellView',
+                $invoke: 'shell.openView',
                 args: ['settings', { $: "'/spaces/space?id=' + datasetStore.currentDataset.id" }],
               },
             },
@@ -1131,6 +1083,36 @@ export default function TemplateProvider() {
     children: [{ type: 'we-animated-icon', props: { name: 'spinner', size: 'md' } }],
   };
   const CHOOSING_SPACE_TEMPLATE = 'choosing-space-template';
+
+  /*
+    The space gate: what stands in place of the space's routes while the space at the address cannot
+    be drawn — one this person has not joined, or a dataset another app made that is not a WE space
+    (`spaceStore.spaceGate`, by the rule in `spaceGateFor`). In place of, not over: the router is
+    keyed on it, so while it stands no space template is mounted and no `$query` of one is asked of a
+    dataset that is not there or not WE's.
+
+    The app's own gate where the app in use brings one, drawn with the app's bag; otherwise the slot's
+    (WE's, or the seed's) with the chrome bag. Either places WE's parts for the two cases, which draw
+    with WE's own grants. Nothing at all while neither case is settled.
+  */
+  const SPACE_GATE = 'space-gate';
+  const gated = () => spaceStore.spaceGate() !== null;
+  const gateSettled = createMemo(() => {
+    const kind = spaceStore.spaceGate();
+    return kind === 'join' || kind === 'initialize';
+  });
+  const spaceGateView = createMemo<{ node: SchemaNode; stores: Stores } | null>(() => {
+    if (!gateSettled()) return null;
+    const own = templateStore.appSpaceGate();
+    slotVersion();
+    const written = own ?? slotRegistry.nodeOf('core:spaceGate');
+    if (!written) return null;
+    const expanded = resolveParts(written);
+    const node = Array.isArray(expanded)
+      ? { type: 'Column', props: { styles: { display: 'contents' } }, children: expanded }
+      : expanded;
+    return { node, stores: own ? appBag() : chromeBag };
+  });
 
   /** The space on screen is waiting for its own record. */
   const loadingSpaceData = () => {
@@ -1240,6 +1222,8 @@ export default function TemplateProvider() {
    * Sorted, because the table is a set of paths and the router matches rather than scans.
    */
   const routeKey = createMemo(() => {
+    // First: while the gate stands, nothing of the space's template is mounted, whatever else holds.
+    if (gated()) return SPACE_GATE;
     // Its own key, so the router remounts against the real routes once the data is here — reading
     // the address as it stands, which is the link that brought somebody in.
     if (loadingSpaceData()) return LOADING_SPACE_DATA;
@@ -1391,7 +1375,8 @@ export default function TemplateProvider() {
   */
   let landedTemplate: string | undefined;
   createEffect(() => {
-    if (routeKey() === LOADING_SPACE_DATA || routeKey() === CHOOSING_SPACE_TEMPLATE) return;
+    if (routeKey() === LOADING_SPACE_DATA || routeKey() === CHOOSING_SPACE_TEMPLATE || routeKey() === SPACE_GATE)
+      return;
     const id = templateSchema.id || 'empty';
     const previous = landedTemplate;
     landedTemplate = id;
@@ -1414,7 +1399,7 @@ export default function TemplateProvider() {
 
   // TemplateLayout receives stores via closure — SolidJS Router requires `root` to be
   // a component type, so we wrap it to pass stores through.
-  const Layout = (props: { children?: unknown }) => {
+  const Layout = (props: { children?: unknown; gate?: boolean }) => {
     /*
       Read once: the router's children build its route outlet on every read, so reading them again
       would mount a second copy of the routes. And read late — where the template's root draws its
@@ -1427,12 +1412,16 @@ export default function TemplateProvider() {
       chromeStores: chromeBag,
       pageTier,
       hostStores: stores,
+      ...(props.gate ? { gate: spaceGateView } : {}),
       get children() {
         outlet ??= { value: untrack(() => props.children) };
         return outlet.value as never;
       },
     });
   };
+
+  // The same layout with the space gate in the template's place — see `spaceGateView`.
+  const GateLayout = (props: { children?: unknown }) => Layout({ ...props, gate: true });
 
   // Visual editor context — lives here (above the Router) so context is available to all
   /**
@@ -1590,8 +1579,8 @@ export default function TemplateProvider() {
         invoker: () => sessionStore.me()?.did,
         policy: () => spaceStore.policy(),
         taskStates: () => spaceStore.taskStates(),
-        taskWorkflowEnabled: () => spaceStore.taskWorkflowEnabled(),
-        moveRecord: (workflow, record, move) => workflowStore.moveRecord(workflow, record, move),
+        taskFlow: () => spaceStore.taskFlow(),
+        move: (workflow, record, to) => workflowStore.move(workflow, record, to),
         toasts: toastService,
       })}
     >
@@ -1626,8 +1615,10 @@ export default function TemplateProvider() {
            deliberate acts, and a router whose route table changed underneath it is worse. */}
             <Show when={routeKey()} keyed>
               {(key) => (
-                <Router root={Layout}>
-                  {key === LOADING_SPACE_DATA ? (
+                <Router root={key === SPACE_GATE ? GateLayout : Layout}>
+                  {key === SPACE_GATE ? (
+                    <Route path="*" component={() => null} />
+                  ) : key === LOADING_SPACE_DATA ? (
                     <Route
                       path="*"
                       component={() => RenderSchema({ node: loadingSpaceDataNode, stores: templateBag, registry })}

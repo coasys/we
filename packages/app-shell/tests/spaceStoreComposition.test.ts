@@ -17,7 +17,6 @@ import {
   type SpaceStoreParts,
 } from '../src/shared/stores/SpaceStore';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
-import { createTaskWorkflowLive } from '../src/shared/taskWorkflowLive';
 import { reactivityPorts } from './support/engines';
 import { testOperations } from './support/operations';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
@@ -83,13 +82,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         },
         shapeStore: {
           addRecordTypes: () => Promise.resolve([]),
-          interpretationCandidates: () => [],
-          interpretationCandidatesLoaded: () => true,
           interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
         } as never,
+        recordStore: { interpretable: () => [], entitiesLoaded: () => true },
         shellStore: {
-          activeShellView: () => null,
-          closeShellView: () => {},
+          activeView: () => '',
+          closeView: () => {},
           dockGeometry: () => ({}),
           revealDock: () => {},
           toggleModulePanel: () => {},
@@ -103,8 +101,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           defaultTemplateId: () => '',
         } as never,
         host: {
-          signalOrder: { reset: () => {} },
-          taskWorkflowLive: createTaskWorkflowLive(reactivity.signal),
+          signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} },
         },
       }));
       // As `composeStores` hands it over.
@@ -123,11 +120,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       'autoInterpret',
       'roles',
       'taskStates',
-      'involvementTypes',
+      'involvementKinds',
       'unreadNodeIds',
       'members',
       'spaceList',
-      'exportCallTranscript',
+      'exportInterpretationLog',
     ] as const) {
       expect(store[member], member).toBeTypeOf('function');
     }
@@ -140,7 +137,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(lends.appearance.spaces().map((space) => space.uuid)).toEqual(['ds-a']);
     expect(Array.isArray(lends.installedModules())).toBe(true);
     for (const lent of [
-      lends.spaceGate,
+      lends.datasetOnScreen,
       lends.moduleGate,
       lends.vocabularies,
       lends.moduleSettings,
@@ -160,7 +157,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(parts.extraction.moduleHostServices.interpretationTargets).toBeTypeOf('function');
     expect(parts.extraction.interpretationEnroller).toBeTypeOf('function');
     expect(store.autoInterpret).toBe(parts.extraction.members.autoInterpret);
-    expect(store.setWorkflowArchived).toBe(parts.taskWorkflow.members.setWorkflowArchived);
     expect(parts.taskWorkflow.archivedWorkflows).toBe(store.archivedWorkflows);
   });
 
@@ -181,8 +177,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     expect(store.currentSpace()?.uuid).toBe('ds-a');
     expect(store.rolesLoaded()).toBe(true);
-    expect(store.taskStatesLoaded()).toBe(true);
-    expect(store.involvementTypesLoaded()).toBe(true);
+    expect(store.vocabularyLoaded()).toBe(true);
     expect(store.policy().loaded).toBe(true);
   });
 });

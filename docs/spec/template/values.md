@@ -130,7 +130,7 @@ field. The readers are functions in the template's library:
 ---
 
 Implemented by: [`validation.ts`](../../../packages/schema-system/shared/src/validation.ts)
-(`validateField`), [`formFunctions.ts`](../../../packages/schema-system/shared/src/formFunctions.ts),
+(`validateField`), [`rendererFunctions.ts`](../../../packages/schema-system/shared/src/rendererFunctions.ts),
 [`local.ts`](../../../packages/schema-system/shared/src/propResolvers/local.ts) (`$touch`,
 `$resetLocal`).
 Pinned by: [`validation.test.ts`](../../../packages/schema-system/shared/tests/validation.test.ts);

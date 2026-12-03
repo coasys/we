@@ -16,6 +16,11 @@
  * - `params` — the URL query parameters at mount, for `syncParam`.
  * - `storage` — device storage at mount, for `persist`.
  * - `identities` — the profiles the host can answer for `$agent`, by DID.
+ * - `spaceGate` — what the host knows of the space at `start` (whether its held datasets are known,
+ *   whether one answers to the space's id, and the dataset on screen) and the node it draws as its
+ *   gate. The host decides by `spaceGateFor`: the gate in place of the template, nothing, or the
+ *   template. Its answer is `spaceStore.spaceGate` to both, and each expect entry counts the
+ *   `$query`s the template asked (`queries`).
  *
  * Steps (`steps`), each one recorded:
  *
@@ -54,6 +59,13 @@ export interface RenderCase {
   storage?: Record<string, string>;
   /** Profiles the host knows, by DID, for `$agent`. */
   identities?: Record<string, Record<string, unknown>>;
+  /** What the host knows of the space at `start`, and its gate — see the list above. */
+  spaceGate?: {
+    heldKnown: boolean;
+    held: boolean;
+    onScreen?: { weSpace: boolean };
+    node: SchemaNode;
+  };
   /**
    * The capability groups the template is granted. Set, the template is drawn through the host's
    * real bag — ungranted members absent, unasked writes refused, destructive actions confirmed —
@@ -79,6 +91,34 @@ const button = (target: string, onClick: NonNullable<SchemaNode['props']>[string
   props: { 'data-case': target, onClick },
   children: [label],
 });
+
+/** A space template with a query at its root and one in a route, under the host's space prefix. */
+const SPACE_TEMPLATE: SchemaNode = {
+  type: 'Column',
+  $queries: { spaces: { entity: 'Space' } },
+  children: [{ type: '$routes' }],
+  routes: [
+    {
+      path: '/space/:spaceId',
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: 'posts',
+          type: 'Column',
+          $queries: { posts: { entity: 'CollectionBlock' } },
+          children: [text('posts')],
+        },
+      ],
+    },
+  ],
+};
+
+/** The host's gate, saying which of its two cases stands at the address. */
+const GATE: SchemaNode = {
+  type: 'Column',
+  children: [text({ $: "spaceStore.spaceGate == 'join' ? 'Join this space' : 'Set up this space'" })],
+};
 
 export const RENDER_CASES: RenderCase[] = [
   /* ── node structure ─────────────────────────────────────────────────────────────────────── */
@@ -1386,4 +1426,36 @@ export const RENDER_CASES: RenderCase[] = [
       text('after'),
     ],
   }),
+
+  /* ── a space not held ───────────────────────────────────────────────────────────────────── */
+  C(
+    'render.space-gate.unjoined',
+    'a space whose id no held dataset answers to, once they are known, draws the host’s gate in place of the template',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: false, node: GATE } },
+  ),
+  C(
+    'render.space-gate.not-we-space',
+    'a held dataset on screen that is not a WE space draws the host’s gate in place of the template',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: true, onScreen: { weSpace: false }, node: GATE } },
+  ),
+  C(
+    'render.space-gate.unknown-draws-nothing',
+    'while the held datasets are unknown and nothing is on screen, neither the gate nor the template is drawn',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: false, held: false, node: GATE } },
+  ),
+  C(
+    'render.space-gate.no-space-template-mounts',
+    'under the gate no space template mounts, so none of its queries is asked — the root’s or a route’s',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: false, node: GATE } },
+  ),
+  C(
+    'render.space-gate.we-space-draws-template',
+    'a WE space on screen draws the template, its queries asked — the counter the gate holds at nothing',
+    SPACE_TEMPLATE,
+    { start: '/space/s1/posts', spaceGate: { heldKnown: true, held: true, onScreen: { weSpace: true }, node: GATE } },
+  ),
 ];

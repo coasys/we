@@ -144,7 +144,7 @@ const createModal: SchemaNode = formModal({
 });
 
 /** The kind being edited, found by the slug the row's pencil wrote. */
-const EDITING = 'find(spaceStore.involvementTypes, { slug: local.editInvolvementTypeSlug })';
+const EDITING = 'find(vocabulary.involvementKinds, { slug: local.editInvolvementTypeSlug })';
 
 /** The stored `appliesTo` as the form's select holds it — one entity, or `''` for anything. */
 const APPLIES = `(count(${EDITING}.appliesTo) == 1) ? first(${EDITING}.appliesTo) : ''`;
@@ -318,7 +318,7 @@ export const involvementTypesSection: SchemaNode = sectionCard({
       // From the store, for `TaskStatesSection`'s reason: with none written down the list a space uses
       // is the defaults, and a query would show nothing on exactly the spaces that most need explaining.
       type: '$each',
-      props: { items: { $: 'spaceStore.involvementTypes' }, as: 'kind' },
+      props: { items: { $: 'vocabulary.involvementKinds' }, as: 'kind' },
       children: [focusRow('kind', kindRow)],
     },
     createModal,

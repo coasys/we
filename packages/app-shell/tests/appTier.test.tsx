@@ -25,6 +25,7 @@ import { HostPartBody, placedInputs } from '@solid/components/HostPartBody';
 import { chromeComponentRegistry } from '@solid/registries/componentRegistry';
 import { cleanup, fireEvent, render } from '@solidjs/testing-library';
 import { CORE_MANIFEST } from '@we/entities/manifest';
+import { markState } from '@we/module-shared';
 import { markReactive, readBundle, runWithGesture, type SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import type { JSX } from 'solid-js';
@@ -39,10 +40,11 @@ const installed = (groups: string[] | undefined) => ({
 const from = (bundle?: string) => (bundle ? { source: { bundle, version: '1', piece: 'app' } } : {});
 
 describe('the tiers', () => {
-  it('give an app everything chrome has but the backend’s administration and the editor', () => {
+  it('give an app everything chrome has but the backend’s administration, the editor and the host’s furniture', () => {
     expect(APP_TIER).not.toContain('runtime-admin');
     expect(APP_TIER).not.toContain('editor');
-    expect([...APP_TIER, 'runtime-admin', 'editor'].sort()).toEqual([...CHROME_TIER].sort());
+    expect(APP_TIER).not.toContain('host-layout');
+    expect([...APP_TIER, 'runtime-admin', 'editor', 'host-layout'].sort()).toEqual([...CHROME_TIER].sort());
   });
 
   it('give a sign-in screen only what signing in needs', () => {
@@ -110,8 +112,43 @@ describe('an installed app’s bag', () => {
       runtimeStore: { trustAgent, canAdminister: () => true },
       accountStore: { confirmRemoval, switchAccount },
     };
-    return { bag: buildStrangerBag(stores, grants, confirm), trustAgent, confirmRemoval, switchAccount, confirm };
+    return {
+      bag: buildStrangerBag(stores, grants, { destructive: confirm, join: async () => true }),
+      trustAgent,
+      confirmRemoval,
+      switchAccount,
+      confirm,
+    };
   }
+
+  it('reaches only what a module marked public, as a space template does', () => {
+    /*
+      A module keeps the rest for its own panel, which the host draws with its own bag. An app drawn
+      at the most an install may grant still sees only what the module marked — the Pocket's contents
+      are the person's own, written into their private dataset.
+    */
+    const modules = {
+      pocket: { open: markState(() => true, 'open'), gather: () => {}, refs: () => ['a'] },
+    };
+    const app = buildStrangerBag({ modules }, APP_TIER, { destructive: async () => true, join: async () => true })
+      .modules as Record<string, Record<string, unknown>>;
+    expect(Object.keys(app.pocket)).toEqual(['open']);
+    const chrome = buildTemplateBag({ modules }, { grants: CHROME_TIER }).modules as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(Object.keys(chrome.pocket).sort()).toEqual(['gather', 'open', 'refs']);
+  });
+
+  it('cannot read or answer the host’s own questions', () => {
+    const shellStore = { pendingDestructive: () => null, confirmDestructive: () => {}, panelMaximised: () => false };
+    const app = buildStrangerBag({ shellStore }, APP_TIER, { destructive: async () => true, join: async () => true })
+      .shellStore as Record<string, unknown>;
+    expect(app.pendingDestructive).toBeUndefined();
+    expect(app.confirmDestructive).toBeUndefined();
+    // What it needs to hide its own rail under a maximised panel, it still has.
+    expect(app.panelMaximised).toBeDefined();
+  });
 
   it('cannot reach runtimeStore.trustAgent', () => {
     const { bag } = appBag();
@@ -200,7 +237,10 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
     try {
       // The screen at the pre-sign-in tier, its frames stood down to their children: what is tested is
       // which bag each part of the tree reads, not the frame around a placed part.
-      const signIn = buildStrangerBag(stores, PRE_SIGN_IN_TIER, async () => true);
+      const signIn = buildStrangerBag(stores, PRE_SIGN_IN_TIER, {
+        destructive: async () => true,
+        join: async () => true,
+      });
       expect(signIn.runtimeStore).toEqual({});
       const registry = {
         ...chromeComponentRegistry,

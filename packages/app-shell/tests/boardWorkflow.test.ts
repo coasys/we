@@ -1,7 +1,8 @@
 /**
- * What the board fragment asks for, press by press: a task's drop into a column bound to a state is a
- * move of its state through the task workflow, with the board's arrangement alongside; a drop into a
- * lane writes the card's place alone; a task made into a column that asks for agreement is born in a
+ * What the board fragment asks for, press by press: where the space's states ask for agreement, a
+ * task's drop into a column bound to a state is a move of its state through the task workflow, and the
+ * card is placed only once the move has happened; where they ask for none, and into a lane, the drop
+ * writes the card's place and its column's state as one move; a task made into a column that asks for agreement is born in a
  * state that asks for nothing and then asks. What a move then writes, and what it only asks, is the
  * task workflow's (`taskMoves.test.ts`).
  *
@@ -60,9 +61,9 @@ const COLUMNS = [
   { id: 'col-lane', title: 'Thursday' },
 ];
 
-function bag(orders: Record<string, string[]> = {}) {
-  const moveRecord = vi.fn(async () => 'waiting');
-  const withdrawRecord = vi.fn(async () => undefined);
+function bag(orders: Record<string, string[]> = {}, opts: { answer?: string; taskFlow?: string } = {}) {
+  const moveRecord = vi.fn(async (..._args: unknown[]) => opts.answer ?? 'waiting');
+  const withdrawRecord = vi.fn(async (..._args: unknown[]) => undefined);
   const core = {
     moveCard: vi.fn(async () => undefined),
     arrangeColumn: vi.fn(async () => undefined),
@@ -70,12 +71,12 @@ function bag(orders: Record<string, string[]> = {}) {
     removeBoardColumn: vi.fn(async () => undefined),
   };
   const stores = {
-    workflowStore: { moveRecord, withdrawRecord },
+    workflows: { move: moveRecord, withdraw: withdrawRecord },
     ops: { core },
-    spaceStore: {
+    vocabulary: {
       taskStates: STATES,
       offeredTaskStates: STATES,
-      taskWorkflowEnabled: true,
+      taskFlow: 'taskFlow' in opts ? opts.taskFlow : 'TaskStates',
     },
     $me: () => ({ did: 'did:test:me' }),
     $sources: {
@@ -104,35 +105,42 @@ async function fire(handler: unknown, stores: Node, ctx: Node, arg?: unknown) {
 const drop = (from: string, to: string, id: string, ids: string[]) => ({ detail: { from, to, id, ids } });
 
 describe('a task dropped into a column bound to a state', () => {
-  it('asks the task workflow for the move, with the column it joins, the one it leaves and where it landed', async () => {
+  it('asks the task workflow for the move, and places nothing while it waits', async () => {
     const { stores, moveRecord, core } = bag({ 'col-done': [] });
     await fire(props(columnZone).onMoved, stores, context(), drop('col-todo', 'col-done', 't1', ['t1']));
-    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', {
-      to: 'done',
-      column: 'col-done',
-      leave: 'col-todo',
-      ids: ['t1'],
-    });
+    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'done');
     expect(core.moveCard).not.toHaveBeenCalled();
   });
 
-  it('asks from Unplaced with no column to leave', async () => {
-    const { stores, moveRecord } = bag({ 'col-done': ['a'] });
+  it('places the card where it landed once the move has happened', async () => {
+    const { stores, moveRecord, core } = bag({ 'col-done': [] }, { answer: 'moved' });
+    await fire(props(columnZone).onMoved, stores, context(), drop('col-todo', 'col-done', 't1', ['t1']));
+    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'done');
+    expect(core.moveCard).toHaveBeenCalledWith({ to: 'col-done', from: 'col-todo', card: 't1', ids: ['t1'] });
+  });
+
+  it('asks from Unplaced, and places it leaving no column', async () => {
+    const { stores, moveRecord, core } = bag({ 'col-done': ['a'] }, { answer: 'already-there' });
     await fire(props(unplacedZone).onMoved, stores, context(), drop('unplaced', 'col-done', 't1', ['a', 't1']));
-    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', {
-      to: 'done',
-      column: 'col-done',
-      leave: '',
-      ids: ['a', 't1'],
-    });
+    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'done');
+    expect(core.moveCard).toHaveBeenCalledWith({ to: 'col-done', from: '', card: 't1', ids: ['a', 't1'] });
   });
 
   it('asks from the move menu, appending', async () => {
-    const { stores, moveRecord } = bag();
+    const { stores, moveRecord, core } = bag({}, { answer: 'moved' });
     await fire(props(moveMenu).onSelect, stores, context({ col: { id: 'col-todo' }, card: { id: 't1' } }), {
       id: 'col-done',
     });
-    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', { to: 'done', column: 'col-done', leave: 'col-todo' });
+    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'done');
+    expect(core.moveCard).toHaveBeenCalledWith({ to: 'col-done', from: 'col-todo', card: 't1' });
+  });
+
+  // Nothing to ask where the space's states ask for no agreement: the drop is the card's move.
+  it('moves the card, state and place at once, where the space keeps no task workflow', async () => {
+    const { stores, moveRecord, core } = bag({ 'col-done': [] }, { taskFlow: undefined });
+    await fire(props(columnZone).onMoved, stores, context(), drop('col-todo', 'col-done', 't1', ['t1']));
+    expect(moveRecord).not.toHaveBeenCalled();
+    expect(core.moveCard).toHaveBeenCalledWith({ to: 'col-done', from: 'col-todo', card: 't1', ids: ['t1'] });
   });
 });
 
@@ -194,19 +202,19 @@ describe('a task made straight into a column', () => {
     return { core, moveRecord };
   };
 
-  it('is born unarranged in the first state that asks for nothing, then asks for the column it was made in', async () => {
+  it('is born in the first state that asks for nothing, arranged into the column it was made in, then asks for it', async () => {
     const { core, moveRecord } = await add({ id: 'col-done', slug: 'done' });
     expect(core.addTaskToColumn).toHaveBeenCalledWith(
-      expect.objectContaining({ column: 'col-done', title: 'Ship it', status: 'todo', arrange: false }),
+      expect.objectContaining({ column: 'col-done', title: 'Ship it', status: 'todo' }),
     );
-    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 'new-task', { to: 'done', from: 'todo', column: 'col-done' });
+    // Arranged into the column it was made in, so it is there once the move is agreed.
+    expect((core.addTaskToColumn.mock.calls[0] as unknown as [Node])[0]).not.toHaveProperty('arrange');
+    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 'new-task', 'done');
   });
 
   it('is made in its column, arranged, where that state asks for nothing', async () => {
     const { core, moveRecord } = await add({ id: 'col-todo', slug: 'todo' });
-    expect(core.addTaskToColumn).toHaveBeenCalledWith(
-      expect.objectContaining({ column: 'col-todo', status: 'todo', arrange: true }),
-    );
+    expect(core.addTaskToColumn).toHaveBeenCalledWith(expect.objectContaining({ column: 'col-todo', status: 'todo' }));
     expect(moveRecord).not.toHaveBeenCalled();
   });
 });
@@ -218,7 +226,7 @@ describe('a task waiting on a move', () => {
   it('agrees by asking for the same move', async () => {
     const { stores, moveRecord } = bag();
     await fire(props(button('Approve')).onClick, stores, context({ card, wait }));
-    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', { to: 'done' });
+    expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'done');
   });
 
   it('takes the vote back through the workflow', async () => {

@@ -86,8 +86,8 @@ describe("a composition's live reads", () => {
       ]),
     );
     // The vocabulary part reads the space's order from the same question, so the same subscription.
-    const spaceStore = host.stores.spaceStore as unknown as { taskStatesLoaded: () => boolean };
-    await vi.waitFor(() => expect(host.untrack(() => spaceStore.taskStatesLoaded())).toBe(true));
+    const spaceStore = host.stores.spaceStore as unknown as { vocabularyLoaded: () => boolean };
+    await vi.waitFor(() => expect(host.untrack(() => spaceStore.vocabularyLoaded())).toBe(true));
     const handle = (await ports.lifecycle.get('garden'))!.handle;
     expect(gardenOpens(opens)).toHaveLength(1);
 

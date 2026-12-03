@@ -160,15 +160,14 @@ export interface TaskStateView {
   /** The involvement kind whose holders' agreement counts, or empty for any member's. */
   approverKind: string;
   /**
-   * What must be there before a task enters this state, each with a sentence saying so — see
-   * `TaskState.evidence`. `via` is the relation the task holds them through, empty for anywhere.
+   * What must be there before a task enters this state — see `TaskState.evidence`. `via` is the
+   * relation the task holds them through, empty for anywhere. Said in words by `requirementLabel`.
    */
   evidence: {
     entity: string;
     where?: Record<string, string | number | boolean>;
     via: string;
     min: number;
-    label: string;
   }[];
 }
 

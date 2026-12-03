@@ -138,7 +138,7 @@ export const spaceModal = {
                         variant: 'solid',
                         height: '40px',
                         onClick: {
-                          $invoke: 'spaceStore.joinSpace',
+                          $invoke: 'navigation.joinSpace',
                           args: [{ $: 'space.url' }],
                           onSuccess: [
                             { $setLocal: 'selectedPin', value: null },

@@ -52,10 +52,10 @@ const shape = (name: string, healthy = true): SpaceShapeView =>
   }) as unknown as SpaceShapeView;
 
 describe('what can be made', () => {
-  it('lists the core blocks with a way to make them, sorted by label, each saying how', () => {
+  it('lists the core blocks with a way to make them, sorted by label in code-point order, each saying how', () => {
     const core = coreCreatables(CORE_CATALOG);
     expect(core.length).toBeGreaterThan(3);
-    expect(core.map((row) => row.label)).toEqual([...core.map((row) => row.label)].sort((a, b) => a.localeCompare(b)));
+    expect(core.map((row) => row.label)).toEqual([...core.map((row) => row.label)].sort());
     expect(core.every((row) => row.group === 'Built in' && (row.via === 'form' || row.via === 'composer'))).toBe(true);
     expect(core.find((row) => row.value === 'TaskBlock')?.via).toBe('form');
   });

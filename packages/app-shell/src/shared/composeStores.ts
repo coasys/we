@@ -256,6 +256,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     operations,
     shapeStore,
+    recordStore,
     profileStore,
     routeStore,
     templateStore,

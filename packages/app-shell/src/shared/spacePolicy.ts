@@ -287,7 +287,7 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
 
 // ─── For templates ─────────────────────────────────────────────────────────────
 
-/** The policy of the space on screen, as `spaceStore.policy` hands it to a template. */
+/** The policy of the space on screen, as `spaceSettings.policy` hands it to a template. */
 export interface SpacePolicyView {
   /** The space has been asked for its policy. */
   loaded: boolean;
@@ -325,7 +325,7 @@ export function policyView(
 
 /**
  * Whether the viewer may take `action` — what `can()` answers for a template, from the policy
- * `spaceStore.policy` holds. `record` is what a query returned; its `author` is compared with the
+ * `spaceSettings.policy` holds. `record` is what a query returned; its `author` is compared with the
  * viewer directly, which is exact wherever a person is one key. The write is checked again when it
  * is made, so this decides only what to offer.
  */

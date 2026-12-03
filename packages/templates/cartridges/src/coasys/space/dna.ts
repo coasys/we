@@ -17,7 +17,7 @@ import { VOCABULARY_NAMES, WE_VOCABULARY } from './vocabulary.ts';
 
 /** The policy, which is rules in words rather than records: one a row, by its words. */
 export const POLICY = { kind: 'policy', bucket: 'policy', label: SOCIAL_DNA_LABELS.policy, icon: 'scales' } as const;
-export const POLICY_RULES = 'spaceStore.policy.sentences';
+export const POLICY_RULES = 'spaceSettings.policy.sentences';
 
 /** The kind of focus a class is, whoever wrote it. */
 export const MODEL = 'model';
@@ -34,7 +34,7 @@ const table = (entries: [string, string][]) => `{ ${entries.map(([k, v]) => `${k
 const asClass = 'k, { id: k.value, label: k.label, icon: k.icon }';
 
 /** The space's own models, as the record lists know them. */
-export const SPACE_CLASSES = `recordStore.creatableEntities.filter(k, k.group == 'This space').map(${asClass})`;
+export const SPACE_CLASSES = `entities.creatable.filter(k, k.group == 'This space').map(${asClass})`;
 
 /** WE's vocabulary classes, in the settings' order and words. */
 const VOCABULARY_CLASSES = `[${WE_VOCABULARY.map(
@@ -42,28 +42,28 @@ const VOCABULARY_CLASSES = `[${WE_VOCABULARY.map(
 ).join(', ')}]`;
 
 /**
- * WE's built-in blocks. Every built-in class `creatableEntities` lists is a block, since only a block
+ * WE's built-in blocks. Every built-in class `entities.creatable` lists is a block, since only a block
  * has a way to be made (`creationPath`), so no list of block names is kept here. A vocabulary class
  * is left out all the same: it is listed as a row of its own, and the rule that keeps one out of
- * `creatableEntities` lives in another package, where a change would otherwise list it twice.
+ * `entities.creatable` comes from another package, where a change would otherwise list it twice.
  */
-const BLOCK_CLASSES = `recordStore.creatableEntities.filter(k, k.group != 'This space' && !(k.value in ${VOCABULARY_NAMES})).map(${asClass})`;
+const BLOCK_CLASSES = `entities.creatable.filter(k, k.group != 'This space' && !(k.value in ${VOCABULARY_NAMES})).map(${asClass})`;
 
 /** WE's: its vocabulary, then its built-in blocks. */
 export const WE_CLASSES = `distinct(${VOCABULARY_CLASSES}, ${BLOCK_CLASSES})`;
 
 /**
- * Another app's classes, flat and by name, as the store publishes them: every class the space carries
- * that is not one of its own models or WE's, and not WE's plumbing — a `Space` an older version wrote
- * under another IRI is still WE's. Each name once, with the namespace (the class IRI before its name) of the first
- * that carries it, shown as secondary text. A name resolves to one class, so two apps' classes of one
- * name are one row, under whichever namespace comes first. Where a class comes from is not recorded
- * anywhere, so it is shown rather than grouped by. The names are the vocabulary map's own (`OTHER_APP_CLASS_NAMES`).
+ * Another app's classes, flat and by name: every class the space carries that nothing here declares —
+ * not one of its own models, not WE's, not a module's — and not WE's plumbing. Each name once, with the
+ * namespace (the class IRI before its name) of the first that carries it, shown as secondary text. A
+ * name resolves to one class, so two apps' classes of one name are one row, under whichever namespace
+ * comes first. Where a class comes from is not recorded anywhere, so it is shown rather than grouped
+ * by. The names are the vocabulary map's own (`OTHER_APP_CLASS_NAMES`).
  */
 const OTHER_ENTITIES = 'datasetStore.currentDatasetEntities';
 export const OTHER_CLASSES = [
   OTHER_APP_CLASS_NAMES,
-  `.map(n, { id: n, label: recordStore.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(${OTHER_ENTITIES}, { name: n }).targetClass, n)) ?? '' })`,
+  `.map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(${OTHER_ENTITIES}, { name: n }).targetClass, n)) ?? '' })`,
 ].join('');
 
 /**
@@ -91,7 +91,7 @@ export const CLASS_GROUPS = `[${MODELS_GROUP}, ${BUILT_IN}].filter(g, g.key == '
 /** One of those groups by its key, as a list of it or of nothing — for the places that draw them apart. */
 export const classGroup = (key: 'models' | 'we'): string => `${CLASS_GROUPS}.filter(g, g.key == '${key}')`;
 /** The flows a record can go through: written, not put away — Social DNA's Flows. */
-export const FLOW_DEFINITIONS = 'workflowStore.workflows.filter(f, !f.archived)';
+export const FLOW_DEFINITIONS = 'workflows.list.filter(f, !f.archived)';
 
 /** How many classes there are. */
 export const CLASS_COUNT = `sum(${CLASS_GROUPS}.map(g, count(g.classes)))`;
@@ -164,7 +164,7 @@ export const CLASS_ROWS_COUNT = onFocus(
 );
 
 /** How the class in focus is drawn — every class has a display, whoever wrote it. */
-export const CLASS_DISPLAY = `recordStore.displays[${DNA_ID}]`;
+export const CLASS_DISPLAY = `entities.displays[${DNA_ID}]`;
 /** What the class in focus is called: WE's vocabulary by the settings' words, any other as its display names it. */
 export const CLASS_LABEL = `(${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.label}'`]))}[${DNA_ID}] ?? ${CLASS_DISPLAY}.label) ?? ${DNA_ID}`;
 /** Its glyph. */
@@ -176,7 +176,7 @@ export const CLASS_ICON = `(${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cl
  * apps for the rest.
  */
 export const bucketOf = (kind: string, id: string): string =>
-  `(${kind} == 'policy' ? 'policy' : (${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.bucket}'`]))}[${id}] ?? (${id} in recordStore.creatableEntities.map(k, k.value) ? 'models' : 'other')))`;
+  `(${kind} == 'policy' ? 'policy' : (${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.bucket}'`]))}[${id}] ?? (${id} in entities.creatable.map(k, k.value) ? 'models' : 'other')))`;
 /** The focus is a model on the map — a node of its own, opening into its records — rather than a bucket. */
 export const onMapModel = (kind: string, id: string): string =>
   `(${kind} == '${MODEL}' && ${id} && ${bucketOf(kind, id)} in ['models', 'other'])`;
@@ -218,7 +218,7 @@ export const dnaCrumbs = (when = 'true'): Crumb[] => [
     label: {
       $: onFocus(
         (kind, id, record) =>
-          `${kind} == 'policy' ? ${id} : ((find(${rowsOf(id)}, { id: ${record} }) ?? first(local.classRecord))[recordStore.displays[${id}].title ?? 'name']) ?? 'Record'`,
+          `${kind} == 'policy' ? ${id} : ((find(${rowsOf(id)}, { id: ${record} }) ?? first(local.classRecord))[entities.displays[${id}].title ?? 'name']) ?? 'Record'`,
       ),
     },
     when: `(${when}) && (${DNA_KIND} == 'policy' ? ${DNA_ID} : ${DNA_RECORD})`,
@@ -238,7 +238,7 @@ export const editDna: SchemaNode = {
     variant: 'ghost',
     size: 'sm',
     onClick: {
-      $invoke: 'shellStore.openSpaceSettings',
+      $invoke: 'shell.openSpaceSettings',
       args: ['vocabulary', { $: `${DNA_KIND} == '${MODEL}' ? (${MODEL_SHAPE}) ?? '' : ''` }],
     },
   },

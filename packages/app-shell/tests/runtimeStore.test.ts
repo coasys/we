@@ -62,9 +62,9 @@ const disposers: (() => void)[] = [];
 // Never 'settings', so the on-demand load effect stays dormant and each test drives the store
 // explicitly. The load-on-open behaviour is asserted separately below. A signal, so a test can close
 // the page and see what stops listening; made afresh on each port.
-let activeShellView: Accessor<string | null>;
-let setActiveShellView: Setter<string | null>;
-const shellStub = { activeShellView: () => activeShellView() };
+let activeView: Accessor<string | null>;
+let setActiveView: Setter<string | null>;
+const shellStub = { activeView: () => activeView() };
 
 // The executor host, and the storage the AI step's answer is kept in, are read of the platform here.
 let executorHost: ExecutorHost | undefined;
@@ -168,7 +168,7 @@ beforeEach(() => {
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   beforeEach(() => {
     reactivity = makePort();
-    [activeShellView, setActiveShellView] = reactivity.signal<string | null>(null);
+    [activeView, setActiveView] = reactivity.signal<string | null>(null);
   });
 
   afterEach(() => {
@@ -246,7 +246,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         getSettings: async () => ({ mcpEnabled: true, mcpPort: 4321, logLevels: { holochain: 'debug' } }),
       });
       executorHost = host;
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = {};
       const store = mount();
 
@@ -426,7 +426,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('shows every key as a row, editable unless a flag of this start sets it', async () => {
       const { runtime, host } = configBackend();
       executorHost = host;
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = { runtime };
       const store = mount();
 
@@ -448,7 +448,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('offers a key the file does not hold, and keeps its input once it is cleared', async () => {
       const { runtime, host, calls } = configBackend();
       executorHost = host;
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = { runtime };
       const store = mount();
 
@@ -469,7 +469,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('offers Default, On and Off for a true/false key, and Default unsets it', async () => {
       const { runtime, host, calls } = configBackend();
       executorHost = host;
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = { runtime };
       const store = mount();
 
@@ -797,7 +797,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       let finish!: () => void;
       const ai = aiPort({ pullModel: () => new Promise<void>((resolve) => (finish = resolve)) });
       ports = { models: ai.port };
-      setActiveShellView('settings');
+      setActiveView('settings');
       const store = mount();
       await store.loadAiModels();
       store.newAiModel();
@@ -826,7 +826,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         pullModel: () => new Promise<void>((_resolve, reject) => (fail = reject)),
       });
       ports = { models: ai.port };
-      setActiveShellView('settings');
+      setActiveView('settings');
       const store = mount();
       await store.loadAiModels();
       store.newAiModel();
@@ -851,7 +851,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         },
       });
       ports = { models: ai.port };
-      setActiveShellView('settings');
+      setActiveView('settings');
       const store = mount();
       await store.loadAiModels();
       store.newAiModel();
@@ -869,7 +869,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         pullModel: () => new Promise<void>((_resolve, reject) => (fail = reject)),
       });
       ports = { models: ai.port };
-      setActiveShellView('settings');
+      setActiveView('settings');
       const store = mount();
       await store.loadAiModels();
       store.newAiModel();
@@ -895,7 +895,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         pullModel: () => new Promise<void>((_resolve, reject) => (fail = reject)),
       });
       ports = { models: ai.port };
-      setActiveShellView('settings');
+      setActiveView('settings');
       const store = mount();
       await store.loadAiModels();
       store.newAiModel();
@@ -907,9 +907,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await pulling;
       expect(store.aiCanPull()).toBe(false);
 
-      setActiveShellView(null);
+      setActiveView(null);
       ai.status({ endpointId: 'e1', remoteModel: 'qwen3:8b', status: { state: 'missing' } });
-      setActiveShellView('settings');
+      setActiveView('settings');
       expect(store.aiCanPull()).toBe(true);
 
       // A download the server is still running says so again, and is not started twice.
@@ -945,7 +945,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('re-reads the models when a server’s health changes', async () => {
       const ai = aiPort();
       ports = { models: ai.port };
-      setActiveShellView('settings');
+      setActiveView('settings');
       const store = mount();
       await vi.waitFor(() => expect(store.aiEndpoints()).toHaveLength(2));
       const before = ai.listed();
@@ -961,7 +961,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // never offered for embeddings, so the download that would give it one could not be reached.
       const ai = aiPort();
       ports = { models: ai.port };
-      setActiveShellView('settings');
+      setActiveView('settings');
       const store = mount();
       await vi.waitFor(() => expect(store.aiEndpoints()).toHaveLength(2));
       store.newAiModel();
@@ -976,7 +976,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('keeps a server’s capabilities when its health event carries none', async () => {
       const ai = aiPort();
       ports = { models: ai.port };
-      setActiveShellView('settings');
+      setActiveView('settings');
       const store = mount();
       await vi.waitFor(() => expect(store.aiEndpoints()).toHaveLength(2));
 
@@ -1312,18 +1312,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     }
 
     it('stops listening to install progress when the settings close', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
       mount();
       await vi.waitFor(() => expect(local.listening()).toBe(true));
 
-      setActiveShellView(null);
+      setActiveView(null);
       expect(local.listening()).toBe(false);
     });
 
     it('tracks an install started elsewhere, and drops its bar once a read says it is over', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
       const store = mount();
@@ -1342,7 +1342,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('still says an install failed after the settings were closed and opened again', async () => {
       // The first-run step says the install carries on; a failure after that was in the shared error
       // only, which the next read clears as it starts.
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort({
         install: async () => {
           throw new Error('disk full');
@@ -1354,15 +1354,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.installLocalAi();
 
       // Opening the settings again starts listening afresh: what was under way is dropped, a failure kept.
-      setActiveShellView(null);
-      setActiveShellView('settings');
+      setActiveView(null);
+      setActiveView('settings');
       await store.loadLocalAi();
       expect(store.error()).toBe('');
       expect(store.localAi().progress).toMatchObject({ text: 'The install failed — disk full', failed: true });
     });
 
     it('reads the machine and the plan when the settings open, in words', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       ports = { models: localPort().models };
       const store = mount();
       await vi.waitFor(() => expect(store.localAi().loaded).toBe(true));
@@ -1383,7 +1383,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('shows an install’s progress while it runs, then the running state and the managed server', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
       const store = mount();
@@ -1425,7 +1425,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('keeps a failed install’s reason on screen', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
       const store = mount();
@@ -1439,7 +1439,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('stops, starts and removes, with or without the files', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
       const store = mount();
@@ -1458,7 +1458,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('starts a bar over when the settings open again, rather than holding what it heard before', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort({ status: async () => ({ ...notInstalled, installing: true }) });
       ports = { models: local.models };
       const store = mount();
@@ -1475,14 +1475,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.localAi().progress?.percent).toBe(60);
 
       // Closed while the install ran, so its end went unheard; a retry of the same plan has the same total.
-      setActiveShellView(null);
-      setActiveShellView('settings');
+      setActiveView(null);
+      setActiveView('settings');
       local.progress(download(0.0254e9));
       expect(store.localAi().progress?.percent).toBe(1);
     });
 
     it('re-reads what an install changed when one it did not start ends', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
       const store = mount();
@@ -1503,7 +1503,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('does not edit or remove a managed server as a server', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const local = localPort();
       ports = { models: local.models };
       const store = mount();
@@ -2004,7 +2004,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('loads trust and apps when the settings overlay is open', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const { port, calls } = stubRuntime();
       ports = { runtime: port };
 
@@ -2015,7 +2015,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('asks for nothing the backend cannot answer', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const calls: string[] = [];
       // Trust only — the apps load must not be attempted.
       ports = {
@@ -2034,7 +2034,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // Network metrics stay manual: a diagnostic blob nobody asked for is the same mistake as
     // loading everything at boot, one level down.
     it('never fetches network metrics on open', async () => {
-      setActiveShellView('settings');
+      setActiveView('settings');
       const { port, calls } = stubRuntime({
         networkMetrics: async () => {
           calls.push('networkMetrics');

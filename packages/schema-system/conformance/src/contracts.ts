@@ -58,6 +58,7 @@ export function contractVectorInput(vector: ContractVector): ContractCase {
     before: _before,
     during: _during,
     after: _after,
+    answer: _answer,
     events: _events,
     ...input
   } = vector as ContractVector & {
@@ -65,6 +66,7 @@ export function contractVectorInput(vector: ContractVector): ContractCase {
     before?: unknown;
     during?: unknown;
     after?: unknown;
+    answer?: unknown;
     events?: unknown;
   };
   return input;
@@ -72,11 +74,17 @@ export function contractVectorInput(vector: ContractVector): ContractCase {
 
 /** What a vector recorded, without what it asks. */
 export function contractVectorOutcome(vector: ContractVector): ContractOutcome {
-  const v = vector as Partial<Record<'state' | 'before' | 'during' | 'after' | 'events', unknown>>;
+  const v = vector as Partial<Record<'state' | 'before' | 'during' | 'after' | 'answer' | 'events', unknown>>;
   return (
     'state' in v
       ? { state: v.state }
-      : { before: v.before, ...('during' in v ? { during: v.during } : {}), after: v.after, events: v.events }
+      : {
+          before: v.before,
+          ...('during' in v ? { during: v.during } : {}),
+          after: v.after,
+          ...('answer' in v ? { answer: v.answer } : {}),
+          events: v.events,
+        }
   ) as ContractOutcome;
 }
 

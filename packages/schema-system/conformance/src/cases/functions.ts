@@ -6,7 +6,7 @@
  * Coverage: every function the bundle calls has at least three cases, one of them with an
  * `undefined` argument (the library's contract is totality — wrong input answers with the empty
  * value of its kind). The rest of the built-ins carry two each: a happy path and a bad-input one.
- * Host functions have their own file (`hostFunctions.ts`) and are excluded here even where the
+ * Catalog functions have their own file (`functionCatalogs.ts`) and are excluded here even where the
  * bundle calls them — the coverage test checks either file.
  */
 import type { EncodedValue } from '../encode';

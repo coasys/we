@@ -19,7 +19,9 @@ import {
   readBundle,
   type SchemaNode,
   validateSemantic,
+  type ValidationContext,
   withEntities,
+  withHostOnlyBaseline,
 } from '@we/schema-shared';
 import {
   chooseTemplate,
@@ -53,6 +55,24 @@ import { bundleFileName, type Cartridge, cartridgeBundles, coasys, fieldGuide, t
 
 const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
 
+/**
+ * The WE-host-only uses each of WE's own templates is held to while it converts, as the schema
+ * validator holds the bundles. A cartridge's template is keyed as its bundle keys it: by the id an
+ * install gives it (`species`, the shell as `shell`, Coasys's as `space`) and the bundle's file.
+ */
+const portabilityBaseline = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, '../../../schema-system/shared/portability-baseline.json'), 'utf-8'),
+) as { templates: Record<string, Record<string, number>> };
+
+function heldTo(cartridge: Cartridge, id: string, context: ValidationContext): ValidationContext {
+  const piece =
+    id === cartridge.id ? 'shell' : id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id;
+  return withHostOnlyBaseline(
+    context,
+    portabilityBaseline.templates[`${piece}@bundles/${bundleFileName(cartridge.id)}`] ?? {},
+  );
+}
+
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
   const base = buildValidationContext(contextData);
   const context = withShapes
@@ -62,7 +82,7 @@ function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
       )
     : base;
   return [cartridge.shell, ...cartridge.sections].flatMap((template) =>
-    validateSemantic(template, context)
+    validateSemantic(template, heldTo(cartridge, template.id, context))
       .errors.filter((e) => e.severity === 'error')
       .map((e) => `${template.id}: ${e.path}: ${e.message}`),
   );
@@ -92,7 +112,7 @@ describe('the Coasys cartridge', () => {
     (function walk(node: unknown, path: string) {
       if (Array.isArray(node)) {
         const invoked = node.map((step) => (step as { $invoke?: string } | null)?.$invoke);
-        const close = invoked.indexOf('shellStore.closeShellView');
+        const close = invoked.indexOf('shell.closeView');
         if (close >= 0 && invoked.indexOf('navigation.navigateToSpace') > close) offenders.push(path);
         node.forEach((item, i) => walk(item, `${path}[${i}]`));
       } else if (node && typeof node === 'object')
@@ -106,8 +126,8 @@ describe('the Coasys cartridge', () => {
   it('offers creating and joining a space as rows of the rail, each opening its dialog', () => {
     const rail = JSON.stringify(coasys.app);
     for (const [label, opens] of [
-      ['Create a space', 'shellStore.setCreateSpaceOpen'],
-      ['Join a space', 'shellStore.setJoinSpaceOpen'],
+      ['Create a space', 'shell.openCreateSpace'],
+      ['Join a space', 'shell.openJoinSpace'],
     ]) {
       const row = findNode(coasys.app!, (n) => (n.props as { label?: unknown } | undefined)?.label === label);
       expect(row, label).toBeDefined();
@@ -140,7 +160,7 @@ describe('the Coasys cartridge', () => {
   it('is valid as it stands', () => {
     const context = buildValidationContext(contextData);
     const errors = [coasys.app!, coasys.shell, ...(coasys.pages ?? [])].flatMap((template) =>
-      validateSemantic(template, context)
+      validateSemantic(template, heldTo(coasys, template.id, context))
         .errors.filter((e) => e.severity === 'error')
         .map((e) => `${template.id}: ${e.path}: ${e.message}`),
     );
@@ -166,13 +186,13 @@ describe('the Coasys cartridge', () => {
     );
     expect((tooltip?.props as { content?: unknown } | undefined)?.content).toBe('Interpretation');
     expect(JSON.stringify(callBarAside("'call-1'"))).not.toContain('Extraction');
-    expect(JSON.stringify(button.props)).toContain('spaceStore.launchModule');
+    expect(JSON.stringify(button.props)).toContain('shell.launchModule');
     expect(JSON.stringify(button.props)).toContain('transcribe:interpretation');
     // The panel's own glyph, and its state on the button.
     expect(JSON.stringify(button)).toContain('sparkle');
     expect(JSON.stringify(button.props)).toContain('modules.transcribe.interpretationOpen');
     // The transcript export it sits beside is still offered the same way.
-    expect(JSON.stringify(callBarAside("'call-1'"))).toContain('spaceStore.exportCallTranscript');
+    expect(JSON.stringify(callBarAside("'call-1'"))).toContain('modules.transcribe.exportTranscript');
   });
 
   /*
@@ -188,7 +208,7 @@ describe('the Coasys cartridge', () => {
     ) as Node | undefined;
     expect((gate?.props?.condition as { $?: string } | undefined)?.$).toBe("'transcribe' in spaceStore.activeModules");
     const exportNode = aside[aside.length - 1];
-    expect(JSON.stringify(exportNode)).toContain('spaceStore.exportCallTranscript');
+    expect(JSON.stringify(exportNode)).toContain('modules.transcribe.exportTranscript');
     expect(JSON.stringify(exportNode)).not.toContain('activeModules');
   });
 
@@ -421,7 +441,7 @@ describe('the Coasys cartridge', () => {
     const props = graph.props as Record<string, unknown>;
     const options = (props.seeds as { options: Record<string, unknown> }).options;
     expect(JSON.stringify(options.canvas)).toContain("{ name: 'canvas' }).node");
-    expect(options.contains).toEqual({ $: 'shapeStore.interpretationCandidates' });
+    expect(options.contains).toEqual({ $: 'entities.interpretable' });
     expect(options.connections).toBe('Relationship');
     expect(options.pending).toBeTruthy();
     expect((props.nodeActions as { id: string }[]).map((a) => a.id)).toEqual(
@@ -507,7 +527,7 @@ describe('the Coasys cartridge', () => {
       const roots: Record<string, unknown> = {
         navigation: { templateSegments: path, params, spacePath: '/space/s1' },
         spaceStore: { policy: { sentences: [] } },
-        workflowStore: { open: null },
+        workflows: { details: {} },
         shapeStore: { spaceShapes: [] },
         local: { others: 'dim', spaceLandmarks: [{ id: 'l1', name: 'canvas', node: 'c1' }] },
         ...extra,
@@ -566,10 +586,10 @@ describe('the Coasys cartridge', () => {
       expect(dims(at(['person'], { did: 'did:ada', view: 'canvas' }))).toEqual([
         { when: { 'data.author': { not: 'did:ada' } }, style: { opacity: FOCUS_DIM } },
       ]);
-      const open = { name: 'review', label: 'Review', records: [{ record: 't1' }, { record: 't2' }] };
-      expect(dims(at(['workflows'], { view: 'canvas' }, { workflowStore: { open } }))).toEqual([
-        { when: { 'data.recordId': { not: ['t1', 't2'] } }, style: { opacity: FOCUS_DIM } },
-      ]);
+      const review = { name: 'review', label: 'Review', records: [{ record: 't1' }, { record: 't2' }] };
+      expect(
+        dims(at(['workflows'], { view: 'canvas', flow: 'review' }, { workflows: { details: { review } } })),
+      ).toEqual([{ when: { 'data.recordId': { not: ['t1', 't2'] } }, style: { opacity: FOCUS_DIM } }]);
       // The Feed, and a record that is not a call, dim nothing.
       expect(dims(at([], { view: 'canvas' }))).toEqual([]);
       expect(dims(at(['record'], { kind: 'task', id: 't1', view: 'canvas' }))).toEqual([]);
@@ -690,7 +710,7 @@ describe('the Coasys cartridge', () => {
         'like',
       ]);
       // A class of the space's own or of another app is a model on the map: centred, and opened into its records.
-      const models = { recordStore: { creatableEntities: [{ value: 'Sighting', group: 'This space' }] } };
+      const models = { entities: { creatable: [{ value: 'Sighting', group: 'This space' }] } };
       expect(at([], { view: 'canvas', dna: 'model|Sighting' }, models)(focus)).toBe('Sighting');
       expect(at([], { view: 'canvas', dna: 'model|Sighting' }, models)(props.open)).toEqual([
         'we-graph://cluster/vocabulary/models',
@@ -800,12 +820,12 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          recordStore: {
-            creatableEntities: [
+          entities: {
+            creatable: [
               { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
             ],
-            plumbingClasses: [],
+            declared: [{ name: 'Question', source: 'foreign', plumbing: false }],
             displays: {},
           },
           datasetStore: { currentDatasetEntities: [{ name: 'Question', targetClass: 'conv://Question' }] },
@@ -917,13 +937,16 @@ describe('the Coasys cartridge', () => {
       );
       expect(select).toContain("startsWith(event.detail.value, 'run|')");
       // The id rides in `query`, so one carrying encoded characters reads back as itself.
-      expect(select).toContain("{ query: { card: split(event.detail.value, '|')[2] } }");
+      expect(select).toContain(
+        "{ query: { flow: split(event.detail.value, '|')[1], card: split(event.detail.value, '|')[2] } }",
+      );
       expect(select).not.toContain("'?card='");
-      const lit = (params: Record<string, string>) =>
-        at(['workflows'], params, { workflowStore: { open: { name: 'review' } } })({ $: SELECTED_EXPR });
-      expect(lit({ card: 'r1' })).toBe('run|review|r1');
+      // The flow shown is in the address, so the page and the tree read the same one.
+      const lit = (params: Record<string, string>) => at(['workflows'], params)({ $: SELECTED_EXPR });
+      expect(lit({ flow: 'review', card: 'r1' })).toBe('run|review|r1');
       // No record chosen: the flow's own row.
-      expect(lit({})).toBe('workflow|review');
+      expect(lit({ flow: 'review' })).toBe('workflow|review');
+      expect(lit({})).toBe('group|workflows');
     });
 
     /*
@@ -932,13 +955,13 @@ describe('the Coasys cartridge', () => {
     */
     it('opens Social DNA around a flow chosen, and only around that', () => {
       const rowOf = (value: string) => findNode(treeSection, (n) => (n.props as { value?: unknown })?.value === value)!;
-      const open = (value: string, openRows: string[], path: string[] = [], extra = {}) =>
-        at(path, {}, { local: { openRows }, ...extra })((rowOf(value).props as { open: unknown }).open);
+      const open = (value: string, openRows: string[], path: string[] = [], params = {}) =>
+        at(path, params, { local: { openRows } })((rowOf(value).props as { open: unknown }).open);
       expect(open('group|dna', ['group|dna'])).toBe(true);
       expect(open('group|dna', ['group|workflows'])).toBe(false);
       expect(open('dnagroup|flows', ['group|workflows'])).toBe(false);
       // A flow chosen on the flows page lights its row, so the rows above it open.
-      const chosen = { workflowStore: { open: { name: 'review' } } };
+      const chosen = { flow: 'review' };
       expect(open('group|dna', [], ['workflows'], chosen)).toBe(true);
       expect(open('dnagroup|flows', [], ['workflows'], chosen)).toBe(true);
       // Nothing saved and nothing chosen: closed.
@@ -965,7 +988,7 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          recordStore: { creatableEntities: [], plumbingClasses: [], displays: {} },
+          entities: { creatable: [], declared: [], displays: {} },
           datasetStore: { currentDatasetEntities: [] },
         },
       );
@@ -983,12 +1006,12 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          recordStore: {
-            creatableEntities: [
+          entities: {
+            creatable: [
               { value: 'Topic', label: 'Topic', icon: 'hash', group: 'Built in' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
             ],
-            plumbingClasses: [],
+            declared: [],
             displays: {},
           },
           datasetStore: { currentDatasetEntities: [] },
@@ -1028,7 +1051,7 @@ describe('the Coasys cartridge', () => {
       its own now — the vocabulary map the canvas draws — lit in the tree as the canvas's focus is.
     */
     it('shows Social DNA as a page of its own in Page mode, never the settings', () => {
-      expect(JSON.stringify(treeSection)).not.toContain('"shellStore.openSpaceSettings","args":["vocabulary"');
+      expect(JSON.stringify(treeSection)).not.toContain('"shell.openSpaceSettings","args":["vocabulary"');
       expect(spaceRoutes.map((route) => route.path)).toContain('/dna');
       expect(at(['dna'], { dna: 'all' })({ $: SELECTED_EXPR })).toBe('group|dna');
       expect(at(['dna'], { dna: 'model|SignalType' })({ $: SELECTED_EXPR })).toBe('dna|model|SignalType');
@@ -1072,8 +1095,8 @@ describe('the Coasys cartridge', () => {
       // order, one a slug — and queries the class otherwise.
       const query = (page.$queries as Record<string, { when: unknown }>).classRows;
       const data = {
-        spaceStore: {
-          spacePath: '/space/s1',
+        spaceStore: { spacePath: '/space/s1' },
+        vocabulary: {
           taskStates: [
             { id: 'b', name: 'Doing' },
             { id: 'a', name: 'Done' },
@@ -1081,7 +1104,7 @@ describe('the Coasys cartridge', () => {
         },
         local: { classRows: [{ id: 'q1', body: 'Why?' }] },
       };
-      expect(at(['dna'], { dna: 'model|TaskState' }, data)({ $: CLASS_ROWS })).toEqual(data.spaceStore.taskStates);
+      expect(at(['dna'], { dna: 'model|TaskState' }, data)({ $: CLASS_ROWS })).toEqual(data.vocabulary.taskStates);
       expect(at(['dna'], { dna: 'model|TaskState' }, data)(query.when)).toBe(false);
       expect(at(['dna'], { dna: 'model|Question' }, data)({ $: CLASS_ROWS })).toEqual(data.local.classRows);
       expect(at(['dna'], { dna: 'model|Question' }, data)(query.when)).toBe(true);
@@ -1191,11 +1214,10 @@ describe('the Coasys cartridge', () => {
           { label: 'People', to: '/space/s1/people' },
           { label: 'Ada' },
         ]);
-        const open = { name: 'review', label: 'Review' };
-        expect(trailAt(route('/workflows'), ['workflows'], {}, { workflowStore: { open } })).toEqual([
-          { label: 'Flows', to: '/space/s1/workflows' },
-          { label: 'Review' },
-        ]);
+        const review = { name: 'review', label: 'Review' };
+        expect(
+          trailAt(route('/workflows'), ['workflows'], { flow: 'review' }, { workflows: { details: { review } } }),
+        ).toEqual([{ label: 'Flows', to: '/space/s1/workflows' }, { label: 'Review' }]);
         expect(trailAt(route('/workflows'), ['workflows'], {})).toEqual([{ label: 'Flows' }]);
         expect(trailAt(route('/calls'), ['calls'], {})).toEqual([{ label: 'Calls' }]);
       });
@@ -1282,8 +1304,10 @@ describe('the Coasys cartridge', () => {
           is a different graph with a layout of its own.
         */
         expect(graphJson.match(/"layout":/g)).toHaveLength(1);
-        // The spine is the Workshop's, read once by `treeSpine` — nothing here decodes its spelling.
-        expect(graphJson).toContain("{ type: 'forest', options: { spine: treeSpine({ value: local.spine }).selector");
+        // The spine is the Workshop's, read once by `graphTreeSpine` — nothing here decodes its spelling.
+        expect(graphJson).toContain(
+          "{ type: 'forest', options: { spine: graphTreeSpine({ value: local.spine }).selector",
+        );
         expect(graphJson).not.toContain('startsWith(local.spine');
         expect(graphJson).not.toContain('split(local.spine');
         // Freeform as it was: manual, parked at the canvas's own card size. Nothing about the
@@ -1298,7 +1322,7 @@ describe('the Coasys cartridge', () => {
         expect(graphJson).toContain("'select', { type: 'arrange-nodes'");
         // A drag in the tree writes the structure the layout reads, not a position it then erases.
         expect(graphJson).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
-        expect(graphJson).toContain('{"$":"treeSpine({ value: local.spine })"}');
+        expect(graphJson).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
         expect(graphJson).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
       });
 
@@ -1308,7 +1332,7 @@ describe('the Coasys cartridge', () => {
       });
 
       it('draws the connections it is not following, faintly', () => {
-        expect(graphJson).toContain('{ when: treeSpine({ value: local.spine }).offSpine,');
+        expect(graphJson).toContain('{ when: graphTreeSpine({ value: local.spine }).offSpine,');
         expect(graphJson).toContain('opacity: 0.25');
         expect(graphJson).toContain("sourceAnchor: 's', targetAnchor: 'n'");
       });
@@ -1320,7 +1344,7 @@ describe('the Coasys cartridge', () => {
           spine drew every card in the unconnected zone.
         */
         expect(graphJson).toContain(
-          '"relations":{"$":"local.treeMode && treeSpine({ value: local.spine }).relations ? { children: true } : false"}',
+          '"relations":{"$":"local.treeMode && graphTreeSpine({ value: local.spine }).relations ? { children: true } : false"}',
         );
       });
 
@@ -1340,7 +1364,7 @@ describe('the Coasys cartridge', () => {
       it('offers the spine and the order in the strip', () => {
         expect(pane).toContain('"placeholder":"Any connection"');
         // The kinds plus the space's model relations, the same list the Workshop's strip offers.
-        expect(pane).toContain('treeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes');
+        expect(pane).toContain('graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes');
         expect(pane).toContain('"value":"manual"');
         expect(pane).toContain('"value":"date"');
         expect(pane).toContain('"value":"newest"');
@@ -1426,12 +1450,20 @@ describe("Social DNA's classes from other apps", () => {
           { name: 'Topic', targetClass: 'old://Topic' },
         ],
       },
-      recordStore: {
-        creatableEntities: [
+      // As the record catalog answers it: each class once, from where its name resolves.
+      entities: {
+        creatable: [
           { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
           { value: 'TaskBlock', label: 'Task', icon: 'check-square', group: 'Built in' },
         ],
-        plumbingClasses: ['Space', 'SignalType'],
+        declared: [
+          { name: 'Sighting', source: 'space', plumbing: false },
+          { name: 'Space', source: 'core', plumbing: true },
+          { name: 'Topic', source: 'core', plumbing: false },
+          { name: 'Channel', source: 'foreign', plumbing: false },
+          { name: 'Nest', source: 'foreign', plumbing: false },
+          { name: 'Question', source: 'foreign', plumbing: false },
+        ],
         displays: { Channel: { label: 'Channel' }, Question: { label: 'Question' } },
       },
     };

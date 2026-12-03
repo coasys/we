@@ -48,7 +48,6 @@ import {
 } from '../../src/shared/registries/templateSurface';
 import { provideSeed } from '../../src/shared/seedRegistry';
 import { createSignalOrder } from '../../src/shared/signalOrder';
-import { createTaskWorkflowLive } from '../../src/shared/taskWorkflowLive';
 
 const SEED = { name: 'contract-vectors', modules: [] };
 provideSeed(SEED as never);
@@ -80,6 +79,37 @@ export interface WorldSpace {
   members?: string[];
   /** The records it holds. Its Space record is the one describing the space itself. */
   records?: WorldRecord[];
+  /**
+   * The kinds of record the community defined for itself, each with its declaration as an entity
+   * manifest. Held however the host keeps a space's own models; a vector names only the declaration.
+   */
+  models?: WorldModel[];
+  /** The workflows the space runs, each with the records going through it. */
+  workflows?: WorldWorkflow[];
+}
+
+/**
+ * A workflow a space runs: its definition — its steps, each with what entering it requires, and the
+ * moves allowed between them — and the records going through it. Each run starts at the first step,
+ * then each ask is made, in order, as the person `as` names.
+ */
+export interface WorldWorkflow {
+  definition: {
+    name: string;
+    entities: string[];
+    states: { name: string; requires?: Record<string, unknown>[]; hint?: string }[];
+    transitions: { from: string; to: string }[];
+    hint?: string;
+  };
+  runs?: { record: string; asks?: { as: string; to: string }[] }[];
+}
+
+/** A kind of record a community defined: its name, how it is shown in a list, and its declaration. */
+export interface WorldModel {
+  name: string;
+  icon?: string;
+  description?: string;
+  manifest: { version: string; entities: Record<string, unknown> };
 }
 
 /** Somebody else present in a space, as their own presence says. */
@@ -90,11 +120,23 @@ export interface WorldPeer {
   activities?: Record<string, unknown>[];
 }
 
-/** A capability the host offers that declares settings, by its declaration alone. */
+/**
+ * A capability the host offers, by its declaration alone: the settings it declares, the panels it
+ * asks a launcher for and the launchers it declares beside them. It runs wherever the person is.
+ */
 export interface WorldModule {
   id: string;
   name: string;
-  settings: Record<string, unknown>[];
+  settings?: Record<string, unknown>[];
+  /** Panels, each by its name, with the title and icon its launcher shows. */
+  panels?: { name: string; title: string; icon: string }[];
+  /** Launchers that are not a panel's, each by its key. Pressing one does what its module does. */
+  launchers?: { key: string; icon: string; label: string }[];
+}
+
+/** The app the host draws around its spaces: its own pages, by the id each opens at. */
+export interface WorldApp {
+  pages: string[];
 }
 
 /** Everything a case's host starts with. */
@@ -107,6 +149,13 @@ export interface ContractWorld {
   own?: WorldRecord[];
   peers?: WorldPeer[];
   modules?: WorldModule[];
+  /** The app in use, where it brings pages of its own. */
+  app?: WorldApp;
+  /**
+   * How the person answers every prompt the host puts to them before something a template asked for
+   * — joining a space. Without it no prompt is answered at all, so a case that raises one sets it.
+   */
+  prompts?: 'decline' | 'accept';
   /** The panels the template on screen declares, as its `meta.panels` does. */
   panels?: Record<string, unknown>[];
   /**
@@ -177,6 +226,8 @@ export type ContractOutcome =
       /** With a held backend: what the members the person's own change reaches at once read meanwhile. */
       during?: Record<string, unknown>;
       after: Record<string, unknown>;
+      /** What a contract action answered, where it answered anything. */
+      answer?: unknown;
       /** Per contract, the events the action caused, in the order the contract lists them. */
       events: Record<string, string[]>;
     };
@@ -260,6 +311,12 @@ const HOST = { $host: true };
  */
 let worldMade = new Set<string>();
 
+/** The kinds of record the case's world defined, whose displays a case reads beside a task's. */
+let worldModels = new Set<string>();
+
+/** The workflows the case's world wrote. Any other is one the host keeps under a name of its own. */
+let worldWorkflows = new Set<string>();
+
 function madeBy(world: ContractWorld): Set<string> {
   const made = new Set<string>();
   for (const record of [...(world.own ?? []), ...(world.spaces ?? []).flatMap((s) => s.records ?? [])]) {
@@ -286,7 +343,27 @@ const named = (id: unknown) => (typeof id === 'string' && worldMade.has(id) ? id
  * Every run stamps its own, so the file says only that there is one.
  */
 const STAMP = { $stamp: true };
+
+/**
+ * A workflow the host keeps under a name of its own choosing. Which name is the host's; that there is
+ * one, and that a template passes it back, is the contract.
+ */
+const WORKFLOW = { $workflow: true };
 const stamped = (at: unknown) => (typeof at === 'string' && !worldMade.has(at) ? STAMP : at);
+/** A workflow's name as the file shows it: the world's as written, the host's own as {@link WORKFLOW}. */
+const flowName = (name: unknown) => (typeof name === 'string' && worldWorkflows.has(name) ? name : WORKFLOW);
+/** A workflow-keyed map with the host's own workflow under one key, as the file shows it. */
+const byFlow = (value: unknown, each: (entry: unknown) => unknown): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries((value ?? {}) as Record<string, unknown>).map(([name, entry]) => [
+      worldWorkflows.has(name) ? name : '$workflow',
+      each(entry),
+    ]),
+  );
+/** A move waiting on a record, as a run reports it: where to, and who asked. */
+const PROPOSAL_KEYS = ['to', 'approvers', 'note'] as const;
+/** A move waiting on a record, as a record's own view of it reads. */
+const ASK_KEYS = ['to', 'approvers', 'needs', 'note', 'mine'] as const;
 
 const pick = (value: unknown, keys: readonly string[]): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
@@ -404,6 +481,104 @@ function projected(path: string, value: unknown): unknown {
       return (value as Record<string, unknown>[])
         .filter((theme) => named(theme.id) !== HOST)
         .map((theme) => pick(theme, ['id', 'name']));
+    case 'vocabulary.taskFlow':
+      return typeof value === 'string' && value ? WORKFLOW : null;
+    /*
+      A workflow's label, and a step's, are the host's words for its name; when something happened is
+      the backend's stamp. What the contract fixes is which workflows there are, where each record
+      stands, what is waiting on it and who asked.
+    */
+    case 'workflows.list':
+      return (value as Record<string, unknown>[]).map((row) => ({
+        ...pick(row, ['editable', 'records', 'running', 'archived', 'entities', 'moves']),
+        name: flowName(row.name),
+        steps: (row.steps as Record<string, unknown>[]).map((step) => pick(step, ['name', 'final'])),
+      }));
+    case 'workflows.runs':
+      return byFlow(value, (items) =>
+        (items as Record<string, unknown>[]).map((item) => ({
+          ...pick(item, ['record', 'state', 'stalled']),
+          waiting: (item.waiting as Record<string, unknown>[]).map((ask) => pick(ask, PROPOSAL_KEYS)),
+        })),
+      );
+    case 'workflows.byRecord':
+      return Object.fromEntries(
+        Object.entries(value as Record<string, Record<string, unknown>[]>).map(([record, chips]) => [
+          record,
+          chips
+            .map((chip) => ({
+              ...pick(chip, ['state', 'waiting', 'stalled']),
+              workflow: flowName(chip.workflow),
+              next: (chip.next as Record<string, unknown>[]).map((to) => to.name),
+              asks: (chip.asks as Record<string, unknown>[]).map((ask) => pick(ask, ASK_KEYS)),
+            }))
+            .sort((a, b) => (JSON.stringify(a.workflow) < JSON.stringify(b.workflow) ? -1 : 1)),
+        ]),
+      );
+    case 'workflows.details':
+      return byFlow(value, (detail) => {
+        const d = detail as Record<string, unknown>;
+        return {
+          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'fits', 'recordsLoaded']),
+          steps: (d.steps as Record<string, unknown>[]).map((step) =>
+            pick(step, ['name', 'final', 'approvals', 'approverKind']),
+          ),
+          records: (d.records as Record<string, unknown>[]).map((row) => ({
+            ...pick(row, ['record', 'state', 'stalled']),
+            walk: (row.walk as Record<string, unknown>[]).map((step) => pick(step, ['name', 'at'])),
+            next: (row.next as Record<string, unknown>[]).map((to) => to.name),
+            waiting: (row.waiting as Record<string, unknown>[]).map((ask) => pick(ask, ASK_KEYS)),
+          })),
+        };
+      });
+    case 'workflows.history':
+      return byFlow(value, (records) =>
+        Object.fromEntries(
+          Object.entries(records as Record<string, Record<string, unknown>[]>).map(([record, moves]) => [
+            record,
+            moves.map((move) => pick(move, ['from', 'to', 'approvers', 'evidence', 'note'])),
+          ]),
+        ),
+      );
+    case 'entities.displays':
+      /*
+        How the built-in kinds are drawn is the record catalog's to pin, in its own vectors. A case
+        reads the kinds its world defined, and a task's, whose status draws from the community's
+        states: which properties play which part, and what each field offers.
+      */
+      return Object.fromEntries(
+        Object.entries(value as Record<string, Record<string, unknown>>)
+          .filter(([name]) => name === 'TaskBlock' || worldModels.has(name))
+          .map(([name, display]) => [
+            name,
+            {
+              ...pick(display, ['entity', 'title', 'summary', 'media']),
+              fields: (display.fields as Record<string, unknown>[]).map((field) =>
+                pick(field, ['name', 'role', 'options', 'vocabulary']),
+              ),
+            },
+          ]),
+      );
+    case 'entities.kinds':
+      return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group']));
+    case 'entities.creatable':
+      return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group', 'via']));
+    case 'entities.declared':
+      return (value as Record<string, unknown>[]).map((row) => pick(row, ['name', 'source', 'plumbing']));
+    case 'spaceSettings.policy':
+      // Each rule in the host's words is the host's; the rules themselves are the contract.
+      return pick(value, ['loaded', 'preset', 'format', 'permissions', 'frozen', 'me', 'roles']);
+    case 'appearance.brand':
+      /*
+        Which app is in use, and so what it is called and how it draws itself, is the deployment's: no
+        world names one. What the contract fixes is what a brand holds, each field and its kind.
+      */
+      return Object.fromEntries(
+        ['about', 'aboutPage', 'active', 'mark', 'name', 'wordmark'].map((key) => [
+          key,
+          typeof (value as Record<string, unknown>)[key],
+        ]),
+      );
     case 'viewState.panelInstances':
       // An instance's id is the host's to mint; a case that needs one reads it (see `decodeArg`).
       return (value as Record<string, unknown>[]).map((instance) => pick(instance, ['panel', 'inputs', 'title']));
@@ -538,7 +713,7 @@ export const neutralContractHost: ContractHostKit = {
       credential: createCredential(reactivity),
       liveTemplates: plainLiveTemplates(reactivity),
       shellHost: { appFrame, appEdgeFrames, laneFrames, publishPanelInstances },
-      spaceHost: { signalOrder: createSignalOrder(), taskWorkflowLive: createTaskWorkflowLive(reactivity.signal) },
+      spaceHost: { signalOrder: createSignalOrder(reactivity) },
       close: () => {},
     };
   },
@@ -549,6 +724,28 @@ export const neutralContractHost: ContractHostKit = {
  * in-memory backend stamps each write's author from it.
  */
 let actingAs: string | undefined;
+
+/**
+ * The app's pages as the host keeps them: each a template in the person's library that the app's
+ * bundle brought, which is how WE finds an app's page by its id.
+ */
+function appPages(world: ContractWorld): WorldRecord[] {
+  return (world.app?.pages ?? []).map((id) => ({
+    entity: 'Template',
+    id: `urn:example:page-${id}`,
+    fields: {
+      name: id,
+      schema: JSON.stringify({
+        schemaVersion: 1,
+        id,
+        type: 'Column',
+        meta: { name: id, description: 'A page of the app', icon: 'file', role: 'page' },
+        source: { bundle: 'app', version: '1', piece: 'page' },
+        children: [],
+      }),
+    },
+  }));
+}
 
 /** Write the world into a fresh in-memory backend. */
 export async function backendFor(world: ContractWorld) {
@@ -604,7 +801,7 @@ export async function backendFor(world: ContractWorld) {
       }
     }
   };
-  await write('own', world.own ?? []);
+  await write('own', [...(world.own ?? []), ...appPages(world)]);
   for (const space of spaces) await write(space.id, space.records ?? [], space);
   if (world.persons) {
     const persons = world.persons;
@@ -629,6 +826,41 @@ export async function backendFor(world: ContractWorld) {
         ),
     } as never;
   }
+  // A space's workflows and the records going through them, each ask made by whoever the world says.
+  for (const space of spaces) {
+    if (!space.workflows?.length) continue;
+    const handle = (await ports.lifecycle.get(space.id))!.handle;
+    for (const { definition, runs } of space.workflows) {
+      await ports.workflows!.install(handle, definition as never);
+      for (const run of runs ?? []) {
+        await ports.workflows!.start(handle, definition.name, run.record);
+        for (const ask of run.asks ?? []) {
+          actingAs = ask.as;
+          try {
+            await ports.workflows!.move(handle, definition.name, run.record, ask.to);
+          } finally {
+            actingAs = undefined;
+          }
+        }
+      }
+    }
+  }
+  // A space's own models, kept the way this backend keeps them.
+  for (const space of spaces) {
+    if (!space.models?.length) continue;
+    const handle = (await ports.lifecycle.get(space.id))!.handle;
+    for (const model of space.models) {
+      await ports.schemas.shapes!.save(handle, {
+        name: model.name,
+        description: model.description ?? '',
+        icon: model.icon ?? '',
+        shapeId: '',
+        version: 1,
+        forkedFrom: '',
+        manifest: model.manifest as never,
+      });
+    }
+  }
   return ports;
 }
 
@@ -636,6 +868,7 @@ export async function backendFor(world: ContractWorld) {
 export function compose(
   env: ContractHostEnvironment,
   ports: ReturnType<typeof createInMemoryBackendPorts>,
+  prompts?: ContractWorld['prompts'],
 ): { host: Host; dispose: () => void } {
   const { reactivity, platform } = env;
   let stores!: Stores;
@@ -679,8 +912,16 @@ export function compose(
       },
     };
     const withOps = { ...registry, ops } as unknown as Stores;
-    // No gesture gate: a case's action stands for the press that would have called it.
-    bag = buildTemplateBag(withOps, { grants: SPACE_TIER }) as Stores;
+    /*
+      No gesture gate: a case's action stands for the press that would have called it. The host's
+      prompt before a join is answered as the world says the person answers it; a case raising one
+      without saying how fails, rather than taking an answer nobody gave.
+    */
+    const answer = (): Promise<boolean> =>
+      prompts
+        ? Promise.resolve(prompts === 'accept')
+        : Promise.reject(new Error('the host asked the person, and the world says nothing of how they answer'));
+    bag = buildTemplateBag(withOps, { grants: SPACE_TIER, onJoin: answer }) as Stores;
     chromeBag = buildTemplateBag(withOps, { grants: CHROME_TIER }) as Stores;
   });
   return {
@@ -692,20 +933,29 @@ export function compose(
   };
 }
 
+/**
+ * The actions whose answer is part of their contract, so a case records it. Others may answer
+ * something of the host's own — an instance id it minted, a picture as it encoded it — which a
+ * template reads back through the contract's state instead.
+ */
+const ANSWERING = new Set(['workflows.move']);
+
 /** A declared operation, named as a template invokes it. */
 const isOperation = (action: string) => /^ops\.[^.]+\.[^.]+$/.test(action);
 
-async function call(host: Host, { action, args }: ContractCall): Promise<void> {
+async function call(host: Host, { action, args }: ContractCall): Promise<unknown> {
   if (!ACTION_SET.has(action) && !isOperation(action))
     throw new Error(`${action} is neither an action of any contract nor a declared operation`);
-  const fn = action
-    .split('.')
-    .reduce<unknown>(
-      (at, key) => (at as Record<string, unknown> | undefined)?.[key],
-      isOperation(action) ? host.chromeBag : host.bag,
-    );
+  /*
+    A contract action a space template is not granted — this person's own profile, which only the
+    app's own chrome may change — is called as that chrome calls it. What the contract fixes is what
+    the action does; who may call it is its group's to say.
+  */
+  const at = (bag: Stores) =>
+    action.split('.').reduce<unknown>((into, key) => (into as Record<string, unknown> | undefined)?.[key], bag);
+  const fn = isOperation(action) ? at(host.chromeBag) : (at(host.bag) ?? at(host.chromeBag));
   if (typeof fn !== 'function') throw new Error(`${action} is not an action this host provides`);
-  await (fn as (...a: unknown[]) => unknown)(...args.map((arg) => decodeArg(host, arg)));
+  return await (fn as (...a: unknown[]) => unknown)(...args.map((arg) => decodeArg(host, arg)));
 }
 
 /** Somebody else's write: the operation run as them, in their space's dataset, past the host. */
@@ -747,24 +997,36 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
     if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any contract`);
   }
   worldMade = madeBy(input.world);
+  worldModels = new Set((input.world.spaces ?? []).flatMap((space) => (space.models ?? []).map((m) => m.name)));
+  worldWorkflows = new Set(
+    (input.world.spaces ?? []).flatMap((space) => (space.workflows ?? []).map((w) => w.definition.name)),
+  );
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed((input.world.followSpaceTemplates ? { ...SEED, host: { ui: { app: DEFAULT_APP_ID } } } : SEED) as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');
+  const env = kit.open([...(input.history ?? []), input.address]);
+  // On the case's engine, so a panel opened from a launcher is told of as any state is.
   const registered = (input.world.modules ?? []).map((module) => {
     moduleRegistry.register(
       {
         manifest: { id: module.id, name: module.name, scope: 'agent' },
-        contributes: { settings: module.settings },
+        contributes: {
+          ...(module.settings ? { settings: module.settings } : {}),
+          ...(module.panels ? { panels: module.panels.map((panel) => ({ ...panel, node: { type: 'span' } })) } : {}),
+          ...(module.launchers
+            ? { launchers: module.launchers.map((launcher) => ({ ...launcher, action: launcher.key })) }
+            : {}),
+        },
       } as never,
       { backend: 'inmemory', framework: 'solid' },
+      { signal: env.reactivity.signal } as never,
     );
     return module.id;
   });
 
-  const env = kit.open([...(input.history ?? []), input.address]);
   const ports = await backendFor(input.world);
   let release: (() => void) | undefined;
-  const { host, dispose } = compose(env, ports);
+  const { host, dispose } = compose(env, ports, input.world.prompts);
   try {
     const session = host.stores.sessionStore as { bootState: () => string };
     const started = Date.now();
@@ -809,6 +1071,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
       }
     });
     let during: Record<string, unknown> | undefined;
+    let answered: unknown;
     try {
       const action = { action: input.action, args: input.args ?? [] };
       if (input.backend === 'held') {
@@ -823,9 +1086,9 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
         during = observed(ownHeld);
         release();
         release = undefined;
-        await acting;
+        answered = await acting;
       } else {
-        await call(host, action);
+        answered = await call(host, action);
       }
       await settle(host);
     } finally {
@@ -843,7 +1106,9 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
       );
       if (fired.length) events[contract.id] = fired.map((event) => event.name);
     }
-    return { before, ...(during ? { during } : {}), after, events };
+    // What an action answered, where its contract says what it answers.
+    const answer = answered !== undefined && ANSWERING.has(input.action) ? plain(answered) : undefined;
+    return { before, ...(during ? { during } : {}), after, ...(answer !== undefined ? { answer } : {}), events };
   } finally {
     release?.();
     dispose();

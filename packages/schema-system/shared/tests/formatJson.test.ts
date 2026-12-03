@@ -5,12 +5,13 @@
  * and unreadable as a pane: both are one unbroken line, so the editor showing them came out a
  * one-line trough with a horizontal scrollbar rather than a document.
  *
- * The expression library is closed and has no `JSON.stringify`, so this is the host's to lend. These
- * pin the two things a function an expression can call must be: total, and honest about input it
- * cannot parse.
+ * The core library is closed and has no `JSON.stringify`, so this is the renderer's own. These pin
+ * the two things a function an expression can call must be: total, and honest about input it cannot
+ * parse.
  */
-import { formatJson } from '@shared/sources/formatJson';
 import { describe, expect, it } from 'vitest';
+
+import { formatJson } from '../src/rendererFunctions';
 
 describe('formatting a stored exchange', () => {
   it('indents a JSON string into a document', () => {

@@ -53,7 +53,7 @@ describe('zodSchemas', () => {
       return result.error!.issues[0]!;
     };
     for (const handler of [
-      { $invoke: 'spaceStore.markRead' },
+      { $invoke: 'identity.markRead' },
       { $setLocal: 'open', value: true },
       { $toggleLocal: 'open' },
       { $resetLocal: '$scope' },

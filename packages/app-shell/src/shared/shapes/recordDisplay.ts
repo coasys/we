@@ -18,7 +18,7 @@
  *
  * Pure and framework-free, for the same reason its sibling is: the mapping from a declaration to
  * something on screen is the part with rules in it, and it is worth testing without mounting
- * anything. A template reads the result through `recordStore.displays` and renders it with ordinary
+ * anything. A template reads the result through `entities.displays` and renders it with ordinary
  * `$each` and `$if` — see the "A record of any type" pattern in the generated reference.
  */
 import { type EntitySchema, namePropertyOf, type PropertySchema } from '@we/backend-shared';

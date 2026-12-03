@@ -23,6 +23,7 @@
 import { defineModule, type ModuleDefinition, type ModuleHost } from '@we/module-shared';
 
 import { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments';
+import { graphFunctions } from './functions';
 
 export { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments';
 export { GRAPH_PLUGIN_CATALOG } from './catalog';
@@ -30,12 +31,13 @@ export { GRAPH_PLUGIN_CATALOG } from './catalog';
 /**
  * Build the module definition.
  *
- * A factory taking the component, for the reason in the file header. Backend-agnostic: everything the
+ * A factory taking the component and the host's halves of the functions, for the reason in the file
+ * header and in `functions.ts`. Backend-agnostic: everything the
  * graph reads goes through the host's query binding, so `requires.backends` stays omitted — the
  * portable default. `frameworks` names solid because the *component* is Solid, even though this file
  * is not.
  */
-export function createGraphModule(graphViewComponent: unknown): ModuleDefinition {
+export function createGraphModule(graphViewComponent: unknown, functions?: ModuleHost['functions']): ModuleDefinition {
   return defineModule({
     manifest: {
       id: 'graph',
@@ -48,6 +50,8 @@ export function createGraphModule(graphViewComponent: unknown): ModuleDefinition
     },
     contributes: {
       components: { GraphView: graphViewComponent },
+      /** Weighing voices on a canvas, and the spines a tree can follow. See `functions.ts`. */
+      functions: graphFunctions(functions),
       /**
        * Placeable graphs. Named rather than parameterised where a fragment is genuinely fixed, and a
        * function where the only thing that varies is the entity — `knowledgeMap({ entity: 'Belief' })`
@@ -72,4 +76,5 @@ export function createGraphModule(graphViewComponent: unknown): ModuleDefinition
 }
 
 /** The one factory shape every module package exports — the generated registry imports it. */
-export const createModule = (host: ModuleHost): ModuleDefinition => createGraphModule(host.components.GraphView);
+export const createModule = (host: ModuleHost): ModuleDefinition =>
+  createGraphModule(host.components.GraphView, host.functions);

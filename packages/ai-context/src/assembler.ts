@@ -1,5 +1,6 @@
 import { describeEffects } from '@we/entities';
 
+import { formatCatalogFunction } from './fragments/schema-operators.js';
 import type {
   AssembledContext,
   ComponentEntry,
@@ -458,9 +459,8 @@ function formatModules(modules: ModuleCatalogEntry[]): string {
     }
     if (mod.components.length) lines.push(`- Components: ${mod.components.join(', ')}`);
     if (mod.functions.length) {
-      lines.push('- Functions:');
-      for (const fn of mod.functions)
-        lines.push(`  - ${fn.name}(${fn.params.join(', ')}) — ${fn.doc}  e.g. ${fn.example}`);
+      lines.push('- Functions (a call names this module in meta.requires):');
+      for (const fn of mod.functions) lines.push(`  - ${formatCatalogFunction(fn)}`);
     }
     if (mod.views.length) {
       lines.push(

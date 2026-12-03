@@ -30,7 +30,7 @@
         "name": "Field Guide",
         "description": "A naturalist group’s species and sightings",
         "icon": "binoculars",
-        "requires": { "modules": ["globe"] },
+        "requires": { "contracts": ["navigation", "space-settings"], "modules": ["globe"] },
         "themeId": "moss"
       },
       "type": "Column",
@@ -133,7 +133,8 @@
         "description": "What the group records",
         "icon": "leaf",
         "role": "view",
-        "segment": "species"
+        "segment": "species",
+        "requires": { "contracts": ["entities"] }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -1039,7 +1040,7 @@
                                                               "type": "we-icon",
                                                               "props": {
                                                                 "name": {
-                                                                  "$": "recordStore.displays[entry.entity].icon ?? 'cube'"
+                                                                  "$": "entities.displays[entry.entity].icon ?? 'cube'"
                                                                 },
                                                                 "size": "xs",
                                                                 "color": "text-muted"
@@ -1114,7 +1115,7 @@
                                                                   "$": "`Choose ${lower(field.targetLabel)}…`"
                                                                 },
                                                                 "options": {
-                                                                  "$": "local.candidates.map(row, { label: row[recordStore.displays[field.target].title] ?? row.id, value: row.id })"
+                                                                  "$": "local.candidates.map(row, { label: row[entities.displays[field.target].title] ?? row.id, value: row.id })"
                                                                 },
                                                                 "value": "",
                                                                 "onChange": {
@@ -1680,7 +1681,8 @@
         "description": "What has been seen, newest first",
         "icon": "binoculars",
         "role": "view",
-        "segment": "sightings"
+        "segment": "sightings",
+        "requires": { "contracts": ["entities"] }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -2559,7 +2561,7 @@
                                                               "type": "we-icon",
                                                               "props": {
                                                                 "name": {
-                                                                  "$": "recordStore.displays[entry.entity].icon ?? 'cube'"
+                                                                  "$": "entities.displays[entry.entity].icon ?? 'cube'"
                                                                 },
                                                                 "size": "xs",
                                                                 "color": "text-muted"
@@ -2634,7 +2636,7 @@
                                                                   "$": "`Choose ${lower(field.targetLabel)}…`"
                                                                 },
                                                                 "options": {
-                                                                  "$": "local.candidates.map(row, { label: row[recordStore.displays[field.target].title] ?? row.id, value: row.id })"
+                                                                  "$": "local.candidates.map(row, { label: row[entities.displays[field.target].title] ?? row.id, value: row.id })"
                                                                 },
                                                                 "value": "",
                                                                 "onChange": {
@@ -3201,6 +3203,7 @@
         "icon": "map-trifold",
         "role": "view",
         "segment": "map",
+        "requires": { "contracts": ["entities"] },
         "keepAlive": true
       },
       "type": "Column",
@@ -3984,7 +3987,7 @@
                                                               "type": "we-icon",
                                                               "props": {
                                                                 "name": {
-                                                                  "$": "recordStore.displays[entry.entity].icon ?? 'cube'"
+                                                                  "$": "entities.displays[entry.entity].icon ?? 'cube'"
                                                                 },
                                                                 "size": "xs",
                                                                 "color": "text-muted"
@@ -4059,7 +4062,7 @@
                                                                   "$": "`Choose ${lower(field.targetLabel)}…`"
                                                                 },
                                                                 "options": {
-                                                                  "$": "local.candidates.map(row, { label: row[recordStore.displays[field.target].title] ?? row.id, value: row.id })"
+                                                                  "$": "local.candidates.map(row, { label: row[entities.displays[field.target].title] ?? row.id, value: row.id })"
                                                                 },
                                                                 "value": "",
                                                                 "onChange": {

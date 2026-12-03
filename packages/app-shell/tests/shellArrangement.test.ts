@@ -152,7 +152,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         opened: 1,
       },
     }));
-    arrangement.members.provideSpaceGate((uuid) => uuid === 'space-2');
+    arrangement.members.provideDatasetOnScreen((uuid) => uuid === 'space-2');
     expect(arrangement.members.panelInstances()).toEqual([]);
   });
 });

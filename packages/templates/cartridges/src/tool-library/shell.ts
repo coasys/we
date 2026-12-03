@@ -9,7 +9,12 @@ import { VIEWS_MARKER } from '@we/schema-shared';
 export const toolLibraryShell: TemplateSchema & { id: string } = {
   schemaVersion: 1,
   id: 'tool-library',
-  meta: { name: 'Tool Library', description: 'A neighbourhood lending library', icon: 'wrench' },
+  meta: {
+    name: 'Tool Library',
+    description: 'A neighbourhood lending library',
+    icon: 'wrench',
+    requires: { contracts: ['navigation', 'space-settings'] },
+  },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%' },
   children: [{ type: '$routes' }],

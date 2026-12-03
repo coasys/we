@@ -415,7 +415,7 @@ export function createFeed(deps: FeedDeps) {
     const personOf = (author: string) => identities.get(author)?.person ?? author;
     let moved = false;
     for (const [author, person] of Object.entries(groupedAs())) {
-      if (!identities.get(author)) identities.fetch(author);
+      if (!identities.get(author)) void identities.fetch(author);
       if (personOf(author) !== person) moved = true;
     }
     if (!moved || !drawnParts) return;

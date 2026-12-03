@@ -58,6 +58,7 @@ import type { RouteSchema, SchemaNode, SchemaProp, TemplateSchema } from '@we/sc
 // `field` and `formModal` through the template kit rather than `@we/schema-kit`: this package
 // depends on the former, which re-exports them, and on the latter not at all.
 import {
+  ADDRESS_FLOW,
   anchorScope,
   answerButton,
   askWhatGoesHere,
@@ -197,7 +198,7 @@ const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
  * must not take what that call already found off them, and neither should a kind only one call
  * ever looked for.
  */
-const INTERPRETABLE = { $: 'shapeStore.interpretationCandidates' };
+const INTERPRETABLE = { $: 'entities.interpretable' };
 
 /**
  * The scope lens: the space's views picking out what one conversation produced.
@@ -1983,7 +1984,7 @@ const canvas: SchemaNode = {
       same benefits, that a reload comes back to the same card and the link can be sent.
 
       Two parameters rather than one, because a schema cannot ask what type an id is: `$query` needs
-      an entity, and so does `recordStore.displays`. The graph carries both on the payload, which is
+      an entity, and so does `entities.displays`. The graph carries both on the payload, which is
       the reason `recordType` is on a single click at all.
     */
     /*
@@ -2489,7 +2490,7 @@ const kanbanRoute: RouteSchema = {
  * Who is on each event — the same host function the board's cards read, over the calendar's own
  * involvement query.
  */
-const ON_EVENTS = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids })';
+const ON_EVENTS = 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids })';
 
 /** Whether anybody chosen in the people filter is going to, or might go to, the event named. */
 const MATCHES = (as: string) => `${ON_EVENTS}.byNode[${as}.id].dids.exists(d, d in local.calendarPeople)`;
@@ -2527,7 +2528,7 @@ const DIMMED = (as: string) =>
  * The answers somebody can give to an event — going, maybe, not going, and whatever this community
  * has added — as the space names them.
  */
-const ANSWERS = `spaceStore.offeredInvolvementTypes.filter(k, k.reflexive && ('EventBlock' in k.appliesTo || !count(k.appliesTo)))`;
+const ANSWERS = `vocabulary.offeredInvolvementKinds.filter(k, k.reflexive && ('EventBlock' in k.appliesTo || !count(k.appliesTo)))`;
 
 /**
  * Answering an invitation, and who else has.
@@ -3050,12 +3051,13 @@ const eventList: SchemaNode = {
  */
 /**
  * Every workflow in the space, the records going through each, and the editor. The page is in
- * `workflows.ts` in the template kit; this gives it the route's padding under the pinned chrome.
+ * `workflows.ts` in the template kit; this gives it the route's padding under the pinned chrome. The
+ * workflow shown is in the address, so a record's inspector opens the page at one.
  */
 const workflowsRoute: RouteSchema = {
   path: '/workflows',
   $localState: { ...FLOWS_LOCALS },
-  ...workflowsPage({ ...ROUTE_BAND }),
+  ...workflowsPage({ ...ROUTE_BAND }, ADDRESS_FLOW),
 };
 
 const calendarRoute: RouteSchema = {
@@ -3257,7 +3259,7 @@ const calendarRoute: RouteSchema = {
                       show: 'calendarShow',
                       // Whoever has answered an event this call produced, the viewer first.
                       faces: {
-                        $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: identity.ownDids, nodes: local.events.map(e, e.id) }).dids',
+                        $: 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids, nodes: local.events.map(e, e.id) }).dids',
                       },
                       matched: { $: `count(local.events.filter(e, ${MATCHES('e')}))` },
                       total: { $: 'count(local.events)' },
@@ -3454,13 +3456,29 @@ export const workshopTemplate: TemplateSchema = {
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
     icon: 'compass-tool',
     /*
-      This interface is built around two modules and says so. It reads `modules.call.*` and
-      `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, and puts a
-      call part on its own pages — none of which the host can see by walking component types. With
-      the declaration, a deployment that omits either module sees the reason in `missingModules`
-      rather than a canvas with a dead call button and two empty panels.
+      This interface is built around three modules and says so. It reads `modules.call.*` and
+      `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, puts a
+      call part on its own pages, and draws its canvas as a tree through the graph module's
+      functions — none of which the host can see by walking component types. With the declaration,
+      a deployment that omits a module sees the reason in `missingModules` rather than a canvas with
+      a dead call button and two empty panels.
     */
-    requires: { modules: ['call', 'transcribe'] },
+    requires: {
+      contracts: [
+        'navigation',
+        'view-state',
+        'presence',
+        'identity',
+        'space-settings',
+        'vocabulary',
+        'entities',
+        'workflows',
+      ],
+      // The key's button for editing the states opens the host's space settings, where it has them.
+      optionalContracts: ['shell'],
+      functions: ['calendar', 'reactions', 'involvements', 'boards', 'permissions'],
+      modules: ['call', 'transcribe', 'graph'],
+    },
     /*
       The band the two floating pills occupy, so panels clear them.
 
@@ -3622,6 +3640,7 @@ export const workshopTemplate: TemplateSchema = {
         node: inspectorPanel({
           call: CALL,
           empty: 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
+          workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
         }),
         title: 'Inspector',
         snap: 'right',
